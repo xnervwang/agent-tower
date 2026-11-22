@@ -26,14 +26,17 @@ module.exports = async ({ ok, bad, note, tmp, root }) => {
     fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(dir, 'plan_agent.py'));
     hooksOf[agent] = dir;
   }
-  const r = cp.spawnSync(python, ['-B', path.join(root, 'test', 'route', 'claude_skill_route.py'), hooksOf.claude, hooksOf.codex,
-    tmp('route-scratch')], { encoding: 'utf8', timeout: 300000 });
-  const lines = (r.stdout || '').split('\n');
-  for (const line of lines) {
-    if (line.startsWith('ok    ')) ok(line.slice(6));
-    else if (line.startsWith('FAIL  ')) bad(line.slice(6));
-  }
-  if (!lines.some((l) => / checks, \d+ failed$/.test(l))) {
-    bad(`claude_skill_route.py did not finish (exit ${r.status}${r.error ? `, ${r.error.message}` : ''}): ${(r.stderr || '').slice(-400)}`);
+  /* claude_skill_log.py: the query log and the search after tool calls. */
+  for (const file of ['claude_skill_route.py', 'claude_skill_log.py']) {
+    const r = cp.spawnSync(python, ['-B', path.join(root, 'test', 'route', file), hooksOf.claude, hooksOf.codex,
+      tmp(`route-scratch-${path.basename(file, '.py')}`)], { encoding: 'utf8', timeout: 300000 });
+    const lines = (r.stdout || '').split('\n');
+    for (const line of lines) {
+      if (line.startsWith('ok    ')) ok(line.slice(6));
+      else if (line.startsWith('FAIL  ')) bad(line.slice(6));
+    }
+    if (!lines.some((l) => / checks, \d+ failed$/.test(l))) {
+      bad(`${file} did not finish (exit ${r.status}${r.error ? `, ${r.error.message}` : ''}): ${(r.stderr || '').slice(-400)}`);
+    }
   }
 };
