@@ -73,7 +73,7 @@ Only `protocol` and `id` are required. A missing member, or one that throws when
 | Member | Meaning |
 | --- | --- |
 | `protocol` | `1` |
-| `features` | Optional capability names the source implements. `'brief'`: its conversations keep a brief in their plans (see Plan files), so clicking a conversation's row shows it in the Answer view instead of going to the conversation. The core calls `shows` and `openHere` only when they are listed here |
+| `features` | Optional capability names the source implements. `'brief'`: its conversations keep a brief in their plans (see Plan files), so clicking a conversation's row shows it in the Answer view instead of going to the conversation. `'showNotices'`: it has `showNotices` (see Cards). The core calls `shows`, `openHere` and `showNotices` only when they are listed here |
 | `id` | Source id, such as `'codex'` or `'claude-code'` |
 | `label` | Shown in tooltips and in the work plan view's description |
 | `extensionId` | The extension that registered it, such as `'xnervwang.codex-plus'`; used for update notices |
@@ -95,6 +95,7 @@ Only `protocol` and `id` are required. A missing member, or one that throws when
 | `shows(sessionId)` | Whether this window shows that conversation where `sessionForTab` cannot see it, such as a sidebar (see Opening) |
 | `openHere(sessionId, row)` | `Promise<boolean>`: open the conversation in this window, after no window took the request and the user picked Open it here |
 | `open(sessionId, row)` | `Promise<'here'\|'sent'\|'nowhere'>`: bring the conversation to the front in whichever window shows it, and that window with it. Without it the core does this itself through `reveal` in each window (see Notifications) |
+| `showNotices(cards)` | Called only when `features` lists `'showNotices'`. Draws `cards` (see Cards) in this window's panels of the source, replacing what it drew before; `[]` takes them away. Returns synchronously whether this window has a panel of the source on screen, where they are drawn |
 
 ## Conversations
 
@@ -126,8 +127,21 @@ Only `protocol` and `id` are required. A missing member, or one that throws when
 | When | A conversation that becomes `waiting`. A conversation that goes from `working` or `background` to `stopped` and `unseen`, once it has stayed that way for 5 seconds; one that turns up `stopped` and `unseen` with a `lastReplyAt` (or, without it, a `lastActiveAt`) newer than any this window read before counts too, as its turn ran between two reads. Not one that only becomes `unseen`, nor one that starts working again within those 5 seconds. An older window's `unread` is announced when it appears, after the 5 seconds. What a window reads in its first 10 seconds, and a conversation whose window went away and came back the same within two minutes, is not new |
 | Who shows it | Only the window with the focus, after waiting 2 seconds for others that change with it; none while no window has the focus. Not a conversation that window shows in front (`isFocused`). Every window's status bar entry counts the waiting conversations and the stopped `unseen` ones, less the conversations the window with the focus shows in front |
 | Buttons | A plain message with two buttons: Dismiss, and Open, or Show them when it is about several conversations. Open brings the conversation to the front (see Opening). The core cannot close the message: VS Code moves it into its notification list after a few seconds |
+| Style | `agentPlus.notifications.style`: `popup` (the default) shows the plain message; `panel` hands the cards to the sources, and the window with the focus shows the plain message only when no source answered that it has a panel on screen |
 | Opening | `open()` when the source has it; else `reveal` in this window, then a request in `open/` under the shared folder that the window showing the conversation takes; that window reveals the conversation and brings itself to the front with VS Code's command line. A request nobody takes in 5 seconds is withdrawn, and the user is told no window has the conversation, with an Open it here button when the source has `openHere` |
-| Settings | `agentPlus.notifications.enabled`, `.finished`, `.waiting` |
+| Settings | `agentPlus.notifications.enabled`, `.finished`, `.waiting`, `.style` |
+
+### Cards
+
+| Item | Rule |
+| --- | --- |
+| What | Each conversation announced as above is a card until it no longer needs the user in the way it was announced, the user looks at it (`front` of the window with the focus) in any window, or a window dismisses it. A conversation announced again later gets a new card |
+| Same in every window | A window's file also lists `cards`, `[sourceId, sessionId, kind, at]`, and `gone`, `[sourceId, sessionId, at]`: the cards it keeps, and when each card it dropped was dropped. Every window takes in the others' `cards` and `gone`; a card is dropped once any window has a `gone` entry for that conversation at or after the card's `at`. A `gone` entry is kept 10 minutes. A window that opens shows the cards at once |
+| `at` | Each item in a window's file carries `since`, epoch milliseconds, when that window first reported the conversation in the way it needs the user now. A card's `at` is the earliest `since` among the windows that report it so; for an item without `since`, from an older version, it is when the window first read it so |
+| Handed over | `showNotices(cards)` on every source that lists it, in every window, with the whole list whenever it changes, when a source registers, and when the style changes; `[]` while the style is `popup`. Newest first |
+| A card | `sourceId`, `sessionId`, `kind` (`'waiting'` or `'finished'`), `at`, `title` (drawn with `withMarks()`, as everywhere), `steward`, and `agent`: the source's label when more than one source is registered, else `''`. A source draws the cards of every source, and does not draw a conversation's own card in the panel that shows that conversation |
+| Opening | `agentPlus.openAttention(sourceId, sessionId)`, as Opening above |
+| Dismissing | `agentPlus.dismissAttention(sourceId, sessionId)` drops one card in every window; with no arguments, every card |
 
 ## Plan files
 

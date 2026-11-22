@@ -102,6 +102,10 @@
       {
         "command": "agentPlus.openAttention",
         "title": "Agent Plus: Open a Conversation That Needs You"
+      },
+      {
+        "command": "agentPlus.dismissAttention",
+        "title": "Agent Plus: Dismiss the Notice of a Conversation That Needs You"
       }
     ],
     "viewsContainers": {
@@ -226,6 +230,10 @@
         {
           "command": "agentPlus.openAttention",
           "when": "false"
+        },
+        {
+          "command": "agentPlus.dismissAttention",
+          "when": "false"
         }
       ]
     },
@@ -280,6 +288,19 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Notify about conversations waiting for your permission or answer (a red dot). Needs `#agentPlus.notifications.enabled#`."
+        },
+        "agentPlus.notifications.style": {
+          "type": "string",
+          "enum": [
+            "popup",
+            "panel"
+          ],
+          "enumDescriptions": [
+            "VS Code's notification, in the focused window.",
+            "A stack of cards, newest on top, in every agent panel of every window that can draw them; VS Code's notification only in a focused window that shows no such panel."
+          ],
+          "default": "popup",
+          "markdownDescription": "How a conversation that needs you is shown. With `panel`, each card stays until you look at its conversation in any window, dismiss it, or it no longer needs you. Needs `#agentPlus.notifications.enabled#`."
         },
         "agentPlus.webviewRequestLimit": {
           "type": "string",

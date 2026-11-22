@@ -11,7 +11,8 @@
  *   alone        the helper only, so nothing uses Agent Plus: no view, no status bar entry, one notice
  *   main         the helper and the stand-in source in source/, through which each step makes the conversations it
  *                needs: the first-install notices, the request limit, the Conversations view's dots, envelopes and
- *                rows, the Answer view, briefs, the Work plan view, notifications and their count, the token mode,
+ *                rows, the Answer view, briefs, the Work plan view, notifications, their count and the notice cards,
+ *                the token mode,
  *                the view settings and Show Status
  *   restricted   the same two in Restricted Mode
  *
@@ -1103,6 +1104,49 @@ async function run({ exe, profile, env, playwright, out, check, note, look: look
       page.locator('#workbench\\.parts\\.statusbar'));
     await setting('agentPlus.notifications.enabled', true);
     check(!!await until(async () => (await bell()) === 3, 10000, 300), 'turned back on, the bell counts all three again', await bell());
+    await startWorking([conv('quiet', 'Nothing to see', 'idle', 'stopped')]);
+    await clearToasts();
+  });
+
+  await step('notify-panel', async () => {
+    needs('notify-waiting');
+    await openNotes();
+    await clearToasts();
+    const NCARD = 'Drawn as a card', NPOP = 'Shown as a notification';
+    const cards = () => src('return src.state.cards.map((c) => [c.sessionId, c.kind, c.title, c.agent]);');
+    await startWorking([conv('p-card', NCARD, 'working', 'working'), conv('p-pop', NPOP, 'working', 'working')]);
+    await src('return src.configure({ panelOnScreen: true });');
+    await setting('agentPlus.notifications.style', 'panel');
+    const before = await bell();
+    await patch('p-card', { state: 'prompt', activity: 'waiting' });
+    const got = await until(async () => { const c = await cards(); return c.length === 1 ? c : null; }, 10000, 300);
+    check(!!got && sameList(got[0], ['p-card', 'waiting', NCARD, '']),
+      'with agentPlus.notifications.style on panel, a conversation that starts to wait is handed as a card to the source that draws them', got || await cards());
+    if (canFocus) check(await noToast(NCARD, 5000), 'and, as that source has a panel on screen, the focused window shows no notification');
+    check((await bell()) === before + 1, 'the bell counts it as before', { before, now: await bell() });
+    await exec('agentPlus.dismissAttention', 'codex', 'p-card');
+    check(!!await until(async () => (await cards()).length === 0, 5000, 200), 'dismissing the card takes it away', await cards());
+    check((await bell()) === before + 1, 'and the bell still counts the conversation, which still waits', { before, now: await bell() });
+    await src('return src.configure({ panelOnScreen: false });');
+    await patch('p-pop', { state: 'prompt', activity: 'waiting' });
+    const popped = await until(async () => { const c = await cards(); return c.length === 1 ? c : null; }, 10000, 300);
+    check(!!popped && popped[0][0] === 'p-pop', 'a card is handed to the source with no panel on screen as well', popped || await cards());
+    if (canFocus) {
+      const t = await toastWith(`"${NPOP}" is waiting for you.`, 10000);
+      check(!!t && sameList(t.buttons, ['Open', 'Dismiss']), 'and, as no source has a panel on screen, the focused window shows the notification', t || await toasts());
+      await look('notify-panel', { toasts: true, expect: 'A notification at the bottom right: "Shown as a notification" is waiting for you., with the buttons Open and Dismiss. The bell in the status bar counts two conversations.' },
+        toastLoc(`"${NPOP}" is waiting for you.`));
+    } else check(await noToast(NPOP, 6000), 'with no window focused, no notification is shown');
+    await exec('agentPlus.dismissAttention');
+    check(!!await until(async () => (await cards()).length === 0, 5000, 200), 'dismissing with no conversation named takes every card away', await cards());
+    await clearToasts();
+    await setting('agentPlus.notifications.style', 'popup');
+    await patch('p-card', { state: 'working', activity: 'working' });
+    await settle();
+    await patch('p-card', { state: 'prompt', activity: 'waiting' });
+    if (canFocus) check(!!await toastWith(`"${NCARD}" is waiting for you.`, 10000), 'with the style back on popup, the next wait is a notification', await toasts());
+    else await sleep(4000);
+    check((await cards()).length === 0, 'and no card is handed', await cards());
     await startWorking([conv('quiet', 'Nothing to see', 'idle', 'stopped')]);
     await clearToasts();
   });

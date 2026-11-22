@@ -20,9 +20,10 @@ A dependency of Claude Code Plus and Codex Plus: installing either one installs 
 | `agentPlus.tokenMode` | `all` | Which features may add to the agent's context: `interface`, `essential`, `all` or `custom` ([What it costs in tokens](#what-it-costs-in-tokens)) |
 | `agentPlus.workPlanView` | `true` | Show the Work plan view |
 | `agentPlus.conversationsView` | `true` | Show the Conversations and Answer views and the Conversations entry in the status bar |
-| `agentPlus.notifications.enabled` | `true` | Show those notifications and the count in the status bar. The two settings below turn off only notifications: the count still includes both kinds |
+| `agentPlus.notifications.enabled` | `true` | Show those notifications and the count in the status bar. The next two settings turn off only notifications: the count still includes both kinds |
 | `agentPlus.notifications.finished` | `true` | Notify about conversations that stopped with a reply you have not read (an envelope) |
 | `agentPlus.notifications.waiting` | `true` | Notify about conversations waiting for your permission or answer (a red dot) |
+| `agentPlus.notifications.style` | `popup` | `panel` draws them as a stack of cards, newest on top, in every agent panel of every window that can draw them, each card kept until you look at its conversation, dismiss it, or it no longer needs you; the notification is then shown only in a focused window that shows no such panel |
 | `agentPlus.webviewRequestLimit` | `ask` | Raise VS Code's request limit: `ask` once per VS Code version, `raise` without asking, or `leave` it |
 
 ## What it costs in tokens

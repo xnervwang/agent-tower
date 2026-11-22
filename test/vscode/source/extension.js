@@ -12,7 +12,8 @@
  * marks its reply as seen, as Claude Code and Codex do. ui.js changes the conversations through the object activate()
  * returns, from the extension host, by way of the helper extension's control folder.
  *
- * The plans are read from AGENT_PLUS_UI_PLANS, one <session id>.json each, which ui.js writes.
+ * The plans are read from AGENT_PLUS_UI_PLANS, one <session id>.json each, which ui.js writes. The notice cards Agent Plus
+ * hands over are kept in state.cards, and showNotices answers state.panelOnScreen for whether a panel would draw them.
  */
 const fs = require('fs');
 const path = require('path');
@@ -34,7 +35,8 @@ function activate(context) {
   const list = new Map();
   /* sessionId -> its tab's panel; '' -> a tab with no conversation yet. */
   const panels = new Map();
-  const state = { problem: '', notice: null, canDeliver: true, outcome: { outcome: 'submitted' }, answers: [], revealed: [], ran: [], seenOnOpen: true };
+  const state = { problem: '', notice: null, canDeliver: true, outcome: { outcome: 'submitted' }, answers: [], revealed: [], ran: [], seenOnOpen: true,
+    cards: [], panelOnScreen: false };
 
   const html = (title) => `<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';"></head>`
     + `<body style="font-family: var(--vscode-font-family); color: var(--vscode-foreground)">`
@@ -78,7 +80,7 @@ function activate(context) {
     id: 'codex',
     label: 'Codex',
     extensionId: 'xnervwang.codex-plus',
-    features: ['brief'],
+    features: ['brief', 'showNotices'],
     logo: { light: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')), dark: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')) },
     planPath: (id) => path.join(plans, `${id}.json`),
     planDir: () => plans,
@@ -99,6 +101,7 @@ function activate(context) {
     },
     planNotice: () => state.notice,
     onDidChangePlanNotice: noticeChanged.event,
+    showNotices: (cards) => { state.cards = cards; return state.panelOnScreen; },
   };
 
   const api = vscode.extensions.getExtension('xnervwang.agent-plus');

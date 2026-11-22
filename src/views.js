@@ -181,8 +181,29 @@ function create(host, opts = {}) {
       + (items.length > 10 ? `\nand ${items.length - 10} more` : '');
     attentionEntry.show();
   };
+  /*
+   * The cards, handed in every window to every source that draws them (`showNotices`, listed among its features). A
+   * source answers whether this window has one of its panels on screen, where the cards are drawn; the focused window
+   * shows its plain message only when none has. With the style left at `popup`, the sources are handed no cards.
+   */
+  const panelStyle = () => cfg().get('notifications.style', 'popup') === 'panel';
+  const handCards = (cards) => {
+    const several = registry.size > 1;
+    const list = active && panelStyle() ? cards.map((c) => ({ sourceId: c.sourceId, sessionId: c.sessionId, kind: c.kind, at: c.at,
+      title: c.title, steward: c.steward === true, agent: several ? c.source : '' })) : [];
+    let drawn = false;
+    for (const e of registry.list()) {
+      const show = sources.optional(e.source, 'showNotices');
+      if (!show) continue;
+      let r = false;
+      try { r = show(list.map((c) => Object.assign({}, c))) === true; } catch (_) { r = false; }
+      if (r) drawn = true;
+    }
+    return drawn && list.length > 0;
+  };
   /* A plain message, since a progress notification can have only one button. */
   const notify = (text, items) => {
+    if (panelStyle() && handCards(needs.cards())) return;
     const one = items.length === 1 ? items[0] : null;
     const go = one ? 'Open' : 'Show them';
     Promise.resolve(vscode.window.showInformationMessage(text, go, 'Dismiss'))
@@ -195,7 +216,8 @@ function create(host, opts = {}) {
     return !!source && windowFocused() && sources.call(source, 'isFocused', [it.sessionId], false) === true;
   };
   const needs = keep(attention.createAttention({ dir: shared(attention.ATTENTION_DIR), windowId, focused: windowFocused,
-    lookedAt, settings: notifySettings, canWrite: trusted, show: notify, paint: paintAttention, several: () => registry.size > 1, log: say,
+    lookedAt, settings: notifySettings, canWrite: trusted, show: notify, paint: paintAttention, cardsChanged: (cards) => { handCards(cards); },
+    several: () => registry.size > 1, log: say,
     warmupMs: Number.isFinite(opts.attentionWarmupMs) ? opts.attentionWarmupMs : attention.WARMUP_MS,
     batchMs: Number.isFinite(opts.attentionBatchMs) ? opts.attentionBatchMs : attention.BATCH_MS }));
   const showsHere = (sourceId, sessionId) => {
@@ -661,6 +683,7 @@ function create(host, opts = {}) {
       } catch (e) { say('work plan watcher not available: ' + ((e && e.message) || e)); }
     }
     changed({ added: id, entry });
+    handCards(needs.cards());
   };
   const detach = (entry) => changed({ removed: entry.id, entry });
 
@@ -711,8 +734,14 @@ function create(host, opts = {}) {
     },
     openAttention: async (sourceId, sessionId) => {
       if (typeof sourceId !== 'string' || typeof sessionId !== 'string') return;
-      const it = needs.items().find((x) => x.sourceId === sourceId && x.sessionId === sessionId) || {};
+      const it = needs.items().find((x) => x.sourceId === sourceId && x.sessionId === sessionId)
+        || needs.cards().find((x) => x.sourceId === sourceId && x.sessionId === sessionId) || {};
       await openAnywhere({ sourceId, sessionId, title: it.title, cwd: it.cwd });
+    },
+    /* One conversation's card, in every window; with no conversation given, all of them. */
+    dismissAttention: (sourceId, sessionId) => {
+      if (typeof sourceId === 'string' && typeof sessionId === 'string') return needs.dismiss(sourceId, sessionId);
+      return needs.dismissAll() > 0;
     },
     showAttention: async () => {
       const items = needs.items();
@@ -745,6 +774,7 @@ function create(host, opts = {}) {
   keep(vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration(`${CONFIG}.conversationsView`) || e.affectsConfiguration(`${CONFIG}.workPlanView`)
       || e.affectsConfiguration(`${CONFIG}.notifications`)) refreshConversations(true);
+    if (e.affectsConfiguration(`${CONFIG}.notifications`)) handCards(needs.cards());
   }));
   const tick = setInterval(() => {
     askAll();
@@ -760,7 +790,7 @@ function create(host, opts = {}) {
     attach,
     detach,
     commands,
-    setActive(on) { active = !!on; paintConversations(); },
+    setActive(on) { active = !!on; paintConversations(); handCards(needs.cards()); },
     /* For tests. */
     _parts: { workplan, view, conversationsTree, conversationsView, statusEntry, attentionEntry, needs, opener, answerView, focus, courier: () => courier,
       plans: () => [...plans.keys()] },
