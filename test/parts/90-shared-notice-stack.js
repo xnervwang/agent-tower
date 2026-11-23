@@ -45,6 +45,21 @@ module.exports = async ({ ok, bad, eq }) => {
       }
     }
   }
+  /* Which cards a panel draws in each mode (inMode). */
+  {
+    const c = (id, at) => ({ sourceId: 'claude-code', sessionId: id, at });
+    const a = c('a', 1), b = c('b', 2);
+    const ids = (l) => l.map((x) => x.sessionId);
+    eq([typeof kit.inMode, typeof kit.cardId, S.foldMs], ['function', 'function', 5000], 'the kit says which cards each mode draws, and a folded card stays 5 seconds');
+    eq([ids(kit.inMode([a, b], 'normal', {}, {}, 100)), ids(kit.inMode([a, b], 'quiet', { [kit.cardId(a)]: 200 }, { [kit.cardId(a)]: true }, 100))],
+      [['a', 'b'], []], 'normal draws every card; quiet draws none, whatever its time or the pointer');
+    eq(ids(kit.inMode([a, b], 'folded', { [kit.cardId(a)]: 200, [kit.cardId(b)]: 50 }, {}, 100)), ['a'],
+      'folded draws only the cards whose few seconds are not over');
+    eq(ids(kit.inMode([a, b], 'folded', { [kit.cardId(a)]: 50 }, { [kit.cardId(a)]: true }, 100)), ['a'],
+      'and keeps one drawn while the pointer or the focus holds it, after its time');
+    eq([ids(kit.inMode([a, b], 'odd', {}, {}, 100)), kit.cardId(a) === kit.cardId(c('a', 9))], [['a', 'b'], false],
+      'an unknown mode draws as normal, and the same conversation needing the user again is another card');
+  }
   if (!wrong.length) ok('at rest each card behind peeks out the same height above the one in front, narrower, up to the depth; one drawn out sits whole on the card in front of it, those in front stay, those behind move up by the same height, and the strip it showed stays under it all the way');
   else bad(`the stack's layout: ${wrong.slice(0, 6).join('; ')}`);
 };
