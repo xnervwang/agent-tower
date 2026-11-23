@@ -13,7 +13,8 @@
  * returns, from the extension host, by way of the helper extension's control folder.
  *
  * The plans are read from AGENT_PLUS_UI_PLANS, one <session id>.json each, which ui.js writes. The notice cards Agent Plus
- * hands over are kept in state.cards, and showNotices answers state.panelOnScreen for whether a panel would draw them.
+ * hands over are kept in state.cards with the mode in state.mode, and showNotices answers state.panelOnScreen for whether
+ * a panel would draw them.
  */
 const fs = require('fs');
 const path = require('path');
@@ -101,7 +102,7 @@ function activate(context) {
     },
     planNotice: () => state.notice,
     onDidChangePlanNotice: noticeChanged.event,
-    showNotices: (cards) => { state.cards = cards; return state.panelOnScreen; },
+    showNotices: (cards, o) => { state.cards = cards; state.mode = (o && o.mode) || ''; return state.panelOnScreen; },
   };
 
   const api = vscode.extensions.getExtension('xnervwang.agent-plus');

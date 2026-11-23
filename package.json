@@ -106,6 +106,10 @@
       {
         "command": "agentPlus.dismissAttention",
         "title": "Agent Plus: Dismiss the Notice of a Conversation That Needs You"
+      },
+      {
+        "command": "agentPlus.chooseCardMode",
+        "title": "Agent Plus: Choose How the Notice Cards Show"
       }
     ],
     "viewsContainers": {
@@ -301,6 +305,21 @@
           ],
           "default": "popup",
           "markdownDescription": "How a conversation that needs you is shown. With `panel`, each card stays until you look at its conversation in any window, dismiss it, or it no longer needs you. Needs `#agentPlus.notifications.enabled#`."
+        },
+        "agentPlus.notifications.cards": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "folded",
+            "quiet"
+          ],
+          "enumDescriptions": [
+            "Every card stays on the stack.",
+            "A new card shows for 5 seconds, then goes; the cards are kept.",
+            "Do not disturb: new cards are not shown; they are kept for when you switch back to normal."
+          ],
+          "default": "normal",
+          "markdownDescription": "How the cards of `#agentPlus.notifications.style#` `panel` show, in every panel of every window. Switching back to `normal` shows every card that still applies."
         },
         "agentPlus.webviewRequestLimit": {
           "type": "string",

@@ -29,6 +29,12 @@ const attention = require('./attention');
 const windowOpen = require('./window-open');
 
 const CONFIG = 'agentPlus';
+/* agentPlus.notifications.cards: each mode's status bar icon (a codicon), name and what it does. */
+const CARD_MODES = {
+  normal: { icon: 'bell', name: 'Normal', what: 'Every card stays until you look at its conversation or dismiss it.' },
+  folded: { icon: 'fold', name: 'Folded', what: 'A new card shows for 5 seconds, then goes; the cards are kept.' },
+  quiet: { icon: 'bell-slash', name: 'Do not disturb', what: 'New cards are not shown; they are kept for when you switch back to Normal.' },
+};
 const REFRESH_MS = 30000;
 /*
  * How often the answers folder is read when nothing has told this window to look. It has to be well under the 15
@@ -187,7 +193,21 @@ function create(host, opts = {}) {
    * shows its plain message only when none has. With the style left at `popup`, the sources are handed no cards.
    */
   const panelStyle = () => cfg().get('notifications.style', 'popup') === 'panel';
+  /* How the sources draw the cards: every card (normal), a new one for a few seconds (folded), or none (quiet). The cards
+     are kept in every mode, and the mode is one setting for every window. */
+  const cardMode = () => { const m = cfg().get('notifications.cards', 'normal'); return CARD_MODES[m] ? m : 'normal'; };
+  const modeEntry = keep(vscode.window.createStatusBarItem('agentPlus.cardMode', vscode.StatusBarAlignment.Right, 101.5));
+  modeEntry.name = 'How the notice cards show';
+  modeEntry.command = 'agentPlus.chooseCardMode';
+  const paintMode = (kept) => {
+    if (!active || !panelStyle()) { modeEntry.hide(); return; }
+    const m = CARD_MODES[cardMode()];
+    modeEntry.text = `$(${m.icon}) ${m.name}`;
+    modeEntry.tooltip = `Notice cards: ${m.name}. ${m.what}\n${kept === 1 ? '1 card kept' : `${kept} cards kept`}\nClick to choose how they show.`;
+    modeEntry.show();
+  };
   const handCards = (cards) => {
+    paintMode(cards.length);
     const several = registry.size > 1;
     const list = active && panelStyle() ? cards.map((c) => ({ sourceId: c.sourceId, sessionId: c.sessionId, kind: c.kind, at: c.at,
       title: c.title, steward: c.steward === true, agent: several ? c.source : '' })) : [];
@@ -196,7 +216,7 @@ function create(host, opts = {}) {
       const show = sources.optional(e.source, 'showNotices');
       if (!show) continue;
       let r = false;
-      try { r = show(list.map((c) => Object.assign({}, c))) === true; } catch (_) { r = false; }
+      try { r = show(list.map((c) => Object.assign({}, c)), { mode: cardMode() }) === true; } catch (_) { r = false; }
       if (r) drawn = true;
     }
     return drawn && list.length > 0;
@@ -742,6 +762,28 @@ function create(host, opts = {}) {
     dismissAttention: (sourceId, sessionId) => {
       if (typeof sourceId === 'string' && typeof sessionId === 'string') return needs.dismiss(sourceId, sessionId);
       return needs.dismissAll() > 0;
+    },
+    /* `mode`, one of CARD_MODES, as a panel's button names it; otherwise chosen from a list. */
+    chooseCardMode: async (mode) => {
+      let pick = typeof mode === 'string' && CARD_MODES[mode] ? mode : '';
+      if (!pick) {
+        const now = cardMode();
+        const qp = vscode.window.createQuickPick();
+        qp.placeholder = 'How the notice cards show';
+        qp.items = Object.keys(CARD_MODES).map((k) => ({ label: `$(${CARD_MODES[k].icon}) ${CARD_MODES[k].name}`,
+          description: k === now ? 'current' : '', detail: CARD_MODES[k].what, mode: k }));
+        qp.activeItems = qp.items.filter((i) => i.mode === now);
+        pick = await new Promise((resolve) => {
+          let done = false;
+          const end = (v) => { if (!done) { done = true; resolve(v); qp.dispose(); } };
+          qp.onDidAccept(() => end((qp.selectedItems[0] || qp.activeItems[0] || {}).mode || ''));
+          qp.onDidHide(() => end(''));
+          qp.show();
+        });
+      }
+      if (!pick || pick === cardMode()) return pick || undefined;
+      await cfg().update('notifications.cards', pick, vscode.ConfigurationTarget.Global);
+      return pick;
     },
     showAttention: async () => {
       const items = needs.items();

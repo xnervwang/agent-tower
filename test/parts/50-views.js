@@ -298,8 +298,9 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
       'alone, no view and no status bar entry is created');
     b.control.state.extensions.push(CODEX());
     b.control.fireExtensions();
-    eq([Object.keys(b.control.state.views).length, b.control.state.status.length], [2, 2],
-      'they are created when an extension that uses it is installed: the Conversations entry and the one for conversations that need the user');
+    eq([Object.keys(b.control.state.views).length, b.control.state.status.map((x) => x.id).sort()],
+      [2, ['agentPlus.attention', 'agentPlus.cardMode', 'agentPlus.conversations']],
+      'they are created when an extension that uses it is installed: the Conversations entry, the one for conversations that need the user, and the one for how the notice cards show');
     b.close();
     /* A source registering in a window where nothing declared the dependency builds the views, and is attached once. */
     const c = boot(root, tmp, { extensions: [], viewOptions: timing });

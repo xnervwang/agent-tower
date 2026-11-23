@@ -24,6 +24,7 @@ A dependency of Claude Code Plus and Codex Plus: installing either one installs 
 | `agentPlus.notifications.finished` | `true` | Notify about conversations that stopped with a reply you have not read (an envelope) |
 | `agentPlus.notifications.waiting` | `true` | Notify about conversations waiting for your permission or answer (a red dot) |
 | `agentPlus.notifications.style` | `popup` | `panel` draws them as a stack of cards, newest on top, in every agent panel of every window that can draw them, each card kept until you look at its conversation, dismiss it, or it no longer needs you; the notification is then shown only in a focused window that shows no such panel |
+| `agentPlus.notifications.cards` | `normal` | With `panel`, how the cards show in every window: `normal` keeps them on the stack, `folded` shows a new one for 5 seconds, `quiet` (do not disturb) shows none; the cards are kept in every mode. A status bar entry shows the mode and Agent Plus: Choose How the Notice Cards Show picks it |
 | `agentPlus.webviewRequestLimit` | `ask` | Raise VS Code's request limit: `ask` once per VS Code version, `raise` without asking, or `leave` it |
 
 ## What it costs in tokens

@@ -1151,6 +1151,42 @@ async function run({ exe, profile, env, playwright, out, check, note, look: look
     await clearToasts();
   });
 
+  await step('notify-card-mode', async () => {
+    needs('notify-panel');
+    await clearToasts();
+    const mode = () => src('return src.state.mode;');
+    const shows = async (name) => until(async () => { const e = await entry('cardMode'); return e && e.text.includes(name) ? e : null; }, 10000, 300);
+    await startWorking([conv('m-wait', 'Kept while folded', 'working', 'working')]);
+    await setting('agentPlus.notifications.style', 'panel');
+    await patch('m-wait', { state: 'prompt', activity: 'waiting' });
+    await until(async () => (await src('return src.state.cards.length;')) === 1, 10000, 300);
+    check(!!await shows('Normal') && (await mode()) === 'normal', 'with the style on panel, a status bar entry says the cards show as Normal, the mode the source is handed', [await entry('cardMode'), await mode()]);
+    const tip = await hoverText(entryLoc('cardMode'));
+    await unhover();
+    check(/Notice cards: Normal/.test(tip) && /1 card kept/.test(tip) && /Click to choose/.test(tip), 'its hover names the mode and the cards kept', tip);
+    await clearToasts();
+    await viaUi('agentPlus.chooseCardMode', () => entryLoc('cardMode').click());
+    const rows = await pickRows();
+    check(!!rows && ['Normal', 'Folded', 'Do not disturb'].every((n) => rows.some((r) => r.text.includes(n))) && rows.some((r) => /Normal.*current/.test(r.text)),
+      'a click on it lists the three modes, the current one marked', rows);
+    await pick('Folded');
+    check(!!await until(async () => (await userValue('agentPlus.notifications.cards')) === 'folded', 5000, 200), 'picking Folded writes it as agentPlus.notifications.cards', await userValue('agentPlus.notifications.cards'));
+    check(!!await shows('Folded') && !!await until(async () => (await mode()) === 'folded', 5000, 200), 'the entry says Folded and the source is handed that mode', [await entry('cardMode'), await mode()]);
+    await look('card-mode-entry', { expect: 'In the status bar at the bottom right, beside the bell with the number of conversations that need you, an entry with a fold icon and the word Folded.' },
+      page.locator('#workbench\\.parts\\.statusbar'));
+    await exec('agentPlus.chooseCardMode', 'quiet');
+    check(!!await shows('Do not disturb') && (await userValue('agentPlus.notifications.cards')) === 'quiet' && !!await until(async () => (await mode()) === 'quiet', 5000, 200),
+      'the command with a mode named sets it without asking: Do not disturb', [await entry('cardMode'), await mode()]);
+    check((await src('return src.state.cards.length;')) === 1, 'the card is still handed over, kept for when the mode is Normal again', await src('return src.state.cards.length;'));
+    await setting('agentPlus.notifications.cards', 'normal');
+    check(!!await shows('Normal'), 'set back to normal, the entry follows', await entry('cardMode'));
+    await setting('agentPlus.notifications.style', 'popup');
+    check(!!await until(async () => !await entry('cardMode'), 5000, 200), 'with the style back on popup the entry goes', await entry('cardMode'));
+    await exec('agentPlus.dismissAttention');
+    await startWorking([conv('quiet', 'Nothing to see', 'idle', 'stopped')]);
+    await clearToasts();
+  });
+
   /* ── the token mode ── */
   const tip = async () => { await clearToasts(); return hoverText(entryLoc('tokenMode')); };
   const tipFor = (mode, on, off) => [`Token mode: ${mode}`, `Adds to the agent's context: ${on.length ? on.join(', ') : 'nothing'}`,

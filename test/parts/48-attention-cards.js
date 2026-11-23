@@ -133,16 +133,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const b = boot(root, tmp, { config: style ? { 'agentPlus.notifications.style': style } : {},
       viewOptions: { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, openWaitMs: 100, attentionMs: 20, attentionWarmupMs: 0, attentionBatchMs: 10 } });
     b.vscode.window.state = { focused: true };
-    const handed = [];
+    const handed = [], options = [];
     const source = { protocol: 1, features, id: 'claude-code', label: 'Claude Code', listConversations: async () => [],
       listAllConversations: async () => [conv('n', 'waiting', 'Needs you')], open: async () => 'here' };
-    if (has) source.showNotices = (cards) => { handed.push(cards); return answer; };
+    if (has) source.showNotices = (cards, o) => { handed.push(cards); options.push(o); return answer; };
     b.api.registerSource(source);
     const said = () => b.control.state.said.filter((m) => /waiting for you/.test(m.message)).map((m) => m.message);
     const lastHanded = () => (handed.length ? handed[handed.length - 1] : null);
     /* The message, when there is one, is shown in the same pass that hands the card over. */
     for (let i = 0; i < 100 && !said().length && !(lastHanded() && lastHanded().length); i++) await wait(50);
-    return { b, handed, said, lastHanded };
+    return { b, handed, said, lastHanded, lastOptions: () => (options.length ? options[options.length - 1] : null) };
   };
   {
     const r = await run({ style: 'panel' });
@@ -172,10 +172,40 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'with the style left at popup, the message is shown as before and the sources are handed no cards');
     r.b.close();
   }
+  /* How the cards show: agentPlus.notifications.cards, handed over with the list, chosen with its command, and shown in a
+     status bar entry while the style is panel. */
+  {
+    const r = await run({ style: 'panel' });
+    const { b } = r;
+    const entry = () => b.control.state.status.find((s) => s.id === 'agentPlus.cardMode') || {};
+    eq(r.lastOptions(), { mode: 'normal' }, 'the cards are handed over with the mode, normal unless agentPlus.notifications.cards says otherwise');
+    eq([entry().shown, entry().text, entry().command, /1 card kept/.test(String(entry().tooltip || ''))],
+      [true, '$(bell) Normal', 'agentPlus.chooseCardMode', true], 'with the style on panel a status bar entry names the mode and the cards kept, and opens the choice');
+    let listed = null;
+    b.control.state.onQuickPick = (qp) => { listed = qp.items.map((i) => i.mode); qp.accept(qp.items.find((i) => i.mode === 'folded')); };
+    await b.vscode.commands.executeCommand('agentPlus.chooseCardMode');
+    eq([listed, b.control.state.config['agentPlus.notifications.cards']], [['normal', 'folded', 'quiet'], 'folded'],
+      'the command lists the three modes and writes the one picked as the setting');
+    b.control.changeConfig(['agentPlus.notifications.cards']);
+    eq([r.lastOptions(), entry().text], [{ mode: 'folded' }, '$(fold) Folded'], 'and the cards are handed over again with that mode, which the entry shows');
+    const picks = b.control.state.quickPicks.length;
+    await b.vscode.commands.executeCommand('agentPlus.chooseCardMode', 'quiet');
+    b.control.changeConfig(['agentPlus.notifications.cards']);
+    eq([b.control.state.config['agentPlus.notifications.cards'], b.control.state.quickPicks.length - picks, r.lastOptions(), entry().text],
+      ['quiet', 0, { mode: 'quiet' }, '$(bell-slash) Do not disturb'], 'a mode named with the command is set without asking');
+    eq((r.lastHanded() || []).length, 1, 'in every mode the cards are kept and handed over');
+    b.control.state.config['agentPlus.notifications.style'] = 'popup';
+    b.control.changeConfig(['agentPlus.notifications.style']);
+    eq(entry().shown, false, 'with the style back at popup the entry goes');
+    r.b.close();
+  }
   {
     const pkg = require(path.join(root, 'package.json'));
     const prop = pkg.contributes.configuration.properties['agentPlus.notifications.style'];
     eq([prop && prop.enum, prop && prop.default, pkg.contributes.commands.some((c) => c.command === 'agentPlus.dismissAttention')],
       [['popup', 'panel'], 'popup', true], 'agentPlus.notifications.style is popup or panel, popup by default, and the dismiss command is declared');
+    const mode = pkg.contributes.configuration.properties['agentPlus.notifications.cards'];
+    eq([mode && mode.enum, mode && mode.default, pkg.contributes.commands.some((c) => c.command === 'agentPlus.chooseCardMode')],
+      [['normal', 'folded', 'quiet'], 'normal', true], 'agentPlus.notifications.cards is normal, folded or quiet, normal by default, and its command is declared');
   }
 };

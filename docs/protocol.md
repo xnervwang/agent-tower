@@ -95,7 +95,7 @@ Only `protocol` and `id` are required. A missing member, or one that throws when
 | `shows(sessionId)` | Whether this window shows that conversation where `sessionForTab` cannot see it, such as a sidebar (see Opening) |
 | `openHere(sessionId, row)` | `Promise<boolean>`: open the conversation in this window, after no window took the request and the user picked Open it here |
 | `open(sessionId, row)` | `Promise<'here'\|'sent'\|'nowhere'>`: bring the conversation to the front in whichever window shows it, and that window with it. Without it the core does this itself through `reveal` in each window (see Notifications) |
-| `showNotices(cards)` | Called only when `features` lists `'showNotices'`. Draws `cards` (see Cards) in this window's panels of the source, replacing what it drew before; `[]` takes them away. Returns synchronously whether this window has a panel of the source on screen, where they are drawn |
+| `showNotices(cards, options)` | Called only when `features` lists `'showNotices'`. Draws `cards` (see Cards) in this window's panels of the source as `options.mode` says, replacing what it drew before; `[]` takes them away. Returns synchronously whether this window has a panel of the source on screen, where they are drawn |
 
 ## Conversations
 
@@ -129,7 +129,7 @@ Only `protocol` and `id` are required. A missing member, or one that throws when
 | Buttons | A plain message with two buttons: Dismiss, and Open, or Show them when it is about several conversations. Open brings the conversation to the front (see Opening). The core cannot close the message: VS Code moves it into its notification list after a few seconds |
 | Style | `agentPlus.notifications.style`: `popup` (the default) shows the plain message; `panel` hands the cards to the sources, and the window with the focus shows the plain message only when no source answered that it has a panel on screen |
 | Opening | `open()` when the source has it; else `reveal` in this window, then a request in `open/` under the shared folder that the window showing the conversation takes; that window reveals the conversation and brings itself to the front with VS Code's command line. A request nobody takes in 5 seconds is withdrawn, and the user is told no window has the conversation, with an Open it here button when the source has `openHere` |
-| Settings | `agentPlus.notifications.enabled`, `.finished`, `.waiting`, `.style` |
+| Settings | `agentPlus.notifications.enabled`, `.finished`, `.waiting`, `.style`, `.cards` |
 
 ### Cards
 
@@ -138,7 +138,8 @@ Only `protocol` and `id` are required. A missing member, or one that throws when
 | What | Each conversation announced as above is a card until it no longer needs the user in the way it was announced, the user looks at it (`front` of the window with the focus) in any window, or a window dismisses it. A conversation announced again later gets a new card |
 | Same in every window | A window's file also lists `cards`, `[sourceId, sessionId, kind, at]`, and `gone`, `[sourceId, sessionId, at]`: the cards it keeps, and when each card it dropped was dropped. Every window takes in the others' `cards` and `gone`; a card is dropped once any window has a `gone` entry for that conversation at or after the card's `at`. A `gone` entry is kept 10 minutes. A window that opens shows the cards at once |
 | `at` | Each item in a window's file carries `since`, epoch milliseconds, when that window first reported the conversation in the way it needs the user now. A card's `at` is the earliest `since` among the windows that report it so; for an item without `since`, from an older version, it is when the window first read it so |
-| Handed over | `showNotices(cards)` on every source that lists it, in every window, with the whole list whenever it changes, when a source registers, and when the style changes; `[]` while the style is `popup`. Newest first |
+| Handed over | `showNotices(cards, { mode })` on every source that lists it, in every window, with the whole list whenever it changes, when a source registers, and when the style or the mode changes; `[]` while the style is `popup`. Newest first |
+| Mode | `agentPlus.notifications.cards`, one value for every window: `'normal'` draws every card; `'folded'` draws a card that arrives while the panel is open for 5 seconds, longer while the pointer or the focus is on it, and then nothing; `'quiet'` draws nothing. The list is the same in every mode, so switching back to `'normal'` draws every card that still applies. A panel's own buttons for the other modes run `agentPlus.chooseCardMode(mode)`; with no mode it asks with a list. While the style is `panel` a status bar entry names the mode and opens that list |
 | A card | `sourceId`, `sessionId`, `kind` (`'waiting'` or `'finished'`), `at`, `title` (drawn with `withMarks()`, as everywhere), `steward`, and `agent`: the source's label when more than one source is registered, else `''`. A source draws the cards of every source, and does not draw a conversation's own card in the panel that shows that conversation |
 | Opening | `agentPlus.openAttention(sourceId, sessionId)`, as Opening above |
 | Dismissing | `agentPlus.dismissAttention(sourceId, sessionId)` drops one card in every window; with no arguments, every card |
