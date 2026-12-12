@@ -1939,6 +1939,23 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         ['waiting for "An old helper"', 'link']]),
       'the plan bar\'s hover list names what each waiting row waits for, in plan order, as links', got && got.words);
       if (got) {
+        /* Text widths come from ranges: a grid cell is as wide as its column, so its own width would always match. */
+        const fit = await got.f.evaluate(() => {
+          const l = document.querySelector('[data-agent-plus-plan-bar-list]');
+          const px = (v) => parseFloat(v) || 0;
+          const text = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+          const ls = getComputedStyle(l);
+          const inner = l.getBoundingClientRect().width - px(ls.paddingLeft) - px(ls.paddingRight) - px(ls.borderLeftWidth) - px(ls.borderRightWidth);
+          let widest = 0;
+          for (const el of l.children) {
+            if (!el.classList.contains('apb-li')) { widest = Math.max(widest, text(el)); continue; }
+            const s = getComputedStyle(el);
+            const cells = [...el.querySelectorAll('.apb-text, .apb-wait')].map(text);
+            widest = Math.max(widest, px(s.paddingLeft) + el.querySelector('.apb-icon').getBoundingClientRect().width + px(s.columnGap) + Math.max(...cells));
+          }
+          return { inner: Math.round(inner), widest: Math.round(widest) };
+        });
+        check(fit.inner - fit.widest <= 4, 'the plan bar\'s hover list is no wider than its widest line, with a waiting line under its row\'s title', fit);
         await look('plan-waits-for-bar', { pointer: true, expect: 'The plan bar in the dark theme with one grey waiting bubble counting 3, and above it its hover list: 3 rows not done, then 2 Publish, 3 Review and 4 Old helper, each with a grey clock, and under each, on its own line indented to the title of its row, its waiting words in full in the link colour: waiting for row 1 "Build" (done), waiting for "Keeps a brief" and waiting for "An old helper".' }, await box(got.f));
         const clicks = (await src('return src.state.openClicks;')).length;
         await got.f.locator('[data-agent-plus-plan-bar-list] .apb-wait').filter({ hasText: 'waiting for row 1' }).first().click({ timeout: 5000 });
