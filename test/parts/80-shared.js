@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * shared/ holds the code Claude Code Plus and Codex Plus each ship a copy of. Every file there names its own path as
+ * shared/ holds the code Claude Code Plus, Codex Plus and OpenCode Agent Plus each ship a copy of. Every file there names its own path as
  * its source, pack-vsix.js reads .vscodeignore as vsce does, make-manifest.js refuses a file with no extension or a
  * missing license, and sync-shared.js copies files, records their hashes and fails on a copy edited in place.
  * pack-check.js also runs on this repository's own package.

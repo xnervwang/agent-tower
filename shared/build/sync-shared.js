@@ -5,7 +5,7 @@
 
 'use strict';
 /*
- * Code shared by Claude Code Plus and Codex Plus lives in Agent Plus's shared/ folder, and each extension ships a copy
+ * Code shared by Claude Code Plus, Codex Plus and OpenCode Agent Plus lives in Agent Plus's shared/ folder, and each ships a copy
  * at the path it requires it from. shared.json at the repository root lists each copy (path, source path, sha256) and
  * the Agent Plus commit of the last sync. An entry with a `fill` is generated instead of copied: the file at `from` is a
  * template, and every line that is exactly {{name}} is replaced by the block of that name in the fill, another file in
