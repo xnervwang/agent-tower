@@ -5,10 +5,10 @@
 'use strict';
 /*
  * Which folder is Claude Code Plus's plugin data folder (shared/plugin/hooks/claude_data.py): the folder under the new
- * name once it has the mark, else the one under the earlier name. claude_data.py's own functions are checked with only the
- * earlier folder, with both and no mark, and after the move. Before and after the move, what the hooks are handed, what
- * plan-row.py writes, what steward.py reads and the supervisors' table that Claude Code's and Codex's plugins find all
- * end up in the folder in use.
+ * name once it has the mark, else the one under the earlier name. claude_data.py's own functions are checked with only
+ * the earlier folder, with both and no mark, and after the move. Before and after the move, what the hooks are handed,
+ * what plan-row.py writes, what steward.py reads and the supervisors' table that Claude Code's and Codex's plugins find
+ * all end up in the folder in use.
  */
 const cp = require('child_process');
 const fs = require('fs');
