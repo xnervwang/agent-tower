@@ -45,7 +45,7 @@ skillfind caches the skill files it has read and keeps a log of the last 1,000 s
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentPlus.skillSearch` | `auto` | `auto` turns search on when the agent's list omits skills or cuts descriptions short. `on` enables search in every conversation. `off` disables it in every conversation. |
+| `agentPlus.skillSearch` | `auto` | `auto` turns search on when the agent's list omits skills or cuts descriptions short. `on` enables search in every conversation, except in OpenCode 1, which gives the plugin no skill list. `off` disables it in every conversation. |
 
 All three extensions use the same user setting. You cannot set it for a single workspace.
 
