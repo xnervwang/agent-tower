@@ -9,9 +9,8 @@ and the relay folder.
 Claude Code names a plugin's data folder <plugin>-<marketplace> in <config>/plugins/data. The plugin's marketplace was
 renamed, so the folder has a second name, and Claude Code Plus moves the folder to it when it starts. It leaves a link
 of the earlier name to the moved folder (a junction on Windows), so that what still uses the earlier name reaches the
-same files: a conversation that started before the move, which Claude Code goes on handing the earlier folder, and a
-release of an extension that reads the folder from before this rule. Claude Code Plus removes the link only once nothing
-can be using the earlier name any more.
+same files: a conversation that started before the move, and a release of an extension that reads the folder from before
+this rule. Claude Code Plus removes the link only once nothing can be using the earlier name any more.
 
 Readers use the path named NAME only if that folder holds MARK. Otherwise they use the path named EARLIER_NAME,
 regardless of which folders exist.
@@ -19,9 +18,9 @@ regardless of which folders exist.
 If no folder named NAME holds files yet, Claude Code Plus writes MARK into the folder named EARLIER_NAME and then
 renames that folder to NAME. If a conversation runs under the new marketplace name before the move, Claude Code creates
 the folder named NAME and hooks write to it. Claude Code Plus copies the files if that folder already holds files or if
-the rename fails. Claude Code Plus copies everything from EARLIER_NAME into NAME, then writes MARK into NAME. It copies
-any intervening writes to EARLIER_NAME into NAME before replacing EARLIER_NAME with the link. With either method, MARK
-appears in NAME only after the files are there, so no reader selects NAME while it is empty.
+the rename fails. It copies any intervening writes to EARLIER_NAME into NAME before replacing EARLIER_NAME with the
+link. With either method, MARK appears in NAME only after the files are there, so no reader selects NAME while it is
+empty.
 
 Before moving anything, Claude Code Plus checks whether it can create a link named EARLIER_NAME in
 <config>/plugins/data. If it cannot, nothing moves and the plugin stays registered under the earlier marketplace name.

@@ -143,7 +143,7 @@ function newestQuestion(file) {
 
 
 /* Sets up Claude Code Plus's data folder in the .claude folder of `home` as moved: under the new name, with the mark in
-   it, so that shared/plugin/hooks/claude_data.py takes it for the folder in use. The names are read from that file. */
+   it, so that shared/plugin/hooks/claude_data.py takes it for the folder in use. */
 function claudePlans(home) {
   const rule = fs.readFileSync(path.join(__dirname, '..', '..', 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
   const named = (constant) => rule.match(new RegExp(`^${constant} = "([^"]+)"$`, 'm'))[1];

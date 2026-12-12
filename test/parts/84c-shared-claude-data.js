@@ -37,8 +37,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     try { return JSON.parse(r.stdout); } catch (_) { return { status: r.status, err: (r.stderr || r.stdout || '').slice(-600) }; }
   };
   const run = (hooks, config, script, args) => cp.spawnSync(python, ['-B', path.join(hooks, script), ...args], { encoding: 'utf8', env: env(config), input: '' });
-  /* A configuration folder in one of three states: only the earlier folder; both, the new one without the mark (as
-     Claude Code leaves it when a conversation of the plugin under its new marketplace name runs before the move); and
+  /* A configuration folder in one of three states: only the earlier folder; both, the new one without the mark; and
      after the move. */
   const state = (kind) => {
     const config = tmp(`claude-data-${kind}`), data = path.join(config, 'plugins', 'data');

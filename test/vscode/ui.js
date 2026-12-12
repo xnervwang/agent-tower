@@ -4475,8 +4475,6 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       }
       fs.copyFileSync(path.join(repo, 'shared', 'plugin', 'opencode', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
       const config = path.join(path.dirname(profile.home), 'claude-config');
-      /* Claude Code Plus's data folder, set up as moved so that shared/plugin/hooks/claude_data.py takes it for the one
-         in use. */
       const rule = fs.readFileSync(path.join(repo, 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
       const named = (constant) => rule.match(new RegExp(`^${constant} = "([^"]+)"$`, 'm'))[1];
       const claudeData = path.join(config, 'plugins', 'data', named('NAME'));
