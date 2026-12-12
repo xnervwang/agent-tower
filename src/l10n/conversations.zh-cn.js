@@ -4,7 +4,7 @@
 
 'use strict';
 /* Simplified Chinese for the Conversations and Answer views (src/conversations-text.js has the English and what each
-   entry is for). From src/l10n/conversations.zh-cn.js of vscode-claude-code-extras bb28f51. */
+   entry is for). From src/l10n/conversations.zh-cn.js of vscode-claude-code-plus bb28f51. */
 module.exports = {
   view: '对话',
   state: { prompt: '停在权限提示', needs: '要你定', working: '在跑', unread: '已回复未读', idle: '空闲' },

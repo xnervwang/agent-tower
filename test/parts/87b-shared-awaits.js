@@ -19,7 +19,7 @@ const SOURCE = { claude: 'claude-code', codex: 'codex', opencode: 'opencode-plus
 const OTHER = { claude: '11111111-2222-3333-4444-555555555555', codex: '11111111-2222-3333-4444-555555555555', opencode: 'ses_aaaabbbbccccddddeeeeffff00' };
 const CC = '99999999-8888-7777-6666-555555555555';
 
-module.exports = async ({ eq, note, tmp, root }) => {
+module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   const shared = path.join(root, 'shared', 'plugin');
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
   if (!python) { note('no Python 3.7 or later here: the row command was not run'); return; }
@@ -75,8 +75,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const p = fresh('titles');
       attention([]);
       fs.writeFileSync(path.join(p.data, OTHER[agent] + '.title.json'), JSON.stringify({ format: 1, title: 'Recorded beside it', by: 'user', at: Date.now() }));
-      const ccData = path.join(claudeHome, 'plugins', 'data', 'agent-work-plan-claude-code-extras');
-      fs.mkdirSync(ccData, { recursive: true });
+      const ccData = claudeData(claudeHome);
       fs.writeFileSync(path.join(ccData, CC + '.title.json'), JSON.stringify({ format: 1, title: 'A Claude Code one', by: 'self', at: Date.now() }));
       row(p, 'set', '3', 'waiting', '--awaits', key(OTHER[agent]));
       row(p, 'set', '4', 'waiting', '--awaits', `claude-code:${CC.toUpperCase()}`);

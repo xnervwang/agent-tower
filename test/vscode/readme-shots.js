@@ -104,7 +104,7 @@ function seed(pack, manifest, home, folder) {
     const src = path.join(pack, 'claude', id);
     write(path.join(home, '.claude', 'projects', folderName(folder), `${as}.jsonl`), fix(fs.readFileSync(path.join(src, 'transcript.jsonl'), 'utf8')));
     if (fs.existsSync(path.join(src, 'plan.json'))) {
-      write(path.join(home, '.claude', 'plugins', 'data', 'agent-work-plan-claude-code-extras', `${as}.json`), fix(fs.readFileSync(path.join(src, 'plan.json'), 'utf8')));
+      write(path.join(claudePlans(home), `${as}.json`), fix(fs.readFileSync(path.join(src, 'plan.json'), 'utf8')));
     }
     if (fs.existsSync(path.join(src, 'scratch'))) fs.cpSync(path.join(src, 'scratch'), path.join(home, '.claude', 'scratch', folderName(folder), as), { recursive: true });
   }
@@ -141,6 +141,17 @@ function newestQuestion(file) {
   return best.number;
 }
 
+
+/* Claude Code Plus's data folder under the home folder `home`, made the one in use by the rule of
+   shared/plugin/hooks/claude_data.py, whose names are read from it. */
+function claudePlans(home) {
+  const rule = fs.readFileSync(path.join(__dirname, '..', '..', 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
+  const named = (constant) => rule.match(new RegExp(`^${constant} = "([^"]+)"$`, 'm'))[1];
+  const dir = path.join(home, '.claude', 'plugins', 'data', named('NAME'));
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, named('MARK')), '{}\n');
+  return dir;
+}
 function writeSettings(user, model) {
   fs.mkdirSync(path.join(user, 'User'), { recursive: true });
   fs.writeFileSync(path.join(user, 'User', 'settings.json'), JSON.stringify({

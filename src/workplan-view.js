@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The work plan as a native VS Code tree view. From src/workplan-view.js of vscode-claude-code-extras bb28f51.
+ * The work plan as a native VS Code tree view. From src/workplan-view.js of vscode-claude-code-plus bb28f51.
  *
  * Native rather than a webview of our own making, because everything a tree needs - collapsing, icons, keyboard
  * navigation, hover, the platform's own look in either theme - already exists here and would otherwise be rewritten in

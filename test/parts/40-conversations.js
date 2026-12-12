@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The Conversations tree: every source's conversations sorted and filtered together, rows carrying their source, and
- * the logo with a state dot. Adapted from "Conversations tab with several sources" in vscode-claude-code-extras'
+ * the logo with a state dot. Adapted from "Conversations tab with several sources" in vscode-claude-code-plus'
  * test/check.js.
  */
 const fs = require('fs');

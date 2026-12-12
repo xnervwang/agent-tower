@@ -4475,7 +4475,13 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       }
       fs.copyFileSync(path.join(repo, 'shared', 'plugin', 'opencode', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
       const config = path.join(path.dirname(profile.home), 'claude-config');
-      const relay = path.join(config, 'plugins', 'data', 'agent-work-plan-claude-code-extras', 'relay');
+      /* Claude Code Plus's data folder, made the one in use by the rule of shared/plugin/hooks/claude_data.py. */
+      const rule = fs.readFileSync(path.join(repo, 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
+      const named = (constant) => rule.match(new RegExp(`^${constant} = "([^"]+)"$`, 'm'))[1];
+      const claudeData = path.join(config, 'plugins', 'data', named('NAME'));
+      fs.mkdirSync(claudeData, { recursive: true });
+      fs.writeFileSync(path.join(claudeData, named('MARK')), '{}\n');
+      const relay = path.join(claudeData, 'relay');
       const supLine = require(path.join(repo, 'src', 'supervisor-line.js'));
       const write = (text) => new Promise((resolve) => {
         const c = cp.spawn(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, sys.argv[1])\nimport supervising as S\n`

@@ -18,7 +18,7 @@ const LEAD = S(1), M = S(4);
 const CX = 'codex:019a-Thread1', OC = 'opencode-plus:ses_SuperVisor01';
 const CXM = 'codex:Managed2', OCM = 'opencode-plus:ses_Managed03', OCM2 = 'opencode-plus:ses_Managed04';
 
-module.exports = async ({ eq, note, tmp, root }) => {
+module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
   if (!python) { note('no Python 3.7 or later here: the supervisor peek and list checks were not run'); return; }
   const shared = path.join(root, 'shared', 'plugin');
@@ -38,8 +38,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   };
   const of = { claude: plugin('claude'), codex: plugin('codex'), opencode: plugin('opencode') };
   const config = tmp('peek-config'), home = tmp('peek-shared');
-  const data = path.join(config, 'plugins', 'data', 'agent-work-plan-claude-code-extras');
-  fs.mkdirSync(data, { recursive: true });
+  const data = claudeData(config);
   const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home, CLAUDE_CODE_SESSION_ID: '',
     PLUGIN_DATA: '', CLAUDE_PLUGIN_DATA: '' };
   const run = (agent, script, args, input = '') => {

@@ -6,7 +6,7 @@
 /*
  * The views and what keeps them current: the work plan of the conversation in front, the Conversations tree with its
  * status bar entry, and the Answer view with the delivery of answers. From the host part of extension.js in
- * vscode-claude-code-extras bb28f51, with no source built in: every conversation comes from a registered source.
+ * vscode-claude-code-plus bb28f51, with no source built in: every conversation comes from a registered source.
  *
  * Built by src/host.js once something uses this extension. In Restricted Mode they read and draw only: no answer is
  * sent or taken, no icon is written, VS Code's files are left alone.

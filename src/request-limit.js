@@ -8,7 +8,7 @@
  * the views start so the window is not held up, and only in a trusted window. It asks once for each new VS Code build
  * on each client or, if agentPlus.webviewRequestLimit says so, raises the limit again without asking. On Linux it never
  * raises on its own: VS Code added the limit there because too many open files can crash a window. From the request
- * limit part of extension.js in vscode-claude-code-extras bb28f51, and src/request-limit.js of vscode-codex-extras,
+ * limit part of extension.js in vscode-claude-code-plus bb28f51, and src/request-limit.js of vscode-codex-extras,
  * which this replaces in both.
  *
  * Raising and putting back are the same kind of operation and run one at a time, each carrying the number of the

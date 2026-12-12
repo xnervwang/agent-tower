@@ -22,7 +22,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 /* `o` with its keys in order, for comparing requests whatever order their fields were written in. */
 const sorted = (o) => Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]));
 
-module.exports = async ({ eq, note, tmp, root }) => {
+module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
   if (!python) { note('no Python 3.7 or later here: the supervisor request checks were not run'); return; }
   const shared = path.join(root, 'shared', 'plugin');
@@ -319,8 +319,7 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
 
   /* ── The injection's check, in an agent whose plugin has the table reader for its supervisor tools ── */
   {
-    const data = path.join(config, 'plugins', 'data', 'agent-work-plan-claude-code-extras');
-    fs.mkdirSync(data, { recursive: true });
+    const data = claudeData(config);
     fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify(table()));
     const managed = (agent, session, steward) => {
       const d = tmp(`requests-inject-${agent}`);

@@ -7,7 +7,7 @@
  * The Answer view, beside the Conversations tree in the same panel tab: the question clicked in the tree, the row it is
  * on, and a box to answer it in, several lines long. Sending hands the answer to src/answers.js, which gets it to the
  * window showing that conversation. What was typed and not sent is kept for each question while the window is open.
- * From src/answer-view.js of vscode-claude-code-extras bb28f51.
+ * From src/answer-view.js of vscode-claude-code-plus bb28f51.
  *
  * Only an answer known to have been submitted clears its draft, and only while the box still holds exactly what was
  * sent: the reader can keep typing while one is on its way, and what they typed next is theirs. While one is on its

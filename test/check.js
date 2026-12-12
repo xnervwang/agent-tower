@@ -10,7 +10,7 @@
  *   node test/check.js answers    only the parts whose file name contains "answers"
  *
  * Each file in test/parts/ is one subject and runs in file-name order. A part exports a function taking the shared
- * harness (ok, bad, note, eq, tmp, root, wait); a part that cannot run here says so with note() rather than passing
+ * harness (ok, bad, note, eq, tmp, root, wait, claudeData); a part that cannot run here says so with note() rather than passing
  * silently, and the count of those is printed with the total.
  */
 const fs = require('fs');
@@ -36,6 +36,17 @@ let n = 0;
 /** A fresh empty directory for one check, removed with the rest when the suite ends. */
 const tmp = (name = 'd') => { const d = path.join(scratch, `${++n}-${name}`); fs.mkdirSync(d, { recursive: true }); return d; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/* Claude Code Plus's plugin data folder under Claude Code's configuration folder `config`, made the folder in use by the
+   rule in shared/plugin/hooks/claude_data.py, whose names are read from it. Returns the folder. */
+const claudeRule = fs.readFileSync(path.join(root, 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
+const claudeName = (constant) => claudeRule.match(new RegExp(`^${constant} = "([^"]+)"$`, 'm'))[1];
+const claudeData = (config) => {
+  const d = path.join(config, 'plugins', 'data', claudeName('NAME'));
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, claudeName('MARK')), '{}\n');
+  return d;
+};
+claudeData.names = { name: claudeName('NAME'), earlier: claudeName('EARLIER_NAME'), mark: claudeName('MARK') };
 
 const only = process.argv[2] || '';
 (async () => {
@@ -44,7 +55,7 @@ const only = process.argv[2] || '';
     if (only && !f.includes(only)) continue;
     console.log(`\n── ${f.replace(/\.js$/, '')}`);
     try {
-      await require(path.join(dir, f))({ ok, bad, note, eq, tmp, root, wait });
+      await require(path.join(dir, f))({ ok, bad, note, eq, tmp, root, wait, claudeData });
     } catch (e) {
       bad(`${f} threw: ${e && e.stack || e}`);
     }

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Delivery of answers typed in the Answer view. From src/answers.js of vscode-claude-code-extras bb28f51, moved to a
+ * Delivery of answers typed in the Answer view. From src/answers.js of vscode-claude-code-plus bb28f51, moved to a
  * folder no editor owns and given four outcomes. Messages a dependent extension sends through deliver() go the same way,
  * and their outcome goes back to the caller.
  *

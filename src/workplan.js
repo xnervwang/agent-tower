@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Reading a work plan: what one conversation still has to do, from a file the conversation itself maintains at the path
- * its source gives (planPath()). From src/workplan.js of vscode-claude-code-extras bb28f51, without the parts that
+ * its source gives (planPath()). From src/workplan.js of vscode-claude-code-plus bb28f51, without the parts that
  * belong to Claude Code's own source (where its plans live, and deleting those of conversations that are gone).
  *
  * Nothing here writes those files, and nothing here deletes them. The shape below is the whole contract between this

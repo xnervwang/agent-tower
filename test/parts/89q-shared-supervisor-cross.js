@@ -80,7 +80,7 @@ const agent = (id, label, sessions) => {
   return { source, typed, asked, called, forget: () => { calls.length = 0; } };
 };
 
-module.exports = async ({ eq, note, tmp, root, wait }) => {
+module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
   if (!python) { note('no Python 3.7 or later here: the supervisors across agents were not run'); return; }
   const line = require(path.join(root, 'src', 'supervisor-line.js'));
@@ -98,9 +98,8 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
 
   /* Claude Code Plus's data folder, with the table it writes: each supervisor leads the conversations of its pairings. */
   const config = tmp('cross-config');
-  const data = path.join(config, 'plugins', 'data', 'agent-work-plan-claude-code-extras');
+  const data = claudeData(config);
   const relayDir = path.join(data, 'relay');
-  fs.mkdirSync(data, { recursive: true });
   const plans = tmp('cross-plans');
   const planOf = (key) => path.join(plans, `${split(key)[1]}.json`);
   const table = { version: 5, stewards: {}, leads: {}, tickets: {} };

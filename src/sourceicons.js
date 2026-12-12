@@ -9,7 +9,7 @@
  * The logo is read from the agent's own extension, so none is shipped here; the dotted copies are written to this
  * extension's storage on first use.
  * SVG files cannot use theme colours, so COLORS holds the default light and dark theme values. From src/sourceicons.js
- * of vscode-claude-code-extras bb28f51.
+ * of vscode-claude-code-plus bb28f51.
  */
 const crypto = require('crypto');
 const fs = require('fs');

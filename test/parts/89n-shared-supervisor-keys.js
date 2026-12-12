@@ -19,7 +19,7 @@ const LEAD = S(1), M = S(4), M2 = S(5);
 const CX = 'codex:019a-Thread1', OC = 'opencode-plus:ses_SuperVisor01';
 const CXM = 'codex:Managed2', OCM = 'opencode-plus:ses_Managed03';
 
-module.exports = async ({ eq, note, tmp, root }) => {
+module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
   if (!python) { note('no Python 3.7 or later here: the supervisor key checks were not run'); return; }
   const line = require(path.join(root, 'src', 'supervisor-line.js'));
@@ -127,10 +127,11 @@ os.environ["HOME"] = sys.argv[3]
 print(json.dumps([names, mine, t.claude_data_dir()]))`,
     [JSON.stringify(['codex:abc', OC, LEAD.toUpperCase(), `claude-code:${LEAD}`, 'CODEX:abc', 'no key', '', 'codex:a:b']), '/config/here', '/home/someone']);
     eq(got, [['codex__abc', 'opencode-plus__ses_SuperVisor01', LEAD, LEAD, '', '', '', ''],
-      path.join('/config/here', 'plugins', 'data', 'agent-work-plan-claude-code-extras'),
-      path.join('/home/someone', '.claude', 'plugins', 'data', 'agent-work-plan-claude-code-extras')],
+      path.join('/config/here', 'plugins', 'data', claudeData.names.earlier),
+      path.join('/home/someone', '.claude', 'plugins', 'data', claudeData.names.earlier)],
     'file_name() leaves a bare id as it is, in lower case, makes the colon of any other key "__", and gives nothing for what is not a key; '
-      + 'claude_data_dir() is Claude Code Plus\'s plugin data under CLAUDE_CONFIG_DIR, or ~/.claude without it');
+      + 'claude_data_dir() is Claude Code Plus\'s plugin data under CLAUDE_CONFIG_DIR, or ~/.claude without it, under its earlier name while '
+      + 'no folder of the new name holds the mark');
   }
 
   /* ── The supervisor's first line: one set of examples for both readings ── */

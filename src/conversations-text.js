@@ -6,7 +6,7 @@
 /*
  * Interface strings for the Conversations view, the Answer view and the status bar entry, by language. Row titles and
  * questions are shown as the conversation wrote them, and so are a work plan's state names (`doing`, `todo`), which the
- * user and the agents use as they are. From src/conversations-text.js of vscode-claude-code-extras bb28f51.
+ * user and the agents use as they are. From src/conversations-text.js of vscode-claude-code-plus bb28f51.
  */
 const TEXT = {
   en: {

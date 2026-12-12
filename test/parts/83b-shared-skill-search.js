@@ -21,7 +21,7 @@ const VENDORED = ['LICENSE', 'skillfind/__init__.py', 'skillfind/__main__.py', '
   'skillfind/frontmatter.py', 'skillfind/reader.py', 'skillfind/store.py'];
 const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
-module.exports = async ({ eq, note, tmp, root }) => {
+module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   const vendor = path.join(root, 'shared', 'vendor');
   const sync = require(path.join(root, 'shared', 'build', 'sync-shared.js'));
 
@@ -141,7 +141,7 @@ print(json.dumps([names, [bool(C.PLAN_NAME.match(n)) for n in names], len(suffix
     const home = tmp(`skill-search-home-${agent}`);
     const env = { claude: { CLAUDE_CONFIG_DIR: home, CLAUDE_PLUGIN_DATA: '' }, codex: { CODEX_HOME: home, PLUGIN_DATA: '', CLAUDE_PLUGIN_DATA: '' },
       opencode: { OPENCODE_AGENT_PLUS_HOME: home } }[agent];
-    const data = { claude: path.join(home, 'plugins', 'data', 'agent-work-plan-claude-code-extras'),
+    const data = { claude: agent === 'claude' ? claudeData(home) : '',
       codex: path.join(home, 'plugins', 'data', 'agent-work-plan-codex-extras'), opencode: path.join(home, 'plans') }[agent];
     fs.mkdirSync(data, { recursive: true });
     const cache = tmp(`skill-search-cache-${agent}`);

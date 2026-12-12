@@ -6,7 +6,7 @@
 /*
  * The Conversations view, a tab of its own in the panel: one row per conversation of this workspace, and under it its
  * questions and its `doing` rows. src/conversations.js builds the list. From src/conversations-view.js of
- * vscode-claude-code-extras bb28f51.
+ * vscode-claude-code-plus bb28f51.
  *
  * The host sets `source` ({ id, label }) on each row, `briefs` when that source lists 'brief' in its features, and, with
  * more than one source registered, `icon` when the logo can be drawn (src/sourceicons.js).
