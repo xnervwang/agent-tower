@@ -22,6 +22,8 @@ const dependents = require('./dependents');
 const compat = require('./compat');
 const PACKAGE = require('../package.json');
 const noticeTime = require('./notice-time');
+/* The button of the notice shown while nothing that uses Agent Plus is installed. */
+const INSTALL_ONE = 'Install One...';
 const confirmRequest = require('./confirm-request');
 const updateNotice = require('./update-notice');
 
@@ -373,11 +375,20 @@ function start(context, log, opts = {}) {
       if (pick === put) await limit.putBack();
       return;
     }
-    const buttons = dependents.KNOWN.map((k) => `Install ${k.name}`);
+    /* One button opening a list: a button per extension no longer fits on a notification once there are three. */
     const used = dependents.nameList(dependents.KNOWN.map((k) => k.name));
     const pick = await noticeTime.info(vscode, `Agent Plus is used by ${used}, `
-      + 'which install it themselves. On its own it does nothing.', ...buttons);
-    const chosen = dependents.KNOWN[buttons.indexOf(pick)];
+      + 'which install it themselves. On its own it does nothing.', INSTALL_ONE);
+    if (pick !== INSTALL_ONE) return;
+    const qp = vscode.window.createQuickPick();
+    qp.title = 'Install an extension that uses Agent Plus';
+    qp.items = dependents.KNOWN.map((k) => ({ label: k.name, description: k.id, id: k.id }));
+    const chosen = await new Promise((resolve) => {
+      qp.onDidAccept(() => { resolve(qp.selectedItems[0] || qp.activeItems[0]); qp.hide(); });
+      qp.onDidHide(() => resolve(undefined));
+      qp.show();
+    });
+    qp.dispose();
     if (chosen) await vscode.commands.executeCommand('workbench.extensions.installExtension', chosen.id);
   };
 

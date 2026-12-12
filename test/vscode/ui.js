@@ -424,8 +424,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await open('alone', []);
   await step('alone', async () => {
     const notice = await toastWith(ALONE, 30000);
-    check(!!notice && sameList(notice.buttons, ['Install Claude Code Plus', 'Install Codex Plus', 'Install OpenCode Agent Plus']),
-      'installed with no extension that uses it, Agent Plus shows one notice with a button to install each extension that would', notice || await toasts());
+    check(!!notice && sameList(notice.buttons, ['Install One...']),
+      'installed with no extension that uses it, Agent Plus shows one notice naming the extensions that would, with one button that lists them', notice || await toasts());
     const first = stampOf(notice && notice.text);
     check(!!first && isNow(first.time) && !!first.zone, 'it starts with the time and names this machine\'s zone, since no page has reported the reader\'s zone yet', notice && notice.text);
     const ours = await page.evaluate(() => [...document.querySelectorAll('.statusbar-item')].filter((e) => e.offsetParent && /^xnervwang\.agent-plus\./.test(e.id)).map((e) => e.id));
@@ -441,7 +441,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     /* toasts: keep the notice on screen, as the next picture is of it. */
     await look('alone-window', { toasts: true, expect: 'The whole window with only Agent Plus installed. The activity bar on the left has VS Code\'s own icons only, without the icon of Agent Plus - Conversations (a box over two boxes) or the list icon of Agent Plus. If the bottom panel is open, it has no Conversations or Answer tab; neither the status bar nor the top right of the editor shows anything of Agent Plus. A notification may show at the bottom right.' });
     check(!!await toastWith(ALONE, 5000), 'the notice is still on screen after the whole-window picture', await toasts());
-    await look('alone-notice', { toasts: true, expect: 'A notification at the bottom right saying that Agent Plus is used by Claude Code Plus, Codex Plus and OpenCode Agent Plus, which install it themselves, and does nothing on its own, with the buttons Install Claude Code Plus, Install Codex Plus and Install OpenCode Agent Plus. No Agent Plus icon in the activity bar on the left, and no Conversations, bell or token mode entry in the status bar.' },
+    await look('alone-notice', { toasts: true, expect: 'A notification at the bottom right saying that Agent Plus is used by Claude Code Plus, Codex Plus and OpenCode Agent Plus, which install it themselves, and does nothing on its own, with one button, Install One..., its text not cut short. No Agent Plus icon in the activity bar on the left, and no Conversations, bell or token mode entry in the status bar.' },
       toastLoc(ALONE));
   });
   await shut();

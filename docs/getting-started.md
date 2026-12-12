@@ -12,7 +12,7 @@ Agent Plus gives you a work plan, conversation lists and notifications in Claude
 
 Install one of the three extensions above from the Visual Studio Marketplace or Open VSX. VS Code installs Agent Plus with it.
 
-Agent Plus also has its own pages on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-plus) and [Open VSX](https://open-vsx.org/extension/xnervwang/agent-plus). If you install Agent Plus on its own, no view appears. You see this notice once, with one install button for each extension it names: `Agent Plus is used by Claude Code Plus, Codex Plus and OpenCode Agent Plus, which install it themselves. On its own it does nothing.`
+Agent Plus also has its own pages on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-plus) and [Open VSX](https://open-vsx.org/extension/xnervwang/agent-plus). If you install Agent Plus on its own, no view appears. You see this notice once, with an **Install One...** button that lists the extensions it names, so you can pick one to install: `Agent Plus is used by Claude Code Plus, Codex Plus and OpenCode Agent Plus, which install it themselves. On its own it does nothing.`
 
 If you install from `.vsix` files, start with Agent Plus, then the extension that uses it. To build a `.vsix` file, follow [the build instructions](../CONTRIBUTING.md).
 

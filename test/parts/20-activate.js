@@ -81,8 +81,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     /* Each extension is called what it is called in the Extensions view: a reader told to look for something else
        finds nothing. */
     const names = require(path.join(root, 'src', 'dependents.js')).KNOWN.map((k) => k.name);
-    eq(said, [[`Agent Plus is used by ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`.slice(0, 40), names.map((n) => 'Install ' + n)]],
-      'alone, it says once what it is for, with a button naming each extension as the Extensions view does');
+    eq(said, [[`Agent Plus is used by ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`.slice(0, 40), ['Install One...']]],
+      'alone, it says once what it is for, naming each extension as the Extensions view does, with one button that lists them');
     eq(names, ['Claude Code Plus', 'Codex Plus', 'OpenCode Agent Plus'], 'and those are the marketplace names');
     eq(fs.readdirSync(b.storage).concat(fs.existsSync(b.home) ? fs.readdirSync(b.home) : []), [], 'and writes nothing');
     b.close();
@@ -156,10 +156,13 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
   /* The install buttons. */
   {
     const b = boot(root, tmp, { extensions: [], views: false });
-    b.control.answer('Agent Plus is used by', 'Install Codex Plus');
+    b.control.answer('Agent Plus is used by', 'Install One...');
+    let listed = null;
+    b.control.state.onQuickPick = (qp) => { listed = qp.items.map((i) => i.label); qp.accept(qp.items.find((i) => i.id === 'xnervwang.codex-plus')); };
     await wait(20);
+    eq(listed, ['Claude Code Plus', 'Codex Plus', 'OpenCode Agent Plus'], 'the button lists the extensions that use Agent Plus');
     const asked = b.control.state.commands.filter((c) => c[0] === 'workbench.extensions.installExtension');
-    eq(asked, [['workbench.extensions.installExtension', 'xnervwang.codex-plus']], 'the button installs that extension');
+    eq(asked, [['workbench.extensions.installExtension', 'xnervwang.codex-plus']], 'and the one picked is installed');
     b.close();
   }
 
