@@ -47,7 +47,9 @@ function activate(context) {
     /* Conversations whose tab gets '' from sessionForTab, as a source answers before it knows which
        conversation a tab shows. */
     unknownTabs: [],
-    stewards: {}, managed: {}, supervisorClicks: [], managedClicks: [], conversationClicks: [], openClicks: [] };
+    stewards: {}, managed: {}, supervisorClicks: [], managedClicks: [], conversationClicks: [], openClicks: [],
+    /* What Agent Plus's setModel() asked of this source, in order. */
+    modelCalls: [] };
   const stewardsEv = new vscode.EventEmitter();
   context.subscriptions.push(stewardsEv);
   const closedEv = new vscode.EventEmitter(), accountEv = new vscode.EventEmitter(), sessionsNoticeEv = new vscode.EventEmitter();
@@ -131,7 +133,7 @@ function activate(context) {
     label: 'Codex',
     extensionId: 'xnervwang.codex-plus',
     features: ['brief', 'prefill', 'sessions', 'sessionImport', 'sessionSeen', 'sessionClose', 'accountInfo', 'sessionsNotice', 'temporary', 'messages', 'stewardList',
-      'stewardManaged'],
+      'stewardManaged', 'setModel'],
     logo: { light: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')), dark: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')) },
     planPath: (id) => path.join(plans, `${id}.json`),
     planDir: () => plans,
@@ -212,6 +214,18 @@ function activate(context) {
     onDidChangeAccountInfo: accountEv.event,
     sessionsNotice: () => state.sessionsNotice,
     onDidChangeSessionsNotice: sessionsNoticeEv.event,
+    /* A supervisor's model change (docs/protocol.md, Changing a conversation's model). Each call is kept as given. A model
+       under refuse/ is refused, naming what the stand-in offers; any other is set, with its label made from it and the
+       stand-in's own earlier model as `from`. */
+    setModel: async (id, args) => {
+      const a = args || {};
+      state.modelCalls.push({ sessionId: id, model: a.model, effort: a.effort, by: a.by ? { key: a.by.key, title: a.by.title } : null, shown: a.shown,
+        frozen: Object.isFrozen(a) });
+      if (String(a.model || '').startsWith('refuse/')) {
+        return { outcome: 'refused', reason: `${a.model} is not offered; it can switch to: stand-in/a, stand-in/b`, model: 'stand-in/old', effort: 'low', label: 'Old', from: { model: 'stand-in/old', effort: 'low' } };
+      }
+      return { outcome: 'set', reason: '', model: a.model, effort: a.effort, label: `Label of ${a.model}`, from: { model: 'stand-in/old', effort: 'low' } };
+    },
     /* configure() sets what this answers for a conversation in its list. */
     prefill: async (id, text) => {
       state.prefilled.push({ sessionId: id, text });
