@@ -5,11 +5,10 @@
 'use strict';
 /*
  * setModel({ sourceId, sessionId, model, effort, by }) (docs/protocol.md, "Changing a conversation's model"): has the
- * conversation's own source change the model and effort it uses from its next message, when an extension carries out a
- * supervisor's model change. The window that shows the conversation makes the change: this one when it does, else the
- * one that takes a request of kind 'model' (src/window-open.js modelElsewhere). When no window takes the
- * request within 5 seconds, this window's source keeps the choice for the next time the conversation opens
- * (`shown: false`).
+ * conversation's own source switch it to that model and effort from its next message, when an extension carries out a
+ * supervisor's model change. The change is made in this window when it shows the conversation, else in the window that
+ * takes a request of kind 'model' (src/window-open.js modelElsewhere). When no window takes the request within 5
+ * seconds, this window's source keeps the choice for the next time the conversation opens (`shown: false`).
  *
  * No editor API here: the tests load this file directly.
  */
@@ -25,7 +24,7 @@ const text = (v, max = MAX_TEXT) => (typeof v === 'string' ? v.slice(0, max) : '
 const unusable = (v) => typeof v !== 'string' || v.length > MAX_TEXT || /[\u0000-\u001f\u007f]/.test(v);
 const words = (e) => { try { return String((e && e.message) || e).slice(0, MAX_REASON); } catch (_) { return 'it failed'; } };
 
-/* `r` as setModel() resolves it: frozen, every field a string, `outcome` one of OUTCOMES (else `fallback`). */
+/* `r` as setModel() resolves it. */
 function resultOf(r, fallback = 'failed') {
   try {
     const o = r && typeof r === 'object' ? r : {};
@@ -47,8 +46,6 @@ function create({ registry, trusted, closing, shows, elsewhere, say = () => {}, 
   const tell = (m) => { try { say(m); } catch (_) { /* no log */ } };
   const LATE = {};
 
-  /* Asks the source registered in this window to make the change, telling it whether this window shows the
-     conversation. */
   async function here(sourceId, sessionId, { model, effort, by }, shown) {
     const source = registry.get(sourceId);
     if (!source) return resultOf({ outcome: 'notReceived', reason: `no extension in this window registered ${sourceId}` });

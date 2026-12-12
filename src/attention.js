@@ -23,7 +23,7 @@
  * announced as a wait, with its words. Each such question is announced once: a conversation that a timer runs again
  * and again waits on the same question after every turn. A window that tells the user of a plan question notes when
  * the question was asked, next to its note that it told the user about the conversation (below), and no window
- * announces a question of that conversation asked at or before that time. A question no window has a note of is
+ * announces a question of that conversation asked at or before that time. When no window has noted a question, it is
  * announced only within QUESTION_FRESH_MS of being asked; an older one, or one with no time, gets the note without a
  * notification.
  *

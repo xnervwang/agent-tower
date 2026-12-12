@@ -48,7 +48,6 @@ function activate(context) {
        conversation a tab shows. */
     unknownTabs: [],
     stewards: {}, managed: {}, supervisorClicks: [], managedClicks: [], conversationClicks: [], openClicks: [],
-    /* Each call Agent Plus's setModel() made to this source, oldest first. */
     modelCalls: [] };
   const stewardsEv = new vscode.EventEmitter();
   context.subscriptions.push(stewardsEv);
@@ -214,9 +213,7 @@ function activate(context) {
     onDidChangeAccountInfo: accountEv.event,
     sessionsNotice: () => state.sessionsNotice,
     onDidChangeSessionsNotice: sessionsNoticeEv.event,
-    /* A supervisor's model change (docs/protocol.md, Changing a conversation's model). Each call is kept as given. A
-       model id that starts with refuse/ is refused with a reason naming the models the stand-in offers; any other is
-       set, with the label "Label of <model>" and the stand-in's earlier model as `from`. */
+    /* A supervisor's model change (docs/protocol.md, Changing a conversation's model). */
     setModel: async (id, args) => {
       const a = args || {};
       state.modelCalls.push({ sessionId: id, model: a.model, effort: a.effort, by: a.by ? { key: a.by.key, title: a.by.title } : null, shown: a.shown,

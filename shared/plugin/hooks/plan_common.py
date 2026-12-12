@@ -507,9 +507,7 @@ def _time_field(got, key):
 
 def read_model(plan):
     """The model record beside `plan`, with the fields above, or None unless the file is a well-formed format 1 record.
-    Strings are cut to MAX_MODEL_CHARS, `choices` to MAX_MODEL_CHOICES entries of at most MAX_MODEL_EFFORTS efforts,
-    and a choice without a model id is left out. `label` defaults to the model id. An empty list of choices reads as
-    None, as a missing one does, and a record without a change has None for `change`."""
+    `label` defaults to the model id."""
     got = _read_object(side_file(plan, MODEL_SUFFIX)) if plan else None
     fmt = got.get("format") if got else None
     if fmt != MODEL_FORMAT or isinstance(fmt, bool):
@@ -549,7 +547,6 @@ def read_model(plan):
 
 
 def model_name(label, model=""):
-    """The name the scripts' output gives a model."""
     return " ".join(str(label or model or "").split()) or "the agent's default model"
 
 

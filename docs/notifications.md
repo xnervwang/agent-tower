@@ -36,7 +36,7 @@ Run **Agent Plus: Show the Conversations That Need You** to open that list at an
 
 You get a notification when a conversation starts waiting for you, or when it stops with an unread reply and is still stopped 5 seconds later. Notifications cover conversations running in any VS Code window on this machine, across all projects.
 
-A plan question triggers one notification with the question's wording. If later turns leave the same question unanswered, you don't get another notification for it, even if a timer runs the conversation again after each turn. You only get that notification if the question was asked less than an hour ago. If the question had already been waiting for an hour or more when you opened the VS Code window, it still counts in the status bar.
+A plan question triggers one notification with the question's wording. If later turns leave the same question unanswered, you don't get another notification for it, even if a timer runs the conversation again after each turn. You only get that notification if the question was asked less than an hour ago.
 
 No notification comes when another turn starts as soon as one ends, as with a queued message, or when only the unread envelope appears on its row. You don't get one for a reply to a turn you didn't start, such as one started by a timer or by a message from another conversation. When a background command or sub-agent finishes and starts a turn, that turn counts as yours, since it carries on work you asked for. Background work that ends more than 10 minutes after the reply doesn't trigger a notification either.
 

@@ -241,9 +241,9 @@ For a vague request such as `a cheaper one` or `let it think harder`, read the a
 which model and effort you would use. Wait for their agreement before making the change. If you think another model
 would work better, suggest it in your reply and leave the setting alone.
 
-Use the model id in parentheses on the `It can switch to:` line. If you give an effort, use one listed for that model.
-To change just the effort, leave the model empty. If you omit the effort, the current one stays when the new model
-supports it; otherwise the new model uses its default effort.
+Use the model id in parentheses on the `It can switch to:` line. To change just the effort, leave the model empty. If
+you omit the effort, the current one stays when the new model supports it; otherwise the new model uses its default
+effort.
 
 {{model-how}}
 
@@ -251,8 +251,8 @@ Check the start of the response. `Set:` means the setting changed. `Already:` me
 that model and effort. `Not done:` gives the reason for refusal. If the conversation does not offer the requested model
 or effort, the reason lists what it can switch to.
 
-The new setting applies from the conversation's next message. A turn in progress keeps its old model. The conversation
-gets no notice and needs to take no action. The user sees this notice in the VS Code window showing the conversation:
+The new setting applies from the conversation's next message. The conversation gets no notice and needs to take no
+action. The user sees this notice in the VS Code window showing the conversation:
 
 `Supervisor "<supervisor title>" changed the model of "<conversation title>" to <label>, effort <effort>, as you asked.`
 

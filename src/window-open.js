@@ -17,10 +17,9 @@
  * For an answer to a conversation that is not running, a window asks the same way, with a request of kind 'answer'
  * (prepareElsewhere). The window that takes it opens the conversation in the background and says in <id>.done whether
  * the conversation can take messages. A request of kind 'close' (closeElsewhere) goes to the window that shows the
- * conversation, which closes it and writes the outcome in <id>.done. A request of kind 'model' (modelElsewhere) also
- * goes to the window that shows the conversation, whose source changes the model. A request with a kind has a format of
- * its own, KINDED, so that a window of a build that only brings conversations to the front leaves it alone. Every build
- * that reads KINDED also checks the kind.
+ * conversation, which closes it and writes the outcome in <id>.done. A request with a kind has a format of its own,
+ * KINDED, so that a window of a build that only brings conversations to the front leaves it alone. Every build that
+ * reads KINDED also checks the kind.
  */
 const crypto = require('crypto');
 const fs = require('fs');

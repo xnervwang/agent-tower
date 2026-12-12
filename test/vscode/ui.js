@@ -4597,8 +4597,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   });
 
   /* setModel() for another agent's conversation (docs/protocol.md), called through the interface as a Claude Code Plus
-     window calls it for a supervisor. The stand-in source is asked with shown true for a conversation this window
-     shows, and with shown false for one that no window shows, once no other window has taken the request. */
+     window calls it for a supervisor. */
   await step('set-model', async () => {
     needs('first-start');
     const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus;';
