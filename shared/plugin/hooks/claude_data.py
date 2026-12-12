@@ -10,11 +10,11 @@ Claude Code names a plugin's data folder <plugin>-<marketplace> in <config>/plug
 CLAUDE_CONFIG_DIR, else ~/.claude). The plugin's marketplace was renamed, so the folder has a second name, and Claude
 Code Plus moves the folder to the new name when it starts. It leaves a link of the earlier name to the moved folder (a
 junction on Windows), so that what still uses the earlier name reaches the same files: a conversation that started
-before the move, and an earlier release of an extension that reads the folder, which knows only the earlier name. Claude
-Code Plus removes the link only when nothing can still be using the earlier name.
+before the move, and an earlier release of an extension that reads the folder. Claude Code Plus removes the link only
+when nothing can still be using the earlier name.
 
-Readers use the path named NAME (the new name) only if that folder holds the file MARK. Otherwise they use the path
-named EARLIER_NAME, regardless of which folders exist.
+Readers use the path named NAME only if that folder holds the file MARK. Otherwise they use the path named EARLIER_NAME,
+regardless of which folders exist.
 
 If no folder named NAME holds files yet, Claude Code Plus writes MARK into the folder named EARLIER_NAME and then
 renames that folder to NAME. If a conversation runs under the new marketplace name before the move, Claude Code creates
@@ -25,7 +25,6 @@ selects NAME while it is empty.
 
 Before moving anything, Claude Code Plus checks whether it can create a link named EARLIER_NAME in
 <config>/plugins/data. If it cannot, nothing moves and the plugin stays registered under the earlier marketplace name.
-Claude Code keeps giving each conversation the earlier folder.
 
 Which folder is in use is worked out again on every call: the move can happen while a script runs, and some scripts run
 as long as a conversation. Only os is imported, so that a hook can ask this before it decides whether it has anything to
