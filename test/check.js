@@ -36,8 +36,9 @@ let n = 0;
 /** A fresh empty directory for one check, removed with the rest when the suite ends. */
 const tmp = (name = 'd') => { const d = path.join(scratch, `${++n}-${name}`); fs.mkdirSync(d, { recursive: true }); return d; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-/* Claude Code Plus's plugin data folder under Claude Code's configuration folder `config`, made the folder in use by the
-   rule in shared/plugin/hooks/claude_data.py, whose names are read from it. Returns the folder. */
+/* Sets up Claude Code Plus's plugin data folder in the configuration folder `config` as moved: under the new name, with
+   the mark in it, so that shared/plugin/hooks/claude_data.py takes it for the folder in use. The names are read from
+   that file. */
 const claudeRule = fs.readFileSync(path.join(root, 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
 const claudeName = (constant) => claudeRule.match(new RegExp(`^${constant} = "([^"]+)"$`, 'm'))[1];
 const claudeData = (config) => {

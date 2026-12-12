@@ -130,8 +130,8 @@ print(json.dumps([names, mine, t.claude_data_dir()]))`,
       path.join('/config/here', 'plugins', 'data', claudeData.names.earlier),
       path.join('/home/someone', '.claude', 'plugins', 'data', claudeData.names.earlier)],
     'file_name() leaves a bare id as it is, in lower case, makes the colon of any other key "__", and gives nothing for what is not a key; '
-      + 'claude_data_dir() is Claude Code Plus\'s plugin data under CLAUDE_CONFIG_DIR, or ~/.claude without it, under its earlier name while '
-      + 'no folder of the new name holds the mark');
+      + 'claude_data_dir() is Claude Code Plus\'s plugin data under CLAUDE_CONFIG_DIR, or ~/.claude without it, and with no mark there it '
+      + 'is the folder of the earlier name');
   }
 
   /* ── The supervisor's first line: one set of examples for both readings ── */

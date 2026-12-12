@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * Which folder is Claude Code Plus's plugin data folder (shared/plugin/hooks/claude_data.py): the one of the new name
- * once it holds the mark, else the one of the earlier name. Checked with only the earlier folder, with both and no mark,
- * and after the move, in Claude Code's plugin and in Codex's: what the hooks are handed, what a command names, what
- * plan-row.py writes and what steward.py reads all end up in the folder in use.
+ * Which folder is Claude Code Plus's plugin data folder (shared/plugin/hooks/claude_data.py): the folder under the new
+ * name once it has the mark, else the one under the earlier name. claude_data.py's own functions are checked with only the
+ * earlier folder, with both and no mark, and after the move. Before and after the move, what the hooks are handed, what
+ * plan-row.py writes, what steward.py reads and the supervisors' table that Claude Code's and Codex's plugins find all
+ * end up in the folder in use.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -37,7 +38,8 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   };
   const run = (hooks, config, script, args) => cp.spawnSync(python, ['-B', path.join(hooks, script), ...args], { encoding: 'utf8', env: env(config), input: '' });
   /* A configuration folder in one of three states: only the earlier folder; both, the new one without the mark (as
-     Claude Code leaves it when a conversation of the new plugin runs before the move); and after the move. */
+     Claude Code leaves it when a conversation of the plugin under its new marketplace name runs before the move); and
+     after the move. */
   const state = (kind) => {
     const config = tmp(`claude-data-${kind}`), data = path.join(config, 'plugins', 'data');
     fs.mkdirSync(path.join(data, earlier), { recursive: true });
@@ -57,8 +59,8 @@ print(json.dumps([c.folder_in(d), c.folder(), c.followed(os.path.join(d, sys.arg
       return JSON.stringify(r) === JSON.stringify([use, use, path.join(use, 'relay', 'x.json'), path.join(use, 'y.json'), '/somewhere/else/z.json', ''])
         ? kind : `${kind}: ${JSON.stringify(r)}`;
     });
-    eq(got, ['only', 'both', 'moved'], 'the folder in use is the earlier one with only it there and with both there before the mark, and the new one '
-      + 'once it holds the mark; a path into either is put into the folder in use, and any other path is left as it is');
+    eq(got, ['only', 'both', 'moved'], 'the earlier folder is in use when it is the only one and when both exist without the mark, and the new one '
+      + 'once it has the mark; a path into either goes to the folder in use, and any other path stays as it is');
   }
 
   {
@@ -79,7 +81,7 @@ print(json.dumps([plan_common.data_dir(), steward_table.claude_data_dir()]))`, [
     eq([got.only, got['only codex'], got['only row'], got.moved, got['moved codex'], got['moved row']],
       [[got['only use'], got['only use']], got['only use'], [0, true, false], [got['moved use'], got['moved use']], got['moved use'], [0, true, false]],
       'a hook handed either name, Claude Code\'s and Codex\'s table readers, and plan-row.py given a plan in the other folder all use the folder in '
-      + 'use, before the move and after it');
+      + 'use, with only the earlier folder and after the move');
     fs.writeFileSync(path.join(s.now, 'stewards.json'), JSON.stringify({ version: 5, stewards: {}, leads: {}, tickets: {} }));
     const early = py(claude, s.config, `given, hooks, empty = sys.argv[1:4]
 sys.argv = ["steward.py", given]
