@@ -215,6 +215,9 @@ case("notKey", None, "${LEAD}", "Docs pass", "bedrock/model-b")
 os.remove(C.side_file(os.path.join(data, "${M}.json"), C.MODEL_SUFFIX))
 case("noRecord", {"outcome": "refused", "reason": "Claude Code has no model named haiku-9."}, "${LEAD}", "${M}", "haiku-9", "", via="command", said_at=1765555000000)
 case("untaken", None, "${LEAD}", "${OCM}", "bedrock/model-b", wait=0.5)
+import inspect
+sig = inspect.signature(S.request_model)
+out["untaken"]["waits"] = [sig.parameters["wait"].default, sig.parameters["claimed_wait"].default]
 print(json.dumps(out))`, [data]);
     const r = got.set.request || {};
     eq(sorted(Object.assign({}, r, { id: r.id && 'ID', at: typeof r.at, seq: r.seq })), sorted({ id: 'ID', action: 'model', to: OCM, text: '', model: 'bedrock/model-b',
@@ -250,7 +253,8 @@ print(json.dumps(out))`, [data]);
       'a model and effort the conversation uses already give already, and nothing is written');
     eq([got.noRecord.request && got.noRecord.request.model, got.noRecord.said], ['haiku-9', 'Not done: Claude Code has no model named haiku-9.'],
       'without a model record the request goes to the window, which judges the model');
-    eq([got.untaken.outcome, got.untaken.left], ['untaken', []], 'a request no window takes is withdrawn');
+    eq([got.untaken.outcome, got.untaken.left, got.untaken.waits], ['untaken', [], [15.0, 35.0]],
+      'a request no window takes is withdrawn; a window that takes one has 35 seconds to answer, for its check of the caller and setModel()');
   }
 
   /* ── steward-relay.py --model ── */
