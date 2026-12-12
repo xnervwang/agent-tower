@@ -241,9 +241,9 @@ For a vague request such as `a cheaper one` or `let it think harder`, read the a
 which model and effort you would use. Wait for their agreement before making the change. If you think another model
 would work better, suggest it in your reply and leave the setting alone.
 
-Use the model id in parentheses on the `It can switch to:` line. To change just the effort, leave the model empty. If
-you omit the effort, the current one stays when the new model supports it; otherwise the new model uses its default
-effort.
+Use the model id in parentheses on the `It can switch to:` line, or the id the user gave when there is no such line.
+To change just the effort, leave the model empty. If you omit the effort, the current one stays when the new model
+supports it; otherwise the new model uses its default effort.
 
 {{model-how}}
 
