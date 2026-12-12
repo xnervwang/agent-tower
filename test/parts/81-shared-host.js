@@ -336,6 +336,28 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
         + 'in both cases');
   }
 
+  /* A target whose mark changed lists the earlier one too: a file an earlier build patched under it is outdated, is
+     patched again from its backup, and restore() puts the original back. */
+  {
+    const { patchTarget } = mod('patch-target.js');
+    const dir = tmp('agent-earlier-mark');
+    const file = path.join(dir, 'main.js');
+    const t = patchTarget({ file: (d) => path.join(d, 'main.js'), mark: '/* NEW v2 */', anyMark: ['/* NEW ', '/* OLD '],
+      backupSuffix: '.bak', transform: (src) => ({ out: '/* NEW v2 */\n' + src }), usableBackup: () => true });
+    fs.writeFileSync(file + '.bak', 'original');
+    fs.writeFileSync(file, '/* OLD v9 */\noriginal');
+    const before = t.status(dir);
+    const applied = t.apply(dir);
+    const after = [t.status(dir), fs.readFileSync(file, 'utf8')];
+    const restored = t.restore(dir);
+    eq([before, applied.current, after, restored.changed !== false, fs.readFileSync(file, 'utf8'), fs.existsSync(file + '.bak')],
+      ['outdated', true, ['patched', '/* NEW v2 */\noriginal'], true, 'original', false],
+      'a file patched under an earlier mark is outdated, is patched again from its backup rather than on top of the earlier patch, and restore() puts the original back');
+    fs.writeFileSync(file, '/* OLD v9 */\noriginal');
+    fs.writeFileSync(file + '.bak', '/* OLD v8 */\noriginal');
+    eq(t.apply(dir).current, false, 'a backup carrying an earlier mark is not taken for the original');
+  }
+
   {
     const { publisher, others, shownElsewhere, STALE_MS, DROP_MS } = mod('window-entries.js');
     const plan = tmp('windows-dropped');
