@@ -79,7 +79,7 @@ print(json.dumps([plan_common.data_dir(), steward_table.claude_data_dir()]))`, [
     const s = state('moved');
     eq([got.only, got['only codex'], got['only row'], got.moved, got['moved codex'], got['moved row']],
       [[got['only use'], got['only use']], got['only use'], [0, true, false], [got['moved use'], got['moved use']], got['moved use'], [0, true, false]],
-      'a hook handed either name, Claude Code\'s and Codex\'s table readers, and plan-row.py given a plan in the other folder all use the folder in '
+      'a hook handed either name, Claude Code\'s and Codex\'s table readers, and plan-row.py given a plan in the folder not in use all use the folder in '
       + 'use, with only the earlier folder and after the move');
     fs.writeFileSync(path.join(s.now, 'stewards.json'), JSON.stringify({ version: 5, stewards: {}, leads: {}, tickets: {} }));
     const early = py(claude, s.config, `given, hooks, empty = sys.argv[1:4]
