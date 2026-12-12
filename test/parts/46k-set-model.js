@@ -5,10 +5,10 @@
 'use strict';
 /*
  * setModel({ sourceId, sessionId, model, effort, by }) (docs/protocol.md; src/set-model.js; src/window-open.js
- * modelElsewhere): the conversation's source makes the change in the window that shows it, this one or the one that
- * takes a request of kind 'model', and this window's source keeps it with shown false when no window takes the request.
- * No source here and no window taking it is notReceived; a source that does not list 'setModel' is refused. The call
- * never rejects and settles within its waits.
+ * modelElsewhere). The source in the window that shows the conversation makes the change, whether that is this window
+ * or another one that takes a request of kind 'model'. When no window takes the request, this window's source makes it
+ * with shown false; with no such source the outcome is notReceived. A source that does not list 'setModel' is refused.
+ * The call never rejects and settles within its time limits.
  */
 const fs = require('fs');
 const path = require('path');

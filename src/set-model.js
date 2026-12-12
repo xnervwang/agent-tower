@@ -5,9 +5,9 @@
 'use strict';
 /*
  * setModel({ sourceId, sessionId, model, effort, by }) (docs/protocol.md, "Changing a conversation's model"): has the
- * conversation's own source change the model and effort it uses from its next message, for an extension that takes a
- * supervisor's request the user asked for. The window that shows the conversation makes the change: this one when it
- * does, else the one that takes a request of kind 'model' (src/window-open.js modelElsewhere). When no window takes the
+ * conversation's own source change the model and effort it uses from its next message, when an extension carries out a
+ * supervisor's model change. The window that shows the conversation makes the change: this one when it does, else the
+ * one that takes a request of kind 'model' (src/window-open.js modelElsewhere). When no window takes the
  * request within 5 seconds, this window's source keeps the choice for the next time the conversation opens
  * (`shown: false`).
  *
@@ -41,13 +41,14 @@ function resultOf(r, fallback = 'failed') {
  * `registry` holds the sources registered in this window; `trusted()` is false in Restricted Mode and `closing()` true
  * once the window is closing. `shows(sourceId, sessionId)` says whether this window shows the conversation, and
  * `elsewhere({ sourceId, sessionId, model, effort, by })` asks the other windows, resolving { taken, ...result }.
- * `later` and `cancel` time the source's answer; a window that is closing runs what `later` waits for at once.
+ * `later` and `cancel` time the source's answer; once the window closes, `later` runs its callback at once.
  */
 function create({ registry, trusted, closing, shows, elsewhere, say = () => {}, sourceMs = SOURCE_MS, later = setTimeout, cancel = clearTimeout }) {
   const tell = (m) => { try { say(m); } catch (_) { /* no log */ } };
   const LATE = {};
 
-  /* Has the source registered here make the change; `shown` is whether this window shows the conversation. */
+  /* Asks the source registered in this window to make the change, telling it whether this window shows the
+     conversation. */
   async function here(sourceId, sessionId, { model, effort, by }, shown) {
     const source = registry.get(sourceId);
     if (!source) return resultOf({ outcome: 'notReceived', reason: `no extension in this window registered ${sourceId}` });

@@ -4596,9 +4596,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await slAway();
   });
 
-  /* A supervisor's model change for another agent's conversation (docs/protocol.md, setModel()), called through the
-     interface as a Claude Code Plus window does: the stand-in source makes it with shown true for a conversation this
-     window shows, and with shown false once no window takes the request for one it does not show. */
+  /* setModel() for another agent's conversation (docs/protocol.md), called through the interface as a Claude Code Plus
+     window calls it for a supervisor. The stand-in source is asked with shown true for a conversation this window
+     shows, and with shown false for one that no window shows, once no other window has taken the request. */
   await step('set-model', async () => {
     needs('first-start');
     const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus;';

@@ -25,8 +25,8 @@ Each managed conversation gets one line: its state from Claude Code's session re
 whether it has background work running, how many questions it has for the user, and at the end the model and effort
 it uses next, from the model record beside its plan (plan_common.read_model). Background work is what Claude Code
 Plus's windows last found (WORKING_FILE, written by extension.js), used only while the window that wrote it still
-runs. Then what changed since the steward's previous turn, its model and effort included, kept in
-<steward>.steward-seen in the plugin's data directory, the steward named by steward_table.file_name().
+runs. Then what changed since the steward's previous turn, kept in <steward>.steward-seen in the plugin's data
+directory, the steward named by steward_table.file_name(). A change of model or effort counts as a change.
 
 Another agent's conversation (a key "<source id>:<session id>", steward_table.py) gets its state from Agent Plus's
 attention files (agent_states.py) and its plan from the path the table recorded for it. It has no background work
@@ -317,8 +317,8 @@ def model_words(rec):
 
 
 def lines_of(ids, names, now, directory, paths=None, roles=None, joined=(), models=None):
-    """One line for each conversation in `ids`. `models`, when given, gets each one's model and effort as
-    [model, effort, how its line names them], from the model record beside its plan (plan_common.read_model)."""
+    """One line for each conversation in `ids`. `models`, when given, gets each one's [model, effort, words], `words`
+    being what model_words() gives for it."""
     lines = []
     running = background(directory)
     paths = paths or {}
@@ -537,7 +537,7 @@ def turn_text(sid, directory, own=None, record=True):
     joined = set(steward_table.by_new(table, sid))
     models = {}
     lines = lines_of(ids, names, now, directory, paths, roles, joined, models)
-    # Older builds kept no models: a change is said from the first turn that has them on both sides.
+    # A seen file from an older build has no models: a change of model or effort is reported once both turns have one.
     seen_models = {m: v for m, v in (last.get("models") or {}).items()
                    if isinstance(v, list) and len(v) == 3 and all(isinstance(x, str) for x in v)} \
         if isinstance(last.get("models"), dict) else {}

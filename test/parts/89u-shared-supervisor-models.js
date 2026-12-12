@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * A supervisor seeing and changing the model of a conversation it looks after, in the shared Python: the model record
- * beside a plan (plan_common.read_model) and what it checks and cuts; the model at the end of each line of steward.py's
- * list, and a change of model or effort reported once; the lines peek() adds; request_model's checks before it writes
- * a request, the request it writes and describe()'s words; and steward-relay.py --model.
+ * The shared Python that lets a supervisor see and change the model of a conversation it looks after: the model record
+ * beside a plan (plan_common.read_model) and what it rejects and cuts; the model at the end of each line of
+ * steward.py's list, and a change of model or effort reported once; the lines peek() adds; request_model's checks and
+ * the request it writes, and what describe() says of the result; and steward-relay.py --model.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -148,7 +148,7 @@ print(json.dumps([P.peek("", sys.argv[1], data=sys.argv[3]), P.peek("", sys.argv
       'It can switch to: Model A (bedrock/model-a; low/medium/high), Model B (bedrock/model-b; low/high), Model C (bedrock/model-c)',
       'Changed at a supervisor\'s request: by "Release supervisor" at 2026-12-01 09:30 UTC, from bedrock/model-b low.'],
     'peek() says, after the state, the model and effort, what the conversation can switch to, and the change a supervisor asked for');
-    eq(after(peeked[1], 'plan:'), ['Model: the agent\'s default model'], 'a conversation that follows its agent\'s default model is said to, with no list when there is none');
+    eq(after(peeked[1], 'plan:'), ['Model: the agent\'s default model'], 'peek() names the agent\'s default model for a conversation that follows it, and gives no list when there is none');
   }
 
   /* ── request_model ── */
@@ -249,8 +249,8 @@ print(json.dumps(out))`, [data]);
       [['bedrock/model-c', 'high'], 'Not done: Model C takes no effort.'],
       'an effort for a model listed with no efforts goes to the window, since the extension may not know that model\'s efforts');
     eq([got.already.outcome, got.already.said, got.already.ok, got.alreadyEffort.outcome, got.already.request],
-      ['already', '"Docs pass" uses Model A, effort high already.', true, 'already', null],
-      'a model and effort the conversation uses already give already, and nothing is written');
+      ['already', 'Already: "Docs pass" uses Model A, effort high.', true, 'already', null],
+      'a model and effort the conversation uses already give already, in the words a window\'s unchanged answer gets, and nothing is written');
     eq([got.noRecord.request && got.noRecord.request.model, got.noRecord.said], ['haiku-9', 'Not done: Claude Code has no model named haiku-9.'],
       'without a model record the request goes to the window, which judges the model');
     eq([got.untaken.outcome, got.untaken.left, got.untaken.waits], ['untaken', [], [15.0, 35.0]],

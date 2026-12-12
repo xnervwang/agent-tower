@@ -24,7 +24,7 @@
  * and again waits on the same question after every turn. A window that tells the user of a plan question notes when
  * the question was asked, next to its note that it told the user about the conversation (below), and no window
  * announces a question of that conversation asked at or before that time. A question no window has a note of is
- * announced only within QUESTION_FRESH_MS of being asked; one asked earlier, or with no time, is noted as told without a
+ * announced only within QUESTION_FRESH_MS of being asked; an older one, or one with no time, gets the note without a
  * notification.
  *
  * Only the window that has the focus shows notifications, so each conversation gets one on the screen however many

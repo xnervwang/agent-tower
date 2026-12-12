@@ -685,6 +685,6 @@ running when the user leaves, delete it with `CronDelete` before you create the 
 say that this is an alarm, not a message from the user, and state what to check.
 
 === model-how
-You run `steward-relay.py --model <session id or key> <model id or ''> [--effort <effort>] --said-at <time>`.
-For `--said-at`, you use the time of the user's message asking for the change, as printed by
-`steward-peek.py --said <your session id>`. The script refuses the change without `--said-at`.
+Run `steward-relay.py --model <session id or key> <model id or ''> [--effort <effort>] --said-at <time>`. For
+`--said-at`, give the time of the user's message asking for the change, as `steward-peek.py --said <your session id>`
+prints it. The script refuses the change without `--said-at`.

@@ -394,6 +394,6 @@ When the user says they are leaving or going to sleep, tell them in one line tha
 and the end of a background command start your turns.
 
 === model-how
-You call `supervise_model` with `key` set to the conversation's session ID or key, `model` to the model ID or `""`,
-and `effort` to the effort or `""`. The tool refuses the change unless the user wrote a message in this supervisor
-conversation in the last 30 minutes.
+Call `supervise_model` with `key` set to the conversation's session id or key, and `model` and `effort` set to the new
+model id and effort, `""` for the one that stays. The tool refuses the change unless the user wrote a message in this
+supervisor conversation in the last 30 minutes.

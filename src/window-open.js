@@ -17,10 +17,10 @@
  * For an answer to a conversation that is not running, a window asks the same way, with a request of kind 'answer'
  * (prepareElsewhere). The window that takes it opens the conversation in the background and says in <id>.done whether
  * the conversation can take messages. A request of kind 'close' (closeElsewhere) goes to the window that shows the
- * conversation, which closes it and writes the outcome in <id>.done, and a request of kind 'model' (modelElsewhere)
- * goes to it the same way and has its source change the conversation's model. A request with a kind has a format of its own,
- * KINDED, so that a window of a build that only brings conversations to the front leaves it alone. Every build that
- * reads KINDED also checks the kind.
+ * conversation, which closes it and writes the outcome in <id>.done. A request of kind 'model' (modelElsewhere) also
+ * goes to the window that shows the conversation, whose source changes the model. A request with a kind has a format of
+ * its own, KINDED, so that a window of a build that only brings conversations to the front leaves it alone. Every build
+ * that reads KINDED also checks the kind.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -38,9 +38,8 @@ const READY_SLACK_MS = 5000;
 /* How long the asking window waits for <id>.done once a window has taken a close request: reading the source's list
    (3 seconds) and the source's answer (20 seconds), with time to spare. */
 const CLOSE_MS = 25000;
-/* How long the asking window waits for <id>.done of a model change, counted from when the request had to be taken:
-   the source's answer (src/set-model.js SOURCE_MS, 12 seconds), with time to spare, so that setModel() settles within
-   about 20 seconds. */
+/* The same wait for a model change, counted from when the request had to be taken: the source's 12 seconds
+   (src/set-model.js SOURCE_MS) and 2 more, so that setModel() settles within about 20 seconds. */
 const MODEL_MS = 14000;
 /* Files older than this are deleted. */
 const KEEP_MS = 600000;
@@ -57,9 +56,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * { ready, reason, opened, shown } once the conversation can take a message or the attempt fails: `opened` when it is
  * open here now, `shown` when it already was before the request. For closing, `canClose(sourceId, sessionId)` says
  * whether this window shows that conversation and can close it, and `close(sourceId, sessionId, confirmed)` resolves
- * the { outcome, reason } of closeConversation() in src/views.js. For a model change, `canModel(sourceId, sessionId)`
- * says whether this window shows that conversation, and `model(sourceId, sessionId, { model, effort, by })` resolves the
- * result of setModel() (src/set-model.js).
+ * the { outcome, reason } of closeConversation() in src/views.js. For a model change, `canModel(sourceId,
+ * sessionId)` says whether this window shows that conversation, and `model(sourceId, sessionId, { model, effort, by })`
+ * resolves the result of setModel() (src/set-model.js).
  */
 function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, here, reveal, front = () => {}, now = Date.now,
   waitMs = WAIT_MS, every = 200, log = () => {}, canPrepare = () => false,
@@ -145,8 +144,8 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
         : `the window that took it did not answer within ${Math.round(closeMs / 1000)} seconds; it may have closed the conversation` }));
   }
 
-  /* Asks the window that shows the conversation to change its model. A window that takes the request resolves the call
-     with { taken: true, outcome, reason, model, effort, label, from } as its source answered. */
+  /* Asks the window that shows the conversation to change its model. Resolves to { taken: false } when no window takes
+     the request, else to { taken: true } with the result of that window's setModel(). */
   function modelElsewhere(target) {
     const text = (v) => (typeof v === 'string' ? v : '');
     const by = target.by && typeof target.by === 'object' ? { key: text(target.by.key), title: text(target.by.title) } : { key: '', title: '' };
