@@ -473,7 +473,7 @@ async function measure({ now = Date.now(), days = DEFAULT_DAYS, since = '', clau
   }
   out.claude.planHealth = health(claudePlans(path.join(claude, 'plugins', 'data')),
     (s) => bySession.get(s), from, now);
-  out.codex.planHealth = health(path.join(codex, 'plugins', 'data', 'agent-work-plan-codex-extras'),
+  out.codex.planHealth = health(path.join(codex, 'plugins', 'data', 'agent-work-plan-codex-plus'),
     (s) => byThread.get(s), from, now);
   return out;
 }

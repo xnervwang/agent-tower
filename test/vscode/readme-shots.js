@@ -122,7 +122,7 @@ function seed(pack, manifest, home, folder) {
     const last = new Date(newest(text) + delta);
     fs.utimesSync(file, last, last);
     if (fs.existsSync(path.join(src, 'plan.json'))) {
-      write(path.join(home, '.codex', 'plugins', 'data', 'agent-work-plan-codex-extras', `${c.id}.json`), shiftTimes(fix(fs.readFileSync(path.join(src, 'plan.json'), 'utf8')), delta));
+      write(path.join(home, '.codex', 'plugins', 'data', 'agent-work-plan-codex-plus', `${c.id}.json`), shiftTimes(fix(fs.readFileSync(path.join(src, 'plan.json'), 'utf8')), delta));
     }
   }
   return { sid: ids[0][1], question: newestQuestion(path.join(pack, 'claude', ids[0][0], 'plan.json')) };
