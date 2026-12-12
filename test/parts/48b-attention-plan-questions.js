@@ -125,4 +125,66 @@ module.exports = async ({ eq, tmp, root }) => {
       'a plan question is not announced again by the other window');
     for (const w of [a, f1, f2]) w.att.dispose();
   }
+
+  /* A question no window has a note of: announced only within an hour of being asked. */
+  {
+    clock += 5 * 3600000;
+    const HOUR = at.QUESTION_FRESH_MS;
+    const since = clock - 4 * HOUR;
+    const one = (sessionId, title, p) => conversations.withPlan(src.conversation(Object.assign({ state: 'idle', activity: 'stopped', unseen: false },
+      base, { sessionId, title, lastUserAt: since })), p);
+    const untimed = (sessionId, title) => src.conversation(Object.assign({}, base, { sessionId, title, lastUserAt: since, state: 'prompt',
+      activity: 'waiting', waitingFor: { kind: 'planQuestion' } }));
+    const noted = (dir) => {
+      const { settled, asked } = at.readAll(dir, clock, new Map(), {});
+      const keys = new Set(), times = new Set();
+      for (const notes of settled.values()) for (const k of notes.keys()) keys.add(k);
+      for (const qs of asked.values()) for (const v of qs.values()) times.add(v);
+      return { keys, times };
+    };
+    const dir = path.join(tmp('plan-old'), 'attention');
+    const a = make(dir, 'oa'), f = make(dir, 'of', { focused: true });
+    const oldAsked = clock - 2 * HOUR, newAsked = clock - 10 * 60000;
+    const old = one('old', 'Old run', plan([Q1, oldAsked]));
+    const recent = one('new', 'New run', plan([Q2, newAsked]));
+    const none = untimed('none', 'No time');
+    a.att.publish([{ sourceId: 'claude-code', label: 'Claude Code', conversations: [old, recent, none] }]);
+    await round(a, f);
+    const shown = fresh(f);
+    const n = noted(dir);
+    eq([shown, n.times.has(oldAsked), n.keys.has(at.keyOf('claude-code', 'old')), n.keys.has(at.keyOf('claude-code', 'none'))],
+      [['"New run" has a question for you in its plan: ' + Q2], true, true, true],
+      'a question asked over an hour ago, or with no time, is noted as told without a notification; one asked within the hour is announced');
+
+    const g = make(dir, 'og', { focused: true });
+    f.focused = false;
+    await round(a, f, g);
+    clock += 60000;
+    a.att.publish([{ sourceId: 'claude-code', label: 'Claude Code', conversations: [working()] }]);
+    await round(a, f, g);
+    a.att.publish([{ sourceId: 'claude-code', label: 'Claude Code', conversations: [old, recent, none] }]);
+    await round(a, f, g);
+    eq([fresh(f), fresh(g)], [[], []], 'the old question stays noted: a new window does not announce it later');
+    for (const w of [a, f, g]) w.att.dispose();
+  }
+
+  /* A question that turns an hour old while no window has the focus is not shown when a window gets it back. */
+  {
+    const HOUR = at.QUESTION_FRESH_MS;
+    const since = clock - 4 * HOUR;
+    const dir = path.join(tmp('plan-away'), 'attention');
+    const a = make(dir, 'wa'), f = make(dir, 'wf');
+    const asked = clock - HOUR + 30000;
+    const away = conversations.withPlan(src.conversation(Object.assign({ state: 'idle', activity: 'stopped', unseen: false },
+      base, { sessionId: 'away', title: 'Away run', lastUserAt: since })), plan([Q1, asked]));
+    a.att.publish([{ sourceId: 'claude-code', label: 'Claude Code', conversations: [away] }]);
+    await round(a, f);
+    clock += 40000;
+    f.focused = true;
+    await round(a, f);
+    const { asked: notes } = at.readAll(dir, clock, new Map(), {});
+    eq([fresh(f), [...notes.values()].some((qs) => [...qs.values()].includes(asked))], [[], true],
+      'a question kept while no window had the focus is noted without a notification once it is over an hour old');
+    for (const w of [a, f]) w.att.dispose();
+  }
 };

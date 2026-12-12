@@ -23,7 +23,9 @@
  * announced as a wait, with its words. Each such question is announced once: a conversation that a timer runs again
  * and again waits on the same question after every turn. A window that tells the user of a plan question notes when
  * the question was asked, next to its note that it told the user about the conversation (below), and no window
- * announces a question of that conversation asked at or before that time.
+ * announces a question of that conversation asked at or before that time. A question no window has a note of is
+ * announced only within QUESTION_FRESH_MS of being asked; one asked earlier, or with no time, is noted as told without a
+ * notification.
  *
  * Only the window that has the focus shows notifications, so each conversation gets one on the screen however many
  * windows are open. Changes that come within BATCH_MS of each other are shown together, one notification for each
@@ -92,6 +94,7 @@ const MAX_SHOWN_QUESTION = 120;
 /* A window keeps its note that it told the user about a conversation this long: as long as another window may still
    hold a notification of it, kept while no window had the focus. */
 const SETTLED_MS = 24 * 3600 * 1000;
+const QUESTION_FRESH_MS = 3600 * 1000;
 /* With neither or both marked `here`, the report that needs the user most wins. */
 const RANK = { waiting: 0, working: 1, background: 2, stopped: 3 };
 const WINDOW = /^[0-9a-z]+-[0-9a-f]{8}\.json$/;
@@ -283,6 +286,8 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   let askedElsewhere = new Map();
   const askedHere = (k) => told.reduce((a, p) => (Number.isFinite(p[3]) && p[3] > a && keyOf(p[0], p[1]) === k ? p[3] : a), 0);
   const known = (it) => { const a = askedOf(it); return a > 0 && Math.max(askedHere(it.key), askedElsewhere.get(it.key) || 0) >= a; };
+  const stale = (it, t) => { const a = askedOf(it);
+    return !!(it && it.kind === 'waiting' && it.waitingFor && it.waitingFor.kind === 'planQuestion') && !(a > 0 && t - a < QUESTION_FRESH_MS); };
   /* What this window last reported, and the keys it shows in front, sorted. */
   let ownItems = [], ownFront = [];
   /* What this window's session list counts and hides (setNeeds), and the same of the other live windows as of the last
@@ -391,16 +396,18 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     timer = null;
     if (closed) return;
     const s = settings(), t = now();
-    const items = [], later = [];
+    const items = [], later = [], old = [];
     for (const it of pending.values()) {
       const cur = union && union.get(it.key);
       if (!cur || cur.kind !== it.kind || s[it.kind] === false || known(cur)) continue;
+      if (stale(cur, t)) { old.push(cur); continue; }
       if (held(it.key)) { later.push(it); continue; }
       cur.queuedAt = it.queuedAt;
       if (cur.kind === 'waiting' && waitReason.detail(cur.waitingFor) === 1 && t - it.queuedAt < preciseMs) later.push(cur);
       else items.push(cur);
     }
     pending.clear();
+    settle(old);
     for (const it of later) pending.set(it.key, it);
     if (later.length) timer = setTimeout(flush, batchMs);
     if (!s.enabled || !items.length) return;
@@ -420,13 +427,15 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     const s = settings(), kept = [...missed.entries()];
     missed.clear();
     if (!s.enabled) return;
-    const due = [];
+    const due = [], old = [], t = now();
     for (const [k, m] of kept) {
       const cur = union && union.get(k);
       if (!cur || cur.kind !== m.kind || s[m.kind] === false || known(cur)) continue;
       if (toldElsewhere.get(k) >= m.queuedAt - batchMs) continue;
+      if (stale(cur, t)) { old.push(cur); continue; }
       due.push(Object.assign({}, cur, { queuedAt: m.queuedAt }));
     }
+    settle(old);
     tell(due);
   }
 
@@ -481,7 +490,9 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
       const seenActive = activeSeen.has(k) ? activeSeen.get(k) : startedAt + warmupMs;
       const rec = { activity: it.activity, kind: it.kind, at: t, from: it.from, stoppedAt: 0, byUser: false, owed: !!(was && was.owed) };
       if (it.kind === 'waiting') {
-        if (warm && !known(it) && !(was && was.kind === 'waiting' && t - was.at < REMEMBER_MS)) queue(k, it);
+        if (warm && !known(it) && !(was && was.kind === 'waiting' && t - was.at < REMEMBER_MS)) {
+          if (stale(it, t)) settle([it]); else queue(k, it);
+        }
       } else if (it.kind === 'finished') {
         const lately = !(it.lastActiveAt > 0) || t - it.lastActiveAt <= FRESH_MS;
         const worked = (!!was && (was.activity === 'working' || (was.activity === 'background' && lately))) || it.lastActiveAt > seenActive;
@@ -534,4 +545,4 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
 }
 
 module.exports = { createAttention, itemsOf, readAll, message, keyOf, kindOf, ATTENTION_DIR, FORMAT, BEAT_MS, STALE_MS, DROP_MS, BATCH_MS, STABLE_MS,
-  WARMUP_MS, REMEMBER_MS, SETTLED_MS, PRECISE_MS, HOLD_MS };
+  WARMUP_MS, REMEMBER_MS, SETTLED_MS, PRECISE_MS, HOLD_MS, QUESTION_FRESH_MS };
