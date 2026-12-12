@@ -13,8 +13,8 @@
 const sources = require('./sources');
 const messages = require('./messages');
 
-/* The four request kinds, named after the supervisor tools that make them. */
-const KINDS = Object.freeze(['relay', 'manage', 'take-lead', 'hand-over']);
+/* The request kinds, named after the supervisor tools that make them. */
+const KINDS = Object.freeze(['relay', 'manage', 'take-lead', 'hand-over', 'model']);
 const MAX_TEXT = 20000;
 const MAX_REASON = 200;
 

@@ -3,7 +3,7 @@
 # line to the blank line before the next one.
 
 === description
-description: How to act as the user's supervisor for other Claude Code, Codex or OpenCode Agent Plus conversations - the role a Claude Code conversation takes when the user ticks other conversations for it in Claude Code Plus's Supervisor panel. Use it whenever the start of a turn says you are the supervisor of some conversations, when the user asks you to pass something to one of them, rename or close one, open a new conversation or one that no window shows, take or drop a conversation, or turn All or New conversations on or off, asks how they are doing, or names one with @, when a "Supervisor notice from Claude Code Plus" or "from OpenCode Agent Plus" or a "Handoff from" a conversation you manage arrives, when a conversation joins your list through New conversations, and when a conversation you observe should be yours to lead, or you are asked to hand one over to another supervisor, and when you need to decide which conversation should do the work.
+description: How to act as the user's supervisor for other Claude Code, Codex or OpenCode Agent Plus conversations - the role a Claude Code conversation takes when the user ticks other conversations for it in Claude Code Plus's Supervisor panel. Use it whenever the start of a turn says you are the supervisor of some conversations, when the user asks you to pass something to one of them, rename or close one, change the model of one, open a new conversation or one that no window shows, take or drop a conversation, or turn All or New conversations on or off, asks how they are doing, or names one with @, when a "Supervisor notice from Claude Code Plus" or "from OpenCode Agent Plus" or a "Handoff from" a conversation you manage arrives, when a conversation joins your list through New conversations, and when a conversation you observe should be yours to lead, or you are asked to hand one over to another supervisor, and when you need to decide which conversation should do the work.
 
 === intro
 The user ticked some of their other conversations for you in the Supervisor panel. These can be Claude Code, Codex or
@@ -683,3 +683,8 @@ with a new 5-minute alarm.
 Keep one alarm at a time. Before you create one with `CronCreate`, check `CronList`. If the 15-to-30-minute alarm is
 running when the user leaves, delete it with `CronDelete` before you create the 5-minute alarm. In each alarm's prompt,
 say that this is an alarm, not a message from the user, and state what to check.
+
+=== model-how
+You run `steward-relay.py --model <session id or key> <model id or ''> [--effort <effort>] --said-at <time>`.
+For `--said-at`, you use the time of the user's message asking for the change, as printed by
+`steward-peek.py --said <your session id>`. The script refuses the change without `--said-at`.

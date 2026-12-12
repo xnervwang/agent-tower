@@ -5,7 +5,7 @@
 'use strict';
 /*
  * confirmRequest(sourceId, sessionId, kind, text, details) (src/confirm-request.js, src/host.js): true only when the
- * conversation's source lists 'supervise' and its madeRequest answers true within 10 seconds for one of the four kinds,
+ * conversation's source lists 'supervise' and its madeRequest answers true within 10 seconds for one of the five kinds,
  * with usable ids, a text of at most 20000 characters and a plain object of details; the source gets a frozen copy of
  * its scalar fields. Every other case is false, and the promise never rejects. The 10 seconds run on a stand-in clock.
  */
@@ -46,23 +46,24 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const said = [];
   const ask = confirm.create({ registry, trusted: () => trusted, closing: () => closing, later, cancel, say: (m) => said.push(m) });
 
-  eq([confirm.KINDS, confirm.MAX_TEXT], [['relay', 'manage', 'take-lead', 'hand-over'], 20000], 'the four kinds and the longest text');
+  eq([confirm.KINDS, confirm.MAX_TEXT], [['relay', 'manage', 'take-lead', 'hand-over', 'model'], 20000], 'the five kinds and the longest text');
 
-  /* The four kinds, each with the fields that kind's tool call has. */
+  /* The five kinds, each with the fields that kind's tool call has. */
   {
     const asked = [
       [S, 'relay', 'Please rerun the failing suite.', { to: 'opencode-plus:ses_ABC123', action: 'send', asked: false, at: AT, via: 'tool' }],
       [S, 'manage', '', { op: 'take', key: 'claude-code-title or key', value: '', at: AT, via: 'tool' }],
       [S, 'take-lead', '', { key: '0199bbbb-1111-7222-8333-444455556666', ask: true, at: AT, via: 'command' }],
       [S, 'hand-over', 'You lead it from here: the CR is ready for review.', { key: 'opencode-plus:ses_ABC123', at: AT, via: 'tool' }],
+      [S, 'model', '', { key: 'opencode-plus:ses_ABC123', model: 'amazon-bedrock/example-model', effort: '', at: AT, via: 'tool' }],
     ];
     const got = [];
     for (const [id, kind, text, details] of asked) got.push(await ask('codex', id, kind, text, details));
-    eq(got, [true, true, true, true], 'each of the four kinds is confirmed when the source\'s madeRequest answers true');
+    eq(got, [true, true, true, true, true], 'each of the five kinds is confirmed when the source\'s madeRequest answers true');
     eq(JSON.stringify(calls), JSON.stringify(asked), 'and madeRequest was given the session id, the kind, the text and the details just as they were passed');
     eq([calls.every((c) => Object.isFrozen(c[3])), calls.every((c, i) => c[3] !== asked[i][3])], [true, true],
       'the details it was handed are a frozen copy, not the caller\'s object');
-    eq([timers.length, timers.every((t) => t.ms === 10000), timers.every((t) => t.cancelled)], [4, true, true],
+    eq([timers.length, timers.every((t) => t.ms === 10000), timers.every((t) => t.cancelled)], [5, true, true],
       'each answer gets 10 seconds, and the timer is cleared once it comes');
     eq(said.some((m) => m === `confirm request relay from codex:${S}: confirmed`), true, 'the output channel says what was confirmed');
   }

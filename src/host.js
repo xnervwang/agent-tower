@@ -25,6 +25,7 @@ const noticeTime = require('./notice-time');
 /* The button of the notice shown while nothing that uses Agent Plus is installed. */
 const INSTALL_ONE = 'Install One...';
 const confirmRequest = require('./confirm-request');
+const setModel = require('./set-model');
 const updateNotice = require('./update-notice');
 
 const FAMILY = 'agent-plus';
@@ -168,7 +169,7 @@ function start(context, log, opts = {}) {
      the call does not reach src/views.js or fails there. */
   const viewsDo = (name, target, none) => {
     if (closing) return Promise.resolve(none('this window is closing'));
-    if (!host.trusted()) return Promise.resolve(none(`Agent Plus ${name === 'closeConversation' ? 'closes' : 'opens'} nothing in Restricted Mode`));
+    if (!host.trusted()) return Promise.resolve(none(`Agent Plus ${{ closeConversation: 'closes', setModel: 'changes' }[name] || 'opens'} nothing in Restricted Mode`));
     try {
       if (!views || typeof views[name] !== 'function') return Promise.resolve(none('nothing in this window uses Agent Plus'));
       return Promise.resolve(views[name](target)).catch((e) => none(String((e && e.message) || e).slice(0, 200), 'failed'));
@@ -176,6 +177,7 @@ function start(context, log, opts = {}) {
   };
   const closeTo = (target) => viewsDo('closeConversation', target, (reason, outcome = 'refused') => Object.freeze({ outcome, reason }));
   const resumeTo = (target) => viewsDo('resumeConversation', target, (reason, outcome = 'refused') => Object.freeze({ outcome, reason, opened: false }));
+  const modelTo = (target) => viewsDo('setModel', target, (reason, outcome = 'refused') => setModel.resultOf({ outcome, reason }));
   const confirm = confirmRequest.create({ registry, trusted: () => host.trusted(), closing: () => closing, say });
   /* Asks only a source registered in this window; anything but an absolute path comes back as ''. */
   const planPathOf = (a, b) => {
@@ -507,7 +509,7 @@ function start(context, log, opts = {}) {
     version: core.version,
     protocol: core.protocol,
     accepts: core.accepts.slice(),
-    features: sources.FEATURES.concat('sessionList', 'archive', 'rename', 'temporary', 'answerDraft', 'closeConversation', 'resumeConversation'),
+    features: sources.FEATURES.concat('sessionList', 'archive', 'rename', 'temporary', 'answerDraft', 'closeConversation', 'resumeConversation', 'setModel'),
     registerSource(source) {
       let r;
       try { r = register(source); } catch (e) { r = { accepted: false, code: sources.REFUSED.failed, reason: String((e && e.message) || e), registration: null }; }
@@ -530,6 +532,9 @@ function start(context, log, opts = {}) {
     /* With 'resumeConversation': opens a conversation that no window shows, in a window that has its project open, and
        sends it `text`. */
     resumeConversation: resumeTo,
+    /* With 'setModel': has the conversation's source change the model and effort it uses from its next message, in the
+       window that shows it (src/set-model.js). */
+    setModel: modelTo,
     /* With 'confirmRequest' (src/confirm-request.js). */
     confirmRequest: (sourceId, sessionId, kind, text, details) => confirm(sourceId, sessionId, kind, text, details),
     /* With 'planPathOf'. */

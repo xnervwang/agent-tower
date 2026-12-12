@@ -17,7 +17,8 @@
  * For an answer to a conversation that is not running, a window asks the same way, with a request of kind 'answer'
  * (prepareElsewhere). The window that takes it opens the conversation in the background and says in <id>.done whether
  * the conversation can take messages. A request of kind 'close' (closeElsewhere) goes to the window that shows the
- * conversation, which closes it and writes the outcome in <id>.done. A request with a kind has a format of its own,
+ * conversation, which closes it and writes the outcome in <id>.done, and a request of kind 'model' (modelElsewhere)
+ * goes to it the same way and has its source change the conversation's model. A request with a kind has a format of its own,
  * KINDED, so that a window of a build that only brings conversations to the front leaves it alone. Every build that
  * reads KINDED also checks the kind.
  */
@@ -29,7 +30,7 @@ const { writeAtomic, sharedHome } = require('./files');
 const OPEN_DIR = 'open';
 const FORMAT = 1;
 const KINDED = 2;
-const KINDS = ['answer', 'close'];
+const KINDS = ['answer', 'close', 'model'];
 /* How long an asking window waits for another to take its request. */
 const WAIT_MS = 5000;
 const READY_MS = 120000;
@@ -37,6 +38,10 @@ const READY_SLACK_MS = 5000;
 /* How long the asking window waits for <id>.done once a window has taken a close request: reading the source's list
    (3 seconds) and the source's answer (20 seconds), with time to spare. */
 const CLOSE_MS = 25000;
+/* How long the asking window waits for <id>.done of a model change, counted from when the request had to be taken:
+   the source's answer (src/set-model.js SOURCE_MS, 12 seconds), with time to spare, so that setModel() settles within
+   about 20 seconds. */
+const MODEL_MS = 14000;
 /* Files older than this are deleted. */
 const KEEP_MS = 600000;
 const NAME = /^[0-9a-z]+-[0-9a-f]{8}$/;
@@ -52,12 +57,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * { ready, reason, opened, shown } once the conversation can take a message or the attempt fails: `opened` when it is
  * open here now, `shown` when it already was before the request. For closing, `canClose(sourceId, sessionId)` says
  * whether this window shows that conversation and can close it, and `close(sourceId, sessionId, confirmed)` resolves
- * the { outcome, reason } of closeConversation() in src/views.js.
+ * the { outcome, reason } of closeConversation() in src/views.js. For a model change, `canModel(sourceId, sessionId)`
+ * says whether this window shows that conversation, and `model(sourceId, sessionId, { model, effort, by })` resolves the
+ * result of setModel() (src/set-model.js).
  */
 function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, here, reveal, front = () => {}, now = Date.now,
   waitMs = WAIT_MS, every = 200, log = () => {}, canPrepare = () => false,
   prepare = async () => ({ ready: false, reason: 'this window cannot open conversations for answers' }), readyMs = READY_MS,
-  canClose = () => false, close = async () => ({ outcome: 'failed', reason: 'this window cannot close conversations' }), closeMs = CLOSE_MS }) {
+  canClose = () => false, close = async () => ({ outcome: 'failed', reason: 'this window cannot close conversations' }), closeMs = CLOSE_MS,
+  canModel = () => false, model = async () => ({ outcome: 'failed', reason: 'this window cannot change models' }), modelMs = MODEL_MS }) {
   let closed = false;
   const fresh = () => `${now().toString(36)}-${crypto.randomBytes(4).toString('hex')}`;
 
@@ -137,6 +145,18 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
         : `the window that took it did not answer within ${Math.round(closeMs / 1000)} seconds; it may have closed the conversation` }));
   }
 
+  /* Asks the window that shows the conversation to change its model. A window that takes the request resolves the call
+     with { taken: true, outcome, reason, model, effort, label, from } as its source answered. */
+  function modelElsewhere(target) {
+    const text = (v) => (typeof v === 'string' ? v : '');
+    const by = target.by && typeof target.by === 'object' ? { key: text(target.by.key), title: text(target.by.title) } : { key: '', title: '' };
+    return ask('model', { sourceId: target.sourceId, sessionId: target.sessionId, model: text(target.model), effort: text(target.effort), by }, modelMs,
+      (d) => ({ taken: true, outcome: typeof d.outcome === 'string' ? d.outcome : 'failed', reason: reasonIn(d), model: text(d.model),
+        effort: text(d.effort), label: text(d.label), from: d.from && typeof d.from === 'object' ? { model: text(d.from.model), effort: text(d.from.effort) } : { model: '', effort: '' } }),
+      (gone) => ({ taken: true, outcome: 'failed', reason: gone ? 'this window closed before the window that took the request answered'
+        : `the window that took it did not answer within ${Math.round(modelMs / 1000)} seconds; the model may have changed` }));
+  }
+
   /* For a request this window has taken: the work is done in the background, so that the requests after it are not
      held up meanwhile, and `<id>.done` gets what `run` resolves, or `failed(reason)` when it throws. */
   function carry(id, run, failed) {
@@ -154,6 +174,15 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
   const closeTaken = (id, r) => carry(id, async () => {
     const c = await close(r.sourceId, r.sessionId, r.confirmed === true);
     return { outcome: c && typeof c.outcome === 'string' ? c.outcome : 'failed', reason: c && typeof c.reason === 'string' ? c.reason : '' };
+  }, (reason) => ({ outcome: 'failed', reason }));
+
+  const modelTaken = (id, r) => carry(id, async () => {
+    const text = (v) => (typeof v === 'string' ? v : '');
+    const by = r.by && typeof r.by === 'object' ? { key: text(r.by.key), title: text(r.by.title) } : { key: '', title: '' };
+    const m = await model(r.sourceId, r.sessionId, { model: text(r.model), effort: text(r.effort), by });
+    const from = m && m.from && typeof m.from === 'object' ? m.from : {};
+    return { outcome: m && typeof m.outcome === 'string' ? m.outcome : 'failed', reason: m ? text(m.reason) : '', model: m ? text(m.model) : '',
+      effort: m ? text(m.effort) : '', label: m ? text(m.label) : '', from: { model: text(from.model), effort: text(from.effort) } };
   }, (reason) => ({ outcome: 'failed', reason }));
 
   /* Takes the requests for conversations this window shows. Called on a change in the folder and on a timer. */
@@ -176,12 +205,14 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
       if (now() - r.at > waitMs) continue;
       let mine = false;
       try {
-        mine = (kind === 'answer' ? canPrepare(r.sourceId, r.sessionId) : kind === 'close' ? canClose(r.sourceId, r.sessionId) : here(r.sourceId, r.sessionId)) === true;
+        mine = (kind === 'answer' ? canPrepare(r.sourceId, r.sessionId) : kind === 'close' ? canClose(r.sourceId, r.sessionId)
+          : kind === 'model' ? canModel(r.sourceId, r.sessionId) : here(r.sourceId, r.sessionId)) === true;
       } catch (_) { mine = false; }
       if (!mine) continue;
       try { fs.renameSync(full, path.join(dir, id + '.taken')); } catch (_) { continue; }
       if (kind === 'answer') { prepareTaken(id, r); taken++; continue; }
       if (kind === 'close') { closeTaken(id, r); taken++; continue; }
+      if (kind === 'model') { modelTaken(id, r); taken++; continue; }
       let shown = false;
       try { shown = (await reveal(r.sourceId, r.sessionId, { title: String(r.title || ''), cwd: String(r.cwd || '') })) === true; } catch (_) { shown = false; }
       if (shown) { try { front(); } catch (e) { log('open: bringing this window to the front: ' + ((e && e.message) || e)); } }
@@ -191,7 +222,7 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
     return taken;
   }
 
-  return { open, prepareElsewhere, closeElsewhere, take, dispose() { closed = true; } };
+  return { open, prepareElsewhere, closeElsewhere, modelElsewhere, take, dispose() { closed = true; } };
 }
 
 /*
@@ -217,4 +248,4 @@ function bringToFront(vscode, log = () => {}) {
   return true;
 }
 
-module.exports = { createWindowOpen, bringToFront, OPEN_DIR, WAIT_MS, KEEP_MS, READY_MS, CLOSE_MS, FORMAT, KINDED };
+module.exports = { createWindowOpen, bringToFront, OPEN_DIR, WAIT_MS, KEEP_MS, READY_MS, CLOSE_MS, MODEL_MS, FORMAT, KINDED };

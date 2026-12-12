@@ -30,6 +30,7 @@ const { sharedHome, privateDir } = require('./files');
 const attention = require('./attention');
 const waitReason = require('./wait-reason');
 const windowOpen = require('./window-open');
+const setModelCore = require('./set-model');
 const planSummary = require('./plan-summary');
 const supervisorLabel = require('./supervisor-label');
 const { startSessionList } = require('./session-list-host');
@@ -421,7 +422,13 @@ function create(host, opts = {}) {
     prepare: (sourceId, sessionId, row) => readyHere(sourceId, sessionId, row), readyMs: answerReadyMs,
     canClose: (sourceId, sessionId) => trusted() && !closing && showsHere(sourceId, sessionId),
     close: (sourceId, sessionId, confirmed) => closeHere(sourceId, sessionId, confirmed),
-    closeMs: Number.isFinite(opts.closeWaitMs) ? opts.closeWaitMs : windowOpen.CLOSE_MS }));
+    closeMs: Number.isFinite(opts.closeWaitMs) ? opts.closeWaitMs : windowOpen.CLOSE_MS,
+    canModel: (sourceId, sessionId) => trusted() && !closing && showsHere(sourceId, sessionId),
+    model: (sourceId, sessionId, args) => models.here(sourceId, sessionId, args, true),
+    modelMs: Number.isFinite(opts.modelWaitMs) ? opts.modelWaitMs : windowOpen.MODEL_MS }));
+  /* setModel({ sourceId, sessionId, model, effort, by }) (src/set-model.js). Never rejects. */
+  const models = setModelCore.create({ registry, trusted, closing: () => closing, shows: showsHere, elsewhere: (t) => opener.modelElsewhere(t),
+    say, later: after, cancel, sourceMs: Number.isFinite(opts.modelSourceMs) ? opts.modelSourceMs : setModelCore.SOURCE_MS });
   /* ── An answer to a conversation that is not running ── */
   const canTake = (sourceId, sessionId) => {
     const source = registry.get(sourceId);
@@ -1599,6 +1606,7 @@ function create(host, opts = {}) {
     answerDraft,
     closeConversation,
     resumeConversation,
+    setModel: (target) => models.setModel(target),
     /* Whether this window tells the user when a conversation starts to wait. While it does, a source can leave out its
        agent's own notice of the wait. */
     announcesWaits() { const s = notifySettings(); return !closing && !!active && trusted() && s.enabled && s.waiting; },
