@@ -52,7 +52,7 @@ const MOD = MAC ? 'Meta' : 'Control';
 async function run(ctx) {
   const { page, call, ext, check, shot, until, sleep, frameWith, real, line, folder, out, chatUris, front, home } = ctx;
   const note = (text) => console.log(`  note  ${text}`);
-  const conf = (key, value) => call(`await vscode.workspace.getConfiguration("agentPlus.chat").update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;`, { key, value });
+  const { setting, exec, viaUi } = require('./window').helpers(call);
   const activeChat = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";');
   const chatPage = () => frameWith(page, '#input', 20000);
   const userCount = (f) => f.evaluate(() => document.querySelectorAll('#log .msg.user').length);
@@ -151,11 +151,19 @@ async function run(ctx) {
   f = await chatPage();
   const listed = f ? await until(() => f.evaluate(() => { const n = document.querySelectorAll('#modelMenu [data-model-id]').length; return document.querySelector('#modelMenu [data-action="connect"]') && n > 1 ? n : null; }), 30000) : null;
   check(!!listed, 'the chat page lists the models again, still with "Connect a provider…"', listed);
+  /* The command palette's Connect a Model Provider opens the same sign-in; its terminal closes again, and OpenCode
+     restarts as after the one above. */
+  const refreshedThen = (await ext('return api.test.logins();')).refreshed;
+  await exec('agentPlus.chat.connectProvider');
+  const again = await until(() => call('const t = vscode.window.terminals.find((x) => x.name === "OpenCode: Connect a Provider"); return t ? t.creationOptions.shellPath : null;'), 20000);
+  check(again === program, 'Connect a Model Provider from the command palette opens the same sign-in terminal', again);
+  await call('const t = vscode.window.terminals.find((x) => x.name === "OpenCode: Connect a Provider"); if (t) t.dispose(); return true;');
+  await until(async () => (await ext('return api.test.logins();')).refreshed > refreshedThen || null, 120000);
   await ext('return api.test.loginProgram("");');
   await closePanel();
 
   // 11b. Ctrl+Enter sends when the setting asks for it; Enter then makes a new line.
-  await conf('useCtrlEnterToSend', true);
+  await setting('agentPlus.chat.useCtrlEnterToSend', true);
   const hint = await until(() => f.evaluate(() => (/\+Enter to send, Enter for a new line/.test(document.getElementById('input').title) ? document.getElementById('input').title : null)), 10000);
   check(!!hint, 'with the setting on, the box says Ctrl+Enter (Cmd+Enter on macOS) sends', hint);
   const before11b = await userCount(f);
@@ -166,7 +174,7 @@ async function run(ctx) {
   check(typed.includes('\nSecond line.') && (await userCount(f)) === before11b, 'Enter makes a new line and sends nothing', typed);
   const sent11b = await sendWith(f, `${MOD}+Enter`);
   check(!!sent11b && (await inputOf(f)) === '', `${MOD}+Enter sends the message`);
-  await conf('useCtrlEnterToSend', undefined);
+  await setting('agentPlus.chat.useCtrlEnterToSend', undefined);
 
   // 11c. The permission modes; Edit automatically lets an edit in the folder through without a request.
   await call('return vscode.commands.executeCommand("agentPlus.chat.newConversation");');
@@ -272,10 +280,10 @@ async function run(ctx) {
       const chips = await f.evaluate(() => { const u = [...document.querySelectorAll('#log .msg.user')].pop(); return u ? u.querySelector('.user-att').textContent : ''; });
       check(/KIWI-93/.test(reply) && /codeword\.txt/.test(chips), 'the model reads the file sent with the message', { reply, chips });
     }
-    await conf('attachOpenFile', false);
+    await setting('agentPlus.chat.attachOpenFile', false);
     const off = await until(() => f.evaluate(() => !document.querySelector('#ctxPill.on') || null), 10000);
     check(!!off, 'with attachOpenFile off, the file is not sent with the message');
-    await conf('attachOpenFile', undefined);
+    await setting('agentPlus.chat.attachOpenFile', undefined);
   } else {
     note('this backend takes no files with a message, so the open file and the selection are not offered (the steps that send them run against a real OpenCode)');
   }
@@ -289,7 +297,7 @@ async function run(ctx) {
     else await page.keyboard.press(key);
   };
   await sleep(500);
-  await press('Meta+Escape', 'agentPlus.chat.focusInput');
+  await viaUi('agentPlus.chat.focusInput', () => press('Meta+Escape', 'agentPlus.chat.focusInput'));
   /* The chat page whose message box has the focus, among all those on screen. */
   const focusedBox = async () => {
     for (const fr of page.frames()) {
@@ -304,17 +312,17 @@ async function run(ctx) {
   /* VS Code takes a moment to note that the text editor lost the focus; pressed before it has, the key focuses the box
      again. So if the first press did not take, the key is pressed once more; a person does not press twice that fast. */
   await sleep(400);
-  await press('Meta+Escape', 'agentPlus.chat.blurInput');
+  await viaUi('agentPlus.chat.blurInput', () => press('Meta+Escape', 'agentPlus.chat.blurInput'));
   let backInEditor = await until(isBack, 5000);
   if (!backInEditor) {
     note('the first key press to go back came before VS Code noted the box had the focus; pressed again');
-    await press('Meta+Escape', 'agentPlus.chat.blurInput');
+    await viaUi('agentPlus.chat.blurInput', () => press('Meta+Escape', 'agentPlus.chat.blurInput'));
     backInEditor = await until(isBack, 15000);
   }
   check(!!backInEditor, `${WINDOWS ? 'Back to the Editor' : 'Meta+Esc again'} goes back to the editor`, backInEditor || await inFront());
   await openFile(notes, { beside: false, keep: false, sel: [0, 0, 0, 5] });
   await sleep(400);
-  await press('Alt+k', 'agentPlus.chat.insertAtMention');
+  await viaUi('agentPlus.chat.insertAtMention', () => press('Alt+k', 'agentPlus.chat.insertAtMention'));
   f = await chatPage();
   const mentioned = f ? await until(() => f.evaluate(() => (/@notes\.txt#L1 /.test(document.getElementById('input').value) ? document.getElementById('input').value : null)), 15000) : null;
   check(!!mentioned, `${WINDOWS ? 'Insert @-Mention Reference' : 'Alt+K'} puts @notes.txt#L1 in the message box of the chat tab in front`, mentioned || (f && await inputOf(f)));
@@ -377,23 +385,23 @@ async function run(ctx) {
     if (inWidget) {
       await shot('host-08-quick-fix', { features: ['fix with opencode'], settle: 200,
         expect: 'broken.json is open with a red squiggle where a comma is missing; the quick fix menu is open next to it and lists "Fix with Agent Plus".' });
-      await entry.click();
+      await viaUi('agentPlus.chat.fixWithOpenCode', () => entry.click());
     } else {
       await page.keyboard.press('Escape');
-      await call(`const r = new vscode.Range(arg.line, arg.ch, arg.line, arg.ch + 1);
+      await viaUi('agentPlus.chat.fixWithOpenCode', () => call(`const r = new vscode.Range(arg.line, arg.ch, arg.line, arg.ch + 1);
         const a = (await vscode.commands.executeCommand("vscode.executeCodeActionProvider", vscode.Uri.file(arg.file), r)).find((x) => x.title === "Fix with Agent Plus");
-        if (a) await vscode.commands.executeCommand(a.command.command, ...a.command.arguments); return !!a;`, { file: broken, line: d0.line, ch: d0.ch });
+        if (a) await vscode.commands.executeCommand(a.command.command, ...a.command.arguments); return !!a;`, { file: broken, line: d0.line, ch: d0.ch }));
     }
     f = await chatPage();
     const draft = f ? await until(() => f.evaluate(() => { const v = document.getElementById('input').value; return /Fix this problem in @broken\.json#L\d/.test(v) ? v : null; }), 15000) : null;
     check(!!draft && draft.startsWith('Keep this.\n\n') && /- Error at line \d/.test(draft), 'picking it drafts the problem after the text already in the box of the chat tab in front', { inWidget, draft });
     if (draft) await shot('host-09-fix-draft', { features: ['fix with opencode'], part: '#workbench\\.parts\\.editor',
       expect: 'The chat tab is in front; its message box holds "Keep this.", a blank line, then "Fix this problem in @broken.json#L3:" and a line "- Error at line 3 (json …): …" describing the missing comma. Nothing was sent.' });
-    await conf('showFixActions', false);
+    await setting('agentPlus.chat.showFixActions', false);
     const none = await call(`const r = new vscode.Range(arg.line, arg.ch, arg.line, arg.ch + 1);
       const a = await vscode.commands.executeCommand("vscode.executeCodeActionProvider", vscode.Uri.file(arg.file), r); return (a || []).map((x) => x.title);`, { file: broken, line: d0.line, ch: d0.ch });
     check(!none.includes('Fix with Agent Plus'), 'with showFixActions off it is not offered', none);
-    await conf('showFixActions', undefined);
+    await setting('agentPlus.chat.showFixActions', undefined);
   }
   if (f) await clearBox(f);
   /* broken.json's error would stay in the status bar's count of problems for the rest of the run. */
@@ -548,7 +556,7 @@ async function run(ctx) {
   await until(async () => ((await chatUris()).length === 0 ? true : null), 15000);
   await openFile(notes, { beside: false, keep: false });
   await sleep(500);
-  await press('Meta+Escape', 'agentPlus.chat.focusInput');
+  await viaUi('agentPlus.chat.focusInput', () => press('Meta+Escape', 'agentPlus.chat.focusInput'));
   const started = await until(async () => ((await chatUris()).length === 1 && await focusedBox() ? true : null), 30000);
   const where = started ? undefined : await page.evaluate(() => { const a = document.activeElement; return { window: document.hasFocus(), active: a ? `${a.tagName}.${String(a.className).slice(0, 80)}` : null }; }).catch(() => null);
   check(!!started, 'with no chat tab open, it starts a conversation and focuses its message box', where);
@@ -557,7 +565,7 @@ async function run(ctx) {
   //      pill of a tab already open offers Bypass permissions in place of Ask before edits and Edit automatically.
   f = await chatPage();
   const pill = () => f.evaluate(() => { const s = document.getElementById('mode'); return s && !s.hidden ? [...s.options].map((o) => o.textContent) : null; });
-  await conf('opencode.askPermissions', false);
+  await setting('agentPlus.chat.opencode.askPermissions', false);
   const bypass = await until(async () => { const m = await pill(); return m && m[0] === 'Bypass permissions' && !m.includes('Ask before edits') && !m.includes('Edit automatically') ? m : null; }, 20000);
   check(!!bypass, 'with askPermissions off, the open tab\'s mode pill offers Bypass permissions instead of Ask before edits and Edit automatically', bypass || await pill());
   const tips = await f.evaluate(() => { const s = document.getElementById('mode'); return s ? { pill: s.title, option: (s.options[0] || {}).title || '' } : null; });
@@ -567,7 +575,7 @@ async function run(ctx) {
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   await shot('host-11-bypass-permissions', { features: ['bypass permissions'], part: '#workbench\\.parts\\.editor',
     expect: 'An empty conversation; in the row under the message box, the mode pill near the right reads "Bypass permissions", cut short with an ellipsis (such as "Bypass perm…") where the chat is too narrow; the row does not wrap. No error notice.' });
-  await conf('opencode.askPermissions', undefined);
+  await setting('agentPlus.chat.opencode.askPermissions', undefined);
   const asks = await until(async () => { const m = await pill(); return m && m[0] === 'Ask before edits' && m[1] === 'Edit automatically' ? m : null; }, 20000);
   check(!!asks, 'and with askPermissions back on, the pill offers Ask before edits and Edit automatically', asks || await pill());
   /* The setting restarts OpenCode each time; the next step needs it running. */

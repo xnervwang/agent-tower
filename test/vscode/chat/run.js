@@ -49,18 +49,21 @@
  * (lib/supervisors.js). Agent Plus's closeConversation() closes an idle conversation's tab, and a busy one's only when
  * the call is confirmed; resumeConversation() then reopens the idle one with a message, and the conversation replies
  * (lib/conversation-actions.js). Agent Plus's setModel() moves a conversation to another model and effort: its picker
- * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). With
- * OpenCode 1 the notice that the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and
- * compaction line show only what it offers, and its tab offers Fork but not Rename. The plugin writes what it does to
- * <out>/plugin.jsonl (AGENT_PLUS_CHAT_PLAN_LOG). After its own steps, the fake run also goes through the OpenCode 2
- * steps: with AGENT_PLUS_CHAT_FAKE_DEMO=1 the fake backend answers the same prompts (fake-backend.js PROMPTS), and
- * lib/gap-ci.js reads what it recorded where OpenCode's own record is read. Its plan row is a plan file the test
- * writes; the plugin's own steps (its tool, its injection) are left to the real runs. Before the reload three chat tabs
- * are open, one behind another and one in a split to the right; after it each is back in its group with its own
- * conversation. --restricted runs test/vscode/chat/lib/restricted.js instead: the folder untrusted, then trusted.
- * --steward runs test/vscode/chat/lib/steward.js instead, with the real backend and OpenCode 2: a stand-in for Claude
- * Code Plus's source names a lead and an observer for the conversation, and the model hands messages to the lead while
- * the lead changes, is closed and goes away, until the stand-in names no supervisor. --title-order runs
+ * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). Last, the
+ * Command Palette's commands no other step runs (lib/palette.js), and Deny and Allow in This Project in a diff's title
+ * bar (lib/diff-answers.js). test/vscode/chat/ui-features.json lists what the steps cover, with each setting and
+ * command of the chat pages, and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
+ * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
+ * offers, and its tab offers Fork but not Rename. The plugin writes what it does to <out>/plugin.jsonl
+ * (AGENT_PLUS_CHAT_PLAN_LOG). After its own steps, the fake run also goes through the OpenCode 2 steps: with
+ * AGENT_PLUS_CHAT_FAKE_DEMO=1 the fake backend answers the same prompts (fake-backend.js PROMPTS), and lib/gap-ci.js
+ * reads what it recorded where OpenCode's own record is read. Its plan row is a plan file the test writes; the plugin's
+ * own steps (its tool, its injection) are left to the real runs. Before the reload three chat tabs are open, one behind
+ * another and one in a split to the right; after it each is back in its group with its own conversation. --restricted
+ * runs test/vscode/chat/lib/restricted.js instead: the folder untrusted, then trusted. --steward runs
+ * test/vscode/chat/lib/steward.js instead, with the real backend and OpenCode 2: a stand-in for Claude Code Plus's
+ * source names a lead and an observer for the conversation, and the model hands messages to the lead while the lead
+ * changes, is closed and goes away, until the stand-in names no supervisor. --title-order runs
  * test/vscode/chat/lib/title-order.js instead, on the fake backend, with Claude Code and Codex installed; it checks
  * where their editor title buttons and the chat's land. AGENT_PLUS_CHAT_UI_STEPS, a regular expression of the step
  * names in test/vscode/chat/lib/steps.js, takes only the steps it matches and the earlier ones they rely on; each step
@@ -144,7 +147,7 @@ function pageTime(text, near) {
 }
 
 const need = (name) => require(DEPS ? path.join(DEPS, 'node_modules', name) : name);
-const { open, until, sleep, frameWith, pickModel, CHAT } = require('./lib/window');
+const { open, until, sleep, frameWith, pickModel, helpers, focusDiffGroup, CHAT } = require('./lib/window');
 const restricted = require('./lib/restricted');
 const stewarding = require('./lib/steward');
 const titleOrder = require('./lib/title-order');
@@ -351,6 +354,7 @@ async function main() {
   const w = await open({ exe, profile: p, env, playwright, log: path.join(OUT, 'vscode.log'), trust: RESTRICTED });
   win = w;
   const { page, call } = w;
+  const { setting, exec, viaUi } = helpers(call);
   /* Clears VS Code's notice that its Agent Host did not start. On Linux with a glibc older than 2.28 the Agent Host's
      native module cannot load, and from VS Code 1.150 the notice comes after every start and reload, over the right end
      of the chat. VS Code has no setting that keeps the Agent Host from starting. notifications.clearAll would also
@@ -451,10 +455,10 @@ async function main() {
     return (await page.locator('.monaco-menu .action-label').allTextContents()).map((x) => x.trim()).filter(Boolean);
   };
   /* Renames the conversation of the tab whose label starts with `label` from that tab's context menu. */
-  const renameFromTab = async (label, title, shotName) => {
+  const renameFromTab = async (label, title, picture) => {
     const items = await tabMenu(label);
     if (!items.includes('Rename Conversation')) { await page.keyboard.press('Escape'); return { items, renamed: false }; }
-    if (shotName) await shot(shotName, { features: ['rename from the tab'], expect: 'The context menu of the chat tab is open; among its entries is "Rename Conversation".' });
+    if (picture) await picture();
     await page.locator('.monaco-menu .action-label', { hasText: 'Rename Conversation' }).first().click();
     await page.waitForSelector('.quick-input-widget input', { state: 'visible', timeout: 10000 });
     await page.fill('.quick-input-widget input', title);
@@ -462,16 +466,7 @@ async function main() {
     return { items, renamed: true };
   };
 
-  /* A request's diff opens beside the conversation, which keeps the focus (openDiff in chat/src/ui/chat-panel.js), and
-     VS Code draws an editor's title bar buttons only in the active group while workbench.editor.alwaysShowEditorActions
-     is off, as it is by default. This makes the diff's group the active one, as a click into the diff would. */
-  const GROUP_FOCUS = ['First', 'Second', 'Third', 'Fourth'].map((n) => `workbench.action.focus${n}EditorGroup`);
-  const focusDiff = async () => {
-    const column = await until(() => call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => /proposed change/.test(x.label)); return t ? t.group.viewColumn : null;'), 15000);
-    if (!column || !GROUP_FOCUS[column - 1]) return false;
-    await call(`await vscode.commands.executeCommand(${JSON.stringify(GROUP_FOCUS[column - 1])}); return true;`).catch(() => {});
-    return true;
-  };
+  const focusDiff = () => focusDiffGroup(call);
 
   /* ---------- steps the fake and the real runs share ---------- */
 
@@ -530,7 +525,8 @@ async function main() {
   };
   /* The outline step. The rail's middle button opens the list of the user's messages, a click on a row scrolls to that
      message, and the button hides and shows the list again; the list is left closed. */
-  const outlineStep = async (f, name, expect) => {
+  /* `picture` takes the step's picture of the open list. */
+  const outlineStep = async (f, picture) => {
     await dropHover();
     if (!(await outlineOf(f)).shown) await f.click('#navBtn').catch(() => {});
     const o = await until(async () => { const x = await outlineOf(f); return x.shown && x.rows.filter((r) => r.kind === 'user').length === x.users && x.users > 0 ? x : null; }, 15000);
@@ -539,7 +535,7 @@ async function main() {
     if (still.over > 0) console.log(`  note  the chat page is ${still.over} px taller than its frame; only its log scrolls`);
     check(!!o && !!jump && jump.flash && (!jump.canScroll || Math.abs(jump.offset) <= 40) && still.scrolled === 0 && still.top === 0,
       'the list of your messages over the log has a row for each, and a click on the first scrolls the log to it, not the page', { outline: o || await outlineOf(f), jump, page: still });
-    await shot(name, { features: ['conversation outline'], expect, part: '#workbench\\.parts\\.editor' });
+    await picture();
     await f.click('#navBtn');
     const closed = await until(async () => { const x = await outlineOf(f); return !x.shown && x.button && x.pressed === 'false' ? x : null; }, 5000);
     await f.click('#navBtn');
@@ -812,7 +808,7 @@ async function main() {
             await shot('03b-diff-title-bar', { features: ['diff title bar answers'],
               expect: 'A diff editor "sum.js (proposed change)" is open in a group to the right of the conversation, the old line and the new one; its title bar, at the right end of its tab row, has a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny) before the usual editor actions.' });
             /* VS Code redraws the title bar as context keys change, so the button is looked up at the moment it is clicked. */
-            await page.locator('.editor-actions [aria-label="Allow Once"]').first().click();
+            await viaUi('agentPlus.chat.diffAllowOnce', () => page.locator('.editor-actions [aria-label=\"Allow Once\"]').first().click());
             /* The chat page was hidden behind the diff, so VS Code drew it again when the diff closed. */
             await until(() => call('return !vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => /proposed change/.test(t.label));'), 10000);
             chat = await frameWith(page, '#input', 30000);
@@ -847,7 +843,7 @@ async function main() {
 
         // 4z. Rename from the chat tab's menu: the tab, the page and the list show the new title.
         const fakeLabel = (await tabOf(sessionId) || {}).label || '';
-        const r = await renameFromTab(fakeLabel, 'Renamed in the fake run', '04z-tab-menu');
+        const r = await viaUi('agentPlus.chat.renameConversation', () => renameFromTab(fakeLabel, 'Renamed in the fake run', () => shot('04z-tab-menu', { features: ['rename from the tab'], expect: 'The context menu of the chat tab is open; among its entries is "Rename Conversation".' })));
         const fakeRenamed = await until(async () => {
           const t = await tabOf(sessionId);
           const rows = (await ext('return api.test.sessions();')) || [];
@@ -899,7 +895,7 @@ async function main() {
         if (forkItems.includes('Fork Conversation')) {
           /* A menu ignores a click that comes right after it opened. */
           await sleep(700);
-          await page.locator('.monaco-menu .action-label', { hasText: 'Fork Conversation' }).first().click();
+          await viaUi('agentPlus.chat.forkConversation', () => page.locator('.monaco-menu .action-label', { hasText: 'Fork Conversation' }).first().click());
           forkId = await until(async () => {
             const u = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agentpluschat-session:/" + t.input.uri.path.split("/")[1] : null;');
             return u && u !== `agentpluschat-session:/${sessionId}` ? u.replace(/^agentpluschat-session:\//, '') : null;
@@ -924,6 +920,12 @@ async function main() {
         await shot('04v-conversation-links', { features: ['links to other conversations'],
           expect: 'The last reply reads "The copy is 「Renamed in the fake run (fork)」, session ses_… ; this one is ses_…." where the fork\'s title inside the corner brackets and the first session id are links (link colour, dotted underline) and the second id, this conversation\'s own, is plain text. The outline of your messages is closed: nothing covers the top right of the log.',
           part: '#workbench\\.parts\\.editor' });
+        /* With agentPlus.chat.conversationLinks off the page drops the links, and draws them again once it is reset. */
+        await setting('agentPlus.chat.conversationLinks', false);
+        const unlinked = await until(async () => ((await convLinks(chat)).length ? null : true), 15000);
+        await setting('agentPlus.chat.conversationLinks', undefined);
+        const relinked = await until(async () => { const l = await convLinks(chat); return l.filter((x) => x.session === forkId).length >= 2 ? l : null; }, 15000);
+        check(!!unlinked && !!relinked, 'with agentPlus.chat.conversationLinks off the reply has no links to other conversations, and reset it has them again', { unlinked, relinked: relinked || await convLinks(chat) });
         const went = linked ? await followLink(chat, forkId) : null;
         check(!!went, 'a click on such a link opens that conversation in its own tab', { went, active: await activeUri() });
         await closeChat(forkId);
@@ -931,8 +933,8 @@ async function main() {
         chat = await frameWith(page, '#input', 20000);
 
         // 4u. The outline of the two messages.
-        await outlineStep(chat, '04u-outline',
-          'Over the top right of the conversation a framed list with a "Filter your messages" box lists the two user messages, each with its time, and its date only for another day ("Hello there, please fix the failing test", then "Say: The copy is …"); the log is scrolled to the first message, which has a thin focus-coloured outline; the middle of the five small buttons on the right edge, the one that opens and closes the list, shows a chevron pointing right, while it points left with the list closed.');
+        await outlineStep(chat, () => shot('04u-outline', { features: ['conversation outline'], part: '#workbench\\.parts\\.editor',
+          expect: 'Over the top right of the conversation a framed list with a "Filter your messages" box lists the two user messages, each with its time, and its date only for another day ("Hello there, please fix the failing test", then "Say: The copy is …"); the log is scrolled to the first message, which has a thin focus-coloured outline; the middle of the five small buttons on the right edge, the one that opens and closes the list, shows a chevron pointing right, while it points left with the list closed.' }));
 
         // 4t. The subagent filter, on subagent items posted to the page the way the extension posts them.
         const quiet = await subagentView(chat);
@@ -1162,8 +1164,8 @@ async function main() {
             expect: 'The chat page of OpenCode 1.19.6 with no "Rewind to here" on the user messages; the info box may still be closing.',
             part: '#workbench\\.parts\\.editor' });
           // 3z3. On OpenCode 1 the outline and the Subagents button behave as on OpenCode 2.
-          await outlineStep(chat, '04z3-v1-outline',
-            'The chat page of OpenCode 1.19.6 with the framed list of its user messages open over the top right, each with its time, and its date only for another day; the middle button of the rail on the right edge is pressed; no "Subagents" pill under the message box.');
+          await outlineStep(chat, () => shot('04z3-v1-outline', { features: ['conversation outline'], part: '#workbench\\.parts\\.editor',
+            expect: 'The chat page of OpenCode 1.19.6 with the framed list of its user messages open over the top right, each with its time, and its date only for another day; the middle button of the rail on the right edge is pressed; no "Subagents" pill under the message box.' }));
           const v1Subs = await subagentView(chat);
           check(!v1Subs.button, 'with no subagent in the conversation there is no Subagents button', v1Subs);
         }
@@ -1399,6 +1401,12 @@ async function main() {
             await shot('04b2-plan-bar', { features: ['plan bar'],
               expect: 'Right above the message box and the same width, a one-line bar: a list icon and "Plan", one small rounded bubble with a blue triangle and "1" on a light blue tint (or a green check and "All rows done"), and an arrow at the right end.',
               part: '#workbench\\.parts\\.editor' });
+            /* With agentPlus.chat.planBar off the page drops the bar, and puts it back when the setting returns. */
+            await setting('agentPlus.chat.planBar', false);
+            const barGone = await until(async () => ((await barNow()) ? null : true), 15000);
+            await setting('agentPlus.chat.planBar', undefined);
+            const barBack = await until(barNow, 15000);
+            check(!!barGone && !!barBack, 'with agentPlus.chat.planBar off the plan bar goes, and it comes back when the setting is reset', { barGone, barBack });
             /* Rows in every state the bar counts, two of them waiting for the user's answer. The bar is shot in each kind
                of theme, at a narrow width and with a bubble's list open; Agent Plus's status bar entry, which then says a
                conversation needs the user, is shot on a dark, a light and a blue status bar. */
@@ -1596,7 +1604,7 @@ async function main() {
               await toFront(sessionId);
               const LANG = 'supervisorBadgeLanguage';
               const langWas = await call('return vscode.workspace.getConfiguration("agentPlus.chat").inspect(arg).globalValue;', LANG);
-              const setLang = (value) => call('await vscode.workspace.getConfiguration("agentPlus.chat").update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key: LANG, value });
+              const setLang = (value) => setting('agentPlus.chat.supervisorBadgeLanguage', value);
               await setLang('chinese');
               const zh = await until(async () => { const w = await waitWords(); return w && w.every((x) => /^在等/.test(x.text)) ? w : null; }, 15000);
               const zhRow = zh && zh.find((w) => w.row), zhConv = zh && zh.find((w) => w.session);
@@ -1673,6 +1681,21 @@ async function main() {
                 part: '#workbench\\.parts\\.editor' });
             }
             await call('await vscode.workspace.getConfiguration("agentPlus").update("tokenMode", undefined, vscode.ConfigurationTarget.Global); return true;').catch(() => {});
+
+            // 3d2. In Custom each feature of the plugin follows its own setting (chat/src/host/work-plan.js): turned off,
+            // the work plan, the brief and the time-zone note are written as off into the plugin's config.json.
+            const hooks = () => { try { return JSON.parse(fs.readFileSync(path.join(plansDir, 'config.json'), 'utf8')); } catch (_) { return null; } };
+            const FEATURES = ['agentPlus.chat.workPlan', 'agentPlus.chat.conversationBrief', 'agentPlus.chat.tellOpenCodeYourTimeZone'];
+            await setting('agentPlus.tokenMode', 'custom');
+            await setting('agentPlus.chat.workPlan', false);
+            await setting('agentPlus.chat.conversationBrief', false);
+            await setting('agentPlus.chat.tellOpenCodeYourTimeZone', false);
+            const customOff = await until(() => { const c = hooks(); return c && c.enabled === false && c.brief === false && c.tellTimeZone === false ? c : null; }, 15000);
+            for (const key of FEATURES) await setting(key, undefined);
+            const customOn = await until(() => { const c = hooks(); return c && c.enabled === true && c.brief === true && c.tellTimeZone === true ? c : null; }, 15000);
+            await setting('agentPlus.tokenMode', undefined);
+            check(!!customOff && !!customOn, 'in Custom, workPlan, conversationBrief and tellOpenCodeYourTimeZone off write enabled, brief and tellTimeZone false into the plugin\'s config.json, and reset they are true again',
+              { customOff, customOn });
           }
 
           /* How far the log is from its end, in pixels. */
@@ -1802,6 +1825,17 @@ async function main() {
             /* The button may name the file before the selection's lines reach the page. */
             const selLabel = await until(() => chat.evaluate(() => { const b = document.getElementById('addSelection'); return b && !b.hidden && /:\d/.test(b.textContent) ? b.textContent : ''; }), 15000)
               || await chat.evaluate(() => { const b = document.getElementById('addSelection'); return b && !b.hidden ? b.textContent : ''; });
+            /* With agentPlus.chat.attachSelection on, the selection goes with the message by itself; off, the open file does
+               instead (agentPlus.chat.attachOpenFile is on), and the selection waits to be added. */
+            const pillNow = () => chat.evaluate(() => { const c = document.getElementById('ctxPill'), b = document.getElementById('addSelection');
+              return c && !c.hidden ? { kind: /ctx-selection/.test(c.className) ? 'selection' : /ctx-file/.test(c.className) ? 'file' : '', goes: c.classList.contains('on'), label: b.textContent } : null; });
+            const pillOn = await until(async () => { const v = await pillNow(); return v && v.kind === 'selection' && v.goes ? v : null; }, 10000);
+            await setting('agentPlus.chat.attachSelection', false);
+            const pillOff = await until(async () => { const v = await pillNow(); return v && v.kind === 'file' && v.goes && !/:\d/.test(v.label) ? v : null; }, 10000);
+            await setting('agentPlus.chat.attachSelection', undefined);
+            const pillBack = await until(async () => { const v = await pillNow(); return v && v.kind === 'selection' && v.goes ? v : null; }, 10000);
+            check(!!pillOn && !!pillOff && !!pillBack,
+              'with agentPlus.chat.attachSelection on the selection goes with the message by itself; off, the open file goes instead, and reset the selection goes again', { pillOn, pillOff, pillBack });
             if (selLabel) await chat.click('#addSelection');
             const selChip = await until(() => chat.evaluate(() => [...document.querySelectorAll('#attachments .att-selection')].map((e) => e.textContent).join(' | ')), 10000);
             check(/colours\.txt:2/.test(selLabel || '') && /colours\.txt:2/.test(selChip || ''), 'with text selected in an editor the page offers it, and adding it shows it in the box', { selLabel, selChip });
@@ -1945,7 +1979,7 @@ async function main() {
             // 3l. Rename from the chat tab's menu: the tab, the page, the Conversations list, Agent Plus and OpenCode all show the
             // new title.
             const NEW_TITLE = 'Renamed by the window test';
-            const r = await renameFromTab((await tabOf(sessionId) || {}).label || '', NEW_TITLE, '13-tab-menu');
+            const r = await viaUi('agentPlus.chat.renameConversation', async () => renameFromTab((await tabOf(sessionId) || {}).label || '', NEW_TITLE, () => shot('13-tab-menu', { features: ['rename from the tab'], expect: 'The context menu of the chat tab is open; among its entries is "Rename Conversation".' })));
             const renamed = await until(async () => {
               const t = await tabOf(sessionId);
               const pageTitle = await chat.evaluate(() => document.title);
@@ -2064,7 +2098,7 @@ async function main() {
               await shot('16-diff-title-bar', { features: ['diff title bar answers'],
                 expect: 'A diff editor "… (proposed change)" for rewind-me.txt or notes.txt is open in a group to the right of the conversation; at the right end of its tab row, before the usual editor actions, a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny).' });
               /* VS Code redraws the title bar as context keys change, so the button is looked up at the moment it is clicked. */
-              await page.locator('.editor-actions [aria-label="Allow Once"]').first().click();
+              await viaUi('agentPlus.chat.diffAllowOnce', () => page.locator('.editor-actions [aria-label=\"Allow Once\"]').first().click());
               viaTitle = await until(() => call('return !vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => /proposed change/.test(t.label));'), 10000);
               /* The chat page was hidden behind the diff, so VS Code drew it again when the diff closed. */
               chat = await frameWith(page, '#input', 30000);
@@ -2217,7 +2251,7 @@ async function main() {
             await chat.press('#input', 'Escape');
 
             // 3u. The MCP servers, in an output channel.
-            const mcp = await ext('return api.test.mcp();');
+            const mcp = await exec('agentPlus.chat.showMcpServers');
             /* The output view draws spaces as no-break spaces. */
             const mcpShown = await until(() => page.evaluate(() => { const e = document.getElementById('workbench.parts.panel'); return !!e && /No MCP servers configured/.test(e.textContent.replace(/\u00a0/g, ' ')); }), 20000);
             check(/No MCP servers configured/.test(mcp || '') && mcpShown, 'Show MCP Servers puts the output of opencode mcp list in an output channel', { mcp, mcpShown });
@@ -2234,7 +2268,7 @@ async function main() {
             if (items.includes('Fork Conversation')) {
               /* A menu ignores a click that comes right after it opened. */
               await sleep(700);
-              await page.locator('.monaco-menu .action-label', { hasText: 'Fork Conversation' }).first().click();
+              await viaUi('agentPlus.chat.forkConversation', () => page.locator('.monaco-menu .action-label', { hasText: 'Fork Conversation' }).first().click());
               forked = await until(async () => {
                 const u = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agentpluschat-session:/" + t.input.uri.path.split("/")[1] : null;');
                 return u && u !== 'agentpluschat-session:/' + sessionId ? u.replace(/^agentpluschat-session:\//, '') : null;
@@ -2286,8 +2320,8 @@ async function main() {
 
           // 3z. The outline of the messages so far; the fake run went through it in its own steps.
           if (real && step('outline')) {
-            await outlineStep(chat, '23e-outline',
-              'Over the top right of the conversation a framed list lists every user message with its time, and its date only for another day ("列出工作目录下的文件" first), each cut to one line; the log is scrolled to the first message, which has a thin focus-coloured outline; the middle button of the rail on the right edge is pressed.');
+            await outlineStep(chat, () => shot('23e-outline', { features: ['conversation outline'], part: '#workbench\\.parts\\.editor',
+              expect: 'Over the top right of the conversation a framed list lists every user message with its time, and its date only for another day ("列出工作目录下的文件" first), each cut to one line; the log is scrolled to the first message, which has a thin focus-coloured outline; the middle button of the rail on the right edge is pressed.' }));
           }
 
           if (step('compact')) {
@@ -2506,7 +2540,7 @@ async function main() {
       /* With agentPlus.chat.loadRestoredTabs on, a reload also loads the chat tab behind the first one, a few seconds
          after the start, and the first is in front again afterwards. */
       if (reloadTabs[1]) {
-        const setLoad = (v) => call('await vscode.workspace.getConfiguration("agentPlus.chat").update("loadRestoredTabs", arg, vscode.ConfigurationTarget.Global); return true;', v);
+        const setLoad = (v) => setting('agentPlus.chat.loadRestoredTabs', v);
         const behindId = reloadTabs[1].id;
         await setLoad(true);
         await w.reload();
@@ -2625,7 +2659,7 @@ async function main() {
         part: '#workbench\\.parts\\.editor' });
       check(await setTheme('Default Dark Modern', 'vs-dark'), 'the window switches back to the dark theme');
       if (mark) {
-        await page.locator(markAt).first().click();
+        await viaUi('agentPlus.chat.newConversationInEditor', () => page.locator(markAt).first().click());
         const other = await until(() => call(`const t = vscode.window.tabGroups.activeTabGroup.activeTab;
           return t && t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentPlus.chat.chat" ? "agentpluschat-session:/" + t.input.uri.path.split("/")[1] : null;`)
           .then((u) => (u && u !== `agentpluschat-session:/${sessionId}` ? u : null)), 30000);
@@ -2780,6 +2814,8 @@ async function main() {
       await call('return vscode.commands.executeCommand("agentPlus.chat.showLogs");');
       const logShown = await until(() => call(`return vscode.workspace.textDocuments.some((d) => d.uri.scheme === "output" && decodeURIComponent(d.uri.toString()).includes(arg)) || null;`, ID), 10000);
       check(!!logShown, "Show Logs opens the extension's log in the Output panel");
+      await shot('10-show-logs', { features: ['show logs'], part: '#workbench\\.parts\\.panel',
+        expect: 'The Output panel at the bottom shows the channel "Agent Plus Chat" with the chat pages\' log: lines with a time and [info], such as the source id and "activated" with the version.' });
       /* The panel would take a third of the window from the pictures of the steps that follow. */
       await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
       const chats10 = await chatUris();
@@ -2807,11 +2843,33 @@ async function main() {
         }
         const after = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg); return { dirty: !!d && d.isDirty };', unsaved);
         check(!after.dirty && fs.readFileSync(unsaved, 'utf8') === 'as in the editor\n', 'sending a message saves the edited file first, so OpenCode reads what the editor shows', after);
+        /* With agentPlus.chat.autosave off a message goes with the edited file left unsaved. */
+        await setting('agentPlus.chat.autosave', false);
+        const dirtyAgain = await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg);
+          const e = await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Two, preview: false });
+          await e.edit((b) => b.replace(new vscode.Range(0, 0, d.lineCount, 0), "edited and not saved\\n"));
+          return d.isDirty;`, unsaved);
+        await front(chats10[chats10.length - 1]);
+        const chat10b = await frameWith(page, '#input', 20000);
+        if (chat10b) {
+          await chat10b.fill('#input', 'Say: Sent with the file unsaved.');
+          await chat10b.press('#input', 'Enter');
+          await until(async () => (await chat10b.evaluate(() => document.body.dataset.status)) === 'idle'
+            && await chat10b.evaluate(() => /Sent with the file unsaved\./.test(document.getElementById('log').textContent)) || null, real ? 180000 : 30000, 500);
+        }
+        const unsavedAfter = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg); return { dirty: !!d && d.isDirty };', unsaved);
+        check(dirtyAgain === true && unsavedAfter.dirty && fs.readFileSync(unsaved, 'utf8') === 'as in the editor\n',
+          'with agentPlus.chat.autosave off a message goes without saving the edited file', { dirtyAgain, unsavedAfter });
+        await setting('agentPlus.chat.autosave', undefined);
+        /* Put back as on disk, so that no window is left with an unsaved file. */
+        await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg);
+          if (d) { await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Two, preview: false }); await vscode.commands.executeCommand("workbench.action.files.revert"); }
+          return true;`, unsaved).catch(() => {});
         if (process.platform !== 'win32') {
           await front(chats10[chats10.length - 1]);
           await sleep(500);
           const before = (await chatUris()).length;
-          await page.keyboard.press('Meta+Shift+Escape');
+          await viaUi('agentPlus.chat.newConversation', () => page.keyboard.press('Meta+Shift+Escape'));
           const more = await until(async () => ((await chatUris()).length > before ? true : null), 15000);
           check(!!more, 'Meta+Shift+Esc in a chat tab starts a new conversation', { before, after: (await chatUris()).length });
         } else {
@@ -2840,6 +2898,8 @@ async function main() {
     if (!real && step('supervisors')) await withStandIns(() => require('./lib/supervisors').run({ page, call, ext, check, shot, until, sleep, frameWith, front, folder: p.folder, home: p.agentHome }));
     if (!real && step('conversation-actions')) await require('./lib/conversation-actions').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris, front });
     if (!real && step('supervisor-model')) await require('./lib/supervisor-model').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    if (!real && step('palette')) await require('./lib/palette').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    if (!real && step('diff-answers')) await require('./lib/diff-answers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -150,4 +150,33 @@ async function pickModel(f, id) {
   await f.click(sel);
 }
 
-module.exports = { open, until, sleep, frameWith, modelChoices, pickModel, CHAT };
+/*
+ * The steps' ways of changing a setting and running a command, for `call` of a window, written as test/vscode/ui.js
+ * writes them so that test/parts/77-ui-features.js finds them in the steps' source:
+ *   setting('<section.name>', value)   sets it in the user settings; undefined removes it
+ *   exec('<command>', ...args)         runs a command through the API
+ *   viaUi('<command>', act)            does `act`, something done in the window that runs that command
+ * A command a step runs with executeCommand("<command>") in the body it gives call() counts as exec.
+ */
+function helpers(call) {
+  const setting = (key, value) => call(`const i = arg[0].indexOf('.');
+    await vscode.workspace.getConfiguration(arg[0].slice(0, i)).update(arg[0].slice(i + 1), arg[1] === null ? undefined : arg[1], vscode.ConfigurationTarget.Global);
+    return true;`, [key, value === undefined ? null : value]);
+  const exec = (command, ...a) => call(`return vscode.commands.executeCommand(${JSON.stringify(command)}, ...arg);`, a);
+  const viaUi = async (command, act) => { console.log(`  ui    ${command}`); return act(); };
+  return { setting, exec, viaUi };
+}
+
+/* A request's diff opens beside the conversation, which keeps the focus (openDiff in chat/src/ui/chat-panel.js), and
+   VS Code draws an editor's title bar buttons only in the active group while workbench.editor.alwaysShowEditorActions
+   is off, as it is by default. This makes the diff's group the active one, as a click into the diff would; false when
+   no diff is open. */
+const GROUP_FOCUS = ['First', 'Second', 'Third', 'Fourth'].map((n) => `workbench.action.focus${n}EditorGroup`);
+async function focusDiffGroup(call) {
+  const column = await until(() => call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => /proposed change/.test(x.label)); return t ? t.group.viewColumn : null;'), 15000);
+  if (!column || !GROUP_FOCUS[column - 1]) return false;
+  await call(`await vscode.commands.executeCommand(${JSON.stringify(GROUP_FOCUS[column - 1])}); return true;`).catch(() => {});
+  return true;
+}
+
+module.exports = { open, until, sleep, frameWith, modelChoices, pickModel, helpers, focusDiffGroup, CHAT };

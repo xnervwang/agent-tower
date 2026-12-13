@@ -80,7 +80,8 @@ async function run(t) {
           compass: !!sup.querySelector('svg'), inside: s.left >= b.left - 0.5 && s.right <= b.right + 0.5, cut: words.scrollWidth > words.clientWidth + 1 };
       });
       const labelIs = (text, compact) => until(async () => { const l = await label(); return l && l.text === text && l.compact === compact ? l : null; }, 15000);
-      const setLang = (value) => call('await vscode.workspace.getConfiguration("agentPlus.chat").update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key: LANG_KEY, value });
+      const { setting } = require('./window').helpers(call);
+      const setLang = (value) => setting('agentPlus.chat.supervisorBadgeLanguage', value);
       const picture = async (name, opts) => { await page.mouse.move(2, 450); await shot(name, { part: EDITOR, ...opts }); };
       const langWas = await call('return vscode.workspace.getConfiguration("agentPlus.chat").inspect(arg).globalValue;', LANG_KEY);
       const en = await labelIs(`Supervisor: ${DOCS.title}`, '0');

@@ -9,12 +9,13 @@
  * own heading, and hide leaves them out again. The fake backend lists one such model beside its own.
  */
 const FREE_GROUP = "OpenCode's free models (opencode.ai)";
-const { modelChoices, pickModel } = require('./window');
+const { modelChoices, pickModel, helpers } = require('./window');
 
 /* t: { page, call, check, until, sleep, shot, frameWith, real } */
 async function run(t) {
   const { page, call, check, until, sleep, shot, frameWith, real } = t;
-  const conf = (value) => call('await vscode.workspace.getConfiguration("agentPlus.chat").update("openCodeModels", arg, vscode.ConfigurationTarget.Global); return true;', value);
+  const { setting } = helpers(call);
+  const conf = (value) => setting('agentPlus.chat.openCodeModels', value);
   const f = await frameWith(page, '#model', 20000);
   if (!f) { check(false, 'the window has a chat page with a model list'); return; }
   const groups = async () => (await modelChoices(f)).groups;

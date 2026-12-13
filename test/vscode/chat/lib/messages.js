@@ -32,7 +32,6 @@ const LEAD = '7a1d0c2e-2222-4a8b-9c41-2a6d8e0f1b02';
 const CX = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61';
 const LIGHT = 'Default Light Modern';
 const DARK = 'Default Dark Modern';
-const BADGE = 'supervisorBadgeLanguage';
 
 /* Registers the two stand-ins in the extension host and keeps their registrations in globalThis. */
 const STAND_INS = `
@@ -66,8 +65,8 @@ const DISPOSE = 'const g = globalThis.__agentPlusChatMessageStandIns; if (g) for
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, front, folder } */
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep, frameWith, front } = t;
-  const setting = (section, key, value) => call('await vscode.workspace.getConfiguration(arg.section).update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { section, key, value });
-  const theme = (name) => setting('', 'workbench.colorTheme', name);
+  const { setting } = require('./window').helpers(call);
+  const theme = (name) => setting('workbench.colorTheme', name);
   const inFront = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";');
   const picture = async (name, opts) => { await page.mouse.move(2, 450); await shot(name, { part: EDITOR, ...opts }); };
   const listed = async (id) => ((await ext('return api.test.source.listConversations();')) || []).find((c) => c.sessionId === id) || null;
@@ -193,13 +192,13 @@ async function run(t) {
     expect: 'The Fix CI chat tab. Near the top, the user\'s own "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below it come four messages from other conversations, each on a row of its own with a faint grey background and a thin bar on its left, and the reply "Noted; on it." after each. First, with a grey bar, a small grey label "Message from Parser fix" after the time, "Parser fix" in the link colour, and the words "Please rebase onto main before the review."; then, with a red bar, "Message from Release work" and "The release notes are ready for review."; then, with a grey bar, "Message from Docs pass" and "The docs build passes with the new flag."; last, with a purple bar, "Message from supervisor Fleet lead · not from you" and "Hold the merge until the nightly run is green.". No line starting "Message from \\"" with a key in brackets shows anywhere.' });
 
   // M5. The labels in Chinese, then the light theme.
-  await setting('agentPlus.chat', BADGE, 'chinese');
+  await setting('agentPlus.chat.supervisorBadgeLanguage', 'chinese');
   const zh = await until(async () => { const x = await look(yf); return x.rows.length >= 4 && x.rows.every((r) => r.lang === 'zh-CN') ? x : null; }, 10000);
   check(!!zh && zh.rows[0].label === '来自 Parser fix 的消息' && zh.rows[1].label === '来自 Release work 的消息' && zh.rows[3].label === '主管 Fleet lead 发来的消息 · 不是你的话',
     'with the badge language set to chinese, every label is Chinese and the titles stay as they are', zh && zh.rows.map((r) => r.label));
   await picture('mc2-messages-chinese-dark', { features: ['message from another conversation', 'badge language'],
     expect: 'The same four messages in Fix CI, now labelled "来自 Parser fix 的消息", "来自 Release work 的消息", "来自 Docs pass 的消息" and "主管 Fleet lead 发来的消息 · 不是你的话", the conversation titles in the link colour. The words of the messages are unchanged.' });
-  await setting('agentPlus.chat', BADGE, undefined);
+  await setting('agentPlus.chat.supervisorBadgeLanguage', undefined);
   await theme(LIGHT);
   const light = await until(async () => { const x = await look(yf); return x.light && x.rows.length >= 4 && x.rows[3].bar === 'rgb(124, 58, 237)' ? x : null; }, 15000);
   check(!!light && light.rows.every((r) => r.fill === 'rgba(0, 0, 0, 0.05)') && light.rows[1].bar === light.red && light.rows[0].bar === light.grey,
@@ -215,7 +214,7 @@ async function run(t) {
   check(!!opened, "a click on Parser fix in the label brings Parser fix's tab to the front", { front: await inFront(), X });
 
   // M7. Tools that run unasked: the message waits in the box.
-  await setting('agentPlus.chat', 'opencode.askPermissions', false);
+  await setting('agentPlus.chat.opencode.askPermissions', false);
   yf = await frameOf(Y);
   const held = await request('claude-code', CC, 'Merge the branch now.');
   const box = await until(async () => { const x = await look(yf); return x.input ? x : null; }, 10000);
@@ -249,7 +248,7 @@ async function run(t) {
     'sent from the box with Enter, the message is shown with Release work as its sender', r5);
   const afterHeld = await until(async () => { const x = await listed(Y); return x && !(x.waitingFor && x.waitingFor.kind === 'heldMessage') ? x : null; }, 10000);
   check(!!afterHeld && afterHeld.lastUserAt === userAt, 'sending the held message ends the wait and leaves lastUserAt as it was', { afterHeld: afterHeld || await listed(Y), userAt });
-  await setting('agentPlus.chat', 'opencode.askPermissions', undefined);
+  await setting('agentPlus.chat.opencode.askPermissions', undefined);
 
   // M8. During a turn, a message from another conversation waits in the queue under its sender's name.
   await yf.fill('#input', 'Wait 10 seconds, then reply with only the word later.');
