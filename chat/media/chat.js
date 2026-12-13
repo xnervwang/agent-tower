@@ -18,8 +18,9 @@
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
  *               { ctrlEnter, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
  *               prefill { id, text }, draftMessage { id, text }, focus, agentMap { shown, me, background, detached, runs,
- *               subagents }, stopWork { key, ok }, view { focus, pin, toggle }, paths { results: [{ path, ok }] },
- *               supervisorBadge { mode, ui }, supervisors { keys }, note { text }; each carries the extension host's `now`.
+ *               subagents }, stopWork { key, ok }, view { focus, pin, toggle }, userColor { color },
+ *               paths { results: [{ path, ok }] }, supervisorBadge { mode, ui }, supervisors { keys }, note { text }; each
+ *               carries the extension host's `now`.
  * Messages out: ready { tz }, send { text, images?, files?, ranges?, selections?, context? }, abort, permission
  *               { requestId, decision, message? }, question { requestId, action, values }, viewDiff, setModel,
  *               setOption, reloadModels, connectProvider, copy,
@@ -680,6 +681,16 @@
     return img.naturalWidth > img.clientWidth + 1 || img.naturalHeight > img.clientHeight + 1;
   }
 
+  /* The colour of your own messages ('userColor' { color }) when it is one, else '': a plain CSS colour or a theme colour
+     var(--vscode-…), checked as src/ui/chat-panel.js ownColor checks the setting, so nothing else reaches the page's
+     styles. */
+  function ownColor(value) {
+    const v = String(value == null ? '' : value).trim();
+    if (/^#[0-9a-fA-F]{3,8}$/.test(v) || /^[a-zA-Z]{3,30}$/.test(v) || /^(rgb|rgba|hsl|hsla)\([0-9.,%\s/deg]+\)$/.test(v)
+      || /^var\(--vscode-[a-zA-Z0-9-]+\)$/.test(v)) return v;
+    return '';
+  }
+
   /* A path as the panel names a file on a row: its name, then the folder it is in. */
   function pathParts(p) {
     const t = String(p || '').replace(/[\\/]+$/, '');
@@ -712,7 +723,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, pathParts, inputText, OUT_OVER };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, ownColor, pathParts, inputText, OUT_OVER };
 }));
 
 (function () {
@@ -4280,6 +4291,11 @@
       paintFocus();
       renderSide();
       renderStatus();
+    } else if (m.type === 'userColor') {
+      /* chat.css colours your messages' words with it; without it they keep the theme's text colour. */
+      const color = P.ownColor(m.color);
+      if (color) document.body.style.setProperty('--own-text', color);
+      else document.body.style.removeProperty('--own-text');
     } else if (m.type === 'paths') {
       filesAnswered(m.results);
     } else if (m.type === 'questionErrors') {

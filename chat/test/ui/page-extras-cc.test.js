@@ -14,11 +14,16 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const { ChatPanel, ownColor } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const secs = (ms) => `${Math.round(ms / 1000)}s`;
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
+const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 
 /* The body of the CSS rule whose selector list is exactly `selector`. */
 const rule = (selector) => {
@@ -174,4 +179,60 @@ test('the view is as large as the panel allows, on the editor background dimmed,
   const html = ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
     conversation: { engine: 'claude', cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
   assert.match(html, /content="default-src 'none'; img-src x: data:; style-src x: 'unsafe-inline'; font-src x:; script-src x: 'nonce-[^']+';"/);
+});
+
+/* ---------- the colour of your own messages ---------- */
+
+test('agentPlus.chat.userMessageColor is a string, empty by default, as Claude Code Plus\'s userMessageColor', () => {
+  const p = PKG.contributes.configuration.properties['agentPlus.chat.userMessageColor'];
+  assert.equal(p.type, 'string');
+  assert.equal(p.default, '', 'empty keeps the look the page has');
+  assert.match(p.markdownDescription, /^Text colour of \*\*your own messages\*\* in the chat page/);
+  assert.match(p.markdownDescription, /`var\(--vscode-charts-green\)`/);
+  assert.doesNotMatch(p.markdownDescription, /^%/, 'written out, as the other chat settings are');
+});
+
+test('a colour is taken only as a plain CSS colour or a theme colour, the same on both sides, so nothing else reaches the styles', () => {
+  const good = ['#90EE90', '#abc', 'lightgreen', 'rgb(144,238,144)', 'rgb(144, 238, 144)', 'rgba(1, 2, 3, 0.5)', 'hsl(120deg 50% 50% / 0.5)',
+    'var(--vscode-charts-green)', 'var(--vscode-terminal-ansiBrightGreen)'];
+  const bad = ['', '   ', 'red; background: url(x)', 'url(x)', 'var(--own)', 'var(--vscode-a) red', 'var(--vscode-a, url(x))', 'expression(alert(1))',
+    'rgb(1,2,3);x', '#12345g', 'red}body{color:red', '"red"', 'a', null, undefined, 42];
+  for (const v of good) {
+    assert.equal(ownColor(v), v, `the setting: ${v}`);
+    assert.equal(P.ownColor(v), v, `the page: ${v}`);
+  }
+  for (const v of bad) {
+    assert.equal(ownColor(v), '', `the setting: ${v}`);
+    assert.equal(P.ownColor(v), '', `the page: ${v}`);
+  }
+  assert.equal(ownColor('  red  '), 'red', 'spaces around it are dropped');
+});
+
+test('the panel sends the colour with the view, checked, and the extension sends it again and warns once when it changes', async () => {
+  const posted = async (userColor) => {
+    const panel = createFakePanel();
+    const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: createFakeConversation({ turns: [] }),
+      listModels: async () => [], respond: () => {}, view: { focus: () => false, pin: () => true, ...(userColor ? { userColor } : {}) } });
+    try {
+      panel.fromPage({ type: 'ready' });
+      const views = panel.posted.filter((m) => m.type === 'view' || m.type === 'userColor').map(({ now, ...m }) => m);
+      chat.postView();
+      return [views, panel.posted.filter((m) => m.type === 'userColor').length];
+    } finally { panel.dispose(); }
+  };
+  assert.deepEqual(await posted(() => '#90EE90'), [[{ type: 'view', focus: false, pin: true, toggle: false }, { type: 'userColor', color: '#90EE90' }], 2]);
+  assert.deepEqual((await posted(() => 'red; background: url(x)'))[0][1], { type: 'userColor', color: '' }, 'not a colour: none');
+  assert.deepEqual((await posted(() => { throw new Error('no settings'); }))[0][1], { type: 'userColor', color: '' });
+  assert.deepEqual((await posted(null))[0][1], { type: 'userColor', color: '' }, 'without userColor: none');
+  assert.match(INDEX, /userColor: \(\) => vscode\.workspace\.getConfiguration\(brand\.prefix\)\.get\('userMessageColor', ''\),/);
+  assert.match(INDEX, /const color = e\.affectsConfiguration\(`\$\{brand\.prefix\}\.userMessageColor`\);\n\s*if \(color \|\| e\.affectsConfiguration\(`\$\{brand\.prefix\}\.focusView`\)[^\n]*for \(const c of chats\) c\.postView\(\);/,
+    'every page gets it again as it changes');
+  assert.match(INDEX, /if \(typed && !require\('\.\/src\/ui\/chat-panel'\)\.ownColor\(typed\)\) \{\n\s*noticeTime\.warning\(vscode, `"\$\{typed\}" is not a CSS colour/);
+});
+
+test("the page colours your messages' words and their pinned copy with it, and keeps the theme's colour without it", () => {
+  assert.match(PAGE, /\} else if \(m\.type === 'userColor'\) \{[\s\S]{0,160}const color = P\.ownColor\(m\.color\);\n\s*if \(color\) document\.body\.style\.setProperty\('--own-text', color\);\n\s*else document\.body\.style\.removeProperty\('--own-text'\);/);
+  assert.match(rule('.msg.user:not(.supervisor):not(.peer) .bubble, #pinned:not(.supervisor):not(.peer) .pinned-text'),
+    /color: var\(--own-text, var\(--vscode-foreground\)\);/, "a supervisor's or another conversation's message keeps its own");
+  assert.match(rule('.msg.user .user-box'), /color: var\(--vscode-foreground\);/, 'which is the colour the words have without the setting');
 });

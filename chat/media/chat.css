@@ -226,6 +226,12 @@ body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned
   border-color: var(--vscode-contrastBorder, var(--own));
   border-left-color: var(--own-bar);
 }
+/* Your own messages' words take the colour agentPlus.chat.userMessageColor gives (chat.js sets --own-text), as Claude
+   Code Plus's setting colours them, here and in the pinned copy; without it, the text colour they have. A supervisor's
+   and another conversation's messages keep their own. */
+.msg.user:not(.supervisor):not(.peer) .bubble, #pinned:not(.supervisor):not(.peer) .pinned-text {
+  color: var(--own-text, var(--vscode-foreground));
+}
 .msg.user .bubble {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

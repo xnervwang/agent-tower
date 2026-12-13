@@ -464,14 +464,21 @@ function start(context, log, gate, channel, core) {
     },
   };
 
-  /* Focus view and the pinned prompt (agentPlus.chat.focusView, .pinPrompt) go to every chat page as they change. */
+  /* Focus view, the pinned prompt and the colour of your own messages (agentPlus.chat.focusView, .pinPrompt,
+     .userMessageColor) go to every chat page as they change; a value set for the colour that is none gets a warning. */
   const view = {
     focus: () => vscode.workspace.getConfiguration(brand.prefix).get('focusView', false) === true,
     pin: () => vscode.workspace.getConfiguration(brand.prefix).get('pinPrompt', true) !== false,
     setFocus: (on) => vscode.workspace.getConfiguration(brand.prefix).update('focusView', on === true, vscode.ConfigurationTarget.Global),
+    userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
   };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
+    const color = e.affectsConfiguration(`${brand.prefix}.userMessageColor`);
+    if (color || e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
+    const typed = color ? String(view.userColor() || '').trim() : '';
+    if (typed && !require('./src/ui/chat-panel').ownColor(typed)) {
+      noticeTime.warning(vscode, `"${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); your messages keep their colour.`);
+    }
   }));
 
   const links = createConversationLinks({

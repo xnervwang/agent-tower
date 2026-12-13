@@ -34,7 +34,9 @@
  *   beforeSend runs before a message is sent to the conversation, for example to save edited files; if it fails, the
  *              message is still sent
  *   view       the Focus view and pinned-prompt settings ('view' { focus, pin, toggle }); the page's Focus button sets the
- *              first through it ('setFocusView')
+ *              first through it ('setFocusView'). Its optional userColor() gives agentPlus.chat.userMessageColor, the
+ *              colour of your own messages, which goes to the page as 'userColor' { color } after ownColor() has
+ *              checked it, '' for none
  *
  * The page asks which paths in a reply are files ('checkPaths' { paths }, at most MAX_PATHS at a time) and
  * links those ('paths' { results: [{ path, ok }] }). A relative path counts only inside a workspace folder or the
@@ -227,6 +229,16 @@ async function findFile(ref, roots) {
   for (const c of candidates) {
     try { if ((await fs.promises.stat(c)).isFile()) return c; } catch (_) { /* not there */ }
   }
+  return '';
+}
+
+/* The colour agentPlus.chat.userMessageColor gives your own messages, as Claude Code Plus takes its setting of that
+   name: a plain CSS colour (#90EE90, lightgreen, rgb(144,238,144)) or a theme colour (var(--vscode-charts-green)); ''
+   for anything else, so nothing else reaches the page's styles. media/chat.js checks it the same way. */
+function ownColor(value) {
+  const v = String(value == null ? '' : value).trim();
+  if (/^#[0-9a-fA-F]{3,8}$/.test(v) || /^[a-zA-Z]{3,30}$/.test(v) || /^(rgb|rgba|hsl|hsla)\([0-9.,%\s/deg]+\)$/.test(v)
+    || /^var\(--vscode-[a-zA-Z0-9-]+\)$/.test(v)) return v;
   return '';
 }
 
@@ -847,6 +859,9 @@ ${hl}<script src="${media('kit.js')}"></script>
       pin = this.view && typeof this.view.pin === 'function' ? this.view.pin() !== false : true;
     } catch (_) { /* the defaults */ }
     this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function') });
+    let color = '';
+    try { color = this.view && typeof this.view.userColor === 'function' ? ownColor(this.view.userColor()) : ''; } catch (_) { color = ''; }
+    this.post({ type: 'userColor', color });
   }
 
   /* Folders a relative path in a reply is resolved against: the workspace folders and the conversation's own folder. */
@@ -1302,4 +1317,4 @@ function toOff(disposable) {
   return () => disposable && disposable.dispose && disposable.dispose();
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, answerFromDiff };
+module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, answerFromDiff, ownColor };
