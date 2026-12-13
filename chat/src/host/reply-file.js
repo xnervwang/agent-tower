@@ -72,12 +72,12 @@ function createReplyState() {
 
 /*
  * deps:
- *   dir()      the plans folder
+ *   dir(id)    the plans folder of conversation `id`
  *   log(line)  optional
  */
 function createReplyFiles(deps) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
-  const fileOf = (id) => path.join(deps.dir(), `${id}${SUFFIX}`);
+  const fileOf = (id) => path.join(deps.dir(id), `${id}${SUFFIX}`);
 
   function write(id, body) {
     const file = fileOf(id);

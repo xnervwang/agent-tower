@@ -72,7 +72,7 @@ const body = (rec) => JSON.stringify(Object.assign({}, rec, { writtenAt: 0 }));
 
 /*
  * deps:
- *   dir()               the plans folder
+ *   dir(id)             the plans folder of conversation `id`
  *   models(current)     the models the picker shows now, `current` kept among them (src/host/models.js shown)
  *   told(id, change, record)  optional: called when a window shows the conversation and its `change` has `told: false`
  *   now(), log(line)
@@ -83,7 +83,7 @@ function createModelFiles(deps) {
   const models = (current) => { try { return deps.models(current) || []; } catch (_) { return []; } };
 
   function fileOf(id) {
-    return SESSION_ID.test(String(id || '')) ? path.join(deps.dir(), `${id}${SUFFIX}`) : '';
+    return SESSION_ID.test(String(id || '')) ? path.join(deps.dir(id), `${id}${SUFFIX}`) : '';
   }
 
   /* The file as written, or null. */

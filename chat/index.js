@@ -302,10 +302,18 @@ function start(context, log, gate, channel, core) {
     }).catch(() => {});
   };
 
-  const replies = createReplyFiles({ dir: () => workplan.planDir(), log });
+  /* A conversation's work plan folder: OpenCode's plugin's for an OpenCode conversation, and for a Claude Code or Codex
+     one the folder that agent's source reads (engine-source.js planDirFor). */
+  const engineAgents = require('./src/host/engine-source');
+  const planDirOf = (id) => {
+    const e = backend.engineOf(id) || 'opencode';
+    const agent = engineAgents.AGENTS.find((x) => x.engine === e);
+    return agent ? engineAgents.planDirFor(agent) : workplan.planDir();
+  };
+  const replies = createReplyFiles({ dir: (id) => planDirOf(id), log });
   /* Set once the session manager exists: changes a conversation's model for a supervisor. */
   let modelChanges = null;
-  const modelFiles = createModelFiles({ dir: () => workplan.planDir(), models: (current) => models.shown(current),
+  const modelFiles = createModelFiles({ dir: (id) => planDirOf(id), models: (current) => models.shown(current),
     told: (id, change, rec) => { if (modelChanges) modelChanges.told(id, change, rec); }, log });
   /* The plugin's message_conversation calls, for Agent Plus's madeRequest(). */
   const engineOfId = (id) => { try { return backend.engineOf(id) || 'opencode'; } catch (_) { return 'opencode'; } };
@@ -390,7 +398,7 @@ function start(context, log, gate, channel, core) {
     log,
   });
   subs.push(planBar, vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${brand.prefix}.planBar`)) planBar.settingChanged(); }));
-  const planAsks = createPlanAsks({ dir: () => workplan.planDir() });
+  const planAsks = createPlanAsks({ dir: (id) => planDirOf(id) });
 
   /* The user's time zone, as the last chat page to load reported it. The plugin's time-zone hook reads it from
      client-time-zone.json in the plans folder. */
@@ -399,9 +407,17 @@ function start(context, log, gate, channel, core) {
   /* When a chat page in this window last sent anything. */
   let pageHeardAt = 0;
   noticeTime.setReaderZone(() => timeZone);
+  /* For OpenCode's plugin, and for Claude Code's and Codex's in their plan folders while these pages keep that agent's
+     source and its home folder exists (their Plus extensions write their own otherwise). */
   const writeZone = (zone) => {
     if (!zone || vscode.workspace.isTrusted === false) return;
-    try { if (hookSettings.writeClientZone(workplan.planDir(), zone)) log(`time zone written for the plugin: ${zone}`); } catch (e) { log(`writing the time zone failed: ${e.message}`); }
+    const dirs = [workplan.planDir()];
+    for (const a of engineAgents.AGENTS) {
+      try { if (!vscode.extensions.getExtension(a.extension) && fs.existsSync(a.home(process.env, require('os').homedir()))) dirs.push(engineAgents.planDirFor(a)); } catch (_) { /* left out */ }
+    }
+    for (const dir of dirs) {
+      try { if (hookSettings.writeClientZone(dir, zone)) log(`time zone written for the plugin in ${dir}: ${zone}`); } catch (e) { log(`writing the time zone failed: ${e.message}`); }
+    }
   };
   writeZone(timeZone);
 
@@ -1024,7 +1040,7 @@ function start(context, log, gate, channel, core) {
     const tab = activeTab();
     return ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) : '';
   };
-  const titleRecords = createTitleRecords({ dir: () => workplan.planDir(), log });
+  const titleRecords = createTitleRecords({ dir: (id) => planDirOf(id), log });
   /* Titles of conversations that are not open here: from OpenCode's session list, or the last one each had while open here. */
   const titles = new Map();
   subs.push(manager.onDidChange((e) => { const s = e && manager.snapshot(e.sessionId); if (s && s.named) titles.set(s.sessionId, s.title); }));
@@ -1429,14 +1445,37 @@ function start(context, log, gate, channel, core) {
      allow five minutes, and a page that reports in again within the same half minute leaves the entry as it was. It
      is offered when the conversations or the tabs change and every half minute; the publisher writes it when it has
      changed, and otherwise once a minute. */
-  const writeEntry = windowEntries.publisher(workplan.planDir(), () => ({ name: vscode.workspace.name || '',
+  /* This window's entry in each agent's plan folder, listing the conversations of that agent shown here: OpenCode's
+     always; Claude Code's and Codex's while these pages keep that agent's source (its Plus extension writes its own
+     entry, under the same name, otherwise) and its home folder exists. A switch that moves an agent's plan folder moves
+     the entry with it. */
+  const entryOf = (engine) => () => ({ name: vscode.workspace.name || '',
     pageAt: pageHeardAt ? pageHeardAt - (pageHeardAt % PAGE_AT_STEP_MS) : undefined,
-    folders: (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath), sessions: manager.ids().filter((id) => manager.panelOf(id)) }), { log });
+    folders: (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath),
+    sessions: manager.ids().filter((id) => manager.panelOf(id) && (backend.engineOf(id) || 'opencode') === engine) });
+  const entryPlaces = [{ engine: 'opencode', dir: () => workplan.planDir() },
+    ...engineAgents.AGENTS.map((a) => ({ engine: a.engine, dir: () => engineAgents.planDirFor(a), extension: a.extension,
+      home: () => a.home(process.env, require('os').homedir()) }))];
+  const publishers = new Map();
+  const writeEntry = () => {
+    for (const place of entryPlaces) {
+      let dir = '';
+      try {
+        const kept = !place.extension || (!vscode.extensions.getExtension(place.extension) && fs.existsSync(place.home()));
+        dir = kept ? place.dir() : '';
+      } catch (_) { dir = ''; }
+      const was = publishers.get(place.engine);
+      if (was && was.dir !== dir) { windowEntries.withdraw(was.dir); publishers.delete(place.engine); }
+      if (!dir) continue;
+      if (!publishers.has(place.engine)) publishers.set(place.engine, { dir, write: windowEntries.publisher(dir, entryOf(place.engine), { log }) });
+      publishers.get(place.engine).write();
+    }
+  };
   /* Also reads the supervisors' table, for a window whose session list never reads rows. */
   const entryTimer = setInterval(() => { writeEntry(); crowns.check(); }, 30000);
   if (entryTimer.unref) entryTimer.unref();
   subs.push(manager.onDidChange(() => writeEntry()), vscode.window.tabGroups.onDidChangeTabs(() => writeEntry()),
-    { dispose: () => { clearInterval(entryTimer); windowEntries.withdraw(workplan.planDir()); } });
+    { dispose: () => { clearInterval(entryTimer); for (const p of publishers.values()) windowEntries.withdraw(p.dir); publishers.clear(); } });
   writeEntry();
   /* The token mode decides whether the conversations keep a brief, which Agent Plus reads with their list. */
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('agentPlus.tokenMode')) link.changed(); }));

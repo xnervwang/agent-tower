@@ -148,14 +148,14 @@ function recordOf(v) {
 
 /*
  * deps:
- *   dir()       the plans folder
+ *   dir(id)     the plans folder of conversation `id`
  *   now()       optional
  *   log(line)   optional
  */
 function createTitleRecords(deps) {
   const now = deps.now || Date.now;
   const say = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
-  const fileOf = (id, suffix) => path.join(deps.dir(), `${id}${suffix}`);
+  const fileOf = (id, suffix) => path.join(deps.dir(id), `${id}${suffix}`);
   /* id -> the title last read or written here, so that a list with no changes reads no file. */
   const known = new Map();
 
@@ -175,7 +175,7 @@ function createTitleRecords(deps) {
     /* `steward` is kept only when a supervisor renamed on its own behalf; a rename it passed on for the user is the
        user's and has none. */
     const body = { format: FORMAT, title: String(title), by, at, steward: by === 'supervisor' ? String(steward || '').slice(0, MAX_STEWARD) : '' };
-    fs.mkdirSync(deps.dir(), { recursive: true });
+    fs.mkdirSync(deps.dir(id), { recursive: true });
     writeAtomic(fileOf(id, TITLE_SUFFIX), JSON.stringify(body), 0o600);
     known.set(id, body.title);
     return body;
@@ -249,7 +249,7 @@ function createTitleRecords(deps) {
     if (earlier) return { added: false, at: Number(earlier.at) || 0 };
     const at = now();
     list.push({ key: id, from: String(from), to: String(to), why: String(why), at });
-    fs.mkdirSync(deps.dir(), { recursive: true });
+    fs.mkdirSync(deps.dir(id), { recursive: true });
     writeAtomic(file, JSON.stringify({ ...body, format: FORMAT, suggested: list.slice(-SUGGESTED_KEPT) }), 0o600);
     return { added: true, at };
   }

@@ -15,8 +15,7 @@
  *   tabs           a chat tab's resource names its conversation (deps.sessionOfUri)
  *   focus          reported when a chat tab of one of these conversations comes to the front
  *   plans          the work plan plugin's data folder in that agent's home (Claude Code's configuration folder,
- *                  Codex's CODEX_HOME): Agent Plus's own plugin's folder when it exists, else that of the agent's Plus
- *                  extension's plugin, under its present or its earlier name
+ *                  Codex's CODEX_HOME), as planDirFor() picks it
  *   answers        sent as a user message to a conversation open in this window; one waiting for an approval or an
  *                  answer to a form is refused
  *   messages       on Agent Plus's own channel ('messages', when deps.messages is given): a Claude Code conversation
@@ -55,7 +54,7 @@
  *   supervise               optional: { madeRequest(sessionId, kind, text, details) }
  *   prefill(sessionId, text, deadline)   optional: Promise<{ outcome, reason? }>, putting text in the chat tab's box
  *   log(line)
- * For the checks also: env, home, exists(path).
+ * For the checks also: env, home, exists(path), switchRecord (src/switch-record.js's isLegacy).
  */
 const fs = require('fs');
 const os = require('os');
@@ -66,11 +65,11 @@ const PROTOCOL = 1;
 const EXTENSION_ID = 'xnervwang.agent-plus';
 /* The agents these pages run besides OpenCode. */
 const AGENTS = Object.freeze([
-  { engine: 'claude', id: 'claude-code', label: 'Claude Code', extension: 'xnervwang.claude-code-plus',
+  { engine: 'claude', id: 'claude-code', label: 'Claude Code', extension: 'xnervwang.claude-code-plus', part: 'claude',
     planDirs: ['agent-work-plan-agent-plus', 'agent-work-plan-claude-code-plus', 'agent-work-plan-claude-code-extras'],
     home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'),
     logo: { extension: 'anthropic.claude-code', light: 'resources/claude-logo.svg', dark: 'resources/claude-logo.svg' } },
-  { engine: 'codex', id: 'codex', label: 'Codex', extension: 'xnervwang.codex-plus',
+  { engine: 'codex', id: 'codex', label: 'Codex', extension: 'xnervwang.codex-plus', part: 'codex',
     planDirs: ['agent-work-plan-agent-plus', 'agent-work-plan-codex-plus', 'agent-work-plan-codex-extras'],
     home: (env, home) => env.CODEX_HOME || path.join(home, '.codex'),
     logo: { extension: 'openai.chatgpt', light: 'resources/blossom-black.svg', dark: 'resources/blossom-white.svg' } },
@@ -185,6 +184,22 @@ function logoOf(agent, vscode, exists) {
   } catch (_) { return null; }
 }
 
+/*
+ * The agent's work plan folder, in its home's plugin data folder: Agent Plus's own plugin's once the machine's switch
+ * record (src/switch-record.js) says Agent Plus keeps that agent's part; before that, the Plus extension's plugin's,
+ * under its present name or, when only that is there, its earlier one. A folder not there yet is still the answer: the
+ * core watches for it to appear.
+ */
+function planDirFor(agent, { env = process.env, home = os.homedir(), exists = (p) => { try { return fs.existsSync(p); } catch (_) { return false; } }, record } = {}) {
+  const root = path.join(agent.home(env, home), 'plugins', 'data');
+  const rec = record || require('../../../src/switch-record');
+  let legacy = true;
+  try { legacy = rec.isLegacy(agent.part); } catch (_) { legacy = true; }
+  if (!legacy) return path.join(root, agent.planDirs[0]);
+  const own = agent.planDirs.slice(1).map((n) => path.join(root, n));
+  return own.find(exists) || own[0];
+}
+
 function createEngineSource(agent, deps) {
   const log = (line) => { try { if (deps.log) deps.log(`${agent.label} source: ${line}`); } catch (_) { /* not logged */ } };
   const vscode = deps.vscode;
@@ -204,12 +219,7 @@ function createEngineSource(agent, deps) {
     try { return tab && deps.isChatTab(tab) ? deps.sessionOfUri(tab.input.uri) || '' : null; } catch (_) { return null; }
   };
 
-  /* With neither folder there yet, the present one: the core watches for it to appear. */
-  const planDir = () => {
-    const root = path.join(agent.home(env, home), 'plugins', 'data');
-    const found = agent.planDirs.map((n) => path.join(root, n)).find(exists);
-    return found || path.join(root, agent.planDirs[0]);
-  };
+  const planDir = () => planDirFor(agent, { env, home, exists, record: deps.switchRecord });
 
   const open = () => deps.manager.list().filter((s) => mine(s.sessionId));
   const messages = deps.messages && typeof deps.messages === 'object' ? deps.messages : null;
@@ -519,4 +529,4 @@ function registerAll(deps) {
   };
 }
 
-module.exports = { registerAll, createEngineSource, logoOf, toConversation, toSession, busyReason, within, AGENTS };
+module.exports = { registerAll, createEngineSource, planDirFor, logoOf, toConversation, toSession, busyReason, within, AGENTS };

@@ -58,7 +58,7 @@ function dotOf(activity, asks) {
   return asks === true && (a === 'stopped' || a === 'background') ? 'waiting' : a;
 }
 
-/* `dir()` the plans folder. asks(snapshot) says whether the plan of a session manager snapshot's conversation asks a
+/* `dir(id)` the plans folder of conversation `id`. asks(snapshot) says whether the plan of a session manager snapshot's conversation asks a
    question that gives it the red dot; it reads no plan while the conversation runs a turn or already waits. */
 function createPlanAsks({ dir }) {
   const kept = new Map();
@@ -69,7 +69,7 @@ function createPlanAsks({ dir }) {
       let file;
       let st;
       try {
-        file = path.join(dir(), `${s.sessionId}.json`);
+        file = path.join(dir(s.sessionId), `${s.sessionId}.json`);
         st = fs.statSync(file, { throwIfNoEntry: false });
       } catch (_) { st = null; }
       if (!st || st.size > MAX_PLAN_BYTES) { kept.delete(s.sessionId); return false; }

@@ -36,6 +36,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       return { accepted: true, code: '', reason: '', registration: { dispose: () => { registered.splice(registered.indexOf(s), 1); } } };
     },
   };
+  const switched = new Set();
   const engines = { [CX]: 'codex', [CX_OTHER]: 'codex', [CC]: 'claude', [OC]: 'opencode' };
   const calls = [];
   let rows = [
@@ -74,6 +75,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     log: () => {},
     env: {},
     home: tmp('engine-source-home'),
+    switchRecord: { isLegacy: (part) => !switched.has(part) },
   };
 
   /* ── which sources register ── */
@@ -228,12 +230,14 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq(fired, 1, 'the list changes when one of its conversations does, not for another engine\'s');
     d.dispose();
     const data = (agent, name) => path.join(deps.home, agent, 'plugins', 'data', name);
-    eq([codex.planPath(CX), claude.planDir()], [path.join(data('.codex', 'agent-work-plan-agent-plus'), `${CX}.json`), data('.claude', 'agent-work-plan-agent-plus')],
-      'with no plan folder yet, plans go in Agent Plus\'s own plugin folder of that agent');
-    fs.mkdirSync(data('.codex', 'agent-work-plan-codex-plus'), { recursive: true });
-    eq(codex.planDir(), data('.codex', 'agent-work-plan-codex-plus'), 'while only the Plus extension\'s plugin folder is there, plans are read from it');
-    fs.mkdirSync(data('.codex', 'agent-work-plan-agent-plus'), { recursive: true });
-    eq(codex.planDir(), data('.codex', 'agent-work-plan-agent-plus'), 'once Agent Plus\'s own folder is there, it is the one read');
+    eq([codex.planPath(CX), claude.planDir()], [path.join(data('.codex', 'agent-work-plan-codex-plus'), `${CX}.json`), data('.claude', 'agent-work-plan-claude-code-plus')],
+      'while the Plus extensions keep their parts, plans are in their plugins\' folders, there or not');
+    fs.mkdirSync(data('.codex', 'agent-work-plan-codex-extras'), { recursive: true });
+    eq(codex.planDir(), data('.codex', 'agent-work-plan-codex-extras'), 'and under the earlier name when only that folder is there');
+    switched.add('codex');
+    eq([codex.planDir(), claude.planDir()], [data('.codex', 'agent-work-plan-agent-plus'), data('.claude', 'agent-work-plan-claude-code-plus')],
+      'once the switch record gives Codex\'s part to Agent Plus, its plans are in Agent Plus\'s plugin folder; Claude Code\'s stay');
+    switched.delete('codex');
   }
 
   /* ── conversations, tabs and focus ── */
@@ -280,6 +284,6 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
 
   all.dispose();
   eq(registered.length, 0, 'disposing registerAll\'s result removes both sources');
-  ok(AGENTS.every((a) => a.planDirs.length === 3 && a.planDirs[0] === 'agent-work-plan-agent-plus') ? 'each agent\'s plan folder is looked for under Agent Plus\'s plugin, then its Plus extension\'s plugin under its present and earlier names' : 'MISSING');
+  ok(AGENTS.every((a) => a.planDirs.length === 3 && a.planDirs[0] === 'agent-work-plan-agent-plus' && ['claude', 'codex'].includes(a.part)) ? 'each agent names Agent Plus\'s plugin folder, then its Plus extension\'s under its present and earlier names, and its part of the switch record' : 'MISSING');
   if (typeof createEngineSource !== 'function') bad('createEngineSource is not exported');
 };
