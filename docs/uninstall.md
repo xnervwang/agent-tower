@@ -23,6 +23,8 @@ Then uninstall Agent Plus in the **Extensions** view.
 | `~/.agent-work-plan/session-list/` | The Conversations sidebar's records for each project: groups, archive marks, pins, title colours, read marks, and which conversations are temporary |
 | `~/.agent-work-plan/attention/`, `open/`, `answers/`, `messages/` | What VS Code windows tell each other; most of it is removed as windows close or after a few minutes |
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
+| `~/.agent-plus-chat/` | The chat pages' files: the OpenCode work plan plugin and its plans, OpenCode's model list and conversation records, and the locks and window records that keep a conversation open in one window |
+| `~/.agent-plus/switch.json` | Which parts of the Plus extensions' work Agent Plus has taken over on this machine |
 | VS Code's `service-worker.js` | The raised request limit, until the next VS Code update or until you put it back |
 | Your settings | The `agentPlus.*` entries in your settings.json |
 
@@ -34,7 +36,7 @@ When you uninstall Agent Plus, any remaining temporary conversations and any arc
 
 ## Remove what is left
 
-On each machine, including remote machines, uninstall Agent Plus, Claude Code Plus, Codex Plus and OpenCode Agent Plus before you delete `~/.agent-work-plan/`. On Linux and macOS, run `rm -rf ~/.agent-work-plan`; on Windows, run `Remove-Item -Recurse -Force ~\.agent-work-plan` in PowerShell.
+On each machine, including remote machines, uninstall Agent Plus, Claude Code Plus, Codex Plus and OpenCode Agent Plus before you delete `~/.agent-work-plan/`, `~/.agent-plus-chat/` and `~/.agent-plus/`. On Linux and macOS, run `rm -rf ~/.agent-work-plan ~/.agent-plus-chat ~/.agent-plus`; on Windows, run `Remove-Item -Recurse -Force ~\.agent-work-plan, ~\.agent-plus-chat, ~\.agent-plus` in PowerShell.
 
 You can also remove the `agentPlus.*` entries from your settings.
 

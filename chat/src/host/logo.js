@@ -6,7 +6,9 @@
 /*
  * The logo Agent Plus draws beside this extension's conversations. It is read as an SVG file, where currentColor has
  * no theme to follow, so the OpenCode mark (images/sidebar.svg) is copied into the extension's storage twice, once
- * in each default theme's icon colour, and rewritten only when the icon changes.
+ * in each default theme's icon colour, and rewritten only when the icon changes. Claude Code's and Codex's conversations
+ * get the marks Agent Plus draws for them (images/marks/<engine>.svg) the same way, as their logo while their official
+ * extension is not installed and on their chat tabs always, so that a tab shows which agent runs it.
  *
  * A chat tab's icon (tabIcons) is the same logo with a dot for the conversation's state, in the colours Claude Code
  * Plus and Codex Plus use for their tabs: green while a turn runs, red while it waits for the user, none once it has
@@ -45,15 +47,20 @@ function withDot(svg, color, dot) {
 ${body.slice(close)}`;
 }
 
+/* The drawing for `engine`: OpenCode's is images/sidebar.svg, the others' images/marks/<engine>.svg. */
+const markFile = (extensionPath, engine) => (!engine || engine === 'opencode'
+  ? path.join(extensionPath, 'images', 'sidebar.svg') : path.join(extensionPath, 'images', 'marks', `${engine}.svg`));
+const prefixOf = (engine) => (!engine || engine === 'opencode' ? '' : `${engine}-`);
+
 /* { light, dark } file paths, or null when the icon cannot be read or the copies cannot be written. */
-function logoFiles(extensionPath, storageDir) {
+function logoFiles(extensionPath, storageDir, engine = 'opencode') {
   let svg;
-  try { svg = fs.readFileSync(path.join(extensionPath, 'images', 'sidebar.svg'), 'utf8'); } catch (_) { return null; }
+  try { svg = fs.readFileSync(markFile(extensionPath, engine), 'utf8'); } catch (_) { return null; }
   const out = {};
   try {
     fs.mkdirSync(storageDir, { recursive: true });
     for (const [theme, color] of Object.entries(COLORS)) {
-      const file = path.join(storageDir, `logo-${theme}.svg`);
+      const file = path.join(storageDir, `${prefixOf(engine)}logo-${theme}.svg`);
       const body = svg.replace(/currentColor/g, color);
       let old = null;
       try { old = fs.readFileSync(file, 'utf8'); } catch (_) { /* not written yet */ }
@@ -69,9 +76,9 @@ function logoFiles(extensionPath, storageDir) {
 }
 
 /* { stopped, working, waiting, background }, each { light, dark } file paths; null on the same failures as logoFiles. */
-function tabIcons(extensionPath, storageDir) {
+function tabIcons(extensionPath, storageDir, engine = 'opencode') {
   let svg;
-  try { svg = fs.readFileSync(path.join(extensionPath, 'images', 'sidebar.svg'), 'utf8'); } catch (_) { return null; }
+  try { svg = fs.readFileSync(markFile(extensionPath, engine), 'utf8'); } catch (_) { return null; }
   const out = {};
   try {
     fs.mkdirSync(storageDir, { recursive: true });
@@ -80,7 +87,7 @@ function tabIcons(extensionPath, storageDir) {
       for (const [theme, color] of Object.entries(COLORS)) {
         const body = withDot(svg, color, DOTS[state]);
         const hash = crypto.createHash('sha256').update(body).digest('hex').slice(0, 10);
-        const file = path.join(storageDir, `tab-${state}-${theme}-${hash}.svg`);
+        const file = path.join(storageDir, `${prefixOf(engine)}tab-${state}-${theme}-${hash}.svg`);
         keep(file, body);
         out[state][theme] = file;
       }

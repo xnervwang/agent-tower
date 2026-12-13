@@ -1052,14 +1052,17 @@ function start(context, log, gate, channel, core) {
 
   /* A dot on a chat tab's icon shows what its conversation is doing, red too for a question in its plan
      (src/host/plan-asks.js), and an envelope after its title marks a reply the user has not read yet. */
-  let icons;
+  /* Each agent's tab icons, made the first time a tab of that agent needs one. */
+  const iconSets = new Map();
   const iconFor = (activity, s) => {
-    if (icons === undefined) {
-      const files = tabIcons(context.extensionPath, context.globalStorageUri.fsPath);
-      icons = files ? Object.fromEntries(Object.entries(files).map(([k, v]) => [k, { light: vscode.Uri.file(v.light), dark: vscode.Uri.file(v.dark) }])) : null;
+    const engine = (s && backend.engineOf(s.sessionId)) || 'opencode';
+    if (!iconSets.has(engine)) {
+      const files = tabIcons(context.extensionPath, context.globalStorageUri.fsPath, engine);
+      iconSets.set(engine, files ? Object.fromEntries(Object.entries(files).map(([k, v]) => [k, { light: vscode.Uri.file(v.light), dark: vscode.Uri.file(v.dark) }])) : null);
     }
-    if (!icons) return undefined;
-    return icons[dotOf(activity, planAsks.asks(s))];
+    const set = iconSets.get(engine);
+    if (!set) return undefined;
+    return set[dotOf(activity, planAsks.asks(s))];
   };
   let link = null;
   const interruptedNotice = 'Closing or reloading the window stopped a turn that was running in this conversation. Send your message again to continue.';
@@ -1543,7 +1546,10 @@ function start(context, log, gate, channel, core) {
         supervise: { madeRequest: (id, kind, text, details) => superviseChecks.madeRequest(id, kind, text, details) },
         prefill: (id, text, deadline) => prefill(id, text, deadline),
         steward: (id) => crowns.has(id),
-        extensionPath: context.extensionPath,
+        mark: (engine) => {
+          const files = logoFiles(context.extensionPath, context.globalStorageUri.fsPath, engine);
+          return files ? { light: vscode.Uri.file(files.light), dark: vscode.Uri.file(files.dark) } : null;
+        },
         log });
     } catch (e) { log(`registering the Claude Code and Codex conversations failed: ${(e && e.message) || e}`); engineSources = null; }
     return !!engineSources;
