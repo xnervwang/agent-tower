@@ -94,5 +94,5 @@ test("the information box rows and whether it runs unasked come from the agent's
   const f = withModelChoice(c, { needsChoice: false, choose: async () => null, tell() {} });
   assert.deepStrictEqual([await f.info(), f.runsUnasked()], [[{ label: 'Process', value: 'pid 7' }], false]);
   const g = withModelChoice(inner(), { needsChoice: false, choose: async () => null, tell() {} });
-  assert.deepStrictEqual([await g.info(), g.runsUnasked()], [[], undefined]);
+  assert.deepStrictEqual([typeof g.info, g.runsUnasked()], ['undefined', undefined]);
 });

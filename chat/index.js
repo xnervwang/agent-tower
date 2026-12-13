@@ -59,6 +59,7 @@ const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
 const { createChannels, pick: pickChannel, launchOf } = require('../src/engines/channels');
 const { engineOfModel } = require('../src/engines/index');
+const takeOverSetting = require('../src/take-over');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice } = require('./src/host/model-choice');
 const { createProviderConfig } = require('./src/host/provider-config');
@@ -429,12 +430,13 @@ function start(context, log, gate, channel, core) {
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
   /* For OpenCode's plugin, for Claude Code's (claudePlan) and for Codex's in its plan folder while these pages keep its
-     source and its home folder exists (Codex Plus writes its own otherwise). */
+     source and its home folder exists (Codex Plus writes its own otherwise). Codex's plan folder is written only with
+     the take-over on (src/take-over.js), as Claude Code's is. */
   const writeZone = (zone) => {
     if (!zone || vscode.workspace.isTrusted === false) return;
     const dirs = [workplan.planDir()];
     for (const a of engineAgents.AGENTS) {
-      if (a.engine === 'claude') continue;
+      if (a.engine === 'claude' || !takeOverSetting.allowed(vscode)) continue;
       try { if (!vscode.extensions.getExtension(a.extension) && fs.existsSync(a.home(process.env, require('os').homedir()))) dirs.push(engineAgents.planDirFor(a)); } catch (_) { /* left out */ }
     }
     for (const dir of dirs) {
