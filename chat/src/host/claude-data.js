@@ -59,22 +59,18 @@ function folderIn(parent, given = names()) {
 const folder = (env = process.env) => folderIn(path.join(configDir(env), 'plugins', 'data'));
 
 const SUPERVISORS_ENV = 'AGENT_PLUS_SUPERVISORS';
-/* The state of the supervisors' part in the switch record, 'legacy' when the record gives none. `record` stands in for
-   the core's src/switch-record.js in tests. A state this build does not know comes from a later Agent Plus and counts as
-   past 'agent-plus'. */
-function supervisorsState(record) {
+/* Whether Claude Code Plus still keeps the supervisors, by the core's src/switch-record.js, which `record` stands in for
+   in tests. */
+function legacy(record) {
   let r = record;
   if (!r) { try { r = require('../../../src/switch-record'); } catch (_) { r = null; } }
-  let state = '';
-  try { state = r ? r.read('supervisors') : ''; } catch (_) { state = ''; }
-  if (state && typeof state === 'object') state = state.state;
-  return typeof state === 'string' && state ? state : 'legacy';
+  try { return !r || r.isLegacy('supervisors') !== false; } catch (_) { return true; }
 }
-/** The folder of the supervisors' table while Agent Plus keeps it (the part past 'migrating'), else ''. */
+/** The folder of the supervisors' table while Agent Plus keeps it (the part no longer legacy), else ''. */
 function keptByAgentPlus(env = process.env, record = null) {
   const given = env[SUPERVISORS_ENV] || '';
   if (given && path.isAbsolute(given)) return given;
-  if (['legacy', 'migrating'].includes(supervisorsState(record))) return '';
+  if (legacy(record)) return '';
   return path.join(env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan'), 'supervisors');
 }
 /** The folder of the supervisors' table: Agent Plus's while it keeps the table, else folder(env); null without the

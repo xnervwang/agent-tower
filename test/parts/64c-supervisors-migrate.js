@@ -16,16 +16,20 @@ const S = (n) => `${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`
 const A = S(1), B = S(2), M = S(4);
 const ORDER = ['legacy', 'migrating', 'agent-plus'];
 
-/* The switch record in memory: states only move forward; `failing` makes the next advance to that state throw. */
+/* The switch record in memory, shaped as src/switch-record.js: states only move forward, and only under withLock;
+   `failing` makes the next advance to that state fail. */
 function record(parts = {}) {
-  const r = { parts: Object.assign({}, parts), failing: '', moves: [] };
+  const r = { parts: Object.assign({}, parts), failing: '', moves: [], locks: 0 };
   r.read = (part) => r.parts[part] || 'legacy';
-  r.advance = (part, to) => {
-    if (r.failing === to) { r.failing = ''; throw new Error('the lock was held'); }
-    if (ORDER.indexOf(to) <= ORDER.indexOf(r.read(part))) throw new Error('backwards');
+  r.isLegacy = (part) => r.read(part) === 'legacy';
+  const advance = (part, to) => {
+    if (r.failing === to) { r.failing = ''; return { ok: false, state: r.read(part), error: 'failed' }; }
+    if (ORDER.indexOf(to) <= ORDER.indexOf(r.read(part))) return { ok: false, state: r.read(part), error: 'backwards' };
     r.parts[part] = to;
     r.moves.push(`${part}:${to}`);
+    return { ok: true, state: to, changed: true };
   };
+  r.withLock = async (fn) => { r.locks++; return fn({ read: r.read, advance }); };
   return r;
 }
 
@@ -54,7 +58,7 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
     write(path.join(x.old, 'steward-notices', A + '.json'), '{}');
     write(path.join(x.old, 'relay', 'queued', 'q.json'), '{}');
     write(path.join(x.old, M + '.json'), '{"nodes":[]}');
-    const first = x.m.step(), copied = fs.readdirSync(path.join(x.m.precopyDir)).sort();
+    const first = await x.m.step(), copied = fs.readdirSync(path.join(x.m.precopyDir)).sort();
     eq([first, x.rec.moves, copied, fs.existsSync(path.join(x.m.precopyDir, M + '.json'))], ['legacy', [], ['relay', 'steward-notices', 'stewards.json'], false],
       'while claude is legacy the part stays legacy, and the table and its records are copied aside, not the plans');
     eq(x.m.precopy(), [], 'a second precopy copies nothing unchanged');
@@ -73,15 +77,16 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
     write(path.join(x.old, 'relay', 'sends.json'), '{"x":[]}');
     write(path.join(x.old, 'stewards-told', M + '.json'), 'not json');
     x.rec.parts.claude = 'agent-plus';
-    const got = x.m.step();
+    const got = await x.m.step();
     const t = JSON.parse(fs.readFileSync(path.join(x.sup, 'stewards.json'), 'utf8'));
     eq([got, x.rec.moves, t.stewards[A].title, !!t.stewards[B], t.leads[M].term, t.extra, t.rev],
       ['agent-plus', ['supervisors:migrating', 'supervisors:agent-plus'], 'newer', true, 2, 'kept', 4],
-      'with claude past legacy the part goes to migrating and, once moved, to agent-plus; the table takes each entry from the newer source and keeps fields it does not know');
+      'with claude no longer legacy the part goes to migrating and, once moved, to agent-plus, under one lock; the table takes each entry from the newer source and keeps fields it does not know');
+    eq(x.rec.locks, 1, 'the move takes the switch record\'s lock once');
     eq([fs.existsSync(path.join(x.sup, 'relay', 'sends.json')), fs.existsSync(path.join(x.sup, 'stewards-told', M + '.json')),
       fs.readdirSync(x.shared).filter((n) => n.includes('.tmp-'))], [true, false, []],
       'the records come too, a record that does not parse is left behind, and no temporary folder is left');
-    eq([x.m.step(), x.rec.moves.length], ['agent-plus', 2], 'once moved, a step does nothing');
+    eq([await x.m.step(), x.rec.moves.length], ['agent-plus', 2], 'once moved, a step does nothing');
   }
 
   /* ── After Claude Code Plus's folder is gone, from the precopy ── */
@@ -91,7 +96,7 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
     x.m.precopy();
     fs.rmSync(x.old, { recursive: true, force: true });
     x.rec.parts.claude = 'agent-plus';
-    eq([x.m.step(), Object.keys(JSON.parse(fs.readFileSync(path.join(x.sup, 'stewards.json'), 'utf8')).stewards)], ['agent-plus', [A]],
+    eq([await x.m.step(), Object.keys(JSON.parse(fs.readFileSync(path.join(x.sup, 'stewards.json'), 'utf8')).stewards)], ['agent-plus', [A]],
       'with Claude Code Plus\'s data folder deleted, the table comes from the precopy');
   }
 
@@ -100,9 +105,9 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
     const x = machine('again', { claude: 'agent-plus' });
     write(path.join(x.old, 'stewards.json'), tableOf({ [A]: { manages: [M], at: 1 } }));
     x.rec.failing = 'agent-plus';
-    const first = x.m.step();
+    const first = await x.m.step();
     write(path.join(x.sup, 'steward-questions.json'), '{"later":1}', Date.now() + 5000);
-    const second = x.m.step();
+    const second = await x.m.step();
     eq([first, second, Object.keys(JSON.parse(fs.readFileSync(path.join(x.sup, 'stewards.json'), 'utf8')).stewards),
       JSON.parse(fs.readFileSync(path.join(x.sup, 'steward-questions.json'), 'utf8'))], ['migrating', 'agent-plus', [A], { later: 1 }],
       'a move that did not finish leaves the part migrating, and the next step merges into the target without losing what is there');

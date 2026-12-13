@@ -31,7 +31,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(dir, f));
     fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(dir, 'plan_agent.py'));
     fs.writeFileSync(path.join(dir, 'switch_record.py'), 'import os\n\n\ndef read(part):\n'
-      + '    return os.environ.get("TEST_SWITCH_" + part.upper(), "legacy")\n');
+      + '    return os.environ.get("TEST_SWITCH_" + part.upper(), "legacy")\n\n\ndef is_legacy(part):\n    return read(part) == "legacy"\n');
     hooksOf[agent] = dir;
   }
   /* A machine of its own for each case: Claude Code's configuration folder, Agent Plus's shared folder and, as `state`,
@@ -58,12 +58,11 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   {
     const claudeData = require(path.join(root, 'chat', 'src', 'host', 'claude-data.js'));
     const free = machine('js-free'), named = machine('js-named', { named: '/x/given' });
-    const record = (state) => ({ read: (part) => (part === 'supervisors' ? state : 'legacy') });
+    const record = (state) => ({ isLegacy: (part) => (part === 'supervisors' ? state : 'legacy') === 'legacy' });
     eq([claudeData.supervisors(free.env, record('legacy')), claudeData.supervisors(free.env, record('migrating')),
-      claudeData.supervisors(free.env, record('agent-plus')), claudeData.supervisors(free.env, record({ state: 'agent-plus' })),
-      claudeData.supervisors(free.env, record('later')), claudeData.supervisors(named.env, record('legacy'))],
-    [free.cc, free.cc, free.sup, free.sup, free.sup, '/x/given'],
-    'the chat finds the table in Claude Code Plus\'s folder until the switch record has the supervisors past migrating, and in the folder AGENT_PLUS_SUPERVISORS names first');
+      claudeData.supervisors(free.env, record('agent-plus')), claudeData.supervisors(named.env, record('legacy'))],
+    [free.cc, free.sup, free.sup, '/x/given'],
+    'the chat finds the table in Claude Code Plus\'s folder while the supervisors are legacy, then in Agent Plus\'s, and in the folder AGENT_PLUS_SUPERVISORS names first');
     eq(claudeData.supervisors(Object.assign({}, free.env, { AGENT_PLUS_SUPERVISORS: 'relative/dir' }), record('legacy')), free.cc,
       'a relative AGENT_PLUS_SUPERVISORS is not taken');
   }
@@ -78,11 +77,12 @@ print(json.dumps([D.supervisors(), D.supervisors(sys.argv[1]), D.claude_plans(),
     const given = '/given/plugin/data';
     const free = machine('rule-free'), moving = machine('rule-moving', { state: 'migrating' }), owned = machine('rule-owned', { state: 'agent-plus' });
     const later = machine('rule-later', { state: 'retired' }), named = machine('rule-named', { named: '/x/named' });
-    eq([py(free, 'claude', body, [given]), py(moving, 'claude', body, [given])], [[free.cc, given, free.cc, given, ''], [moving.cc, given, moving.cc, given, '']],
-      'while the supervisors are legacy or migrating, the table and Claude Code\'s plans are in Claude Code Plus\'s folder, or the folder given');
+    eq(py(free, 'claude', body, [given]), [free.cc, given, free.cc, given, ''],
+      'while the supervisors are legacy, the table and Claude Code\'s plans are in Claude Code Plus\'s folder, or the folder given');
+    eq(py(moving, 'claude', body, [given])[0], moving.sup, 'once they are migrating, the table is in Agent Plus\'s folder');
     eq(py(owned, 'claude', body, [given]), [owned.sup, owned.sup, owned.ap, given, owned.sup],
       'once the switch record has them at agent-plus the table is in Agent Plus\'s supervisors folder, whatever folder is given, and Claude Code\'s plans are in Agent Plus\'s plugin folder');
-    eq(py(later, 'claude', body, [given])[0], later.sup, 'a state this build does not know counts as past agent-plus');
+    eq(py(later, 'claude', body, [given])[0], later.sup, 'and so with a state this build does not know');
     eq(py(named, 'claude', body, [given]), ['/x/named', '/x/named', named.ap, given, '/x/named'],
       'AGENT_PLUS_SUPERVISORS, set in a test, names the folder of the table outright');
   }

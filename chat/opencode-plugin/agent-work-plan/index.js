@@ -550,19 +550,23 @@ function claudeDataDir() {
 }
 
 /*
- * The folder of the supervisors' table: supervisors/ in Agent Plus's shared folder once the machine's switch record says
- * Agent Plus keeps the supervisors (hooks/claude_data.py supervisors()), else Claude Code Plus's data folder. The plugin
- * runs inside OpenCode as one folder, so it reads the record with switch-record.js beside this file, the core's
- * src/switch-record.js copied in; without that copy the supervisors count as kept by Claude Code Plus.
- * AGENT_PLUS_SUPERVISORS names the folder outright, for tests.
+ * The folder of the supervisors' table: supervisors/ in Agent Plus's shared folder once the machine's switch record,
+ * <home>/.agent-plus/switch.json, no longer has the part supervisors legacy (hooks/claude_data.py supervisors()), else
+ * Claude Code Plus's data folder. The plugin runs inside OpenCode as one folder and cannot load Agent Plus's
+ * src/switch-record.js, so it reads the record by that module's rule: legacy when the file is missing, does not parse,
+ * does not name the part or gives it the state legacy. AGENT_PLUS_SUPERVISORS names the folder outright, for tests.
  */
+function supervisorsLegacy() {
+  let d = null;
+  try { d = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.agent-plus', 'switch.json'), 'utf8')); } catch (_) { return true; }
+  const parts = d && typeof d === 'object' && d.parts && typeof d.parts === 'object' ? d.parts : {};
+  const e = parts.supervisors;
+  return e === null || e === undefined || (!!e && typeof e === 'object' && e.state === 'legacy');
+}
 function supervisorsDir() {
   const given = process.env.AGENT_PLUS_SUPERVISORS || '';
   if (given && path.isAbsolute(given)) return given;
-  let state = 'legacy';
-  try { state = require(path.join(__dirname, 'switch-record.js')).read('supervisors'); } catch (_) { state = 'legacy'; }
-  if (state && typeof state === 'object') state = state.state;
-  if (typeof state === 'string' && state && state !== 'legacy' && state !== 'migrating') return path.join(process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan'), 'supervisors');
+  if (!supervisorsLegacy()) return path.join(process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan'), 'supervisors');
   return claudeDataDir();
 }
 

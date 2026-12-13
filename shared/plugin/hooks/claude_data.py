@@ -53,11 +53,9 @@ SUPERVISORS_ENV = "AGENT_PLUS_SUPERVISORS"
 # The folder Agent Plus keeps the supervisors' table in, under its shared folder.
 SUPERVISORS = "supervisors"
 # The machine's switch record (switch_record.py): which extension keeps each part of what Agent Plus takes over from the
-# Plus extensions. A part is "legacy" (the Plus extension keeps it), "migrating" or "agent-plus", and moves only forward;
-# a state this script does not know comes from a later Agent Plus and counts as past "agent-plus". The supervisors'
-# table is the part SUPERVISORS_PART, and it is in Agent Plus's folder once the part is past "migrating".
+# Plus extensions. The supervisors' table is the part SUPERVISORS_PART, and it is in Agent Plus's folder once the part
+# is no longer "legacy".
 SUPERVISORS_PART = "supervisors"
-NOT_YET = ("legacy", "migrating")
 
 
 def folder_in(parent):
@@ -83,27 +81,24 @@ def shared_home(env=None):
     return env.get("AGENT_WORK_PLAN_HOME") or os.path.join(os.path.expanduser("~"), ".agent-work-plan")
 
 
-def part_state(part):
-    """The state of `part` in the machine's switch record, read by switch_record.py; "legacy" when that module is not
-    beside this one or gives no state."""
+def legacy(part):
+    """Whether the Plus extension still keeps `part`, by switch_record.py; True when that module is not beside this
+    one."""
     try:
         import switch_record
-        state = switch_record.read(part)
+        return switch_record.is_legacy(part)
     except Exception:
-        return "legacy"
-    if isinstance(state, dict):
-        state = state.get("state")
-    return state if isinstance(state, str) and state else "legacy"
+        return True
 
 
 def kept_by_agent_plus(env=None):
-    """The folder of the supervisors' table when Agent Plus keeps the table, else "": once the switch record has
-    SUPERVISORS_PART past "migrating". SUPERVISORS_ENV, set in a test, names it outright."""
+    """The folder of the supervisors' table when Agent Plus keeps the table, else "": once the switch record no longer
+    has SUPERVISORS_PART "legacy". SUPERVISORS_ENV, set in a test, names it outright."""
     env = os.environ if env is None else env
     given = env.get(SUPERVISORS_ENV, "")
     if given and os.path.isabs(given):
         return given
-    return "" if part_state(SUPERVISORS_PART) in NOT_YET else os.path.join(shared_home(env), SUPERVISORS)
+    return "" if legacy(SUPERVISORS_PART) else os.path.join(shared_home(env), SUPERVISORS)
 
 
 def supervisors(data=None, env=None):

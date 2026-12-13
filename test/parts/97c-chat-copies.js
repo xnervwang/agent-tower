@@ -25,6 +25,7 @@ const COPIES = Object.freeze([
   ['chat/src/shared/notice-time.js', 'src/notice-time.js'],
   ['chat/opencode-plugin/agent-work-plan/hooks/plan_path.py', 'shared/plugin/hooks/plan_path.py'],
   ['chat/opencode-plugin/agent-work-plan/hooks/claude_data.py', 'shared/plugin/hooks/claude_data.py'],
+  ['chat/opencode-plugin/agent-work-plan/hooks/switch_record.py', 'shared/plugin/hooks/switch_record.py'],
   ['chat/opencode-plugin/agent-work-plan/hooks/plan_common.py', 'shared/plugin/hooks/plan_common.py'],
   ['chat/opencode-plugin/agent-work-plan/hooks/plan-row.py', 'shared/plugin/hooks/plan-row.py'],
   ['chat/opencode-plugin/agent-work-plan/hooks/changes.py', 'shared/plugin/hooks/changes.py'],

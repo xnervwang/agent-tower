@@ -5,13 +5,14 @@
 'use strict';
 /*
  * Moving the supervisors' table from Claude Code Plus to Agent Plus (docs/protocol.md, "Supervisors in any agent").
- * Which extension keeps it is the part `supervisors` of the machine's switch record (the core's src/switch-record.js,
- * given here as `record`: read(part) and advance(part, to)). The part follows the part `claude`: once `claude` is past
- * `legacy`, step() moves `supervisors` to `migrating`, carries out the move and then moves it to `agent-plus`.
+ * Which extension keeps it is the part `supervisors` of the machine's switch record (src/switch-record.js, given here
+ * as `record`). The part follows the part `claude`: once `claude` is no longer `legacy`, step() takes the record's lock
+ * once, moves `supervisors` to `migrating`, carries out the move and moves it to `agent-plus`.
  *
- * While the part is `legacy` and Claude Code Plus's data folder holds a table, precopy() copies the table and its
- * records into PRECOPY under ~/.agent-plus, read only and again only for a file that changed: Claude Code deletes a
- * plugin's data folder when the plugin is uninstalled, and the folder Claude Code Plus leaves then holds only plans.
+ * While both parts are `legacy` and Claude Code Plus's data folder holds a table, step() copies the table and its
+ * records into the precopy folder under ~/.agent-plus at most every PRECOPY_MS, read only and again only for a file that
+ * changed: Claude Code deletes a plugin's data folder when the plugin is uninstalled, and the folder Claude Code Plus
+ * leaves then holds only plans.
  *
  * The move is one transaction that can run again with the same result: under a lock, the records of each source are
  * merged into a new folder beside the target (TMP), every file is checked, and the folder is renamed to the target, or,
@@ -38,12 +39,11 @@ const FILES = [TABLE, 'steward-questions.json', 'relay/sent.json', 'relay/sends.
 const FOLDERS = ['steward-notices', 'stewards-told', 'relay/queued'];
 /* A supervisor's record of what its last turn saw (steward.py), and another agent's supervisor's titling record. */
 const KEPT = /^(?:[0-9a-f-]{36}|[a-z0-9][a-z0-9-]{0,63}__[A-Za-z0-9][A-Za-z0-9_-]{0,199})\.(?:steward-seen|titling\.json)$/i;
-const NOT_YET = ['legacy', 'migrating'];
+const PRECOPY_MS = 10 * 60000;
 
 const stateOf = (record, part) => {
   let s;
-  try { s = record.read(part); } catch (_) { s = ''; }
-  if (s && typeof s === 'object') s = s.state;
+  try { s = record.read(part); } catch (_) { s = 'legacy'; }
   return typeof s === 'string' && s ? s : 'legacy';
 };
 
@@ -88,7 +88,8 @@ function mergeTables(tables) {
 
 /*
  * deps, all optional:
- *   record           the switch record (src/switch-record.js)
+ *   record           the switch record: src/switch-record.js, or a stand-in with read(part) and withLock(fn), fn given
+ *                    { read(part), advance(part, to, by) } and resolving to what fn returns
  *   home             the home folder, os.homedir()
  *   shared           Agent Plus's shared folder, src/files.js sharedHome()
  *   env              for Claude Code Plus's data folder (chat/src/host/claude-data.js folder())
@@ -186,27 +187,37 @@ function create(deps = {}) {
   }
 
   /*
-   * Moves the part on as far as it can go now: `supervisors` to `migrating` once `claude` is past `legacy`, then the
-   * move and `agent-plus`. While both are `legacy`, a precopy. Returns the part's state afterwards. A move that fails
-   * leaves the part `migrating`, and the next step runs it again.
+   * Moves the part on as far as it can go now, and resolves to its state afterwards: while `claude` is `legacy` too, a
+   * precopy when one is due; once `claude` is not, under the record's lock, `supervisors` to `migrating`, the move and
+   * `agent-plus`. A move that fails leaves the part `migrating`, and the next step runs it again.
    */
-  function step() {
+  let precopiedAt = 0;
+  async function step() {
     if (!record) return 'legacy';
-    let s = state();
-    if (s === 'legacy') {
-      if (stateOf(record, 'claude') === 'legacy') { precopy(); return s; }
-      try { record.advance(PART, 'migrating'); } catch (e) { say(`supervisors: could not start the move: ${(e && e.message) || e}`); return s; }
-      s = state();
+    const s = state();
+    if (s === 'legacy' && stateOf(record, 'claude') === 'legacy') {
+      if (now() - precopiedAt >= PRECOPY_MS) { precopiedAt = now(); precopy(); }
+      return s;
     }
-    if (s === 'migrating') {
-      try { transaction(); } catch (e) { say(`supervisors: the move did not finish, and is run again later: ${(e && e.message) || e}`); return s; }
-      try { record.advance(PART, 'agent-plus'); } catch (e) { say(`supervisors: could not finish the move: ${(e && e.message) || e}`); }
-      s = state();
+    if (s !== 'legacy' && s !== 'migrating') return s;
+    try {
+      const r = await record.withLock(async (rec) => {
+        if (stateOf(rec, PART) === 'legacy') {
+          const a = rec.advance(PART, 'migrating', 'host');
+          if (!a || !a.ok) return a || { ok: false, error: 'no answer' };
+        }
+        if (stateOf(rec, PART) !== 'migrating') return { ok: true };
+        transaction();
+        return rec.advance(PART, 'agent-plus', 'host');
+      });
+      if (r && r.ok === false) say(`supervisors: the move waits: ${r.error || 'the switch record was not changed'}`);
+    } catch (e) {
+      say(`supervisors: the move did not finish, and is run again later: ${(e && e.message) || e}`);
     }
-    return s;
+    return state();
   }
 
-  return { step, precopy, transaction, state, kept: () => !NOT_YET.includes(state()), dir: target, precopyDir };
+  return { step, precopy, transaction, state, kept: () => state() !== 'legacy', dir: target, precopyDir };
 }
 
 module.exports = { create, mergeTables, recordsIn, PART, DIR, FILES, FOLDERS };
