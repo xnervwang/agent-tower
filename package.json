@@ -1130,6 +1130,11 @@
           "scope": "application",
           "markdownDescription": "Focus view: show only your messages and the last reply of each turn, hiding tool calls, thinking, subagents and the work in progress. Requests waiting for you still show. Toggle it with the Focus button under the message box or Ctrl+Alt+F in a chat tab."
         },
+        "agentPlus.takeOverFromPlusExtensions": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "When on, Agent Plus takes the Claude Code work plan and the supervisors over from Claude Code Plus once Claude Code Plus's plugin is gone: it records the switch in `~/.agent-plus/switch.json`, registers its own work plan plugin with Claude Code and moves the supervisors' table. When off (the default), Agent Plus changes none of these."
+        },
         "agentPlus.chat.runInBackground": {
           "type": "boolean",
           "default": true,

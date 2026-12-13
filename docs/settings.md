@@ -48,6 +48,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | `agentPlus.chat.focusView` | `false` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.runInBackground` | `true` | [Chat pages](chat.md#conversations-in-the-background) |
+| `agentPlus.takeOverFromPlusExtensions` | `false` | [Supervisors](supervisor.md#see-which-extension-keeps-your-supervisors) |
 | `agentPlus.chat.pinPrompt` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.conversationBrief` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.tellOpenCodeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |

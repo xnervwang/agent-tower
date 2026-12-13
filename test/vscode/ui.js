@@ -4610,6 +4610,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await src('return src.configure({ supervise: true, canDeliver: true, outcome: { outcome: "submitted" } });');
     await conversations([conv('svp-lead', 'Release supervisor', 'idle', 'stopped'), conv('svp-a', 'Port the parser', 'working', 'working'),
       conv('svp-b', 'Docs pass', 'idle', 'stopped')]);
+    await setting('agentPlus.takeOverFromPlusExtensions', true);
     fs.mkdirSync(path.dirname(record), { recursive: true });
     fs.writeFileSync(record, JSON.stringify({ format: 1, parts: { claude: part('agent-plus'), supervisors: part('agent-plus') } }, null, 2) + '\n');
     const frameOf = (title) => until(async () => {

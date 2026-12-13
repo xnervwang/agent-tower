@@ -22,7 +22,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     withLock: async (fn) => fn({ read: () => state, advance: () => ({ ok: true }) }) });
   const start = (state) => {
     let views = null;
-    const b = boot(root, tmp, { config: { 'agentPlus.notifications.enabled': false },
+    const b = boot(root, tmp, { config: { 'agentPlus.notifications.enabled': false, 'agentPlus.takeOverFromPlusExtensions': true },
       views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
       viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10, switchRecord: record(state) } });
     return { b, views: () => views };
