@@ -153,15 +153,16 @@ function codexLine(vscode, { state, codexPlus }) {
   return `${head}no work plan plugin, as the switch record's codex part leaves it to Codex Plus, which is not installed here; ${notices}`;
 }
 
-/* The status bar entry's hover. `without` names the agents whose conversations get none of what the mode adds from
-   Agent Plus. The line says only that: a Plus extension installed in another editor, or disabled in this window, can
-   still have its agent load the plugin. */
+/* The status bar entry's hover. `without` names the agents whose conversations Agent Plus's work plan plugin is not
+   in. The line says only that: a Plus extension installed in another editor, or disabled in this window, can still have
+   its agent load its own plugin, and what the chat pages' engine sends without the plugin, such as Codex's notices when
+   a detached command stops, still comes. */
 function tipLines(mode, on, off, without = []) {
   return [
     `Token mode: ${tokenMode.labelOf(mode)}`,
     `Adds to the agent's context: ${on.length ? on.join(', ') : 'nothing'}`,
     ...(off.length ? [`Left out: ${off.join(', ')}`] : []),
-    ...(without.length ? [`Agent Plus adds none of these to ${nameList(without)} conversations.`] : []),
+    ...(without.length ? [`Agent Plus's work plan plugin is not in ${nameList(without)} conversations.`] : []),
     'What the extensions show in VS Code costs no tokens.',
     'Click to choose another mode.',
   ];
@@ -317,7 +318,7 @@ function create(host, opts = {}) {
       codex = codexLine(vscode, { state: switchRecord.read('codex', { home: opts.switchHome }), codexPlus: users().includes(CODEX_PLUS) });
     } catch (e) { codex = `Token mode in Codex conversations: not worked out: ${(e && e.message) || e}`; }
     const others = without.filter((name) => name !== 'Codex');
-    return [first + (others.length ? `; Agent Plus adds none of these to ${nameList(others)} conversations` : ''), codex];
+    return [first + (others.length ? `; Agent Plus's work plan plugin is not in ${nameList(others)} conversations` : ''), codex];
   };
 
   return {

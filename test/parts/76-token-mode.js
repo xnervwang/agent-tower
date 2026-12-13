@@ -429,7 +429,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const tipOf = (w) => (w.control.state.status.find((s) => s.id === 'agentPlus.tokenMode') || {}).tooltip || '';
   const CHAT_QUERY = `@id:${CHAT_KEYS.join(',')}`;
   const CHAT_ON = 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto)';
-  const NO_CODEX = 'Agent Plus adds none of these to Codex conversations.';
+  const NO_CODEX = 'Agent Plus\'s work plan plugin is not in Codex conversations.';
   const IN_CODEX = 'Token mode in Codex conversations: ';
   {
     const a = host({ chat: true, extensions: [], switchHome: record(), answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
@@ -457,7 +457,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const item = a.control.state.status.find((s) => s.id === 'agentPlus.tokenMode');
     eq([item.shown, item.tooltip.split('\n')], [true, ['Token mode: All features', CHAT_ON, NO_CODEX,
       'What the extensions show in VS Code costs no tokens.', 'Click to choose another mode.']],
-    'with the chat pages alone, the hover lists their features, wake-ups and detached-command notices among them, and says Agent Plus adds none of them to Codex conversations');
+    'with the chat pages alone, the hover lists their features, wake-ups and detached-command notices among them, and says Agent Plus\'s work plan plugin is not in Codex conversations');
     const lines = {};
     for (const mode of MODES) {
       a.control.state.config['agentPlus.tokenMode'] = mode;
@@ -507,7 +507,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     claude.close();
     const legacyOnly = host({ extensions: [CLAUDE()], memento: earlier(), switchHome: record() });
     await wait(20);
-    eq(tipOf(legacyOnly).includes('adds none of these'), false, 'without the chat pages there is no such line');
+    eq(tipOf(legacyOnly).includes('work plan plugin is not in'), false, 'without the chat pages there is no such line');
     legacyOnly.close();
     const home = record();
     const watched = host({ chat: true, extensions: [], memento: earlier(), switchHome: home });
@@ -582,7 +582,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     [['Codex'], [], [], []], 'Codex is left out only while neither Codex Plus nor the switch record gives it the plugin');
     eq(choice.AGENTS.map((g) => [g.name, g.whileLegacy]), [['OpenCode', true], ['Claude Code', null], ['Codex', false]],
       'OpenCode always gets it from the chat pages, and Claude Code with its part legacy and no Claude Code Plus is not judged');
-    eq(choice.tipLines('all', ['work plan'], [], ['Claude Code', 'Codex'])[2], 'Agent Plus adds none of these to Claude Code and Codex conversations.',
+    eq(choice.tipLines('all', ['work plan'], [], ['Claude Code', 'Codex'])[2], 'Agent Plus\'s work plan plugin is not in Claude Code and Codex conversations.',
       'two agents left out are named in one line');
   }
 

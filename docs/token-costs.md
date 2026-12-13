@@ -10,12 +10,12 @@ The token mode entry in the status bar shows your current mode. Hover over it to
 
 The entry appears next to **Conversations**. Look for a dashboard icon beside the short name of your current mode, such as `All`.
 
-When you hover over the token mode entry, you see the features of the extensions you have installed and of Agent Plus's chat pages, which add the work plan, the time-zone note and the conversation brief, and wake-ups and detached-command notices in Codex conversations. The `Left out: <features>` line appears only in a mode that turns something off. If you don't have Codex Plus installed, `Agent Plus adds none of these to Codex conversations.` appears only in a mode that adds something.
+When you hover over the token mode entry, you see the features of the extensions you have installed and of Agent Plus's chat pages, which add the work plan, the time-zone note and the conversation brief, and wake-ups and detached-command notices in Codex conversations. The `Left out: <features>` line appears only in a mode that turns something off. If you don't have Codex Plus installed, `Agent Plus's work plan plugin is not in Codex conversations.` appears only in a mode that adds something.
 
 - `Token mode: <mode>`
 - `Adds to the agent's context: <features>`
 - `Left out: <features>`
-- `Agent Plus adds none of these to Codex conversations.`
+- `Agent Plus's work plan plugin is not in Codex conversations.`
 - `What the extensions show in VS Code costs no tokens.`
 - `Click to choose another mode.`
 
