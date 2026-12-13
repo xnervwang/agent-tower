@@ -8,7 +8,7 @@
  * takes the options of src/engines/index.js createBackend and gives its calls, through that same router, with each
  * host engine replaced by a view of the host (engineView()) and the others loaded in the window as before. The chat
  * pages (chat/src/host/backend.js) use it in place of src/engines/index.js while agentPlus.chat.runInBackground is on.
- * Claude Code and Codex join HOST_ENGINES once their engines meet src/engines/contract.js's conditions for the host.
+ * Codex joins HOST_ENGINES once its engine meets src/engines/contract.js's conditions for the host.
  *
  * connectHost() is the host's side of it. The host starts on the first call that needs it. A conversation's events
  * come numbered; history() attaches with 0 and gets every event so far, and the events after it come as the

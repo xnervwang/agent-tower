@@ -14,7 +14,6 @@ const fs = require('fs');
 const path = require('path');
 
 module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
-  if (process.platform === 'win32') { note('the Claude Code engine runs in the window on Windows (src/agent-host/remote.js HOST_ENGINES)'); return; }
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
   const { createHost } = H('host.js');
@@ -24,7 +23,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   const { fakeProgram } = require('./96b-engine-claude.js');
   const until = async (f, ms = 10000, step = 50) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
 
-  eq(remote.HOST_ENGINES.includes('claude'), true, 'outside Windows the Claude Code engine is one of those that run in the host');
+  eq(remote.HOST_ENGINES.includes('claude'), true, 'the Claude Code engine is one of those that run in the host');
   const fake = path.join(tmp('host-claude-fake'), 'fake-claude.js');
   fs.writeFileSync(fake, `'use strict';\n(${fakeProgram.toString()})();\n`);
   const startsLog = path.join(tmp('host-claude-log'), 'starts.jsonl');
