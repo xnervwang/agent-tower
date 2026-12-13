@@ -12,7 +12,17 @@
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ ok, bad, eq, tmp }) => {
+/* Every path a pass reads or moves is named; the default Claude Code folder is pointed at a folder of the check's own all
+   the same, so that nothing here can reach the real one. */
+module.exports = async (harness) => {
+  const was = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = harness.tmp('default-claude-config');
+  try { await run(harness); } finally {
+    if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was;
+  }
+};
+
+async function run({ ok, bad, eq, tmp }) {
   const retention = require('../../src/engines/claude/retention');
   const { DAY } = retention;
   const NOW = Date.parse('2026-06-15T12:00:00Z');
@@ -164,4 +174,4 @@ module.exports = async ({ ok, bad, eq, tmp }) => {
       'kept: those the list does not delete, those it deletes later, and the store\'s others; not those already due or temporary');
     eq(retention.idsToKeep(null, { now: NOW }), [], 'no list, nothing kept');
   }
-};
+}
