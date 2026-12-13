@@ -152,3 +152,122 @@ test("a tab's resource holds the session id, then the title, and the id still re
   assert.strictEqual(sessionOfUri({ scheme: u.scheme, path: `/${A}` }), A, 'the id reads back from a resource saved without a title');
   assert.strictEqual(sessionOfUri(uriOf(A)), A);
 });
+
+/* A conversation whose engine throws `elsewhere` (src/engines/contract.js) while `held.error` is set, a history page
+   that records what the editor tells it, and a released event the test fires. */
+function heldSetup({ error = { where: 'the terminal interface on pts/3 in ~/proj', retryable: true, engine: 'codex' }, page = true, engineOf = null } = {}) {
+  const held = { error, tries: 0 };
+  const manager = createSessionManager({
+    info: async (id) => ({ id, title: 'Saved title', cwd: '/w', status: 'idle' }),
+    makeConversation: async () => {
+      held.tries++;
+      if (held.error) throw Object.assign(new Error(`This conversation is open in ${held.error.where || 'another Codex process'}`), { code: 'elsewhere', ...held.error });
+      return { on: () => () => {}, send() {}, abort() {}, dispose() {} };
+    },
+  });
+  const views = [], shown = [];
+  const released = new Set();
+  const provider = new ChatEditorProvider({
+    manager,
+    show: (panel, entry) => { const v = { panel, entry, dispose() {} }; shown.push(v); return v; },
+    focus: () => {},
+    busy: async () => false,
+    ...(engineOf ? { engineOf } : {}),
+    heldPage: page ? (panel, h) => {
+      const v = { panel, held: h, banners: [h.banner], refreshed: 0, disposed: 0,
+        banner(b) { v.banners.push(b); }, refresh() { v.refreshed++; }, dispose() { v.disposed++; } };
+      views.push(v);
+      return v;
+    } : () => null,
+    onReleased: (id, fn) => { const e = { id, fn }; released.add(e); return { dispose: () => released.delete(e) }; },
+  });
+  const release = (id) => Promise.all([...released].filter((e) => e.id === id).map((e) => e.fn()));
+  return { manager, provider, held, views, shown, released, release };
+}
+const tick = () => new Promise((r) => setImmediate(r));
+
+test('a conversation another program has open shows its history under a banner naming where, and opens in the same tab once it is let go', async () => {
+  const s = heldSetup();
+  const panel = control.panel();
+  await open(s.provider, uriOf(A), panel);
+  assert.strictEqual(s.shown.length, 0, 'not opened here');
+  assert.strictEqual(s.manager.has(A), false);
+  assert.strictEqual(s.views.length, 1);
+  assert.strictEqual(s.views[0].panel, panel);
+  assert.strictEqual(s.views[0].held.sessionId, A);
+  assert.strictEqual(s.views[0].held.engine, 'codex');
+  assert.deepStrictEqual(s.views[0].banners[0], { text: 'Open in the terminal interface on pts/3 in ~/proj. This tab opens it here once it is closed there.', retry: true, busy: false });
+  assert.strictEqual(panel.title, '', 'no title was known, and none is made up');
+  assert.strictEqual(s.released.size, 1, 'it listens for the program to let go');
+
+  s.held.error = null;
+  await s.release(A);
+  assert.deepStrictEqual(s.views[0].banners[1], { text: 'Opening this conversation here…', retry: true, busy: true }, 'the banner says it is opening');
+  assert.strictEqual(s.views[0].disposed, 1, 'the history page goes');
+  assert.strictEqual(s.shown.length, 1);
+  assert.strictEqual(s.shown[0].panel, panel, 'the same tab');
+  assert.strictEqual(s.manager.panelOf(A), panel);
+  assert.strictEqual(s.released.size, 0, 'and stops listening');
+  assert.strictEqual(s.provider.reopen(A), false, 'nothing is left to open again');
+});
+
+test("Retry while the conversation is still open elsewhere keeps the page, with the banner and history read again", async () => {
+  const s = heldSetup();
+  const panel = control.panel();
+  await open(s.provider, uriOf(A), panel);
+  s.held.error = { where: 'codex exec in ~/proj', retryable: true, engine: 'codex' };
+  await s.views[0].held.retry();
+  assert.strictEqual(s.views.length, 1, 'the same page');
+  assert.strictEqual(s.views[0].disposed, 0);
+  assert.deepStrictEqual(s.views[0].banners.slice(1), [
+    { text: 'Opening this conversation here…', retry: true, busy: true },
+    { text: 'Open in codex exec in ~/proj. This tab opens it here once it is closed there.', retry: true, busy: false },
+  ]);
+  assert.strictEqual(s.views[0].refreshed, 1);
+  assert.strictEqual(s.released.size, 1, 'still one listener');
+  assert.strictEqual(s.shown.length, 0);
+});
+
+test('without where, the banner says another Codex process and promises nothing; the engine comes from engineOf when the error has none', async () => {
+  const s = heldSetup({ error: { retryable: true }, engineOf: (id) => (id === A ? 'codex' : '') });
+  const panel = control.panel();
+  await open(s.provider, uriOf(A), panel);
+  assert.deepStrictEqual(s.views[0].banners[0], { text: 'Open in another Codex process.', retry: true, busy: false });
+  assert.strictEqual(s.views[0].held.engine, 'codex');
+  const { heldText } = require('../../src/host/chat-editor');
+  assert.strictEqual(heldText('', ''), 'Open in another program.', 'an engine it does not know is not named');
+});
+
+test("picking a conversation again opens it again in a tab that shows only why it did not open", async () => {
+  const s = heldSetup({ page: false });
+  const panel = control.panel();
+  await open(s.provider, uriOf(A), panel);
+  assert.match(panel.webview.html, /This conversation could not be opened: This conversation is open in the terminal interface/, 'without a history page, the error page');
+  assert.strictEqual(s.released.size, 0, 'nothing listens without a history page');
+  const before = s.held.tries;
+  assert.strictEqual(s.provider.reopen(A), true);
+  await tick();
+  assert.strictEqual(s.held.tries, before + 1, 'opened once more');
+  await tick();
+  assert.match(panel.webview.html, /could not be opened/);
+  s.held.error = null;
+  assert.strictEqual(s.provider.reopen(A), true);
+  for (let i = 0; i < 5 && !s.shown.length; i++) await tick();
+  assert.strictEqual(s.shown.length, 1);
+  assert.strictEqual(s.manager.panelOf(A), panel);
+  assert.strictEqual(s.provider.reopen(A), false);
+});
+
+test('a release that comes while an attempt is still running is not lost, and a closed tab drops its page and listener', async () => {
+  const s = heldSetup();
+  const panel = control.panel();
+  await open(s.provider, uriOf(A), panel);
+  const first = s.views[0].held.retry();
+  s.release(A);
+  await first;
+  assert.ok(s.held.tries >= 3, 'the release ran one more attempt after the first');
+  panel.dispose();
+  assert.strictEqual(s.views[0].disposed, 1);
+  assert.strictEqual(s.released.size, 0);
+  assert.strictEqual(s.provider.reopen(A), false);
+});
