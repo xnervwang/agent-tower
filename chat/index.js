@@ -922,9 +922,8 @@ function start(context, log, gate, channel, core) {
   subs.push({ dispose: () => clearTimeout(loadTimer) });
 
   /*
-   * A tab restored after a reload whose conversation its program never kept (an engine's notKept error, as Codex gives
-   * for one that had no message): a new conversation of the same engine opens in its place and the old tab closes.
-   * Nothing is done when no tab shows the conversation.
+   * Replaces a tab restored after a reload whose conversation its program never kept (an engine's notKept error, which
+   * Codex gives for one that had no message) with a new conversation of the same engine.
    */
   function replaceNotKept(id, e) {
     const tabs = chatTabs(id);
@@ -1470,7 +1469,6 @@ function start(context, log, gate, channel, core) {
          times the sign-in ran. */
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),
       loadRestored: () => loadRestored(),
-      /* dispose() gives up the claude-code and codex ids of the conversations these pages run, start() takes them back. */
       engineSources: { dispose: () => stopEngineSources(), start: () => startEngineSources() },
       chatPages: () => [...chats].map((c) => c.conversation && c.conversation.id).filter(Boolean),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),

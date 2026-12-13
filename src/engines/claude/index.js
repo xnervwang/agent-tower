@@ -18,7 +18,7 @@
  *
  * Claude Code writes a conversation's transcript with its first message. A conversation started here that has none yet
  * is kept in the engine's storage folder (src/engines/unsent-ids.js), so that its tab, restored after a reload, is still
- * this engine's and starts as a new conversation under the same id, in its folder and on its channel.
+ * this engine's and starts as a new conversation under the same id, folder and channel.
  *
  * A conversation another process has open is not renamed, deleted or copied here; renaming one the engine runs goes
  * through its program. A copy (forkSession) is a new conversation with its own id that starts from the other one's

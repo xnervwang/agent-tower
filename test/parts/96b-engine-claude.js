@@ -813,7 +813,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     const end = await withTimeout(d.send('first'), 20000, 'the first message after a restart');
     const s = starts()[before] || { args: [] };
     eq([d.id, end.reason, s.args.includes('--resume'), s.args[s.args.indexOf('--session-id') + 1], s.args[s.args.indexOf('--effort') + 1]], [id, 'endTurn', false, id, 'high'],
-      'and its first message starts it as a new conversation under the same id, with the effort it was started with');
+      'and its first message starts it under the same id, with the effort it was created with');
     await again.dispose();
   }
 

@@ -266,7 +266,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       const refused = await restarted.session(unsentId, { cwd: '/w' }).then(() => null, (e) => e);
       eq([owned, /pid 4242/.test(where[0]), where[1], refused && refused.code, refused && refused.engine, refused && refused.temporary, await restarted.owns(unsentId)],
         [true, true, '', 'notKept', 'codex', false, false],
-        'a conversation started with no message is still Codex\'s after a restart, the old app-server\'s lock on it does not count as open elsewhere, opening it fails as one Codex never kept, and it is not kept here after that');
+        'after a restart, a conversation started with no message is still Codex\'s and the old app-server\'s lock does not count as open elsewhere; opening it fails with notKept, and the engine then drops it');
     } finally { await restarted.dispose(); }
   } catch (e) {
     bad(`the stand-in run failed: ${(e && e.stack) || e}; log: ${lines.slice(-5).join(' | ')}`);
