@@ -2660,7 +2660,7 @@
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current);
-    modelSel.textContent = loading ? 'Loading models…' : current ? (known && known.name) || current : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
+    modelSel.textContent = loading ? 'Loading models…' : current ? (known && known.name) || current.replace(/^(claude|codex)\//, '') : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
   }
 
