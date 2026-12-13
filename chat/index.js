@@ -1200,6 +1200,11 @@ function start(context, log, gate, channel, core) {
         return Promise.resolve(vscode.window.showWarningMessage(text, { modal: true, detail }, background.STOP)).then((pick) => pick === background.STOP, () => false); },
       tell, log, askHost: (method) => require('../src/agent-host/remote').askHost(method, { log }),
     })),
+    vscode.commands.registerCommand(`${brand.prefix}.restartBackgroundHost`, () => background.restartBackground({
+      confirm: (text, detail) => { told.push(String(text)); if (told.length > 50) told.shift();
+        return Promise.resolve(vscode.window.showWarningMessage(text, { modal: true, detail }, background.RESTART)).then((pick) => pick === background.RESTART, () => false); },
+      tell, log, askHost: (method, params) => require('../src/agent-host/remote').askHost(method, { log, params }),
+    })),
     vscode.commands.registerCommand(`${brand.prefix}.toggleFocusView`, () => Promise.resolve(view.setFocus(!view.focus())).then(() => view.focus())),
     vscode.commands.registerCommand(`${brand.prefix}.connectProvider`, () => connectProvider()),
     vscode.commands.registerCommand(`${brand.prefix}.signIn`, () => signIn()),

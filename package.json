@@ -251,6 +251,11 @@
         "category": "Agent Plus"
       },
       {
+        "command": "agentPlus.chat.restartBackgroundHost",
+        "title": "Restart Background Host",
+        "category": "Agent Plus"
+      },
+      {
         "command": "agentPlus.chat.toggleFocusView",
         "title": "Toggle Focus View",
         "category": "Agent Plus"
@@ -569,6 +574,10 @@
         },
         {
           "command": "agentPlus.chat.stopBackgroundConversations",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.restartBackgroundHost",
           "when": "isWorkspaceTrusted"
         },
         {

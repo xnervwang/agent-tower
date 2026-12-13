@@ -73,11 +73,15 @@ function main(argv = process.argv.slice(2)) {
   const { createContexts } = require('./context');
   const { createHost } = require('./host');
   const { createRunners } = require('./runners');
+  /* The build this host runs (handoff.js): the hash its copy's folder is named after. */
+  const own = path.relative(d.host, path.resolve(__dirname, '..', '..')).split(path.sep)[0];
+  const copy = own && !own.startsWith('..') ? /^[0-9A-Za-z._]+-([0-9a-f]{12})$/.exec(own) : null;
   const runners = createRunners({ d, node: process.execPath, nodeEnv: process.env.ELECTRON_RUN_AS_NODE ? { ELECTRON_RUN_AS_NODE: '1' } : {}, log });
   const contexts = createContexts({ log, spawn: runners.spawn, d });
   const host = createHost({
     d,
     version,
+    build: copy ? copy[1] : '',
     log,
     runners,
     makeBackend: () => {
@@ -94,8 +98,7 @@ function main(argv = process.argv.slice(2)) {
       log('another conversation host answers already; this one exits');
       process.exit(0);
     }
-    const own = path.relative(d.host, path.resolve(__dirname, '..', '..')).split(path.sep)[0];
-    if (own && !own.startsWith('..')) prune(d.host, own, /^[0-9A-Za-z._]+-[0-9a-f]{12}$/, log);
+    if (copy) prune(d.host, own, /^[0-9A-Za-z._]+-[0-9a-f]{12}$/, log);
     const runtime = path.relative(d.runtime, process.execPath).split(path.sep)[0];
     prune(d.runtime, runtime && !runtime.startsWith('..') ? runtime : '', /^[0-9a-f]{16}$/, log);
   }, (e) => {

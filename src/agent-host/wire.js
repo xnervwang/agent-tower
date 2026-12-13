@@ -16,8 +16,11 @@
  *
  *   host → { method: 'challenge', params: { instanceId, nonce, protocols: { min, max }, hostVersion } }
  *   window → { id: 0, method: 'hello', params: { proof, nonce, protocols: { min, max }, clientVersion, capabilities,
- *                                                client: { pid } } }
- *   host → { id: 0, result: { protocol, hostVersion, instanceId, proof, capabilities, meta } }
+ *                                                client: { pid, build, loadedAt } } }
+ *   host → { id: 0, result: { protocol, hostVersion, instanceId, proof, capabilities, build, buildAt, meta } }
+ *
+ * `build` is the content hash of the scripts each side runs and `loadedAt` when the window loaded them; `buildAt` is
+ * when the newest window of the host's build loaded, and `capabilities` names 'yield' (handoff.js).
  *
  * `proof` is HMAC-SHA256 of the other side's nonce under the secret in run/<host>/instances/<instanceId>/secret
  * (files.js): the window shows it can read the user's files, and the host that it is the instance it says. `protocol`
