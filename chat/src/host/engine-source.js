@@ -501,15 +501,18 @@ function createEngineSource(agent, deps) {
       if (accountChanged) accountChanged();
       conversationsChanged.fire();
       sessionsChanged.fire();
+      /* A tab restored after a reload names its conversation before the engine is known; once it opens here, the tab
+         in front may turn out to be this engine's. */
+      refocus();
     }));
   }
   let front = '';
-  const refocus = () => {
+  function refocus() {
     const id = tabSession(activeTab());
     const next = id && mine(id) ? id : '';
     if (next && next !== front) focused.fire({ sessionId: next });
     front = next;
-  };
+  }
   try {
     if (vscode && vscode.window && vscode.window.tabGroups) {
       if (typeof vscode.window.tabGroups.onDidChangeTabs === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabs(refocus));
@@ -517,14 +520,37 @@ function createEngineSource(agent, deps) {
     }
   } catch (_) { /* no tab events: the core still asks isFocused() */ }
 
-  /* What the core hands the agent's own extension when that extension keeps the source (chatPages()). */
+  /* What the core hands the agent's own extension when that extension keeps the source (chatPages()). The core also
+     asks sessionForTab() about a tab no registered source claims, so that a chat tab of this engine's conversation is
+     the conversation in front under that extension's source, whose plan the Work plan view then shows. It answers ''
+     for a chat tab whose conversation's engine is not known yet, so the core asks again with the next tab change. */
   const chatPages = {
+    sessionForTab: (tab) => {
+      const id = tabSession(tab);
+      if (!id) return null;
+      if (mine(id)) return id;
+      let known = '';
+      try { known = String(deps.backend.engineOf(id) || ''); } catch (_) { known = ''; }
+      return known ? null : '';
+    },
     sessions: () => open().map((s) => s.sessionId).filter((id) => source.shows(id)),
     shows: (sessionId) => trusted() && source.shows(sessionId),
     reveal: (sessionId) => source.reveal(sessionId),
     deliver: (sessionId, text) => deliver(sessionId, text),
     close: (sessionId, opts) => closeTab(sessionId, opts || {}),
     onDidChange: conversationsChanged.event,
+    /* The rest is read by the core, which joins these conversations to the source the extension registered. */
+    isFocused: (sessionId) => source.isFocused(sessionId),
+    shownIn: (sessionId) => source.shownIn(sessionId),
+    canDeliver: (sessionId) => source.canDeliver(sessionId),
+    conversations: () => open().filter((s) => source.shows(s.sessionId))
+      .map((s) => { const c = toConversation(s); if (stewardOf(s.sessionId)) c.steward = true; return c; }),
+    sessionRows: (args) => {
+      const folders = args && Array.isArray(args.folders) ? args.folders : [];
+      return open().filter((s) => source.shows(s.sessionId) && (!folders.length || folders.some((f) => within(s.cwd, f))))
+        .map((s) => toSession({ id: s.sessionId, title: s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s));
+    },
+    onDidFocus: focused.event,
   };
 
   return {
