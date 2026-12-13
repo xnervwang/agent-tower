@@ -238,6 +238,22 @@ test('without where, the banner says another Codex process and promises nothing;
   assert.strictEqual(heldText('', ''), 'Open in another program.', 'an engine it does not know is not named');
 });
 
+test("an elsewhere error with no where of its own, worded as the engines' router words it, still names the program", async () => {
+  const { whereOf } = require('../../src/host/chat-editor');
+  assert.strictEqual(whereOf('This conversation is open in the terminal interface on pts/3 in ~/proj. Close it there to continue it here.'),
+    'the terminal interface on pts/3 in ~/proj');
+  assert.strictEqual(whereOf('This conversation is open in another Codex process'), '', 'any other wording names nothing');
+  const s = heldSetup({ error: { retryable: true, engine: 'codex' } });
+  s.held.error = null;
+  const routed = Object.assign(new Error('This conversation is open in Codex Plus. Close it there to continue it here.'), { code: 'elsewhere' });
+  const manager = s.provider.deps.manager;
+  const open0 = manager.open.bind(manager);
+  manager.open = async (id) => { const r = await open0(id); return r.ok ? { ok: false, pid: 0, error: routed.message, code: 'elsewhere' } : r; };
+  const panel = control.panel();
+  await open(s.provider, uriOf(A), panel);
+  assert.deepStrictEqual(s.views[0].banners[0], { text: 'Open in Codex Plus. This tab opens it here once it is closed there.', retry: true, busy: false });
+});
+
 test("picking a conversation again opens it again in a tab that shows only why it did not open", async () => {
   const s = heldSetup({ page: false });
   const panel = control.panel();

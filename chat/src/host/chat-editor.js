@@ -35,6 +35,11 @@ function heldText(where, engine) {
   return AGENTS[engine] ? `Open in another ${AGENTS[engine]} process.` : 'Open in another program.';
 }
 
+/* Where a conversation is open, from the message of an error that names it but carries no `where` of its own, as the
+   engines' router words the error it raises before it asks the engine (src/engines/index.js session()). */
+const ELSEWHERE = /^This conversation is open in (.+?)\. Close it there to continue it here\.$/;
+const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').trim()); return m ? m[1] : ''; };
+
 /*
  * deps:
  *   manager                  src/host/session-manager.js
@@ -167,9 +172,10 @@ class ChatEditorProvider {
 
   /* Shows the history of `id`, which another program has open; false when there is no such page for its engine. */
   held(id, tab, r) {
+    const where = r.where || whereOf(r.error);
     let engine = r.engine || '';
     try { if (!engine && this.deps.engineOf) engine = String(this.deps.engineOf(id) || ''); } catch (_) { engine = ''; }
-    const banner = { text: heldText(r.where, engine), retry: true, busy: false };
+    const banner = { text: heldText(where, engine), retry: true, busy: false };
     if (tab.view) {
       try {
         tab.view.banner(banner);
@@ -244,4 +250,4 @@ class ChatEditorProvider {
   log(line) { try { if (this.deps.log) this.deps.log(line); } catch (_) { /* not logged */ } }
 }
 
-module.exports = { ChatEditorProvider, page, heldText };
+module.exports = { ChatEditorProvider, page, heldText, whereOf };
