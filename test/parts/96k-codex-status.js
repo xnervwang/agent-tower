@@ -49,7 +49,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   /* ── the engine's lines ── */
   {
     const bin = tmp('codex-status-bin');
-    fs.writeFileSync(path.join(bin, 'codex'), '');
+    const exe = process.platform === 'win32' ? 'codex.exe' : 'codex';
+    fs.writeFileSync(path.join(bin, exe), '');
     const homeA = tmp('codex-status-home-a');
     const homeB = tmp('codex-status-home-b');
     fs.writeFileSync(path.join(homeA, 'config.toml'), `[plugins."${ID}"]\nenabled = true\n`);
@@ -74,9 +75,9 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     try {
       const before = await engine.statusRows();
       eq(before.slice(0, 3), [
-        `Codex program: ${path.join(bin, 'codex')} (on PATH)`,
+        `Codex program: ${path.join(bin, exe)} (on PATH)`,
         `Codex channel "One" (default): no app-server started in this window; it would run ${process.execPath} ${fake} app-server with CODEX_HOME ${homeA}`,
-        `Codex channel "Two": no app-server started in this window; it would run ${path.join(bin, 'codex')} --profile b app-server with CODEX_HOME ${homeB}`,
+        `Codex channel "Two": no app-server started in this window; it would run ${path.join(bin, exe)} --profile b app-server with CODEX_HOME ${homeB}`,
       ], 'before anything runs, the lines name the program found and what each channel would start, and with which CODEX_HOME');
       eq(before.slice(3, 5), [
         `Codex work plan plugin in ${homeA}: loaded (${ID} 0.3.0)`,

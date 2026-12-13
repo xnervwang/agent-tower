@@ -41,7 +41,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       'the command still running is a background event on its call, titled with the command as Codex lists it');
     await conv._server.request('test/endCommand', { threadId: conv.id, itemId: call.id });
     await until(() => events.some((e) => e.type === 'background' && e.status === 'done'));
-    const after = events.slice(atEnd);
+    /* The pending list (pending.js) is sent after a request of its own, before or after these. */
+    const after = events.slice(atEnd).filter((e) => e.type !== 'pending');
     eq(after.map((e) => [e.type, e.id || '', e.status || '']), [['toolResult', call.id, ''], ['background', call.id, 'done']],
       'when it exits after the turn, its result and the end of the background work come, and no new tool call');
     const shown = page();
