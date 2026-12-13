@@ -31,7 +31,7 @@ if (a[1] === 'disable' || a[1] === 'enable') { const s = rd(path.join(c, 'settin
   return file;
 }
 
-function make({ config: cfg = {}, legacy = 'gone' } = {}) {
+function make({ config: cfg = {}, legacy = 'gone', find = PY } = {}) {
   const home = tmp(), config = tmp(), bin = tmp(), storage = tmp();
   if (legacy === 'registered') {
     fs.mkdirSync(path.join(config, 'plugins'), { recursive: true });
@@ -39,7 +39,7 @@ function make({ config: cfg = {}, legacy = 'gone' } = {}) {
   }
   const { vscode, control } = fake.create();
   Object.assign(control.state.config, cfg);
-  const plan = createClaudeWorkPlan({ vscode, storage, find: PY, log: process.env.CW_LOG ? (l) => console.error(l) : undefined, claude: fakeClaude(bin, config), env: { ...process.env, CLAUDE_CONFIG_DIR: config },
+  const plan = createClaudeWorkPlan({ vscode, storage, find, log: process.env.CW_LOG ? (l) => console.error(l) : undefined, claude: fakeClaude(bin, config), env: { ...process.env, CLAUDE_CONFIG_DIR: config },
     home, zone: () => 'America/Los_Angeles' });
   const calls = () => (fs.existsSync(path.join(bin, 'calls')) ? fs.readFileSync(path.join(bin, 'calls'), 'utf8').trim().split('\n') : []);
   return { home, config, storage, vscode, control, plan, calls };
@@ -98,5 +98,18 @@ test('in Restricted Mode nothing runs until the workspace is trusted', async () 
   t.control.grantTrust();
   await new Promise((r) => setTimeout(r, 1500));
   assert.equal(json(path.join(t.home, 'switch.json')).parts.claude.state, 'agent-plus');
+  t.plan.dispose();
+});
+
+test('with no Python the plugin is staged without hooks, and the first pass after one turns up stages them', async () => {
+  let python = null;
+  const t = make({ find: async () => python });
+  await t.plan.start();
+  const hooks = () => json(path.join(cw.marketDir(t.home), cw.PLUGIN, 'hooks', 'hooks.json'));
+  assert.deepEqual([t.plan.python, hooks()], [null, { hooks: {} }]);
+  python = await PY();
+  await t.plan.sync();
+  assert.equal(t.plan.python.executable, '/usr/bin/python3');
+  assert.ok(Object.keys(hooks().hooks).length > 0, 'the hooks are staged once Python is found');
   t.plan.dispose();
 });

@@ -1,0 +1,489 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Claude Code engine's part of the session list's Account & usage section: accountInfo() and
+ * onDidChangeAccountInfo() of src/engines/contract.js, in the shape docs/protocol.md gives a source's accountInfo().
+ *
+ * Sign-in says how the program signs in. Once a conversation's process has answered initialize, the answer's `account`
+ * says it (apiProvider, apiKeySource, tokenSource), whatever a channel's own program set before starting it. Otherwise it
+ * is read the way the program decides it, in this order: Amazon Bedrock, Google Vertex AI or Microsoft Foundry
+ * (CLAUDE_CODE_USE_BEDROCK, CLAUDE_CODE_USE_VERTEX, CLAUDE_CODE_USE_FOUNDRY); an API key (ANTHROPIC_API_KEY, an
+ * apiKeyHelper in the settings, or the key .claude.json keeps from signing in with a Console account); an auth token
+ * (ANTHROPIC_AUTH_TOKEN); a claude.ai account (CLAUDE_CODE_OAUTH_TOKEN, or the account .claude.json keeps); else none.
+ * With an API key and a claude.ai token both set, the program sends only the key. The variables are the ones the program
+ * gets: the extension's environment, the channel's over it, and the `env` of the settings files over those (user,
+ * project, local, then managed, each over the one before). When nothing is found and the channel starts a program of its
+ * own (a wrapper), that program decides. The hover says where it was read. Whether the key or the account still works
+ * is not checked.
+ *
+ * The figures are those of the conversation in front, while a chat tab of this window has it open: the estimated cost,
+ * the time spent in API calls, the time the conversation has run, and the lines added and removed, as Claude Code's own
+ * session list shows them. They come from the program's get_usage answer (conv.usage()), asked once the process has
+ * answered initialize and after every turn, as Claude Code's extension asks; a conversation without usage() has the cost
+ * of its turns' usage events. Once the process has ended, the cost-state record the program writes at the end of the
+ * transcript has them too, and it counts when it comes after the newest reply: it is what a resumed process starts from.
+ * The cost is left out with a claude.ai account, as the program leaves it out for a subscription.
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { pick } = require('../channels');
+const sessions = require('./sessions');
+
+const LABELS = Object.freeze({
+  bedrock: 'Amazon Bedrock', vertex: 'Google Vertex AI', foundry: 'Microsoft Foundry', apiKey: 'API key', authToken: 'Auth token',
+  claudeAi: 'claude.ai', wrapper: 'Set by the process wrapper', none: 'Not signed in',
+});
+const PROVIDER_VARS = Object.freeze([['bedrock', 'CLAUDE_CODE_USE_BEDROCK'], ['vertex', 'CLAUDE_CODE_USE_VERTEX'], ['foundry', 'CLAUDE_CODE_USE_FOUNDRY']]);
+/* The settings file an administrator puts in place, which outranks the others. */
+const MANAGED = Object.freeze({
+  linux: '/etc/claude-code/managed-settings.json', darwin: '/Library/Application Support/ClaudeCode/managed-settings.json',
+  win32: 'C:\\Program Files\\ClaudeCode\\managed-settings.json',
+});
+/* The keys of .claude.json that are read; the file is large and rewritten often, so it is parsed only when its text
+   has one of them. */
+const CONFIG_KEYS = Object.freeze(['primaryApiKey', 'oauthAccount']);
+const NOT_YET = 'Claude Code reports the cost, time and code changes of a conversation after its first turn.';
+const NO_CONVERSATION = 'The cost, time and code changes are shown for the Claude Code conversation in front, while a chat tab of this window has it open.';
+/* A file changed this recently is read again on the next call: its timestamps are coarse, and a change made in the same
+   tick as a read would otherwise go unseen. */
+const RACY_MS = 3000;
+/* Bytes read back from a transcript's end for its newest reply, which only a few rows follow. */
+const BACK_BYTES = 4 << 20;
+const CHUNK = 64 << 10;
+const MODELS_SHOWN = 6;
+const MAX_KEPT = 50;
+
+const on = (v) => /^(1|true|yes|on)$/i.test(String(v === undefined || v === null ? '' : v).trim());
+const set = (v) => typeof v === 'string' && v.trim() !== '';
+const number = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+const safe = (fn, otherwise) => { try { return fn(); } catch (_) { return otherwise; } };
+
+/* "$0.42", "<$0.01", "$12.30". */
+function cost(usd) {
+  if (usd === null || usd === undefined) return '';
+  if (usd > 0 && usd < 0.01) return '<$0.01';
+  return '$' + usd.toFixed(2);
+}
+/* "0.8s", "45s", "2m 10s", "1h 3m". */
+function duration(ms) {
+  if (ms === null || ms === undefined) return '';
+  if (ms < 10000) return (Math.round(ms / 100) / 10) + 's';
+  const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  if (h) return `${h}h ${m}m`;
+  if (m) return `${m}m ${s % 60}s`;
+  return `${s}s`;
+}
+const lines = (n) => `${n} ${n === 1 ? 'line' : 'lines'}`;
+
+/* The variable `name` as the program gets it from `layers` ([{ from, vars }], each over the ones before it):
+   { value, from }, or null. */
+function lookup(layers, name) {
+  for (let i = layers.length - 1; i >= 0; i--) {
+    const vars = layers[i] && layers[i].vars;
+    if (vars && typeof vars === 'object' && typeof vars[name] === 'string') return { value: vars[name], from: layers[i].from };
+  }
+  return null;
+}
+
+/*
+ * How the program signs in, from what it reads before it starts: `layers` as for lookup(), `helper` the settings file
+ * that sets an apiKeyHelper ({ from }) or null, `config` the keys of .claude.json and `configFile` its path.
+ * Returns { method, label, source }, `source` saying where it was found ('' for none).
+ */
+function methodOf({ layers = [], helper = null, config = {}, configFile = '.claude.json' } = {}) {
+  const found = (method, source) => ({ method, label: LABELS[method], source });
+  for (const [method, name] of PROVIDER_VARS) {
+    const v = lookup(layers, name);
+    if (v && on(v.value)) return found(method, `${name} in ${v.from}`);
+  }
+  const key = lookup(layers, 'ANTHROPIC_API_KEY');
+  if (key && set(key.value)) return found('apiKey', `ANTHROPIC_API_KEY in ${key.from}`);
+  if (helper) return found('apiKey', `the apiKeyHelper in ${helper.from}`);
+  if (config && set(config.primaryApiKey)) return found('apiKey', `the key ${configFile} keeps from signing in with a Console account`);
+  const token = lookup(layers, 'ANTHROPIC_AUTH_TOKEN');
+  if (token && set(token.value)) return found('authToken', `ANTHROPIC_AUTH_TOKEN in ${token.from}`);
+  const oauth = lookup(layers, 'CLAUDE_CODE_OAUTH_TOKEN');
+  if (oauth && set(oauth.value)) return found('claudeAi', `CLAUDE_CODE_OAUTH_TOKEN in ${oauth.from}`);
+  if (config && config.oauthAccount && typeof config.oauthAccount === 'object') return found('claudeAi', `the claude.ai account ${configFile} keeps`);
+  return found('none', '');
+}
+
+/*
+ * How a running program signs in, from the `account` of its answer to initialize: { method, label, source, plan }, or
+ * null when the answer has none. `source` is the program's own name for where the key or token came from.
+ */
+function methodOfAccount(account) {
+  if (!account || typeof account !== 'object') return null;
+  const provider = typeof account.apiProvider === 'string' ? account.apiProvider : '';
+  if (PROVIDER_VARS.some(([m]) => m === provider)) return { method: provider, label: LABELS[provider], source: '', plan: '' };
+  if (provider && provider !== 'firstParty') return { method: provider, label: provider, source: '', plan: '' };
+  const keyFrom = set(account.apiKeySource) && account.apiKeySource !== 'none' ? account.apiKeySource : '';
+  if (keyFrom) return { method: 'apiKey', label: LABELS.apiKey, source: keyFrom, plan: '' };
+  const tokenFrom = set(account.tokenSource) && account.tokenSource !== 'none' ? account.tokenSource : '';
+  if (tokenFrom === 'ANTHROPIC_AUTH_TOKEN' || tokenFrom === 'apiKeyHelper') return { method: 'authToken', label: LABELS.authToken, source: tokenFrom, plan: '' };
+  if (tokenFrom) return { method: 'claudeAi', label: LABELS.claudeAi, source: tokenFrom, plan: set(account.subscriptionType) ? account.subscriptionType : '' };
+  return { method: 'none', label: LABELS.none, source: '', plan: '' };
+}
+
+/* What a JSON file holds, parsed again only when its size or modification time changed. With `keys`, only those
+   top-level keys, and only when its text names one of them. */
+const kept = new Map();
+function readKept(file, keys = null) {
+  let st;
+  try { st = fs.statSync(file); } catch (_) { kept.delete(file); return null; }
+  const stamp = `${st.size}:${st.mtimeMs}`, hit = kept.get(file);
+  if (hit && hit.stamp === stamp) return hit.value;
+  let value = {};
+  try {
+    const text = fs.readFileSync(file, 'utf8');
+    if (!keys || keys.some((k) => text.includes(`"${k}"`))) {
+      const d = JSON.parse(text);
+      value = !d || typeof d !== 'object' ? {} : !keys ? d : Object.fromEntries(keys.filter((k) => k in d).map((k) => [k, d[k]]));
+    }
+  } catch (_) { value = {}; }
+  if (kept.size > MAX_KEPT) kept.clear();
+  if (Date.now() - st.mtimeMs > RACY_MS) kept.set(file, { stamp, value }); else kept.delete(file);
+  return value;
+}
+
+/* The settings files the program reads for a conversation in `cwd`, lowest first: user, project, local, managed. */
+function settingsFiles({ dir, cwd = '', platform = process.platform, managed = MANAGED[platform] } = {}) {
+  const out = [path.join(dir, 'settings.json')];
+  if (cwd) out.push(path.join(cwd, '.claude', 'settings.json'), path.join(cwd, '.claude', 'settings.local.json'));
+  if (managed) out.push(managed);
+  return out;
+}
+
+/* A channel's program that is not the claude program itself: it starts claude, and may set how it signs in. */
+const wrapperOf = (channel) => {
+  const p = channel && typeof channel.program === 'string' ? channel.program.trim() : '';
+  return p && !/^claude(\.exe|\.cmd)?$/i.test(path.basename(p)) ? p : '';
+};
+
+/*
+ * The Sign-in row of a channel before its program runs: `env` the extension's environment, `channel` the channel
+ * ({ name, program, env }), `cwd` the conversation's folder ('' for none), `home` the home folder, `managed` the managed
+ * settings file. `label` names the row.
+ */
+function signInFromFiles({ env = process.env, channel = { name: '', program: '', env: {} }, cwd = '', home = os.homedir(), platform = process.platform,
+  managed = MANAGED[platform], label = 'Sign-in' } = {}) {
+  const base = [{ from: 'the environment VS Code runs in', vars: env || {} }, { from: `the ${channel.name || 'default'} channel`, vars: channel.env || {} }];
+  const dirVar = lookup(base, 'CLAUDE_CONFIG_DIR');
+  const configDir = dirVar && set(dirVar.value) ? dirVar.value : '';
+  const dir = configDir || path.join(home, '.claude');
+  const layers = base.slice();
+  let helper = null;
+  for (const file of settingsFiles({ dir, cwd, platform, managed })) {
+    const s = readKept(file);
+    if (!s || typeof s !== 'object') continue;
+    if (s.env && typeof s.env === 'object' && !Array.isArray(s.env)) layers.push({ from: file, vars: s.env });
+    if (set(s.apiKeyHelper)) helper = { from: file };
+  }
+  const configFile = configDir ? path.join(configDir, '.claude.json') : path.join(home, '.claude.json');
+  const m = methodOf({ layers, helper, config: readKept(configFile, CONFIG_KEYS) || {}, configFile });
+  const wrapper = wrapperOf(channel);
+  if (m.method === 'none' && wrapper) {
+    return { label, value: LABELS.wrapper, tooltip: `The ${channel.name || 'default'} channel starts Claude Code through ${wrapper}, which decides how it signs in.` };
+  }
+  const parts = [];
+  if (m.source) parts.push(`Read from ${m.source}.`);
+  else parts.push('No sign-in was found in the variables, the settings or .claude.json that Claude Code reads.');
+  if (wrapper) parts.push(`The channel starts Claude Code through ${wrapper}, which can change this.`);
+  return { label, value: m.label, tooltip: parts.join(' '), method: m.method };
+}
+
+/* The Sign-in row from a program's answer to initialize; `running` says whether that process still runs. */
+function signInFromProgram(info, { running = true, label = 'Sign-in' } = {}) {
+  const m = methodOfAccount(info && info.account);
+  if (!m) return null;
+  const pid = Number.isInteger(info.pid) && info.pid > 0 ? info.pid : 0;
+  const version = set(info.claude_code_version) ? info.claude_code_version : '';
+  const what = [pid ? `pid ${pid}` : '', version ? `version ${version}` : ''].filter(Boolean).join(', ');
+  const who = running ? 'this conversation\'s Claude Code process' : 'the Claude Code process that last ran this conversation';
+  let tooltip = `Reported by ${who}${what ? ` (${what})` : ''}${m.source ? `: ${m.source}` : ''}.`;
+  if (m.plan) tooltip += ` Plan: ${m.plan}.`;
+  return { label, value: m.label, tooltip, method: m.method };
+}
+
+/* Each model's cost, the most first, as [[model, usd]]. */
+function modelCosts(usage) {
+  if (!usage || typeof usage !== 'object') return [];
+  return Object.entries(usage).filter(([m, u]) => m && u && typeof u === 'object' && number(u.costUSD) !== null)
+    .map(([m, u]) => [m.slice(0, 120), u.costUSD]).sort((a, b) => b[1] - a[1]).slice(0, 20);
+}
+/* Figures with no cost, no API time and no line changed are those of a process that has not called the model yet, which
+   the program also reports at its start. */
+const complete = (f) => (['costUsd', 'apiMs', 'added', 'removed'].some((k) => f[k] !== null && f[k] > 0) ? f : null);
+
+/* The figures of get_usage's `session`, or null. */
+function figuresOfUsage(s) {
+  if (!s || typeof s !== 'object') return null;
+  return complete({ costUsd: number(s.total_cost_usd), apiMs: number(s.total_api_duration_ms), wallMs: number(s.total_duration_ms),
+    added: number(s.total_lines_added), removed: number(s.total_lines_removed), models: modelCosts(s.model_usage) });
+}
+
+/* The figures of a transcript's cost-state record, or null. */
+function figuresOfCostState(r) {
+  if (!r || typeof r !== 'object') return null;
+  return complete({ costUsd: number(r.totalCostUSD), apiMs: number(r.totalAPIDuration), wallMs: number(r.totalDuration),
+    added: number(r.totalLinesAdded), removed: number(r.totalLinesRemoved), models: modelCosts(r.modelUsage) });
+}
+
+const REPLY = Buffer.from('"type":"assistant"'), COST_STATE = Buffer.from('"type":"cost-state"');
+
+/*
+ * { at, figures }: when the transcript's newest reply was written (epoch ms, 0 when it has no time, null when there is
+ * no reply), and the figures of the cost-state record of `sessionId` after it, or null. A cost-state record before the
+ * newest reply is out of date; one found when the transcript has no reply counts.
+ */
+function afterLastReply(file, sessionId, { bytes = BACK_BYTES } = {}) {
+  let at = null, row = null, whole = false, fd;
+  const visit = (line) => {
+    if (!line.length || (!line.includes(COST_STATE) && !line.includes(REPLY))) return false;
+    let r;
+    try { r = JSON.parse(line.toString('utf8')); } catch (_) { return false; }
+    if (!r || typeof r !== 'object') return false;
+    if (r.type === 'cost-state') {
+      if (!row && (!r.sessionId || r.sessionId === sessionId)) row = r;
+      return false;
+    }
+    if (r.type !== 'assistant' || r.isSidechain === true) return false;
+    const t = Date.parse(r.timestamp);
+    at = Number.isFinite(t) ? t : 0;
+    return true;
+  };
+  try {
+    fd = fs.openSync(file, 'r');
+    let pos = fs.fstatSync(fd).size, read = 0, rest = Buffer.alloc(0), done = false;
+    while (!done && pos > 0 && read < bytes) {
+      const n = Math.min(CHUNK, pos);
+      pos -= n; read += n;
+      const b = Buffer.alloc(n);
+      fs.readSync(fd, b, 0, n, pos);
+      const data = rest.length ? Buffer.concat([b, rest]) : b;
+      let end = data.length;
+      for (let i = data.length - 1; i >= 0 && !done; i--) {
+        if (data[i] !== 0x0a) continue;
+        if (visit(data.subarray(i + 1, end))) done = true;
+        end = i;
+      }
+      rest = data.subarray(0, end);
+      if (!done && pos === 0) { done = visit(rest); whole = true; }
+    }
+  } catch (_) {
+    /* no transcript */
+  } finally {
+    if (fd !== undefined) { try { fs.closeSync(fd); } catch (_) { /* closed */ } }
+  }
+  return { at, figures: row && (at !== null || whole) ? figuresOfCostState(row) : null };
+}
+
+/* The rows of `f`; `withCost` false leaves the estimated cost out. */
+function rows(f, { withCost = true } = {}) {
+  if (!f) return [];
+  const out = [];
+  if (withCost && f.costUsd !== null) {
+    const r = { label: 'Estimated cost', value: cost(f.costUsd) };
+    const ms = Array.isArray(f.models) ? f.models : [];
+    if (ms.length) {
+      const tip = ms.slice(0, MODELS_SHOWN).map(([m, usd]) => `${m}: ${cost(usd)}`);
+      if (ms.length > MODELS_SHOWN) tip.push(`and ${ms.length - MODELS_SHOWN} more`);
+      r.tooltip = tip.join('\n');
+    }
+    out.push(r);
+  }
+  if (f.apiMs !== null) out.push({ label: 'Total duration (API)', value: duration(f.apiMs) });
+  if (f.wallMs !== null) out.push({ label: 'Total duration (wall)', value: duration(f.wallMs) });
+  if (f.added !== null || f.removed !== null) out.push({ label: 'Total code changes', value: `${lines(f.added || 0)} added, ${lines(f.removed || 0)} removed` });
+  return out;
+}
+
+/*
+ * The engine's Account & usage. deps:
+ *   channels()             the engine's channels (ctx.channels), the default first
+ *   env                    the extension's environment
+ *   cwd()                  optional: the folder for the project settings when no conversation is in front
+ *   transcriptOf(conv)     optional: the conversation's transcript path, or ''; by default looked for in its channel's
+ *                          Claude Code folder (sessions.transcriptOf)
+ *   extraRows(sessionId)   optional: more rows for the conversation's figures, after these
+ *   home, platform, managed, now   for checks
+ *
+ * The engine calls track(conv) for each Conversation it makes, and again each time it hands out one it made before
+ * (subscribing again, as a disposed conversation drops its listeners); closed(id) when a chat tab lets one go, forget(id)
+ * when one is deleted, and changed() when the channels change.
+ */
+function createAccount(deps = {}) {
+  const channelsOf = () => {
+    const l = safe(() => (typeof deps.channels === 'function' ? deps.channels() : null), null);
+    return Array.isArray(l) && l.length ? l : [{ name: 'Claude Code', program: '', args: [], env: {} }];
+  };
+  const env = deps.env || process.env;
+  const now = deps.now || Date.now;
+  const home = deps.home || os.homedir();
+  const platform = deps.platform || process.platform;
+  const managed = Object.prototype.hasOwnProperty.call(deps, 'managed') ? deps.managed : MANAGED[platform];
+  const listeners = new Set();
+  const entries = new Map();
+  const transcripts = new Map();
+
+  const fire = () => { for (const fn of [...listeners]) { try { fn(); } catch (_) { /* the listener's own */ } } };
+  const channelEnv = (name) => ({ ...env, ...(pick(channelsOf(), name).env || {}) });
+  const transcriptOf = (conv) => {
+    if (typeof deps.transcriptOf === 'function') return safe(() => deps.transcriptOf(conv), '') || '';
+    return safe(() => sessions.transcriptOf(conv.id, { cwd: conv.cwd, env: channelEnv(conv.channel()) }), '') || '';
+  };
+  const programInfo = (conv) => {
+    const i = safe(() => (typeof conv.programInfo === 'function' ? conv.programInfo() : null), null);
+    return i && typeof i === 'object' && typeof i.then !== 'function' ? i : null;
+  };
+  const channelOf = (conv) => String(safe(() => conv.channel(), '') || '');
+
+  /* Asks the program for its figures; an answer that comes after a later ask, or after the conversation was let go, is
+     dropped. */
+  const ask = (e) => {
+    if (typeof e.conv.usage !== 'function') return;
+    const n = ++e.asked;
+    let p;
+    try { p = Promise.resolve(e.conv.usage()); } catch (_) { return; }
+    p.then((r) => {
+      if (n !== e.asked || entries.get(e.conv.id) !== e) return;
+      const f = figuresOfUsage(r && typeof r === 'object' && r.session ? r.session : null);
+      if (!f) return;
+      const before = JSON.stringify(e.live ? { ...e.live, at: 0 } : null);
+      e.live = { ...f, at: now() };
+      if (JSON.stringify({ ...e.live, at: 0 }) !== before) fire();
+    }, () => { /* the next turn asks again */ });
+  };
+
+  /* The program answered initialize: a new process, whose figures are asked for at once. */
+  const noteProgram = (e) => {
+    const info = programInfo(e.conv);
+    if (!info || info === e.info) return false;
+    e.info = info;
+    e.infoChannel = channelOf(e.conv);
+    ask(e);
+    return true;
+  };
+
+  const onEvent = (e, ev) => {
+    if (!ev || typeof ev !== 'object') return;
+    if (ev.type === 'options') {
+      const channel = channelOf(e.conv);
+      if (noteProgram(e) || channel !== e.channel) { e.channel = channel; fire(); }
+    } else if (ev.type === 'usage' && number(ev.costUsd) !== null) {
+      e.costSum += ev.costUsd;
+      e.costSeen = true;
+      e.costAt = now();
+      if (!e.live) fire();
+    } else if (ev.type === 'turnEnd') {
+      noteProgram(e);
+      ask(e);
+    } else if (ev.type === 'title') fire();
+  };
+
+  const track = (conv) => {
+    if (!conv || typeof conv !== 'object' || typeof conv.id !== 'string' || !conv.id) return;
+    let e = entries.get(conv.id);
+    if (e) {
+      try { e.unsub(); } catch (_) { /* gone */ }
+      /* Another Conversation for the same id has a mapper of its own, whose first cost is the session's whole cost. */
+      if (e.conv !== conv) { e.conv = conv; e.info = null; e.costSum = 0; e.costSeen = false; }
+    } else {
+      e = { conv, unsub: () => {}, open: true, info: null, infoChannel: '', channel: '', live: null, asked: 0, costSum: 0, costSeen: false, costAt: 0 };
+      entries.set(conv.id, e);
+    }
+    e.open = true;
+    e.channel = channelOf(conv);
+    const entry = e;
+    const off = safe(() => conv.on((ev) => onEvent(entry, ev)), null);
+    e.unsub = typeof off === 'function' ? off : () => {};
+    noteProgram(e);
+    fire();
+  };
+
+  const keptFigures = (e) => {
+    const file = transcriptOf(e.conv);
+    if (!file) return null;
+    let st;
+    try { st = fs.statSync(file); } catch (_) { return null; }
+    const stamp = `${file}:${st.size}:${st.mtimeMs}`, hit = transcripts.get(e.conv.id);
+    if (hit && hit.stamp === stamp) return hit.value;
+    const r = afterLastReply(file, e.conv.id);
+    const value = r.figures ? { ...r.figures, at: r.at || 0 } : null;
+    if (transcripts.size > MAX_KEPT) transcripts.clear();
+    if (Date.now() - st.mtimeMs > RACY_MS) transcripts.set(e.conv.id, { stamp, value }); else transcripts.delete(e.conv.id);
+    return value;
+  };
+
+  /* The newest figures of a conversation: the program's last answer, else its turns' cost, against the transcript's. */
+  const figuresOf = (e) => {
+    const running = !!safe(() => e.conv.running(), false);
+    if (e.live && running) return e.live;
+    const k = keptFigures(e);
+    if (e.live) return k && k.at > e.live.at ? k : e.live;
+    if (e.costSeen) {
+      const own = { costUsd: e.costSum, apiMs: null, wallMs: null, added: null, removed: null, models: [], at: e.costAt };
+      return k && k.costUsd !== null && k.costUsd >= e.costSum ? k : complete(own) || k;
+    }
+    return k;
+  };
+
+  const signIn = (e) => {
+    const chans = channelsOf();
+    const ch = pick(chans, e ? channelOf(e.conv) : '');
+    const label = chans.length > 1 ? `Sign-in (${ch.name})` : 'Sign-in';
+    if (e && e.info && e.infoChannel === ch.name) {
+      const r = signInFromProgram(e.info, { running: !!safe(() => e.conv.running(), false), label });
+      if (r) return r;
+    }
+    const cwd = e ? String(e.conv.cwd || '') : String(safe(() => (typeof deps.cwd === 'function' ? deps.cwd() : ''), '') || '');
+    return signInFromFiles({ env, channel: ch, cwd, home, platform, managed, label });
+  };
+
+  const row = ({ label, value, tooltip }) => (tooltip ? { label, value, tooltip } : { label, value });
+
+  function accountInfo(sessionId) {
+    try {
+      const e = typeof sessionId === 'string' && sessionId ? entries.get(sessionId) : null;
+      const shown = e && e.open ? e : null;
+      const login = signIn(shown);
+      const top = [row(login)];
+      if (!shown) return { rows: top.concat([{ label: 'This window', value: 'No conversation running', tooltip: NO_CONVERSATION }]), bars: [], links: [] };
+      const figures = rows(figuresOf(shown), { withCost: login.method !== 'claudeAi' });
+      const extra = typeof deps.extraRows === 'function' ? safe(() => deps.extraRows(sessionId), []) : [];
+      const all = figures.concat(Array.isArray(extra) ? extra.filter((r) => r && typeof r.label === 'string') : []);
+      if (!all.length) return { rows: top.concat([{ label: 'This conversation', value: 'No figures yet', tooltip: NOT_YET }]), bars: [], links: [] };
+      return { rows: top, bars: [], links: [], conversation: { title: String(shown.conv.title || ''), rows: all } };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  return {
+    track,
+    closed(id) { const e = entries.get(id); if (!e || !e.open) return; e.open = false; e.asked++; fire(); },
+    forget(id) { const e = entries.get(id); if (!e) return; try { e.unsub(); } catch (_) { /* gone */ } entries.delete(id); transcripts.delete(id); fire(); },
+    changed: fire,
+    accountInfo,
+    onDidChangeAccountInfo(fn) {
+      if (typeof fn !== 'function') return { dispose() {} };
+      listeners.add(fn);
+      return { dispose() { listeners.delete(fn); } };
+    },
+    dispose() {
+      for (const e of entries.values()) { try { e.unsub(); } catch (_) { /* gone */ } }
+      entries.clear();
+      transcripts.clear();
+      listeners.clear();
+    },
+  };
+}
+
+module.exports = {
+  createAccount, methodOf, methodOfAccount, signInFromFiles, signInFromProgram, figuresOfUsage, figuresOfCostState,
+  afterLastReply, rows, cost, duration, lookup, settingsFiles, LABELS, MANAGED, NOT_YET, NO_CONVERSATION,
+};

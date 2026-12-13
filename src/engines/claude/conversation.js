@@ -560,8 +560,16 @@ function createConversation(opts) {
   /* Resolves when the process exits, or right away when none runs. */
   conv.stopped = () => (proc ? new Promise((resolve) => proc.onExit(() => resolve())) : Promise.resolve());
   conv.dispose = () => { disposed = true; conv.stop(); listeners.clear(); };
+  /* A tab opens the conversation again after one let it go: messages left when its process exits are sent again. */
+  conv.reuse = () => { disposed = false; };
   /* The program's answer to initialize (models, account, version), or null before it. */
   conv.programInfo = () => info;
+  /* The program's get_usage answer: under `session`, the session's cost (total_cost_usd), time in API calls and in all
+     (total_api_duration_ms, total_duration_ms), lines added and removed, and each model's figures (model_usage); null
+     when no process runs or it does not answer. */
+  conv.usage = () => (proto && !proto.closed
+    ? proto.request('get_usage', { skip_behaviors: true }, { timeout: 10000 }).catch(() => null)
+    : Promise.resolve(null));
   /*
    * The rows of the conversation's information box (contract.js info): the program's process, the folder that keeps
    * the transcript, and the size on disk of the transcript with the conversation's folder beside it (its subagents and

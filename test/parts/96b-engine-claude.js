@@ -1013,6 +1013,26 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       'a conversation let go in the middle of a turn is not stopped: its process finishes the turn, then exits');
     await e7.dispose();
 
+    /* A tab lets a conversation go and another opens it again: the same conversation comes back with the engine's
+       listeners and Account & usage on it again. */
+    {
+      const e8 = createEngine({ env, storageDir: tmp('claude-reopen-store'), channels: () => [channel('Fake')], log: () => {} });
+      const seen = [];
+      const sub8 = e8.onDidChangeSessions((x) => seen.push(x.sessionId || ''));
+      const c8 = await e8.createSession(cwd, {});
+      await withTimeout(c8.send('hello'), 20000, 'the turn before the tab lets it go');
+      c8.dispose();
+      const gone = JSON.stringify(e8.accountInfo(c8.id));
+      const back = await e8.session(c8.id);
+      const n = seen.length;
+      await withTimeout(back.send('again'), 20000, 'the turn after a tab opens it again');
+      await wait(100);
+      eq([back === c8, gone.includes('No conversation running'), seen.slice(n).includes(c8.id), JSON.stringify(e8.accountInfo(c8.id)).includes('Estimated cost')],
+        [true, true, true, true], 'a conversation a tab let go and another opened again tells of its turns again and counts in Account & usage again');
+      sub8.dispose();
+      await e8.dispose();
+    }
+
     const store = tmp('claude-reload-store');
     const gone = 2 ** 22 + 4321;
     const left = createEngine({ env, storageDir: store, channels: () => [channel('Fake')], log: () => {}, processes: createProcesses({ dir: store, host: gone }) });

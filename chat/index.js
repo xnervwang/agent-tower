@@ -422,7 +422,7 @@ function start(context, log, gate, channel, core) {
   noticeTime.setReaderZone(() => timeZone);
   /* Claude Code's work plan plugin, and the take-over of Claude Code Plus's plans (src/host/claude-work-plan.js). */
   const claudePlan = createClaudeWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
-  subs.push(claudePlan);
+  subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
   /* For OpenCode's plugin, for Claude Code's (claudePlan) and for Codex's in its plan folder while these pages keep its
      source and its home folder exists (Codex Plus writes its own otherwise). */
