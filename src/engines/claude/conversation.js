@@ -44,6 +44,7 @@ const { launchOf, pick } = require('../channels');
 const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID } = require('./launch');
 const { createProtocol } = require('./protocol');
 const { createMapper, permissionOf, commandsOf, errorOf, userText, PROVIDER } = require('./mapper');
+const { withFileChange } = require('./edit-preview');
 const sessions = require('./sessions');
 
 const INIT_TIMEOUT_MS = 60000;
@@ -266,7 +267,7 @@ function createConversation(opts) {
     if (isQuestion) {
       const form = questionForm(req.input);
       emit({ type: 'question', requestId, message: form.message, schema: form.schema, toolId });
-    } else emit({ type: 'permission', requestId, request: permissionOf(req), toolId });
+    } else emit({ type: 'permission', requestId, request: withFileChange(permissionOf(req), req, { cwd }), toolId });
   });
 
   const settle = (requestId, decision, response) => {
