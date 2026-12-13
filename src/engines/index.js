@@ -144,7 +144,11 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
       const eid = await whose(id);
       const e = engineOrThrow(eid);
       const where = typeof e.runningElsewhere === 'function' ? await Promise.resolve().then(() => e.runningElsewhere(id)).catch(() => '') : '';
-      if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}. Close it there to continue it here.`);
+      /* Shaped as an engine's own refusal: the program that holds it lets go some time, and the page opens it then. */
+      if (where) {
+        throw Object.assign(new EngineError('elsewhere', `This conversation is open in ${where}. Close it there to continue it here.`),
+          { engine: eid, retryable: true, where });
+      }
       return tag(eid, await e.session(id, opts));
     },
     renameSession: (id, title) => routed(id, 'renameSession', title),
