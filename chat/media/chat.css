@@ -480,6 +480,14 @@ a.peer-name {
 a.peer-name:hover {
   text-decoration: underline;
 }
+/* A sender with no session to open is named in the label's own colour. */
+a.peer-name:not([href]) {
+  color: var(--vscode-foreground);
+  cursor: default;
+}
+a.peer-name:not([href]):hover {
+  text-decoration: none;
+}
 a.peer-name:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: 1px;

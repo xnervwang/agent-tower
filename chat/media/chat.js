@@ -959,7 +959,9 @@
     const open = streaming(e) && P.openFence(e.text);
     filesSeen = e.paths = new Set();
     linksSeen = e.links = new Set();
-    renderMarkdown(e.body, e.text, open);
+    /* A quiet reply (only a dash or [[quiet]]) shows as written: as Markdown a lone dash would be an empty list. */
+    if (e.item && e.item.quiet === true) { e.body.textContent = e.text; e.body.classList.add('plain'); }
+    else { e.body.classList.remove('plain'); renderMarkdown(e.body, e.text, open); }
     filesSeen = null;
     linksSeen = null;
     e.rendered = e.text;
@@ -1690,7 +1692,9 @@
     p.post.textContent = w.post;
     p.name.dataset.source = s.sourceId;
     p.name.dataset.session = s.sessionId;
-    p.name.title = w.tip;
+    /* A message Claude Code's SendMessage brought names its sender but no session to open, so its name is no link. */
+    if (s.sessionId) { p.name.setAttribute('href', '#'); p.name.title = w.tip; }
+    else { p.name.removeAttribute('href'); p.name.title = 'Sent from another Claude Code session with SendMessage'; }
     markSender(entry.el, s);
   }
   function paintSenders() {
@@ -2380,6 +2384,8 @@
     ring.title = pct != null
       ? `${pct}% of the context window used (${h.contextText})${costLine}`
       : `${h.contextText || 'Context usage shows after the first reply'}${costLine}`;
+    /* The context in use by kind of token, when the agent's counts say. */
+    if (typeof h.contextBreakdown === 'string' && h.contextBreakdown) ring.title += `\n\n${h.contextBreakdown}`;
 
     if (h.model && modelSel.dataset.current !== h.model.id) {
       modelSel.dataset.current = h.model.id;
