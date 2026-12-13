@@ -246,6 +246,11 @@
         "category": "Agent Plus"
       },
       {
+        "command": "agentPlus.chat.stopBackgroundConversations",
+        "title": "Stop Background Conversations",
+        "category": "Agent Plus"
+      },
+      {
         "command": "agentPlus.chat.toggleFocusView",
         "title": "Toggle Focus View",
         "category": "Agent Plus"
@@ -547,6 +552,10 @@
         },
         {
           "command": "agentPlus.chat.showLogs",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.stopBackgroundConversations",
           "when": "isWorkspaceTrusted"
         },
         {
@@ -1012,6 +1021,11 @@
           "default": false,
           "scope": "application",
           "markdownDescription": "Focus view: show only your messages and the last reply of each turn, hiding tool calls, thinking, subagents and the work in progress. Requests waiting for you still show. Toggle it with the Focus button under the message box or Ctrl+Alt+F in a chat tab."
+        },
+        "agentPlus.chat.runInBackground": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "When on (the default), OpenCode conversations run in an Agent Plus background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, OpenCode runs in the window and stops with it. Changes take effect when you reload the window; use **Agent Plus: Stop Background Conversations** to stop the background conversations and their process."
         },
         "agentPlus.chat.loadRestoredTabs": {
           "type": "boolean",

@@ -68,7 +68,9 @@ function create() {
   const secretsChanged = new EventEmitter();
   const trustGranted = new EventEmitter();
   const groups = [{ viewColumn: 1, tabs: [], activeTab: null, isActive: true }];
-  const state = { commands: [], handlers: {}, registered: [], said: [], answers: [], config: {}, configWrites: [], secrets: new Map(),
+  /* The chat checks drive the engines in this process; the conversation host has checks of its own
+     (test/parts/98-agent-host.js). */
+  const state = { commands: [], handlers: {}, registered: [], said: [], answers: [], config: { 'agentPlus.chat.runInBackground': false }, configWrites: [], secrets: new Map(),
     picks: [], pickAnswer: null, inputs: [], inputAnswer: undefined, extensions: new Map(), context: {}, progress: [],
     editors: {}, trees: {}, log: [], closedTabs: [], treeProviders: {}, live: new Map(), unregistered: [], strictCommands: false, saves: 0 };
   /* Records each notification without the time src/shared/notice-time.js puts before it; the time goes in `stamp`. */

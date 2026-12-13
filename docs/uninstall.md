@@ -23,6 +23,7 @@ Then uninstall Agent Plus in the **Extensions** view.
 | `~/.agent-work-plan/session-list/` | The Conversations sidebar's records for each project: groups, archive marks, pins, title colours, read marks, and which conversations are temporary |
 | `~/.agent-work-plan/attention/`, `open/`, `answers/`, `messages/` | What VS Code windows tell each other; most of it is removed as windows close or after a few minutes |
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
+| `~/.agent-plus/` | The background conversation process: copies of its scripts and of Node, its log, and while it runs its socket and state. Stop it first with **Stop Background Conversations** |
 | VS Code's `service-worker.js` | The raised request limit, until the next VS Code update or until you put it back |
 | Your settings | The `agentPlus.*` entries in your settings.json |
 

@@ -5,8 +5,9 @@
 'use strict';
 /*
  * The agent behind the chat pages: Agent Plus's engines (src/engines/index.js at the extension's root), which put
- * OpenCode (chat/src/opencode/index.js), Claude Code and Codex behind one set of calls. This file is the one place that
- * knows that module's names; the rest of src/host/ sees:
+ * OpenCode (chat/src/opencode/index.js), Claude Code and Codex behind one set of calls, or with `host` the same calls
+ * of src/agent-host/remote.js, whose engines run in the conversation host and go on when the window goes. This file is
+ * the one place that knows those modules' names; the rest of src/host/ sees:
  *
  *   listSessions()               Promise<SessionInfo[]>
  *   onDidChangeSessions(fn)      { dispose }
@@ -39,7 +40,11 @@
  *   keepSupervisorChoice(id, { model, effort })  Promise<boolean>: a supervisor's choice for a conversation no window
  *                                shows, set when it next opens
  *   bedrockStatus(), restart(settings), detect()   passed through
- *   dispose()                    Promise
+ *   onDidReset(fn)               { dispose }; fn({ id, events }) when the conversation host gave a conversation's
+ *                                events anew (after it restarted, or reloaded it for another window): its pages draw
+ *                                it again from them
+ *   usesHost                     whether the engines run in the conversation host
+ *   dispose()                    Promise; with the host, its conversations go on
  *
  * SessionInfo (normInfo): { id, title, cwd, createdAt, lastActiveAt, status: 'working' | 'waiting' | 'idle',
  * waitingFor?: { kind, tool }, lastUserAt, lastReplyAt }, times in epoch milliseconds. The module is required on first use,
@@ -73,12 +78,15 @@ function normInfo(s) {
 }
 
 /* `options` (an object, or a function returning one when the module is loaded) go to the module's factory
-   (createOpenCode) as they are; `load` replaces require for the tests. `onError(e)` hears every error a call below
-   rejects with, before its caller does (the offer to download OpenCode listens for notFound). */
-function createBackend({ options = {}, load, onError } = {}) {
+   (createOpenCode) as they are; `load` replaces require for the tests. `host` loads src/agent-host/remote.js instead
+   of src/engines/index.js. `onError(e)` hears every error a call below rejects with, before its caller does (the offer
+   to download OpenCode listens for notFound). */
+function createBackend({ options = {}, load, onError, host = false } = {}) {
   let made = null;
   const listeners = new Set();
   let hooked = null;
+  const resets = new Set();
+  let resetHooked = null;
   const hook = () => {
     if (hooked) return;
     const b = get();
@@ -87,12 +95,15 @@ function createBackend({ options = {}, load, onError } = {}) {
   };
   const get = () => {
     if (made) return made;
-    const mod = load ? load() : require('../../../src/engines');
+    const mod = load ? load() : require(host ? '../../../src/agent-host/remote' : '../../../src/engines');
     const factory = mod.createOpenCode || mod.createBackend || mod.create;
     if (typeof factory !== 'function') throw new Error('the agent backend exports no factory');
     made = factory(typeof options === 'function' ? options() : options);
     /* Listeners added before the module was loaded are hooked up to it here. */
     if (listeners.size) { try { hook(); } catch (_) {} }
+    if (typeof made.onDidReset === 'function') {
+      resetHooked = made.onDidReset((e) => { for (const fn of [...resets]) { try { fn(e); } catch (_) { /* the others still run */ } } });
+    }
     return made;
   };
   const call = (name, ...args) => Promise.resolve().then(() => {
@@ -106,6 +117,8 @@ function createBackend({ options = {}, load, onError } = {}) {
 
   return {
     get started() { return !!made; },
+    get usesHost() { return host === true; },
+    onDidReset(fn) { resets.add(fn); return { dispose: () => resets.delete(fn) }; },
     listSessions: () => call('listSessions').then((l) => (Array.isArray(l) ? l.map(normInfo).filter(Boolean) : [])),
     onDidChangeSessions(fn) {
       listeners.add(fn);
@@ -153,7 +166,9 @@ function createBackend({ options = {}, load, onError } = {}) {
     restart: (next) => (made && typeof made.restart === 'function' ? Promise.resolve().then(() => made.restart(next)) : Promise.resolve()),
     dispose() {
       listeners.clear();
+      resets.clear();
       try { if (hooked && typeof hooked.dispose === 'function') hooked.dispose(); } catch (_) { /* gone */ }
+      try { if (resetHooked && typeof resetHooked.dispose === 'function') resetHooked.dispose(); } catch (_) { /* gone */ }
       return Promise.resolve().then(() => (made && typeof made.dispose === 'function' ? made.dispose() : undefined)).catch(() => {});
     },
   };
