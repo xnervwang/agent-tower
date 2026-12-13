@@ -329,7 +329,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     put(path.join(home, 'agent-work-plan-plans-2026-02-02T00-00-00-000Z', `${D}.json`), '{"nodes":[{"title":"d"}]}', 900);
     const oldDir = listing(path.join(legacyHome, 'agent-work-plan-codex-plus'));
     const seen = await engine.pluginStatus({ source: tree });
-    eq([seen.legacy.length, seen.pendingPlans], [8, 3], 'the status names what Codex holds of Codex Plus\'s plugin under both names and the plans waiting to be copied');
+    eq([seen.legacy.length, seen.pendingPlans, seen.legacyRegistered], [8, 3, ['agent-work-plan@codex-plus', 'agent-work-plan@codex-extras']],
+      'the status names what Codex holds of Codex Plus\'s plugin under both names, the ids config.toml still registers, and the plans waiting to be copied');
 
     const m1 = await engine.migratePlugin({ source: tree, python: S });
     const conf = config();
@@ -341,7 +342,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     'the take-over copies the plans, removes Codex Plus\'s plugin, marketplaces, load settings, trust and cache under both names, keeps its plan directory, and leaves Agent Plus\'s plugin trusted and loaded');
     const m2 = await engine.migratePlugin({ source: tree, python: S });
     const st2 = await engine.pluginStatus({ source: tree, python: S });
-    eq([m2.copied, m2.removed.removed, m2.installed.loaded, st2.legacy, st2.pendingPlans, st2.installed.why], [[], [], true, [], 0, 'current'],
+    eq([m2.copied, m2.removed.removed, m2.installed.loaded, st2.legacy, st2.pendingPlans, st2.installed.why, st2.legacyRegistered], [[], [], true, [], 0, 'current', []],
       'run again, the take-over finds everything done and changes nothing');
 
     /* Codex Plus's plugin back again, with a plan written after the copy. */
