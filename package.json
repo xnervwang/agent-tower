@@ -80,6 +80,10 @@
         "title": "Agent Plus: Show Status"
       },
       {
+        "command": "agentPlus.openSettings",
+        "title": "Agent Plus: Settings"
+      },
+      {
         "command": "agentPlus.restoreWebviewRequestLimit",
         "title": "Agent Plus: Put Back VS Code's Request Limit"
       },
@@ -214,6 +218,11 @@
         "title": "Fork Conversation",
         "category": "Agent Plus",
         "icon": "$(repo-forked)"
+      },
+      {
+        "command": "agentPlus.chat.markUnread",
+        "title": "Mark as Unread",
+        "category": "Agent Plus"
       },
       {
         "command": "agentPlus.chat.pauseGoal",
@@ -606,6 +615,10 @@
           "when": "activeCustomEditorId == agentPlus.chat.chat && agentPlus.chat.canFork && isWorkspaceTrusted"
         },
         {
+          "command": "agentPlus.chat.markUnread",
+          "when": "false"
+        },
+        {
           "command": "agentPlus.chat.pauseGoal",
           "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
         },
@@ -752,6 +765,11 @@
           "command": "agentPlus.chat.forkConversation",
           "when": "resourceScheme == agentpluschat-session && agentPlus.chat.canFork",
           "group": "1_agentPlus.chat@2"
+        },
+        {
+          "command": "agentPlus.chat.markUnread",
+          "when": "resourceScheme == agentpluschat-session",
+          "group": "1_agentPlus.chat@3"
         }
       ],
       "editor/title": [
@@ -791,6 +809,16 @@
           "command": "agentPlus.chat.forkConversation",
           "when": "webviewId == 'agentPlus.chat.chat' && agentPlus.chat.canFork",
           "group": "1_agentPlus.chat@1"
+        },
+        {
+          "command": "agentPlus.chat.renameConversation",
+          "when": "webviewId == 'agentPlus.chat.chat' && agentPlus.chat.canRename",
+          "group": "1_agentPlus.chat@0"
+        },
+        {
+          "command": "agentPlus.chat.markUnread",
+          "when": "webviewId == 'agentPlus.chat.chat'",
+          "group": "1_agentPlus.chat@3"
         }
       ],
       "editor/context": [

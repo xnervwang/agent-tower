@@ -15,6 +15,9 @@
  * the efforts of the conversation's current model only, so the others have none listed. With more than MAX_CHOICES the
  * file has no `choices`: a supervisor's request is checked against them, and one cut from the list would be refused,
  * so this extension judges the model instead (src/host/set-model.js).
+ * A Claude Code or Codex conversation's file (deps.as) has that agent's source id as `agent`, and its model ids, in
+ * `model`, `choices` and `change`, as that agent names them, without the engine's prefix (codex/<model> is written
+ * <model>); its `choices` are that agent's models only. read() gives them back with the prefix, as the picker names them.
  * `change` is the latest change a supervisor asked for. It stays while the model and effort are the ones it set and
  * goes once the user picks others. A change made while no window showed the conversation also has `told: false` until
  * the window that next shows the conversation has told the user.
@@ -75,19 +78,37 @@ const body = (rec) => JSON.stringify(Object.assign({}, rec, { writtenAt: 0 }));
  *   dir(id)             the plans folder of conversation `id`
  *   models(current)     the models the picker shows now, `current` kept among them (src/host/models.js shown)
  *   told(id, change, record)  optional: called when a window shows the conversation and its `change` has `told: false`
+ *   as(id)              optional: { agent, prefix } for a conversation of another agent: its source id, and the prefix
+ *                       of its model ids in the picker ('codex/'); null for this extension's own
  *   now(), log(line)
  */
 function createModelFiles(deps) {
   const now = deps.now || Date.now;
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const models = (current) => { try { return deps.models(current) || []; } catch (_) { return []; } };
+  const asOf = (id) => {
+    try { const a = typeof deps.as === 'function' ? deps.as(id) : null; return a && typeof a.agent === 'string' && a.agent && typeof a.prefix === 'string' && a.prefix ? a : null; } catch (_) { return null; }
+  };
 
   function fileOf(id) {
     return SESSION_ID.test(String(id || '')) ? path.join(deps.dir(id), `${id}${SUFFIX}`) : '';
   }
 
-  /* The file as written, or null. */
-  function read(id) {
+  /* The model ids of `rec` as the file has them (`out`) or as the picker does: another agent's without its prefix. */
+  function ids(id, rec, out) {
+    const a = rec ? asOf(id) : null;
+    if (!a) return rec;
+    const conv = (m) => (typeof m !== 'string' || !m ? m : out ? (m.startsWith(a.prefix) ? m.slice(a.prefix.length) : m) : (m.startsWith(a.prefix) ? m : a.prefix + m));
+    const r = Object.assign({}, rec, { model: conv(rec.model) });
+    if (Array.isArray(rec.choices)) r.choices = rec.choices.map((c) => (c && typeof c === 'object' ? Object.assign({}, c, { model: conv(c.model) }) : c));
+    if (rec.change && typeof rec.change === 'object' && rec.change.from && typeof rec.change.from === 'object') {
+      r.change = Object.assign({}, rec.change, { from: Object.assign({}, rec.change.from, { model: conv(rec.change.from.model) }) });
+    }
+    return r;
+  }
+
+  /* The file as it is on disk, or null. */
+  function readFile(id) {
     const f = fileOf(id);
     if (!f) return null;
     try {
@@ -96,23 +117,31 @@ function createModelFiles(deps) {
     } catch (_) { return null; }
   }
 
+  /* The file as written, with the model ids as the picker names them, or null. */
+  function read(id) {
+    return ids(id, readFile(id), false);
+  }
+
   function put(id, rec) {
     const f = fileOf(id);
     if (!f) return false;
-    const was = read(id);
-    if (was && body(was) === body(rec)) return false;
+    const was = readFile(id);
+    const out = ids(id, rec, true);
+    if (was && body(was) === body(out)) return false;
     try {
       fs.mkdirSync(path.dirname(f), { recursive: true });
       const tmp = `${f}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(rec));
+      fs.writeFileSync(tmp, JSON.stringify(out));
       fs.renameSync(tmp, f);
       return true;
     } catch (e) { log(`writing the model file of ${id} failed: ${e.message}`); return false; }
   }
 
   function recordOf(id, cur, change) {
-    const list = models(cur.model);
-    const rec = { format: FORMAT, agent: ownId.current(), writtenAt: now(), model: text(cur.model), label: labelOf(list, cur.model), effort: text(cur.effort) };
+    const a = asOf(id);
+    /* Another agent's conversation switches to its own agent's models only (src/host/set-model.js). */
+    const list = a ? models(cur.model).filter((m) => m && m.id && fullId(m).startsWith(a.prefix)) : models(cur.model);
+    const rec = { format: FORMAT, agent: a ? a.agent : ownId.current(), writtenAt: now(), model: text(cur.model), label: labelOf(list, cur.model), effort: text(cur.effort) };
     const choices = choicesOf(list, rec.model, cur.efforts || []);
     if (choices.length) rec.choices = choices;
     const was = change === undefined ? read(id) : null;
