@@ -38,6 +38,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const switchRecord = require('../shared/switch-record');
+const { windowsLaunch } = require('../../../src/engines/claude/shim');
 
 const PLUGIN = 'agent-work-plan';
 const MARKETPLACE = 'agent-plus';
@@ -297,10 +298,17 @@ function stage({ from = sourceDir(), home, python }) {
   }
 }
 
-/** Runs the claude program; { ok, said }, `said` being the last line it printed. */
-function run(claude, args, env = process.env) {
+/**
+ * Runs the claude program; { ok, said }, `said` being the last line it printed. On Windows a .cmd or .bat, such as the
+ * claude.cmd npm writes, is started as the program it runs, or through cmd.exe, as a conversation's is (shim.js).
+ */
+function run(claude, args, env = process.env, platform = process.platform) {
+  let command = claude, all = args;
+  if (platform === 'win32') {
+    try { ({ command, args: all } = windowsLaunch({ command: claude, args, env })); } catch (e) { return Promise.resolve({ ok: false, said: (e && e.message) || String(e) }); }
+  }
   return new Promise((resolve) => {
-    cp.execFile(claude, args, { timeout: TIMEOUT_MS, windowsHide: true, env }, (err, stdout, stderr) => {
+    cp.execFile(command, all, { timeout: TIMEOUT_MS, windowsHide: true, env }, (err, stdout, stderr) => {
       const text = (String(stdout || '') + String(stderr || '')).trim();
       resolve({ ok: !err, said: text ? text.split('\n').pop().trim() : (err ? err.message : '') });
     });

@@ -49,6 +49,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { writeAtomic } = require('../../files');
 const { pick } = require('../channels');
 const { EngineError } = require('../contract');
 const { createConversation, modelName } = require('./conversation');
@@ -57,7 +58,7 @@ const { PROVIDER } = require('./mapper');
 const sessions = require('./sessions');
 const { baseModel } = require('./history');
 const { createUnsentIds } = require('../unsent-ids');
-const { createProcesses, startOf, FILE: PROCESSES_FILE } = require('./processes');
+const { createProcesses } = require('./processes');
 const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
 const { createChoices } = require('./choices');
@@ -137,7 +138,7 @@ function createEngine(ctx = {}) {
       const all = readModels();
       all[channelName] = models.filter((m) => m && typeof m.value === 'string');
       fs.mkdirSync(path.dirname(modelsFile), { recursive: true });
-      fs.writeFileSync(modelsFile, JSON.stringify(all, null, 1));
+      writeAtomic(modelsFile, JSON.stringify(all, null, 1));
     } catch (e) { log(`the models could not be kept: ${e.message}`); }
   };
 
@@ -155,7 +156,7 @@ function createEngine(ctx = {}) {
     windows = { ...readWindows(), [base]: size };
     try {
       fs.mkdirSync(path.dirname(windowsFile), { recursive: true });
-      fs.writeFileSync(windowsFile, JSON.stringify(windows));
+      writeAtomic(windowsFile, JSON.stringify(windows));
     } catch (e) { log(`the context windows could not be kept: ${e.message}`); }
   };
   /* The replay's usage events without a context window get the one kept for the model of their turn. */
@@ -241,17 +242,8 @@ function createEngine(ctx = {}) {
    * starts in the storage folder, each with the extension host that started it and its start time. A process whose
    * host is gone is one an earlier window left finishing a turn, which processes.left() gives as this window's.
    */
-  const drivenElsewhere = () => {
-    const out = new Set();
-    if (!ctx.storageDir) return out;
-    let list = [];
-    try { list = JSON.parse(fs.readFileSync(path.join(ctx.storageDir, PROCESSES_FILE), 'utf8')); } catch (_) { return out; }
-    for (const e of Array.isArray(list) ? list : []) {
-      if (!e || !Number.isInteger(e.pid) || !Number.isInteger(e.host) || e.host === process.pid) continue;
-      if (sessions.isAlive(e.host) && sessions.isAlive(e.pid) && (!e.start || startOf(e.pid) === e.start)) out.add(e.pid);
-    }
-    return out;
-  };
+  /* The processes another window of this machine drives (processes.js drivenElsewhere()). */
+  const drivenElsewhere = () => (typeof processes.drivenElsewhere === 'function' ? processes.drivenElsewhere() : new Set());
   /* Where other processes have each of `ids` open: a Map of id to the `elsewhere` entries of its list row
      (sessions.js placeOf), read once from every Claude Code folder the channels use. `tty` names a terminal's. */
   const placesOf = (ids, { tty } = {}) => {
@@ -263,7 +255,7 @@ function createEngine(ctx = {}) {
     for (const h of homes()) {
       for (const [id, list] of sessions.openProcesses({ env: h.env, ownPids: own, ids })) {
         const left = processes.left(id);
-        const places = list.filter((p) => !left.includes(p.pid)).map((p) => sessions.placeOf(p, { drivenElsewhere: drivenBy, ...(tty ? { tty } : {}) }));
+        const places = list.filter((p) => p.machine || !left.includes(p.pid)).map((p) => sessions.placeOf(p, { drivenElsewhere: drivenBy, ...(tty ? { tty } : {}) }));
         if (places.length) out.set(id, (out.get(id) || []).concat(places));
       }
     }

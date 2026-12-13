@@ -37,6 +37,7 @@ const os = require('os');
 const path = require('path');
 const { userText } = require('./mapper');
 const { startOf, sameStart, isAlive: processAlive } = require('./processes');
+const { claudeRecordElsewhere } = require('./machine');
 const history = require('./history');
 
 const { originOf, shownText } = history;
@@ -411,11 +412,14 @@ function openProcesses({ env = process.env, alive = isAlive, start = startOf, ow
     const rec = parse((() => { try { return fs.readFileSync(path.join(dir, n), 'utf8'); } catch (_) { return ''; } })());
     if (!rec || typeof rec.sessionId !== 'string' || !rec.sessionId || (ids && !ids.has(rec.sessionId))) continue;
     const pid = Number(rec.pid || n.slice(0, -5));
-    if (!pid || ownPids.includes(pid) || !alive(pid)) continue;
+    /* A record another machine sharing this home folder wrote names a pid of that machine, which cannot be looked at
+       here: it counts as open, on that machine. */
+    const away = claudeRecordElsewhere(rec.pidDomain, { platform });
+    if (!pid || (!away && (ownPids.includes(pid) || !alive(pid)))) continue;
     const kept = rec.procStart;
-    if (kept !== undefined && kept !== null && kept !== '' && sameStart(start(pid), kept, platform) === false) continue;
+    if (!away && kept !== undefined && kept !== null && kept !== '' && sameStart(start(pid), kept, platform) === false) continue;
     found.push({ sessionId: rec.sessionId, pid, kind: String(rec.kind || ''), entrypoint: String(rec.entrypoint || ''), status: String(rec.status || ''),
-      cwd: typeof rec.cwd === 'string' ? rec.cwd : '' });
+      cwd: typeof rec.cwd === 'string' ? rec.cwd : '', machine: away });
   }
   for (const { sessionId, ...p } of found.sort((a, b) => a.pid - b.pid)) {
     if (!out.has(sessionId)) out.set(sessionId, []);
@@ -427,7 +431,7 @@ function openProcesses({ env = process.env, alive = isAlive, start = startOf, ow
 /* The process that has `sessionId` open now, { pid, kind, entrypoint }, or null; the options as openProcesses()'s. */
 function openElsewhere(sessionId, opts = {}) {
   const p = (openProcesses({ ...opts, ids: new Set([sessionId]) }).get(sessionId) || [])[0];
-  return p ? { pid: p.pid, kind: p.kind, entrypoint: p.entrypoint } : null;
+  return p ? { pid: p.pid, kind: p.kind, entrypoint: p.entrypoint, ...(p.machine ? { machine: true } : {}) } : null;
 }
 
 /* The terminal a process reads from, such as "pts/3" (Linux), or ''. */
@@ -453,6 +457,7 @@ function placeOf(p, { drivenElsewhere = () => false, tty = ttyOf, home = os.home
     const folder = p.cwd && home && (p.cwd === home || p.cwd.startsWith(home + path.sep)) ? `~${p.cwd.slice(home.length)}` : p.cwd;
     return { kind, label, detail: [`pid ${p.pid}`, ...(folder ? [`in ${folder}`] : [])], running: p.status === 'busy' };
   };
+  if (p.machine) return at('other', 'another machine sharing this home folder');
   if (drivenElsewhere(p.pid)) return at('vscode', 'another VS Code window');
   if (e === 'claude-vscode') return at('other', 'Claude Code\'s panel');
   if (e.startsWith('claude-desktop') || e === 'local-agent') return at('desktop', 'Claude Desktop');

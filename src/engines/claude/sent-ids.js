@@ -14,6 +14,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { writeAtomic } = require('../../files');
 
 const FILE = 'claude-sent.json';
 const MAX = 2000;
@@ -36,9 +37,7 @@ function createSentIds({ dir = '', now = Date.now, log = () => {} } = {}) {
       const kept = Object.entries(all).filter(([, at]) => Number.isFinite(Number(at))).sort((a, b) => Number(b[1]) - Number(a[1])).slice(0, MAX);
       try {
         fs.mkdirSync(dir, { recursive: true });
-        const part = `${file}.${process.pid}.tmp`;
-        fs.writeFileSync(part, JSON.stringify(Object.fromEntries(kept)));
-        fs.renameSync(part, file);
+        writeAtomic(file, JSON.stringify(Object.fromEntries(kept)));
       } catch (e) { log(`the conversations sent from here could not be kept: ${e.message}`); }
     },
     /* The ids kept, as a Set. */
