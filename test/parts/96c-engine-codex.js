@@ -357,11 +357,28 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       eq([owned, /pid 4242/.test(where[0]), where[1], refused && refused.code, refused && refused.engine, refused && refused.temporary, await restarted.owns(unsentId)],
         [true, true, '', 'notKept', 'codex', false, false],
         'after a restart, a conversation started with no message is still Codex\'s and the old app-server\'s lock does not count as open elsewhere; opening it fails with notKept, and the engine then drops it');
+      const refusedOf = (pr) => pr.then(() => null, (e) => e && [e.code, e.message]);
+      eq([await refusedOf(restarted.deleteSession(sent)), await refusedOf(restarted.renameSession(sent, 'New name'))],
+        [['elsewhere', 'Not deleted: it is open in another Codex process (pid 4242). Close it there first.'],
+          ['elsewhere', 'Not renamed: it is open in another Codex process (pid 4242). Close it there first.']],
+        'a conversation another process has loaded is neither deleted nor renamed, and the refusal says where it is open');
+      eq(requests().some((r) => (r.method === 'thread/delete' || r.method === 'thread/name/set') && r.params.threadId === sent), false, 'and neither request reaches Codex');
       fs.mkdirSync(path.join(heldProc, '4242'), { recursive: true });
       fs.writeFileSync(path.join(heldProc, '4242', 'cmdline'), '/usr/bin/codex\0app-server\0');
       fs.writeFileSync(path.join(heldProc, '4242', 'environ'), `${HOST_ENV}=4100\0`);
       eq(await restarted.runningElsewhere(sent), 'Agent Plus in another window', 'a conversation another window\'s Agent Plus holds is said to be open there');
     } finally { await restarted.dispose(); }
+    /* Deleting a conversation whose sub-agent another process has loaded. */
+    const parent = '01a2eeee-0000-7000-8000-0000000000b1', child = '01a2eeee-0000-7000-8000-0000000000b2';
+    fs.writeFileSync(path.join(heldProc, 'locks'), `${lockLine(1, 4343, child)}\n`);
+    const withChild = createEngine({ channels: withEnv({ FAKE_CODEX_CHILD: `${parent}:${child}` }), env: { ...process.env, CODEX_HOME: codexHome }, version: '9.9.9', proc: heldProc });
+    try {
+      const r = await withChild.deleteSession(parent).then(() => null, (e) => e && [e.code, e.message]);
+      eq(r, ['elsewhere', 'Not deleted: its sub-agent is open in another Codex process (pid 4343). Close it there first.'], 'nor is one whose sub-agent another process has loaded');
+      fs.writeFileSync(path.join(heldProc, 'locks'), '');
+      await withChild.deleteSession(parent);
+      eq(requests().filter((x) => x.method === 'thread/delete' && x.params.threadId === parent).length, 1, 'once nothing else holds them, it is deleted');
+    } finally { await withChild.dispose(); }
   } catch (e) {
     bad(`the stand-in run failed: ${(e && e.stack) || e}; log: ${lines.slice(-5).join(' | ')}`);
   } finally {

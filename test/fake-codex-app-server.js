@@ -17,7 +17,8 @@
  *   otherwise   reasons, replies with text, runs a command, changes a file, updates the plan and reports usage
  * FAKE_CODEX_THREAD_MODEL is the model thread/read and thread/resume give a thread it has not started (gpt-test
  * without it), and
- * FAKE_CODEX_SKILLS the JSON of config.toml's skills.config list that config/read gives.
+ * FAKE_CODEX_SKILLS the JSON of config.toml's skills.config list that config/read gives. FAKE_CODEX_CHILD is
+ * "<parent>:<child>", a sub-agent that thread/list gives for ancestorThreadId <parent>.
  * FAKE_CODEX_HELD names a thread whose resume fails with the error Codex gives when another process holds it, and
  * FAKE_CODEX_RELEASING one whose first resume fails that way and whose next one succeeds, as when an exiting process lets
  * the lock go. FAKE_CODEX_UNKEPT names threads, separated by commas, that Codex has no record of, as one started by an
@@ -125,7 +126,13 @@ function handle(msg) {
       threads.set(t.id, t);
       return reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: process.env.FAKE_CODEX_THREAD_MODEL || 'gpt-test', modelProvider: 'test', reasoningEffort: 'high' });
     }
-    case 'thread/list': return reply({ data: [{ ...thread('01a2ffff-0000-7000-8000-000000000001', '/w'), name: 'Parser fix', status: { type: 'active', activeFlags: ['waitingOnApproval'] } }], nextCursor: null });
+    case 'thread/list': {
+      if (params.ancestorThreadId) {
+        const [parent, child] = (process.env.FAKE_CODEX_CHILD || '').split(':');
+        return reply({ data: parent && parent === params.ancestorThreadId ? [{ ...thread(child, '/w'), parentThreadId: parent }] : [], nextCursor: null });
+      }
+      return reply({ data: [{ ...thread('01a2ffff-0000-7000-8000-000000000001', '/w'), name: 'Parser fix', status: { type: 'active', activeFlags: ['waitingOnApproval'] } }], nextCursor: null });
+    }
     case 'thread/read':
       if (unkept.has(params.threadId)) return fail(`no rollout found for thread id ${params.threadId}`);
       return reply({ thread: threads.get(params.threadId) || { ...thread(params.threadId, '/w'), model: process.env.FAKE_CODEX_THREAD_MODEL || 'gpt-test' } });

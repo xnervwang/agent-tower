@@ -39,6 +39,8 @@ const LIST_PAGES = 3;
 /* The source kinds of conversations a person started: Codex's terminal interface, an editor, and an app-server client
    such as this one. `codex exec` runs and subagents' conversations are left out. */
 const LIST_SOURCES = Object.freeze(['cli', 'vscode', 'appServer']);
+/* The source kinds of sub-agents' conversations. */
+const SUBAGENT_SOURCES = Object.freeze(['subAgent', 'subAgentReview', 'subAgentCompact', 'subAgentThreadSpawn', 'subAgentOther']);
 const RESUME_RETRY_MS = 2000;
 /* After thread/unsubscribe, an app-server that keeps running can hold the conversation's lock for about a minute. */
 const MOVE_WAIT_MS = 75000;
@@ -306,6 +308,22 @@ function createEngine(ctx = {}) {
     return '';
   }
 
+  /* Throws an `elsewhere` error when another process has `id` loaded: `done` is what would have been done to it. */
+  function refuseHeld(id, s, done, who = 'it') {
+    const where = holderOf(id, s);
+    if (where) throw new EngineError('elsewhere', `Not ${done}: ${who} is open in ${where}. Close it there first.`);
+  }
+  /* The ids of `id`'s sub-agents and theirs, [] when Codex does not list them. */
+  async function subAgentsOf(s, id) {
+    try {
+      const r = await s.request('thread/list', { limit: 100, ancestorThreadId: id, modelProviders: [], sourceKinds: SUBAGENT_SOURCES });
+      return ((r && r.data) || []).map((t) => String((t && t.id) || '')).filter((x) => x && x !== id);
+    } catch (e) {
+      log(`thread/list of ${id}'s sub-agents: ${e.message}`);
+      return [];
+    }
+  }
+
   /* Where another process has `id` loaded, or '' when none does or this system cannot tell before trying. This
      window's own app-servers, on any channel, do not count. */
   function holderOf(id, s) {
@@ -400,11 +418,16 @@ function createEngine(ctx = {}) {
     canRename: () => true,
     async renameSession(id, title) {
       const s = await server();
+      refuseHeld(id, s, 'renamed');
       await s.request('thread/name/set', { threadId: id, name: String(title || '') });
       fireSessions({ sessionId: id });
     },
+    /* Deleting a conversation another process has loaded, or whose sub-agent it has, would take the history away from
+       under it, so either is refused. */
     async deleteSession(id) {
       const s = await server();
+      refuseHeld(id, s, 'deleted');
+      for (const child of await subAgentsOf(s, id)) refuseHeld(child, s, 'deleted', 'its sub-agent');
       const conv = open.get(id);
       if (conv) conv.dispose();
       unsent.drop(id);
