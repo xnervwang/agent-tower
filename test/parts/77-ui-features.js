@@ -4,20 +4,32 @@
 
 'use strict';
 /*
- * The feature list of the window test (test/vscode/ui-features.json) against the steps of test/vscode/ui.js and this
- * extension's package.json: no setting, command or view is left out of the list, a feature with no step says why the
- * window cannot show it, and the steps of a feature change each setting, run each command and read each view it lists.
+ * The feature lists of the two window tests against their steps and this extension's package.json:
+ * test/vscode/ui-features.json for test/vscode/ui.js, with every setting, command and view but the chat pages', and
+ * test/vscode/chat/ui-features.json for test/vscode/chat/run.js, with the chat pages' settings and commands
+ * (agentPlus.chat.*). No setting, command or view is left out of its list, a feature with no step says why the window
+ * cannot show it, and the steps of a feature change each setting, run each command and read each view it lists.
  *
- * The steps are read from the source, since loading ui.js needs Playwright. A step runs from its step('<name>', ...)
- * call to the next one. In those bodies:
- *   setting('<key>', ...)       changes a setting's value through the configuration API
- *   exec('<command>', ...)      runs a command through the API
- *   viaUi('<command>', ...)     a click in the window, named after the command it runs
+ * The steps are read from the source, since loading either script needs Playwright. In ui.js a step runs from its
+ * step('<name>', ...) call to the next one. In chat/run.js a step runs from its step('<name>') to the next step( call,
+ * together with the files of its lib/ that this text uses (require('./lib/<file>'), or a name bound to one at the top of
+ * run.js) and the files those require in turn; a run of its own (RUNS in its lib/steps.js) is the file of lib/ named
+ * after it. In those bodies:
+ *   setting('<key>', ...)       changes a setting's value through the configuration API; in chat/run.js also
+ *                               '<key>': <value>, a value written into a settings file
+ *   exec('<command>', ...)      runs a command through the API; in chat/run.js also executeCommand("<command>"
+ *   viaUi('<command>', ...)     a click or a key in the window, named after the command it runs
  *   '<view id>'                 a step that reads that view
- *   look('<name>', ...)         a screenshot
+ *   look('<name>', ...)         a picture; in chat/run.js shot('<name>' or picture('<name>'
  */
 const fs = require('fs');
 const path = require('path');
+
+const CHAT = 'agentPlus.chat.';
+/* The picture a chat run takes when it breaks off, of no feature. */
+const BROKE_OFF = '99-failure';
+
+const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /* Each step's name and body, in source order. */
 function stepsOf(source) {
@@ -25,53 +37,90 @@ function stepsOf(source) {
   return at.map((m, i) => ({ name: m[1], body: source.slice(m.index, i + 1 < at.length ? at[i + 1].index : source.length) }));
 }
 
-module.exports = async ({ eq, root }) => {
-  const features = JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'ui-features.json'), 'utf8'));
-  const file = path.join(root, 'test', 'vscode', 'ui.js');
-  const source = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  const steps = stepsOf(source);
+/* The chat window test's steps by name, each with its body and the files of lib/ it uses, and the pictures it takes. */
+function chatSteps(dir) {
+  const run = fs.readFileSync(path.join(dir, 'run.js'), 'utf8');
+  const lib = (name) => path.join(dir, 'lib', `${name}.js`);
+  const read = (name) => fs.readFileSync(lib(name), 'utf8');
+  const bound = [...run.matchAll(/\bconst (\w+) = require\('\.\/lib\/([\w-]+)'\)/g)].map((m) => [m[1], m[2]]);
+  const used = (text, seen = new Set()) => {
+    const names = [...text.matchAll(/require\('\.\/(?:lib\/)?([\w-]+)'\)/g)].map((m) => m[1])
+      .concat(bound.filter(([v]) => new RegExp(`\\b${v}\\.`).test(text)).map(([, f]) => f));
+    for (const n of names) if (!seen.has(n) && fs.existsSync(lib(n))) { seen.add(n); used(read(n), seen); }
+    return seen;
+  };
   const byName = new Map();
-  for (const s of steps) byName.set(s.name, (byName.get(s.name) || '') + s.body);
-  const looks = new Set([...source.matchAll(/\blook\(\s*'([a-z0-9-]+)'/g)].map((m) => m[1]));
+  for (const s of stepsOf(run)) byName.set(s.name, (byName.get(s.name) || '') + s.body);
+  const { RUNS } = require(path.join(dir, 'lib', 'steps.js'));
+  for (const r of RUNS) byName.set(r, (byName.get(r) || '') + read(r));
+  for (const [name, body] of byName) byName.set(name, body + [...used(body)].map(read).join('\n'));
+  const sources = [run, ...fs.readdirSync(path.join(dir, 'lib')).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(dir, 'lib', f), 'utf8'))];
+  const looks = new Set(sources.flatMap((s) => [...s.matchAll(/\b(?:shot|picture)\(\s*'([a-z0-9][\w-]*)'/gi)].map((m) => m[1])).filter((l) => l !== BROKE_OFF));
+  return { byName, looks };
+}
+
+/* The checks of one feature list; `what` names the list in each message. */
+function verify(eq, { what, test, features, byName, looks, settings, commands, views, settingRe, commandRe }) {
+  eq(features.filter((f) => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.id) || typeof f.what !== 'string' || !f.what
+    || !['steps', 'looks', 'settings', 'commands', 'views'].every((k) => Array.isArray(f[k]))).map((f) => f.id), [],
+  `${what}: every feature has a lower-case hyphenated id, a line saying what it is, and lists of steps, looks, settings, commands and views`);
+  const ids = features.map((f) => f.id);
+  eq(ids.filter((id, i) => ids.indexOf(id) !== i), [], `${what}: and no two features share an id`);
+  eq(features.filter((f) => !f.steps.length && !(typeof f.notInWindow === 'string' && f.notInWindow)).map((f) => f.id), [],
+    `${what}: each feature is reached by at least one step, or says why the window cannot show it`);
+  eq(features.filter((f) => f.steps.length && f.notInWindow).map((f) => f.id), [], `${what}: and none does both`);
+  eq(features.flatMap((f) => f.steps.filter((s) => !byName.has(s)).map((s) => `${f.id}: ${s}`)), [],
+    `${what}: every step a feature names is a step of ${test}`);
+  const named = new Set(features.flatMap((f) => f.steps));
+  eq([...byName.keys()].filter((s) => !named.has(s)), [], `${what}: and every step of ${test} serves some feature`);
+  eq(features.filter((f) => f.steps.length && !f.looks.length).map((f) => f.id), [], `${what}: each feature a step reaches has a picture in the look run`);
+  eq(features.flatMap((f) => f.looks.filter((l) => !looks.has(l)).map((l) => `${f.id}: ${l}`)), [], `${what}: every picture a feature names is taken by ${test}`);
+  const pictured = new Set(features.flatMap((f) => f.looks));
+  eq([...looks].filter((l) => !pictured.has(l)), [], `${what}: and every picture ${test} takes belongs to some feature`);
+
+  const listed = (k) => new Set(features.flatMap((f) => f[k]));
+  eq(settings.filter((s) => !listed('settings').has(s)), [], `${what}: each of the ${settings.length} settings in package.json is in a feature`);
+  eq(commands.filter((c) => !listed('commands').has(c)), [], `${what}: each of the ${commands.length} commands in package.json is in a feature`);
+  eq(views.filter((v) => !listed('views').has(v)), [], `${what}: each of the ${views.length} views in package.json is in a feature`);
+  eq([...listed('settings')].filter((s) => !settings.includes(s)).concat([...listed('commands')].filter((c) => !commands.includes(c)),
+    [...listed('views')].filter((v) => !views.includes(v))), [], `${what}: and the list names no setting, command or view of package.json it does not cover`);
+
+  const bodies = (f) => f.steps.map((s) => byName.get(s) || '');
+  /* A feature the window cannot show has no step to change its settings or run its commands; its notInWindow names
+     the part that covers them. */
+  eq(features.filter((f) => !f.notInWindow).flatMap((f) => f.settings.filter((key) => !bodies(f).some((b) => settingRe(quoted(key)).test(b)))
+    .map((key) => `${f.id}: ${key}`)), [], `${what}: every setting a feature lists is changed by one of its steps`);
+  eq(features.filter((f) => !f.notInWindow).flatMap((f) => f.commands.filter((c) => !bodies(f).some((b) => commandRe(quoted(c)).test(b)))
+    .map((c) => `${f.id}: ${c}`)), [], `${what}: every command a feature lists is run by one of its steps, from the window or through the API`);
+  eq(features.flatMap((f) => f.views.filter((v) => !bodies(f).some((b) => b.includes(`'${v}'`))).map((v) => `${f.id}: ${v}`)), [],
+    `${what}: every view a feature lists is read by one of its steps`);
+}
+
+module.exports = async ({ eq, root }) => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const commands = pkg.contributes.commands.map((c) => c.command);
   const settings = Object.keys(pkg.contributes.configuration.properties);
   const views = Object.values(pkg.contributes.views).flat().map((v) => v.id);
+  const ours = (x) => !x.startsWith(CHAT);
 
-  eq(features.filter((f) => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.id) || typeof f.what !== 'string' || !f.what
-    || !['steps', 'looks', 'settings', 'commands', 'views'].every((k) => Array.isArray(f[k]))).map((f) => f.id), [],
-  'every feature has a lower-case hyphenated id, a line saying what it is, and lists of steps, looks, settings, commands and views');
-  const ids = features.map((f) => f.id);
-  eq(ids.filter((id, i) => ids.indexOf(id) !== i), [], 'and no two features share an id');
-  eq(features.filter((f) => !f.steps.length && !(typeof f.notInWindow === 'string' && f.notInWindow)).map((f) => f.id), [],
-    'each feature is reached by at least one step, or says why the window cannot show it');
-  eq(features.filter((f) => f.steps.length && f.notInWindow).map((f) => f.id), [], 'and none does both');
-  eq(features.flatMap((f) => f.steps.filter((s) => !byName.has(s)).map((s) => `${f.id}: ${s}`)), [],
-    'every step a feature names is a step of ui.js');
-  const named = new Set(features.flatMap((f) => f.steps));
-  eq([...byName.keys()].filter((s) => !named.has(s)), [], 'and every step of ui.js serves some feature');
-  eq(features.filter((f) => f.steps.length && !f.looks.length).map((f) => f.id), [], 'each feature a step reaches has a picture in the look run');
-  eq(features.flatMap((f) => f.looks.filter((l) => !looks.has(l)).map((l) => `${f.id}: ${l}`)), [], 'every picture a feature names is taken by ui.js');
-  const pictured = new Set(features.flatMap((f) => f.looks));
-  eq([...looks].filter((l) => !pictured.has(l)), [], 'and every picture ui.js takes belongs to some feature');
+  const file = path.join(root, 'test', 'vscode', 'ui.js');
+  const source = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  const byName = new Map();
+  for (const s of stepsOf(source)) byName.set(s.name, (byName.get(s.name) || '') + s.body);
+  verify(eq, { what: 'ui-features.json', test: 'ui.js',
+    features: JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'ui-features.json'), 'utf8')),
+    byName, looks: new Set([...source.matchAll(/\blook\(\s*'([a-z0-9-]+)'/g)].map((m) => m[1])),
+    settings: settings.filter(ours), commands: commands.filter(ours), views,
+    settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'`), commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'`) });
 
-  /* The chat pages' settings and commands (agentPlus.chat.*) are left to the chat's own window run. */
-  const listed = (k) => new Set([...features.flatMap((f) => f[k]), ...(k === 'settings' ? settings : k === 'commands' ? commands : []).filter((x) => x.startsWith('agentPlus.chat.'))]);
-  eq(settings.filter((s) => !listed('settings').has(s)), [], `each of the ${settings.length} settings in package.json is in a feature`);
-  eq(commands.filter((c) => !listed('commands').has(c)), [], `each of the ${commands.length} commands in package.json is in a feature`);
-  eq(views.filter((v) => !listed('views').has(v)), [], `each of the ${views.length} views in package.json is in a feature`);
-  eq([...listed('settings')].filter((s) => !settings.includes(s)).concat([...listed('commands')].filter((c) => !commands.includes(c)),
-    [...listed('views')].filter((v) => !views.includes(v))), [], 'and the list names no setting, command or view package.json does not have');
-
-  const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const bodies = (f) => f.steps.map((s) => byName.get(s) || '');
-  /* A feature the window cannot show has no step to change its setting; its notInWindow names the part that covers it. */
-  eq(features.filter((f) => !f.notInWindow).flatMap((f) => f.settings.filter((key) => !bodies(f).some((b) => new RegExp(`\\bsetting\\(\\s*'${quoted(key)}'`).test(b)))
-    .map((key) => `${f.id}: ${key}`)), [], 'every setting a feature lists is changed by one of its steps');
-  eq(features.flatMap((f) => f.commands.filter((c) => !bodies(f).some((b) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${quoted(c)}'`).test(b)))
-    .map((c) => `${f.id}: ${c}`)), [], 'every command a feature lists is run by one of its steps, from the window or through the API');
-  eq(features.flatMap((f) => f.views.filter((v) => !bodies(f).some((b) => b.includes(`'${v}'`))).map((v) => `${f.id}: ${v}`)), [],
-    'every view a feature lists is read by one of its steps');
+  const chat = chatSteps(path.join(root, 'test', 'vscode', 'chat'));
+  verify(eq, { what: 'chat/ui-features.json', test: 'chat/run.js',
+    features: JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'chat', 'ui-features.json'), 'utf8')),
+    byName: chat.byName, looks: chat.looks,
+    settings: settings.filter((s) => !ours(s)), commands: commands.filter((c) => !ours(c)), views: [],
+    settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'|'${key}'\\s*:`),
+    commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'|\\bexecuteCommand\\(\\s*["']${c}["']`) });
 };
 
 module.exports.stepsOf = stepsOf;
+module.exports.chatSteps = chatSteps;

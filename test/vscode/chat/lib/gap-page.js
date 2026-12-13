@@ -20,7 +20,7 @@ async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith, real } = t;
   const v2 = real && t.line >= 2;
   const theme = (name) => call(`await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;`, name);
-  const setting = (key, value) => call(`await vscode.workspace.getConfiguration("agentPlus.chat").update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;`, { key, value });
+  const { setting, viaUi } = require('./window').helpers(call);
   const read = (key) => call('return vscode.workspace.getConfiguration("agentPlus.chat").get(arg);', key);
   /* The pointer goes to the activity bar's edge before each picture, so that no button looks hovered. */
   const picture = async (name, opts) => { await page.mouse.move(2, 450); await shot(name, opts); };
@@ -300,14 +300,14 @@ async function run(t) {
   await sleep(400);
   const onLine = await pinState();
   check(!!aLine && onLine.shown && onLine.item === aLine.id, 'with a whole line of its turn under the pin, the message is pinned', { aLine, onLine });
-  await setting('pinPrompt', false);
+  await setting('agentPlus.chat.pinPrompt', false);
   await until(async () => (await read('pinPrompt')) === false || null, 5000);
   await sleep(400);
   await pastLast();
   await sleep(400);
   const unpinned = await pinState();
   check(!unpinned.shown, 'with agentPlus.chat.pinPrompt off, nothing is pinned', unpinned);
-  await setting('pinPrompt', true);
+  await setting('agentPlus.chat.pinPrompt', true);
 
   // G7c. A message longer than agentPlus.chat.foldedMessageLines lines (8 by default) folds behind Show more; one no
   //      longer is shown whole. The pinned copy shows as many lines.
@@ -345,13 +345,13 @@ async function run(t) {
   await sleep(300);
   long = (await folds()).pop();
   check(!!long && long.folded && !long.less && Math.abs(long.height - 8 * long.line) <= 1, 'Show less folds it to eight lines again', long);
-  await setting('foldedMessageLines', 3);
+  await setting('agentPlus.chat.foldedMessageLines', 3);
   const at3 = await until(async () => { const l = (await folds()).pop(); return l && Math.abs(l.height - 3 * l.line) <= 1 ? l : null; }, 5000);
   check(!!at3 && at3.folded && at3.more, 'with agentPlus.chat.foldedMessageLines 3 the message folds to three lines at once', at3 || (await folds()).pop());
-  await setting('foldedMessageLines', 20);
+  await setting('agentPlus.chat.foldedMessageLines', 20);
   const at20 = await until(async () => { const l = (await folds()).pop(); return l && !l.folded ? l : null; }, 5000);
   check(!!at20 && !at20.more && at20.height >= at20.full - 1, 'and at 20, longer than the message, it is shown whole with no Show more', at20 || (await folds()).pop());
-  await setting('foldedMessageLines', undefined);
+  await setting('agentPlus.chat.foldedMessageLines', undefined);
   await until(async () => { const l = (await folds()).pop(); return l && l.folded ? l : null; }, 5000);
   await pastLast();
   await sleep(400);
@@ -372,7 +372,7 @@ async function run(t) {
   });
   const before = await focusOf();
   await chat.click('#input');
-  await page.keyboard.press('Control+Alt+KeyF');
+  await viaUi('agentPlus.chat.toggleFocusView', () => page.keyboard.press('Control+Alt+KeyF'));
   const on = await until(async () => { const f = await focusOf(); return f.on ? f : null; }, 10000);
   const set = await read('focusView');
   check(!!on && set === true && on.users === on.allUsers && on.tools === 0 && on.thinking === 0 && on.replies >= 1 && on.pressed === 'true'
@@ -385,6 +385,12 @@ async function run(t) {
   await chat.hover('#log').catch(() => {});
   const off = await until(async () => { const f = await focusOf(); return !f.on && (await read('focusView')) === false ? f : null; }, 10000);
   check(!!off && off.tools === before.tools && off.pressed === 'false', "the Focus button under the message box turns it off again, and the setting follows", off);
+  /* The setting itself turns it on and off as well. */
+  await setting('agentPlus.chat.focusView', true);
+  const bySetting = await until(async () => { const f = await focusOf(); return f.on && f.pressed === 'true' ? f : null; }, 10000);
+  await setting('agentPlus.chat.focusView', undefined);
+  const resetOff = await until(async () => { const f = await focusOf(); return !f.on && f.pressed === 'false' ? f : null; }, 10000);
+  check(!!bySetting && !!resetOff, 'agentPlus.chat.focusView set to true turns Focus view on in the open chat page, and reset it is off again', { bySetting, resetOff });
 
   // G8b. With an editor beside it the log is narrow, and the time of each message takes a line of its own, so that the
   //      text keeps one left edge. A reply's time has a line of its own at any width (chat/media/chat.css).

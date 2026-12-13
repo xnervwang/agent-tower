@@ -250,7 +250,8 @@ async function run(t) {
     // With the badge language set to chinese, the label and "to decide" are in Chinese: "监督 1 · 旁观 1" and "1 待你定".
     const LANG = 'supervisorBadgeLanguage';
     const langWas = await call('return vscode.workspace.getConfiguration("agentPlus.chat").inspect(arg).globalValue;', LANG);
-    const setLang = (value) => call('await vscode.workspace.getConfiguration("agentPlus.chat").update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key: LANG, value });
+    const { setting } = require('./window').helpers(call);
+    const setLang = (value) => setting('agentPlus.chat.supervisorBadgeLanguage', value);
     fs.writeFileSync(ownPlan, JSON.stringify({ format: 1, nodes: [{ title: 'Watch the docs pass', state: 'doing' },
       { title: 'Pick a name', state: 'waiting', waitingOn: 'user', question: 'Which name should the docs page take?' }] }));
     await setLang('chinese');

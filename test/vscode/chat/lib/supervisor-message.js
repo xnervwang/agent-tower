@@ -37,7 +37,8 @@ const centreLast = (frame) => frame.evaluate(() => {
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep, frameWith, chatUris, front, real } = t;
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
-  const setting = (value) => call('await vscode.workspace.getConfiguration("agentPlus.chat").update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key: KEY, value });
+  const helpers = require('./window').helpers(call);
+  const setting = (value) => helpers.setting('agentPlus.chat.supervisorBadgeLanguage', value);
   const inFront = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";');
   /* The pointer goes to the activity bar's edge before each picture, so that no button looks hovered. */
   const picture = async (name, opts) => { await page.mouse.move(2, 450); await shot(name, { part: EDITOR, ...opts }); };
@@ -149,7 +150,7 @@ async function run(t) {
     "the user's own message has the theme's focus colour for its bar and a fill of 18% of the theme's blue over the input background",
     { mine, focus: after1.focus, blue: after1.blue, input: after1.inputBg, want: mixed(after1.blue, after1.inputBg, 0.18), sup: s1 && s1.tint });
   /* A supervisor's message folds as the user's do: at two lines, the three lines of this one fold behind Show more. */
-  const foldTo = (n) => call('await vscode.workspace.getConfiguration("agentPlus.chat").update("foldedMessageLines", arg.n, vscode.ConfigurationTarget.Global); return true;', { n });
+  const foldTo = (n) => helpers.setting('agentPlus.chat.foldedMessageLines', n);
   const supFold = () => chat.evaluate(() => { const m = [...document.querySelectorAll('#log .msg.user.supervisor')].pop(); const c = m && m.querySelector('.fold-clip');
     return m ? { folded: c.classList.contains('folded'), more: !m.querySelector('.fold-more').hidden, height: c.getBoundingClientRect().height, full: c.scrollHeight } : null; });
   check(!!(await supFold()) && !(await supFold()).folded, "at the default eight lines the supervisor's three-line message is shown whole", await supFold());
