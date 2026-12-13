@@ -1,0 +1,101 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The page's side of a Codex conversation's agent map: the pill's words and dot (media/composer.js), the second lines of
+ * the wake-up's and the goal's cards, and how media/chat.js and media/chat.css draw their sections.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const C = require('../../media/composer');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const map = (o) => ({ shown: true, me: { title: 'T', dot: 'stopped' }, background: [], detached: [], runs: [], subagents: [], ...o });
+const wake = (o = {}) => ({ key: 'wakeup:t', kind: 'wakeup', id: 't', prompt: 'Check the build', everyMinutes: 10, nextMs: 1000, expiresMs: 2000, paused: false, ...o });
+const goal = (o = {}) => ({ key: 'goal', kind: 'goal', status: 'active', objective: 'Ship it', tokensUsed: 12345, tokenBudget: 50000, actions: ['pause', 'clear'], ...o });
+
+test("the pill counts codex exec runs and timers after the other work, and ends with the goal's word", () => {
+  assert.equal(C.mapSummary(map({ codexExec: [{}] })), '1 codex exec');
+  assert.equal(C.mapSummary(map({ codexExec: [{}, {}] })), '2 codex exec', 'as Codex Plus writes it');
+  assert.equal(C.mapSummary(map({ wakeups: [wake()] })), '1 timer');
+  assert.equal(C.mapSummary(map({ goal: goal() })), 'goal');
+  assert.equal(C.mapSummary(map({ subagents: [{}], detached: [{}], background: [{}], codexExec: [{}], wakeups: [wake()], goal: goal({ status: 'paused' }) })),
+    '1 subagent · 1 detached · 1 command · 1 codex exec · 1 timer · goal paused');
+  assert.deepEqual(Object.keys(C.GOAL_SHORT).map((s) => C.mapSummary(map({ goal: goal({ status: s }) }))),
+    ['goal', 'goal paused', 'goal blocked', 'goal: usage limit', 'goal: budget spent', 'goal done']);
+  assert.equal(C.mapSummary(map({ goal: goal({ status: 'brandNew' }) })), 'goal', 'a status Codex adds later');
+  assert.equal(C.mapSummary(map({ subagents: [{}], background: [{}, {}] })), '1 subagent · 2 commands', "OpenCode's map reads as before");
+});
+
+test("the pill's dot: red while the conversation waits, green while work runs, orange for a wake-up alone, grey otherwise", () => {
+  assert.equal(C.mapDot(map({ me: { dot: 'waiting' }, wakeups: [wake()] })), 'waiting');
+  assert.equal(C.mapDot(map({ detached: [{}] })), 'working');
+  assert.equal(C.mapDot(map({ codexExec: [{}], wakeups: [wake()] })), 'working', 'running work before the timer');
+  assert.equal(C.mapDot(map({ wakeups: [wake()] })), 'timer');
+  assert.equal(C.mapDot(map({ wakeups: [wake({ paused: true })] })), 'idle', 'a paused wake-up sends nothing');
+  assert.equal(C.mapDot(map({ goal: goal() })), 'idle');
+  assert.equal(C.mapDot(map({ me: { dot: 'working' }, goal: goal() })), 'idle', 'a turn is not work left running');
+  assert.equal(C.mapDot(null), '');
+  assert.equal(C.mapDot({ ...map({ detached: [{}] }), shown: false }), '');
+});
+
+test("the second lines of the goal's and the wake-up's cards", () => {
+  assert.deepEqual(C.goalMeta(goal()), ['in progress', '12,345 of 50,000 tokens']);
+  assert.deepEqual(C.goalMeta(goal({ status: 'budgetLimited', tokenBudget: 0, tokensUsed: 7 })), ['budget spent', '7 tokens, no budget']);
+  assert.deepEqual(Object.keys(C.GOAL_STATE).map((s) => C.goalMeta(goal({ status: s }))[0]),
+    ['in progress', 'paused', 'blocked', 'stopped at the usage limit', 'budget spent', 'done']);
+  assert.deepEqual(C.goalMeta(null), ['goal', '0 tokens, no budget']);
+  const stamp = (ms) => `t${ms}`;
+  assert.deepEqual(C.wakeupMeta(wake(), stamp), ['every 10 min', 'next t1000', 'until t2000']);
+  assert.deepEqual(C.wakeupMeta(wake({ paused: true, nextMs: 0 }), stamp), ['every 10 min', 'paused until the next turn starts', 'until t2000']);
+  assert.deepEqual(C.wakeupMeta(wake({ nextMs: 0, expiresMs: 0 }), stamp), ['every 10 min']);
+  assert.equal(C.firstLine('\n  \n  Check the build  \nthen report'), 'Check the build');
+  assert.equal(C.firstLine(''), '');
+});
+
+test('the page draws the wake-up and goal sections only from their fields, with their cards opening to the whole text', () => {
+  assert.match(PAGE, /if \(wakes\.length\) body\.append\(mapSection\('map-wakeups', 'Wake-ups', wakes\.length, WAKE_NOTE, wakes\.map\(wakeupItem\)\)\);/);
+  assert.match(PAGE, /if \(m\.goal && typeof m\.goal === 'object'\) body\.append\(mapSection\('map-goal', 'Goal', 1, GOAL_NOTE, \[goalItem\(m\.goal\)\]\)\);/);
+  assert.ok(PAGE.indexOf("'map-work', 'Work left running'") < PAGE.indexOf("'map-wakeups', 'Wake-ups'")
+    && PAGE.indexOf("'map-wakeups', 'Wake-ups'") < PAGE.indexOf("'map-goal', 'Goal'"), "in Codex Plus's order: work, wake-ups, goal");
+  assert.match(PAGE, /const GOAL_NOTE = 'Codex starts another turn each time the conversation is idle, until the goal is done\. Click it to read the goal\.';/);
+  assert.match(PAGE, /const WAKE_NOTE = 'Sent when the conversation is idle\. Click one to read its prompt\.';/);
+  assert.match(PAGE, /foldCard\('wakeup', w\.paused \? 'idle' : 'timer'/, 'a wake-up that will be sent has the orange dot, a paused one the grey');
+  assert.match(PAGE, /foldCard\('goal', 'idle'/);
+  assert.match(PAGE, /return withActs\(card, w\.key, \['remove'\]\);/);
+  assert.match(PAGE, /return withActs\(card, g\.key, Array\.isArray\(g\.actions\) \? g\.actions : \[\]\);/, "the goal's buttons are the ones it offers");
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'mapAction', key, action: act\.dataset\.act \}\);/);
+  assert.match(PAGE, /m\.type === 'mapAction'\) \{\n\s+acting\.delete\(String\(m\.key \|\| ''\)\);/, 'the buttons come back once the extension answers');
+  assert.match(PAGE, /const dot = C\.mapDot\(m\) \|\| 'working';/);
+  assert.match(PAGE, /\.\.\.listOf\(m\.runs\), \.\.\.listOf\(m\.codexExec\)\];/, 'a codex exec is work left running');
+  assert.match(PAGE, /codexExec: 'codex exec'/);
+});
+
+test('Codex gets its own words for the work it stops, and OpenCode keeps its own', () => {
+  assert.match(PAGE, /const ENGINE_STOP_TIP = 'Asks Codex to stop it\.';/);
+  assert.match(PAGE, /e\.stop === 'engine' && e\.kind === 'command' \? ENGINE_STOP_TIP : STOP_TIP/);
+  assert.match(PAGE, /const words = AGENT === 'Codex' \? \{ \.\.\.NO_STOP, \.\.\.CODEX_NO_STOP \} : NO_STOP;/);
+  assert.match(PAGE, /subagent: 'OpenCode cannot stop one subagent on its own; stopping the turn stops its subagents\.'/);
+  assert.match(PAGE, /commands OpenCode moved to the '\n\s+\+ 'background, commands that left OpenCode, and opencode runs\./);
+});
+
+test("the new dots, the pill's two new colours and the opened card use the theme's colours", () => {
+  const rule = (sel) => { const at = CSS.indexOf(`${sel} {`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('}', at)); };
+  assert.match(rule('.map-dot.dot-timer'), /background: var\(--vscode-charts-orange\);/);
+  assert.match(rule('.map-dot.dot-idle'), /background: var\(--vscode-descriptionForeground\);/);
+  assert.match(rule('#background[data-dot="timer"] > summary::before'), /var\(--vscode-charts-orange\)/);
+  assert.match(rule('#background[data-dot="idle"] > summary::before'), /var\(--vscode-descriptionForeground\)/);
+  const full = rule('.map-full');
+  assert.match(full, /background: var\(--vscode-textCodeBlock-background\);/);
+  assert.match(full, /border-radius: 8px;/);
+  assert.match(rule('.map-fold > summary'), /list-style: none;/);
+  for (const sel of ['.map-dot.dot-timer', '.map-dot.dot-idle', '.map-fold', '.map-fold > summary', '.map-more', '.map-full']) {
+    assert.doesNotMatch(rule(sel), /#[0-9a-f]{3,8}\b|rgba?\(/i, `${sel} writes no colour of its own`);
+  }
+});
