@@ -1582,6 +1582,74 @@ body.vscode-high-contrast .exit-code {
   border-left: 2px solid var(--rule);
 }
 
+/* A plan Codex proposes: a card of its Markdown under the row's time, cut at about twenty lines until Expand plan. */
+.plan-box {
+  clear: left;
+  margin-top: 4px;
+  border: 0.5px solid var(--box-edge);
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+  overflow: hidden;
+}
+.plan-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 12px;
+}
+.plan-title {
+  font-weight: 600;
+}
+.plan-state {
+  flex: 1 1 auto;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.plan-act {
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--muted);
+  background: transparent;
+}
+.plan-act:hover {
+  color: var(--vscode-foreground);
+  background: var(--pill);
+}
+.plan-act.copied {
+  color: var(--ok);
+}
+.plan-md {
+  padding: 0 16px 12px;
+  max-height: 360px;
+  overflow: hidden;
+}
+.plan-card.plan-whole .plan-md {
+  max-height: none;
+}
+.plan-more {
+  display: block;
+  margin: 0 auto 8px;
+  padding: 0 8px;
+  line-height: 24px;
+  font-size: var(--small);
+  border-radius: 6px;
+}
+/* A code review's start, drawn as a compaction's line is; its prompt folds under it. */
+.review-start .compaction-label {
+  max-width: 80%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-prompt .md {
+  white-space: pre-wrap;
+}
+
 /* ---------- subagents ---------- */
 
 .from-sub {

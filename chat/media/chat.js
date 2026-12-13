@@ -192,14 +192,24 @@
   }
 
   /* The ids Focus view hides: everything but your messages, the last text of each turn, the figures, compaction lines,
-     error notices, and the permission requests and questions still waiting. */
+     error notices, the permission requests and questions still waiting, and a plan Codex proposes. The last text is
+     the turn's answer: a text Codex marks as its narration between calls (phase 'commentary') folds away with the calls
+     once a text that is not narration follows it, as Codex's own page folds it into the turn's work. */
   function focusHidden(items) {
     const last = new Map();
-    for (const it of items || []) if (it && it.kind === 'text') last.set(it.turn != null ? it.turn : `@${it.id}`, it.id);
+    const answered = new Set();
+    for (const it of items || []) {
+      if (!it || it.kind !== 'text') continue;
+      const turn = it.turn != null ? it.turn : `@${it.id}`;
+      if (it.phase === 'commentary' && answered.has(turn)) continue;
+      last.set(turn, it.id);
+      if (it.phase !== 'commentary') answered.add(turn);
+    }
     const kept = new Set(last.values());
     const out = new Set();
     for (const it of items || []) {
       if (!it || ['user', 'figures', 'compaction'].includes(it.kind)) continue;
+      if (it.kind === 'other' && it.otherKind === 'plan') continue;
       if (it.kind === 'text' && kept.has(it.id)) continue;
       if ((it.kind === 'permission' || it.kind === 'question') && !it.decision) continue;
       if (it.kind === 'notice' && it.level === 'error') continue;
@@ -1651,6 +1661,9 @@
   /* An other row is drawn as a tool call: its name and line, a dot for its state, and a body that opens to its change,
      its text and its detail. Raw reasoning is drawn folded, as Thinking is. */
   function createOther(entry, item) {
+    const style = O.otherStyle(item);
+    if (style === 'plan') { createPlan(entry); return; }
+    if (style === 'review') { createReview(entry); return; }
     if (item.otherKind === 'reasoning') {
       entry.el = el('details', 'reasoning other-raw tl');
       const summary = el('summary');
@@ -1686,6 +1699,8 @@
     entry.el.append(meta, entry.head, entry.bodyBox);
   }
   function fillOther(entry, item, prev) {
+    if (entry.plan) { fillPlan(entry, item); return; }
+    if (entry.review) { fillReview(entry, item); return; }
     stampIn(entry.time, item, item.doneAt && item.doneAt !== item.at ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
     if (entry.raw) {
       put(entry.label, item.title || 'Raw reasoning');
@@ -1721,6 +1736,104 @@
       if (!markdown && !change) setText(entry, 'textShown', entry.textPre, text);
       setText(entry, 'detailShown', entry.detailPre, detail);
     }
+  }
+
+  /* The words an image a call made is described by: the prompt it was made from, as the row's line has it. */
+  const summarizedPrompt = (item) => String((item && item.summary) || 'Generated image').slice(0, 300);
+
+  /* A plan Codex proposes, as its own page draws it: a card titled Plan with its Markdown, a copy button and a button that
+     folds it to its title. A long plan shows its start until Expand plan; the card watches its size to know. */
+  const planWatch = new ResizeObserver((list) => { for (const r of list) { const e = planOf.get(r.target); if (e) paintPlanSize(e); } });
+  const planOf = new WeakMap();
+  function createPlan(entry) {
+    entry.plan = true;
+    entry.el = el('div', 'plan-card tl');
+    const { meta, time } = metaRow();
+    entry.time = time;
+    const box = el('div', 'plan-box');
+    const top = el('div', 'plan-head');
+    entry.label = el('span', 'plan-title');
+    entry.state = el('span', 'plan-state');
+    entry.copyBtn = el('button', 'plan-act plan-copy');
+    entry.copyBtn.type = 'button';
+    entry.copyBtn.title = 'Copy the plan';
+    entry.copyBtn.setAttribute('aria-label', 'Copy the plan');
+    entry.copyBtn.append(icon('copy'));
+    entry.foldBtn = el('button', 'plan-act plan-fold');
+    entry.foldBtn.type = 'button';
+    entry.foldBtn.append(icon('chevron-up'));
+    top.append(entry.label, entry.state, entry.copyBtn, entry.foldBtn);
+    entry.body = el('div', 'md plan-md');
+    entry.moreBtn = el('button', 'plan-more');
+    entry.moreBtn.type = 'button';
+    entry.moreBtn.hidden = true;
+    box.append(top, entry.body, entry.moreBtn);
+    entry.el.append(meta, box);
+    entry.copyBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      api.postMessage({ type: 'copy', text: (entry.item && entry.item.text) || '' });
+      entry.copyBtn.classList.add('copied');
+      entry.copyBtn.replaceChildren(icon('check'));
+      setTimeout(() => { entry.copyBtn.classList.remove('copied'); entry.copyBtn.replaceChildren(icon('copy')); }, 1500);
+    });
+    entry.foldBtn.addEventListener('click', (e) => { e.stopPropagation(); entry.planFolded = !entry.planFolded; paintPlan(entry); });
+    entry.moreBtn.addEventListener('click', (e) => { e.stopPropagation(); entry.planWhole = !entry.planWhole; paintPlan(entry); });
+    planOf.set(entry.body, entry);
+    planWatch.observe(entry.body);
+  }
+  function fillPlan(entry, item) {
+    stampIn(entry.time, item);
+    const h = O.planHead(item);
+    entry.el.className = `plan-card tl state-${item.state}`;
+    put(entry.label, h.title);
+    put(entry.state, h.state);
+    if ((item.text || '') !== entry.text) {
+      entry.text = item.text || '';
+      scheduleRender(entry);
+      /* Once drawn, the plan may have grown past its cut while its box kept its height, which the watch does not see. */
+      requestAnimationFrame(() => requestAnimationFrame(() => paintPlanSize(entry)));
+    }
+    paintPlan(entry);
+  }
+  function paintPlan(entry) {
+    const folded = !!entry.planFolded;
+    entry.el.classList.toggle('plan-folded', folded);
+    entry.el.classList.toggle('plan-whole', !!entry.planWhole);
+    entry.body.hidden = folded;
+    entry.foldBtn.replaceChildren(icon(folded ? 'chevron-down' : 'chevron-up'));
+    entry.foldBtn.title = folded ? 'Show the plan' : 'Fold the plan to its title';
+    entry.foldBtn.setAttribute('aria-expanded', folded ? 'false' : 'true');
+    put(entry.moreBtn, entry.planWhole ? 'Collapse plan' : 'Expand plan');
+    paintPlanSize(entry);
+  }
+  /* Expand plan shows only while the plan is cut short, or once it was pressed. */
+  function paintPlanSize(entry) {
+    const cut = !entry.planFolded && !entry.planWhole && entry.body.scrollHeight > entry.body.clientHeight + 1;
+    entry.moreBtn.hidden = entry.planFolded || !(cut || entry.planWhole);
+  }
+
+  /* The start of a code review Codex runs: a line across the log naming what it reviews, as a compaction's line is
+     drawn, with the review's prompt folded under it when the event brings it. Its end replaces it. */
+  function createReview(entry) {
+    entry.review = true;
+    entry.el = el('div', 'compaction review-start');
+    const row = el('div', 'compaction-line');
+    entry.label = el('span', 'compaction-label');
+    row.append(entry.label);
+    entry.details = el('details', 'compaction-summary review-prompt');
+    entry.promptLine = el('summary');
+    entry.body = el('div', 'md plain');
+    entry.details.append(entry.promptLine, entry.body);
+    entry.el.append(row, entry.details);
+  }
+  function fillReview(entry, item) {
+    const r = O.reviewLine(item);
+    entry.el.className = `compaction review-start status-${item.state === 'running' ? 'running' : item.state === 'error' ? 'failed' : 'completed'}`;
+    put(entry.label, r.label);
+    entry.label.title = item.title || '';
+    put(entry.promptLine, r.promptLine);
+    put(entry.body, r.prompt);
+    entry.details.hidden = !r.prompt;
   }
 
   /* A hook's feedback or a notice Agent Plus sent the agent: one grey line that opens to the whole text. */
@@ -1867,7 +1980,10 @@
         entry.endLine.append(icon('check'), el('span', null, 'Success'));
         entry.endLine.hidden = true;
         entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.inBox, entry.outBox, entry.endLine);
-        entry.el.append(meta, entry.head, entry.bodyBox);
+        /* An image the call made shows under its row whether or not the row is open, as a reply's image shows. */
+        entry.madeBox = el('div', 'md tool-image');
+        entry.madeBox.hidden = true;
+        entry.el.append(meta, entry.head, entry.madeBox, entry.bodyBox);
         break;
       }
       case 'permission': {
@@ -2212,6 +2328,19 @@
         entry.outBox.hidden = !(result || ended.noOutput) || (!!todos && item.state !== 'error');
         entry.outBox.classList.toggle('no-output', ended.noOutput);
         entry.endLine.hidden = !ended.success;
+        const made = O.generatedImage(item.name, item.state, result);
+        if (made !== (entry.made || '')) {
+          entry.made = made;
+          entry.madeBox.replaceChildren();
+          if (made) {
+            const img = el('img');
+            img.setAttribute('src', made);
+            img.alt = summarizedPrompt(item);
+            entry.madeBox.append(img);
+            placeImages(entry.madeBox);
+          }
+        }
+        entry.madeBox.hidden = !made;
         /* A subagent's call shows the prompt it gave, on one line until opened, and the result it got back. */
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
         else entry.head.title = asking ? 'Answer it in the box above the message box' : entry.open ? 'Hide the input and result' : 'Show the input and result';

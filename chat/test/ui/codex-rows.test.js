@@ -93,3 +93,69 @@ test("a Codex command that ended well says Success, and one that printed nothing
   assert.match(CSS, /\.tool-out\.no-output pre \{[^}]*color: var\(--muted\);/);
   assert.match(CSS, /\.tool-end \{[^}]*justify-content: flex-end;/);
 });
+
+test("a plan Codex proposes is a card of its Markdown, and a review's start a line naming what it reviews", () => {
+  assert.equal(O.otherStyle({ otherKind: 'plan' }), 'plan');
+  assert.equal(O.otherStyle({ otherKind: 'enteredReviewMode' }), 'review');
+  assert.equal(O.otherStyle({ otherKind: 'exitedReviewMode' }), 'review', 'its end replaces the start and keeps its drawing');
+  assert.equal(O.otherStyle({ otherKind: 'reasoning' }), 'raw');
+  assert.equal(O.otherStyle({ otherKind: 'turn/diff/updated' }), 'row');
+  assert.deepEqual(O.planHead({ state: 'running' }), { title: 'Plan', state: 'Writing…' });
+  assert.deepEqual(O.planHead({ state: 'done' }), { title: 'Plan', state: '' });
+  assert.deepEqual(O.reviewLine({ title: 'Code review: current changes', state: 'running' }), { label: 'Code review: current changes', prompt: '', promptLine: '' });
+  assert.deepEqual(O.reviewLine({ title: 'Code review', state: 'done', text: ' Review the changes.\nGive findings. ' }),
+    { label: 'Code review', prompt: 'Review the changes.\nGive findings.', promptLine: 'Review prompt: Review the changes.' });
+  assert.equal(O.reviewLine({ title: 'Code review: main', state: 'aborted' }).label, 'Code review stopped: main');
+  const s = run([
+    { type: 'turnStart', turnId: 't1', at: 1 },
+    { type: 'other', kind: 'enteredReviewMode', title: 'Code review: current changes', id: 'review:r1', status: 'running', at: 2 },
+    { type: 'other', kind: 'exitedReviewMode', title: 'Code review: current changes', id: 'review:r1', status: 'done', at: 5 },
+    { type: 'other', kind: 'plan', title: 'Proposed plan', id: 'plan:p1', status: 'done', text: '# Dry run\n\n1. Add a flag.', at: 6 },
+  ]);
+  const rows = ofKind(s, 'other');
+  assert.equal(rows.length, 2);
+  assert.deepEqual([rows[0].otherKind, rows[0].state], ['exitedReviewMode', 'done']);
+  assert.equal(rows[1].text, '# Dry run\n\n1. Add a flag.');
+  assert.match(PAGE, /const style = O\.otherStyle\(item\);\n\s+if \(style === 'plan'\) \{ createPlan\(entry\); return; \}\n\s+if \(style === 'review'\) \{ createReview\(entry\); return; \}/);
+  assert.match(PAGE, /if \(entry\.plan\) \{ fillPlan\(entry, item\); return; \}\n\s+if \(entry\.review\) \{ fillReview\(entry, item\); return; \}/);
+  assert.match(PAGE, /entry\.body = el\('div', 'md plan-md'\);/);
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: \(entry\.item && entry\.item\.text\) \|\| '' \}\);/, 'the copy button copies the plan');
+  assert.match(PAGE, /put\(entry\.moreBtn, entry\.planWhole \? 'Collapse plan' : 'Expand plan'\);/);
+  assert.match(PAGE, /entry\.details = el\('details', 'compaction-summary review-prompt'\);/);
+  assert.match(PAGE, /entry\.details\.hidden = !r\.prompt;/);
+  assert.match(CSS, /\.plan-md \{[^}]*max-height: 360px;/);
+  assert.match(CSS, /\.plan-card\.plan-whole \.plan-md \{\n\s+max-height: none;/);
+  assert.match(CSS, /\.plan-box \{[^}]*border-radius: 8px;/);
+});
+
+const P = require('../../media/chat.js');
+
+test('Focus view keeps a proposed plan, and folds narration away once the answer follows it', () => {
+  const items = [
+    { id: 'i1', kind: 'user', turn: 't1' },
+    { id: 'i2', kind: 'text', turn: 't1', phase: 'commentary', text: 'Looking.' },
+    { id: 'i3', kind: 'tool', turn: 't1', name: 'shell', state: 'done' },
+    { id: 'i4', kind: 'text', turn: 't1', phase: 'final_answer', text: 'Done.' },
+    { id: 'i5', kind: 'text', turn: 't1', phase: 'commentary', text: 'One more check.' },
+    { id: 'i6', kind: 'other', turn: 't1', otherKind: 'plan', text: '1. a' },
+    { id: 'i7', kind: 'other', turn: 't1', otherKind: 'turn/diff/updated' },
+    { id: 'i8', kind: 'user', turn: 't2' },
+    { id: 'i9', kind: 'text', turn: 't2', phase: 'commentary', text: 'Still working.' },
+  ];
+  assert.deepEqual([...P.focusHidden(items)], ['i2', 'i3', 'i5', 'i7'], 'the answer, the plan and a turn with narration alone keep their rows');
+  const plain = [{ id: 'i1', kind: 'text', turn: 't1', text: 'a' }, { id: 'i2', kind: 'text', turn: 't1', text: 'b' }];
+  assert.deepEqual([...P.focusHidden(plain)], ['i1'], 'without phases the last text is kept');
+});
+
+test('an image Codex generated shows under its row, by the path its result gives', () => {
+  assert.equal(O.generatedImage('imageGeneration', 'done', '/w/images/chart.png'), '/w/images/chart.png');
+  assert.equal(O.generatedImage('imageGeneration', 'done', 'C:\\w\\chart.webp\nsaved'), 'C:\\w\\chart.webp');
+  assert.equal(O.generatedImage('imageGeneration', 'error', '/w/chart.png'), '', 'not a failed one');
+  assert.equal(O.generatedImage('imageGeneration', 'done', 'The image was refused.'), '');
+  assert.equal(O.generatedImage('imageGeneration', 'done', '/w/notes.txt'), '');
+  assert.equal(O.generatedImage('read', 'done', '/w/chart.png'), '', 'only an image the call made');
+  assert.match(PAGE, /entry\.madeBox = el\('div', 'md tool-image'\);/);
+  assert.match(PAGE, /entry\.el\.append\(meta, entry\.head, entry\.madeBox, entry\.bodyBox\);/, 'outside the body, so it shows while the row is closed');
+  assert.match(PAGE, /const made = O\.generatedImage\(item\.name, item\.state, result\);/);
+  assert.match(PAGE, /entry\.madeBox\.append\(img\);\n\s+placeImages\(entry\.madeBox\);/, 'loaded as a reply image is');
+});
