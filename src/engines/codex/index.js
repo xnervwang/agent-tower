@@ -76,12 +76,61 @@ function bundledCodex(extensionPath, { platform = process.platform, arch = proce
   return file && fs.existsSync(file) ? file : '';
 }
 
-function onPath(env = process.env, platform = process.platform) {
+const isFile = (f) => { try { return fs.statSync(f).isFile(); } catch (_) { return false; } };
+
+/* The line of npm's .cmd launcher (cmd-shim) that runs the package's program, `"%dp0%\<path from the launcher's
+   folder>" %*`, as npm's read-cmd-shim finds it; chat/src/opencode/server.js reads OpenCode's the same way. */
+const CMD_SHIM_TARGET = /"%(?:~dp0|dp0%)\\([^"]+?)"\s+%[*]/;
+/* The target triple of the codex.exe in npm's @openai/codex for each Windows arch, as its bin/codex.js names them. */
+const WINDOWS_TRIPLES = Object.freeze({ x64: 'x86_64-pc-windows-msvc', arm64: 'aarch64-pc-windows-msvc' });
+
+/*
+ * The codex.exe that the .cmd launcher `file` runs, or '' when it runs none that is there. Node starts a .cmd only
+ * through cmd.exe (CVE-2024-27980: EINVAL without the shell option), and neither this engine nor the conversation
+ * host's runner starts a shell, so the program behind the launcher is started instead. npm's codex.cmd runs
+ * @openai/codex's bin/codex.js, which runs vendor/<target triple>/bin/codex.exe of the platform's package
+ * (@openai/codex-win32-x64), found as Node resolves that package from the script's real folder, else of its own
+ * vendor folder; this looks in the same places. A launcher that names a codex.exe itself gives that.
+ *   arch, readFile, exists(file), realpath(dir)   for the checks
+ */
+function cmdTarget(file, { arch = process.arch, readFile = fs.readFileSync, exists = isFile, realpath = fs.realpathSync } = {}) {
+  let text;
+  try { text = String(readFile(file)); } catch (_) { return ''; }
+  const m = CMD_SHIM_TARGET.exec(text);
+  if (!m) return '';
+  const target = path.join(path.dirname(file), ...m[1].split('\\'));
+  if (/\.exe$/i.test(target)) return /^codex\.exe$/i.test(path.basename(target)) && exists(target) ? target : '';
+  const triple = WINDOWS_TRIPLES[arch];
+  if (!triple || path.basename(target).toLowerCase() !== 'codex.js' || path.basename(path.dirname(target)).toLowerCase() !== 'bin') return '';
+  let root = path.dirname(path.dirname(target));
+  try { root = realpath(root); } catch (_) { /* as written */ }
+  const exe = (pkg) => path.join(pkg, 'vendor', triple, 'bin', 'codex.exe');
+  for (let dir = path.join(root, 'bin'); ; dir = path.dirname(dir)) {
+    if (path.basename(dir).toLowerCase() !== 'node_modules') {
+      const f = exe(path.join(dir, 'node_modules', '@openai', `codex-win32-${arch}`));
+      if (exists(f)) return f;
+    }
+    if (path.dirname(dir) === dir) break;
+  }
+  return exists(exe(root)) ? exe(root) : '';
+}
+
+/*
+ * The first codex on PATH that can be started without a shell: on Windows codex.exe, or the codex.exe behind a
+ * codex.cmd (cmdTarget). `skipped` gets each launcher passed over because it runs no codex.exe that is there.
+ */
+function onPath(env = process.env, platform = process.platform, { arch = process.arch, skipped = [], ...seams } = {}) {
   const names = platform === 'win32' ? ['codex.exe', 'codex.cmd'] : ['codex'];
-  for (const dir of String(env.PATH || env.Path || '').split(path.delimiter)) {
+  const exists = seams.exists || isFile;
+  for (const raw of String(env.PATH || env.Path || '').split(path.delimiter)) {
+    const dir = raw.replace(/^"(.*)"$/, '$1');
     for (const n of names) {
       const f = dir && path.join(dir, n);
-      try { if (f && fs.statSync(f).isFile()) return f; } catch (_) { /* not here */ }
+      if (!f || !exists(f)) continue;
+      if (!/\.cmd$/i.test(n)) return f;
+      const exe = cmdTarget(f, { arch, exists, ...seams });
+      if (exe) return exe;
+      skipped.push(f);
     }
   }
   return '';
@@ -134,7 +183,8 @@ function modelInfoOf(m) {
  * contextWindow, skillsListBudget and disabledSkills settings (src/engines/codex/codex-config.js), applied to each
  * conversation it starts, resumes or forks. For tests also spawn, proc (the /proc folder), hostPid (in place of this
  * extension host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of
- * LEAVING_WAIT_MS), alive(pid) (whether a process runs, where there is no /proc to read).
+ * LEAVING_WAIT_MS), alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of
+ * process.platform and process.arch, for finding the program).
  */
 function createEngine(ctx = {}) {
   const log = (line) => { try { if (ctx.log) ctx.log(`codex: ${line}`); } catch (_) { /* not logged */ } };
@@ -165,8 +215,20 @@ function createEngine(ctx = {}) {
 
   const fireSessions = (ev) => { for (const fn of [...sessionListeners]) { try { fn(ev); } catch (e) { log(`session listener: ${e.message}`); } } };
 
+  /* On Windows a codex.cmd on PATH stands for the codex.exe it runs; one that runs none is passed over, said once. */
+  const skippedSaid = new Set();
   async function program() {
-    return onPath(baseEnv) || bundledCodex(codexExtension(ctx.home || os.homedir())) || '';
+    const platform = ctx.platform || process.platform;
+    const arch = ctx.arch || process.arch;
+    const skipped = [];
+    const found = onPath(baseEnv, platform, { arch, skipped })
+      || bundledCodex(codexExtension(ctx.home || os.homedir()), { platform, arch }) || '';
+    for (const f of skipped) {
+      if (skippedSaid.has(f)) continue;
+      skippedSaid.add(f);
+      log(`${f} was passed over: it is a script that starts no codex.exe, and a script cannot be started without a shell`);
+    }
+    return found;
   }
 
   /* `channel` is the name of the channel whose app-server sent it. */
@@ -197,6 +259,14 @@ function createEngine(ctx = {}) {
     entry.ready = (async () => {
       const launch = launchOf(channel, { program: channel.program ? '' : await program(), args: ['app-server'], baseEnv });
       if (!launch) throw new EngineError('notFound', 'Codex is not installed: no codex program on PATH or in Codex\'s VS Code extension');
+      /* A channel's own program given as npm's codex.cmd: on Windows a script starts only through a shell, which neither
+         this window nor a runner uses, so the codex.exe it runs is started instead. */
+      if ((ctx.platform || process.platform) === 'win32' && /\.cmd$/i.test(launch.command)) {
+        const exe = cmdTarget(launch.command, { arch: ctx.arch || process.arch });
+        if (!exe) throw new EngineError('notFound', `The program of the Codex channel "${key}", ${launch.command}, is a script that starts no codex.exe here. Give the path of codex.exe itself.`);
+        log(`channel ${key}: ${launch.command} starts ${exe}, which is started instead`);
+        launch.command = exe;
+      }
       const handle = await startAppServer({ program: launch.command, args: launch.args, env: { ...launch.env, [HOST_ENV]: String(hostPid) } }, {
         clientInfo: { name: 'agent_plus', title: 'Agent Plus', version },
         log,
@@ -585,4 +655,4 @@ function createEngine(ctx = {}) {
   return engine;
 }
 
-module.exports = { createEngine, modelInfoOf, bundledCodex, codexExtension, ID, LABEL };
+module.exports = { createEngine, modelInfoOf, bundledCodex, codexExtension, onPath, cmdTarget, ID, LABEL };
