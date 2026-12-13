@@ -549,8 +549,21 @@ function claudeDataDir() {
   return path.join(data, moved ? name : earlier);
 }
 
+/*
+ * The folder of the supervisors' table: while Claude Code Plus is not installed Agent Plus keeps it in a folder of its
+ * own, which it names in AGENT_PLUS_SUPERVISORS for the OpenCode it starts and marks with owner.json for any other
+ * (hooks/claude_data.py supervisors()); else Claude Code Plus's data folder.
+ */
+function supervisorsDir() {
+  const given = process.env.AGENT_PLUS_SUPERVISORS || '';
+  if (given && path.isAbsolute(given)) return given;
+  const home = path.join(process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan'), 'supervisors');
+  try { if (fs.statSync(path.join(home, 'owner.json')).isFile()) return home; } catch (_) { /* Claude Code Plus keeps it */ }
+  return claudeDataDir();
+}
+
 function stewardTable() {
-  const dir = claudeDataDir();
+  const dir = supervisorsDir();
   if (!dir) return null;
   try { return JSON.parse(fs.readFileSync(path.join(dir, 'stewards.json'), 'utf8')); } catch (_) { return null; }
 }

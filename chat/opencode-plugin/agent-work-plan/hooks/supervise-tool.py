@@ -60,7 +60,7 @@ def main():
     caller = "%s:%s" % (plan_agent.SOURCE_ID, asked["session"])
     plans = sys.argv[1] if len(sys.argv) > 1 and os.path.isabs(sys.argv[1]) else steward.own_dir([])
     if kind == "list":
-        print(steward.turn_text(caller, steward_table.claude_data_dir(), plans, record=False) or NOTHING_LISTED)
+        print(steward.turn_text(caller, steward_table.supervisors_dir(), plans, record=False) or NOTHING_LISTED)
         return 0
     if kind == "peek":
         print(peek(caller, given(asked, "key", ""), said=given(asked, "said", False) is True))

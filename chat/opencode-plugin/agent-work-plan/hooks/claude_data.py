@@ -26,6 +26,11 @@ selects NAME while it is empty.
 Before moving anything, Claude Code Plus checks whether it can create a link named EARLIER_NAME in
 <config>/plugins/data. If it cannot, nothing moves and the plugin stays registered under the earlier marketplace name.
 
+While Claude Code Plus is not installed, Agent Plus keeps the supervisors' table, the relay folder and their window
+entries in the folder SUPERVISORS of its shared folder (supervisors()), and its own Claude Code plugin keeps Claude
+Code's plans in its data folder AGENT_PLUS_NAME (claude_plans()). Claude Code deletes a plugin's data folder when the
+plugin is uninstalled, so Agent Plus copies the table from Claude Code Plus's folder once, when it takes it over.
+
 Which folder is in use is worked out again on every call: the move can happen while a script runs, and some scripts run
 as long as a conversation. Only os is imported, so that a hook can ask this before it decides whether it has anything to
 do.
@@ -38,6 +43,13 @@ NAME = "agent-work-plan-claude-code-plus"
 EARLIER_NAME = "agent-work-plan-claude-code-extras"
 NAMES = (NAME, EARLIER_NAME)
 MARK = "data-folder.json"
+# Agent Plus's own Claude Code plugin keeps its data folder under this name, used while Agent Plus keeps the supervisors.
+AGENT_PLUS_NAME = "agent-work-plan-agent-plus"
+# Agent Plus sets this for the processes it starts, to the folder of the supervisors' table while it keeps the table.
+SUPERVISORS_ENV = "AGENT_PLUS_SUPERVISORS"
+# The folder Agent Plus keeps the supervisors' table in, under its shared folder, and the file that says it does.
+SUPERVISORS = "supervisors"
+OWNER = "owner.json"
 
 
 def folder_in(parent):
@@ -55,6 +67,40 @@ def config_dir(env=None):
 def folder(env=None):
     """folder_in() for <config>/plugins/data, <config> being config_dir(env)."""
     return folder_in(os.path.join(config_dir(env), "plugins", "data"))
+
+
+def shared_home(env=None):
+    """Agent Plus's shared folder: AGENT_WORK_PLAN_HOME, else ~/.agent-work-plan (its src/files.js sharedHome)."""
+    env = os.environ if env is None else env
+    return env.get("AGENT_WORK_PLAN_HOME") or os.path.join(os.path.expanduser("~"), ".agent-work-plan")
+
+
+def kept_by_agent_plus(env=None):
+    """The folder of the supervisors' table when Agent Plus keeps the table, else "". Agent Plus keeps it while Claude
+    Code Plus is not installed: it names the folder in SUPERVISORS_ENV for the processes it starts, and writes OWNER in
+    it, which the other processes go by."""
+    env = os.environ if env is None else env
+    given = env.get(SUPERVISORS_ENV, "")
+    if given and os.path.isabs(given):
+        return given
+    home = os.path.join(shared_home(env), SUPERVISORS)
+    return home if os.path.isfile(os.path.join(home, OWNER)) else ""
+
+
+def supervisors(data=None, env=None):
+    """The folder of the supervisors' table, the relay folder and the window entries that go with them: Agent Plus's
+    while it keeps them (kept_by_agent_plus), else Claude Code Plus's plugin data folder, `data` when given."""
+    return kept_by_agent_plus(env) or (followed(data) if data else folder(env))
+
+
+def claude_plans(data=None, env=None):
+    """The folder of Claude Code's plans: `data` when given, the plugin data folder of the Claude Code conversation
+    asking; else Agent Plus's Claude Code plugin's while Agent Plus keeps the supervisors, else Claude Code Plus's."""
+    if data:
+        return followed(data)
+    if kept_by_agent_plus(env):
+        return os.path.join(config_dir(env), "plugins", "data", AGENT_PLUS_NAME)
+    return folder(env)
 
 
 def followed(path):

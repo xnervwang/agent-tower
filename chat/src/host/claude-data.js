@@ -12,6 +12,10 @@
  * use is found again at every call of folder() and folderIn(), since Claude Code Plus can move it while this window
  * runs. The work plan plugin's index.js runs inside OpenCode as a single file and so picks the folder with code of its
  * own.
+ *
+ * While Claude Code Plus is not installed, Agent Plus keeps the supervisors' table in its own folder instead
+ * (supervisors() below, claude_data.supervisors() in the plugin): the folder named by AGENT_PLUS_SUPERVISORS, set for
+ * the processes Agent Plus starts, else supervisors/ in Agent Plus's shared folder once owner.json is in it.
  */
 const fs = require('fs');
 const os = require('os');
@@ -54,4 +58,16 @@ function folderIn(parent, given = names()) {
 /** folderIn() for <config>/plugins/data, <config> being configDir(env). */
 const folder = (env = process.env) => folderIn(path.join(configDir(env), 'plugins', 'data'));
 
-module.exports = { RULE, namesIn, names, configDir, folderIn, folder };
+const SUPERVISORS_ENV = 'AGENT_PLUS_SUPERVISORS';
+/** The folder of the supervisors' table while Agent Plus keeps it, else ''. */
+function keptByAgentPlus(env = process.env) {
+  const given = env[SUPERVISORS_ENV] || '';
+  if (given && path.isAbsolute(given)) return given;
+  const home = path.join(env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan'), 'supervisors');
+  try { return fs.statSync(path.join(home, 'owner.json')).isFile() ? home : ''; } catch (_) { return ''; }
+}
+/** The folder of the supervisors' table: Agent Plus's while it keeps the table, else folder(env); null without the
+    names. */
+const supervisors = (env = process.env) => keptByAgentPlus(env) || folder(env);
+
+module.exports = { RULE, namesIn, names, configDir, folderIn, folder, keptByAgentPlus, supervisors, SUPERVISORS_ENV };

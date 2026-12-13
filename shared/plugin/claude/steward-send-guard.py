@@ -148,7 +148,7 @@ def main():
         return 0
     found = sessions()
     ids = recipients(args.get("to"), found)
-    table = steward_table.read(data_dir())
+    table = steward_table.read(steward_table.supervisors_dir(data_dir()))
     why = [reason(table, me, sid) for sid in ids] if me in table else []
     denied = why[0] if why and all(why) else ""
     if not denied and len(set(ids)) == 1 and ids[0] != me:
