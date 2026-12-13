@@ -168,7 +168,7 @@ test('package.json: the settings that decide how an agent is started are read fr
 test('package.json: the commands are hidden in Restricted Mode', () => {
   const c = PKG.contributes;
   const titleButton = c.menus['editor/title'].find((m) => m.command === 'agentPlus.chat.newConversationInEditor');
-  assert.deepStrictEqual(titleButton, { command: 'agentPlus.chat.newConversationInEditor', when: 'isWorkspaceTrusted', group: 'navigation' },
+  assert.deepStrictEqual(titleButton, { command: 'agentPlus.chat.newConversationInEditor', when: 'isWorkspaceTrusted', group: 'navigation@0.5' },
     'every editor has the New Conversation button once the workspace is trusted');
   for (const id of COMMANDS) {
     const entry = c.menus.commandPalette.find((e) => e.command === id);

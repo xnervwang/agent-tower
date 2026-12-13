@@ -635,7 +635,7 @@
         {
           "command": "agentPlus.chat.newConversationInEditor",
           "when": "isWorkspaceTrusted",
-          "group": "navigation"
+          "group": "navigation@0.5"
         }
       ],
       "webview/context": [

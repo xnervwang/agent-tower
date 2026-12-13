@@ -7,7 +7,8 @@
  * Where the editor title bar puts the New Conversation button: right after the Claude Code and Codex buttons. VS Code
  * sorts an editor title bar's buttons by group, the navigation group first, then within a group by the order after
  * "@" (none counts as 0), then by command title (MenuService.compareMenuItems in the workbench). The Claude Code and
- * Codex buttons have no order, so this one has none either, and its title sorts after theirs.
+ * Codex buttons have no order and "Agent Plus: New Conversation" would sort before them by title, so this one has an
+ * order between 0 and the 1 of the buttons of a proposed change.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -44,17 +45,21 @@ const CODEX = { group: 'navigation', title: 'Open Codex Sidebar' };
 const CODEX_PLUS = { group: 'navigation', title: 'Codex Plus: New Codex Conversation in a Tab' };
 const GITLENS = { group: 'navigation@97', title: 'Open Changes with Previous Revision' };
 
-test('the button is in the navigation group with no order of its own', () => {
-  assert.equal(ours().group, 'navigation');
+/* The buttons a proposed change's tab shows, in package.json. */
+const DIFF = pkg.contributes.menus['editor/title'].filter((m) => /^agentPlus\.chat\.diff/.test(m.command))
+  .map((m) => ({ group: m.group, title: pkg.contributes.commands.find((c) => c.command === m.command).title }));
+
+test('the button is in the navigation group, with an order between none and 1', () => {
+  assert.equal(ours().group, 'navigation@0.5');
+  assert.deepEqual(DIFF.map((d) => d.group), ['navigation@1', 'navigation@2', 'navigation@3']);
 });
 
-/* The title "Agent Plus: New Conversation" sorts before "Claude Code: Open", so the button stands before Claude Code's
-   until its title or its group in package.json changes. */
-test('it sorts right after the Claude Code and Codex buttons, before buttons that set a sort order',
-  { todo: 'the title in package.json sorts before the Claude Code button' }, () => {
+test('it sorts right after the Claude Code and Codex buttons, before buttons that set a sort order', () => {
   for (const codex of [CODEX, CODEX_PLUS]) {
     const me = ours();
     const sorted = [GITLENS, me, codex, CLAUDE].sort(compare);
     assert.deepEqual(sorted.map((e) => e.title), [CLAUDE.title, codex.title, me.title, GITLENS.title], codex.title);
   }
+  const onDiff = [...DIFF, ours(), CLAUDE].sort(compare).map((e) => e.title);
+  assert.deepEqual(onDiff, [CLAUDE.title, ours().title, ...DIFF.map((d) => d.title)], "and before a proposed change's own buttons");
 });
