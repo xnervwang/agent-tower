@@ -2911,20 +2911,21 @@
   /* A narrow box cuts off a long placeholder, so the full list of hints goes in the tooltip. */
   function placeholder() {
     const hints = [];
-    if (commands.length) hints.push('/ for commands');
+    attachBtn.hidden = !caps.images;
+    const anyCommand = slashCommands('').length > 0;
+    if (anyCommand) hints.push('/ for commands');
     if (caps.files) hints.push('@ for files');
     const busy = !!head && head.status !== 'idle';
     input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
     const more = [];
-    if (commands.length) more.push('/ for commands');
+    if (anyCommand) more.push('/ for commands');
     if (caps.files) more.push('@ for workspace files');
     if (caps.images) more.push('paste or drop images');
     const mac = /Mac/.test(navigator.platform || '');
     const sendKey = composerSet.ctrlEnter ? `${mac ? 'Cmd' : 'Ctrl'}+Enter to send, Enter for a new line` : 'Enter to send, Shift+Enter for a new line';
     input.title = [sendKey, ...more].join('; ');
     sendBtn.title = `Send (${composerSet.ctrlEnter ? `${mac ? 'Cmd' : 'Ctrl'}+Enter` : 'Enter'})`;
-    attachBtn.hidden = !caps.images;
-    slashBtn.hidden = !commands.length;
+    slashBtn.hidden = !anyCommand;
   }
 
   function showNote(text) {
@@ -3098,15 +3099,38 @@
     menuEl.replaceChildren();
   }
 
+  /* The slash commands this page runs itself. The host names the ones it carries out (the `page` list of the
+     'commands' message); the others press a button of this page, and are listed while that button shows. */
+  let hostCommands = [];
+  function pageCommands() {
+    const list = hostCommands.map((c) => ({ name: c.name, description: c.description, icon: c.icon,
+      run: () => api.postMessage({ type: 'pageCommand', name: c.name }) }));
+    const button = (name, description, iconName, btn) => {
+      if (btn && !btn.hidden && !btn.disabled) list.push({ name, description, icon: iconName, run: () => btn.click() });
+    };
+    button('model', 'Choose the model', 'sparkle', modelSel);
+    button('attach', 'Attach files or images', 'attach', attachBtn);
+    button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
+    button('focus', view.focus ? 'Show the whole conversation again' : 'Show only your messages and the last reply of each turn', 'eye', focusBtn);
+    return list;
+  }
+  const slashCommands = (query) => C.slashItems(commands, pageCommands(), query);
+
   function renderMenu() {
     if (!menu) { closeMenu(); return; }
-    const rows = menu.items.map((it, i) => {
-      const row = el('div', `menu-item ${menu.kind}${i === menu.index ? ' active' : ''}`);
+    const rows = [];
+    /* Two groups when both have rows: what this page does, then what goes to the agent. */
+    const grouped = menu.kind === 'slash' && menu.items.some((it) => it.page) && menu.items.some((it) => !it.page);
+    menu.items.forEach((it, i) => {
+      if (grouped && (i === 0 || it.page !== menu.items[i - 1].page)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
+      const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
       row.dataset.index = String(i);
       row.setAttribute('role', 'option');
-      if (menu.kind === 'slash') row.append(el('span', 'menu-name', `/${it.name}`), el('span', 'menu-desc', it.description || ''));
-      else row.append(icon('file'), el('span', 'menu-name', it.name), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
-      return row;
+      if (menu.kind === 'slash') {
+        if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
+        row.append(el('span', 'menu-name', `/${it.name}`), el('span', 'menu-desc', it.description || ''));
+      } else row.append(icon('file'), el('span', 'menu-name', it.name), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
+      rows.push(row);
     });
     if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : 'No file matches'));
     if (!rows.length) { closeMenu(); return; }
@@ -3125,12 +3149,12 @@
   function updateMenu() {
     const caret = input.selectionStart;
     const text = input.value;
-    const slash = commands.length ? C.slashToken(text, caret) : null;
+    const slash = C.slashToken(text, caret);
     if (slash) {
-      const items = C.filterCommands(commands, slash.query);
+      const items = slashCommands(slash.query);
       if (!items.length) { closeMenu(); return; }
       const keep = menu && menu.kind === 'slash' && menu.items[menu.index];
-      const index = keep ? Math.max(0, items.indexOf(items.find((x) => x.name === keep.name))) : 0;
+      const index = keep ? Math.max(0, items.findIndex((x) => x.name === keep.name && x.page === keep.page)) : 0;
       menu = { kind: 'slash', items, index, token: slash };
       renderMenu();
       return;
@@ -3152,6 +3176,17 @@
     const it = menu && menu.items[i];
     if (!it) return;
     let r;
+    if (menu.kind === 'slash' && it.page) {
+      /* The command runs here and leaves the box as it was before the slash. */
+      const rest = input.value.slice(menu.token.end).replace(/^ /, '');
+      input.value = rest;
+      input.setSelectionRange(0, 0);
+      closeMenu();
+      saveDraft();
+      paintSend();
+      it.run();
+      return;
+    }
     if (menu.kind === 'slash') r = C.insertToken(input.value, menu.token, `/${it.name}`);
     else {
       r = C.insertToken(input.value, menu.token, `@${it.rel}`);
@@ -3585,6 +3620,7 @@
       }
     } else if (m.type === 'commands') {
       commands = Array.isArray(m.commands) ? m.commands : [];
+      hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];
       placeholder();
       if (document.activeElement === input) updateMenu();
     } else if (m.type === 'caps') {

@@ -384,6 +384,31 @@ test('the page gets the commands and what a message may carry; files and selecti
   assert.equal(chat.state.items.length, 0, 'a commands event draws nothing in the log');
   chat.dispose();
 
+  assert.deepEqual(posted(panel, 'commands').pop().page, [], 'no page commands without the host listing them');
+  chat.dispose();
+
+  const ran = [];
+  const own = panelFor(conversation(), {
+    pageCommands: () => [{ name: 'new', description: 'Start a new conversation', icon: 'add' }, { name: '' }, null, { name: 'fork', description: 7 }],
+    runPageCommand: async (name) => { ran.push(name); if (name === 'fork') throw new Error('this agent cannot fork'); },
+  });
+  own.panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.deepEqual(posted(own.panel, 'commands').pop().page, [{ name: 'new', description: 'Start a new conversation', icon: 'add' },
+    { name: 'fork', description: '7', icon: '' }], 'only named commands, with text fields');
+  own.panel.fromPage({ type: 'pageCommand', name: 'new' });
+  own.panel.fromPage({ type: 'pageCommand', name: 'fork' });
+  own.panel.fromPage({ type: 'pageCommand', name: '' });
+  await settle();
+  assert.deepEqual(ran, ['new', 'fork']);
+  assert.deepEqual(own.vscode.rec.errors, ['this agent cannot fork'], 'a command that fails says why');
+  own.chat.dispose();
+  const throwing = panelFor(conversation(), { pageCommands: () => { throw new Error('boom'); } });
+  throwing.panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.deepEqual(posted(throwing.panel, 'commands').pop().page, [], 'a list that throws gives none');
+  throwing.chat.dispose();
+
   const bare = panelFor(conversation({ commands: undefined, attachments: undefined }), { findFiles: async () => [], selection: { describe: () => null, current: () => null, onDidChange: () => ({ dispose() {} }) } });
   bare.panel.fromPage({ type: 'ready' });
   await settle();
@@ -477,6 +502,12 @@ test('the page finds the word typed after / or @, and replaces it with the item 
   assert.deepEqual(composer.filterCommands(cmds, '').map((c) => c.name), ['init', 'review', 'compact']);
   assert.deepEqual(composer.filterCommands(cmds, 'c').map((c) => c.name), ['compact', 'review'], 'review by its description');
   assert.deepEqual(composer.filterCommands(cmds, 'session').map((c) => c.name), ['compact']);
+  const pageCmds = [{ name: 'new', description: 'Start a new conversation' }, { name: 'Compact', description: 'shadowed' }, { name: 'model', description: 'Choose the model' }];
+  assert.deepEqual(composer.slashItems(cmds, pageCmds, '').map((c) => `${c.page ? 'page' : 'agent'}:${c.name}`),
+    ['page:new', 'page:model', 'agent:init', 'agent:review', 'agent:compact'], "the page's first, without one the agent also has");
+  assert.deepEqual(composer.slashItems(cmds, pageCmds, 'mo').map((c) => c.name), ['model'], 'both groups filtered');
+  assert.deepEqual(composer.slashItems(undefined, pageCmds, '').map((c) => c.name), ['new', 'Compact', 'model'], 'no agent commands: the page keeps all of its own');
+  assert.deepEqual(composer.slashItems(cmds, null, 'rev').map((c) => [c.name, c.page]), [['review', false]]);
   assert.deepEqual(composer.atToken('look at @src/ma', 15), { start: 8, end: 15, query: 'src/ma' });
   assert.deepEqual(composer.atToken('@', 1), { start: 0, end: 1, query: '' });
   assert.equal(composer.atToken('mail me@host', 12), null, 'not inside a word');

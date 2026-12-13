@@ -21,6 +21,9 @@
  *   selection  the editor's selection, to send with a message
  *   planBar    Agent Plus's summary of the conversation's work plan (src/host/plan-bar.js), drawn above the input box
  *              by Agent Plus's fragment (media/plan-bar.js); a null summary hides the bar
+ *   pageCommands  () => [{ name, description, icon }]: slash commands the host carries out for this tab, listed in the
+ *              page's slash menu above the agent's own ('commands' { page }); picking one sends 'pageCommand' { name },
+ *              which runPageCommand(name) carries out
  *   rewind     back to before a user message
  *   info       the conversation's ids and paths, for the info box
  *   sound      whether the page chimes; the caller keeps the setting
@@ -274,6 +277,8 @@ class ChatPanel {
     /* The folder's latest other conversations for an empty page, and how to open one. */
     this.recent = typeof opts.recent === 'function' ? opts.recent : null;
     this.openRecent = typeof opts.openRecent === 'function' ? opts.openRecent : null;
+    this.pageCommands = typeof opts.pageCommands === 'function' ? opts.pageCommands : null;
+    this.runPageCommand = typeof opts.runPageCommand === 'function' ? opts.runPageCommand : null;
     this.addFiles = typeof opts.addFiles === 'function' ? opts.addFiles : null;
     this.selection = opts.selection || null;
     this.planBar = opts.planBar || null;
@@ -756,7 +761,11 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   postCommands() {
-    this.post({ type: 'commands', commands: Array.isArray(this.commands) ? this.commands : [] });
+    let page = [];
+    try { page = this.pageCommands ? this.pageCommands() : []; } catch (_) { page = []; }
+    page = (Array.isArray(page) ? page : []).filter((c) => c && typeof c.name === 'string' && c.name)
+      .map((c) => ({ name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '' }));
+    this.post({ type: 'commands', commands: Array.isArray(this.commands) ? this.commands : [], page });
   }
 
   postCaps() {
@@ -1175,6 +1184,11 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'connectProvider':
         if (this.connectProvider) Promise.resolve().then(() => this.connectProvider()).catch((err) => this.showError(err));
         break;
+      case 'pageCommand': {
+        const name = String(msg.name || '');
+        if (name && this.runPageCommand) Promise.resolve().then(() => this.runPageCommand(name)).catch((err) => this.showError(err));
+        break;
+      }
       case 'copy':
         Promise.resolve(this.vscode.env.clipboard.writeText(String(msg.text || ''))).catch(() => {});
         break;

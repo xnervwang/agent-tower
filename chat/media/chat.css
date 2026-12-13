@@ -2174,6 +2174,11 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 .menu-item.active .codicon {
   color: inherit;
 }
+/* Keeps the agent's commands in line with the page's, which start with an icon. */
+.menu-icon-space {
+  flex: none;
+  width: 16px;
+}
 .menu-name {
   flex: none;
 }
