@@ -271,6 +271,9 @@ class ChatPanel {
     this.options = this.readOptions();
     this.commands = this.read('commands', []);
     this.findFiles = typeof opts.findFiles === 'function' ? opts.findFiles : null;
+    /* The folder's latest other conversations for an empty page, and how to open one. */
+    this.recent = typeof opts.recent === 'function' ? opts.recent : null;
+    this.openRecent = typeof opts.openRecent === 'function' ? opts.openRecent : null;
     this.addFiles = typeof opts.addFiles === 'function' ? opts.addFiles : null;
     this.selection = opts.selection || null;
     this.planBar = opts.planBar || null;
@@ -393,7 +396,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}">
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 24 24" fill="none"><path d="M16 10V18H8V10H16Z" fill="currentColor" fill-opacity="0.35"/><path fill-rule="evenodd" clip-rule="evenodd" d="M20 22H4V2H20V22ZM16 6H8V18H16V6Z" fill="currentColor"/></svg><p>Ask ${agent} about this project, or tell it what to change.</p></div>
+<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none"><path d="M16 10V18H8V10H16Z" fill="currentColor" fill-opacity="0.35"/><path fill-rule="evenodd" clip-rule="evenodd" d="M20 22H4V2H20V22ZM16 6H8V18H16V6Z" fill="currentColor"/></svg><p>Ask ${agent} about this project, or tell it what to change.</p><div id="recent" hidden></div></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>
@@ -406,6 +409,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <footer id="bottom">
   <div id="status" hidden></div>
   <div id="dock">
+    <button id="toBottom" type="button" title="Jump to the latest message" aria-label="Jump to the latest message" hidden>${icon('arrow-down')}</button>
     <div id="infoBox" role="dialog" hidden></div>
     <div id="queued"></div>
     <div id="note" hidden></div>
@@ -991,7 +995,13 @@ ${hl}<script src="${media('kit.js')}"></script>
           try { this.onTimeZone(msg.tz); } catch (_) { /* the caller's */ }
         }
         this.sendReset();
+        this.postRecent();
         break;
+      case 'openRecent': {
+        const id = String(msg.id || '').slice(0, 200);
+        if (id && this.openRecent) Promise.resolve().then(() => this.openRecent(id)).catch((err) => this.showError(err));
+        break;
+      }
       case 'send': {
         const text = String(msg.text || '');
         const extra = this.extraOf(msg);
@@ -1213,6 +1223,14 @@ ${hl}<script src="${media('kit.js')}"></script>
     /* Beside the conversation, which stays in view while you decide. */
     const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
     await commands.executeCommand('vscode.diff', left, right, `${name} (proposed change)`, { preview: true, preserveFocus: true, ...(beside !== undefined ? { viewColumn: beside } : {}) });
+  }
+
+  /* An empty page lists the folder's latest conversations, so one can go back to one from here. */
+  postRecent() {
+    if (!this.recent) return;
+    Promise.resolve().then(() => this.recent()).then((items) => {
+      if (!this.disposed && Array.isArray(items)) this.post({ type: 'recent', items: items.slice(0, 5) });
+    }, () => {});
   }
 
   showError(err) {

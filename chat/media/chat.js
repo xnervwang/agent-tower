@@ -2191,6 +2191,24 @@
     sendBtn.classList.toggle('empty', !typed);
   }
 
+  /* An empty page's list of the folder's latest other conversations; a click opens one. */
+  function paintRecent(items) {
+    const box = $('recent');
+    if (!box) return;
+    box.replaceChildren();
+    box.hidden = !items.length;
+    if (!items.length) return;
+    box.append(el('div', 'recent-head', 'Recent conversations'));
+    for (const it of items) {
+      const b = el('button', 'recent-row');
+      b.type = 'button';
+      b.title = String(it.title || '');
+      b.append(el('span', 'recent-title', String(it.title || '(untitled)')), el('span', 'recent-meta', [it.agent, it.at ? stamp(it.at) : ''].filter(Boolean).join(' · ')));
+      b.addEventListener('click', () => api.postMessage({ type: 'openRecent', id: String(it.id || '') }));
+      box.append(b);
+    }
+  }
+
   /* The messages waiting behind the running turn, as last drawn. */
   let queuedNow = [];
   function paintQueued(h) {
@@ -3399,6 +3417,11 @@
   /* scrollEnd's own scroll event comes a frame later, maybe after a message added rows and before scheduleEnd scrolls
      to them, when atBottom can be false. A log still at endTop has not moved since scrollEnd, so it keeps following
      its end. */
+  /* Away from the end of a long log, a round button above the message box goes back to it. */
+  const toBottom = $('toBottom');
+  const paintToBottom = () => { if (toBottom) toBottom.hidden = atBottom() || log.scrollHeight <= log.clientHeight * 1.5; };
+  if (toBottom) toBottom.addEventListener('click', () => { scrollEnd(); stick = true; paintToBottom(); });
+  log.addEventListener('scroll', () => paintToBottom(), { passive: true });
   log.addEventListener('scroll', () => {
     if (stick && log.scrollTop === endTop) return;
     if (!observed || `${log.clientWidth}x${log.clientHeight}` === seenSize) stick = atBottom();
@@ -3597,6 +3620,8 @@
         renderAttachments();
       }
       input.focus();
+    } else if (m.type === 'recent') {
+      paintRecent(Array.isArray(m.items) ? m.items : []);
     } else if (m.type === 'files') {
       if (!menu || menu.kind !== 'at' || m.seq !== fileSeq) return;
       const at = C.atToken(input.value, input.selectionStart);

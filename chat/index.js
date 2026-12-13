@@ -472,6 +472,8 @@ function start(context, log, gate, channel, core) {
       panel,
       extensionUri: context.extensionUri,
       conversation: conv,
+      recent: () => recentConversations(conv.id),
+      openRecent: (id) => openSession(id),
       /* A conversation picks among its own engine's models. */
       listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
@@ -926,21 +928,26 @@ function start(context, log, gate, channel, core) {
    * Open Conversation from the Command Palette: this folder's conversations of every agent, the latest first, to open
    * in a chat tab. A conversation of another folder is listed when the window has no folder.
    */
-  async function pickConversation() {
+  /* This folder's conversations of every agent, the latest first: [{ id, title, agent, at }]. */
+  async function folderConversations() {
     const AGENTS = { opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' };
-    const here = folder();
     const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
-    const mine = real(here);
+    const mine = real(folder());
     const inHere = (cwd) => !!cwd && (real(cwd) === mine || real(cwd).startsWith(mine + path.sep));
-    let rows;
-    try { rows = await backend.listSessions(); } catch (e) { fail('The conversations could not be listed', e); return false; }
-    const list = rows.filter((r) => r && r.id && !backend.isChild(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
-      .sort((a, b) => (b.lastActiveAt || 0) - (a.lastActiveAt || 0));
+    const rows = await backend.listSessions();
+    return rows.filter((r) => r && r.id && !backend.isChild(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
+      .sort((a, b) => (b.lastActiveAt || 0) - (a.lastActiveAt || 0))
+      .map((r) => ({ id: r.id, title: marks.withoutMarks(r.title || '') || '(untitled)', agent: AGENTS[r.engine] || AGENTS.opencode, at: r.lastActiveAt || 0 }));
+  }
+  const recentConversations = (except) => folderConversations().then((l) => l.filter((r) => r.id !== except).slice(0, 5)).catch(() => []);
+
+  async function pickConversation() {
+    let list;
+    try { list = await folderConversations(); } catch (e) { fail('The conversations could not be listed', e); return false; }
     if (!list.length) { noticeTime.info(vscode, 'No conversations of this folder yet.'); return false; }
     const when = (ms) => (ms ? new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
-    const pick = await vscode.window.showQuickPick(list.map((r) => ({ label: marks.withoutMarks(r.title || '') || '(untitled)',
-      description: [AGENTS[r.engine] || AGENTS.opencode, when(r.lastActiveAt)].filter(Boolean).join(' · '), id: r.id })),
-    { title: 'Open a conversation', matchOnDescription: true, placeHolder: 'Type to filter by title or agent' });
+    const pick = await vscode.window.showQuickPick(list.map((r) => ({ label: r.title, description: [r.agent, when(r.at)].filter(Boolean).join(' · '), id: r.id })),
+      { title: 'Open a conversation', matchOnDescription: true, placeHolder: 'Type to filter by title or agent' });
     return pick ? openSession(pick.id) : false;
   }
 

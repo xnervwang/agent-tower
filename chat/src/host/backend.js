@@ -66,6 +66,9 @@ function normInfo(s) {
   };
   const tool = (s.waitingFor && s.waitingFor.tool) || s.waitingTool || '';
   if (s.open === true) out.open = true;
+  /* Which engine lists it (src/engines/index.js) and the channel it last ran on, when the engine knows them. */
+  if (typeof s.engine === 'string' && s.engine) out.engine = s.engine;
+  if (typeof s.channel === 'string' && s.channel) out.channel = s.channel;
   if (out.status === 'waiting') out.waitingFor = s.waitingFor && s.waitingFor.kind === 'question' ? { kind: 'question', tool: '' } : { kind: 'permission', tool: String(tool) };
   return out;
 }

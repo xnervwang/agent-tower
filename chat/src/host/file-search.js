@@ -38,8 +38,10 @@ function inOrder(s, q) {
  * Files for a query, best first, in four tiers: name prefix, name substring, path substring, then the query's letters
  * in order anywhere in the path.
  */
-function rank(files, query, limit = 50) {
+function rank(files, query, limit = 50, opened = new Map()) {
   const q = String(query || '').toLowerCase();
+  /* Within a tier, files open in the editor come first, the one in front first of all. */
+  const openRank = (f) => (opened.has(f.path) ? opened.get(f.path) : Infinity);
   const scored = [];
   for (const f of files) {
     const rel = f.rel.toLowerCase();
@@ -47,12 +49,27 @@ function rank(files, query, limit = 50) {
     const score = !q ? 3 : name.startsWith(q) ? 0 : name.includes(q) ? 1 : rel.includes(q) ? 2 : inOrder(rel, q) ? 3 : -1;
     if (score >= 0) scored.push([score, f]);
   }
-  scored.sort((a, b) => a[0] - b[0] || a[1].rel.length - b[1].rel.length || a[1].rel.localeCompare(b[1].rel));
+  scored.sort((a, b) => a[0] - b[0] || openRank(a[1]) - openRank(b[1]) || a[1].rel.length - b[1].rel.length || a[1].rel.localeCompare(b[1].rel));
   return scored.slice(0, limit).map((x) => x[1]);
 }
 
 function createFileSearch({ vscode, now = Date.now, maxFiles = MAX_FILES, ttlMs = TTL_MS }) {
   let cache = null;
+  /* The files open in the editor's tabs, by path: 0 for the one last in front, then in the order of the tab groups. */
+  const openFiles = () => {
+    const out = new Map();
+    try {
+      const front = vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri;
+      if (front && front.scheme === 'file') out.set(front.fsPath, 0);
+      for (const g of (vscode.window.tabGroups && vscode.window.tabGroups.all) || []) {
+        for (const t of g.tabs) {
+          const u = t.input && t.input.uri;
+          if (u && u.scheme === 'file' && !out.has(u.fsPath)) out.set(u.fsPath, out.size + 1);
+        }
+      }
+    } catch (_) { /* no tabs to read */ }
+    return out;
+  };
   let loading = null;
   function list() {
     if (cache && now() - cache.at < ttlMs) return Promise.resolve(cache.files);
@@ -72,7 +89,7 @@ function createFileSearch({ vscode, now = Date.now, maxFiles = MAX_FILES, ttlMs 
     /* [{ path, rel, name }] for the query, at most `limit`. */
     async search(query, limit = 50) {
       const files = await list();
-      return rank(files, query, limit).map((f) => ({ path: f.path, rel: f.rel, name: path.basename(f.path) }));
+      return rank(files, query, limit, openFiles()).map((f) => ({ path: f.path, rel: f.rel, name: path.basename(f.path) }));
     },
     clear() { cache = null; },
   };
