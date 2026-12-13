@@ -597,3 +597,14 @@ test('a turn the agent started by itself ends with a chime for every agent, a tu
     assert.equal(ended(engine, [{ type: 'userMessage', text: peer, at: T0 }, { type: 'turnStart', turnId: 'x', at: T0 + 1 }]), true, `${engine}: a message, turnStart after`);
   }
 });
+
+test("a supervisor's quiet reply, a lone dash or [[quiet]], is kept as a reply marked quiet", () => {
+  const reply = (...deltas) => run([{ type: 'turnStart', turnId: 't1', at: T0 }, ...deltas.map((d) => ({ type: 'text', delta: d })),
+    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: T0 + 10 }]).items.find((it) => it.kind === 'text');
+  assert.deepEqual([reply('-').text, reply('-').quiet], ['-', true]);
+  assert.equal(reply('[[qu', 'iet]]', '\n').quiet, true, 'streamed in parts');
+  assert.equal(reply('-', ' and more').quiet, false, 'a reply that goes on is no longer quiet');
+  assert.equal('quiet' in reply('Done.'), false);
+  const thought = run([{ type: 'turnStart', turnId: 't1', at: T0 }, { type: 'reasoning', delta: '-' }]).items[0];
+  assert.equal('quiet' in thought, false, 'only replies');
+});

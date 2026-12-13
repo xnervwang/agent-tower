@@ -389,13 +389,18 @@ function takeLoose(s, loose) {
   return s;
 }
 
-/* Text and reasoning deltas extend the last item when it is the same kind in the same turn. */
+/* A reply that is only a dash or [[quiet]]: the answer a supervisor gives a notice that needs nothing from the user. */
+const QUIET = /^\s*(?:-|\[\[quiet\]\])\s*$/;
+
+/* Text and reasoning deltas extend the last item when it is the same kind in the same turn. A text item that holds a
+   quiet reply carries `quiet: true`, so that the page can show it as it is: as Markdown, a lone dash is an empty list. */
 function addDelta(s, kind, delta, at) {
   if (!delta) return s;
   s = ensureTurn(s, at);
   const last = s.items[s.items.length - 1];
-  if (last && last.kind === kind && last.turn === s.turn.id) return replace(s, last.id, { text: last.text + delta });
-  return append(s, { kind, turn: s.turn.id, at, text: delta }).s;
+  const quiet = (text, was) => (kind !== 'text' ? {} : QUIET.test(text) ? { quiet: true } : was && was.quiet ? { quiet: false } : {});
+  if (last && last.kind === kind && last.turn === s.turn.id) return replace(s, last.id, { text: last.text + delta, ...quiet(last.text + delta, last) });
+  return append(s, { kind, turn: s.turn.id, at, text: delta, ...quiet(delta, null) }).s;
 }
 
 /* Clears `permissionItem` on the call that asked, if it still names this request. */
