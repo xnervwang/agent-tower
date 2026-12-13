@@ -24,6 +24,8 @@ Your chat tab cannot run a Claude Code or Codex conversation while another proce
 
 For Codex, you can read the conversation history. The message box is dimmed and does not accept input. Above the history, a banner says `Open in <where>. This tab opens it here once it is closed there.` The tab opens the conversation automatically when the other process closes it. If Agent Plus cannot tell which process has it open, the banner says only `Open in another Codex process.` In either case, you can click `Retry` in the banner to try again. For either agent, selecting the conversation again from a list or with **Open Conversation** retries it in its tab.
 
+When you reopen a window, VS Code restores its chat tabs only if Agent Plus was running in that window when VS Code last saved its tabs. VS Code saves the tabs about once a minute and when it quits; over Remote-SSH, a save while the connection is down drops the chat tabs. Agent Plus keeps its own list of each window's chat tabs in VS Code's workspace storage, but a window with no folder open has no workspace storage and keeps no list. About a second after the window opens, Agent Plus reopens up to 20 listed tabs that VS Code did not restore, each in its previous editor group without moving focus; it skips temporary conversations, conversations shown in the Agent Plus Chat view in the sidebar, and conversations open in another window.
+
 ## Open a conversation in the sidebar
 
 The Agent Plus Chat view shows one OpenCode, Claude Code or Codex conversation at a time, using the same chat page as a chat tab. In VS Code 1.106 and later, you'll find the view in the secondary side bar; in earlier versions, it has its own activity bar container named Agent Plus Chat. The view's title bar shows the conversation's title after the view's name.
@@ -37,6 +39,19 @@ Opening a different conversation in the view closes the previous one just as clo
 To close the conversation, click the close button in the view's title bar or run **Close the Sidebar's Conversation**; the conversation stops in this window and stays in the Conversations sidebar. The empty view says "No conversation in the sidebar." and has a `New Conversation` button.
 
 The view remembers its conversation for the workspace and reopens it when you show the view after a reload. Hiding the view stops its conversation; showing it again reopens the conversation.
+
+## On the chat page
+
+- A Claude Code permission request has a box under **Deny** where you can tell Claude Code what to do instead. Press Enter in the box, or select **Deny**, to deny the request with what you typed.
+- A shell command's permission request and its row show the description the agent gave the command. The command itself is in the row's details.
+- When Claude Code suggests a rule for a permission request, the second answer names it, for example `Allow npm test * in this project (just you)`.
+- In Focus view, a turn whose tool calls are hidden shows one line with the number of calls and failures, the latest call and how long it ran. Click the line to show the turn's rows.
+- `,` and `.` go to your previous and next message while no text field has the focus.
+- Click an image in a reply that is shown smaller than its size to see it larger. Esc or a click closes it.
+- A very long Claude Code transcript opens with its latest turns. **Load earlier messages** at the top reads the turns before them.
+- The subagent filter under the message box shows all rows, only the main agent's (**Main**), or one subagent's.
+- Hover over or focus the context ring under the message box to see how much of the context window is in use and how much is left before the agent compacts on its own. **Compact now** compacts the conversation when its agent has a compact command.
+- A turn the agent began on its own starts with a line that names what began it: the background task that ended, the subagent that handed back its report, a scheduled prompt, or a message from another conversation.
 
 ## Conversations in the background
 
@@ -54,7 +69,7 @@ After you install a new build and reload a window, that window asks the backgrou
 
 Without Node.js 20 or later on `PATH`, the process uses VS Code's executable. On Windows, stop it with the command before updating VS Code.
 
-If you turn the setting off, select **Reload Window** in the notification. OpenCode then runs in the window and stops with it, as Claude Code and Codex do.
+Claude Code and Codex conversations run in the VS Code window. If you turn the setting off, select **Reload Window** in the notification to apply the change. OpenCode then runs in the window too, and closing or reloading the window stops a running OpenCode or Codex turn. For Claude Code, closing or reloading the window closes the input that Agent Plus sends to `claude`, so `claude` finishes its turn and exits; when you reopen the conversation, the reply is there, or if the turn is still in progress, the tab waits for `claude` to exit before continuing the conversation.
 
 ## What a Codex conversation shows
 
@@ -113,7 +128,7 @@ For example, this entry in `agentPlus.chat.claude.channels` runs Claude Code on 
 | `agentPlus.chat.showFixActions` | `true` | Shows **Fix with Agent Plus** among the quick fixes on an error or a warning |
 | `agentPlus.chat.foldedMessageLines` | `8` | How many lines of your messages, and of those a [supervisor](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md) sends for you, show before the rest folds behind **Show more** |
 | `agentPlus.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply |
-| `agentPlus.chat.focusView` | `false` | Shows only your messages and the last reply of each turn. The **Focus** button under the message box and Ctrl+Alt+F turn it on and off |
+| `agentPlus.chat.focusView` | `false` | Shows only your messages, the last reply of each turn and one line for each turn's hidden tool calls. The **Focus** button under the message box and Ctrl+Alt+F turn it on and off |
 | `agentPlus.chat.userMessageColor` | empty | Colours the words of your own messages: a CSS colour such as `#4fc1ff`, or a theme colour such as `var(--vscode-textLink-foreground)`. Empty keeps the theme's text colour |
 | `agentPlus.chat.loadRestoredTabs` | `false` | After a reload, loads the conversations of the chat tabs behind the one in front too, instead of each one when you click its tab |
 | `agentPlus.chat.runInBackground` | `true` | Runs OpenCode and Claude Code conversations in a background process, so that they go on when the window reloads or closes: [Conversations in the background](#conversations-in-the-background) |
@@ -153,8 +168,8 @@ In the Command Palette, you see `Agent Plus: ` before each command title, as in 
 | **Test OpenCode Connection** | Reports how many models OpenCode lists, and how many of them are on Amazon Bedrock |
 | **Download OpenCode 2.4.1** | Downloads OpenCode 2.4.1 from OpenCode's GitHub releases |
 | **Set Amazon Bedrock API Key**, **Clear Amazon Bedrock API Key** | Stores a Bedrock API key for OpenCode in VS Code's secret storage, or removes it |
-| **Download Python for Work Plans** | Downloads Python from python.org for OpenCode's work plan |
-| **Look for Python Again for Work Plans** | Looks again for the Python that OpenCode's work plan runs on, after you install one |
+| **Download Python for Work Plans** | Downloads Python from python.org for the work plans of OpenCode and Claude Code conversations |
+| **Look for Python Again for Work Plans** | Looks again for the Python that the work plans of OpenCode and Claude Code conversations run on, after you install one |
 | **Show MCP Servers** | Shows the output of `opencode mcp list` |
 | **Show Logs** | Opens the **Agent Plus Chat** output channel |
 | **Stop Background Conversations** | Stops the conversations running in the background, after asking: [Conversations in the background](#conversations-in-the-background) |
