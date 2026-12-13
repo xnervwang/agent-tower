@@ -97,6 +97,11 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       'Codex\'s list has its conversations in the window\'s folders only, one page, the stopped ones not running');
     const cc = await claude.listSessions({ folders: ['/w'] });
     eq(cc.sessions.map((s) => [s.sessionId, s.activity]), [[CC, 'working']], 'Claude Code\'s has its own, and one another process runs shows as working');
+    const bare = rows.map(({ engine, ...rest }) => rest);
+    const saved = rows;
+    rows = bare;
+    eq((await codex.listSessions({ folders: ['/w'] })).sessions.map((s) => s.sessionId), [CX], 'rows without their engine are told apart by the engine the backend learned for each id');
+    rows = saved;
     snaps.set(CX, { sessionId: CX, title: 'Fix the parser', named: false, cwd: '/w/app', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'shell' }, unseen: false, lastActiveAt: 900, lastUserAt: 800, lastReplyAt: 850, running: true });
     const here = (await codex.listSessions({ folders: ['/w'] })).sessions[0];
     eq([here.activity, here.waitingFor, here.lastActiveAt, here.lastUserAt, here.running], ['waiting', { kind: 'permission', tool: 'shell' }, 900, 800, true],

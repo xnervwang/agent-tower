@@ -23,7 +23,7 @@
  *
  * registerAll(deps) returns { dispose }. deps:
  *   vscode, core            VS Code's API and Agent Plus's agentPlus interface (registerSource and the rest)
- *   backend                 src/host/backend.js: listSessions() (rows carry `engine`), onDidChangeSessions(fn),
+ *   backend                 src/host/backend.js: listSessions(), onDidChangeSessions(fn),
  *                           engineOf(id), renameSession(id, title), deleteSession(id), canRename(id), engines()
  *   manager                 src/host/session-manager.js: has(id), snapshot(id), list(), panelOf(id), onDidChange
  *   open(id)                Promise<boolean>: opens the conversation in a chat tab of this window
@@ -194,7 +194,8 @@ function createEngineSource(agent, deps) {
     const folders = Array.isArray(args.folders) && args.folders.length ? args.folders : (deps.folders ? deps.folders() : []);
     const rows = await deps.backend.listSessions();
     const sessions = (Array.isArray(rows) ? rows : [])
-      .filter((r) => r && r.engine === agent.engine && SESSION_ID.test(String(r.id || '')))
+      /* A row's engine is the one the backend learned with the list; the rows it hands on may leave `engine` out. */
+      .filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine)
       .filter((r) => !folders.length || folders.some((f) => within(r.cwd, f)))
       .map((r) => toSession(r, snapshotOf(r.id)));
     /* A conversation open here that the engine's list does not have yet, such as a new one before its first message. */
