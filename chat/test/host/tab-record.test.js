@@ -44,6 +44,16 @@ test('the tabs VS Code did not bring back open again, in their columns, and the 
   s.r.dispose();
 });
 
+test('the tab that was in front of its group opens last, so it is in front again, and the record says which it is', async () => {
+  const s = setup(rec([{ sessionId: A, title: 'a', viewColumn: 1, active: true }, { sessionId: B, title: 'b', viewColumn: 1 }, { sessionId: C, title: 'c', viewColumn: 2, active: true }]));
+  assert.deepEqual(await s.r.restore(), [B, A, C], 'the one behind first, then each group\'s front tab');
+  s.r.dispose();
+  const t = setup(null, { tabs: [{ sessionId: A, title: 'a', viewColumn: 1, active: false }, { sessionId: B, title: 'b', viewColumn: 1, active: true }] });
+  await t.r.restore();
+  assert.deepEqual(read(t.file), [{ sessionId: A, title: 'a', viewColumn: 1 }, { sessionId: B, title: 'b', viewColumn: 1, active: true }]);
+  t.r.dispose();
+});
+
 test('a conversation shown in the sidebar, held by another window, skipped or already in a tab is not opened again', async () => {
   const D = '3f2b6c1e-0000-4000-8000-00000000000d';
   const s = setup(rec([{ sessionId: A }, { sessionId: B }, { sessionId: C }, { sessionId: D }, { sessionId: A }]),
