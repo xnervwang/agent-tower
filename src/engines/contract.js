@@ -48,6 +48,12 @@
  *   defaultModel()             optional: Promise of the model new conversations get, or null for the program's own
  *   renameSession(id, title), deleteSession(id), forkSession(id), userMessages(id)   optional, with canRename(),
  *                              canFork() saying whether they work
+ *   accountInfo(sessionId)     optional: the engine's part of the session list's Account & usage section, returned at
+ *                              once, in the shape of a source's accountInfo() in docs/protocol.md ({ rows, bars, links,
+ *                              conversation }), or null; `sessionId` is the engine's conversation in front, or ''.
+ *                              The chat pages pass it on as their source's accountInfo() for Claude Code and Codex
+ *   onDidChangeAccountInfo(fn) optional, with accountInfo: fn() whenever accountInfo() would answer differently; returns
+ *                              { dispose }
  *   dispose()                  Promise; stops every process the engine started
  *
  * Each Conversation has an `engine` field with its engine's id. Among its options() are { id: 'channel', name:

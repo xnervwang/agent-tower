@@ -28,6 +28,8 @@
  *                  conversation's steward-relay.py commands or supervise_* calls (src/host/supervise.js)
  *   prefill        'prefill', when deps.prefill is given: a supervisor's suggested answer put in the message box
  *   close          the session list's close action closes the conversation's chat tab here
+ *   accountInfo    'accountInfo', when the engine gives accountInfo() (src/engines/contract.js): its part of Account &
+ *                  usage, passed on as it is
  *   logo           the mark in the agent's official extension; none while that extension is not installed, since
  *                  Agent Plus ships neither
  *
@@ -330,8 +332,10 @@ function createEngineSource(agent, deps) {
 
   const source = {
     protocol: PROTOCOL,
-    features: Object.freeze(['sessions', 'shows', 'openHere', ...(messages ? ['messages'] : []), ...(supervise ? ['supervise'] : []),
-      ...(canPrefill ? ['prefill'] : [])]),
+    get features() {
+      return Object.freeze(['sessions', 'shows', 'openHere', ...(messages ? ['messages'] : []), ...(supervise ? ['supervise'] : []),
+        ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : [])]);
+    },
     id: agent.id,
     label: agent.label,
     extensionId: EXTENSION_ID,
@@ -386,6 +390,35 @@ function createEngineSource(agent, deps) {
       })
       .then((r) => r === true, () => false);
   }
+  /* Account & usage: the engine's own figures, when it gives them. The engine is looked up when asked, since the
+     backend makes the engines only once a conversation needs one; a change of the conversations here asks again. */
+  let accountChanged = null;
+  if (deps.backend && typeof deps.backend.engine === 'function') {
+    const changed = emitter();
+    subs.push(changed);
+    let following = false;
+    const usage = () => {
+      let e = null;
+      try { e = deps.backend.engine(agent.engine); } catch (_) { e = null; }
+      if (!e || typeof e.accountInfo !== 'function') return null;
+      if (!following && typeof e.onDidChangeAccountInfo === 'function') {
+        following = true;
+        try { const d = e.onDidChangeAccountInfo(() => changed.fire()); if (d) subs.push(typeof d === 'function' ? { dispose: d } : d); } catch (_) { /* no change events */ }
+      }
+      return e;
+    };
+    source.onDidChangeAccountInfo = changed.event;
+    source.accountInfo = (args) => {
+      const e = usage();
+      if (!e) return null;
+      try {
+        const id = args && typeof args.sessionId === 'string' && mine(args.sessionId) ? args.sessionId : '';
+        const r = e.accountInfo(id);
+        return r && typeof r === 'object' && typeof r.then !== 'function' ? r : null;
+      } catch (_) { return null; }
+    };
+    accountChanged = () => changed.fire();
+  }
   if (canPrefill) {
     /* Never rejects, as Agent Plus requires. */
     source.prefill = (sessionId, text) => {
@@ -403,6 +436,7 @@ function createEngineSource(agent, deps) {
   if (deps.manager && typeof deps.manager.onDidChange === 'function') {
     subs.push(deps.manager.onDidChange((e) => {
       if (e && e.sessionId && !mine(e.sessionId)) return;
+      if (accountChanged) accountChanged();
       conversationsChanged.fire();
       sessionsChanged.fire();
     }));

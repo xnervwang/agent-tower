@@ -155,6 +155,26 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     one.dispose();
   }
 
+  /* ── Account & usage, from the engine when it gives it ── */
+  {
+    let engineMade = null;
+    let fire = null;
+    const one = registerAll({ ...deps, backend: { ...backend, engine: (id) => (id === 'claude' ? engineMade : null) } });
+    const cc = registered.find((x) => x.id === 'claude-code');
+    const cx = registered.find((x) => x.id === 'codex');
+    let changes = 0;
+    cc.onDidChangeAccountInfo(() => changes++);
+    eq([cc.features.includes('accountInfo'), cc.accountInfo({ sessionId: CC })], [true, null], 'before the engine is made there is nothing to show');
+    const part = { rows: [{ label: 'Signed in', value: 'Bedrock' }], bars: [] };
+    const askedFor = [];
+    engineMade = { accountInfo: (id) => { askedFor.push(id); return part; }, onDidChangeAccountInfo: (fn) => { fire = fn; return { dispose() {} }; } };
+    eq([cc.accountInfo({ sessionId: CC }), cc.accountInfo({ sessionId: CX }), askedFor, cx.accountInfo({ sessionId: CX })], [part, part, [CC, ''], null],
+      'once it is, the engine\'s part is passed on, asked for its own conversation in front only; Codex\'s engine gives none');
+    fire();
+    eq(changes, 1, 'a change the engine reports reaches the core');
+    one.dispose();
+  }
+
   const all = registerAll(deps);
   const codex = registered.find((s) => s.id === 'codex');
   const claude = registered.find((s) => s.id === 'claude-code');
