@@ -2740,7 +2740,7 @@
   }
   function paintSubFilter(entries) {
     subViews = C.subagentViews(entries.map((e) => e.item).filter(Boolean));
-    /* A subagent the log no longer has, after a rewind or a reload, leaves the filter at All. */
+    /* A subagent missing from the log, after a rewind or a reload, leaves the filter at All. */
     if (drawnOnce && subView !== 'all' && subView !== 'main' && !subViews.some((v) => v.childId === subView)) {
       subView = 'all';
       keep({ hideSubagents: false, subagentView: 'all' });

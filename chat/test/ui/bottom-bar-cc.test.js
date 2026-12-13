@@ -105,7 +105,7 @@ test('the pill says All with the number of subagents, Main, or the chosen subage
   assert.equal(C.subagentViewLabel('all', []), 'All');
   assert.equal(C.subagentViewLabel('main', views), 'Main');
   assert.equal(C.subagentViewLabel('b', views), 'Second');
-  assert.equal(C.subagentViewLabel('gone', views), 'All · 2', 'one the list no longer has');
+  assert.equal(C.subagentViewLabel('gone', views), 'All · 2', 'one the list does not have');
 });
 
 test("the saved filter keeps its meaning: hideSubagents true is Main, false or missing is All, subagentView one subagent", () => {
@@ -120,7 +120,7 @@ test("the saved filter keeps its meaning: hideSubagents true is Main, false or m
   /* The page reads the saved state through it and writes both keys back. */
   assert.match(PAGE, /let subView = C\.savedSubagentView\(kept\);/);
   assert.match(PAGE, /keep\(\{ hideSubagents: v === 'main', subagentView: v \}\);/);
-  assert.match(PAGE, /keep\(\{ hideSubagents: false, subagentView: 'all' \}\);/, 'a subagent the log no longer has goes back to All');
+  assert.match(PAGE, /keep\(\{ hideSubagents: false, subagentView: 'all' \}\);/, 'a subagent missing from the log goes back to All');
 });
 
 test('the page hides rows by the choice: Main by sub-hide and sub-fold, a subagent by sub-out on every row it leaves out', () => {

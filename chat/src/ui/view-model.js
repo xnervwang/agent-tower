@@ -32,15 +32,15 @@
  * counts are not those of the call that left the context, such as a whole turn's): from the usage event that gave the
  * context its size.
  *
- * The reducer also takes a `context` event, the agent's own account of what fills the context, which no type of
- * src/engines/contract.js carries yet:
+ * The reducer also takes a `context` event, the agent's own account of what fills the context, which the AgentEvent
+ * types of src/engines/contract.js do not list:
  *   { type: 'context', used?, window?, autoCompactAt?, categories?: [{ label, tokens, free? }], memoryFiles?: [{ path, tokens }] }
  * `used` and `window` are the agent's count of the context in use and of the window, `autoCompactAt` the count at which
  * the agent compacts on its own, `categories` what fills the window by kind (`free: true` marks the space left) and
  * `memoryFiles` the instruction files it read, with their sizes in tokens. Claude Code gives all of these in its answer
  * to the get_context_usage control request. Each event replaces the one before, and head().contextDetail carries it
  * ({ used, window, autoCompactAt, categories, memoryFiles }, zeros and empty lists for what it left out), or null. A
- * completed compaction leaves only autoCompactAt of it, and a change of model none, since the rest no longer holds.
+ * completed compaction leaves only autoCompactAt of it, and a change of model none: the rest tells of the context before.
  *
  * What still runs in the background goes to the page in head().background, each with the item it is drawn on:
  * subagents not done yet, and shell commands the agent moved to the background (`background` events).
