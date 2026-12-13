@@ -1054,7 +1054,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Have the model keep a short summary and status of each conversation in its plan, shown by Agent Plus when the conversation is clicked. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Have the model keep a short summary and status of each Claude Code conversation, and of each conversation on OpenCode 2, in its plan, shown by Agent Plus when the conversation is clicked. Used only while `#agentPlus.tokenMode#` is Custom."
         },
         "agentPlus.chat.tellOpenCodeYourTimeZone": {
           "type": "boolean",
