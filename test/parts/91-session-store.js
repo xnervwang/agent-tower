@@ -87,7 +87,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'while writing is not allowed, as in Restricted Mode, a change shows only in this window and is written once it is allowed');
   ro.dispose();
   eq(b.keys().map((k) => k.join('/')).sort(), ['claude-code/s-b', 'codex/t-a', 'opencode-plus/ses_c', 'opencode-plus/ses_x'],
-    'keys() lists every conversation the store holds data for, an OpenCode conversation under the id in use (opencode-plus without source-ids.json)');
+    'keys() lists every conversation the store holds data for, an OpenCode conversation under the id in use');
   a.markImported('codex'); a.swept(); a.flush();
   eq([b.imported('codex') > 0, b.imported('claude-code'), b.sweepAt() > 0], [true, 0, true], 'it records which sources were imported and when the list last swept');
 

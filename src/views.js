@@ -1494,7 +1494,7 @@ function create(host, opts = {}) {
     openConversation: async (target) => {
       const entry = target && target.sessionId ? registry.entry(target.sourceId) : null;
       if (!entry) return;
-      /* A link may name OpenCode's source with the other of its ids (src/source-ids.js). */
+      /* The link's source id may be OpenCode's other one. */
       await openAnywhere({ sourceId: entry.id, sessionId: target.sessionId,
         title: typeof target.title === 'string' ? target.title : '', cwd: typeof target.cwd === 'string' ? target.cwd : '' });
     },

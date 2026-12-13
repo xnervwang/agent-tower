@@ -38,8 +38,7 @@ const GROUPS_MAX = 100;
 const COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan'];
 
 const keyOf = (sourceId, sessionId) => JSON.stringify([String(sourceId), String(sessionId)]);
-/* Where the file keeps a conversation: OpenCode's under the id in use, whichever of its two ids is asked for
-   (src/source-ids.js). */
+/* The key the file keeps a conversation under: either of OpenCode's ids gives the one in use (src/source-ids.js). */
 const storeKey = (sourceId, sessionId) => keyOf(sourceIds.canonical(String(sourceId)), sessionId);
 const storeKeyOf = (k) => { try { const id = JSON.parse(k); return Array.isArray(id) && id.length === 2 ? storeKey(id[0], id[1]) : k; } catch (_) { return k; } };
 const cleanName = (name) => [...String(name || '').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('');

@@ -60,7 +60,7 @@ const CLOSED_KEEP = 50;
 const LAST_NEW_KEY = 'agentPlus.sessions.lastNew';
 /* The agent the New bar starts with when none is picked in its menu: the first of these that is registered and can
    start conversations, then any other source that can, in the registry's order. The ids are those Claude Code Plus,
-   Codex Plus and OpenCode Agent Plus register, OpenCode Agent Plus's under either of its two ids (src/source-ids.js). */
+   Codex Plus and OpenCode Agent Plus register. */
 const NEW_ORDER = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];
 const KINDS = ['user', 'background', 'subagent', 'empty'];
 /* The theme colour of each title colour, as Claude Code Plus and Codex Plus draw them: VS Code has no chart colour for

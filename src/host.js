@@ -136,8 +136,8 @@ function start(context, log, opts = {}) {
     if (Array.isArray(disposables)) disposables.push(sub);
     return sub;
   };
-  /* A source id as this window's registry has it: a caller may name OpenCode's source with the other of its two ids
-     (src/source-ids.js), and the views compare ids as registered. */
+  /* Callers may name OpenCode's source by its other id (src/source-ids.js); the views compare ids as this window's
+     registry has them. */
   const local = (id) => { const e = typeof id === 'string' ? registry.entry(id) : null; return e ? e.id : id; };
   const localTarget = (t) => {
     const id = t && typeof t === 'object' ? sources.get(t, 'sourceId') : undefined;

@@ -47,7 +47,7 @@ import source_ids as s
 print(json.dumps([s.opencode_id(), s.canonical_source("opencode"), s.canonical_source("opencode-plus"), s.canonical_source("codex"),
   s.canonical_key("${NEW}"), s.canonical_key("${OLD}"), s.canonical_key("codex:t1"), s.canonical_key("${LEAD}"), s.canonical_key(None)]))`;
   eq(py(probe, home()), ['opencode-plus', 'opencode-plus', 'opencode-plus', 'codex', OLD, OLD, 'codex:t1', LEAD, null],
-    'without source-ids.json the earlier id is in use: both ids and both forms of a key give it, and other keys pass unchanged');
+    'without source-ids.json both ids, and both forms of a key, give the earlier id; other keys are left as they are');
   eq(py(probe, home(SWITCHED)), ['opencode', 'opencode', 'opencode', 'codex', NEW, NEW, 'codex:t1', LEAD, null],
     'once source-ids.json names "opencode", both give the new id');
   for (const [bad, why] of [['{"format": 1, "opencode": "oc"}', 'an unknown id'], ['{"format": 2, "opencode": "opencode"}', 'another format'],
@@ -55,14 +55,14 @@ print(json.dumps([s.opencode_id(), s.canonical_source("opencode"), s.canonical_s
     eq(py(probe, home(bad))[0], 'opencode-plus', `source-ids.json with ${why} counts as the earlier id`);
   }
   eq(py(probe, home(SWITCHED), { AGENT_PLUS_OPENCODE_ID: 'opencode-plus' })[0], 'opencode-plus',
-    'AGENT_PLUS_OPENCODE_ID, which OpenCode Agent Plus sets for the processes it starts, wins over the file');
+    'AGENT_PLUS_OPENCODE_ID wins over the file');
   eq(py(probe, home(), { AGENT_PLUS_OPENCODE_ID: 'opencode' })[0], 'opencode', 'and gives the new id without the file');
   eq(py(probe, home(SWITCHED), { AGENT_PLUS_OPENCODE_ID: 'other' })[0], 'opencode', 'an AGENT_PLUS_OPENCODE_ID that is neither id is ignored');
   eq(py(`
 import source_ids as s
 print(json.dumps([s.file_names("opencode__ses_A"), s.file_names("opencode-plus__ses_A"), s.file_names("codex__t"), s.file_names("${LEAD}")]))`, home()),
   [['opencode__ses_A', 'opencode-plus__ses_A'], ['opencode-plus__ses_A', 'opencode__ses_A'], ['codex__t'], [LEAD]],
-  'file_names() gives a name kept for an OpenCode key with each of the two ids, the given one first');
+  'file_names() gives both names of a file kept for an OpenCode key, the given one first');
   {
     const h = home();
     const r = py(`
@@ -108,7 +108,7 @@ print(json.dumps([sorted(table), e["manages"], e["names"], e["paths"], e["since"
     const after = py(read, home(SWITCHED), {}, hooks, [d]);
     eq(after, [[S(1), NEW_SUP].sort(), [NEW], { [NEW]: 'Old form' }, { [NEW]: '/plans/ses_Managed07.json' }, { [NEW]: 5 }, LEAD, LEAD, 3, NEW_SUP,
       [`${NEW_SUP} ${NEW}`], `"Written after" (${NEW_SUP})`, NEW, NEW_SUP, 'opencode__ses_Managed07', 'OpenCode Agent Plus', true, true],
-    'after it, the same table reads with the new id in every place a key can stand, and the entry written after the move is kept');
+    'after it, the same table reads every key with the new id, and the entry written after the move is kept');
   }
 
   /* ── Files kept for a key move to the name in use ── */
@@ -143,7 +143,7 @@ import steward, steward_table as t
 table = t.read(sys.argv[1])
 print(json.dumps(steward.managed_note(sys.argv[2], "${S(6)}", table, "")))`, home(SWITCHED), {}, hooks, [data, own]);
     eq(typeof r === 'string' && !/is now/.test(r) && r.length > 0, true,
-      'after the move a told record that names the lead with the earlier id does not tell the conversation its lead changed');
+      'after the move the conversation is not told its lead changed');
   }
 
   /* ── The attention files list a conversation under either id ── */

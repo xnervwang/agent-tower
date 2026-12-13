@@ -4,10 +4,7 @@
 
 'use strict';
 /*
- * OpenCode's two source ids in the core (src/source-ids.js): the id in use, read from source-ids.json in the shared
- * folder; the registry finding OpenCode's source under either id; the session list's record moving OpenCode's
- * conversations under the id in use; and the declaration in package.json that OpenCode Agent Plus checks before it
- * moves to the new id.
+ * OpenCode's two source ids in the core (src/source-ids.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -73,7 +70,7 @@ module.exports = async ({ eq, tmp, root }) => {
       eq([onDisk, store.record('opencode', 'ses_B').pinned, store.record('opencode', 'ses_B').group],
         [[S.keyOf('codex', 't1'), S.keyOf('opencode', 'ses_A'), S.keyOf('opencode', 'ses_B')].sort(), true, 'grp'],
         'the next write keeps OpenCode\'s records under the new id only, and a change asked for under the earlier id lands there');
-      eq(S.storeKey('opencode-plus', 'ses_B'), S.keyOf('opencode', 'ses_B'), 'storeKey() gives the key the file keeps a conversation under, which colour lookups use');
+      eq(S.storeKey('opencode-plus', 'ses_B'), S.keyOf('opencode', 'ses_B'), 'storeKey() gives the key the file keeps a conversation under');
       store.dispose();
     }
   } finally {
