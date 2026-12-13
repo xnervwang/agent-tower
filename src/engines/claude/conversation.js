@@ -44,11 +44,15 @@ const { launchOf, pick } = require('../channels');
 const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID } = require('./launch');
 const { createProtocol } = require('./protocol');
 const { createMapper, permissionOf, commandsOf, errorOf, userText, PROVIDER } = require('./mapper');
+const { withFileChange } = require('./edit-preview');
+const { createJobs } = require('./background');
 const sessions = require('./sessions');
 
 const INIT_TIMEOUT_MS = 60000;
 const STOP_WAIT_MS = 10000;
 const EXIT_WAIT_MS = 3000;
+/* How often the records of a `claude --bg` session the conversation started are read while it has not ended. */
+const JOB_CHECK_MS = 5000;
 const STDERR_KEPT = 8192;
 const DENIED = 'The user declined this tool use.';
 const NOT_ANSWERED = 'The user declined to answer.';
@@ -138,7 +142,7 @@ function createConversation(opts) {
   let stderr = '';
   const listeners = new Set();
   const pendingAsks = new Map();
-  const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}` });
+  const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}`, jobs: createJobs({ dir: () => sessions.homeOf(here()), now }) });
   /* The order messages are written in; a message waits only for the one before it to be written. */
   let queue = Promise.resolve();
   /* The turn in progress: { turnId, waiters, aborting, stopTimer, sent }, `waiters` resolving with its turnEnd. */
@@ -147,6 +151,17 @@ function createConversation(opts) {
      { uuid, blocks, text, attachments, finish, taken, shown }. */
   const inbox = new Map();
   let disposed = false;
+  /* While a `claude --bg` session the conversation started has not ended, its records are read again every JOB_CHECK_MS. */
+  let jobTimer = null;
+  const checkJobs = () => {
+    for (const ev of mapper.check()) emit(ev);
+    if (jobTimer && !mapper.watching()) { clearInterval(jobTimer); jobTimer = null; }
+  };
+  const watchJobs = () => {
+    if (jobTimer || disposed || !mapper.watching()) return;
+    jobTimer = setInterval(checkJobs, JOB_CHECK_MS);
+    if (jobTimer.unref) jobTimer.unref();
+  };
 
   const conv = { id, engine: PROVIDER, cwd, title: '', status: 'idle', waitingTool: '', waitingKind: '', lastUserAt: 0, lastReplyAt: 0 };
   const setStatus = (status, kind = '', tool = '') => {
@@ -157,6 +172,7 @@ function createConversation(opts) {
 
   const emit = (ev) => {
     if (!ev) return;
+    if (ev.type === 'background' || ev.type === 'pending') watchJobs();
     /* The program's warnings (`notice`, mapper.js) go to the log, not to the chat page. */
     if (ev.type === 'notice') { try { if (ctx.log) ctx.log(`Claude Code: ${ev.text}`); } catch (_) { /* not logged */ } return; }
     if (ev.type === 'userMessage' && !ev.synthetic) conv.lastUserAt = ev.at || now();
@@ -247,6 +263,7 @@ function createConversation(opts) {
     proto = null;
     starting = null;
     failTurn(message);
+    for (const ev of mapper.processEnded()) emit(ev);
     const left = [...inbox.values()].filter((e) => !e.taken);
     inbox.clear();
     for (const e of left) { if (disposed) e.finish(null); else deliver(e); }
@@ -266,7 +283,7 @@ function createConversation(opts) {
     if (isQuestion) {
       const form = questionForm(req.input);
       emit({ type: 'question', requestId, message: form.message, schema: form.schema, toolId });
-    } else emit({ type: 'permission', requestId, request: permissionOf(req), toolId });
+    } else emit({ type: 'permission', requestId, request: withFileChange(permissionOf(req), req, { cwd }), toolId });
   });
 
   const settle = (requestId, decision, response) => {
@@ -330,6 +347,8 @@ function createConversation(opts) {
           if (msg.type === 'command_lifecycle') {
             const e = inbox.get(String(msg.command_uuid || ''));
             if (e && msg.state === 'started') take(e);
+            /* A timer or a wake-up that fires says so here (mapper.js). */
+            for (const ev of mapper.feed(msg)) emit(ev);
             return;
           }
           const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
@@ -353,6 +372,8 @@ function createConversation(opts) {
         if (typeof info.current_permission_mode === 'string' && MODES.includes(info.current_permission_mode) && !mode) mode = info.current_permission_mode;
         if (Array.isArray(info.models) && typeof opts.onModels === 'function') { try { opts.onModels(info.models); } catch (_) { /* the start does not depend on it */ } }
         emit({ type: 'options', options: conv.options() });
+        /* The first list of what it waits for, empty or with the durable timers it keeps. */
+        emit(mapper.pendingNow());
         resolve();
       }, (e) => {
         if (failed) return;
@@ -541,7 +562,7 @@ function createConversation(opts) {
     emit({ type: 'title', title: t });
   };
   conv.reload = conv.history;
-  conv.checkBackground = () => {};
+  conv.checkBackground = () => { checkJobs(); watchJobs(); };
 
   /*
    * Ends the process: its input closes, and it is killed if it has not exited after EXIT_WAIT_MS. The timer does not
@@ -559,7 +580,7 @@ function createConversation(opts) {
 
   /* Resolves when the process exits, or right away when none runs. */
   conv.stopped = () => (proc ? new Promise((resolve) => proc.onExit(() => resolve())) : Promise.resolve());
-  conv.dispose = () => { disposed = true; conv.stop(); listeners.clear(); };
+  conv.dispose = () => { disposed = true; if (jobTimer) { clearInterval(jobTimer); jobTimer = null; } conv.stop(); listeners.clear(); };
   /* A tab opens the conversation again after one let it go: messages left when its process exits are sent again. */
   conv.reuse = () => { disposed = false; };
   /* The program's answer to initialize (models, account, version), or null before it. */
@@ -595,6 +616,8 @@ function createConversation(opts) {
   };
   conv.running = () => !!proc;
   conv.pid = () => (proc ? proc.pid : 0);
+  /* The program that runs only this conversation, for the conversation host (contract.js): none while it is not running. */
+  conv.processId = () => (proc && Number.isInteger(proc.pid) ? proc.pid : null);
   conv.channel = () => pick(channelsOf(), channel).name;
 
   if (existing) {

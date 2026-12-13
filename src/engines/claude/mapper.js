@@ -13,7 +13,16 @@
  * input only the assistant message has.
  *
  * A subagent's messages carry the id of the tool call that started it in parent_tool_use_id; they become `subagent`
- * events of that call, titled by the call's description.
+ * events of that call, titled by the call's description. A subagent the program runs in the background answers its
+ * call at once; it stays running until its task's notification, whose summary (its report) the `done` event carries.
+ *
+ * What the conversation leaves running or scheduled (background.js) becomes `background` events, for commands and
+ * monitors in the background and for `claude --bg` sessions, and `pending` events, the whole list of what it still
+ * waits for (src/engines/contract.js PendingItem), sent when the list changes; pendingNow() gives the list as it stands,
+ * for the conversation to send once its program has started, and later lists are sent as they differ from it. A
+ * scheduled prompt that fires shows as a command_lifecycle message with a
+ * wakeup_source, which the conversation passes on here as well. check() reads the records of `claude --bg` sessions again (`jobs`, background.js
+ * createJobs()); without `jobs` they are not followed.
  *
  * Every turn ends with a result message, which carries the stop reason, the whole session's cost so far and the
  * figures of each model. The program also begins turns on its own, when a background task it waited for has finished;
@@ -22,6 +31,8 @@
  * `notice` is an extra event for a warning the program showed the user (a model the organization does not allow, and
  * the model it used instead); the conversation logs it and does not pass it to the chat page.
  */
+const { createWork, durableJobs } = require('./background');
+
 const PROVIDER = 'claude';
 const AGENT_TOOLS = new Set(['Task', 'Agent']);
 const INTERRUPTED = '[Request interrupted by user';
@@ -87,10 +98,15 @@ function permissionOf(req) {
 
 /*
  * One mapper per conversation. `now` stamps the events of a message that has no timestamp. `newTurnId()` names a turn
- * the program began.
+ * the program began. `jobs` follows the `claude --bg` sessions the conversation starts (background.js createJobs()),
+ * and `durable(cwd, sessionId)` gives the durable prompts the program takes up again as it starts.
  */
-function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toString(36)}` } = {}) {
-  const state = { sessionId: '', model: '', permissionMode: '', tools: [], contextWindow: 0, costSoFar: null };
+function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toString(36)}`, jobs = null, durable = durableJobs } = {}) {
+  const state = { sessionId: '', model: '', permissionMode: '', tools: [], contextWindow: 0, costSoFar: null, cwd: '' };
+  const work = createWork({ now, jobs });
+  /* The last pending list sent, as JSON; null before the first. */
+  let pendingKey = null;
+  let seeded = false;
   let turn = null;
   const streamed = new Set();
   const subagents = new Map();
@@ -138,6 +154,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       else if (b.type === 'tool_use') {
         begin(out, at, true);
         const input = b.input && typeof b.input === 'object' ? b.input : {};
+        work.call(b.id, b.name, input);
         if (AGENT_TOOLS.has(b.name)) {
           const title = String(input.description || input.subagent_type || 'Subagent');
           subagents.set(b.id, { title });
@@ -160,16 +177,45 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       return;
     }
     if (!Array.isArray(content)) return;
-    for (const b of content) {
-      if (!b || b.type !== 'tool_result') continue;
+    const results = content.filter((b) => b && b.type === 'tool_result');
+    /* tool_use_result is the program's own account of the call, given for a message that answers one call. */
+    const meta = results.length === 1 && msg.tool_use_result && typeof msg.tool_use_result === 'object' ? msg.tool_use_result : null;
+    for (const b of results) {
       const id = String(b.tool_use_id || '');
       const ev = { type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at };
       if (subagents.has(id) && !msg.parent_tool_use_id) {
         out.push(ev);
-        out.push({ type: 'subagent', childId: id, title: subagents.get(id).title, status: b.is_error === true ? 'failed' : 'done', toolId: id });
-        subagents.delete(id);
+        const async = !!meta && (meta.isAsync === true || meta.status === 'async_launched');
+        if (b.is_error !== true && (async || work.isBackground(id))) subagents.get(id).background = true;
+        else {
+          out.push({ type: 'subagent', childId: id, title: subagents.get(id).title, status: b.is_error === true ? 'failed' : 'done', toolId: id });
+          subagents.delete(id);
+        }
       } else out.push(wrap(msg, ev));
+      take(work.result(id, { meta, text: ev.content, isError: ev.isError }), out);
     }
+  };
+
+  /* The events of background.js, with a subagent's end as a `subagent` event of the call that started it. */
+  const take = (evs, out) => {
+    for (const ev of evs) {
+      if (ev.type !== 'subagentEnd') { out.push(ev); continue; }
+      const sub = subagents.get(ev.toolId);
+      const done = { type: 'subagent', childId: ev.toolId, title: (sub && sub.title) || ev.title || 'Subagent', status: ev.status, toolId: ev.toolId };
+      if (ev.summary) done.summary = ev.summary;
+      if (ev.status === 'failed' && ev.summary) done.error = ev.summary;
+      subagents.delete(ev.toolId);
+      out.push(done);
+    }
+  };
+
+  /* A `pending` event when the list differs from the one sent last; an empty one is not sent before any other. */
+  const notePending = (out) => {
+    const items = work.pending();
+    const key = JSON.stringify(items);
+    if (key === pendingKey || (pendingKey === null && !items.length)) return;
+    pendingKey = key;
+    out.push({ type: 'pending', items });
   };
 
   const onResult = (msg, out, at) => {
@@ -200,6 +246,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (typeof msg.model === 'string') state.model = msg.model;
       if (typeof msg.permissionMode === 'string') state.permissionMode = msg.permissionMode;
       if (Array.isArray(msg.tools)) state.tools = msg.tools.slice();
+      if (typeof msg.cwd === 'string') state.cwd = msg.cwd;
+      if (!seeded && state.cwd && state.sessionId && typeof durable === 'function') {
+        seeded = true;
+        try { work.scheduled(durable(state.cwd, state.sessionId)); } catch (_) { /* none read */ }
+      }
+    } else if (s === 'task_started' || s === 'task_updated' || s === 'task_notification' || s === 'background_tasks_changed') {
+      take(work.system(msg), out);
     } else if (s === 'commands_changed' && Array.isArray(msg.commands)) {
       out.push({ type: 'commands', commands: commandsOf(msg.commands) });
     } else if (s === 'status' && msg.status === 'compacting') {
@@ -231,11 +284,39 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         onStream(msg, out, at);
         const u = msg.event && msg.event.type === 'message_delta' && !msg.parent_tool_use_id && msg.event.usage;
         if (u) lastContext = usageOf(u).contextUsed;
-      } else if (msg.type === 'assistant') onAssistant(msg, out, at);
+        return out;
+      }
+      if (msg.type === 'assistant') onAssistant(msg, out, at);
       else if (msg.type === 'user') onUser(msg, out, at);
       else if (msg.type === 'result') onResult(msg, out, at);
       else if (msg.type === 'system') onSystem(msg, out, at);
+      else if (msg.type === 'command_lifecycle' && msg.state === 'started' && typeof msg.wakeup_source === 'string') work.fired(msg.wakeup_source);
+      notePending(out);
       return out;
+    },
+    /* Reads the records of the `claude --bg` sessions again and works out when scheduled prompts are due; the events of
+       what changed. */
+    check() {
+      const out = [];
+      take(work.check(), out);
+      notePending(out);
+      return out;
+    },
+    /* Whether check() can still learn something from the records of `claude --bg` sessions. */
+    watching: () => work.watching(),
+    /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones. */
+    processEnded() {
+      const out = [];
+      take(work.ended(), out);
+      for (const [id, sub] of [...subagents]) if (sub.background) { out.push({ type: 'subagent', childId: id, title: sub.title, status: 'stopped', toolId: id }); subagents.delete(id); }
+      notePending(out);
+      return out;
+    },
+    /* What the conversation waits for now, as a `pending` event, taken as sent. */
+    pendingNow() {
+      const items = work.pending();
+      pendingKey = JSON.stringify(items);
+      return { type: 'pending', items };
     },
   };
 }
