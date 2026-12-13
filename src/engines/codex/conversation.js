@@ -29,7 +29,8 @@
  */
 const fs = require('fs');
 const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf } = require('./mapper');
-const { commandChoicesOf } = require('./native');
+const { commandChoicesOf, fileChoicesOf, questionWaitOf } = require('./native');
+const { readWhole } = require('./history-read');
 
 const MODES = Object.freeze([
   { value: 'default', name: 'Codex settings', description: 'Uses Codex\'s own approval and sandbox settings' },
@@ -49,6 +50,15 @@ function modeOf(policy) {
   if (p.approvalPolicy === 'never' && sandbox.type === 'dangerFullAccess') return 'full-access';
   if (p.approvalPolicy === 'on-request' && sandbox.type === 'readOnly' && !sandbox.networkAccess) return 'read-only';
   return 'default';
+}
+const SANDBOX_WORDS = Object.freeze({ readOnly: 'read only', workspaceWrite: 'workspace write', dangerFullAccess: 'full access', externalSandbox: 'external sandbox' });
+/* A policy as the user reads it: 'on-request, workspace write' and the like; '' for none. */
+function policyWords(policy) {
+  if (!policy || !policy.approvalPolicy) return '';
+  const a = typeof policy.approvalPolicy === 'string' ? policy.approvalPolicy : 'granular approvals';
+  const s = policy.sandbox && typeof policy.sandbox === 'object' ? policy.sandbox : null;
+  const net = s && s.type !== 'dangerFullAccess' && (s.networkAccess === true || s.networkAccess === 'enabled') ? ', network on' : '';
+  return s ? `${a}, ${SANDBOX_WORDS[s.type] || String(s.type || 'sandbox')}${net}` : a;
 }
 const DECISION = { allowOnce: 'accept', allowSession: 'acceptForSession', deny: 'decline' };
 /* Codex's first protocol, which some builds still use for a few approvals. Its denial is an object carrying the text
@@ -85,6 +95,15 @@ function scriptOf(command) {
   if (double) return double[1].replace(/\\(["\\$`])/g, '$1');
   return cmd;
 }
+
+/* A pending question's fields for refreshWaiting(): one Codex answers by itself does not make the conversation wait,
+   and Codex asking to approve an MCP tool's call waits for a permission, though it comes as a question. */
+const waitOf = (w) => ({ ...(w.blocking === false ? { blocking: false } : {}), ...(w.approval ? { waitKind: 'permission' } : {}) });
+/* What a question event says of how it waits (native.js questionWaitOf): `blocking: false`, with `autoResolveMs` when
+   Codex gives it, for one Codex answers by itself; `approval` for an MCP tool's call to approve. An ordinary question
+   carries neither. */
+const questionFields = (w) => ({ ...(w.blocking === false ? { blocking: false, ...(w.autoResolveMs ? { autoResolveMs: w.autoResolveMs } : {}) } : {}),
+  ...(w.approval ? { approval: { ...w.approval } } : {}) });
 
 /* A replay's notices from sendNotice(): the user message that begins with NOTICE_HEAD is synthetic, and the turn it
    starts is unsolicited, as they were live. */
@@ -182,11 +201,29 @@ function createConversation(opts) {
     if (tid) asked.add(tid);
   }
   let disposed = false;
+  /* The sub-agents this conversation started, by thread id, with their titles: their requests come to this
+     conversation, since no tab has them open. */
+  const children = new Map();
+  /* Whether the app-server keeps a pick of model and effort in the conversation's own settings: false once it has
+     answered that it has no thread/settings/update. */
+  let settingsKept = true;
 
   const emit = (ev) => {
     if (ev.type === 'text' || ev.type === 'toolCall') lastReplyAt = now();
+    if (ev.type === 'subagent' && ev.childId) children.set(String(ev.childId), String(ev.title || children.get(String(ev.childId)) || ''));
     for (const fn of [...listeners]) { try { fn(ev); } catch (e) { log(`codex listener failed: ${(e && e.stack) || e}`); } }
   };
+  /* The model and effort picked here, kept in the conversation's own settings, which Codex records with it: a pick
+     made before the next message is not lost when the window reloads, and Codex's own panel shows it too. Each
+     turn/start carries them as well. */
+  function keepSettings() {
+    if (!settingsKept || disposed || (!model && !effort)) return;
+    const params = { threadId: id, ...(model ? { model } : {}), ...(effort ? { effort } : {}) };
+    Promise.resolve().then(live).then((s) => s.request('thread/settings/update', params)).catch((e) => {
+      if (unknownMethod(e)) settingsKept = false;
+      else log(`codex thread/settings/update of ${id}: ${e.message}`);
+    });
+  }
   const backgroundEvent = (c, st) => ({ type: 'background', id: c.id, kind: 'shell', title: c.title, status: st, at: st === 'running' ? c.startedMs : now(),
     ...(c.pid ? { pid: c.pid } : {}) });
   const mapper = createLiveMapper((ev) => {
@@ -299,10 +336,11 @@ function createConversation(opts) {
       startedMs: posMs(p.startedAtMs) || posMs(item.startedAtMs) || now(), pid: 0 });
   }
 
+  /* A question Codex answers by itself when nobody does (blocking false) leaves the conversation working. */
   function refreshWaiting() {
-    const open = [...pending.values()];
+    const open = [...pending.values()].filter((p) => p.blocking !== false);
     const last = open[open.length - 1];
-    waitingKind = last ? last.kind : '';
+    waitingKind = last ? last.waitKind || last.kind : '';
     waitingTool = last ? last.tool : '';
     if (turnId) status = last ? 'waiting' : 'working';
   }
@@ -438,14 +476,15 @@ function createConversation(opts) {
   }
 
   /* A request this conversation does not know, such as a dynamic tool's call, is answered with JSON-RPC's
-     method-not-found error: Codex cannot read a null result as any of its replies. */
-  function onServerRequest(method, p, requestId) {
+     method-not-found error: Codex cannot read a null result as any of its replies. `from` ({ childId, title }) names
+     the sub-agent a request came from, when it is one of this conversation's. */
+  function onServerRequest(method, p, requestId, from = null) {
     const key = String(requestId);
     return new Promise((resolve, reject) => {
       const add = (entry, ev) => {
         pending.set(key, { ...entry, resolve });
         refreshWaiting();
-        emit(ev);
+        emit(from ? { ...ev, subagent: { childId: String(from.childId), title: String(from.title || '') } } : ev);
       };
       if (method === 'item/commandExecution/requestApproval' || method === 'execCommandApproval') {
         const legacy = method === 'execCommandApproval';
@@ -471,9 +510,19 @@ function createConversation(opts) {
         const item = items.get(String(p.itemId || p.callId || ''));
         const paths = legacy ? Object.keys(p.fileChanges || {}) : ((item && item.changes) || []).map((c) => c.path);
         const diff = !legacy && item && item.changes && item.changes.length === 1 ? diffOfChange(item.changes[0], readFile) : null;
+        /* Codex may ask to write anywhere under a folder for the rest of the conversation (grantRoot). */
+        const root = !legacy && p.grantRoot ? `Codex asks to change any file under ${p.grantRoot} for the rest of the conversation.` : '';
+        const detail = [p.reason ? String(p.reason) : '', root].filter(Boolean).join('\n');
         const request = { kind: 'edit', tool: 'apply_patch', summary: paths.length ? `Edit ${paths.join(', ')}` : 'Edit files', ...(paths[0] ? { path: paths[0] } : {}),
-          ...(p.reason ? { detail: String(p.reason) } : {}), ...(diff ? { diff } : {}) };
-        add({ kind: 'permission', tool: 'apply_patch', answerFor: (d) => (legacy ? { decision: d === 'cancel' ? 'abort' : LEGACY_DECISION[d] || LEGACY_DENIED } : { decision: d === 'cancel' ? 'cancel' : DECISION[d] || 'decline' }) },
+          ...(detail ? { detail } : {}), ...(diff ? { diff } : {}) };
+        /* The same four answers as a command's: denying can let Codex carry on or stop the turn. */
+        const choices = legacy ? null : fileChoicesOf();
+        if (choices) request.choices = choices.map((c) => ({ id: c.id, label: c.label, ...(c.description ? { description: c.description } : {}) }));
+        add({ kind: 'permission', tool: 'apply_patch', choices, answerFor: (d) => {
+          const choice = choices && choices.find((c) => c.id === d);
+          if (choice) return { decision: choice.answer };
+          return legacy ? { decision: d === 'cancel' ? 'abort' : LEGACY_DECISION[d] || LEGACY_DENIED } : { decision: d === 'cancel' ? 'cancel' : DECISION[d] || 'decline' };
+        } },
           { type: 'permission', requestId: key, request, ...(p.itemId || p.callId ? { toolId: String(p.itemId || p.callId) } : {}) });
         return;
       }
@@ -499,20 +548,23 @@ function createConversation(opts) {
         }
         const schema = { type: 'object', properties, required: Object.keys(properties) };
         const message = questions.map((q) => q && q.question).filter(Boolean).join('\n');
-        add({ kind: 'question', tool: 'question', answerFor: (action, content) => {
+        const wait = questionWaitOf(method, p);
+        add({ kind: 'question', tool: 'question', ...waitOf(wait), answerFor: (action, content) => {
           if (action !== 'accept' || !content) return { answers: {} };
           const answers = {};
           for (const [k, v] of Object.entries(content)) answers[k] = { answers: (Array.isArray(v) ? v : [v]).map(String) };
           return { answers };
-        } }, { type: 'question', requestId: key, message, schema, ...(p.itemId ? { toolId: String(p.itemId) } : {}) });
+        } }, { type: 'question', requestId: key, message, schema, ...(p.itemId ? { toolId: String(p.itemId) } : {}), ...questionFields(wait) });
         return;
       }
       if (method === 'mcpServer/elicitation/request') {
         const form = p.mode !== 'url';
         const schema = form && p.requestedSchema && typeof p.requestedSchema === 'object' ? p.requestedSchema : { type: 'object', properties: {} };
         const message = [p.serverName ? `${p.serverName}: ${p.message || ''}` : String(p.message || ''), p.url ? String(p.url) : ''].filter(Boolean).join('\n');
-        add({ kind: 'question', tool: String(p.serverName || 'mcp'), answerFor: (action, content) => ({ action, content: action === 'accept' && form ? (content || {}) : null, _meta: null }) },
-          { type: 'question', requestId: key, message, schema });
+        const wait = questionWaitOf(method, p);
+        add({ kind: 'question', tool: (wait.approval && wait.approval.tool) || String(p.serverName || 'mcp'), ...waitOf(wait),
+          answerFor: (action, content) => ({ action, content: action === 'accept' && form ? (content || {}) : null, _meta: null }) },
+        { type: 'question', requestId: key, message, schema, ...questionFields(wait) });
         return;
       }
       reject({ code: METHOD_NOT_FOUND, message: `Method not found: ${method}` });
@@ -563,6 +615,14 @@ function createConversation(opts) {
       return;
     }
     if (method === 'thread/status/changed' && p.status && p.status.type !== 'active' && turnId) return;
+    /* Codex's own panel, or another client, changed the conversation's model or effort. */
+    if (method === 'thread/settings/updated') {
+      const t = p.threadSettings && typeof p.threadSettings === 'object' ? p.threadSettings : {};
+      const m = typeof t.model === 'string' ? modelIdOf(t.model) : model;
+      const e = typeof t.effort === 'string' ? t.effort : effort;
+      if (m !== model || e !== effort) { model = m; effort = e; emit({ type: 'options', options: options() }); }
+      return;
+    }
     mapper.handle(method, p);
   }
 
@@ -577,7 +637,10 @@ function createConversation(opts) {
       out.push({ id: 'effort', name: 'Effort', value: effort || String(current.defaultReasoningEffort || ''),
         values: efforts.map((e) => ({ value: String(e.reasoningEffort), name: String(e.reasoningEffort), ...(e.description ? { description: e.description } : {}) })) });
     }
-    out.push({ id: 'mode', name: 'Mode', value: mode, values: MODES.map((m) => ({ ...m })) });
+    /* The `default` mode says what Codex's own settings are for this conversation, when Codex reported them. */
+    const own = policyWords(policy);
+    out.push({ id: 'mode', name: 'Mode', value: mode,
+      values: MODES.map((m) => (m.value === 'default' && own ? { ...m, description: `${m.description}: ${own}` } : { ...m })) });
     return out;
   }
 
@@ -588,8 +651,10 @@ function createConversation(opts) {
       if (turnId) throw new Error('Wait for the turn to end before changing the channel.');
       server = await opts.moveTo(String(value), { persisted });
       channel = String(value);
-    } else if (optionId === 'effort') effort = String(value || '');
-    else if (optionId === 'mode' && MODES.some((m) => m.value === value)) mode = value;
+    } else if (optionId === 'effort') {
+      effort = String(value || '');
+      keepSettings();
+    } else if (optionId === 'mode' && MODES.some((m) => m.value === value)) mode = value;
     else return;
     emit({ type: 'options', options: options() });
   }
@@ -614,6 +679,7 @@ function createConversation(opts) {
       const entry = (typeof opts.models === 'function' ? opts.models() : []).find((x) => x.id === model || x.model === model);
       const levels = entry && Array.isArray(entry.supportedReasoningEfforts) ? entry.supportedReasoningEfforts.map((e) => String(e.reasoningEffort)) : [];
       if (effort && levels.length && !levels.includes(effort)) effort = String(entry.defaultReasoningEffort || levels[0]);
+      keepSettings();
       emit({ type: 'options', options: options() });
     },
     getModel: () => (model ? `codex/${model}` : ''),
@@ -628,6 +694,14 @@ function createConversation(opts) {
       if (!policy) return null;
       return modeOf(policy) === 'full-access';
     },
+    /* The approval policy and sandbox the next turn runs with, { approvalPolicy, sandbox } as Codex writes them: its
+       mode's own for 'read-only' and 'full-access', and for 'default' what Codex reported when the conversation started
+       or was opened; null when it reported nothing. */
+    policy() {
+      const own = MODE_PARAMS[mode];
+      if (own) return { approvalPolicy: own.approvalPolicy, sandbox: { ...own.sandboxPolicy } };
+      return policy ? { approvalPolicy: policy.approvalPolicy, sandbox: policy.sandbox || null } : null;
+    },
     commands: () => COMMANDS.map((c) => ({ ...c })),
     attachments: () => ({ images: true, files: true, selection: true }),
     respondPermission,
@@ -641,7 +715,7 @@ function createConversation(opts) {
       return this.reload();
     },
     async reload() {
-      const r = await (await live()).request('thread/read', { threadId: id, includeTurns: true });
+      const r = await readWhole(await live(), id);
       replay = markNotices(historyEvents(r && r.thread));
       return replay.slice();
     },
@@ -666,6 +740,8 @@ function createConversation(opts) {
     get _channel() { return channel; },
     get _server() { return server; },
     _onServerRequest: onServerRequest,
+    /* The title of `threadId` when it is a sub-agent this conversation started, else undefined. */
+    _childTitle: (threadId) => children.get(String(threadId || '')),
   };
 }
 

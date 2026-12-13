@@ -13,8 +13,9 @@
  *               event. Rejects, asking nothing, while a turn runs or waits for an answer: Codex would end that turn as
  *               replaced and compact in its place.
  *   info()      Promise of [{ label, value }]: this window's app-server process, the rollout and its size, the model
- *               and effort, the context in use and where Codex compacts, the tokens the conversation has used, and the
- *               account when another part of the engine gives an accountInfo().
+ *               and effort, the context in use and where Codex compacts, the tokens the conversation has used, what
+ *               the work plan plugin has added to the context since the last compaction, and the account when another
+ *               part of the engine gives an accountInfo().
  *
  * Codex compacts before a model call whose context would pass 90% of the model's full window, or sooner at config.toml's
  * model_auto_compact_token_limit; the window it reports has 5% of the full one held back. So the compaction point is
@@ -31,6 +32,12 @@
  */
 const fs = require('fs');
 
+/* How the work plan plugin's text for the model begins (chat/codex-plugin/agent-work-plan/hooks/inject-work-plan.py),
+   which Codex keeps in the rollout as a developer message. */
+const PLAN_PREFIX = "This conversation's work plan";
+const CHARS_PER_TOKEN = 4;
+/* The rollout is read back from its end, in windows growing fourfold, until a compaction or its start. */
+const INJECTED_START = 256 * 1024;
 const COMPACT_SHARE = 0.9 / 0.95;
 const MAX_BYTES = 64 << 20;
 const BUSY = 'Compact is disabled while a chat is in progress';
@@ -98,6 +105,59 @@ const breakdown = (b) => (b && typeof b === 'object' ? { inputTokens: n(b.input_
   cacheWriteInputTokens: n(b.cache_write_input_tokens), outputTokens: n(b.output_tokens), reasoningOutputTokens: n(b.reasoning_output_tokens), totalTokens: n(b.total_tokens) } : null);
 
 /* The file of a rollout Codex names: the path itself when it is there and not compressed, else ''. */
+/* The lines of the last `limit` bytes of `file`, from a line's start. */
+function tailLines(file, limit) {
+  const size = fs.statSync(file).size;
+  const from = Math.max(0, size - limit);
+  const fd = fs.openSync(file, 'r');
+  try {
+    const buf = Buffer.alloc(size - from);
+    fs.readSync(fd, buf, 0, buf.length, from);
+    const text = buf.toString('utf8');
+    return (from ? text.slice(text.indexOf('\n') + 1) : text).split('\n');
+  } finally { fs.closeSync(fd); }
+}
+
+/* How many times, and with how many characters, the work plan plugin's text went into the context since the last
+   compaction (or since the start when there was none, `whole`; only the last MAX_BYTES when the rollout is longer). */
+function planInjections(file) {
+  let bytes = 0;
+  try { bytes = fs.statSync(file).size; } catch (_) { return { count: 0, chars: 0, sinceCompaction: false, whole: true }; }
+  for (let limit = INJECTED_START; ; limit *= 4) {
+    const out = { count: 0, chars: 0, sinceCompaction: false, whole: false };
+    const lines = tailLines(file, limit);
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const line = lines[i];
+      if (line.includes('"compacted"')) {
+        let row = null;
+        try { row = JSON.parse(line); } catch (_) { /* not a row */ }
+        if (row && row.type === 'compacted') { out.sinceCompaction = true; break; }
+      }
+      if (!line.includes('"developer"') || !line.includes(PLAN_PREFIX)) continue;
+      let row = null;
+      try { row = JSON.parse(line); } catch (_) { continue; }
+      const pl = row && row.type === 'response_item' && row.payload;
+      if (!pl || pl.type !== 'message' || pl.role !== 'developer' || !Array.isArray(pl.content)) continue;
+      for (const item of pl.content) {
+        const text = item && typeof item.text === 'string' ? item.text : '';
+        if (text.startsWith(PLAN_PREFIX)) { out.count++; out.chars += text.length; }
+      }
+    }
+    if (out.sinceCompaction || limit >= bytes) return Object.assign(out, { whole: true });
+    if (limit >= MAX_BYTES) return out;
+  }
+}
+
+/* planInjections() as the information box's row, with its share of the `used` tokens in context; '' when none. */
+function planLine(got, used) {
+  if (!got || !got.count) return '';
+  const tokens = Math.round(got.chars / CHARS_PER_TOKEN);
+  const since = got.sinceCompaction ? 'since the last compaction' : got.whole ? 'since the conversation began' : 'in the last 64 MB of the rollout';
+  const pct = used ? Math.round((100 * tokens) / used) : 0;
+  const share = used ? `, ${pct ? `${pct}%` : 'under 1%'} of the ${num(used)} in context` : '';
+  return `added ${got.count} time${got.count === 1 ? '' : 's'} ${since}: ${num(got.chars)} characters, about ${num(tokens)} tokens${share}`;
+}
+
 function rolloutFile(file) {
   if (typeof file !== 'string' || !file || /\.zst$/.test(file)) return '';
   try { return fs.statSync(file).isFile() ? file : ''; } catch (_) { return ''; }
@@ -203,9 +263,9 @@ function create(api) {
           if (model) rows.push({ label: 'Model', value: [model, effort].filter(Boolean).join(' ') });
           const u = usage.get(conv.id) || rolloutFigures(file).last;
           const window = u ? n(u.modelContextWindow) : 0;
+          const inContext = u && u.last ? n(u.last.inputTokens) || n(u.last.totalTokens) : 0;
           if (u && window) {
-            const last = u.last || {};
-            const used = n(last.inputTokens) || n(last.totalTokens);
+            const used = inContext;
             const point = compactPoint(window, conv.id);
             rows.push({ label: 'Context', value: `${num(used)} of ${num(window)} (${Math.round(100 * used / window)}%)${point ? `, compacts at ${num(point.at)}` : ''}` });
           }
@@ -215,6 +275,7 @@ function create(api) {
               n(t.reasoningOutputTokens) ? `${num(n(t.reasoningOutputTokens))} reasoning` : ''].filter(Boolean);
             rows.push({ label: 'Tokens', value: `${num(n(t.totalTokens))} (${parts.join(', ')})` });
           }
+          if (file) rows.push({ label: 'Work plan', value: planLine(planInjections(file), inContext) });
           const account = await accountOf(conv.id);
           if (account) rows.push({ label: 'Account', value: account });
           return rows.filter((r) => r.value);
@@ -231,4 +292,4 @@ function create(api) {
   };
 }
 
-module.exports = { create, COMPACT_SHARE, BUSY, compactPoint, usageDetail, turnFiguresOf, rolloutFigures };
+module.exports = { create, COMPACT_SHARE, BUSY, compactPoint, usageDetail, turnFiguresOf, rolloutFigures, planInjections, planLine };

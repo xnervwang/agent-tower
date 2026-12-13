@@ -161,6 +161,21 @@ function userInputOf(content) {
   return { text: text.join('\n'), attachments };
 }
 
+/* What a web search did: a search names its query (and its queries when it ran several), opening a page its url,
+   finding in a page the url and the pattern. */
+function webSearchInputOf(item) {
+  const a = item.action && typeof item.action === 'object' ? item.action : {};
+  const query = String(item.query || a.query || '');
+  if (a.type === 'openPage') return { query, ...(a.url ? { url: String(a.url) } : {}) };
+  if (a.type === 'findInPage') return { query, ...(a.url ? { url: String(a.url) } : {}), ...(a.pattern ? { pattern: String(a.pattern) } : {}) };
+  const queries = Array.isArray(a.queries) ? a.queries.map(String).filter(Boolean) : [];
+  return { query, ...(queries.length > 1 ? { queries } : {}) };
+}
+
+/* An agent message's phase as Codex classifies it: 'commentary' for its narration between tool calls, 'final_answer'
+   and 'partial_answer' for its answer; {} when Codex does not say, as models often do not. */
+const phaseOf = (v) => (typeof v === 'string' && v ? { phase: v } : {});
+
 function toolCallOf(item) {
   if (!item || typeof item !== 'object' || !item.id) return null;
   const id = String(item.id);
@@ -176,14 +191,15 @@ function toolCallOf(item) {
     case 'dynamicToolCall':
       return { id, name: item.namespace ? `${item.namespace}_${item.tool}` : String(item.tool || 'tool'), input: item.arguments && typeof item.arguments === 'object' ? item.arguments : { arguments: item.arguments } };
     case 'webSearch':
-      return { id, name: 'websearch', input: { query: String(item.query || '') } };
+      return { id, name: 'websearch', input: webSearchInputOf(item) };
     case 'imageView':
       return { id, name: 'read', input: { path: String(item.path || '') } };
     case 'collabAgentToolCall':
       return { id, name: 'task', input: { description: clip(String(item.prompt || item.tool || ''), 120), prompt: String(item.prompt || ''), ...(item.model ? { model: item.model } : {}) } };
     case 'imageGeneration':
+      return { id, name: item.type, input: item.revisedPrompt ? { prompt: String(item.revisedPrompt) } : {} };
     case 'sleep':
-      return { id, name: item.type, input: {} };
+      return { id, name: item.type, input: Number(item.durationMs) > 0 ? { durationMs: Number(item.durationMs) } : {} };
     default:
       return null;
   }
@@ -238,9 +254,18 @@ function toolResultOf(item) {
       const paths = (item.changes || []).map((c) => c && c.path).filter(Boolean);
       return { id: call.id, content: item.status === 'declined' ? 'The change was declined.' : paths.join('\n'), isError: failed };
     }
-    case 'mcpToolCall':
+    case 'mcpToolCall': {
       if (item.error) return { id: call.id, content: clip(String(item.error.message || item.error)), isError: true };
-      return { id: call.id, content: clip(contentText(item.result && item.result.content)), isError: item.status === 'failed' };
+      /* A tool that answers with structured content alone leaves `content` empty. */
+      const said = contentText(item.result && item.result.content);
+      const structured = item.result && item.result.structuredContent != null ? JSON.stringify(item.result.structuredContent) : '';
+      return { id: call.id, content: clip(said || structured), isError: item.status === 'failed' };
+    }
+    case 'imageGeneration': {
+      const failure = item.failure && typeof item.failure === 'object' ? String(item.failure.message || JSON.stringify(item.failure)) : String(item.failure || '');
+      return { id: call.id, content: clip([item.savedPath ? String(item.savedPath) : '', failure].filter(Boolean).join('\n')),
+        isError: item.status === 'failed' || !!failure };
+    }
     case 'dynamicToolCall':
       return { id: call.id, content: clip(contentText(item.contentItems)), isError: item.success === false };
     case 'webSearch':
@@ -295,6 +320,8 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
   const summarized = new Set();
   const rawStreamed = new Set();
   const called = new Set();
+  /* The phase of each agent message streaming, as its started item said. */
+  const phases = new Map();
   /* Hook prompts already given, by item id: Codex reports one as started and again as completed. */
   const hooked = new Set();
   let planSeq = 0;
@@ -315,8 +342,9 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
     const id = String(item.id);
     switch (item.type) {
       case 'agentMessage':
-        if (phase === 'completed' && !streamed.has(id) && item.text) emit({ type: 'text', delta: String(item.text), at });
-        if (phase === 'completed') { streamed.delete(id); for (const ev of tracker.questions(item, at)) emit(ev); }
+        if (item.phase) phases.set(id, String(item.phase));
+        if (phase === 'completed' && !streamed.has(id) && item.text) emit({ type: 'text', delta: String(item.text), at, ...phaseOf(item.phase) });
+        if (phase === 'completed') { streamed.delete(id); phases.delete(id); for (const ev of tracker.questions(item, at)) emit(ev); }
         return;
       case 'reasoning': {
         if (phase !== 'completed') return;
@@ -381,6 +409,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         if (reason === 'error') ev.error = errorOf(turn.error);
         turnId = '';
         streamed.clear();
+        phases.clear();
         called.clear();
         hooked.clear();
         emit(ev);
@@ -390,7 +419,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       case 'item/completed': onItem(p.item, 'completed', ms(p.completedAtMs) || at); return true;
       case 'item/agentMessage/delta':
         if (p.itemId) streamed.add(String(p.itemId));
-        if (p.delta) emit({ type: 'text', delta: String(p.delta) });
+        if (p.delta) emit({ type: 'text', delta: String(p.delta), ...phaseOf(phases.get(String(p.itemId || ''))) });
         return true;
       /* The summary is the reasoning the page shows; the model's own text streams as it only while there is no summary,
          and otherwise comes with the finished item as a row of its own. */
@@ -479,7 +508,7 @@ function historyEvents(thread) {
         break;
       }
       case 'agentMessage':
-        if (item.text) out.push({ type: 'text', delta: String(item.text), at });
+        if (item.text) out.push({ type: 'text', delta: String(item.text), at, ...phaseOf(item.phase) });
         out.push(...tracker.questions(item, at));
         break;
       case 'reasoning': {

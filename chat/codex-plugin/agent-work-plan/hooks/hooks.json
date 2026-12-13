@@ -48,7 +48,7 @@
     "Interrupt": [
       {
         "hooks": [
-          { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/hooks/mark-waiting.py\" \"${PLUGIN_DATA}\"", "timeout": 10 }
+          { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/hooks/mark-waiting.py\" \"${PLUGIN_DATA}\"", "timeout": 3 }
         ]
       }
     ],
