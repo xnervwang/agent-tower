@@ -1632,6 +1632,10 @@ function start(context, log, gate, channel, core) {
         prefill: (id, text, deadline) => prefill(id, text, deadline),
         steward: (id) => crowns.has(id),
         setModel: (id, args) => modelChanges.setModel(id, args),
+        /* Their plugins run their hooks with Python as OpenCode's does, so the offer of Python is theirs too while the
+           Python looked for here was not found. */
+        planNotice: (engine) => ((engine === 'claude' && claudePlan.python) ? null : plan.pythonNotice()),
+        onDidChangePlanNotice: (fn) => plan.onDidChangeNotice(fn),
         mark: (engine) => {
           const files = logoFiles(context.extensionPath, context.globalStorageUri.fsPath, engine);
           return files ? { light: vscode.Uri.file(files.light), dark: vscode.Uri.file(files.dark) } : null;

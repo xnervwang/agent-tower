@@ -93,6 +93,25 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq(registerAll({ ...deps, core: null }) && registered.length, 0, 'without Agent Plus nothing registers and nothing throws');
   }
 
+  /* ── the row above the plan ── */
+  {
+    const asked = [];
+    let heard = 0;
+    const listeners = new Set();
+    const PY = { title: 'Python is needed', description: 'click to download it' };
+    const one = registerAll({ ...deps, planNotice: (engine) => { asked.push(engine); return engine === 'codex' ? PY : null; },
+      onDidChangePlanNotice: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; } });
+    const cc = registered.find((x) => x.id === 'claude-code'), cx = registered.find((x) => x.id === 'codex');
+    const sub = cx.onDidChangePlanNotice(() => heard++);
+    for (const fn of listeners) fn();
+    eq([cc.planNotice(), cx.planNotice(), asked, heard], [null, PY, ['claude', 'codex'], 1], 'each source asks for its own agent\'s row above the plan, and hears it change');
+    sub.dispose();
+    one.dispose();
+    const bare = registerAll(deps);
+    eq([registered[0].planNotice(), typeof registered[0].onDidChangePlanNotice(() => {}).dispose], [null, 'function'], 'without the dependency there is no row');
+    bare.dispose();
+  }
+
   /* ── with the agent's own extension installed, its chat tabs are offered to it ── */
   {
     const offered = new Map();
