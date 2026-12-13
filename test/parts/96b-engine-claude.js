@@ -818,9 +818,9 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       }
       const rows = await c.info();
       if (!hadTranscript) fs.rmSync(tfile, { force: true });
-      eq([rows.map((r) => r.label), /^pid \d+$/.test(rows[0].value), rows[1].value, hadTranscript || rows[2].value === '4 KB', c.programInfo() !== null],
-        [['Process', 'Transcripts', 'On disk'], true, proj, true, true],
-        'the information box gets the program\'s process, the folder of the transcript and its size, and the answer to initialize stays at hand');
+      eq([rows.map((r) => r.label), rows[0].value === `${process.execPath} (Claude Code 2.1.346)`, /^pid \d+$/.test(rows[1].value), rows[2].value, hadTranscript || rows[3].value === '4 KB', c.programInfo() !== null],
+        [['Program', 'Process', 'Transcripts', 'On disk'], true, true, proj, true, true],
+        'the information box gets the program and its version, its process, the folder of the transcript and its size, and the answer to initialize stays at hand');
       const fromInit = c.runsUnasked();
       await c.setOption('mode', 'bypassPermissions');
       const bypass = c.runsUnasked();
@@ -834,6 +834,10 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       await c.setModel('claude/default');
       await c.setOption('effort', 'high');
       const high = c.options().find((o) => o.id === 'effort').value;
+      const atHigh = events.length;
+      await withTimeout(c.send('at high'), 20000, 'the turn at an effort');
+      const started = events.slice(atHigh).find((e) => e.type === 'turnStart');
+      eq(started && started.effort, 'high', 'a turn starts with the effort chosen for the conversation, for the line under its reply');
       await c.setOption('effort', '');
       eq([high, c.options().find((o) => o.id === 'effort').value, c.options().find((o) => o.id === 'effort').values[0]], ['high', '', { value: '', name: 'Default' }],
         'an effort is chosen, and the program\'s own level, shown as Default, can be chosen again');

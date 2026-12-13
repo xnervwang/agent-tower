@@ -140,6 +140,8 @@ function createConversation(opts) {
   let filed = existing && opts.unsent !== true;
   let proc = null, proto = null, starting = null, info = null, commands = [];
   let stderr = '';
+  /* The program the conversation last started, for its information box. */
+  let started = '';
   const listeners = new Set();
   const pendingAsks = new Map();
   const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}`, jobs: createJobs({ dir: () => sessions.homeOf(here()), now }) });
@@ -178,6 +180,8 @@ function createConversation(opts) {
     if (ev.type === 'userMessage' && !ev.synthetic) conv.lastUserAt = ev.at || now();
     if (ev.type === 'text') conv.lastReplyAt = ev.at || now();
     if (ev.type === 'turnStart') {
+      /* The effort chosen for the conversation, for the line under its reply; none when the model's own applies. */
+      if (effort && !ev.effort) ev.effort = effort;
       /* A turn the program began on its own is the turn in progress too: a message sent during it joins it. */
       if (!current || current.turnId !== ev.turnId) current = { turnId: ev.turnId, waiters: [], aborting: false, stopTimer: null, sent: true };
       setStatus('working');
@@ -318,6 +322,7 @@ function createConversation(opts) {
     const l = launchOf(ch, { program: own, args: argsFor({ session, model, effort, permissionMode: mode }), baseEnv: cleanEnv(env) });
     if (!l) throw Object.assign(new Error('Claude Code was not found: install it so that `claude` runs in a terminal, or set the program of the channel in the settings.'), { code: 'notFound' });
     stderr = '';
+    started = l.command;
     let child;
     try { child = startLink(l, { cwd, spawn }); } catch (e) { throw Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }); }
     proc = child;
@@ -608,7 +613,9 @@ function createConversation(opts) {
     };
     const bytes = file ? size(file) + size(file.replace(/\.jsonl$/, '')) : 0;
     const shown = bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    const version = info && info.claude_code_version ? `Claude Code ${info.claude_code_version}` : '';
     return [
+      ...(started ? [{ label: 'Program', value: version ? `${started} (${version})` : started }] : []),
       { label: 'Process', value: proc ? `pid ${proc.pid}` : 'not running' },
       { label: 'Transcripts', value: file ? path.dirname(file) : 'none yet' },
       { label: 'On disk', value: file ? shown : 'nothing yet' },
