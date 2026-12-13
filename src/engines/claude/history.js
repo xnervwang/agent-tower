@@ -380,7 +380,8 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
     if (p === undefined) { if (model !== '<synthetic>') costKnown = false; return; }
     costSum += p * weightOf(usage);
   };
-  const end = (reason = 'endTurn') => {
+  /* `at`: the time of the turn's last record, not of the message that begins the next one. */
+  const end = (reason = 'endTurn', at = lastAt) => {
     if (!open) return;
     for (const [id, c] of callsOpen) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id });
     callsOpen.clear();
@@ -392,7 +393,7 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
       if (costKnown && priced.size) ev.costUsd = Math.round(costSum * 1e6) / 1e6;
       out.push(ev);
     }
-    out.push({ type: 'turnEnd', turnId: open.turnId, reason, at: lastAt });
+    out.push({ type: 'turnEnd', turnId: open.turnId, reason, at });
     open = null;
   };
   /* `origin` names what began a turn the agent began on its own, '' for one begun with no message at all. */
@@ -422,13 +423,14 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
     }
     if (r.type === 'user' && !o) continue;
     if (r.type === 'assistant' && r.isMeta) continue;
+    const before = lastAt;
     lastAt = at;
     if (o === 'interrupted') { end('aborted'); continue; }
     if (o === 'typed') {
       const shown = shownText(userText(contentOf(r)));
       const images = imagesOf(r);
       if (!shown.trim() && !images.length) continue;
-      end();
+      end('endTurn', before);
       start(at, offset, '');
       const ev = { type: 'userMessage', text: shown, at, messageId: r.uuid || undefined };
       if (images.length) ev.attachments = images;
@@ -437,7 +439,7 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
     }
     if (SYNTHETIC.has(o)) {
       /* It goes into a turn still at work; else it begins one. */
-      if (!open || (answered && !working)) { end(); start(at, offset, o); }
+      if (!open || (answered && !working)) { end('endTurn', before); start(at, offset, o); }
       const ev = { type: 'userMessage', text: userText(contentOf(r)), at, synthetic: true, origin: o };
       if (r.uuid) ev.messageId = r.uuid;
       if (o === 'scheduled') ev.wakeup = String(r.wakeupSource || (r.scheduledTaskId || r.scheduledFireId ? 'cron' : ''));
