@@ -13,7 +13,7 @@ const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ eq, tmp, root }) => {
+module.exports = async ({ eq, note, tmp, root }) => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const pack = require(path.join(root, 'shared', 'build', 'pack-vsix.js'));
   eq([pkg.scripts && pkg.scripts['vscode:uninstall'], fs.existsSync(path.join(root, 'src', 'uninstall.js')),
@@ -102,6 +102,31 @@ module.exports = async ({ eq, tmp, root }) => {
       'and so with no switch record at all');
     eq(await leftAlone('uninstall-gone', {}, []), ['not installed', false],
       'a plugin Codex no longer holds is left alone without starting Codex');
+
+    /* Through the window's own opener, with the codex on PATH a stand-in app-server: the plugin installed as the
+       window installs it, then removed by the hook, its plan copied first. */
+    if (process.platform === 'win32') note('the removal through a codex on PATH is checked where a shell script can stand in for codex');
+    else {
+      const u = setUp('uninstall-through-codex');
+      const names = require(path.join(root, 'src', 'engines', 'codex', 'plugin-names.js'));
+      const bin = path.join(u.home, 'bin');
+      fs.mkdirSync(bin);
+      fs.writeFileSync(path.join(bin, 'codex'), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(root, 'test', 'fake-codex-app-server.js'))} "$@"\n`, { mode: 0o755 });
+      const env = { ...u.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, FAKE_CODEX_EXTRA: path.join(root, 'test', 'fake-codex', 'plugin.js') };
+      fs.mkdirSync(u.env.CODEX_HOME, { recursive: true });
+      const { localOpener } = require(path.join(root, 'chat', 'src', 'host', 'codex-work-plan.js'));
+      await localOpener({ env, home: u.agentPlusHome })((e) => e.installPlugin({ python: null }));
+      const plan = path.join(names.planDir(u.env.CODEX_HOME), '01a2b3c4-0000-7000-8000-000000000001.json');
+      fs.mkdirSync(path.dirname(plan), { recursive: true });
+      fs.writeFileSync(plan, '{"nodes":[{"title":"kept"}]}');
+      const installed = fs.existsSync(names.cacheDir(u.env.CODEX_HOME));
+      const lines = [];
+      const said = await run({ extensionPath: u.ext, env, home: u.home, agentPlusHome: u.agentPlusHome, log: (l) => lines.push(l) });
+      const backups = (() => { try { return fs.readdirSync(names.backupRoot(u.agentPlusHome)); } catch (_) { return []; } })();
+      const copied = backups.length === 1 && fs.existsSync(path.join(names.backupRoot(u.agentPlusHome), backups[0], 'codex', path.basename(plan)));
+      eq([installed, said, fs.existsSync(names.cacheDir(u.env.CODEX_HOME)), copied, /its plans were copied to /.test(lines.join('\n'))],
+        [true, 'removed', false, true, true], 'with the codex on PATH, the hook removes the plugin the window installed and copies its plans first');
+    }
   } finally {
     if (outer !== undefined) process.env.VSCODE_EXTENSIONS = outer;
   }
