@@ -259,7 +259,7 @@ function createEngineSource(agent, deps) {
 
   async function listSessions(args = {}) {
     const folders = Array.isArray(args.folders) && args.folders.length ? args.folders : (deps.folders ? deps.folders() : []);
-    const rows = await deps.backend.listSessions();
+    const rows = await deps.backend.listSessions({ folders });
     const sessions = (Array.isArray(rows) ? rows : [])
       /* A row may come without `engine`; backend.engineOf() has it from the listing. */
       .filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine)

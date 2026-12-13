@@ -41,7 +41,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
-const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID } = require('./launch');
+const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND } = require('./launch');
 const { createProtocol } = require('./protocol');
 const { createMapper, permissionOf, commandsOf, errorOf, userText, PROVIDER } = require('./mapper');
 const { withFileChange } = require('./edit-preview');
@@ -319,8 +319,13 @@ function createConversation(opts) {
     const ch = pick(channelsOf(), channel);
     const own = ch.program ? '' : await program();
     const session = filed ? { resume: id } : forkFrom ? { fork: forkFrom, id } : { id };
+    /* --resume carries the session's cost on: the first result's total includes what the transcript last recorded. */
+    if (filed && mapper.state.costSoFar === null) {
+      const so = await sessions.costSoFar(transcript());
+      if (typeof so === 'number') mapper.state.costSoFar = so;
+    }
     const l = launchOf(ch, { program: own, args: argsFor({ session, model, effort, permissionMode: mode }), baseEnv: cleanEnv(env) });
-    if (!l) throw Object.assign(new Error('Claude Code was not found: install it so that `claude` runs in a terminal, or set the program of the channel in the settings.'), { code: 'notFound' });
+    if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
     stderr = '';
     started = l.command;
     let child;
@@ -542,9 +547,10 @@ function createConversation(opts) {
   };
 
   const transcript = () => sessions.transcriptOf(id, { cwd, env: here() }) || (forkFrom ? sessions.transcriptOf(forkFrom, { cwd, env: here() }) : '');
-  conv.history = () => {
+  /* `opts.before` asks for the turns before an earlierHistory event's place (sessions.js historyOf). */
+  conv.history = (opts) => {
     const file = transcript();
-    return Promise.resolve(file ? sessions.historyOf(file) : []);
+    return Promise.resolve(file ? sessions.historyOf(file, opts) : []);
   };
   conv.userMessages = () => {
     const file = transcript();

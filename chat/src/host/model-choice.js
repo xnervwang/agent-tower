@@ -96,7 +96,7 @@ function withModelChoice(inner, deps) {
       return typeof inner.respond === 'function' ? inner.respond(requestId, decision) : false;
     },
     respondPermission(requestId, decision) { return facade.respond(requestId, decision); },
-    history: () => (typeof inner.history === 'function' ? inner.history() : []),
+    history: (opts) => (typeof inner.history === 'function' ? inner.history(opts) : []),
     reload: () => (typeof inner.reload === 'function' ? Promise.resolve().then(() => inner.reload()) : Promise.reject(new Error("This agent doesn't support reloading a conversation."))),
     checkBackground: pass('checkBackground'),
     dispose() {
