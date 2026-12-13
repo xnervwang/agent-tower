@@ -2143,6 +2143,51 @@ button.pill:hover, .pill:hover {
   color: var(--faint);
   max-width: 80px;
 }
+#model .model-effort {
+  color: var(--faint);
+}
+/* The efforts under the models in the model popup: the label on the left, a row of steps on the right. */
+.model-effort-box {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 4px;
+  padding: 8px 12px 4px;
+  border-top: 1px solid var(--rule);
+}
+.model-effort-label {
+  flex: 1 1 auto;
+}
+.model-effort-now {
+  color: var(--muted);
+}
+.model-effort-steps {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--pill);
+}
+.effort-step {
+  padding: 1px 8px;
+  font-size: var(--small);
+  line-height: 18px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.effort-step:hover {
+  color: var(--vscode-foreground);
+  background: var(--pill-hover);
+}
+.effort-step.current {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+body.vscode-high-contrast .effort-step.current {
+  outline: 1px solid var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+}
 .mode-pick {
   flex: none;
   display: inline-flex;
@@ -2250,7 +2295,9 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 #menu .menu-item {
   line-height: 18px;
 }
+/* As wide as the Claude Code panel's model popup, over the left end of the message box where the model pill is. */
 #modelMenu {
+  max-width: min(100%, 480px);
   margin-bottom: 4px;
   padding: 4px 0;
   border: 1px solid var(--rule);

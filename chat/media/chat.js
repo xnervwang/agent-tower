@@ -2820,12 +2820,53 @@
   const modelOpen = new Set();
   let modelIndex = 0;
 
+  /* The thinking effort the conversation offers, as { values, value, name } of its 'effort' option, or null. */
+  function effortNow() {
+    const o = (lastOptions || []).find((x) => x && x.id === 'effort');
+    const values = o && Array.isArray(o.values) ? o.values.filter((v) => v && typeof v.value === 'string') : [];
+    if (!values.length) return null;
+    const value = values.some((v) => v.value === o.value) ? o.value : values[0].value;
+    const at = values.find((v) => v.value === value);
+    return { values, value, name: (at && (at.name || at.value)) || value };
+  }
+  /* The pill names the model and, after a dot, the effort, as the Claude Code panel's pill does; the effort is picked in
+     the model list's popup, under the models. */
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current);
-    modelSel.textContent = loading ? 'Loading models…' : current ? (known && known.name) || current.replace(/^(claude|codex)\//, '') : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
-    modelSel.title = `${current ? `Model: ${current}` : 'Model'}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
+    const name = loading ? 'Loading models…' : current ? (known && known.name) || current.replace(/^(claude|codex)\//, '') : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
+    const effort = loading ? null : effortNow();
+    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []));
+    modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
   }
+  /* The efforts under the model list, one button each, the current one lit. */
+  const effortBox = el('div', 'model-effort-box');
+  effortBox.setAttribute('role', 'group');
+  effortBox.setAttribute('aria-label', 'Effort');
+  modelMenu.appendChild(effortBox);
+  function renderEffort() {
+    const e = effortNow();
+    effortBox.hidden = !e;
+    if (!e) { effortBox.replaceChildren(); return; }
+    const label = el('span', 'model-effort-label');
+    label.append('Effort ', el('span', 'model-effort-now', `(${e.name})`));
+    const steps = el('div', 'model-effort-steps');
+    steps.append(...e.values.map((v) => {
+      const b = el('button', `effort-step${v.value === e.value ? ' current' : ''}`, v.name || v.value);
+      b.type = 'button';
+      b.dataset.effort = v.value;
+      b.setAttribute('aria-pressed', v.value === e.value ? 'true' : 'false');
+      if (v.description) b.title = v.description;
+      return b;
+    }));
+    effortBox.replaceChildren(label, steps);
+  }
+  effortBox.addEventListener('click', (e) => {
+    const b = e.target.closest('button.effort-step');
+    const now = effortNow();
+    if (!b || !now || b.dataset.effort === now.value) return;
+    api.postMessage({ type: 'setOption', id: 'effort', value: b.dataset.effort });
+  });
 
   function applyModels(m) {
     const list = Array.isArray(m.models) ? m.models : [];
@@ -2889,6 +2930,7 @@
     for (const g of groups) out.push(section(g.label, g.families.map((f) => familyEl(f, current, query))));
     if (query && !groups.length) out.push(el('div', 'menu-empty', 'No model matches'));
     modelList.replaceChildren(...out);
+    renderEffort();
     markModel();
   }
 
@@ -3027,6 +3069,10 @@
       const shown = values.find((v) => v.value === value);
       sel.title = `${o.name || id}: ${shown ? shown.name || shown.value : value}`;
     }
+    /* The effort is picked in the model list's popup and named on the model pill. */
+    optionSels.effort.hidden = true;
+    paintModelBtn(!lastModels);
+    if (!modelMenu.hidden) renderEffort();
   }
 
   for (const [id, sel] of Object.entries(optionSels)) {
