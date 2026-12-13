@@ -673,7 +673,8 @@ async function withAppServer({ program, args = ['app-server'], env = process.env
 /*
  * What the plugin is in `home` now, without changing anything: the switch record's codex part, whether Codex holds this
  * copy (installState, against `python` when given), whether it loads it, whether the token mode unloaded it, what is
- * left of Codex Plus's plugin, and how many conversations' plans copyLegacyPlans would copy.
+ * left of Codex Plus's plugin (and which of its ids config.toml still registers), and how many conversations' plans
+ * copyLegacyPlans would copy.
  */
 async function status({ server, home, agentPlusHome, source = SOURCE, python } = {}) {
   const where = homeOf(server, home);
@@ -687,6 +688,8 @@ async function status({ server, home, agentPlusHome, source = SOURCE, python } =
     load: loadStateOf(config),
     unloadedByTokenMode: fs.existsSync(path.join(planDir(where), UNLOADED_MARKER)),
     legacy: legacyLeft(where, config),
+    /* Codex Plus's plugins config.toml still registers, by id: [] once neither is left there. */
+    legacyRegistered: LEGACY.filter((l) => config.plugins[l.id] !== undefined).map((l) => l.id),
     pendingPlans: plans.pendingIn(planDir(where), plans.legacySources(where, agentPlusHome)).length,
   };
 }
