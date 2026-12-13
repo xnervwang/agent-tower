@@ -234,9 +234,11 @@
 
   const COMPACTION_WORDS = { running: 'Compacting…', completed: 'Compacted', failed: 'Compacting failed', cancelled: 'Compacting cancelled' };
   const OUTLINE_CHARS = 80;
-  /* The outline beside the log: the user's messages, numbered, and the points where the conversation was compacted, in
-     the order of `items` ({ id, kind, text, at, status, hidden }). */
-  function outlineRows(items) {
+  /* The outline beside the log: the user's messages, numbered, the points where the conversation was compacted, and the
+     replies bookmarked (ids in `bookmarks`, a Set or an array), in the order of `items` ({ id, kind, text, at, status,
+     hidden }). A bookmark's label is the first line of its reply that has words. */
+  function outlineRows(items, bookmarks) {
+    const marks = bookmarks instanceof Set ? bookmarks : new Set(Array.isArray(bookmarks) ? bookmarks : []);
     const out = [];
     let n = 0;
     for (const it of Array.isArray(items) ? items : []) {
@@ -251,6 +253,9 @@
           label: words.length > OUTLINE_CHARS ? `${words.slice(0, OUTLINE_CHARS - 1)}…` : words || '(no text)' });
       } else if (it.kind === 'compaction') {
         out.push({ id: it.id, kind: 'compaction', at: it.at || 0, label: COMPACTION_WORDS[it.status] || 'Compacted' });
+      } else if (it.kind === 'text' && marks.has(it.id)) {
+        const line = String(it.text || '').split('\n').map((l) => l.replace(/^[#>*\-\s`]+/, '').replace(/\s+/g, ' ').trim()).find(Boolean) || '';
+        out.push({ id: it.id, kind: 'bookmark', at: it.at || 0, label: line.length > OUTLINE_CHARS ? `${line.slice(0, OUTLINE_CHARS - 1)}…` : line || '(bookmarked reply)' });
       }
     }
     return out;

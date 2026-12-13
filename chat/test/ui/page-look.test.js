@@ -1,0 +1,79 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for what the chat page shows as the Claude Code panel does: a failed command's exit code, a long output folded
+ * to its first and last lines, a file named with its folder, a call's input as name and value lines, Copy and Bookmark
+ * under a reply, and the bookmarks listed with the user's messages.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const P = require('../../media/chat.js');
+const C = require('../../media/composer.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+
+test('a shell call that failed names its exit code from the first or last line of its output, as each agent writes it', () => {
+  assert.equal(P.exitCode('Bash', 'Exit code 2\nls: cannot access x'), 2, 'Claude Code');
+  assert.equal(P.exitCode('bash', 'ls: cannot access x\n\nExit code: 2\n'), 2, 'OpenCode');
+  assert.equal(P.exitCode('exec_command', 'boom\nExit code 127'), 127, 'Codex');
+  assert.equal(P.exitCode('shell', 'Error: Exit code 1\n'), 1);
+  assert.equal(P.exitCode('Bash', 'Exit code 0'), null, 'zero is no failure');
+  assert.equal(P.exitCode('Bash', 'a\nExit code 3 was printed by the test\nb'), null, 'a line in the middle of the output is output');
+  assert.equal(P.exitCode('Read', 'Exit code 2'), null, 'only a shell call');
+  assert.ok(P.isShell('Bash') && P.isShell('local_shell') && !P.isShell('Grep'));
+  assert.match(PAGE, /const code = item\.state === 'error' \? P\.exitCode\(item\.name, item\.result\) : null;/);
+  assert.match(CSS, /\.exit-code \{[\s\S]*?margin-left: auto;[\s\S]*?color: var\(--vscode-errorForeground\);/);
+});
+
+test('a command output over the limit shows its first three and last five lines and counts the rest', () => {
+  const lines = Array.from({ length: 40 }, (_, i) => String(i + 1));
+  assert.equal(P.outputFold(lines.slice(0, P.OUT_OVER).join('\n')), null, 'up to the limit it shows whole');
+  assert.deepEqual(P.outputFold(`${lines.join('\n')}\n`), { head: '1\n2\n3', tail: '36\n37\n38\n39\n40', hidden: 32 });
+  assert.match(PAGE, /const fold = P\.isShell\(entry\.item && entry\.item\.name\) && !entry\.outAll \? P\.outputFold\(result\) : null;/, 'only a command, until the button shows it all');
+  assert.match(PAGE, /if \(P\.isShell\(item\.name\) && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'a command row starts open');
+});
+
+test('a file on a row is named by its name and then its folder', () => {
+  assert.deepEqual(P.pathParts('expenses/report.py'), { name: 'report.py', dir: 'expenses' });
+  assert.deepEqual(P.pathParts('report.py'), { name: 'report.py', dir: '' });
+  assert.deepEqual(P.pathParts('/etc/hosts'), { name: 'hosts', dir: '/etc' });
+  assert.deepEqual(P.pathParts('/hosts'), { name: 'hosts', dir: '/' });
+  assert.deepEqual(P.pathParts('C:\\work\\a\\b.txt'), { name: 'b.txt', dir: 'C:\\work\\a' });
+  assert.match(PAGE, /put\(entry\.summary, parts \? parts\.name \+ parts\.rest : said\);/);
+});
+
+test("a call's input shows a command as typed and one-line arguments as name: value lines, anything else as its JSON", () => {
+  assert.equal(P.inputText('{"command":"ls -la"}'), 'ls -la');
+  assert.equal(P.inputText('{\n  "file_path": "/a/b.py",\n  "offset": 10\n}'), 'file_path: /a/b.py\noffset: 10');
+  const multi = '{\n  "content": "a\\nb"\n}';
+  assert.equal(P.inputText(multi), multi, 'a value of several lines keeps the JSON');
+  assert.equal(P.inputText('{"edits":[1,2]}'), '{"edits":[1,2]}');
+  assert.equal(P.inputText('not json…'), 'not json…', 'a clipped input as it is');
+});
+
+test('a reply has Copy and Bookmark under it once its turn has ended, and a bookmarked reply is listed with your messages', () => {
+  assert.match(PAGE, /host\.copyBtn = actButton\('reply-copy', 'copy', 'Copy the reply'\);/);
+  assert.match(PAGE, /host\.markBtn = actButton\('reply-mark', 'bookmark', 'Bookmark the reply'\);/);
+  assert.match(PAGE, /keep\(\{ bookmarks: \[\.\.\.marked\]\.slice\(-200\) \}\);/, 'the page state keeps the bookmarks');
+  const items = [{ id: 'i1', kind: 'user', text: 'hi', at: 1 }, { id: 'i2', kind: 'text', text: '## Why it failed\nThe float.', at: 2 },
+    { id: 'i3', kind: 'text', text: 'not marked', at: 3 }];
+  assert.deepEqual(C.outlineRows(items, new Set(['i2'])).map((r) => [r.kind, r.label]), [['user', 'hi'], ['bookmark', 'Why it failed']]);
+  assert.deepEqual(C.outlineRows(items).map((r) => r.kind), ['user'], 'no bookmarks, no rows for replies');
+  assert.deepEqual(C.outlineRows(items, ['i3']).map((r) => r.kind), ['user', 'bookmark'], 'an array works too');
+});
+
+test('an answered request leaves no row once its call has a row of its own', () => {
+  assert.match(PAGE, /entry\.el\.hidden = decided && \(item\.decision === 'allowOnce' \|\| item\.decision === 'allowSession' \|\| \(!!item\.toolItem && nodes\.has\(item\.toolItem\)\)\);/);
+});
+
+test('the message box and an open request grow with the panel up to 960px', () => {
+  assert.match(CSS, /--dock: 960px;/);
+  assert.match(CSS, /#dock \{\n\s*position: relative;\n\s*max-width: var\(--dock\);/);
+});

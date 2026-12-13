@@ -519,6 +519,53 @@
     return `Could not attach ${shown}. Only images can be attached${atFiles ? '; use @ for a file in this project' : ''}.`;
   }
 
+  /* Whether a call runs a shell command, by its tool's name in OpenCode, Claude Code or Codex. */
+  const SHELLS = /^(bash|shell|exec_command|local_shell|run_terminal_cmd|terminal|command|exec)$/i;
+  const isShell = (name) => SHELLS.test(String(name || ''));
+
+  /* The non-zero exit code a shell call's output names on its first or last line, as the agents write it: "Exit code 2"
+     (Claude Code first, Codex last) or "Exit code: 2" (OpenCode, last); null for any other call or output. */
+  const EXIT_LINE = /^\s*(?:Error:\s*)?Exit code:?\s*(-?\d{1,6})\s*$/i;
+  function exitCode(name, text) {
+    if (!isShell(name)) return null;
+    const lines = String(text || '').split('\n').filter((l) => l.trim());
+    for (const line of [lines[0], lines[lines.length - 1]]) {
+      const m = line ? EXIT_LINE.exec(line) : null;
+      if (m && Number(m[1]) !== 0) return Number(m[1]);
+    }
+    return null;
+  }
+
+  /* A command's output longer than OUT_OVER lines shows its first OUT_HEAD and last OUT_TAIL lines, as the Claude Code
+     panel shows a long Bash output; { head, tail, hidden } or null when it shows whole. */
+  const OUT_OVER = 20, OUT_HEAD = 3, OUT_TAIL = 5;
+  function outputFold(text) {
+    const lines = String(text || '').replace(/\n$/, '').split('\n');
+    if (lines.length <= OUT_OVER) return null;
+    return { head: lines.slice(0, OUT_HEAD).join('\n'), tail: lines.slice(-OUT_TAIL).join('\n'), hidden: lines.length - OUT_HEAD - OUT_TAIL };
+  }
+
+  /* A path as the panel names a file on a row: its name, then the folder it is in. */
+  function pathParts(p) {
+    const t = String(p || '').replace(/[\\/]+$/, '');
+    const i = Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\'));
+    return i < 0 ? { name: t, dir: '' } : { name: t.slice(i + 1), dir: t.slice(0, i) || t.slice(0, 1) };
+  }
+
+  /* A call's input as its row shows it: a command as typed; arguments that are all one-line words as "name: value"
+     lines; anything else as its JSON. */
+  function inputText(raw) {
+    const text = String(raw || '');
+    let v;
+    try { v = JSON.parse(text); } catch (_) { return text; }
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return text;
+    if (typeof v.command === 'string') return v.command;
+    const entries = Object.entries(v);
+    const plain = (x) => x === null || typeof x === 'number' || typeof x === 'boolean' || (typeof x === 'string' && !x.includes('\n'));
+    if (!entries.length || !entries.every(([, x]) => plain(x))) return text;
+    return entries.map(([k, x]) => `${k}: ${x}`).join('\n');
+  }
+
   /* The callbacks Agent Plus's media/plan-bar.js runs on a click. onOpen gets `at.row` when the click was on a row
      named under a waiting one, and onSupervisor posts the same message as the supervisor badge. */
   function planBarCalls(post) {
@@ -530,7 +577,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, pathParts, inputText, OUT_OVER };
 }));
 
 (function () {
@@ -1219,19 +1266,23 @@
     }
   }
 
-  /* A call's input: a command as typed, anything else as its JSON. */
-  function inputShown(text) {
-    const raw = String(text || '');
-    try {
-      const v = JSON.parse(raw);
-      if (v && typeof v.command === 'string') return v.command;
-    } catch (_) { /* clipped or not JSON */ }
-    return raw;
-  }
-  /* inputShown(raw) for a tool row, cached on the entry until the raw input changes. */
+  /* P.inputText(raw) for a tool row, cached on the entry until the raw input changes. */
   function shownInput(entry, raw) {
-    if (entry.inputText === undefined || entry.inputRaw !== raw) { entry.inputRaw = raw; entry.inputText = inputShown(raw); }
+    if (entry.inputText === undefined || entry.inputRaw !== raw) { entry.inputRaw = raw; entry.inputText = P.inputText(raw); }
     return entry.inputText;
+  }
+  /* A command's output on its row, its middle folded away while it is long and the row has not been asked for all of
+     it. */
+  function showOutput(entry, result) {
+    const fold = P.isShell(entry.item && entry.item.name) && !entry.outAll ? P.outputFold(result) : null;
+    setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
+    entry.outMore.hidden = !fold;
+    entry.outTail.hidden = !fold;
+    if (fold) {
+      put(entry.outMore, `${fold.hidden} more line${fold.hidden === 1 ? '' : 's'}`);
+      entry.outMore.title = 'Show the whole output';
+      setText(entry, 'tailShown', entry.outTail, fold.tail);
+    }
   }
   /* Sets the text of `target` unless it is what was last set there through the entry's `key`, which spares
      comparing against or replacing a long text on every update. */
@@ -1400,9 +1451,13 @@
         entry.head.tabIndex = 0;
         entry.name = el('span', 'tool-name');
         entry.summary = el('span', 'tool-summary');
+        entry.dir = el('span', 'tool-dir');
+        entry.dir.hidden = true;
         entry.from = el('span', 'from-sub');
         entry.state = el('span', 'tool-state');
-        entry.head.append(entry.name, entry.summary, entry.from, entry.state, el('span', 'chev'));
+        entry.exit = el('span', 'exit-code');
+        entry.exit.hidden = true;
+        entry.head.append(entry.name, entry.summary, entry.dir, entry.from, entry.state, el('span', 'chev'), entry.exit);
         entry.bodyBox = el('div', 'tool-body');
         const inRow = toolRow('tool-in', 'IN');
         const outRow = toolRow('tool-out', 'OUT');
@@ -1410,6 +1465,15 @@
         entry.inPre = inRow.pre;
         entry.outBox = outRow.row;
         entry.outPre = outRow.pre;
+        /* A long command output folds its middle behind a button, with its last lines after it. */
+        entry.outMore = el('button', 'out-more');
+        entry.outMore.type = 'button';
+        entry.outMore.hidden = true;
+        entry.outTail = el('pre', 'out-tail');
+        entry.outTail.hidden = true;
+        const outWrap = el('div', 'out-wrap');
+        outRow.pre.replaceWith(outWrap);
+        outWrap.append(outRow.pre, entry.outMore, entry.outTail);
         entry.todoBox = el('div', 'todo-list');
         entry.diffBox = el('div', 'tool-diff');
         entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.inBox, entry.outBox);
@@ -1518,6 +1582,7 @@
       host.meta.classList.add('with-figures');
       if (entry.el.parentElement !== host.meta) host.meta.appendChild(entry.el);
       if (entry.row) { entry.row.remove(); entry.row = null; }
+      replyActions(host);
       return;
     }
     if (!entry.row) {
@@ -1528,6 +1593,33 @@
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
 
+  /* Copy and Bookmark under a turn's reply, as the Claude Code panel has them under each of its replies. A bookmarked
+     reply is listed with your messages; the page's saved state keeps the bookmarks. */
+  let marked = new Set(Array.isArray(kept.bookmarks) ? kept.bookmarks.filter((x) => typeof x === 'string').slice(-200) : []);
+  function actButton(cls, name, label) {
+    const b = el('button', `reply-act ${cls}`);
+    b.type = 'button';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.append(icon(name));
+    return b;
+  }
+  function replyActions(host) {
+    if (!host.acts) {
+      host.acts = el('div', 'reply-acts');
+      host.copyBtn = actButton('reply-copy', 'copy', 'Copy the reply');
+      host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
+      host.acts.append(host.copyBtn, host.markBtn);
+      host.el.appendChild(host.acts);
+    }
+    paintMark(host);
+  }
+  function paintMark(host) {
+    const on = marked.has(host.item.id);
+    host.markBtn.classList.toggle('on', on);
+    host.markBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    host.markBtn.title = on ? 'Remove the bookmark' : 'Bookmark the reply; your bookmarks are listed with your messages';
+  }
   /* A narrow log shows only the badge's compass and name, and a click on the badge opens the conversation. */
   function paintSupervisor(entry) {
     const sup = entry.item && entry.item.supervisor;
@@ -1661,8 +1753,18 @@
         entry.el.hidden = !!item.questionItem && !asking;
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
         entry.name.textContent = asking ? 'Question' : item.name;
-        put(entry.summary, inFolder(item.summary || ''));
+        /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
+        const said = inFolder(item.summary || '');
+        const where = item.file && item.file.path ? inFolder(item.file.path) : '';
+        const parts = where && said.startsWith(where) ? { ...P.pathParts(where), rest: said.slice(where.length) } : null;
+        put(entry.summary, parts ? parts.name + parts.rest : said);
+        put(entry.dir, parts ? parts.dir : '');
+        entry.dir.hidden = !(parts && parts.dir);
         if (entry.summary.title !== (item.summary || '')) entry.summary.title = item.summary || '';
+        /* A shell command that ended with a non-zero exit code says which at the end of its row, in red. */
+        const code = item.state === 'error' ? P.exitCode(item.name, item.result) : null;
+        entry.exit.hidden = code == null;
+        put(entry.exit, code == null ? '' : `Exit code ${code}`);
         fromSubagent(entry.from, item.subagent);
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
         const result = item.result || '';
@@ -1681,6 +1783,8 @@
         /* A list is read at once, so its row starts open. */
         if (todos && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         if (change && !entry.shownOnce && item.state !== 'running') { entry.shownOnce = true; setOpen(entry, true); }
+        /* A command shows what it ran and its output from the start, as the Claude Code panel shows a Bash row. */
+        if (P.isShell(item.name) && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos;
         entry.outBox.hidden = !result || (!!todos && item.state !== 'error');
         /* A subagent's call shows the prompt it gave, on one line until opened, and the result it got back. */
@@ -1691,7 +1795,7 @@
         /* Any other closed row gets its input and output once it is opened. */
         if (entry.open || prompt != null) {
           setText(entry, 'inShown', entry.inPre, prompt != null ? prompt : shownInput(entry, item.input));
-          setText(entry, 'outShown', entry.outPre, result);
+          showOutput(entry, result);
         }
         if (item.child) {
           if (!entry.childC) { entry.childC = childBox(); entry.el.appendChild(entry.childC.box); }
@@ -1739,8 +1843,9 @@
         entry.result.textContent = decided ? DECISION_WORDS[item.decision] || item.decision : '';
         entry.result.className = `perm-result decision-${item.decision || 'none'}`;
         entry.el.className = `permission${decided ? ` settled tl decision-${item.decision}` : ''}${folded ? ' folded' : ''}`;
-        /* An allowed request leaves no row of its own: the tool's row that follows shows what ran. A denied one stays. */
-        entry.el.hidden = decided && (item.decision === 'allowOnce' || item.decision === 'allowSession');
+        /* An answered request leaves no row of its own, as in the Claude Code panel: the call's row shows what ran, or
+           that it failed. One whose call has no row of its own stays, saying how it was answered. */
+        entry.el.hidden = decided && (item.decision === 'allowOnce' || item.decision === 'allowSession' || (!!item.toolItem && nodes.has(item.toolItem)));
         break;
       }
       case 'question': {
@@ -1972,7 +2077,7 @@
   function renderSide() {
     const entries = ordered;
     markDays(entries);
-    const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean));
+    const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean), marked);
     const users = rows.filter((r) => r.kind === 'user').length;
     rail.hidden = !users;
     navBtn.hidden = !rows.length;
@@ -1999,7 +2104,7 @@
   function fillOutline(rows) {
     const q = outlineFilter.value.trim().toLowerCase();
     const shown = q ? rows.filter((r) => {
-      const full = r.kind === 'user' ? (nodes.get(r.id) && nodes.get(r.id).item.text) || r.label : r.label;
+      const full = r.kind === 'user' || r.kind === 'bookmark' ? (nodes.get(r.id) && nodes.get(r.id).item.text) || r.label : r.label;
       return String(full).toLowerCase().includes(q);
     }) : rows;
     outlineList.replaceChildren(...shown.map((r) => {
@@ -2011,9 +2116,10 @@
         if (r.supervisor) text.prepend(compass(), ' ');
         if (r.sender) text.prepend(el('span', 'outline-from', `${r.sender}: `));
         row.append(el('span', 'outline-n', r.at ? stamp(r.at) : `${r.n}`), text);
-      }
-      else row.append(el('span', 'outline-text', r.label));
-      row.title = `${r.at ? `${stamp(r.at)}  ` : ''}${r.kind === 'user' ? (nodes.get(r.id) && nodes.get(r.id).item.text) || r.label : r.label}`;
+      } else if (r.kind === 'bookmark') {
+        row.append(el('span', 'outline-n', r.at ? stamp(r.at) : ''), icon('bookmark'), el('span', 'outline-text', r.label));
+      } else row.append(el('span', 'outline-text', r.label));
+      row.title = `${r.at ? `${stamp(r.at)}  ` : ''}${r.kind === 'bookmark' ? 'Bookmarked reply: ' : ''}${r.kind === 'user' ? (nodes.get(r.id) && nodes.get(r.id).item.text) || r.label : r.label}`;
       return row;
     }));
     if (!shown.length && rows.length) outlineList.appendChild(el('div', 'outline-none', 'No message matches'));
@@ -3423,6 +3529,30 @@
     if (rewind) {
       const holder = rewind.closest('[data-id]');
       if (holder) api.postMessage({ type: 'rewind', itemId: holder.dataset.id });
+      return;
+    }
+    const act = target.closest('button.reply-act');
+    if (act) {
+      const entry = nodes.get(act.closest('[data-id]').dataset.id);
+      if (!entry || !entry.item) return;
+      if (act.classList.contains('reply-copy')) {
+        api.postMessage({ type: 'copy', text: entry.item.text || '' });
+        act.classList.add('copied');
+        act.replaceChildren(icon('check'));
+        act.title = 'Copied';
+        setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = 'Copy the reply'; }, 1500);
+      } else {
+        if (marked.has(entry.item.id)) marked.delete(entry.item.id); else marked.add(entry.item.id);
+        keep({ bookmarks: [...marked].slice(-200) });
+        paintMark(entry);
+        renderSide();
+      }
+      return;
+    }
+    const more = target.closest('button.out-more');
+    if (more) {
+      const entry = nodes.get(more.closest('[data-id]').dataset.id);
+      if (entry && entry.item) { entry.outAll = true; showOutput(entry, entry.item.result || ''); }
       return;
     }
     /* A click on a folded prompt opens it; on an open one it does nothing, so the text can be selected. */
