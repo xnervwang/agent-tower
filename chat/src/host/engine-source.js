@@ -53,6 +53,7 @@
  *   messages                optional: { madeRequest(sessionId, kind, text, details), draft(sessionId, text, deadline) }
  *   supervise               optional: { madeRequest(sessionId, kind, text, details) }
  *   prefill(sessionId, text, deadline)   optional: Promise<{ outcome, reason? }>, putting text in the chat tab's box
+ *   steward(sessionId)      optional: whether the conversation is a supervisor, for `steward: true` in its listing
  *   log(line)
  * For the checks also: env, home, exists(path), switchRecord (src/switch-record.js's isLegacy).
  */
@@ -222,6 +223,8 @@ function createEngineSource(agent, deps) {
   const planDir = () => planDirFor(agent, { env, home, exists, record: deps.switchRecord });
 
   const open = () => deps.manager.list().filter((s) => mine(s.sessionId));
+  /* Whether the conversation is a supervisor (deps.steward, the crowns of src/host/supervisor-marks.js). */
+  const stewardOf = (id) => { try { return deps.steward ? deps.steward(id) === true : false; } catch (_) { return false; } };
   const messages = deps.messages && typeof deps.messages === 'object' ? deps.messages : null;
   const supervise = deps.supervise && typeof deps.supervise === 'object' ? deps.supervise : null;
   const canPrefill = typeof deps.prefill === 'function';
@@ -375,7 +378,7 @@ function createEngineSource(agent, deps) {
     /* The ones open here, and the stopped ones of the last listing that have a plan file: Agent Plus keeps those whose
        plans have open rows (running: false). */
     async listConversations() {
-      const here = open().map(toConversation);
+      const here = open().map((s) => { const c = toConversation(s); if (stewardOf(s.sessionId)) c.steward = true; return c; });
       const seen = new Set(here.map((c) => c.sessionId));
       const dir = planDir();
       for (const r of lastRows) {
