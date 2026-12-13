@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Tests for the buttons and commands the chat page has as the Codex page does (media/page-extras.js and how
- * media/chat.js and the panel use it): a code block's Wrap button, Fork from here under a reply, and page commands
- * that take words, as /goal <objective>.
+ * media/chat.js and the panel use it): a code block's Wrap button, Fork from here under a reply, page commands that
+ * take words, as /goal <objective>, and the approval policy and sandbox in the mode's tooltip.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -207,4 +207,38 @@ test('the panel lists which of its commands take words and gives the host the wo
   assert.deepEqual(runs.slice(0, 2), [['goal', 'Make every test pass'], ['archive']]);
   assert.equal(runs[2][1].length, 20000, 'the words are cut');
   chat.dispose();
+});
+
+/* ---------- the approval policy and sandbox in the mode's tooltip ---------- */
+
+test("the mode's tooltip says the approval policy and sandbox the next turn runs with", () => {
+  assert.equal(X.modeTitle('Mode: Codex settings', { approval: 'on-request', sandbox: 'workspace write, network off' }),
+    'Mode: Codex settings. The next turn runs with approval on-request, sandbox workspace write, network off');
+  assert.equal(X.modeTitle('Mode: Full access', { approval: 'never', sandbox: '' }), 'Mode: Full access. The next turn runs with approval never');
+  assert.equal(X.modeTitle('Mode: Codex settings', null), 'Mode: Codex settings', 'while Codex has reported none');
+  assert.equal(X.modeTitle('Mode: Codex settings', { approval: '' }), 'Mode: Codex settings');
+  assert.match(PAGE, /\} else if \(m\.type === 'options'\) \{\n {6}modePolicy = m\.policy && typeof m\.policy === 'object' \? m\.policy : null;\n {6}applyOptions\(m\.options\);/);
+  assert.match(fn('applyOptions'), /if \(id === 'mode' && modePolicy\) sel\.title = X\.modeTitle\(sel\.title, modePolicy\);/);
+});
+
+test("the panel sends the policy with the options of a conversation whose engine says it, and nothing for another", async () => {
+  const policy = { approvalPolicy: 'on-request', sandbox: { type: 'workspaceWrite', networkAccess: false } };
+  const codex = panelFor(conversation({ policy: () => policy }));
+  codex.panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.deepEqual(posted(codex.panel, 'options').pop().policy, { approval: 'on-request', hint: 'the model asks when it needs to', sandbox: 'workspace write, network off' });
+  codex.chat.dispatch({ type: 'options', options: [] });
+  await settle();
+  assert.ok('policy' in posted(codex.panel, 'options').pop(), 'again with each change of the options');
+  codex.chat.dispose();
+  const none = panelFor(conversation({ policy: () => null }));
+  none.panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.equal(posted(none.panel, 'options').pop().policy, null, 'null while Codex has reported none');
+  none.chat.dispose();
+  const other = panelFor(conversation());
+  other.panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.equal('policy' in posted(other.panel, 'options').pop(), false);
+  other.chat.dispose();
 });

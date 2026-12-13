@@ -168,6 +168,7 @@ const FLUSH_MS = 16;
 /* A subagent's progress alone is posted at most this often; any other change still goes within FLUSH_MS. */
 const CHILD_FLUSH_MS = 200;
 const ownId = require('../host/source-id');
+const codexPolicy = require('../host/codex-policy');
 /* The most of the words typed after a page command that reach the host. */
 const PAGE_COMMAND_TEXT_MAX = 20000;
 
@@ -932,7 +933,10 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   postOptions() {
-    this.post({ type: 'options', options: this.options });
+    /* With them, for the mode's tooltip, the approval policy and sandbox of a conversation whose engine says them
+       (`policy`, src/host/codex-policy.js: null while Codex has reported none). */
+    const policy = codexPolicy.policyOf(this.conversation);
+    this.post({ type: 'options', options: this.options, ...(policy === undefined ? {} : { policy }) });
   }
 
   /* Calls the conversation's optional method `name`; `fallback` if it is missing, throws or returns null. */

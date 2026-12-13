@@ -63,5 +63,15 @@
     return own ? null : { name: m[1], text: (m[2] || '').trim() };
   }
 
-  return { codeWrapTitle, BRANCH_TITLE, replyForks, takesWords, typedPageCommand };
+  /* The mode's tooltip `base` with the approval policy and sandbox the next turn runs with ({ approval, sandbox } from
+     the 'options' message). */
+  function modeTitle(base, policy) {
+    const p = policy && typeof policy === 'object' ? policy : null;
+    if (!p || !p.approval) return String(base || '');
+    const parts = [`approval ${p.approval}`];
+    if (p.sandbox) parts.push(`sandbox ${p.sandbox}`);
+    return `${base}. The next turn runs with ${parts.join(', ')}`;
+  }
+
+  return { codeWrapTitle, BRANCH_TITLE, replyForks, takesWords, typedPageCommand, modeTitle };
 }));

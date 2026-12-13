@@ -113,6 +113,7 @@ const loginLaunch = (o) => require('./src/opencode/login').loginLaunch(o);
 const mentions = require('./src/host/mentions');
 const archiving = require('./src/host/archive-here');
 const goals = require('./src/host/goal-set');
+const { policyRows } = require('./src/host/codex-policy');
 const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-actions');
 const autoEditing = require('./src/host/auto-edit');
 const detaching = require('./src/host/detached');
@@ -873,6 +874,8 @@ function start(context, log, gate, channel, core) {
         { label: 'Folder', value: e ? e.cwd : '' },
         { label: engineLabel(id), value: program || 'not found' },
         ...(Array.isArray(own) ? own.filter((r) => r && typeof r.label === 'string').map((r) => ({ label: r.label, value: String(r.value == null ? '' : r.value) })) : []),
+        /* The approval policy and sandbox Codex runs the next turn with (src/host/codex-policy.js). */
+        ...policyRows(e && e.conversation),
         { label: 'Token mode', value: tokenMode.labelOf(tokenMode.modeNow(vscode)) || '' },
       ];
     }

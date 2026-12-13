@@ -4397,6 +4397,8 @@
     return true;
   }
 
+  /* The approval policy and sandbox the next turn runs with, from the 'options' message, for the mode's tooltip. */
+  let modePolicy = null;
   function applyOptions(list) {
     lastOptions = Array.isArray(list) ? list : [];
     const byId = new Map((Array.isArray(list) ? list : []).map((o) => [o.id, o]));
@@ -4418,6 +4420,7 @@
       sel.dataset.current = value;
       const shown = values.find((v) => v.value === value);
       sel.title = `${o.name || id}: ${shown ? shown.name || shown.value : value}`;
+      if (id === 'mode' && modePolicy) sel.title = X.modeTitle(sel.title, modePolicy);
     }
     /* The effort is picked in the model list's popup and named on the model pill. */
     optionSels.effort.hidden = true;
@@ -5244,6 +5247,7 @@
       applyPlanBar(m.summary && typeof m.summary === 'object' ? m.summary : null);
       if (wasAtBottom) scheduleEnd();
     } else if (m.type === 'options') {
+      modePolicy = m.policy && typeof m.policy === 'object' ? m.policy : null;
       applyOptions(m.options);
     } else if (m.type === 'permissionMode') {
       perm = { shown: m.shown === true, auto: m.auto === true, bypass: m.bypass === true };
