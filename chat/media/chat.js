@@ -4352,8 +4352,8 @@
       if (document.activeElement === input) updateMenu();
     } else if (m.type === 'caps') {
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
-        connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, denyMessage: m.denyMessage === true,
-        earlier: m.earlier === true };
+        connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
+        denyMessage: m.denyMessage === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       renderAttachments();
       if (lastModels) applyModels(lastModels);
