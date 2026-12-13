@@ -32,6 +32,13 @@
  * counts are not those of the call that left the context, such as a whole turn's): from the usage event that gave the
  * context its size.
  *
+ * head() also gives what an agent says with its usage events beyond those counts, as Codex does, each from the latest
+ * event that has it and null (compactSource '') until one has: `compactAt`, the context in tokens at which the agent
+ * compacts the conversation on its own, and `compactSource`, what sets that point ('window' for the model's window,
+ * 'limit' for a limit in the agent's settings); `reasoning`, the part of the last call's output spent reasoning;
+ * `totals`, the conversation's tokens so far ({ input, cacheRead, cacheWrite, output, reasoning, total }); and
+ * `lastCall`, the counts of the call that event came with ({ input, cacheRead, cacheWrite, output }).
+ *
  * What still runs in the background goes to the page in head().background, each with the item it is drawn on:
  * subagents not done yet, and shell commands the agent moved to the background (`background` events).
  *
@@ -113,6 +120,7 @@ function initialState() {
     engine: 'opencode',
     loose: null,
     usage: null,
+    meter: null,
   };
 }
 
@@ -214,6 +222,27 @@ function usageParts(ev) {
   if (sum === used) return { ...p, used, inInput: false };
   if (p.input === used && p.cacheRead + p.cacheWrite <= p.input) return { ...p, used, inInput: true };
   return null;
+}
+
+/* What a usage event says beyond the counts of the context, as Codex's do: where the agent compacts, the reasoning in
+   the last call's output and the conversation's totals, with the counts of the call they came with. An event with none
+   of them leaves `prev` as it is; one that leaves out a figure keeps the one before. */
+function meterOf(prev, ev) {
+  const n = (v) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : null);
+  const count = (v) => n(v) || 0;
+  const compactAt = n(ev.compactAt) ? ev.compactAt : null;
+  const reasoning = n(ev.reasoning);
+  const t = ev.totals && typeof ev.totals === 'object' ? ev.totals : null;
+  if (compactAt == null && reasoning == null && !t) return prev;
+  const was = prev || {};
+  return {
+    compactAt: compactAt != null ? compactAt : was.compactAt || null,
+    compactSource: compactAt != null ? (ev.compactSource === 'limit' || ev.compactSource === 'window' ? ev.compactSource : '') : was.compactSource || '',
+    reasoning: reasoning != null ? reasoning : was.reasoning != null ? was.reasoning : null,
+    totals: t ? { input: count(t.input), cacheRead: count(t.cacheRead), cacheWrite: count(t.cacheWrite), output: count(t.output),
+      reasoning: count(t.reasoning), total: count(t.total) } : was.totals || null,
+    lastCall: { input: count(ev.input), cacheRead: count(ev.cacheRead), cacheWrite: count(ev.cacheWrite), output: count(ev.output) },
+  };
 }
 
 const grouped = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -1056,6 +1085,8 @@ function reduce(s, ev, now) {
       s = { ...s, contextUsed: used, retry: null };
       const parts = usageParts(ev);
       if (parts) s = { ...s, usage: parts };
+      const meter = meterOf(s.meter, ev);
+      if (meter !== s.meter) s = { ...s, meter };
       if (win && s.model && !s.model.contextWindow && (!s.turn || !s.turn.modelId || s.turn.modelId === s.model.id)) s = { ...s, model: { ...s.model, contextWindow: win } };
       if (cost != null) s = { ...s, costUsd: s.costUsd + cost, costKnown: true };
       if (s.turn) {
@@ -1246,6 +1277,11 @@ function head(s) {
     contextPct: s.contextUsed > 0 ? contextPct(s.contextUsed, window) : null,
     contextText: s.contextUsed ? `${fmtTokens(s.contextUsed)}${window ? ` of ${fmtTokens(window)}` : ''} tokens` : '',
     contextBreakdown: breakdownText(s.usage, s.contextUsed),
+    compactAt: s.meter ? s.meter.compactAt : null,
+    compactSource: s.meter ? s.meter.compactSource : '',
+    reasoning: s.meter ? s.meter.reasoning : null,
+    totals: s.meter ? s.meter.totals : null,
+    lastCall: s.meter ? s.meter.lastCall : null,
     costUsd: s.costKnown ? s.costUsd : null,
     costText: s.costKnown ? fmtCost(s.costUsd) : '',
     queued: s.queued,
