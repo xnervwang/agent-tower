@@ -70,6 +70,7 @@ const ap = require('./src/host/agentplus-source');
 const ownId = require('./src/host/source-id');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
+const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
 const { createFileSearch } = require('./src/host/file-search');
 const { createSelectionTracker } = require('./src/host/selection');
 const { createPlanBar } = require('./src/host/plan-bar');
@@ -399,9 +400,14 @@ function start(context, log, gate, channel, core) {
   /* When a chat page in this window last sent anything. */
   let pageHeardAt = 0;
   noticeTime.setReaderZone(() => timeZone);
+  /* Claude Code's work plan plugin, and the take-over of Claude Code Plus's plans (src/host/claude-work-plan.js). */
+  const claudePlan = createClaudeWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
+  subs.push(claudePlan);
+  claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
   const writeZone = (zone) => {
     if (!zone || vscode.workspace.isTrusted === false) return;
     try { if (hookSettings.writeClientZone(workplan.planDir(), zone)) log(`time zone written for the plugin: ${zone}`); } catch (e) { log(`writing the time zone failed: ${e.message}`); }
+    claudePlan.writeZone(zone);
   };
   writeZone(timeZone);
 

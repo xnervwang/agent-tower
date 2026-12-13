@@ -61,13 +61,14 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { isMessage } = require('../shared/message-line');
+const switchRecord = require('../shared/switch-record');
 
 const PROTOCOL = 1;
 const EXTENSION_ID = 'xnervwang.agent-plus';
 /* The agents these pages run besides OpenCode. */
 const AGENTS = Object.freeze([
   { engine: 'claude', id: 'claude-code', label: 'Claude Code', extension: 'xnervwang.claude-code-plus',
-    planDirs: ['agent-work-plan-agent-plus', 'agent-work-plan-claude-code-plus', 'agent-work-plan-claude-code-extras'],
+    planDirs: ['agent-work-plan-agent-plus', 'agent-work-plan-claude-code-plus', 'agent-work-plan-claude-code-extras'], part: 'claude',
     home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'),
     logo: { extension: 'anthropic.claude-code', light: 'resources/claude-logo.svg', dark: 'resources/claude-logo.svg' } },
   { engine: 'codex', id: 'codex', label: 'Codex', extension: 'xnervwang.codex-plus',
@@ -204,11 +205,14 @@ function createEngineSource(agent, deps) {
     try { return tab && deps.isChatTab(tab) ? deps.sessionOfUri(tab.input.uri) || '' : null; } catch (_) { return null; }
   };
 
-  /* With neither folder there yet, the present one: the core watches for it to appear. */
+  /* With neither folder there yet, the present one: the core watches for it to appear. An agent with a `part` of the
+     machine's switch record has its first folder, Agent Plus's own plugin's, only once the record gives Agent Plus that
+     part: until then the Plus extension's plugin may still write the other (src/claude-workplan). */
   const planDir = () => {
     const root = path.join(agent.home(env, home), 'plugins', 'data');
-    const found = agent.planDirs.map((n) => path.join(root, n)).find(exists);
-    return found || path.join(root, agent.planDirs[0]);
+    const names = agent.part && switchRecord.read(agent.part, { home: path.join(home, '.agent-plus') }) !== 'agent-plus' ? agent.planDirs.slice(1) : agent.planDirs;
+    const found = names.map((n) => path.join(root, n)).find(exists);
+    return found || path.join(root, names[0]);
   };
 
   const open = () => deps.manager.list().filter((s) => mine(s.sessionId));

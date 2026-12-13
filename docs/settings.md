@@ -50,6 +50,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | `agentPlus.chat.pinPrompt` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.conversationBrief` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.tellOpenCodeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.tellClaudeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |
 
 `agentPlus.tokenMode`, `agentPlus.skillSearch` and `agentPlus.webviewRequestLimit` are user settings; the others can also be set for a workspace.
 

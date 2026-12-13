@@ -1,0 +1,102 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const fake = require('./fake-vscode');
+const cw = require('../../src/claude-workplan');
+const { createClaudeWorkPlan, KEYS } = require('../../src/host/claude-work-plan');
+
+const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-claude-wp-')));
+const PY = async () => ({ launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' });
+const json = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
+
+/* A stand-in claude program that keeps the records the real one keeps for install and disable. */
+function fakeClaude(dir, config) {
+  const file = path.join(dir, 'claude');
+  fs.writeFileSync(file, `#!${process.execPath}
+const fs = require('fs'), path = require('path');
+const a = process.argv.slice(2), c = ${JSON.stringify(config)};
+const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return d; } };
+const wr = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v)); };
+fs.appendFileSync(${JSON.stringify(path.join(dir, 'calls'))}, a.join(' ') + '\\n');
+if (a[1] === 'install') { const r = rd(path.join(c, 'plugins', 'installed_plugins.json'), { plugins: {} }); r.plugins[a[2]] = []; wr(path.join(c, 'plugins', 'installed_plugins.json'), r); }
+if (a[1] === 'disable' || a[1] === 'enable') { const s = rd(path.join(c, 'settings.json'), {}); s.enabledPlugins = Object.assign({}, s.enabledPlugins, { [a[2]]: a[1] === 'enable' }); wr(path.join(c, 'settings.json'), s); }
+`, { mode: 0o755 });
+  return file;
+}
+
+function make({ config: cfg = {}, legacy = 'gone' } = {}) {
+  const home = tmp(), config = tmp(), bin = tmp(), storage = tmp();
+  if (legacy === 'registered') {
+    fs.mkdirSync(path.join(config, 'plugins'), { recursive: true });
+    fs.writeFileSync(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'agent-work-plan@claude-code-plus': [] } }));
+  }
+  const { vscode, control } = fake.create();
+  Object.assign(control.state.config, cfg);
+  const plan = createClaudeWorkPlan({ vscode, storage, find: PY, log: process.env.CW_LOG ? (l) => console.error(l) : undefined, claude: fakeClaude(bin, config), env: { ...process.env, CLAUDE_CONFIG_DIR: config },
+    home, zone: () => 'America/Los_Angeles' });
+  const calls = () => (fs.existsSync(path.join(bin, 'calls')) ? fs.readFileSync(path.join(bin, 'calls'), 'utf8').trim().split('\n') : []);
+  return { home, config, storage, vscode, control, plan, calls };
+}
+
+test('while Claude Code Plus\'s plugin is registered, a pass only copies its plans aside and writes nothing for the hooks', async () => {
+  const t = make({ legacy: 'registered' });
+  const old = path.join(t.config, 'plugins', 'data', 'agent-work-plan-claude-code-extras');
+  fs.mkdirSync(old, { recursive: true });
+  fs.writeFileSync(path.join(old, 'aaaaaaaa-1111-4222-8333-444444444444.json'), '{}');
+  await t.plan.start();
+  assert.deepEqual([fs.existsSync(path.join(t.home, 'switch.json')), t.calls(), fs.existsSync(cw.planDir(t.config)),
+    fs.existsSync(path.join(cw.precopyDir(t.home), 'aaaaaaaa-1111-4222-8333-444444444444.json'))], [false, [], false, true]);
+  t.plan.dispose();
+});
+
+test('once Claude Code Plus\'s plugin is gone, a pass takes the plans over, registers the plugin and writes config.json and the time zone', async () => {
+  const t = make();
+  await t.plan.start();
+  const dir = cw.planDir(t.config);
+  assert.equal(json(path.join(t.home, 'switch.json')).parts.claude.state, 'agent-plus');
+  assert.deepEqual(t.calls(), [`plugin marketplace add ${cw.marketDir(t.home)}`, `plugin install ${cw.REF}`]);
+  const config = json(path.join(dir, 'config.json'));
+  assert.deepEqual([config.enabled, config.brief, config.tellTimeZone, config.replyImages, config.skillSearch, config.extensionMarkers], [true, true, true, true, 'auto', [t.storage]]);
+  assert.deepEqual(json(path.join(dir, 'client-time-zone.json')), { timeZone: 'America/Los_Angeles' });
+  await t.plan.sync();
+  assert.equal(t.calls().length, 2, 'a later pass registers nothing again');
+  t.plan.dispose();
+});
+
+test('the token mode decides what config.json says, and in Custom the chat\'s own settings do; Interface unloads the plugin and the next mode loads it', async () => {
+  const t = make();
+  await t.plan.start();
+  const dir = cw.planDir(t.config);
+  t.control.setConfig('agentPlus.tokenMode', 'essential');
+  assert.deepEqual([json(path.join(dir, 'config.json')).brief, json(path.join(dir, 'config.json')).tellTimeZone], [false, true]);
+  t.control.setConfig('agentPlus.tokenMode', 'custom');
+  t.control.setConfig(KEYS.timeZone, false);
+  assert.deepEqual([json(path.join(dir, 'config.json')).brief, json(path.join(dir, 'config.json')).tellTimeZone], [true, false]);
+  t.control.setConfig('agentPlus.tokenMode', 'interface');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(t.calls().includes(`plugin disable ${cw.REF}`));
+  assert.equal(json(path.join(dir, 'config.json')).enabled, false);
+  t.control.setConfig('agentPlus.tokenMode', 'all');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(t.calls().includes(`plugin enable ${cw.REF}`));
+  assert.equal(KEYS.timeZone, 'agentPlus.chat.tellClaudeYourTimeZone');
+  t.plan.dispose();
+});
+
+test('in Restricted Mode nothing runs until the workspace is trusted', async () => {
+  const t = make();
+  t.vscode.workspace.isTrusted = false;
+  await t.plan.start();
+  assert.deepEqual([fs.existsSync(path.join(t.home, 'switch.json')), t.calls()], [false, []]);
+  t.control.grantTrust();
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(json(path.join(t.home, 'switch.json')).parts.claude.state, 'agent-plus');
+  t.plan.dispose();
+});

@@ -999,7 +999,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Keep a work plan in each conversation on OpenCode 2: the plan goes with every message, and the model gets tools to change it. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Keep a work plan in each Claude Code conversation, and in each conversation on OpenCode 2: the plan goes with every message, and the model gets the means to change it. Used only while `#agentPlus.tokenMode#` is Custom."
         },
         "agentPlus.chat.planBar": {
           "type": "boolean",
@@ -1061,6 +1061,12 @@
           "default": true,
           "scope": "application",
           "markdownDescription": "Tell the model your time zone when it differs from that of the machine OpenCode runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentPlus.tokenMode#` is Custom."
+        },
+        "agentPlus.chat.tellClaudeYourTimeZone": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Tell Claude Code your time zone when it differs from that of the machine Claude Code runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentPlus.tokenMode#` is Custom."
         }
       }
     },

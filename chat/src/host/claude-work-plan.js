@@ -1,0 +1,163 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The work plan of Claude Code conversations in this window: src/claude-workplan, run at activation and every ten
+ * minutes until the conversation host does it. All of it holds the switch record's lock or reads it first, so several
+ * windows running it at once end the same as one.
+ *
+ *   legacy      Claude Code Plus's plans are copied aside (precopy), and taken over (migrate) once Claude Code no longer
+ *               lists Claude Code Plus's plugin, as when Claude Code Plus was uninstalled.
+ *   migrating   a take-over that stopped is run again.
+ *   agent-plus  the plugin's staged copy is kept up to date, Claude Code Plus's plugin is kept from loading, config.json
+ *               and the reader's time zone are written for the hooks, and the token mode is followed: Interface
+ *               features has Claude Code stop loading the plugin, and the next mode load it again.
+ *
+ *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch } from Agent Plus's token mode, as for OpenCode
+ *                 (src/host/work-plan.js); in Custom, agentPlus.chat.workPlan, agentPlus.chat.conversationBrief and
+ *                 agentPlus.chat.tellClaudeYourTimeZone decide.
+ *
+ * takeOver() is what the take-over command runs. In Restricted Mode nothing runs until the workspace is trusted.
+ */
+const plan = require('../claude-workplan');
+const switchRecord = require('../shared/switch-record');
+const tokenMode = require('../shared/token-mode');
+const hookSettings = require('../shared/hook-settings');
+const runtime = require('../shared/python-runtime');
+const { findProgram } = require('../../../src/engines/claude/launch');
+
+const KEYS = Object.freeze({ workPlan: 'agentPlus.chat.workPlan', conversationBrief: 'agentPlus.chat.conversationBrief',
+  timeZone: 'agentPlus.chat.tellClaudeYourTimeZone' });
+const EVERY_MS = 10 * 60 * 1000;
+
+/*
+ * deps:
+ *   vscode, storage      the API, and this extension's global storage folder (the marker in config.json)
+ *   log(line)            optional
+ *   zone()               optional: the reader's time zone, written for the hooks once the plans are this plugin's
+ *   find, claude, env    for tests: python-runtime's findPython, the claude program's path, the environment
+ *   home                 for tests: the folder of the switch record
+ */
+function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => '', find = runtime.findPython, claude, env = process.env, home } = {}) {
+  const subs = [];
+  const config = plan.configDir(env);
+  let python = null;
+  let started = false;
+  let running = null;
+  let timer = null;
+  let problem = null;
+  const trusted = () => vscode.workspace.isTrusted !== false;
+  const program = () => (claude !== undefined ? claude : findProgram({ env }));
+  const state = () => switchRecord.read('claude', { home });
+
+  function runs(id) {
+    const key = KEYS[id];
+    if (tokenMode.switchOf(key)) return tokenMode.effective(vscode, key) !== false;
+    const by = tokenMode.onIn(tokenMode.modeNow(vscode), id);
+    if (by !== null) return by;
+    const [section, name] = [key.slice(0, key.indexOf('.')), key.slice(key.indexOf('.') + 1)];
+    return vscode.workspace.getConfiguration(section).get(name, true) !== false;
+  }
+  const values = () => {
+    const unloaded = tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
+    return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'), replyImages: !unloaded,
+      skillSearch: tokenMode.skillSearchValue(vscode) };
+  };
+
+  function writeSettings() {
+    if (!trusted() || state() !== 'agent-plus') return false;
+    try {
+      const wrote = hookSettings.writeHookSettings(plan.planDir(config), values(), { marker: storage });
+      if (wrote) log(`Claude Code work plan settings: ${JSON.stringify(values())}`);
+      return wrote;
+    } catch (e) { log(`writing the Claude Code work plan settings failed: ${e.message}`); return false; }
+  }
+
+  /* The reader's zone for tell-time-zone.py. */
+  function writeZone(zone) {
+    if (!zone || !trusted() || state() !== 'agent-plus') return false;
+    try { return hookSettings.writeClientZone(plan.planDir(config), zone); } catch (e) { log(`writing the time zone for Claude Code failed: ${e.message}`); return false; }
+  }
+
+  const said = (what, r) => {
+    problem = r && r.ok === false ? { step: r.step || what, said: r.said || r.error || '' } : null;
+    log(`Claude Code work plan: ${what}: ${r && r.ok === false ? `${r.step || 'failed'}: ${r.said || r.error || ''}` : (r && (r.said || r.state)) || 'done'}`);
+  };
+
+  async function followMode() {
+    const r = await plan.followTokenMode({ unload: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)), claude: program(), env, config });
+    if (r !== 'left') log(`Claude Code work plan: the token mode is ${tokenMode.labelOf(tokenMode.modeNow(vscode))}: ${r}`);
+    return r;
+  }
+
+  /* One pass; a pass already running is waited for rather than run twice. */
+  function sync({ by = 'host' } = {}) {
+    if (!trusted()) return Promise.resolve(null);
+    if (running) return running;
+    running = (async () => {
+      const was = state();
+      if (was === 'legacy') {
+        const n = plan.precopy({ config, home });
+        if (n) log(`Claude Code work plan: ${n} files of Claude Code Plus's plans copied aside`);
+        if (plan.legacyGone(config)) said('taking the plans over', await plan.migrate({ claude: program(), env, config, home, python, by }));
+      } else if (was === 'migrating') {
+        said('taking the plans over again', await plan.migrate({ claude: program(), env, config, home, python, by }));
+      }
+      if (state() === 'agent-plus') {
+        const reg = await plan.register({ claude: program(), env, config, home, python });
+        if (!reg.ok || reg.changed) said('the plugin', reg);
+        const dropped = await plan.dropOld({ claude: program(), env, config });
+        if (!dropped.ok || dropped.left.length) said('keeping Claude Code Plus\'s plugin from loading', dropped);
+        writeSettings();
+        writeZone(zone());
+        await followMode();
+      }
+      return state();
+    })().catch((e) => { log(`Claude Code work plan: ${(e && e.message) || e}`); return null; }).finally(() => { running = null; });
+    return running;
+  }
+
+  async function start() {
+    if (started || !trusted()) return;
+    started = true;
+    try { python = await find(undefined, runtime.pythons(storage)); } catch (e) { log(`looking for Python failed: ${e.message}`); }
+    await sync();
+    timer = setInterval(() => { sync(); }, EVERY_MS);
+    if (timer.unref) timer.unref();
+  }
+
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (Object.values(KEYS).some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e)) writeSettings();
+    if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (state() === 'agent-plus') followMode().catch(() => {}); }
+  }));
+  if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));
+
+  return {
+    start,
+    sync,
+    /* The take-over command: copies the plans aside, takes them over and then does what a pass does. */
+    async takeOver() {
+      if (!trusted()) return { ok: false, said: 'the workspace is not trusted' };
+      if (!started) await start();
+      plan.precopy({ config, home });
+      const r = await plan.migrate({ claude: program(), env, config, home, python, by: 'take-over' });
+      said('taking the plans over', r);
+      if (r.ok) await sync();
+      return r;
+    },
+    writeSettings,
+    writeZone,
+    values,
+    planDir: () => plan.planDir(config),
+    problem: () => problem,
+    get python() { return python; },
+    dispose() {
+      if (timer) clearInterval(timer);
+      for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
+    },
+  };
+}
+
+module.exports = { createClaudeWorkPlan, KEYS, EVERY_MS };

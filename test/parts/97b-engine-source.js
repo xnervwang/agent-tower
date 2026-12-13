@@ -228,8 +228,16 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq(fired, 1, 'the list changes when one of its conversations does, not for another engine\'s');
     d.dispose();
     const data = (agent, name) => path.join(deps.home, agent, 'plugins', 'data', name);
-    eq([codex.planPath(CX), claude.planDir()], [path.join(data('.codex', 'agent-work-plan-agent-plus'), `${CX}.json`), data('.claude', 'agent-work-plan-agent-plus')],
-      'with no plan folder yet, plans go in Agent Plus\'s own plugin folder of that agent');
+    eq([codex.planPath(CX), claude.planDir()], [path.join(data('.codex', 'agent-work-plan-agent-plus'), `${CX}.json`), data('.claude', 'agent-work-plan-claude-code-plus')],
+      'with no plan folder yet, Codex\'s plans go in Agent Plus\'s own plugin folder, and Claude Code\'s in Claude Code Plus\'s while the switch record leaves them to it');
+    /* Claude Code's follow the machine's switch record (src/claude-workplan): Agent Plus's folder once the record gives
+       Agent Plus the claude part, and not before, even when that folder is there. */
+    fs.mkdirSync(data('.claude', 'agent-work-plan-agent-plus'), { recursive: true });
+    const beforeSwitch = claude.planDir();
+    fs.mkdirSync(path.join(deps.home, '.agent-plus'), { recursive: true });
+    fs.writeFileSync(path.join(deps.home, '.agent-plus', 'switch.json'), JSON.stringify({ format: 1, parts: { claude: { state: 'agent-plus', since: 1, by: 'host' } } }));
+    eq([beforeSwitch, claude.planDir()], [data('.claude', 'agent-work-plan-claude-code-plus'), data('.claude', 'agent-work-plan-agent-plus')],
+      'Claude Code\'s plans are read from Agent Plus\'s folder once the switch record gives Agent Plus the claude part');
     fs.mkdirSync(data('.codex', 'agent-work-plan-codex-plus'), { recursive: true });
     eq(codex.planDir(), data('.codex', 'agent-work-plan-codex-plus'), 'while only the Plus extension\'s plugin folder is there, plans are read from it');
     fs.mkdirSync(data('.codex', 'agent-work-plan-agent-plus'), { recursive: true });

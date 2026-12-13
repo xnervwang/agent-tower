@@ -26,11 +26,19 @@ selects NAME while it is empty.
 Before moving anything, Claude Code Plus checks whether it can create a link named EARLIER_NAME in
 <config>/plugins/data. If it cannot, nothing moves and the plugin stays registered under the earlier marketplace name.
 
+Agent Plus registers the same plugin under a marketplace of its own once it takes the plans over, and Claude Code names
+that plugin's data folder AGENT_PLUS_NAME. Once the machine's switch record (switch_record.py) gives Agent Plus the
+claude part and that folder is there, it is the folder in use, ahead of both names above. A path into a folder of
+either of Claude Code Plus's names is still followed between those two only: the hooks of Claude Code Plus's plugin are
+handed their own folder, and the hooks of Agent Plus's plugin are handed AGENT_PLUS_NAME.
+
 Which folder is in use is worked out again on every call: the move can happen while a script runs, and some scripts run
-as long as a conversation. Only os is imported, so that a hook can ask this before it decides whether it has anything to
-do.
+as long as a conversation. Only os and switch_record (which needs json alone) are imported, so that a hook can ask this
+before it decides whether it has anything to do.
 """
 import os
+
+import switch_record
 
 NAME = "agent-work-plan-claude-code-plus"
 # The folder's name before the move, still recognised for a machine where the move has not happened yet and for what
@@ -38,12 +46,22 @@ NAME = "agent-work-plan-claude-code-plus"
 EARLIER_NAME = "agent-work-plan-claude-code-extras"
 NAMES = (NAME, EARLIER_NAME)
 MARK = "data-folder.json"
+# The data folder of the plugin as Agent Plus registers it.
+AGENT_PLUS_NAME = "agent-work-plan-agent-plus"
+
+
+def cc_plus_folder_in(parent):
+    """The folder of Claude Code Plus's two names in use in `parent`, a <config>/plugins/data folder."""
+    new = os.path.join(parent, NAME)
+    return new if os.path.isfile(os.path.join(new, MARK)) else os.path.join(parent, EARLIER_NAME)
 
 
 def folder_in(parent):
     """The folder in use in `parent`, a <config>/plugins/data folder."""
-    new = os.path.join(parent, NAME)
-    return new if os.path.isfile(os.path.join(new, MARK)) else os.path.join(parent, EARLIER_NAME)
+    agent_plus = os.path.join(parent, AGENT_PLUS_NAME)
+    if switch_record.read("claude") == "agent-plus" and os.path.isdir(agent_plus):
+        return agent_plus
+    return cc_plus_folder_in(parent)
 
 
 def config_dir(env=None):
@@ -58,8 +76,8 @@ def folder(env=None):
 
 
 def followed(path):
-    """`path` with a folder of either name in it replaced by the folder in use in the same parent folder; any other path
-    as it is.
+    """`path` with a folder of either of Claude Code Plus's names in it replaced by the one of those two in use in the
+    same parent folder; any other path as it is.
     """
     if not isinstance(path, str) or not path:
         return path
@@ -68,7 +86,7 @@ def followed(path):
         name = os.path.basename(head)
         parent = os.path.dirname(head)
         if name in NAMES:
-            return os.path.join(folder_in(parent), *reversed(rest))
+            return os.path.join(cc_plus_folder_in(parent), *reversed(rest))
         if not name or parent == head:
             return path
         rest.append(name)
