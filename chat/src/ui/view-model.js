@@ -18,7 +18,8 @@
  *                     it in the line on a turn it started by itself
  *   { type: 'ui.model', model }   the model now in use (ModelInfo, or { id, contextWindow } when not in the list)
  *   { type: 'ui.queued', text, images?, selections? }   a message sent while a turn runs (the counts say what went with
- *                     one without text); it leaves the queue when its userMessage arrives
+ *                     one without text); it leaves the queue when its userMessage arrives, or when the user stops the
+ *                     turn of an agent that then drops it (DROPS_QUEUE_ON_STOP)
  *
  * A subagent's progress is drawn on the tool card of the call that started it (`child` of that item), or on a card
  * of its own (kind 'subagent') when no such call is known. Only its last CHILD_ENTRIES steps are kept. A question
@@ -65,6 +66,10 @@ const OWN_TURN_NOTES = Object.freeze({
   claude: 'Claude Code started this turn on its own, for a background task or a scheduled prompt.',
   codex: 'Codex started this turn on its own.',
 });
+/* The agents that drop the messages queued behind a turn the user stops. OpenCode does; Claude Code keeps those it was
+   sent and runs them after the stop, and Codex gives each message's userMessage as soon as it is sent, which takes it
+   out of the queue at once. */
+const DROPS_QUEUE_ON_STOP = new Set(['opencode']);
 /* The geographies of Bedrock's cross-Region model ids, with the names OpenCode's model list uses. */
 const REGIONS = { us: 'US', eu: 'EU', apac: 'APAC', jp: 'JP', au: 'AU', in: 'India', ca: 'Canada', 'us-gov': 'GovCloud', global: 'Global' };
 const REGION_PREFIX = /^(us-gov|us|eu|apac|jp|au|in|ca|global)\./;
@@ -962,7 +967,7 @@ function reduce(s, ev, now) {
       };
 
     case 'turnEnd':
-      if ((ev.reason === 'aborted' || stuckEnd(ev)) && s.queued.length) s = { ...s, queued: [] };
+      if ((ev.reason === 'aborted' || stuckEnd(ev)) && s.queued.length && DROPS_QUEUE_ON_STOP.has(s.engine)) s = { ...s, queued: [] };
       if (!s.turn) {
         if (ev.reason !== 'error') return s;
         return append(s, { kind: 'notice', turn: null, at, level: 'error', text: errorText(ev.error) }).s;

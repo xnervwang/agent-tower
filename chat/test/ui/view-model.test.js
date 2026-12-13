@@ -528,3 +528,21 @@ test("the line on a turn the agent started by itself names the conversation's ag
   assert.equal(own('claude').unsolicited, true, 'the page can tell the line from other notices');
   assert.equal(vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'other' }).engine, 'opencode', 'an unknown agent changes nothing');
 });
+
+test('a stopped turn empties the queue only for OpenCode, which drops those messages; the others keep theirs until each arrives', () => {
+  const stopped = (engine, end = { type: 'turnEnd', turnId: 't1', reason: 'aborted' }) => {
+    let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
+    s = vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: T0 }, { type: 'userMessage', text: 'first', at: T0 }], s, T0);
+    s = vm.reduce(s, { type: 'ui.queued', text: 'next' }, T0 + 1000);
+    return vm.reduce(s, { ...end, at: T0 + 2000 }, T0 + 2000);
+  };
+  assert.deepEqual(vm.head(stopped('opencode')).queued, []);
+  assert.deepEqual(vm.head(stopped('opencode', { type: 'turnEnd', turnId: 't1', reason: 'error', error: { kind: 'stuck', message: 'ended here' } })).queued, [],
+    'a turn OpenCode did not stop in time');
+  for (const engine of ['claude', 'codex']) {
+    let s = stopped(engine);
+    assert.deepEqual(vm.head(s).queued.map((q) => q.text), ['next'], `${engine} sends it after the stop`);
+    s = vm.reduceAll([{ type: 'turnStart', turnId: 't2', at: T0 + 3000 }, { type: 'userMessage', text: 'next', at: T0 + 3000 }], s, T0 + 3000);
+    assert.deepEqual(vm.head(s).queued, [], `${engine}: it leaves once its userMessage arrives`);
+  }
+});
