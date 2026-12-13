@@ -65,9 +65,9 @@ function readFile(file) {
   return empty();
 }
 
-/* A record written before OpenCode Agent Plus moved to its new id, or by a window still on the other one, is moved under
-   the id in use; with a record there already, each field keeps the later change and the newest reply seen the later
-   reply. The next write keeps the file this way. */
+/* A record written before OpenCode Agent Plus moved to its new id, or by a window still on the other one, is moved
+   under the id in use; a record already there is merged with it, each field keeping its later change. The next write
+   saves the file in this form. */
 function inUse(d) {
   const s = {};
   for (const k of Object.keys(d.s)) {

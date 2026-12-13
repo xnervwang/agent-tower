@@ -56,7 +56,7 @@ print(json.dumps([s.opencode_id(), s.canonical_source("opencode"), s.canonical_s
   }
   eq(py(probe, home(SWITCHED), { AGENT_PLUS_OPENCODE_ID: 'opencode-plus' })[0], 'opencode-plus',
     'AGENT_PLUS_OPENCODE_ID wins over the file');
-  eq(py(probe, home(), { AGENT_PLUS_OPENCODE_ID: 'opencode' })[0], 'opencode', 'and gives the new id without the file');
+  eq(py(probe, home(), { AGENT_PLUS_OPENCODE_ID: 'opencode' })[0], 'opencode', 'AGENT_PLUS_OPENCODE_ID gives the new id without the file');
   eq(py(probe, home(SWITCHED), { AGENT_PLUS_OPENCODE_ID: 'other' })[0], 'opencode', 'an AGENT_PLUS_OPENCODE_ID that is neither id is ignored');
   eq(py(`
 import source_ids as s
@@ -74,7 +74,7 @@ print(json.dumps([first, s.opencode_id()]))`, h);
     eq(r, ['opencode-plus', 'opencode'], 'a process that runs on after the file is written reads the new id');
   }
 
-  /* ── OpenCode's own plugin names its conversations with the id in use ── */
+  /* ── OpenCode's own keys ── */
   const own = `
 import plan_agent as A, plan_common as C
 print(json.dumps([A.SOURCE_ID, C.own_key("/plans/ses_Own09.json"), C.conversation_key("${OLD}"), C.conversation_key("${NEW}")]))`;
@@ -82,7 +82,7 @@ print(json.dumps([A.SOURCE_ID, C.own_key("/plans/ses_Own09.json"), C.conversatio
     "before the move OpenCode's plan_agent.SOURCE_ID is the earlier id, and a key given in either form reads as it");
   eq(py(own, home(SWITCHED), {}, opencode), ['opencode', 'opencode:ses_Own09', NEW, NEW], 'after it, the new id');
 
-  /* ── A stewards table written before the move, read after it ── */
+  /* ── A stewards table from before the move ── */
   {
     const d = tmp('ids-table');
     fs.writeFileSync(path.join(d, 'stewards.json'), JSON.stringify({ version: 5,
@@ -111,7 +111,7 @@ print(json.dumps([sorted(table), e["manages"], e["names"], e["paths"], e["since"
     'after it, the same table reads every key with the new id, and the entry written after the move is kept');
   }
 
-  /* ── Files kept for a key move to the name in use ── */
+  /* ── Files kept for a key ── */
   {
     const d = tmp('ids-kept');
     fs.writeFileSync(path.join(d, 'opencode-plus__ses_Kept10.steward-seen'), '{"written": "before"}');
@@ -126,7 +126,7 @@ print(json.dumps([os.path.basename(p), sorted(os.listdir(sys.argv[1])), open(p).
     fs.writeFileSync(path.join(d, 'opencode-plus__ses_Kept10.steward-seen'), '{"written": "by an older build"}');
     eq(py(kept, home(SWITCHED), {}, hooks, [d]), ['opencode__ses_Kept10.steward-seen',
       ['opencode-plus__ses_Kept10.steward-seen', 'opencode__ses_Kept10.steward-seen'], '{"written": "before"}'],
-    'a file an older build writes again under the earlier name does not replace the one under the new name');
+    'a file an older build writes again under the earlier name leaves the one under the new name as it is');
   }
 
   /* ── A told record that names the lead with the earlier id ── */
@@ -146,7 +146,7 @@ print(json.dumps(steward.managed_note(sys.argv[2], "${S(6)}", table, "")))`, hom
       'after the move the conversation is not told its lead changed');
   }
 
-  /* ── The attention files list a conversation under either id ── */
+  /* ── The attention files ── */
   {
     const h = home(SWITCHED);
     fs.mkdirSync(path.join(h, 'attention'), { recursive: true });
