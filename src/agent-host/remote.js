@@ -30,8 +30,9 @@ const { createClient, GONE } = require('./client');
 const { pack, packOpenCode, windowEnv, LABELS } = require('./context');
 const { createBackend: createRouter, engineOfModel } = require('../engines/index');
 
-/* The engines that run in the conversation host; the others run in the window. */
-const HOST_ENGINES = Object.freeze(['opencode']);
+/* The engines that run in the conversation host; the others run in the window. Claude Code stays in the window on
+   Windows, where its program is often a .cmd that the runner, which starts no shell, cannot start. */
+const HOST_ENGINES = Object.freeze(process.platform === 'win32' ? ['opencode'] : ['opencode', 'claude']);
 
 const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindStage', 'rewindCommit', 'rewindClear', 'userMessages',
   'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths', 'credentials', 'sessionStore'];
@@ -73,6 +74,8 @@ function connectHost(options = {}) {
   const sessionListeners = new Set();
   const resetListeners = new Set();
   const proxies = new Map();
+  /* Each host engine's part of Account & usage as this window last heard it (accountView). */
+  const accountViews = new Map();
   let stoppedByUser = false;
   let disposed = false;
 
@@ -114,9 +117,10 @@ function connectHost(options = {}) {
   function fireSessions(e) { for (const fn of [...sessionListeners]) { try { fn(e); } catch (_) { /* the others still run */ } } }
 
   function onNote(c, method, params) {
-    if (method === 'meta') { meta = params; return; }
+    if (method === 'meta') { meta = params; for (const v of accountViews.values()) v.changed(); return; }
     if (method === 'sessionsChanged') { fireSessions(params && params.sessionId ? { sessionId: params.sessionId } : {}); return; }
     if (method === 'stopping') { if (params && params.byUser) stoppedByUser = true; return; }
+    if (method === 'accountChanged') { const v = accountViews.get(String((params && params.engine) || '')); if (v) v.changed(); return; }
     const p = params && proxies.get(params.key);
     if (!p || p.client !== c) return;
     if (method === 'event') p.take(params);
@@ -283,6 +287,14 @@ function connectHost(options = {}) {
         await c.request('setOption', { key: p.key, id, value });
       },
       commands() { return Array.isArray(p.snap.commands) ? p.snap.commands : []; },
+      /* As the engine's conversation answers it; undefined for an engine whose conversations do not say. */
+      runsUnasked() { return Object.prototype.hasOwnProperty.call(p.snap, 'unasked') ? p.snap.unasked : undefined; },
+      /* The rows of its information box from the engine's conversation; none from an engine without them. */
+      async info() {
+        await p.live();
+        const rows = await c.request('info', { key: p.key });
+        return Array.isArray(rows) ? rows : [];
+      },
       attachments() { return p.snap.attachments && typeof p.snap.attachments === 'object' ? p.snap.attachments : { images: false, files: true, selection: true }; },
       respondPermission(requestId, decision) {
         if (!open.has(requestId)) return false;
@@ -425,6 +437,41 @@ function connectHost(options = {}) {
     };
   }
 
+  /*
+   * An engine's part of Account & usage, which the chat pages read at once (accountInfo is synchronous): the answer
+   * the host last gave for each conversation, asked again when the host says it changed or for one not asked yet.
+   * Listeners hear of an answer that differs from the one kept.
+   */
+  function accountView(eid) {
+    if (accountViews.has(eid)) return accountViews.get(eid);
+    const kept = new Map();
+    const asking = new Set();
+    const heard = new Set();
+    const fire = () => { for (const fn of [...heard]) { try { fn(); } catch (_) { /* the others still run */ } } };
+    const ask = (sid) => {
+      if (asking.has(sid) || !client.connected) return;
+      asking.add(sid);
+      client.request('accountInfo', { engine: eid, sessionId: sid }).then((r) => {
+        const j = JSON.stringify(r === undefined ? null : r);
+        const had = kept.get(sid);
+        kept.set(sid, { j, value: r === undefined ? null : r, fresh: true });
+        if (!had || had.j !== j) fire();
+      }, () => {}).finally(() => asking.delete(sid));
+    };
+    const v = {
+      get(sessionId) {
+        const sid = String(sessionId || '');
+        const k = kept.get(sid);
+        if (!k || !k.fresh) ask(sid);
+        return k ? k.value : null;
+      },
+      onChange(fn) { heard.add(fn); return { dispose: () => heard.delete(fn) }; },
+      changed() { for (const k of kept.values()) k.fresh = false; for (const sid of kept.keys()) ask(sid); },
+    };
+    accountViews.set(eid, v);
+    return v;
+  }
+
   /* The host's engine `eid` as an Engine of src/engines/contract.js, for the window's router. */
   backend.engineView = (eid) => {
     const caps = () => (meta.caps && meta.caps[eid]) || {};
@@ -450,6 +497,8 @@ function connectHost(options = {}) {
       canRewind: () => caps().canRewind === true,
       isChild: backend.isChild,
       info: backend.info,
+      accountInfo: (sessionId) => accountView(eid).get(sessionId),
+      onDidChangeAccountInfo: (fn) => accountView(eid).onChange(fn),
       restart: backend.restart,
       listModels: async () => (await backend.listModels()).filter((m) => engineOfModel(m) === eid),
       refreshModels: async () => (await backend.refreshModels()).filter((m) => engineOfModel(m) === eid),

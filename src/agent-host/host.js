@@ -44,10 +44,13 @@
  *   ownerOf { id }                        the engine a conversation belongs to
  *   restart { opencode }                  OpenCode starts again with these options (context.js pack)
  *   conversations                         [{ key, id, engine, title, state, waitingFor, attached }]
+ *   info { key }                          the conversation's info() rows for its information box, or null
+ *   accountInfo { engine, sessionId }     the engine's accountInfo(sessionId) (its part of Account & usage), or null
  *   stop                                  { stopped }: closes every conversation, stops the runners and exits
  *
  * Notifications: event { key, epoch, seq, ev, snap? }, snap { key, epoch, snap }, reset { key, epoch },
- * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser }.
+ * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser },
+ * accountChanged { engine } when that engine's onDidChangeAccountInfo fires.
  *
  * `snap` is what a window reads of a conversation without waiting: { title, status, waitingTool, waitingKind,
  * lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }.
@@ -191,6 +194,8 @@ function createHost(deps) {
       options: read(() => (typeof c.options === 'function' ? c.options() : []), []),
       commands: read(() => (typeof c.commands === 'function' ? c.commands() : []), []),
       attachments: read(() => (typeof c.attachments === 'function' ? c.attachments() : null), null),
+      /* runsUnasked() where the engine's conversation has it: true, false or null; left out where it has none. */
+      ...(typeof c.runsUnasked === 'function' ? { unasked: read(() => { const v = c.runsUnasked(); return v === true || v === false ? v : null; }, null) } : {}),
     };
   }
   /* The snap when it changed since the last one sent, else null. */
@@ -376,6 +381,12 @@ function createHost(deps) {
     if (deps.onConfigure) deps.onConfigure(params || {});
     if (backend) return;
     backend = deps.makeBackend((params && params.engines) || {});
+    /* An engine's part of Account & usage changed: the windows ask again (accountInfo). */
+    for (const x of backend && typeof backend.engines === 'function' ? backend.engines() : []) {
+      const e = typeof backend.engine === 'function' ? backend.engine(x.id) : null;
+      if (!e || typeof e.onDidChangeAccountInfo !== 'function') continue;
+      try { e.onDidChangeAccountInfo(() => broadcast('accountChanged', { engine: x.id })); } catch (_) { /* no change events */ }
+    }
     if (backend && typeof backend.onDidChangeSessions === 'function') {
       backendSub = backend.onDidChangeSessions((e) => {
         const sid = e && e.sessionId;
@@ -518,6 +529,19 @@ function createHost(deps) {
       const next = deps.onRestart ? deps.onRestart(p && p.opencode) : (p && p.opencode) || {};
       if (typeof b.restart === 'function') await b.restart(next);
       return true;
+    },
+    async info(p) {
+      const rec = recordOrThrow(p && p.key);
+      if (typeof rec.conv.info !== 'function') return null;
+      const rows = await rec.conv.info();
+      return Array.isArray(rows) ? rows : null;
+    },
+    accountInfo(p) {
+      const b = backendOrThrow();
+      const e = typeof b.engine === 'function' ? b.engine(String((p && p.engine) || '')) : null;
+      if (!e || typeof e.accountInfo !== 'function') return null;
+      const r = e.accountInfo(String((p && p.sessionId) || ''));
+      return r === undefined ? null : r;
     },
     conversations() {
       return [...records.values()].map((rec) => {
