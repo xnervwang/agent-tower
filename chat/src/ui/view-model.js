@@ -501,8 +501,30 @@ function replace(s, id, patch) {
 }
 
 function statusOf(s) {
-  if (Object.keys(s.pending).length) return 'waiting';
+  if (waitingIds(s).length) return 'waiting';
   return s.turn ? 'working' : 'idle';
+}
+
+/* The items of the open requests the conversation waits on. A question the agent answers by itself when nobody does
+   (`blocking` false, as Codex asks some) is open and can be answered, but leaves the conversation working. */
+function waitingIds(s) {
+  return Object.values(s.pending).filter((id) => (s.items[indexOf(id)] || {}).blocking !== false);
+}
+
+/* What a question event says of how it waits (src/engines/contract.js): `blocking: false`, with `autoResolveMs` when
+   the agent gives it, for one it answers by itself; `approval: { tool? }` for one that asks to approve a tool's call,
+   `tool` as `mcp__<server>__<tool>`. An ordinary question carries neither. */
+function questionWait(ev) {
+  const out = {};
+  if (ev.blocking === false) {
+    out.blocking = false;
+    const ms = Number(ev.autoResolveMs);
+    if (Number.isFinite(ms) && ms > 0) out.autoResolveMs = ms;
+  }
+  if (ev.approval && typeof ev.approval === 'object') {
+    out.approval = typeof ev.approval.tool === 'string' && ev.approval.tool ? { tool: ev.approval.tool.slice(0, 300) } : {};
+  }
+  return out;
 }
 
 function settle(s) {
@@ -1215,7 +1237,7 @@ function reduce(s, ev, now) {
       const answer = settled === 'answered' && ev.answer && typeof ev.answer === 'object' && !Array.isArray(ev.answer) ? { answer: { ...ev.answer } } : {};
       const r = append(s, {
         kind: 'question', turn: s.turn.id, at, requestId: String(ev.requestId || ''), message: String(ev.message || ''),
-        fields: formFields(ev.schema), decision: settled, ...answer,
+        fields: formFields(ev.schema), decision: settled, ...answer, ...questionWait(ev),
         ...(call ? { toolId: ev.toolId, summary: call.summary || '' } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
       });
@@ -1502,9 +1524,10 @@ function head(s) {
     queued: s.queued,
     retry: s.retry,
     turnStartedAt: s.turn ? s.turn.startedAt : null,
-    pending: Object.keys(s.pending).length,
+    pending: waitingIds(s).length,
     background: backgroundOf(s),
-    waitingFor: Object.keys(s.pending).some((k) => (s.items[indexOf(s.pending[k])] || {}).kind === 'question') ? 'question' : 'permission',
+    /* A question that asks to approve a tool's call waits as a permission request does. */
+    waitingFor: waitingIds(s).some((id) => { const it = s.items[indexOf(id)] || {}; return it.kind === 'question' && !it.approval; }) ? 'question' : 'permission',
     byMessage: s.turnBy === 'message',
     earlier: !!s.earlier,
   };

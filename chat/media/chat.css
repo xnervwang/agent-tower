@@ -1438,6 +1438,15 @@ body.vscode-high-contrast .exit-code {
 .q-ask {
   margin: 2px 0 8px;
 }
+/* On a question the agent answers by itself when nobody does: that it will, and how soon. */
+.q-self {
+  margin: 0 0 8px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.q-self:empty {
+  display: none;
+}
 /* An open question's text size and the space between its choices match Claude Code's question box. */
 .question:not(.settled) .q-ask {
   font-size: 1.05em;

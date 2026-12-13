@@ -781,6 +781,7 @@
   const C = window.ChatComposer;
   const P = window.ChatPage;
   const O = window.ChatOwn;
+  const A = window.ChatAsks;
   const R = window.ChatRing;
   const HL = window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
   /* The coloured HTML of the latest code blocks, since a reply that is still streaming is drawn again as it grows; the
@@ -1886,6 +1887,86 @@
     put(entry.hint, `Press 1 to ${list.length} to answer · Esc stops the turn`);
   }
 
+  /* ---------- questions that ask to approve a tool's call, or that the agent answers itself (media/asks.js) ---------- */
+
+  /* A question that asks to approve a tool's call is drawn as a permission request: the server and the tool in its
+     title, the server's words under it, and its answers on buttons that the keys 1 to 9 press (openPermission). */
+  function createApproval(entry, item) {
+    entry.approvalCard = true;
+    entry.el = el('div', 'permission q-approval');
+    const { meta, time } = metaRow();
+    entry.time = time;
+    entry.heading = el('div', 'perm-title');
+    entry.desc = el('div', 'perm-desc');
+    entry.actions = el('div', 'perm-actions');
+    entry.choices = A.approvalChoices(item);
+    entry.decide = entry.choices.map((c, i) => {
+      const b = el('button', i === 0 ? 'primary' : '', c.label);
+      b.type = 'button';
+      b.dataset.decision = c.decision;
+      b.dataset.key = String(i + 1);
+      if (c.title) b.title = c.title;
+      return b;
+    });
+    entry.actions.append(...entry.decide);
+    const n = entry.decide.length;
+    entry.hint = el('div', 'prompt-hint', `Press ${n === 2 ? '1 or 2' : `1 to ${n}`} to answer · Esc stops the turn`);
+    entry.result = el('div', 'perm-result');
+    entry.el.append(meta, entry.heading, entry.desc, entry.actions, entry.hint, entry.result);
+  }
+  function fillApproval(entry, item) {
+    const decided = !!item.decision;
+    if (decided) stampIn(entry.time, item);
+    else entry.time.textContent = stamp(item.at);
+    const t = A.approvalTitle(item, decided);
+    const from = el('span', 'from-sub');
+    fromSubagent(from, item.subagent);
+    entry.heading.replaceChildren(el('span', 'perm-label', t.label), el('span', 'tool-name', t.tool), el('span', 'perm-summary', t.summary), from);
+    const said = decided ? '' : A.approvalMessage(item);
+    put(entry.desc, said);
+    entry.desc.hidden = !said;
+    for (const b of entry.decide) {
+      b.hidden = decided;
+      b.dataset.request = item.requestId;
+      if (!decided && !entry.sent) b.disabled = false;
+    }
+    const words = A.approvalResult(item, entry.picked) || DECISION_WORDS[item.decision] || item.decision || '';
+    entry.result.textContent = decided ? words : '';
+    const shown = item.decision === 'answered' ? 'allowOnce' : item.decision === 'dismissed' ? 'deny' : item.decision || 'none';
+    entry.result.className = `perm-result decision-${shown}`;
+    entry.el.className = `permission q-approval${decided ? ` settled tl decision-${shown}` : ''}`;
+    /* An allowed call shows in its own row, as an allowed permission request leaves none of its own. */
+    entry.el.hidden = item.decision === 'answered';
+  }
+  function answerApproval(entry, decision) {
+    const c = (entry.choices || []).find((x) => x.decision === decision);
+    if (!c || !entry.item || entry.item.decision || entry.sent) return;
+    entry.sent = true;
+    entry.picked = c.action === 'accept' && entry.choices.length > 2 ? c.label : '';
+    for (const b of entry.decide) b.disabled = true;
+    api.postMessage({ type: 'question', requestId: entry.item.requestId, action: c.action, values: c.values });
+    noteAsks();
+  }
+
+  /* The line on a question the agent answers by itself when nobody does, counting down while the agent gives the time
+     left; the timer stops once the question is settled. */
+  function paintSelfAnswer(entry, item) {
+    if (item.blocking !== false) return;
+    if (!entry.selfLine) {
+      entry.selfLine = el('div', 'q-self');
+      entry.el.insertBefore(entry.selfLine, entry.form);
+    }
+    const stop = () => { clearInterval(entry.selfTimer); entry.selfTimer = 0; };
+    const paint = () => {
+      if (entry.selfTimer && !entry.el.isConnected) { stop(); return; }
+      put(entry.selfLine, A.selfAnswerLine(entry.item || item, hostNow(), AGENT));
+    };
+    paint();
+    entry.selfLine.hidden = !!item.decision;
+    if (!item.decision && item.autoResolveMs > 0 && !entry.selfTimer) entry.selfTimer = setInterval(paint, 1000);
+    if (item.decision && entry.selfTimer) stop();
+  }
+
   function create(item) {
     const entry = { item: null, text: null, rendered: null };
     switch (item.kind) {
@@ -2040,6 +2121,7 @@
         break;
       }
       case 'question': {
+        if (A.approvalChoices(item)) { createApproval(entry, item); break; }
         entry.el = el('div', 'question');
         const { meta, time } = metaRow();
         entry.time = time;
@@ -2430,6 +2512,7 @@
         break;
       }
       case 'question': {
+        if (entry.approvalCard) { fillApproval(entry, item); break; }
         if (item.decision) stampIn(entry.time, item);
         else entry.time.textContent = stamp(item.at);
         if (item.decision && item.doneAt) entry.time.textContent = `${stamp(item.at)}→${clock(item.doneAt)}`;
@@ -2450,8 +2533,9 @@
         entry.form.inert = decided;
         entry.actions.hidden = decided;
         if (decided) entry.errors.textContent = '';
-        const words = decided ? DECISION_WORDS[item.decision] || item.decision : '';
+        const words = decided ? A.selfAnswered(item, AGENT) || DECISION_WORDS[item.decision] || item.decision : '';
         entry.result.textContent = item.decision === 'answered' && entry.answerText ? `${words}: ${entry.answerText}` : words;
+        paintSelfAnswer(entry, item);
         entry.result.className = `perm-result decision-${item.decision || 'none'}`;
         entry.el.className = `question${decided ? ` settled tl decision-${item.decision}` : ''}${decided && entry.allOptions ? ' q-all' : ''}`;
         const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool])').length : 0;
@@ -3832,7 +3916,7 @@
   /* The open permission request the number keys answer: the oldest one still waiting, if any. */
   function openPermission() {
     for (const e of nodes.values()) {
-      if (e.item && e.item.kind === 'permission' && !e.item.decision && !e.sent && !e.el.hidden) return e;
+      if (e.item && (e.item.kind === 'permission' || e.approvalCard) && !e.item.decision && !e.sent && !e.el.hidden) return e;
     }
     return null;
   }
@@ -3843,6 +3927,7 @@
   /* A denial carries what the request's deny box holds, when the box is shown. The box gives up the focus first, so
      that the message box can take it back. */
   function answer(entry, decision) {
+    if (entry.approvalCard) { answerApproval(entry, decision); return; }
     entry.sent = true;
     for (const b of entry.decide) b.disabled = true;
     const message = decision === 'deny' && !entry.denyBox.hidden ? P.denyWords(entry.denyBox.value) : '';

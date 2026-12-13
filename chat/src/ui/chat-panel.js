@@ -522,6 +522,7 @@ ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('context-ring.js')}"></script>
 <script src="${media('plan-bar.js')}"></script>
 <script src="${media('agent-own.js')}"></script>
+<script src="${media('asks.js')}"></script>
 <script src="${media('chat.js')}"></script>
 </body>
 </html>`;
@@ -1128,7 +1129,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     const requestId = String(msg.requestId || '');
     const item = [...this.state.items].reverse().find((it) => it.kind === 'question' && it.requestId === requestId);
     if (!item || item.decision || typeof this.conversation.respondQuestion !== 'function') return;
-    let answer = { action: 'cancel' };
+    /* Decline says no to what the question asks, as Deny on a question that asks to approve a tool's call; cancel lets
+       the question go unanswered. */
+    let answer = { action: msg.action === 'decline' ? 'decline' : 'cancel' };
     if (msg.action === 'accept') {
       const { content, errors } = vm.formContent(item.fields, msg.values);
       if (errors.length) { this.post({ type: 'questionErrors', requestId, errors }); return; }
