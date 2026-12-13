@@ -513,3 +513,114 @@ test('a message of images or selections alone shows as queued, and leaves the qu
   s = vm.reduce(s, { type: 'userMessage', text: '', at: T0 + 6001 }, T0 + 6001);
   assert.deepEqual(vm.head(s).queued, []);
 });
+
+test("the line on a turn the agent started by itself names the conversation's agent", () => {
+  const own = (engine) => {
+    let s = vm.initialState();
+    if (engine) s = vm.reduce(s, { type: 'ui.agent', engine });
+    s = vm.reduce(s, { type: 'turnStart', turnId: 'o1', at: T0, unsolicited: true });
+    return s.items.find((it) => it.kind === 'notice');
+  };
+  assert.equal(own('').text, 'OpenCode started this turn on its own, for a background subagent or command.', 'OpenCode without the action');
+  assert.equal(own('opencode').text, 'OpenCode started this turn on its own, for a background subagent or command.');
+  assert.equal(own('claude').text, 'Claude Code started this turn on its own, for a background task or a scheduled prompt.');
+  assert.equal(own('codex').text, 'Codex started this turn on its own.');
+  assert.equal(own('claude').unsolicited, true, 'the page can tell the line from other notices');
+  assert.equal(vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'other' }).engine, 'opencode', 'an unknown agent changes nothing');
+});
+
+test('a stopped turn empties the queue only for OpenCode, which drops those messages; the others keep theirs until each arrives', () => {
+  const stopped = (engine, end = { type: 'turnEnd', turnId: 't1', reason: 'aborted' }) => {
+    let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
+    s = vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: T0 }, { type: 'userMessage', text: 'first', at: T0 }], s, T0);
+    s = vm.reduce(s, { type: 'ui.queued', text: 'next' }, T0 + 1000);
+    return vm.reduce(s, { ...end, at: T0 + 2000 }, T0 + 2000);
+  };
+  assert.deepEqual(vm.head(stopped('opencode')).queued, []);
+  assert.deepEqual(vm.head(stopped('opencode', { type: 'turnEnd', turnId: 't1', reason: 'error', error: { kind: 'stuck', message: 'ended here' } })).queued, [],
+    'a turn OpenCode did not stop in time');
+  for (const engine of ['claude', 'codex']) {
+    let s = stopped(engine);
+    assert.deepEqual(vm.head(s).queued.map((q) => q.text), ['next'], `${engine} sends it after the stop`);
+    s = vm.reduceAll([{ type: 'turnStart', turnId: 't2', at: T0 + 3000 }, { type: 'userMessage', text: 'next', at: T0 + 3000 }], s, T0 + 3000);
+    assert.deepEqual(vm.head(s).queued, [], `${engine}: it leaves once its userMessage arrives`);
+  }
+});
+
+test('a message that comes before its turn starts, as Codex sends it, belongs to that turn and says whose turn it is', () => {
+  const line = require('../../src/shared/message-line');
+  const peer = line.compose({ title: 'Docs pass', sourceId: 'codex', sessionId: 'ses_x', text: 'Check it.' });
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+  s = vm.reduceAll([
+    { type: 'turnStart', turnId: 't1', at: T0 }, { type: 'userMessage', text: 'Mine.', at: T0 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: T0 + 1 },
+    { type: 'userMessage', text: peer, at: T0 + 10 }, { type: 'turnStart', turnId: 't2', at: T0 + 11 }, { type: 'text', delta: 'Done.' },
+  ], s, T0);
+  const u = s.items.filter((it) => it.kind === 'user').pop();
+  assert.equal(u.turn, 't2', 'drawn in the turn it started');
+  assert.equal(vm.head(s).byMessage, true, 'no chime when it ends, as for the other agents');
+  s = vm.reduceAll([{ type: 'turnEnd', turnId: 't2', reason: 'endTurn', at: T0 + 20 }, { type: 'userMessage', text: 'Me.', at: T0 + 30 },
+    { type: 'turnStart', turnId: 't3', at: T0 + 31 }], s, T0 + 20);
+  assert.equal(vm.head(s).byMessage, false);
+  s = vm.reduceAll([{ type: 'turnEnd', turnId: 't3', reason: 'endTurn', at: T0 + 40 }, { type: 'userMessage', text: 'Lost.', at: T0 + 50 },
+    { type: 'turnEnd', turnId: '', reason: 'error', error: { kind: 'unavailable', message: 'gone' }, at: T0 + 51 },
+    { type: 'turnStart', turnId: 't4', at: T0 + 60, unsolicited: true }], s, T0 + 40);
+  assert.equal(s.items.filter((it) => it.kind === 'user').pop().turn, null, 'a message whose turn failed to start stays out of the next one');
+  assert.equal(s.items[s.items.length - 1].unsolicited, true, 'and that turn is still announced as the agent\'s own');
+});
+
+test("Claude Code's word that a background task ended is a line in the turn, not a message of the user's; its turn still chimes", () => {
+  const note = '<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n<summary>Background command "make test" completed (exit code 0)</summary>\n</task-notification>\nRead the output file.';
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
+  s = vm.reduceAll([{ type: 'turnStart', turnId: 'r1', at: T0 }, { type: 'userMessage', text: note, at: T0 }, { type: 'text', delta: 'The tests pass.' }], s, T0);
+  assert.deepEqual(s.items.map((it) => it.kind), ['notice', 'text']);
+  assert.deepEqual([s.items[0].text, s.items[0].unsolicited, s.items[0].turn], ['Background command "make test" completed (exit code 0)', true, 'r1']);
+  assert.equal(vm.head(s).byMessage, false);
+  s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
+  s = vm.reduceAll([{ type: 'userMessage', text: '<task-notification><status>failed</status></task-notification>', at: T0 },
+    { type: 'turnStart', turnId: 'o1', at: T0 + 1, unsolicited: true }], s, T0);
+  assert.deepEqual(s.items.map((it) => [it.kind, it.text, it.turn]), [['notice', 'A background task failed.', 'o1']],
+    'one that comes before the turn it starts explains that turn, so the turn gets no line of its own');
+  assert.deepEqual(vm.taskNoticeOf('Look at <task-notification>'), null, 'only at the start of the message');
+});
+
+test('a turn the agent started by itself ends with a chime for every agent, a turn started by another conversation\'s message without one', () => {
+  const line = require('../../src/shared/message-line');
+  const peer = line.compose({ title: 'Lead', sourceId: 'claude-code', sessionId: 'c1', text: 'Go.' });
+  const ended = (engine, events) => {
+    let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
+    s = vm.reduceAll(events, s, T0);
+    return vm.head(vm.reduce(s, { type: 'turnEnd', turnId: 'x', reason: 'endTurn', at: T0 + 100 }, T0 + 100)).byMessage;
+  };
+  for (const engine of ['opencode', 'claude', 'codex']) {
+    assert.equal(ended(engine, [{ type: 'turnStart', turnId: 'x', at: T0, unsolicited: true }, { type: 'text', delta: 'ok' }]), false, `${engine}: its own turn`);
+    assert.equal(ended(engine, [{ type: 'turnStart', turnId: 'x', at: T0 }, { type: 'userMessage', text: peer, at: T0 }]), true, `${engine}: a message, turnStart first`);
+    assert.equal(ended(engine, [{ type: 'userMessage', text: peer, at: T0 }, { type: 'turnStart', turnId: 'x', at: T0 + 1 }]), true, `${engine}: a message, turnStart after`);
+  }
+});
+
+test("a supervisor's quiet reply, a lone dash or [[quiet]], is kept as a reply marked quiet", () => {
+  const reply = (...deltas) => run([{ type: 'turnStart', turnId: 't1', at: T0 }, ...deltas.map((d) => ({ type: 'text', delta: d })),
+    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: T0 + 10 }]).items.find((it) => it.kind === 'text');
+  assert.deepEqual([reply('-').text, reply('-').quiet], ['-', true]);
+  assert.equal(reply('[[qu', 'iet]]', '\n').quiet, true, 'streamed in parts');
+  assert.equal(reply('-', ' and more').quiet, false, 'a reply that goes on is no longer quiet');
+  assert.equal('quiet' in reply('Done.'), false);
+  const thought = run([{ type: 'turnStart', turnId: 't1', at: T0 }, { type: 'reasoning', delta: '-' }]).items[0];
+  assert.equal('quiet' in thought, false, 'only replies');
+});
+
+test('the context in use is broken down by kind of token, from the counts of the call that left it', () => {
+  const head = (...usage) => vm.head(run([{ type: 'turnStart', turnId: 't1', at: T0 }, ...usage.map((u) => ({ type: 'usage', ...u }))]));
+  assert.equal(head({ input: 2, cacheRead: 21000, cacheWrite: 1500, output: 8, contextUsed: 22510 }).contextBreakdown,
+    'Input: 2 tokens\nCache read: 21,000 tokens\nCache write: 1,500 tokens\nOutput: 8 tokens', 'Claude Code: the counts add up to the context');
+  assert.equal(head({ input: 50000, cacheRead: 40000, cacheWrite: 0, output: 300, contextUsed: 50000 }).contextBreakdown,
+    'Input: 50,000 tokens, 40,000 read from the cache\nOutput: 300 tokens', 'Codex: the input holds the cached tokens');
+  assert.equal(head({ input: 1, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed: 1 }).contextBreakdown, 'Input: 1 token', 'a kind without a count is left out');
+  assert.equal(head({ input: 0, output: 0, contextUsed: 9000 }).contextBreakdown, '', 'no counts');
+  assert.equal(head({ input: 3, cacheRead: 1100, output: 6, contextUsed: 1109 }, { input: 5, cacheRead: 2100, cacheWrite: 50, output: 14, contextUsed: 1109, costUsd: 0.2 }).contextBreakdown,
+    'Input: 3 tokens\nCache read: 1,100 tokens\nOutput: 6 tokens', "a whole turn's counts leave the last call's");
+  assert.equal(head({ input: 3, cacheRead: 1100, output: 6, contextUsed: 1109 }, { input: 0, output: 0, contextUsed: 4000 }).contextBreakdown, '',
+    'none once the context has changed since those counts');
+  const back = vm.fromRecords([{ kind: 'usage', at: 10, input: 4, output: 2, cacheRead: 100, cacheWrite: 0 }]);
+  assert.equal(vm.head(back).contextBreakdown, 'Input: 4 tokens\nCache read: 100 tokens\nOutput: 2 tokens', 'a saved conversation');
+});

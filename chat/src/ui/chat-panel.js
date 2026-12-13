@@ -314,6 +314,7 @@ class ChatPanel {
     this.detachedTimer = null;
 
     let state = Array.isArray(opts.history) ? vm.fromRecords(opts.history, { modelInfo: opts.modelInfo }) : vm.initialState();
+    state = vm.reduce(state, { type: 'ui.agent', engine: this.conversation.engine || 'opencode' });
     if (opts.model) state = vm.reduce(state, { type: 'ui.model', model: opts.model });
     this.state = state;
 
@@ -544,7 +545,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   replaceHistory(events, draft) {
     if (this.disposed) return;
     const model = this.state.model;
-    let state = vm.initialState();
+    let state = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: this.state.engine });
     if (model) state = vm.reduce(state, { type: 'ui.model', model });
     state = vm.reduceAll(Array.isArray(events) ? events : [], state, this.now());
     this.state = state;
@@ -570,7 +571,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     const last = items.length ? items[items.length - 1].at : 0;
     const figures = items.filter((it) => it.kind === 'figures').pop();
     this.state = {
-      ...vm.initialState(), seq: items.length, qseq: this.state.qseq, title: this.state.title, model: this.state.model,
+      ...vm.initialState(), seq: items.length, qseq: this.state.qseq, title: this.state.title, model: this.state.model, engine: this.state.engine,
       items, diffs, diffOrder, children: this.state.children, lastAt: typeof last === 'number' ? last : 0,
       contextUsed: figures && figures.contextUsed > 0 ? figures.contextUsed : 0,
       costUsd: figures && figures.costUsd != null ? figures.costUsd : 0,
