@@ -402,14 +402,14 @@ function createEngine(ctx = {}) {
       const s = await server(channel.name);
       await modelList(s).catch((e) => log(`model/list: ${e.message}`));
       const model = opts.model ? String(opts.model).replace(/^codex\//, '') : '';
-      /* Codex keeps an ephemeral conversation only while it is loaded: it writes no history file for it and leaves it
-         out of its lists. */
+      /* A temporary conversation is an ordinary thread (src/engines/codex/temporary.js); only the record of the ones
+         sent no message says it was started as one. */
       const def = models.find((m) => m && m.isDefault);
       const config = await openConfig(s, model || (def ? String(def.model || def.id || '') : ''));
-      const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(opts.ephemeral ? { ephemeral: true } : {}), ...(config ? { config } : {}) });
+      const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(config ? { config } : {}) });
       noteModel(r.thread && r.thread.id, r.model || model);
       const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '', policy: policyOf(r) });
-      unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.ephemeral === true });
+      unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.temporary === true });
       fireSessions({ sessionId: conv.id });
       return conv;
     },
