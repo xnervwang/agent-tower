@@ -56,9 +56,10 @@ function statusLine(text) {
   try { require('vscode').window.setStatusBarMessage(text, 15000); } catch (_) { /* no window here */ }
 }
 
-/* The engines that run in the conversation host; the others run in the window. Claude Code and Codex stay in the
-   window on Windows, where their program is often a .cmd that the runner, which starts no shell, cannot start. */
-const HOST_ENGINES = Object.freeze(process.platform === 'win32' ? ['opencode'] : ['opencode', 'claude', 'codex']);
+/* The engines that run in the conversation host; the others run in the window. Claude Code stays in the window on
+   Windows, where its program is often a .cmd that the runner, which starts no shell, cannot start; the Codex engine
+   starts the codex.exe behind npm's codex.cmd (src/engines/codex/index.js cmdTarget). */
+const HOST_ENGINES = Object.freeze(process.platform === 'win32' ? ['opencode', 'codex'] : ['opencode', 'claude', 'codex']);
 
 const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindStage', 'rewindCommit', 'rewindClear', 'userMessages',
   'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths', 'credentials', 'sessionStore'];

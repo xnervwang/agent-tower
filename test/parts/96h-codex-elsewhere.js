@@ -13,7 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
+module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
   const H = require(path.join(dir, 'holders.js'));
   const { createEngine } = require(path.join(dir, 'index.js'));
@@ -34,6 +34,10 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     if (tty) fs.symlinkSync(tty, path.join(d, 'fd', '0'));
   };
   const HOST = ['/opt/code/code', '--type=extensionHost'];
+  /* A holder's folder and terminal are read from /proc's links, which only Linux has. Windows reads a stand-in link to
+     /dev/pts/7 back as \dev\pts\7, and writes a folder under ~ with \, so the places of a terminal are not checked there. */
+  const linuxLinks = process.platform !== 'win32';
+  const unlessWindows = (what, fn) => { if (linuxLinks) fn(); else note(`${what}: read from /proc's links, which Windows does not have`); };
 
   /* ── what a holder is ── */
   try {
@@ -81,12 +85,14 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     fakeProc(proc, 60, 1, ['/usr/bin/codex', 'exec', 'do it'], { cwd: work });
     fakeProc(proc, 70, 1, ['/usr/bin/codex', 'resume']);
     const at = (pid, k) => H.placeOf(pid, k, { proc, home });
-    eq(at(50, ''), { where: 'the terminal interface on pts/7 in ~/proj',
-      place: { kind: 'terminal', label: 'terminal pts/7 in ~/proj', detail: ['process 50', `folder ${work}`, 'command /usr/bin/codex', 'in tmux'], running: false } },
-    'the terminal interface is named by its terminal and folder, with tmux in its details');
-    eq([at(51, '').place.detail.pop(), at(60, 'exec').place.label, at(60, 'exec').place.kind, at(70, '').where, at(70, '').place.kind],
-      ['in a terminal of VS Code', 'codex exec in ~/proj', 'exec', 'another Codex process (pid 70)', 'other'],
-      'one in a terminal of VS Code says so, `codex exec` is named with its folder, and a process with no terminal stays another Codex process');
+    unlessWindows('the terminal interface named by its terminal and folder', () => {
+      eq(at(50, ''), { where: 'the terminal interface on pts/7 in ~/proj',
+        place: { kind: 'terminal', label: 'terminal pts/7 in ~/proj', detail: ['process 50', `folder ${work}`, 'command /usr/bin/codex', 'in tmux'], running: false } },
+      'the terminal interface is named by its terminal and folder, with tmux in its details');
+      eq([at(51, '').place.detail.pop(), at(60, 'exec').place.label, at(60, 'exec').place.kind, at(70, '').where, at(70, '').place.kind],
+        ['in a terminal of VS Code', 'codex exec in ~/proj', 'exec', 'another Codex process (pid 70)', 'other'],
+        'one in a terminal of VS Code says so, `codex exec` is named with its folder, and a process with no terminal stays another Codex process');
+    });
     eq([at(21, 'agentPlus').place.kind, at(21, 'agentPlusGone').place, at(21, 'agentPlusLeaving').place, at(21, 'agentPlusHere').place],
       ['vscode', null, null, null], 'Agent Plus in another window is a VS Code window, and a holder letting go has no place');
   } catch (e) { bad(`placeOf: ${(e && e.stack) || e}`); }
@@ -219,8 +225,9 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       const events = [];
       e.onDidChangeSessions((ev) => events.push(ev));
       const row = (await e.listSessions()).find((r) => r.id === L);
-      eq(row && row.elsewhere, [{ kind: 'terminal', label: 'terminal pts/9 in ~/proj', detail: ['process 4801', `folder ${work}`, 'command /usr/bin/codex', 'in a terminal of VS Code'], running: false }],
-        'a listed conversation open in the terminal interface carries where, for the row and its hover');
+      unlessWindows('a listed conversation open in the terminal interface', () => eq(row && row.elsewhere,
+        [{ kind: 'terminal', label: 'terminal pts/9 in ~/proj', detail: ['process 4801', `folder ${work}`, 'command /usr/bin/codex', 'in a terminal of VS Code'], running: false }],
+        'a listed conversation open in the terminal interface carries where, for the row and its hover'));
       locks(lockLine(1, 4501, L));
       const told = await until(() => events.some((ev) => ev.sessionId === L && !ev.released));
       const again = (await e.listSessions()).find((r) => r.id === L);
@@ -290,8 +297,9 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
         'Delete... is told what goes: Codex\'s record of the conversation and its sub-agents with their size, and the work plan and wake-up in the folder given');
       locks(lockLine(1, 4801, C));
       const held = typeof e.describeDeletion === 'function' ? await e.describeDeletion([P]) : [];
-      eq(held.map((x) => x.what), ['Codex\'s record of it and of its 1 sub-agent conversation (1.5\u00a0KB); a sub-agent is open in the terminal interface on pts/9 in ~/proj, so it is not deleted until it is closed there'],
-        'and that it is not deleted while a sub-agent is open elsewhere');
+      unlessWindows('Delete... with a sub-agent open in the terminal interface', () => eq(held.map((x) => x.what),
+        ['Codex\'s record of it and of its 1 sub-agent conversation (1.5\u00a0KB); a sub-agent is open in the terminal interface on pts/9 in ~/proj, so it is not deleted until it is closed there'],
+        'and that it is not deleted while a sub-agent is open elsewhere'));
       locks();
     }
   } catch (e) {
