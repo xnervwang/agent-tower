@@ -36,6 +36,8 @@ Without Node.js 20 or later on `PATH`, the process uses VS Code's executable. On
 
 If you turn the setting off, select **Reload Window** in the notification. OpenCode then runs in the window and stops with it, as Claude Code and Codex do.
 
+With `agentPlus.chat.runInBackground` on and only OpenCode conversations on this machine, the background process handles supervisors' requests, sends notices and passes messages even with all windows closed. Otherwise VS Code windows do this. If another conversation messages one that runs tools without asking, the message stays unsent in its message box in a VS Code window that shows it. You decide whether to send it. Without such a window, the message is not delivered. See [Supervisor panel](supervisor.md#supervisors-in-the-background).
+
 ## Choose how each program starts
 
 `agentPlus.chat.claude.channels` and `agentPlus.chat.codex.channels` list the ways to start each program. Set `name` to the channel name and `program` to the program to start, or leave `program` empty to let Agent Plus find it. Use `args` for arguments that go before Agent Plus's own and `env` for environment variables. New conversations use the first channel in the list.
