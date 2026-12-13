@@ -17,6 +17,7 @@
  */
 const fs = require('fs');
 const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange } = require('./mapper');
+const { commandChoicesOf } = require('./native');
 
 const MODES = Object.freeze([
   { value: 'default', name: 'Codex settings', description: 'Uses Codex\'s own approval and sandbox settings' },
@@ -85,6 +86,23 @@ function createConversation(opts) {
   let queued = [];
   /* Turns that ended, so that a turn/start answer arriving after its own turn/completed does not mark it running. */
   const ended = new Set();
+  /* The turns this conversation asked Codex for, so that one Codex starts on its own is told apart: `asking` counts
+     requests (turn/start, thread/compact/start) whose turn has not yet started, `asked` holds the ids turn/start
+     answered with before their turn/started came, and `begun` the turns that started before their answer. */
+  let asking = 0;
+  const asked = new Set();
+  const begun = new Set();
+  function solicited(tid) {
+    if (asked.delete(tid)) return true;
+    if (asking > 0) { asking--; begun.add(tid); return true; }
+    return false;
+  }
+  /* A request's answer: '' when it failed, so no turn of its own will start. */
+  function answered(tid) {
+    if (tid && begun.delete(tid)) return;
+    asking = Math.max(0, asking - 1);
+    if (tid) asked.add(tid);
+  }
   let replay = thread.turns && thread.turns.length ? historyEvents(thread) : null;
   let disposed = false;
 
@@ -108,7 +126,7 @@ function createConversation(opts) {
       return;
     }
     emit(ev);
-  }, { now, modelId: () => (model ? `codex/${model}` : ''), effort: () => effort });
+  }, { now, modelId: () => (model ? `codex/${model}` : ''), effort: () => effort, solicited });
 
   function refreshWaiting() {
     const open = [...pending.values()];
@@ -167,12 +185,15 @@ function createConversation(opts) {
   async function startTurn(input) {
     const params = { threadId: id, input, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(MODE_PARAMS[mode] || {}) };
     const end = waitTurnEnd();
+    asking++;
     try {
       const r = await (await live()).request('turn/start', params, { timeoutMs: 120000 });
       persisted = true;
       const started = r && r.turn && r.turn.id ? String(r.turn.id) : '';
+      if (started) answered(started);
       if (started && !turnId && !ended.has(started)) { turnId = started; status = 'working'; }
     } catch (e) {
+      answered('');
       const ev = { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(e) };
       waiters = waiters.filter((w) => w !== end.resolve);
       emit(ev);
@@ -188,7 +209,9 @@ function createConversation(opts) {
   }
 
   async function compact() {
+    asking++;
     try { await (await live()).request('thread/compact/start', { threadId: id }); } catch (e) {
+      answered('');
       emit({ type: 'compaction', status: 'failed', error: e.message });
     }
     return null;
@@ -239,10 +262,18 @@ function createConversation(opts) {
         const legacy = method === 'execCommandApproval';
         const command = legacy ? (Array.isArray(p.command) ? p.command.join(' ') : String(p.command || '')) : String(p.command || '');
         const network = !legacy && p.networkApprovalContext;
+        /* The choices Codex offers beyond the common three, its rules among them; respondPermission() takes their ids. */
+        const choices = legacy ? null : commandChoicesOf(p);
         const request = network
           ? { kind: 'other', tool: 'shell', summary: 'Allow network access', detail: [p.reason, command].filter(Boolean).join('\n') }
           : { kind: 'command', tool: 'shell', summary: command || 'Run a command', command, ...(p.reason ? { detail: String(p.reason) } : {}) };
-        add({ kind: 'permission', tool: 'shell', answerFor: (d) => (legacy ? { decision: d === 'cancel' ? 'abort' : LEGACY_DECISION[d] || LEGACY_DENIED } : { decision: d === 'cancel' ? 'cancel' : DECISION[d] || 'decline' }) },
+        if (!legacy && p.cwd) request.cwd = String(p.cwd);
+        if (choices) request.choices = choices.map((c) => ({ id: c.id, label: c.label, ...(c.description ? { description: c.description } : {}) }));
+        add({ kind: 'permission', tool: 'shell', choices, answerFor: (d) => {
+          const choice = choices && choices.find((c) => c.id === d);
+          if (choice) return { decision: choice.answer };
+          return legacy ? { decision: d === 'cancel' ? 'abort' : LEGACY_DECISION[d] || LEGACY_DENIED } : { decision: d === 'cancel' ? 'cancel' : DECISION[d] || 'decline' };
+        } },
           { type: 'permission', requestId: key, request, ...(p.itemId || p.callId ? { toolId: String(p.itemId || p.callId) } : {}) });
         return;
       }
@@ -299,13 +330,16 @@ function createConversation(opts) {
     });
   }
 
+  /* `decision` is a PermissionDecision, or the id of one of the request's `choices`, which settles as the common
+     decision closest to it and names the choice. */
   function respondPermission(requestId, decision) {
     const p = pending.get(String(requestId));
     if (!p || p.kind !== 'permission') return false;
     pending.delete(String(requestId));
     p.resolve(p.answerFor(decision));
     refreshWaiting();
-    emit({ type: 'permissionSettled', requestId: String(requestId), decision });
+    const choice = p.choices && p.choices.find((c) => c.id === decision);
+    emit({ type: 'permissionSettled', requestId: String(requestId), decision: choice ? choice.decision : decision, ...(choice ? { choice: choice.id } : {}) });
     return true;
   }
 

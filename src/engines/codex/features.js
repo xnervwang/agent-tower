@@ -27,4 +27,5 @@ module.exports = [
   require('./wakeup'),
   require('./page-info'),
   require('./status'),
+  require('./native'),
 ];
