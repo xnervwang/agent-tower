@@ -164,8 +164,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const folders = () => (vscode.workspace.workspaceFolders || []).map((f) => { try { return fs.realpathSync(f.uri.fsPath); } catch (_) { return f.uri.fsPath; } });
   const workspaceFile = () => { const f = vscode.workspace.workspaceFile; return f && f.scheme === 'file' ? f.fsPath : ''; };
   let project = projectOf(folders(), workspaceFile());
-  /* The store gives OpenCode's records under the id in use; a conversation of this window's source carries the id it
-     registered with. */
+  /* The store gives OpenCode's records under the id in use; localId() gives this window's conversations the id their
+     source registered with. */
   const localId = (id) => (entryOf(id) || { id }).id;
   let store = createStore({ dir: shared('session-list'), key: project.key, label: project.label, now, log: say, writable: () => !host.trusted || host.trusted(),
     localId });

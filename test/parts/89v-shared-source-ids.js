@@ -122,14 +122,14 @@ print(json.dumps([os.path.basename(p), sorted(os.listdir(sys.argv[1])), open(p).
     eq(py(kept, home(), {}, hooks, [d]), ['opencode-plus__ses_Kept10.steward-seen', ['opencode-plus__ses_Kept10.steward-seen'], '{"written": "before"}'],
       'before the move a kept file stays under the earlier name');
     eq(py(kept, home(SWITCHED), {}, hooks, [d]), ['opencode__ses_Kept10.steward-seen', ['opencode__ses_Kept10.steward-seen'], '{"written": "before"}'],
-      'after it, the file is moved to the new name the first time it is looked for, its content kept');
+      'after it, the first lookup moves the file to the new name with its content');
     fs.writeFileSync(path.join(d, 'opencode-plus__ses_Kept10.steward-seen'), '{"written": "by an older build"}');
     eq(py(kept, home(SWITCHED), {}, hooks, [d]), ['opencode__ses_Kept10.steward-seen',
       ['opencode-plus__ses_Kept10.steward-seen', 'opencode__ses_Kept10.steward-seen'], '{"written": "before"}'],
     'a file an older build writes again under the earlier name does not replace the one under the new name');
   }
 
-  /* ── A supervisor's told record that names its lead with the earlier id is no change of lead ── */
+  /* ── A told record that names the lead with the earlier id ── */
   {
     const data = tmp('ids-told-data');
     fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify({ version: 5,
