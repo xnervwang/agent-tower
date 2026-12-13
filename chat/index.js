@@ -237,7 +237,10 @@ function start(context, log, gate, channel, core) {
       engines: {
         opencode: { ...engineContext('opencode', 'OpenCode'), opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) },
         claude: engineContext('claude', 'Claude Code'),
-        codex: engineContext('codex', 'Codex'),
+        codex: { ...engineContext('codex', 'Codex'), codexSettings: () => {
+          const c = vscode.workspace.getConfiguration(brand.prefix);
+          return { contextWindow: c.get('codex.contextWindow'), skillsListBudget: c.get('codex.skillsListBudget'), disabledSkills: c.get('codex.disabledSkills') };
+        } },
       },
     }),
   });
