@@ -1447,6 +1447,7 @@ function start(context, log, gate, channel, core) {
     if (!core || engineSources) return !!engineSources;
     try {
       engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, open: (id) => openSession(id),
+        closeTabs: async (id) => { for (const t of chatTabs(id)) await vscode.window.tabGroups.close(t, true); },
         create: (engine) => newConversationId({ engine }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
         installed: (extensionId) => !!vscode.extensions.getExtension(extensionId), log });

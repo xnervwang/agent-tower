@@ -516,12 +516,40 @@ function start(context, log, opts = {}) {
     return { accepted: true, code: '', reason: '', registration };
   };
 
+  /*
+   * Agent Plus's own chat pages (chat/) show conversations of Claude Code and Codex in tabs of this window. When the
+   * agent's own extension keeps that agent's source, the pages register none and offer it their part instead, under
+   * the source id (chat/src/host/engine-source.js): the conversations they show here, a message sent into one as the
+   * user's, bringing its tab to the front, and closing it. chatPages() hands that part to the extension.
+   */
+  const chatHandles = new Map();
+  const offerChat = (sourceId, handle) => {
+    const id = typeof sourceId === 'string' ? sourceId.trim() : '';
+    if (!id || !handle || typeof handle !== 'object') return Object.freeze({ dispose() {} });
+    const part = Object.freeze({
+      sessions: () => { try { return Object.freeze((handle.sessions() || []).filter((x) => typeof x === 'string' && x)); } catch (_) { return Object.freeze([]); } },
+      shows: (sessionId) => { try { return !closing && handle.shows(String(sessionId || '')) === true; } catch (_) { return false; } },
+      reveal: (sessionId) => Promise.resolve().then(() => (closing || typeof handle.reveal !== 'function' ? false : handle.reveal(String(sessionId || '')))).then((r) => r === true, () => false),
+      deliver: (sessionId, text) => Promise.resolve().then(() => (closing ? { outcome: 'notReceived', reason: 'the window is closing' } : handle.deliver(String(sessionId || ''), String(text || ''))))
+        .then((r) => Object.freeze(Object.assign({ outcome: 'notReceived', reason: '' }, r)), (e) => Object.freeze({ outcome: 'notReceived', reason: String((e && e.message) || e) })),
+      close: (sessionId, opts) => Promise.resolve().then(() => handle.close(String(sessionId || ''), { confirmed: !!(opts && opts.confirmed === true) }))
+        .then((r) => Object.freeze(Object.assign({ outcome: 'notReceived', reason: '' }, r)), (e) => Object.freeze({ outcome: 'uncertain', reason: String((e && e.message) || e) })),
+      onDidChange: typeof handle.onDidChange === 'function' ? handle.onDidChange : () => ({ dispose() {} }),
+    });
+    chatHandles.set(id, part);
+    return Object.freeze({ dispose: () => { if (chatHandles.get(id) === part) chatHandles.delete(id); } });
+  };
+  const chatPagesOf = (sourceId) => {
+    if (typeof sourceId !== 'string' || !sourceId) return null;
+    return chatHandles.get(sourceId) || chatHandles.get(local(sourceId)) || null;
+  };
+
   const agentPlus = Object.freeze({
     family: FAMILY,
     version: core.version,
     protocol: core.protocol,
     accepts: core.accepts.slice(),
-    features: sources.FEATURES.concat('sessionList', 'archive', 'rename', 'temporary', 'answerDraft', 'closeConversation', 'resumeConversation', 'setModel'),
+    features: sources.FEATURES.concat('sessionList', 'archive', 'rename', 'temporary', 'answerDraft', 'closeConversation', 'resumeConversation', 'setModel', 'chatPages'),
     registerSource(source) {
       let r;
       try { r = register(source); } catch (e) { r = { accepted: false, code: sources.REFUSED.failed, reason: String((e && e.message) || e), registration: null }; }
@@ -547,6 +575,11 @@ function start(context, log, opts = {}) {
     /* With 'setModel': has the conversation's source change the model and effort it uses from its next message, in the
        window that shows it (src/set-model.js). */
     setModel: modelTo,
+    /* With 'chatPages': the part of Agent Plus's chat pages for the conversations of `sourceId` they show in this window,
+       or null (docs/protocol.md, the interface). */
+    chatPages: chatPagesOf,
+    /* Agent Plus's own chat pages offer their part here; returns { dispose }. */
+    offerChatPages: offerChat,
     /* With 'confirmRequest' (src/confirm-request.js). */
     confirmRequest: (sourceId, sessionId, kind, text, details) => confirm(local(sourceId), sessionId, kind, text, details),
     /* With 'planPathOf'. */

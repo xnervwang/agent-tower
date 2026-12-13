@@ -87,6 +87,33 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq(registerAll({ ...deps, core: null }) && registered.length, 0, 'without Agent Plus nothing registers and nothing throws');
   }
 
+  /* ── with the agent's own extension installed, its chat tabs are offered to it ── */
+  {
+    const offered = new Map();
+    const offering = { ...core, offerChatPages: (id, part) => { offered.set(id, part); return { dispose: () => offered.delete(id) }; } };
+    const closed = [];
+    const one = registerAll({ ...deps, core: offering, installed: (x) => x === 'xnervwang.claude-code-plus', closeTabs: async (id) => { closed.push(id); } });
+    const cc = offered.get('claude-code');
+    eq([registered.map((s) => s.id), !!cc, offered.has('codex')], [['codex'], true, false],
+      'with Claude Code Plus installed the Claude Code source does not register, and its chat tabs are offered to Claude Code Plus');
+    snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'working' });
+    const revealed = [];
+    panels.set(CC, { viewColumn: 1, reveal: (col) => revealed.push(col) });
+    calls.length = 0;
+    eq([cc.sessions(), cc.shows(CC), cc.shows(CX), await cc.deliver(CC, 'From the supervisor'), calls], [[CC], true, false, { outcome: 'submitted' }, [['send', CC, 'From the supervisor']]],
+      'it names the conversation its chat tab shows, and a message to it goes in as the user\'s while it works');
+    snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash' } });
+    eq([await cc.deliver(CC, 'Later'), await cc.close(CC, {}), closed], [{ outcome: 'notReceived', reason: 'Bash is waiting for approval in its window', waiting: true },
+      { outcome: 'refused', reason: 'it is waiting for an answer', busy: 'waiting for an answer' }, []],
+    'while it waits for an approval a message is not sent and says it waits, and its tab is not closed');
+    eq([await cc.reveal(CC), revealed], [true, [1]], 'its tab is brought to the front');
+    eq([await cc.close(CC, { confirmed: true }), closed], [{ outcome: 'submitted', reason: '' }, [CC]], 'confirmed, the tab is closed');
+    one.dispose();
+    eq([offered.size, registered.length], [0, 0], 'disposing takes the offer and the source back');
+    snaps.delete(CC);
+    panels.delete(CC);
+  }
+
   const all = registerAll(deps);
   const codex = registered.find((s) => s.id === 'codex');
   const claude = registered.find((s) => s.id === 'claude-code');

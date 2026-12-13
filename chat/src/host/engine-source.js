@@ -23,12 +23,19 @@
  *   logo           the agent's mark from its official extension (Claude Code's, Codex's), as Claude Code Plus and Codex
  *                  Plus give it; none while that extension is not installed, since Agent Plus ships neither
  *
+ * When that agent's own extension is installed, its source is the one registered, and these pages offer it their part
+ * instead (the core's offerChatPages(), chatPages() for that extension): the conversations shown in a chat tab of this
+ * window, a message sent into one as the user's, bringing its tab to the front, and closing it. A message to a conversation waiting for an
+ * approval or an answer is not sent, and says so with `waiting`; a tab whose conversation is working, waiting or running
+ * background work is closed only when confirmed, and its refusal says which with `busy`.
+ *
  * registerAll(deps) returns { dispose }. deps:
  *   vscode, core            VS Code's API and Agent Plus's agentPlus interface (registerSource and the rest)
  *   backend                 src/host/backend.js: listSessions(), onDidChangeSessions(fn),
  *                           engineOf(id), renameSession(id, title), deleteSession(id), canRename(id), engines()
  *   manager                 src/host/session-manager.js: has(id), snapshot(id), list(), panelOf(id), onDidChange
  *   open(id)                Promise<boolean>: opens the conversation in a chat tab of this window
+ *   closeTabs(id)           Promise: closes the chat tabs of the conversation in this window
  *   create(engine)          Promise of the new conversation's id, or ''
  *   isChatTab(tab), sessionOfUri(uri)   src/host/agentplus-source.js
  *   folders()               the window's folders as paths
@@ -198,7 +205,7 @@ function createEngineSource(agent, deps) {
     if (!trusted()) return { outcome: 'notReceived', reason: 'the workspace is not trusted' };
     if (!mine(sessionId) || !deps.manager.has(sessionId)) return { outcome: 'notReceived', reason: 'the conversation is not open in this window' };
     const busy = busyReason(snapshotOf(sessionId));
-    if (busy) return { outcome: 'notReceived', reason: busy };
+    if (busy) return { outcome: 'notReceived', reason: busy, waiting: true };
     try {
       deps.manager.send(sessionId, String(text));
       return { outcome: 'submitted' };
@@ -264,6 +271,19 @@ function createEngineSource(agent, deps) {
     return { results };
   }
 
+  /* Closes the chat tab of a conversation shown here; one that is working, waiting or running background work only when
+     `confirmed`. */
+  async function closeTab(sessionId, { confirmed = false } = {}) {
+    if (!trusted()) return { outcome: 'notReceived', reason: 'the workspace is not trusted' };
+    if (!source.shows(sessionId)) return { outcome: 'notReceived', reason: 'no chat tab in this window shows the conversation' };
+    const s = snapshotOf(sessionId) || {};
+    const busy = s.activity === 'background' ? 'running background work' : s.activity === 'waiting' ? 'waiting for an answer' : s.activity === 'working' ? 'working' : '';
+    if (busy && !confirmed) return { outcome: 'refused', reason: `it is ${busy}`, busy };
+    if (typeof deps.closeTabs !== 'function') return { outcome: 'notReceived', reason: 'this window cannot close a chat tab' };
+    try { await deps.closeTabs(sessionId); } catch (e) { return { outcome: 'uncertain', reason: 'closing the tab failed: ' + String((e && e.message) || e).slice(0, 200) }; }
+    return { outcome: 'submitted', reason: '' };
+  }
+
   const source = {
     protocol: PROTOCOL,
     features: Object.freeze(['sessions', 'shows', 'openHere']),
@@ -300,7 +320,7 @@ function createEngineSource(agent, deps) {
       return Promise.resolve().then(() => deps.open(sessionId)).then((r) => r === true, () => false);
     },
     canDeliver: (sessionId) => trusted() && mine(sessionId) && deps.manager.has(sessionId),
-    deliverAnswer: (sessionId, text) => deliver(sessionId, text),
+    deliverAnswer: (sessionId, text) => deliver(sessionId, text).then(({ waiting, ...r }) => r),
     listSessions: (args) => listSessions(args).catch((e) => { log(`listing failed: ${(e && e.message) || e}`); return { sessions: [], cursor: null }; }),
     runSessionAction: (action, ids, args) => runSessionAction(action, ids, args).catch((e) => ({ results: (ids || []).map((id) => ({ sessionId: id, outcome: 'failed', reason: String((e && e.message) || e) })) })),
   };
@@ -331,8 +351,19 @@ function createEngineSource(agent, deps) {
     }
   } catch (_) { /* no tab events: the core still asks isFocused() */ }
 
+  /* What the core hands the agent's own extension when that extension keeps the source (chatPages()). */
+  const chatPages = {
+    sessions: () => open().map((s) => s.sessionId).filter((id) => source.shows(id)),
+    shows: (sessionId) => trusted() && source.shows(sessionId),
+    reveal: (sessionId) => source.reveal(sessionId),
+    deliver: (sessionId, text) => deliver(sessionId, text),
+    close: (sessionId, opts) => closeTab(sessionId, opts || {}),
+    onDidChange: conversationsChanged.event,
+  };
+
   return {
     source,
+    chatPages,
     refocus,
     dispose() {
       for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
@@ -349,7 +380,17 @@ function registerAll(deps) {
   if (!core || typeof core.registerSource !== 'function') return { dispose() {} };
   for (const agent of AGENTS) {
     try {
-      if (deps.installed && deps.installed(agent.extension)) { log(`${agent.label} source: left to ${agent.extension}`); continue; }
+      if (deps.installed && deps.installed(agent.extension)) {
+        if (typeof core.offerChatPages !== 'function') { log(`${agent.label} source: left to ${agent.extension}`); continue; }
+        const s = createEngineSource(agent, deps);
+        let offered = null;
+        try { offered = core.offerChatPages(agent.id, s.chatPages); } catch (e) { log(`${agent.label} chat tabs could not be offered: ${(e && e.message) || e}`); }
+        if (offered) {
+          log(`${agent.label} source: left to ${agent.extension}, which is offered the conversations of its chat tabs`);
+          made.push({ s, registration: offered });
+        } else s.dispose();
+        continue;
+      }
       const s = createEngineSource(agent, deps);
       let r;
       try { r = core.registerSource(s.source); } catch (e) { r = { accepted: false, code: 'failed', reason: String((e && e.message) || e) }; }
