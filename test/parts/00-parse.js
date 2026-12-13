@@ -44,11 +44,11 @@ module.exports = async ({ ok, bad, eq, root }) => {
   eq([pkg.icon, fs.existsSync(path.join(root, 'images', 'icon.png')), fs.existsSync(path.join(root, 'images', 'icon.svg'))], ['images/icon.png', true, true], 'the marketplace icon is images/icon.png, with its source beside it');
   const containers = [].concat(pkg.contributes.viewsContainers.activitybar, pkg.contributes.viewsContainers.panel);
   eq([containers.map((c) => c.icon), ['sidebar.svg', 'sessions.svg', 'supervisor.svg'].every((f) => fs.existsSync(path.join(root, 'images', f)))],
-    [['images/sessions.svg', 'images/sidebar.svg', 'images/sidebar.svg', 'images/supervisor.svg'], true],
+    [['images/sessions.svg', 'images/sidebar.svg', 'images/sidebar.svg', 'images/sidebar.svg', 'images/supervisor.svg'], true],
     'the containers use images/sidebar.svg, the session list\'s images/sessions.svg and the Supervisor panel\'s images/supervisor.svg, all in the repository');
   /* VS Code puts an extension's activity bar containers in the order package.json lists them. */
-  eq(pkg.contributes.viewsContainers.activitybar.map((c) => c.id), ['agentPlusSessions', 'agentPlus'],
-    'the session list\'s container comes first in the activity bar, above the Work plan\'s');
+  eq(pkg.contributes.viewsContainers.activitybar.map((c) => c.id), ['agentPlusSessions', 'agentPlus', 'agentPlusChat'],
+    'the session list\'s container comes first in the activity bar, above the Work plan\'s, and the sidebar chat\'s comes last');
   /* When a container holds one view, the side bar's title is "<container>: <view>", unless the two names are the same
      and it shows the name once. */
   eq([pkg.contributes.viewsContainers.activitybar[0].title, pkg.contributes.views.agentPlusSessions.map((v) => v.name), pkg.contributes.viewsContainers.panel[0].title],
