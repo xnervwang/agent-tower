@@ -8,6 +8,10 @@
  * remote machine under Remote-SSH. While @ is typed the list is read again only after `ttlMs`; it holds up to
  * `maxFiles` files and leaves out what files.exclude and search.exclude set to true, plus node_modules and .git. The
  * query is matched here.
+ *
+ * The files open in the editor come first, as in Claude Code's panel: the one in front, which `current()` gives while
+ * the chat tab has the focus, then the other editors shown, then the other tabs. They are offered even when the list
+ * leaves them out.
  */
 const path = require('path');
 
@@ -53,21 +57,27 @@ function rank(files, query, limit = 50, opened = new Map()) {
   return scored.slice(0, limit).map((x) => x[1]);
 }
 
-function createFileSearch({ vscode, now = Date.now, maxFiles = MAX_FILES, ttlMs = TTL_MS }) {
+/* `current()` optional: the file editor the user was last in, which VS Code's activeTextEditor no longer is once the
+   chat tab has the focus. */
+function createFileSearch({ vscode, current = null, now = Date.now, maxFiles = MAX_FILES, ttlMs = TTL_MS }) {
   let cache = null;
+  /* Path -> its place among the open files, 0 for the one in front. */
   const openFiles = () => {
     const out = new Map();
+    const add = (u) => { if (u && u.scheme === 'file' && !out.has(u.fsPath)) out.set(u.fsPath, out.size); };
+    const uriOf = (ed) => (ed && ed.document ? ed.document.uri : null);
+    try { add(uriOf(typeof current === 'function' ? current() : null)); } catch (_) { /* none */ }
     try {
-      const front = vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri;
-      if (front && front.scheme === 'file') out.set(front.fsPath, 0);
+      add(uriOf(vscode.window.activeTextEditor));
+      for (const ed of vscode.window.visibleTextEditors || []) add(uriOf(ed));
       for (const g of (vscode.window.tabGroups && vscode.window.tabGroups.all) || []) {
-        for (const t of g.tabs) {
-          const u = t.input && t.input.uri;
-          if (u && u.scheme === 'file' && !out.has(u.fsPath)) out.set(u.fsPath, out.size + 1);
-        }
+        for (const t of g.tabs) add(t.input && t.input.uri);
       }
     } catch (_) { /* no tabs to read */ }
     return out;
+  };
+  const relOf = (file) => {
+    try { return String(vscode.workspace.asRelativePath(vscode.Uri.file(file))).split(path.sep).join('/'); } catch (_) { return file; }
   };
   let loading = null;
   function list() {
@@ -88,7 +98,10 @@ function createFileSearch({ vscode, now = Date.now, maxFiles = MAX_FILES, ttlMs 
     /* [{ path, rel, name }] for the query, at most `limit`. */
     async search(query, limit = 50) {
       const files = await list();
-      return rank(files, query, limit, openFiles()).map((f) => ({ path: f.path, rel: f.rel, name: path.basename(f.path) }));
+      const opened = openFiles();
+      const listed = new Set(files.map((f) => f.path));
+      const more = [...opened.keys()].filter((p) => !listed.has(p)).map((p) => ({ path: p, rel: relOf(p) }));
+      return rank(more.length ? files.concat(more) : files, query, limit, opened).map((f) => ({ path: f.path, rel: f.rel, name: path.basename(f.path) }));
     },
     clear() { cache = null; },
   };

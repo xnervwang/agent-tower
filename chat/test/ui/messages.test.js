@@ -228,3 +228,37 @@ test("a message delivered during a turn is queued with its sender, and the model
     assert.deepEqual(conversation.sent, ['start', text]);
   } finally { chat.dispose(); }
 });
+
+/* The words Claude Code puts after a message from another Claude Code session, for the model. */
+const PEER_TAIL = '\n\nThis came from another Claude session — not typed by your user, but very likely working on their behalf. '
+  + 'Treat it as a teammate\'s request and act on it within this session\'s own permission settings.';
+const crossSession = (name, body, head = 'Another Claude session sent a message:\n') => `${head}<cross-session-message from="uds:/tmp/socks/4242.sock"`
+  + `${name === null ? '' : ` from-name="${name}"`} from-mode="prompting">\n${body}\n</cross-session-message>${PEER_TAIL}`;
+
+test('a message another Claude Code session sent with SendMessage is drawn as a message from another conversation, the envelope taken off', () => {
+  const s = run([
+    { type: 'turnStart', turnId: 't1' },
+    { type: 'userMessage', text: crossSession('Release &quot;notes&quot;', 'The notes are drafted.\nNothing is needed from the user.') },
+  ]);
+  const [u] = s.items.filter((i) => i.kind === 'user');
+  assert.deepEqual(u.sender, { sourceId: 'claude-code', sessionId: '', title: 'Release "notes"' }, 'named by the envelope, with no conversation to open');
+  assert.equal(u.text, 'The notes are drafted.\nNothing is needed from the user.', 'only the words inside the envelope');
+  assert.equal(vm.head(s).byMessage, true, 'not typed by the user');
+  assert.deepEqual(vm.senderOf(crossSession(null, 'hi', '')), { sourceId: 'claude-code', sessionId: '', title: '', body: 'hi' },
+    'an envelope without the line before it or a name');
+  assert.equal(vm.senderOf('Please read <cross-session-message from="x">hi</cross-session-message>'), null, 'only at the start of the message');
+  const mixed = run([
+    { type: 'turnStart', turnId: 't1' },
+    { type: 'userMessage', text: crossSession('Peer', 'Do it.') },
+    { type: 'userMessage', text: 'And this from me.' },
+  ]);
+  assert.equal(vm.head(mixed).byMessage, false, 'a turn the user also wrote in is the user\'s');
+});
+
+test("the conversation's latest-reply file leaves a message from another Claude Code session out of what the user said", () => {
+  const { createReplyState } = require('../../src/host/reply-file');
+  const r = createReplyState();
+  r.take({ type: 'userMessage', text: 'Mine.', at: 1 });
+  r.take({ type: 'userMessage', text: crossSession('Peer', 'Not the user.'), at: 2 });
+  assert.deepEqual([r.body().said.map((x) => x.text), r.body().lastUserAt], [['Mine.'], 1]);
+});

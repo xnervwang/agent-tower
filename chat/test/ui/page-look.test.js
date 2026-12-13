@@ -1,0 +1,157 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for what the chat page shows as the Claude Code panel does: a failed command's exit code, a long output folded
+ * to its first and last lines, a file named with its folder, a call's input as name and value lines, Copy and Bookmark
+ * under a reply, and the bookmarks listed with the user's messages.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const P = require('../../media/chat.js');
+const C = require('../../media/composer.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+
+test('a shell call that failed names its exit code from the first or last line of its output, as each agent writes it', () => {
+  assert.equal(P.exitCode('Bash', 'Exit code 2\nls: cannot access x'), 2, 'Claude Code');
+  assert.equal(P.exitCode('bash', 'ls: cannot access x\n\nExit code: 2\n'), 2, 'OpenCode');
+  assert.equal(P.exitCode('exec_command', 'boom\nExit code 127'), 127, 'Codex');
+  assert.equal(P.exitCode('shell', 'Error: Exit code 1\n'), 1);
+  assert.equal(P.exitCode('Bash', 'Exit code 0'), null, 'zero is no failure');
+  assert.equal(P.exitCode('Bash', 'a\nExit code 3 was printed by the test\nb'), null, 'a line in the middle of the output is output');
+  assert.equal(P.exitCode('Read', 'Exit code 2'), null, 'only a shell call');
+  assert.ok(P.isShell('Bash') && P.isShell('local_shell') && !P.isShell('Grep'));
+  assert.match(PAGE, /const code = item\.state === 'error' \? P\.exitCode\(item\.name, item\.result\) : null;/);
+  assert.match(CSS, /\.exit-code \{[\s\S]*?margin-left: auto;[\s\S]*?color: var\(--vscode-errorForeground\);/);
+});
+
+test('a command output over the limit shows its first three and last five lines and counts the rest', () => {
+  const lines = Array.from({ length: 40 }, (_, i) => String(i + 1));
+  assert.equal(P.outputFold(lines.slice(0, P.OUT_OVER).join('\n')), null, 'up to the limit it shows whole');
+  assert.deepEqual(P.outputFold(`${lines.join('\n')}\n`), { head: '1\n2\n3', tail: '36\n37\n38\n39\n40', hidden: 32 });
+  assert.match(PAGE, /const fold = P\.isShell\(entry\.item && entry\.item\.name\) && !entry\.outAll \? P\.outputFold\(result\) : null;/, 'only a command, until the button shows it all');
+  assert.match(PAGE, /if \(P\.isShell\(item\.name\) && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'a command row starts open');
+});
+
+test('a file on a row is named by its name and then its folder', () => {
+  assert.deepEqual(P.pathParts('expenses/report.py'), { name: 'report.py', dir: 'expenses' });
+  assert.deepEqual(P.pathParts('report.py'), { name: 'report.py', dir: '' });
+  assert.deepEqual(P.pathParts('/etc/hosts'), { name: 'hosts', dir: '/etc' });
+  assert.deepEqual(P.pathParts('/hosts'), { name: 'hosts', dir: '/' });
+  assert.deepEqual(P.pathParts('C:\\work\\a\\b.txt'), { name: 'b.txt', dir: 'C:\\work\\a' });
+  assert.match(PAGE, /put\(entry\.summary, parts \? parts\.name \+ parts\.rest : said\);/);
+});
+
+test("a call's input shows a command as typed and one-line arguments as name: value lines, anything else as its JSON", () => {
+  assert.equal(P.inputText('{"command":"ls -la"}'), 'ls -la');
+  assert.equal(P.inputText('{\n  "file_path": "/a/b.py",\n  "offset": 10\n}'), 'file_path: /a/b.py\noffset: 10');
+  const multi = '{\n  "content": "a\\nb"\n}';
+  assert.equal(P.inputText(multi), multi, 'a value of several lines keeps the JSON');
+  assert.equal(P.inputText('{"edits":[1,2]}'), '{"edits":[1,2]}');
+  assert.equal(P.inputText('not json…'), 'not json…', 'a clipped input as it is');
+});
+
+test('a reply has Copy and Bookmark under it once its turn has ended, and a bookmarked reply is listed with your messages', () => {
+  assert.match(PAGE, /host\.copyBtn = actButton\('reply-copy', 'copy', 'Copy the reply'\);/);
+  assert.match(PAGE, /host\.markBtn = actButton\('reply-mark', 'bookmark', 'Bookmark the reply'\);/);
+  assert.match(PAGE, /keep\(\{ bookmarks: \[\.\.\.marked\]\.slice\(-200\) \}\);/, 'the page state keeps the bookmarks');
+  const items = [{ id: 'i1', kind: 'user', text: 'hi', at: 1 }, { id: 'i2', kind: 'text', text: '## Why it failed\nThe float.', at: 2 },
+    { id: 'i3', kind: 'text', text: 'not marked', at: 3 }];
+  assert.deepEqual(C.outlineRows(items, new Set(['i2'])).map((r) => [r.kind, r.label]), [['user', 'hi'], ['bookmark', 'Why it failed']]);
+  assert.deepEqual(C.outlineRows(items).map((r) => r.kind), ['user'], 'no bookmarks, no rows for replies');
+  assert.deepEqual(C.outlineRows(items, ['i3']).map((r) => r.kind), ['user', 'bookmark'], 'an array works too');
+});
+
+test('an answered request leaves no row once its call has a row of its own', () => {
+  assert.match(PAGE, /entry\.el\.hidden = decided && \(item\.decision === 'allowOnce' \|\| item\.decision === 'allowSession' \|\| \(!!item\.toolItem && nodes\.has\(item\.toolItem\)\)\);/);
+});
+
+test('the message box and an open request grow with the panel up to 960px', () => {
+  assert.match(CSS, /--dock: 960px;/);
+  assert.match(CSS, /#dock \{\n\s*position: relative;\n\s*max-width: var\(--dock\);/);
+});
+
+test('a quiet reply shows as written, a SendMessage sender is no link, and the ring\'s hover lists the context by kind of token', () => {
+  assert.match(PAGE, /if \(e\.item && e\.item\.quiet === true\) \{ e\.body\.textContent = e\.text; e\.body\.classList\.add\('plain'\); \}/);
+  assert.match(PAGE, /if \(s\.sessionId\) \{ p\.name\.setAttribute\('href', '#'\); p\.name\.title = w\.tip; \}\n\s*else \{ p\.name\.removeAttribute\('href'\);/);
+  assert.match(PAGE, /if \(peer\.dataset\.session\) api\.postMessage\(\{ type: 'openConversation'/, 'a click opens only a sender with a session');
+  assert.match(CSS, /a\.peer-name:not\(\[href\]\) \{\n\s*color: var\(--vscode-foreground\);\n\s*cursor: default;/);
+  assert.match(PAGE, /if \(typeof h\.contextBreakdown === 'string' && h\.contextBreakdown\) ring\.title \+= `\\n\\n\$\{h\.contextBreakdown\}`;/);
+});
+
+test("an open edit request shows the call's change in the card, and names the file and then its folder", () => {
+  assert.match(PAGE, /const change = decided \? null : item\.change \|\| \(call && call\.item && call\.item\.change\) \|\| null;/);
+  assert.match(PAGE, /entry\.el\.append\(meta, entry\.heading, entry\.what, entry\.desc, entry\.detail, entry\.path, entry\.cardDiff, entry\.actions,/, 'above the answers');
+  assert.match(CSS, /\.perm-diff \.diff-rows \{\n\s*max-height: 180px;/);
+  assert.match(PAGE, /const asked = P\.pathParts\(inFolder\(req\.path \|\| ''\)\);/);
+});
+
+test('the model pill names the model and the effort, and the effort is picked under the models in the same popup', () => {
+  assert.match(PAGE, /modelSel\.replaceChildren\(el\('span', 'model-name', name\), \.\.\.\(effort \? \[el\('span', 'model-effort', ` · \$\{effort\.name\}`\)\] : \[\]\)\);/);
+  assert.match(PAGE, /optionSels\.effort\.hidden = true;/, 'the drop-down list beside the pill is gone');
+  assert.match(PAGE, /modelList\.replaceChildren\(\.\.\.out\);\n\s*renderEffort\(\);/, 'the popup draws the efforts with its models');
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'setOption', id: 'effort', value: b\.dataset\.effort \}\);/);
+  assert.match(CSS, /#modelMenu \{\n\s*max-width: min\(100%, 480px\);/);
+});
+
+test('a file picked with @ is marked in the box wherever its token stands as a word of its own', () => {
+  const files = [{ rel: 'a/b.py' }, { rel: 'c.py' }, { rel: 'x.py', token: '@x.py#L3-5' }];
+  assert.deepEqual(C.mentionRanges('see @a/b.py and @c.py, not x@a/b.py or @c.pyc', files), [{ start: 4, end: 11 }, { start: 16, end: 21 }]);
+  assert.deepEqual(C.mentionRanges('@x.py#L3-5 here', files), [{ start: 0, end: 10 }], 'a range of lines keeps its token whole');
+  assert.deepEqual(C.mentionRanges('no files', []), []);
+  assert.match(PAGE, /const ranges = picked\.length \? C\.mentionRanges\(text, picked\) : \[\];/);
+  assert.match(PAGE, /function saveDraft\(\) \{\n\s*clearTimeout\(draftTimer\);\n\s*draftTimer = 0;\n\s*paintMarks\(\);/, 'every change saved to the draft redraws the marks');
+  assert.match(CSS, /\.input-marks \{[\s\S]*?color: transparent;[\s\S]*?pointer-events: none;/, 'the layer shows only its marks and never takes the pointer');
+});
+
+test('the pinned message shows two lines and an arrow that opens it, with a band of the page under it', () => {
+  assert.match(PAGE, /pinMore\.hidden = !pinOpen && pinText\.scrollHeight <= pinText\.clientHeight \+ 1;/, 'the arrow only for a longer message');
+  assert.match(PAGE, /if \(pinnedId !== e\.item\.id\) pinOpen = false;/, 'another message pinned starts folded');
+  assert.match(CSS, /#pinned::after \{[^}]*height: 16px;\s*background: linear-gradient\(var\(--page-bg\) 50%, transparent\);/);
+});
+
+test('Esc closes the list of your messages before it stops the turn, a click elsewhere closes it, and the buttons move out from under it', () => {
+  assert.equal(C.escapeAction({ outline: true, status: 'working' }), 'closeOutline');
+  assert.equal(C.escapeAction({ menu: true, outline: true, status: 'working' }), 'closeMenu', 'an open list under the box first');
+  assert.equal(C.escapeAction({ outline: false, status: 'working' }), 'abort');
+  assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\)\) closeOutline\(\);/);
+  assert.match(CSS, /body\.outline-open \.user-actions \{\n\s*right: auto;\n\s*left: 8px;/);
+});
+
+test('the empty page stays put while a list opens over the message box, and its recent conversations say how long ago', () => {
+  assert.match(CSS, /#welcome \{\n\s*position: absolute;\n\s*inset: 0 0 var\(--box-h, /);
+  assert.match(PAGE, /document\.body\.style\.setProperty\('--box-h', `\$\{Math\.round\(b\.bottom - f\.top\)\}px`\);/);
+  assert.match(PAGE, /const ago = it\.at && KIT && typeof KIT\.age === 'function' \? KIT\.age\(it\.at, hostNow\(\)\) : '';/);
+});
+
+test('the / and @ lists show the letters typed so far in bold', () => {
+  assert.match(PAGE, /row\.append\(matchName\('\/', it\.name, menu\.token\.query\), /);
+  assert.match(PAGE, /box\.append\(`\$\{lead\}\$\{n\.slice\(0, at\)\}`, el\('b', 'menu-match', n\.slice\(at, at \+ q\.length\)\), n\.slice\(at \+ q\.length\)\);/);
+  assert.match(CSS, /\.menu-match \{\n\s*font-weight: 700;/);
+});
+
+test("the empty page shows the conversation's own agent's mark", () => {
+  const { ChatPanel } = require('../../src/ui/chat-panel');
+  const uri = (p) => ({ fsPath: p });
+  const page = (engine) => ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
+    conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
+  const mark = (html) => /<div id="welcome"><svg[^>]*>([\s\S]*?)<\/svg>/.exec(html)[1];
+  assert.match(mark(page('claude')), /<rect x="2" y="3\.5" width="20" height="17" rx="3"\/>/);
+  assert.match(mark(page('codex')), /<circle cx="12" cy="12" r="1\.6"/);
+  assert.match(mark(page('opencode')), /M20 22H4V2H20V22Z/);
+  assert.equal(mark(page('nobody')), mark(page('opencode')), 'an unknown agent gets OpenCode\'s, as its name');
+});
+
+test('a history button by the info button runs the host\'s /history, shown while the host offers it; a SendMessage sender without a name still reads well', () => {
+  assert.match(PAGE, /historyBtn\.addEventListener\('click', \(\) => api\.postMessage\(\{ type: 'pageCommand', name: 'history' \}\)\);/);
+  assert.match(PAGE, /historyBtn\.hidden = !hostCommands\.some\(\(c\) => c\.name === 'history'\);/);
+  assert.match(PAGE, /\|\| \(s && !s\.sessionId \? 'another Claude Code session' : ''\);/);
+  assert.equal(P.senderWords('en', 'another Claude Code session', false).full, 'Message from another Claude Code session');
+});

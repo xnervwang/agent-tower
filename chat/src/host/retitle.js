@@ -30,7 +30,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { supervisorOf } = require('../ui/view-model');
+const { supervisorOf, senderOf, taskNoticeOf } = require('../ui/view-model');
 const { scriptRuns } = require('./shell-calls');
 const { notTyped } = require('../notices');
 const titles = require('./title-record');
@@ -92,7 +92,7 @@ function cleanTitle(title, strip) {
 }
 
 /* `synthetic` marks a message a plugin added. */
-const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true && !supervisorOf(ev.text) && !notTyped(ev.text);
+const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true && !supervisorOf(ev.text) && !notTyped(ev.text) && !senderOf(ev.text) && !taskNoticeOf(ev.text);
 
 /*
  * deps:

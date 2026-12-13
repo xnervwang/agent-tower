@@ -15,10 +15,11 @@
   --pill: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
   --pill-hover: color-mix(in srgb, var(--vscode-foreground) 18%, transparent);
   --ok: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
-  /* Claude Code's colours for the dot of a failed or refused call and for the frame of a call's box. */
-  --fail: #c74e39;
+  /* The dot of a failed or refused call, in the theme's colour for a failed test, and the frame of a call's box. */
+  --fail: var(--vscode-testing-iconFailed, var(--vscode-errorForeground));
   --box-edge: var(--vscode-inlineChatInput-border, var(--vscode-input-border, var(--vscode-widget-border, #7f7f7f66)));
-  --dock: 680px;
+  /* The message box and an open request grow with the panel up to this width, as the Claude Code panel's do. */
+  --dock: 960px;
   --faint: var(--muted);
   --fade: 24px;
 }
@@ -54,7 +55,7 @@ button {
   font: inherit;
   color: inherit;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   padding: 3px 10px;
   cursor: pointer;
@@ -138,10 +139,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
 #log::-webkit-scrollbar-thumb:hover {
   background: var(--vscode-scrollbarSlider-hoverBackground);
 }
-/* Centred on the log above the bottom bar's contents. */
+/* Centred on the log above the message box (chat.js puts the height from the box's top to the page's bottom in --box-h),
+   so a list or popup opening over the box leaves it where it is. */
 #welcome {
   position: absolute;
-  inset: 0 0 calc(var(--float-h, var(--fade)) - var(--fade));
+  inset: 0 0 var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade)));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -248,7 +250,7 @@ body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned
   margin: 4px;
   padding: 4px 8px;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   font: inherit;
   font-size: 0.85em;
   color: var(--vscode-menu-background, var(--vscode-editor-background));
@@ -479,6 +481,14 @@ a.peer-name {
 a.peer-name:hover {
   text-decoration: underline;
 }
+/* A sender with no session to open is named in the label's own colour. */
+a.peer-name:not([href]) {
+  color: var(--vscode-foreground);
+  cursor: default;
+}
+a.peer-name:not([href]):hover {
+  text-decoration: none;
+}
 a.peer-name:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: 1px;
@@ -627,7 +637,7 @@ a.peer-name:focus-visible {
   padding: 8px;
   background: var(--vscode-textCodeBlock-background);
   border: 0.5px solid transparent;
-  border-radius: 4px;
+  border-radius: 8px;
   overflow-x: auto;
 }
 /* As in Claude Code a code block has a fill and no frame. Light themes give that fill the page's own grey, so there
@@ -698,6 +708,36 @@ body.vscode-high-contrast .md pre {
 }
 .code .copy.copied {
   color: var(--ok);
+}
+
+/* Copy and Bookmark under a turn's reply, small and grey as the Claude Code panel draws them. */
+.reply-acts {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+.reply-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--faint);
+  border-radius: 6px;
+}
+.reply-act .codicon {
+  font-size: 14px;
+}
+.reply-act:hover, .reply-act:focus-visible {
+  color: var(--vscode-foreground);
+  background: var(--pill);
+}
+.reply-act.on, .reply-act.copied {
+  color: var(--vscode-textLink-foreground, var(--vscode-foreground));
+}
+.reply-act.on {
+  background: color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-foreground)) 14%, transparent);
 }
 
 /* Thinking: one grey row that opens to the reasoning. */
@@ -777,11 +817,37 @@ details.reasoning .md {
   font-family: var(--mono);
   font-size: 0.92em;
 }
+/* A file's folder after its name, as the Claude Code panel writes "report.py expenses". */
+.tool-dir {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .tool-state {
   flex: none;
   font-size: var(--small);
   white-space: nowrap;
   color: var(--muted);
+}
+/* A failed command's exit code, at the right end of its row in the error colour, as the Claude Code panel labels it. */
+.exit-code {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+  padding: 0 6px;
+  font-size: var(--small);
+  line-height: 18px;
+  white-space: nowrap;
+  border-radius: 6px;
+  color: var(--vscode-errorForeground);
+  background: color-mix(in srgb, var(--vscode-errorForeground) 16%, transparent);
+}
+body.vscode-high-contrast .exit-code {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--vscode-errorForeground);
 }
 .tool-head .chev::before {
   content: '\eab6';
@@ -799,7 +865,7 @@ details.reasoning .md {
   display: none;
   margin-top: 8px;
   border: 0.5px solid var(--box-edge);
-  border-radius: 5px;
+  border-radius: 8px;
   background: var(--vscode-editor-background);
   overflow: hidden;
 }
@@ -850,6 +916,40 @@ details.reasoning .md {
 }
 .tool-out pre {
   background: var(--vscode-textCodeBlock-background);
+}
+/* A long output's middle folds behind a button, with its last lines under it. */
+.out-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.out-more {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 4px;
+  font-size: var(--small);
+  line-height: 20px;
+  color: var(--muted);
+  border-radius: 6px;
+}
+.out-more::after {
+  content: '\eab4';
+  font-family: codicon;
+  font-size: 12px;
+}
+.out-more:hover {
+  color: var(--vscode-foreground);
+  background: var(--pill);
+}
+.tool-out .out-tail {
+  background: var(--vscode-textCodeBlock-background);
+}
+.tool.state-error .tool-out .out-tail {
+  background: transparent;
 }
 /* A failed call's output is not set on a fill, as in Claude Code. */
 .tool.state-error .tool-out pre {
@@ -993,6 +1093,21 @@ details.reasoning .md {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+/* The change in an open edit request: the call's diff, kept short so the answers stay in sight. */
+.perm-diff {
+  margin-top: 8px;
+  border: 0.5px solid var(--box-edge);
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+  overflow: hidden;
+}
+.perm-diff .diff-rows {
+  max-height: 180px;
+}
+.perm-dir {
+  margin-left: 8px;
+  color: var(--faint);
+}
 .perm-actions {
   display: flex;
   flex-direction: column;
@@ -1015,7 +1130,7 @@ details.reasoning .md {
   padding: 3px 8px;
   text-align: left;
   border: 1px solid var(--rule);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--vscode-input-background);
 }
 .perm-actions button:hover {
@@ -1195,7 +1310,7 @@ details.reasoning .md {
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
   border: 1px solid var(--rule);
-  border-radius: 4px;
+  border-radius: 6px;
 }
 .q-errors:empty {
   display: none;
@@ -1266,7 +1381,7 @@ details.reasoning .md {
 .question.settled .q-form {
   padding: 6px 8px 2px;
   border: 0.5px solid var(--box-edge);
-  border-radius: 5px;
+  border-radius: 8px;
   background: var(--vscode-editor-background);
 }
 .question.settled .q-option {
@@ -1332,7 +1447,7 @@ details.reasoning .md {
   color: var(--vscode-errorForeground);
   background: var(--vscode-inputValidation-errorBackground);
   border-left: 3px solid var(--vscode-inputValidation-errorBorder);
-  border-radius: 3px;
+  border-radius: 6px;
 }
 .figures-row {
   margin: -4px 0 8px 30px;
@@ -1398,7 +1513,7 @@ body.hide-subagents .sub-fold .child {
   margin-top: 6px;
   padding: 6px 8px;
   border: 0.5px solid var(--box-edge);
-  border-radius: 5px;
+  border-radius: 8px;
   background: var(--vscode-editor-background);
   clear: both;
 }
@@ -1607,7 +1722,7 @@ button.rewind .codicon {
   width: auto;
   height: auto;
   margin: 6px 0;
-  border-radius: 4px;
+  border-radius: 8px;
 }
 .md img.reply-image.loading {
   min-width: 120px;
@@ -1620,7 +1735,7 @@ button.rewind .codicon {
   padding: 6px 10px;
   font-size: 0.92em;
   border: 1px dashed var(--rule);
-  border-radius: 4px;
+  border-radius: 8px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -1706,7 +1821,7 @@ body.vscode-light .rail-btn {
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
   border: 1px solid var(--vscode-input-border, var(--rule));
-  border-radius: 3px;
+  border-radius: 6px;
 }
 .outline-filter::placeholder {
   color: var(--vscode-input-placeholderForeground);
@@ -1840,7 +1955,7 @@ body.vscode-light .rail-btn {
   align-items: baseline;
   min-width: 0;
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--pill);
 }
 .chip-label {
@@ -1906,6 +2021,40 @@ body.vscode-light .rail-btn {
   border: none;
   outline: none;
 }
+/* The layer under the box's text that marks the files picked with @ (chat.js paintMarks): laid out as the text is, its
+   own text unseen. */
+.input-wrap {
+  position: relative;
+}
+.input-marks {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 10px calc(14px + var(--bar, 0px)) 10px 14px;
+  overflow: hidden;
+  font: inherit;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+.input-wrap:not(.marked) > .input-marks {
+  display: none;
+}
+#input {
+  position: relative;
+}
+.input-marks .mention {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-focusBorder)) 24%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-focusBorder)) 24%, transparent);
+}
+body.vscode-high-contrast .input-marks .mention {
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+}
 #input::placeholder {
   color: var(--vscode-input-placeholderForeground);
   white-space: nowrap;
@@ -1931,7 +2080,7 @@ body.vscode-light .rail-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--vscode-foreground);
 }
 button.tool-btn:hover {
@@ -2029,6 +2178,51 @@ button.pill:hover, .pill:hover {
   color: var(--faint);
   max-width: 80px;
 }
+#model .model-effort {
+  color: var(--faint);
+}
+/* The efforts under the models in the model popup: the label on the left, a row of steps on the right. */
+.model-effort-box {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 4px;
+  padding: 8px 12px 4px;
+  border-top: 1px solid var(--rule);
+}
+.model-effort-label {
+  flex: 1 1 auto;
+}
+.model-effort-now {
+  color: var(--muted);
+}
+.model-effort-steps {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--pill);
+}
+.effort-step {
+  padding: 1px 8px;
+  font-size: var(--small);
+  line-height: 18px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.effort-step:hover {
+  color: var(--vscode-foreground);
+  background: var(--pill-hover);
+}
+.effort-step.current {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+body.vscode-high-contrast .effort-step.current {
+  outline: 1px solid var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+}
 .mode-pick {
   flex: none;
   display: inline-flex;
@@ -2037,7 +2231,7 @@ button.pill:hover, .pill:hover {
   height: 26px;
   padding: 0 8px 0 4px;
   font-size: var(--small);
-  border-radius: 5px;
+  border-radius: 6px;
   cursor: pointer;
 }
 .mode-pick:hover {
@@ -2058,7 +2252,7 @@ button.pill:hover, .pill:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--vscode-button-background);
   color: var(--vscode-button-foreground);
 }
@@ -2136,7 +2330,9 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 #menu .menu-item {
   line-height: 18px;
 }
+/* As wide as the Claude Code panel's model popup, over the left end of the message box where the model pill is. */
 #modelMenu {
+  max-width: min(100%, 480px);
   margin-bottom: 4px;
   padding: 4px 0;
   border: 1px solid var(--rule);
@@ -2155,7 +2351,7 @@ body.vscode-high-contrast .ring:not(.high) .fill {
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
   border: 1px solid var(--vscode-input-border, var(--rule));
-  border-radius: 3px;
+  border-radius: 6px;
 }
 .model-filter:focus {
   outline: 1px solid var(--vscode-focusBorder);
@@ -2192,7 +2388,7 @@ body.vscode-high-contrast .ring:not(.high) .fill {
   align-items: center;
   margin: 0 4px;
   padding: 5px 8px;
-  border-radius: 3px;
+  border-radius: 6px;
   cursor: pointer;
   min-width: 0;
 }
@@ -2214,6 +2410,9 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 }
 .menu-name {
   flex: none;
+}
+.menu-match {
+  font-weight: 700;
 }
 .menu-desc, .menu-empty {
   flex: 1 1 auto;
@@ -2251,7 +2450,7 @@ body.vscode-high-contrast .ring:not(.high) .fill {
   max-width: 260px;
   padding: 2px 2px 2px 2px;
   border: 1px solid var(--rule);
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--vscode-editor-background);
 }
 .att-chip img {
@@ -2417,7 +2616,7 @@ body.vscode-high-contrast .ring:not(.high) .fill {
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -2499,7 +2698,7 @@ body.vscode-high-contrast .ring:not(.high) .fill {
   color: var(--vscode-foreground);
   background-color: var(--vscode-menu-background, #252526);
   border: 1px solid var(--edge);
-  border-radius: 4px;
+  border-radius: 6px;
 }
 .map-card[data-item] {
   cursor: pointer;
@@ -2571,7 +2770,7 @@ body.vscode-high-contrast .ring:not(.high) .fill {
   color: inherit;
   background: transparent;
   border: 1px solid var(--edge);
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
 }
 .map-act:hover:not(:disabled):not(.off) {
@@ -2813,27 +3012,52 @@ body.focus-view .focus-out {
   height: 8px;
   background: var(--page-bg);
 }
-/* A short fade under it, over the row it cuts through. */
+/* Under it a band of the page's background and then a short fade, so the rows scrolling up stop below it rather than
+   run on under it. */
 #pinned::after {
   content: '';
   position: absolute;
   left: -5px;
   right: -5px;
   top: calc(100% + 1px);
-  height: 10px;
-  background: linear-gradient(var(--page-bg), transparent);
+  height: 16px;
+  background: linear-gradient(var(--page-bg) 50%, transparent);
   pointer-events: none;
 }
+/* Two lines, as the Claude Code panel pins your message; opened, the fold's line count, capped at this share of the
+   window. */
 .pinned-text {
+  flex: 1 1 auto;
   min-width: 0;
-  /* The fold's line count, capped at this share of the window. */
   max-height: 40vh;
   overflow: hidden;
   display: -webkit-box;
-  -webkit-line-clamp: var(--fold-lines, 8);
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+#pinned.open .pinned-text {
+  -webkit-line-clamp: var(--fold-lines, 8);
+}
+.pin-more {
+  flex: none;
+  align-self: flex-start;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  border-radius: 6px;
+}
+.pin-more:hover {
+  color: var(--vscode-foreground);
+  background: var(--pill);
+}
+#pinned.open .pin-more .codicon {
+  transform: rotate(180deg);
 }
 
 /* ---------- narrow log ---------- */
@@ -2885,6 +3109,11 @@ body.focus-view .focus-out {
 }
 .user-actions button.rewind {
   position: static;
+}
+/* While the list of your messages is open over the right side of the log, the buttons sit at the message's left end. */
+body.outline-open .user-actions {
+  right: auto;
+  left: 8px;
 }
 button.fork {
   display: flex;
