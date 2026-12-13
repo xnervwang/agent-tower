@@ -5,9 +5,7 @@
 'use strict';
 /*
  * How long an archived conversation has before the list deletes it on its own (deletionOf in src/session-rules.js),
- * and how the Archived section shows it (src/session-list.js): the countdown in days, else hours, the warning colour
- * within a week, the hover line with the date and the rule, and the three cases that keep the time since the last
- * activity: deletion off, pinned, and past due while open or running.
+ * and how the Archived section shows it (src/session-list.js).
  */
 const path = require('path');
 
@@ -35,16 +33,16 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([of(due(7 * DAY)).soon, of(due(6 * DAY)).soon, of(due(7.4 * DAY)).soon, of(due(7.6 * DAY)).soon, of(due(8 * DAY)).soon], [true, true, true, false, false],
     'the warning colour while what the row shows is seven days or less');
   eq([of(due(65 * DAY - 60e3)).left, of(due(4.99 * DAY)).left, of(due(23.6 * HOUR)).left, of(due(59.7 * 60e3)).left], ['65d', '5d', '23h', '59m'],
-    'to the nearest day, hour or minute, so that one archived a moment ago shows the whole setting');
+    'rounded: one archived a moment ago shows the whole 65d, and hours and minutes stop at 23h and 59m');
   eq([of(due(-HOUR)).left, of(due(-HOUR)).soon, of(due(-HOUR)).hover], ['0m', true, `Deleted on ${day(now0 - HOUR)} (now): ${RULE}`],
-    'past due with nothing in the way: the next sweep deletes it, and the row says so');
+    'past due with nothing in the way: 0m left, and the hover says it goes now');
   eq(of(due(3 * DAY), { days: 1 }).hover.endsWith(': 1 day after it was archived or last active, whichever is later'), true,
-    'the rule names the days the setting gives');
+    'the hover gives the days from the setting, as 1 day');
   const later = due(10 * DAY, { lastActiveAt: now0 - 70 * DAY, archivedAt: now0 - 85 * DAY });
   eq(of(later).left, '20d', 'the count starts at the later of when it was archived and its last activity');
 
-  eq(of(due(23 * DAY), { on: false }), { left: '', soon: false, hover: 'Not deleted automatically: automatic deletion of archived conversations is off' },
-    'with deletion off, no countdown, and the hover says it is not deleted automatically');
+  eq(of(due(23 * DAY), { on: false }), { left: '', soon: false, hover: 'Not deleted automatically: agentPlus.sessions.deleteArchived is off' },
+    'with deletion off: no countdown, and the hover says why');
   eq(of(due(23 * DAY, { pinned: true })), { left: '', soon: false, hover: 'Not deleted automatically: it is pinned' },
     'a pinned conversation is not deleted, and the hover says why');
   eq(of(due(-2 * DAY, { here: true })), { left: '', soon: false,
@@ -81,11 +79,11 @@ module.exports = async ({ eq, tmp, root }) => {
     const r = await archivedRows({});
     eq(['far', 'near', 'hours'].map((id) => [r[id].time, r[id].due, r[id].dueSoon]), [['23d left', true, false], ['5d left', true, true], ['5h left', true, true]],
       'an archived row ends with how long is left, "23d left", or "5h left" under a day, in the warning colour within a week');
-    eq(r.far.hover.split('\n').includes(`Deleted on ${day(now0 + 23 * DAY)} (in 23 days): ${RULE}`), true, 'and its hover has a line with the date and the rule');
+    eq(r.far.hover.split('\n').includes(`Deleted on ${day(now0 + 23 * DAY)} (in 23 days): ${RULE}`), true, 'its hover has a line with the date and the rule');
   }
   {
     const r = await archivedRows({ deleteArchived: false });
-    eq([r.far.time, r.far.due, r.far.dueSoon, r.far.hover.split('\n').includes('Not deleted automatically: automatic deletion of archived conversations is off')],
+    eq([r.far.time, r.far.due, r.far.dueSoon, r.far.hover.split('\n').includes('Not deleted automatically: agentPlus.sessions.deleteArchived is off')],
       ['6mo', false, false, true], 'with deletion off, an archived row keeps the time since its last activity, and the hover says why');
   }
 };

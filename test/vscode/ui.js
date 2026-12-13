@@ -474,7 +474,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     if (lim && linux) check(/too many open files can crash a window/.test(lim.text), 'on Linux it says why VS Code has the limit there', lim.text);
     check(!!lim && /^\[[^\]]+\] /.test(lim.text) && !/^\[[^\]]+\] Agent Plus:/.test(lim.text),
       'its text starts with the time and then the question, with no Agent Plus: before it, as VS Code names the source below', lim && lim.text);
-    await look('request-limit-notice', { toasts: true, expect: `A notification asking whether to raise the limit on requests in flight for webview tabs to 1000000 in VS Code's own files, with the buttons ${want.join(', ')}. ${linux ? 'It also says VS Code added the limit for Linux, where too many open files can crash a window. ' : ''}The text starts with the time in brackets, with this machine's zone after it (such as [14:05 UTC]) since no page has reported the reader's zone yet, followed by Across all windows, with no Agent Plus: in front, and Source: Agent Plus is written at the bottom left. No text cut off.` },
+    await look('request-limit-notice', { toasts: true, expect: `A notification asking whether to raise the limit on requests in flight for webview tabs to 1000000 in VS Code's own files, with the buttons ${want.join(', ')}. ${linux ? 'It also says VS Code added the limit for Linux, where too many open files can crash a window. ' : ''}The text starts with the time and this machine's zone in brackets, such as [14:05 UTC], then Across all windows, with no Agent Plus: in front. The zone is this machine's because the reader's zone is not known yet. Source: Agent Plus is written at the bottom left. No text cut off.` },
       toastLoc(ASK_LIMIT));
     await press(ASK_LIMIT, 'Raise it this time');
     check(!!await until(() => swLimit() === 1000000, 20000, 250), 'Raise it this time raises the limit to 1000000 in VS Code\'s service-worker.js', swLimit());
@@ -4199,8 +4199,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const archived = await slWait((r) => slFind(r, SLT.month, 'archived') && slFind(r, SLT.weeks, 'ungrouped'), 15000);
     check(!!archived && !!slFind(archived, SLT.ocOld, 'archived'), 'with agentPlus.sessions.archiveAfterDays 25, a conversation inactive for a month is archived at once but one inactive for three weeks is not; '
       + 'one archived 60 days ago is not deleted at 90 days', archived && archived.filter((x) => [SLT.month, SLT.weeks, SLT.ocOld].includes(x.title)).map((x) => [x.title, x.section]));
-    /* The countdown to deletion. At 65 days, Quiet for a month, archived just now, has 65 left, and Archived long ago,
-       archived 60 days ago, has 5, within the week that takes the theme's warning colour. */
+    /* At 65 days, Quiet for a month, archived just now, has 65 left, and Archived long ago, archived 60 days ago, has 5. */
     await setting('agentPlus.sessions.deleteAfterDays', 65);
     const archivedTimes = () => sl.evaluate(() => [...document.querySelectorAll('.sl-section[data-key="archived"] .sl-row')].map((r) => {
       const t = r.querySelector('.sl-time'), n = t.querySelector('.sl-time-n');
@@ -4213,15 +4212,15 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     }, 10000, 300);
     check(!!countdown && countdown.month.first && countdown.old.first && countdown.month.n === '65d' && countdown.old.n === '5d' && !countdown.month.soon && countdown.old.soon
       && countdown.old.color !== countdown.month.color,
-    'in Archived each row ends with how long is left before the list deletes it, the number first in its fixed-width column, and within a week in the warning colour', countdown || await archivedTimes());
+    'in Archived each row ends with how long is left before the list deletes it, the number first in its fixed-width column, and at 7d or less in the warning colour', countdown || await archivedTimes());
     await slOpen('Archived');
     await sl.evaluate(() => { const r = [...document.querySelectorAll('.sl-section[data-key="archived"] .sl-row')]; if (r.length) r[r.length - 1].scrollIntoView({ block: 'nearest' }); });
     await sl.locator('.sl-section[data-key="archived"] .sl-list').hover({ position: { x: 1, y: 1 } });
     await sleep(300);
-    await look('sessions-archived-countdown', { expect: 'The ARCHIVED section, open, with Quiet for a month ending with "65d left" and Archived long ago with the dark OpenCode logo ending with "5d left" in the theme\'s warning colour (yellow or orange), brighter than the grey "65d left". The numbers line up in one column, each followed by the word left.' }, sidebarBox());
+    await look('sessions-archived-countdown', { expect: 'The ARCHIVED section, open, with Quiet for a month ending with "65d left" and Archived long ago with the dark OpenCode logo ending with "5d left" in the theme\'s warning colour (yellow or orange), brighter than the grey "65d left".' }, sidebarBox());
     await slRowLoc(SLT.ocOld, 'archived').hover();
     const deleting = await until(async () => { const t = await slHover(); return /Deleted on .+ \(in 5 days\): 65 days after it was archived or last active, whichever is later/.test(t) && t; }, 5000, 200);
-    check(!!deleting, 'its hover box gives the day it is deleted and the rule, with the days the setting gives', deleting || await slHover());
+    check(!!deleting, 'its hover box gives the deletion date and the rule at 65 days', deleting || await slHover());
     await look('sessions-archived-hover', { pointer: true, expect: 'A hover box next to the row Archived long ago in ARCHIVED, saying OpenCode · Archived, its session ID and times, and a line beginning Deleted on with a date five days from now, "(in 5 days)", and that it is deleted 65 days after it was archived or last active, whichever is later.' }, sidebarBox());
     await page.mouse.move(5, 5);
     await setting('agentPlus.sessions.deleteArchived', false);
@@ -4230,7 +4229,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!(await calls('opencode')).some((c) => c[0] === 'delete'), 'with agentPlus.sessions.deleteArchived off nothing is deleted, even at 30 days');
     const kept = await until(async () => { const old = (await archivedTimes()).find((x) => x.title === SLT.ocOld); return old && !/left/.test(old.time) && old; }, 8000, 300);
     await slRowLoc(SLT.ocOld, 'archived').hover();
-    const notDeleted = await until(async () => { const t = await slHover(); return /Not deleted automatically: automatic deletion of archived conversations is off/.test(t) && t; }, 5000, 200);
+    const notDeleted = await until(async () => { const t = await slHover(); return /Not deleted automatically: agentPlus\.sessions\.deleteArchived is off/.test(t) && t; }, 5000, 200);
     check(!!kept && /^\d+(mo|d)$/.test(kept.time) && !kept.soon && !!notDeleted,
       'and an archived row then shows how long ago it was last active, with its hover saying it is not deleted automatically', { kept, hover: notDeleted || await slHover() });
     await page.mouse.move(5, 5);

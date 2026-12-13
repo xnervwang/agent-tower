@@ -29,11 +29,13 @@ When more than one row applies, a No in any of them wins. Both automatic and man
 
 `agentPlus.sessions.deleteArchived` is on by default. While it's on, the list deletes an eligible archived conversation after `agentPlus.sessions.deleteAfterDays` days (90 by default). The count starts when the conversation is archived or at its last message, whichever is later.
 
-Rows in **Archived** end with the time left (`23d left`, or `5h left` on the last day), and their details give the deletion date. If `agentPlus.sessions.deleteArchived` is off, a conversation is pinned, or it's due for deletion while open or running, the row shows how long ago it was last active and the details say why. A conversation due while open or running is deleted once it closes or stops.
-
 In a trusted workspace, the list checks each project on a schedule, at most once an hour and in one window at a time. It also checks half a second after you change any of these three settings. Neither check touches [temporary conversations](temporary-conversations.md).
 
 You don't receive a notification. The **Agent Plus** channel of the **Output** panel lists what the checks archive and delete, for example: `session list: archived 3 conversation(s) inactive for 14 days or more`.
+
+### See when a conversation is deleted
+
+Rows in **Archived** end with the time left, such as `23d left`, and their details give the deletion date. If `agentPlus.sessions.deleteArchived` is off, the conversation is pinned, or deletion is due while it's open, running or waiting for you, the row shows the time since its last activity and the details say why. In the last case, the list deletes it once it's closed and no longer running or waiting.
 
 ## Delete an archived conversation
 
