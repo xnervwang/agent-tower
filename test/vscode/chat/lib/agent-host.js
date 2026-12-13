@@ -28,7 +28,8 @@ function hostProcesses(base) {
       "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*main.js*' } | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"], { encoding: 'utf8', windowsHide: true });
     lines = String(r.stdout || '').split(/\r?\n/);
   } else {
-    lines = String(cp.spawnSync('ps', ['-A', '-o', 'pid=,args='], { encoding: 'utf8' }).stdout || '').split('\n');
+    /* -ww: without a terminal ps cuts each line at 80 columns, before the folder. */
+    lines = String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8' }).stdout || '').split('\n');
   }
   return lines.map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && /agent-host[\\/]+main\.js/.test(m[2]) && m[2].includes(base)).map((m) => ({ pid: Number(m[1]), args: m[2] }));
 }
@@ -99,15 +100,17 @@ async function run(t) {
   check(still.length === 1 && hosts.length === 1 && still[0].pid === hosts[0].pid && (await held(id)).length === 1, 'still one host process, holding the conversation once', still);
   await page.mouse.move(2, 450);
   await shot('ah1-after-reload', { part: EDITOR, features: ['background conversations', 'reload'],
-    expect: `One chat tab. Its page shows "${FIRST}" with the scripted reply and its tool rows, the permission request answered (no open request box above the message box), then "${SLOW}" and a reply of the words w1 to w24, each once, in order. No error notice.` });
+    expect: `The chat tab in front (tabs of earlier steps may be beside it). Its page shows "${FIRST}" with the scripted reply and its tool rows, the permission request answered (no open request box above the message box), then "${SLOW}" and a reply of the words w1 to w24, each once, in order. No error notice.` });
 
-  // H4. Stop Background Conversations asks, then stops the host.
+  // H4. Stop Background Conversations asks, then stops the host. The chat tabs of earlier steps opened in the host too
+  //     when the window came back, so the count is the host's.
+  const n = ((await askHost('conversations', { d }).catch(() => null)) || []).length;
   const dialog = () => page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; });
   call('return vscode.commands.executeCommand("agentPlus.chat.stopBackgroundConversations");', undefined, 60000).catch(() => {});
   const asked = await until(async () => { const x = await dialog(); return /background/.test(x) ? x : null; }, 15000);
-  check(!!asked && /Stop the 1 conversation running in the background\?/.test(asked), 'Stop Background Conversations asks first, naming how many conversations run', asked);
+  check(!!asked && n > 0 && asked.includes(`Stop the ${n} conversation${n === 1 ? '' : 's'} running in the background?`), 'Stop Background Conversations asks first, naming how many conversations run', { n, asked });
   await shot('ah2-stop-background', { features: ['background conversations', 'stop'],
-    expect: 'A dialog in the middle of the window: "Stop the 1 conversation running in the background?", a line saying none of them is doing anything (or naming the conversation and what it is doing), and Stop and Cancel buttons.' });
+    expect: `A dialog in the middle of the window: "Stop the ${n} conversation${n === 1 ? '' : 's'} running in the background?", a line saying none of them is doing anything (or naming those that are and what each is doing), and Stop and Cancel buttons.` });
   await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: /^Stop$/ }).first().click().catch(() => {});
   const gone = await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   check(!!gone, 'after Stop the host process is gone', hostProcesses(base));
