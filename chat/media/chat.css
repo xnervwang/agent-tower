@@ -2970,3 +2970,10 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   padding: 6px 10px 6px 12px;
   border-radius: 10px;
 }
+/* The row that ends a reply gives the time and the turn's figures a line of their own, so the reply's last words start
+   at the left edge rather than beside a long line of numbers. */
+.tl > .meta.with-figures {
+  float: none;
+  display: block;
+  margin-right: 0;
+}
