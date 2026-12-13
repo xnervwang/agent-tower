@@ -12,8 +12,8 @@
  *
  *   { "format": 1, "parts": { "claude": { "state": "agent-plus", "since": 1797190000000, "by": "take-over" } } }
  *
- * `since` is when the part entered its state, in epoch milliseconds; `by` says who moved it (host, take-over), for
- * looking into a problem only.
+ * `since` is when the part entered its state, in epoch milliseconds. `by` says who moved it (host, take-over); nothing
+ * acts on it, and it is there for looking into a problem.
  *
  * A reader takes a part as legacy when the file is missing, cannot be read, is not JSON, does not name the part, or
  * gives the part the state legacy. Anything else means the Plus extension no longer keeps it. That holds for a state
@@ -22,7 +22,7 @@
  * Plus all read it this way.
  *
  * Only Agent Plus writes the record, from the conversation host or the take-over command. It takes the lock first: the
- * folder switch.lock, made with mkdir, which fails when the folder is there, with owner.json { pid, host, at } in it.
+ * folder switch.lock, made with mkdir, with owner.json { pid, host, at } in it.
  * A lock taken more than STALE_MS ago is stale: it is renamed to switch.lock.stale-<random> (of two takers renaming it
  * at once, one succeeds) and removed, and the lock is made again. One part moves at a time, only forward; the file is
  * written whole to a temporary name beside it and renamed into place, so a reader sees the old record or the new one;
