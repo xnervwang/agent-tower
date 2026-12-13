@@ -632,6 +632,14 @@ function start(context, log, opts = {}) {
     chatPages: chatPagesOf,
     /* Agent Plus's own chat pages offer their part here; returns { dispose }. */
     offerChatPages: offerChat,
+    /* For Agent Plus's own chat pages too: their Mark as Unread marks the conversations' rows unread in this window's
+       session list, as its row menu does. Resolves to a frozen array of the session ids marked; never rejects. */
+    async markUnread(sourceId, sessionIds) {
+      const id = typeof sourceId === 'string' ? local(sourceId.trim()) : '';
+      const ids = (Array.isArray(sessionIds) ? sessionIds : []).filter((x) => typeof x === 'string' && x).slice(0, ARCHIVE_MAX);
+      if (!id || !ids.length || closing || !views || !views.sessionList || typeof views.sessionList.markUnreadFor !== 'function') return Object.freeze([]);
+      try { return Object.freeze((await views.sessionList.markUnreadFor(id, ids)).slice()); } catch (e) { say(`mark unread: ${(e && e.message) || e}`); return Object.freeze([]); }
+    },
     /* With 'confirmRequest' (src/confirm-request.js). */
     confirmRequest: (sourceId, sessionId, kind, text, details) => confirm(local(sourceId), sessionId, kind, text, details),
     /* With 'planPathOf'. */

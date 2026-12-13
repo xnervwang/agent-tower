@@ -28,6 +28,7 @@
  *   src/host/supervisor-marks.js  which conversations are supervisors, for the crown on their tabs and in Agent Plus
  *   src/host/unwatched.js         notices to a conversation's lead when a plan row waits on something outside it
  *   src/host/temporary.js         Agent Plus's temporary conversations: which tabs get an hourglass, and deleting them
+ *   src/host/unread-marks.js      Mark as Unread on a chat tab: the envelope on the tab until the user looks again
  *   src/host/rewind.js            rewinding a conversation to before one of the user's messages (OpenCode 2)
  *   src/host/reply-images.js      reads the local image files a reply shows
  *   src/host/conversation-links.js   links to the conversations a reply names
@@ -94,6 +95,7 @@ const { createSetModel, languageOf } = require('./src/host/set-model');
 const { createStewards } = require('./src/host/steward');
 const { createSupervisorMarks } = require('./src/host/supervisor-marks');
 const { createUnwatched } = require('./src/host/unwatched');
+const unreading = require('./src/host/unread-marks');
 const { createRetitles } = require('./src/host/retitle');
 const { createMessageChecks } = require('./src/host/messages');
 const { createSuperviseChecks } = require('./src/host/supervise');
@@ -1151,7 +1153,11 @@ function start(context, log, gate, channel, core) {
   const titleOf = (id) => { const s = manager.snapshot(id); return (s && s.named && s.title) || titles.get(id) || ''; };
   const chatTabs = (id) => vscode.window.tabGroups.all.flatMap((g) => g.tabs)
     .filter((t) => ap.isChatTab(t) && ap.sessionOfUri(t.input.uri) === id);
-
+  /* The conversations marked unread from their tab or page (src/host/unread-marks.js). */
+  const unreadMarks = unreading.createUnreadMarks({ front: () => { const tab = activeTab(); return ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) || '' : ''; } });
+  subs.push(unreadMarks, vscode.window.tabGroups.onDidChangeTabs(() => unreadMarks.tabsChanged()),
+    manager.onDidChange((e) => { if (e && e.sessionId && !manager.has(e.sessionId)) unreadMarks.forget(e.sessionId); }));
+  if (typeof vscode.window.tabGroups.onDidChangeTabGroups === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabGroups(() => unreadMarks.tabsChanged()));
 
   /* A dot on a chat tab's icon shows what its conversation is doing, red too for a question in its plan
      (src/host/plan-asks.js), and an envelope after its title marks a reply the user has not read yet. */
@@ -1187,7 +1193,7 @@ function start(context, log, gate, channel, core) {
     onReleased: (id, fn) => backend.onDidChangeSessions((e) => { if (e && e.sessionId === id && e.released === true) fn(); }),
     engineOf: (id) => backend.engineOf(id),
     label: (s) => {
-      const t = marks.withMarks(s.title, { steward: crowns.has(s.sessionId), unseen: s.unseen, envelope: envelope.envelope(vscode) });
+      const t = marks.withMarks(s.title, { steward: crowns.has(s.sessionId), unseen: s.unseen || unreadMarks.has(s.sessionId), envelope: envelope.envelope(vscode) });
       return temporaries.is(s.sessionId) ? marks.withTemporary(t) : t;
     },
     titleOf: (id) => {
@@ -1202,7 +1208,8 @@ function start(context, log, gate, channel, core) {
     onDidChangeLook: (fn, id) => {
       const theme = envelope.onEnvelopeChange(vscode, fn), temp = temporaries.onDidChange(() => fn()), crown = crowns.onDidChange(() => fn());
       const plan = planBar.follow(id, () => fn());
-      return { dispose: () => { theme.dispose(); temp.dispose(); crown.dispose(); plan.dispose(); } };
+      const unread = unreadMarks.onDidChange((e) => { if (!id || e.sessionId === id) fn(); });
+      return { dispose: () => { theme.dispose(); temp.dispose(); crown.dispose(); plan.dispose(); unread.dispose(); } };
     },
     log,
   });
@@ -1308,6 +1315,25 @@ function start(context, log, gate, channel, core) {
       folders.set(f.id, f.cwd);
       log(`forked ${id} as ${f.id}`);
       return openSession(f.id);
+    }),
+    /* From a chat tab's context menu, which passes that tab (and the selected tabs), and the chat page's, which acts on
+       the tab in front: the tab and the conversation's row in the session list show it unread until the user looks at
+       it again. */
+    vscode.commands.registerCommand(`${brand.prefix}.markUnread`, async (arg, selected) => {
+      const ids = unreading.chosen(arg, selected, conversationOf);
+      if (!ids.length) return false;
+      for (const id of ids) unreadMarks.mark(id);
+      if (core && typeof core.markUnread === 'function') {
+        const bySource = new Map();
+        for (const id of ids) {
+          const source = ({ claude: 'claude-code', codex: 'codex' })[engineOfId(id)] || ap.ID;
+          bySource.set(source, [...(bySource.get(source) || []), id]);
+        }
+        for (const [source, list] of bySource) {
+          try { await core.markUnread(source, list); } catch (e) { log(`marking ${list.join(', ')} unread in the session list failed: ${(e && e.message) || e}`); }
+        }
+      }
+      return true;
     }),
     /* Pause, Resume and Clear Goal: the Codex conversation named, or the one of the chat tab in front
        (engine-source.js changeGoal). Codex refusing says why in its own words. */
