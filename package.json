@@ -30,7 +30,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "In Restricted Mode the views are read only: answers are not sent and nothing is written to disk.",
+      "description": "In Restricted Mode the views are read only: answers are not sent and nothing is written to disk. The chat pages start once the workspace is trusted.",
       "restrictedConfigurations": [
         "agentPlus.chat.opencode.path",
         "agentPlus.chat.opencode.askPermissions",

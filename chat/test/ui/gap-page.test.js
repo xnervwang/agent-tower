@@ -83,13 +83,18 @@ test('the page loads highlight.js before its own script, and colours its classes
   assert.match(notices, /highlight\.js 11\.12\.0[\s\S]*BSD 3-Clause/);
 });
 
-/* ThirdPartyNotices.txt says each page library's licence text is packed beside it. */
-test('the licence of each page library that ThirdPartyNotices.txt names as packed is packed',
-  { todo: 'build/pack.sh packs no licence file of the page libraries' }, () => {
+/* The page libraries' licence texts are kept in chat/licenses, which the package carries with the rest of chat/, and
+   ThirdPartyNotices.txt names each of them. */
+test('the licence of each page library is packed in chat/licenses, and ThirdPartyNotices.txt names each file there', () => {
   const notices = fs.readFileSync(path.join(ROOT, '..', 'ThirdPartyNotices.txt'), 'utf8');
-  const named = [...notices.matchAll(/node_modules\/[^\s,]+\/LICENSE(?:-CODE)?/g)].map((m) => m[0]);
-  assert.ok(named.length > 0, 'the notices name the licence files');
-  assert.deepEqual(named.filter((f) => !PACKED.includes(f)), []);
+  const dir = path.join(ROOT, 'licenses');
+  const files = fs.readdirSync(dir).sort();
+  assert.deepEqual(files, ['codicons-code.txt', 'codicons.txt', 'entities.txt', 'highlight.js.txt', 'linkify-it.txt', 'markdown-it.txt',
+    'mdurl.txt', 'punycode.txt', 'uc.micro.txt']);
+  assert.deepEqual(files.filter((f) => !notices.includes(f)), [], 'the notices name every licence file');
+  const named = [...notices.matchAll(/chat\/licenses\/([\w.-]+\.txt)/g)].map((m) => m[1]);
+  assert.deepEqual(named.filter((f) => !files.includes(f)), [], 'and every one they name with its path is there');
+  assert.ok(/\bchat\b/.test(fs.readFileSync(path.join(ROOT, '..', 'build', 'pack.sh'), 'utf8')), 'build/pack.sh packs chat/');
 });
 
 test('the caches of coloured code and of images drop their oldest entries when they hold too many entries or too many characters, but never the newest one', () => {
