@@ -160,3 +160,23 @@ test('a Claude Code conversation takes only Claude Code\'s models, named as the 
   assert.deepEqual([yes.outcome, conv.calls[0]], ['set', ['setModel', 'claude/sonnet']]);
   delete EFFORTS[CL.id];
 });
+
+test('a Codex conversation no window shows: its file names models as Codex does, and a supervisor\'s choice is checked against it as the picker names them', async (t) => {
+  const TH = '01a20000-0000-7000-8000-0000000e0002';
+  const CX = { id: 'codex/gpt-5.1-codex', invokeId: 'gpt-5.1-codex', name: 'GPT-5.1 Codex', providerId: 'codex' };
+  const CY = { id: 'codex/gpt-5.1', invokeId: 'gpt-5.1', name: 'GPT-5.1', providerId: 'codex' };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-set-model-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const files = createModelFiles({ dir: () => dir, models: () => [A, CX, CY], now: () => 1765555200000, as: (id) => (id === TH ? { agent: 'codex', prefix: 'codex/' } : null) });
+  files.writeKept(TH, { model: CX.id, effort: 'high' }, null);
+  const kept = [];
+  const s = createSetModel({ manager: { get: () => null }, models: async () => [A, CX, CY], engineOf: (id) => (id === TH ? 'codex' : 'opencode'), files,
+    keep: async (id, choice) => { kept.push(choice); return true; }, title: () => 'Night desk', notify: () => {}, language: () => 'en', now: () => 1765555300000, log: () => {} });
+  const same = await s.setModel(TH, { model: 'gpt-5.1-codex', by: BY });
+  assert.deepEqual([same.outcome, kept], ['unchanged', []], 'the model it has, named as Codex names it, changes nothing');
+  const set = await s.setModel(TH, { model: 'gpt-5.1', effort: 'low', by: BY });
+  assert.equal(set.outcome, 'set');
+  const rec = JSON.parse(fs.readFileSync(path.join(dir, `${TH}.model.json`), 'utf8'));
+  assert.deepEqual([rec.agent, rec.model, rec.effort, rec.change.from], ['codex', 'gpt-5.1', 'low', { model: 'gpt-5.1-codex', effort: 'high' }],
+    'the file names the new model and the one before it as Codex does');
+});

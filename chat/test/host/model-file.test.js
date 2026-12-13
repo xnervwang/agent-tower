@@ -140,6 +140,37 @@ test('the user is told once about a change kept while no window showed the conve
   assert.equal(s.told.length, 1);
 });
 
+test('a Codex conversation\'s file names the Codex source and its models as Codex does, and reads back as the picker names them', (t) => {
+  const TH = '01a20000-0000-7000-8000-0000000e0001';
+  const CX = { id: 'codex/gpt-5.1-codex', invokeId: 'gpt-5.1-codex', name: 'GPT-5.1 Codex', providerId: 'codex' };
+  const CY = { id: 'codex/gpt-5.1', invokeId: 'gpt-5.1', name: 'GPT-5.1', providerId: 'codex' };
+  const CL = { id: 'claude/sonnet', invokeId: 'sonnet', name: 'Sonnet', providerId: 'claude' };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-model-file-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let clock = 1765555200000;
+  const files = createModelFiles({ dir: () => dir, models: () => [A, CL, CX, CY], now: () => clock,
+    as: (id) => (id === TH ? { agent: 'codex', prefix: 'codex/' } : null) });
+  const read = (id) => JSON.parse(fs.readFileSync(path.join(dir, `${id}.model.json`), 'utf8'));
+  const conv = conversation(CX.id, 'high', ['low', 'medium', 'high']);
+  const change = { by: 'claude-code:sup1', byTitle: 'Lead', at: 1765555100000, from: { model: CY.id, effort: 'low' } };
+  assert.equal(files.write(TH, conv, change), true);
+  assert.deepEqual(read(TH), { format: 1, agent: 'codex', writtenAt: 1765555200000, model: 'gpt-5.1-codex', label: 'GPT-5.1 Codex', effort: 'high',
+    choices: [{ model: 'gpt-5.1-codex', label: 'GPT-5.1 Codex', efforts: ['low', 'medium', 'high'] }, { model: 'gpt-5.1', label: 'GPT-5.1', efforts: [] }],
+    change: { by: 'claude-code:sup1', byTitle: 'Lead', at: 1765555100000, from: { model: 'gpt-5.1', effort: 'low' } } },
+  'the Codex source id, the model as Codex names it, only Codex\'s models among the choices, and the earlier model of a change the same way');
+  assert.deepEqual([files.read(TH).model, files.read(TH).choices.map((c) => c.model), files.read(TH).change.from.model], [CX.id, [CX.id, CY.id], CY.id],
+    'read back, the ids are the picker\'s again');
+  clock += 60000;
+  assert.equal(files.write(TH, conv), false, 'nothing but writtenAt would change, so it is not rewritten');
+  assert.equal(read(TH).change.byTitle, 'Lead', 'and the change stays while the model and effort are the ones it set');
+  assert.equal(files.writeKept(TH, { model: CY.id, effort: '' }, null), true);
+  assert.deepEqual([read(TH).model, read(TH).label, read(TH).choices.map((c) => c.model)], ['gpt-5.1', 'GPT-5.1', ['gpt-5.1-codex', 'gpt-5.1']],
+    'a choice kept for when it opens is written the same way, with the choices it had');
+  assert.equal(files.write(ID, conversation(A.id, '', [])), true);
+  assert.deepEqual([read(ID).agent, read(ID).model, read(ID).choices.map((c) => c.model)], ['opencode-plus', A.id, [A.id, CL.id, CX.id, CY.id]],
+    'an OpenCode conversation\'s file is as before');
+});
+
 test('the shared plan_common.read_model() reads the file back', { skip: !PYTHONS.length && 'no Python' }, (t) => {
   const python = PYTHONS.find(([cmd, ...pre]) => cp.spawnSync(cmd, [...pre, '-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
   if (!python) { t.skip('no Python 3.7 or later here'); return; }
