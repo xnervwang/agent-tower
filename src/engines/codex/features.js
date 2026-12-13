@@ -33,4 +33,5 @@ module.exports = [
   require('./plugin'),
   require('./elsewhere'),
   require('./session-list'),
+  require('./background'),
 ];
