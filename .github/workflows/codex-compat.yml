@@ -21,6 +21,8 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
     steps:
+      # Some checks compare source text, so no CRLF on Windows.
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
