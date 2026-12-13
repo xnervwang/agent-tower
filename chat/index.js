@@ -82,6 +82,7 @@ const ownId = require('./src/host/source-id');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
+const { createCodexWorkPlan } = require('./src/host/codex-work-plan');
 const { createFileSearch } = require('./src/host/file-search');
 const { createSelectionTracker } = require('./src/host/selection');
 const { createPlanBar } = require('./src/host/plan-bar');
@@ -446,6 +447,11 @@ function start(context, log, gate, channel, core) {
   const claudePlan = createClaudeWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
+  /* Codex's work plan plugin, and the take-over of Codex Plus's plans (src/host/codex-work-plan.js). */
+  const codexPlan = createCodexWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone,
+    channels: createChannels({ vscode, section: brand.prefix, engine: { id: 'codex', label: 'Codex' }, log }).channels });
+  subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }));
+  codexPlan.start().catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
   /* For OpenCode's plugin, for Claude Code's (claudePlan) and for Codex's in its plan folder while these pages keep its
      source and its home folder exists (Codex Plus writes its own otherwise). Codex's plan folder is written only with
      the take-over on (src/take-over.js), as Claude Code's is. */
@@ -460,6 +466,7 @@ function start(context, log, gate, channel, core) {
       try { if (hookSettings.writeClientZone(dir, zone)) log(`time zone written for the plugin in ${dir}: ${zone}`); } catch (e) { log(`writing the time zone failed: ${e.message}`); }
     }
     claudePlan.writeZone(zone);
+    codexPlan.writeZone(zone);
   };
   writeZone(timeZone);
 
@@ -1715,10 +1722,13 @@ function start(context, log, gate, channel, core) {
         steward: (id) => crowns.has(id),
         setModel: (id, args) => modelChanges.setModel(id, args),
         /* Claude Code's plugin runs its hooks with a Python looked for where OpenCode's is, the Python downloaded for
-           OpenCode's plugin among them, so the offer of Python is its too while none was found. Codex's plugin looks in a
-           folder of its own. */
-        planNotice: (engine) => (engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
-        onDidChangePlanNotice: (fn) => plan.onDidChangeNotice(fn),
+           OpenCode's plugin among them, so the offer of Python is its too while none was found. Codex's plugin has its
+           own row: the take-over, the install, the hooks to trust (src/host/codex-work-plan.js planNotice). */
+        planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
+        onDidChangePlanNotice: (fn) => {
+          const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
+          return { dispose() { for (const s of subs) s.dispose(); } };
+        },
         mark: (engine) => {
           const files = logoFiles(context.extensionPath, context.globalStorageUri.fsPath, engine);
           return files ? { light: vscode.Uri.file(files.light), dark: vscode.Uri.file(files.dark) } : null;

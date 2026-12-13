@@ -263,6 +263,21 @@
         "category": "Agent Plus"
       },
       {
+        "command": "agentPlus.chat.installCodexWorkPlanPlugin",
+        "title": "Install the Work Plan Plugin into Codex",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlus.chat.stopLoadingCodexWorkPlanPlugin",
+        "title": "Stop Loading the Work Plan Plugin in Codex",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlus.chat.trustCodexWorkPlanHooks",
+        "title": "Trust the Work Plan Hooks in Codex",
+        "category": "Agent Plus"
+      },
+      {
         "command": "agentPlus.chat.showMcpServers",
         "title": "Show MCP Servers",
         "category": "Agent Plus"
@@ -650,6 +665,18 @@
         {
           "command": "agentPlus.chat.findPython",
           "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.installCodexWorkPlanPlugin",
+          "when": "agentPlus.chat.codexWorkPlan && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.stopLoadingCodexWorkPlanPlugin",
+          "when": "agentPlus.chat.codexWorkPlan && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.trustCodexWorkPlanHooks",
+          "when": "agentPlus.chat.codexWorkPlan && isWorkspaceTrusted"
         },
         {
           "command": "agentPlus.chat.showMcpServers",
