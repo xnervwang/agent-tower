@@ -153,8 +153,18 @@ function publishDiffs() {
 }
 function forgetDiffs(panel, requestId) {
   let gone = false;
-  for (const [k, v] of openDiffs) if (v.panel === panel && (requestId === undefined || v.requestId === requestId)) { openDiffs.delete(k); gone = true; }
+  const closed = [];
+  for (const [k, v] of openDiffs) if (v.panel === panel && (requestId === undefined || v.requestId === requestId)) { openDiffs.delete(k); closed.push(k); gone = true; }
   if (gone) publishDiffs();
+  if (closed.length) closeDiffTabs(closed);
+}
+/* Closes the diff tabs of requests that are answered: their proposed change has nothing left to decide. */
+function closeDiffTabs(paths) {
+  const vscode = diffKeyVscode;
+  if (!vscode || !vscode.window || !vscode.window.tabGroups || typeof vscode.TabInputTextDiff !== 'function') return;
+  const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs)
+    .filter((t) => t.input instanceof vscode.TabInputTextDiff && t.input.modified && t.input.modified.scheme === DIFF_SCHEME && paths.includes(t.input.modified.path));
+  if (tabs.length) Promise.resolve(vscode.window.tabGroups.close(tabs, true)).catch(() => {});
 }
 
 /*
@@ -1200,7 +1210,9 @@ ${hl}<script src="${media('kit.js')}"></script>
       openDiffs.set(right.path, { panel: this, requestId });
       publishDiffs();
     }
-    await commands.executeCommand('vscode.diff', left, right, `${name} (proposed change)`, { preview: true });
+    /* Beside the conversation, which stays in view while you decide. */
+    const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
+    await commands.executeCommand('vscode.diff', left, right, `${name} (proposed change)`, { preview: true, preserveFocus: true, ...(beside !== undefined ? { viewColumn: beside } : {}) });
   }
 
   showError(err) {

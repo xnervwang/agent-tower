@@ -2977,3 +2977,14 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   display: block;
   margin-right: 0;
 }
+/* A reply's rows put the time on a line of its own, so headings, tables and lists start at the left edge instead of
+   flowing around it. */
+.msg.reply.tl > .meta {
+  float: none;
+  display: block;
+  margin-right: 0;
+}
+/* Prose stays a readable width in a wide editor; code blocks and tables may use the whole row. */
+.msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
+  max-width: 760px;
+}

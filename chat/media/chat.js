@@ -1666,6 +1666,8 @@
         entry.todoBox.hidden = !todos;
         /* A list is read at once, so its row starts open. */
         if (todos && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
+        /* So is a change to a file, once its diff is known: the diff is what one looks for. */
+        if (change && !entry.shownOnce && item.state !== 'running') { entry.shownOnce = true; setOpen(entry, true); }
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos;
         entry.outBox.hidden = !result || (!!todos && item.state !== 'error');
         /* A subagent's call shows the prompt it gave, on one line until opened, and the result it got back. */
@@ -1699,7 +1701,7 @@
         const from = el('span', 'from-sub');
         fromSubagent(from, item.subagent);
         const lines = P.requestLines(req, decided);
-        entry.heading.replaceChildren(el('span', 'perm-label', lines.label), el('span', 'tool-name', lines.tool), el('span', 'perm-summary', lines.summary), from, entry.fold);
+        entry.heading.replaceChildren(el('span', 'perm-label', lines.label), el('span', 'tool-name', lines.tool), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
         if (decided && foldedAsks.includes(item.requestId)) setFolded(item.requestId, false);
         const folded = !decided && foldedAsks.includes(item.requestId);
         entry.fold.hidden = decided;
@@ -1712,7 +1714,7 @@
         entry.desc.hidden = !lines.desc;
         entry.detail.textContent = lines.detail;
         entry.detail.hidden = !lines.detail;
-        entry.path.textContent = req.path || '';
+        entry.path.textContent = inFolder(req.path || '');
         entry.path.hidden = !req.path || (req.summary || '').includes(req.path);
         for (const b of entry.decide) {
           b.hidden = decided;
@@ -1724,6 +1726,8 @@
         entry.result.textContent = decided ? DECISION_WORDS[item.decision] || item.decision : '';
         entry.result.className = `perm-result decision-${item.decision || 'none'}`;
         entry.el.className = `permission${decided ? ` settled tl decision-${item.decision}` : ''}${folded ? ' folded' : ''}`;
+        /* A request you allowed leaves no row of its own: the tool's row that follows shows what ran. A denied one stays. */
+        entry.el.hidden = decided && (item.decision === 'allowOnce' || item.decision === 'allowSession');
         break;
       }
       case 'question': {
@@ -2187,7 +2191,10 @@
     sendBtn.classList.toggle('empty', !typed);
   }
 
+  /* The messages waiting behind the running turn, as last drawn. */
+  let queuedNow = [];
   function paintQueued(h) {
+    queuedNow = h.queued || [];
     queuedEl.replaceChildren(...(h.queued || []).map((q) => {
       const row = el('div', q.supervisor ? 'chip chip-sup' : q.sender ? 'chip chip-peer' : 'chip');
       const words = C.queuedText(q);
@@ -2600,7 +2607,7 @@
       const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open, menu: !!menu, status: head ? head.status : 'idle' });
       if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
-      else if (act === 'abort') { e.preventDefault(); api.postMessage({ type: 'abort' }); }
+      else if (act === 'abort') { e.preventDefault(); stopTurn(); }
       return;
     }
     /* The agent map covers the page, so the keys of what is under it do nothing while it is open. */
@@ -3247,7 +3254,19 @@
     e.preventDefault();
     submit();
   });
-  stopBtn.addEventListener('click', () => api.postMessage({ type: 'abort' }));
+  /*
+   * Stops the turn. OpenCode drops the messages queued behind it, so your own queued words go back into the message
+   * box, before what you were typing, rather than being lost; Claude Code and Codex keep theirs.
+   */
+  function stopTurn() {
+    const mine = AGENT === 'OpenCode' ? queuedNow.filter((q) => !q.supervisor && !q.sender && String(q.text || '').trim()).map((q) => String(q.text).trim()) : [];
+    api.postMessage({ type: 'abort' });
+    if (!mine.length) return;
+    input.value = [...mine, input.value].filter((t) => t && t.trim()).join('\n\n');
+    input.dispatchEvent(new Event('input'));
+    input.focus();
+  }
+  stopBtn.addEventListener('click', () => stopTurn());
 
   /* ---------- clicks in the log ---------- */
 

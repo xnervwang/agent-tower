@@ -191,6 +191,15 @@ function summarizeInput(name, input) {
   return json === '{}' ? '' : oneLine(json);
 }
 
+/* Whether a shell command's output ends with a non-zero exit code, as OpenCode writes it ("Exit code: 2") while it
+   reports the call as finished. */
+const SHELLS = new Set(['bash', 'shell', 'Bash', 'exec_command', 'local_shell']);
+function exitFailed(name, content) {
+  if (!SHELLS.has(String(name || ''))) return false;
+  const m = /(?:^|\n)\s*Exit code:?\s*(-?\d+)\s*$/.exec(String(content || ''));
+  return !!m && Number(m[1]) !== 0;
+}
+
 function inputText(input) {
   try {
     return clip(JSON.stringify(input == null ? {} : input, null, 2));
@@ -789,8 +798,9 @@ function reduce(s, ev, now) {
     }
 
     case 'toolResult': {
+      const call = s.turn && s.turn.tools[ev.id] ? s.items[indexOf(s.turn.tools[ev.id])] : lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
       const patch = {
-        state: ev.isError ? 'error' : 'done', result: clip(ev.content), doneAt: at,
+        state: ev.isError || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,
         display: ev.display && typeof ev.display === 'object' ? ev.display : null,
       };
       let itemId = s.turn && s.turn.tools[ev.id];
