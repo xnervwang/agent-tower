@@ -77,6 +77,10 @@
         "title": "Agent Plus: Show Status"
       },
       {
+        "command": "agentPlus.openSettings",
+        "title": "Agent Plus: Settings"
+      },
+      {
         "command": "agentPlus.restoreWebviewRequestLimit",
         "title": "Agent Plus: Put Back VS Code's Request Limit"
       },

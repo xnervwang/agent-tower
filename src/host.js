@@ -56,7 +56,7 @@ const NOTICE_DELAY_MS = 4000;
 const COMMANDS = ['refreshWorkPlan', 'openWorkPlanFile', 'showWorkPlanDetail', 'showConversations', 'answerQuestion',
   'openConversation', 'showBrief', 'goToConversation', 'showStatus', 'restoreWebviewRequestLimit', 'chooseTokenMode', 'openAttention',
   'showAttention', 'showWorkPlanOf', 'answerQuestionOf', 'writeAboutRow', 'searchSessions', 'filterSessions', 'newSessionGroup',
-  'reopenClosedConversation', 'findConversation', 'newTemporaryConversation'];
+  'reopenClosedConversation', 'findConversation', 'newTemporaryConversation', 'openSettings'];
 
 /* The interface returned when start() threw: present, so a dependent extension can tell why it was not taken. */
 function unavailable(error) {
@@ -732,6 +732,8 @@ function start(context, log, opts = {}) {
     if (name === 'showStatus') return status();
     if (name === 'restoreWebviewRequestLimit') return limit ? limit.putBack() : undefined;
     if (name === 'chooseTokenMode') return choice ? choice.choose() : undefined;
+    /* The Settings editor showing this extension's settings, the chat pages' among them. */
+    if (name === 'openSettings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${PACKAGE.publisher}.${PACKAGE.name}`);
     const fn = views && views.commands[name];
     return typeof fn === 'function' ? fn(...args) : undefined;
   };

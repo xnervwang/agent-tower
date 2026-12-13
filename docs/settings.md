@@ -65,6 +65,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **Agent Plus: Open the Work Plan File** | yes | The Work plan view's title bar, a row's right-click menu | [Work plan](work-plan.md#open-the-plan-file) |
 | **Agent Plus: Show Conversations** | yes | The Work plan view's title bar, a click on the **Conversations** status bar entry while `agentPlus.conversationsView` is on | [Conversations panel](conversations-panel.md#the-conversations-view) |
 | **Agent Plus: Show Status** | yes | | [Getting started](getting-started.md#check-that-it-works) |
+| **Agent Plus: Settings** | yes | | [Settings and commands](settings.md#settings) |
 | **Agent Plus: Put Back VS Code's Request Limit** | yes, also when no extension that uses Agent Plus is installed | | [VS Code's request limit](request-limit.md#put-the-limit-back) |
 | **Agent Plus: Choose the Token Mode** | yes | A click on the token mode entry in the status bar | [Token costs](token-costs.md#choose-a-token-mode) |
 | **Agent Plus: Show a Row of the Work Plan** | no | A click on a row of the Work plan view | [Work plan](work-plan.md#look-at-a-row) |
