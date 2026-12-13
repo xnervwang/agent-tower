@@ -1,0 +1,177 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The engines (src/engines/contract.js) behind one backend for the chat pages. Each conversation belongs to one
+ * engine, which the router learns from the lists, from creating it, or by asking the engines' owns(); an id none of
+ * them owns is OpenCode's. A model id `claude/<model>` or `codex/<model>` belongs to that engine, any other to
+ * OpenCode. One engine failing to list leaves the others' lists.
+ *
+ * createBackend({ engines, log, onListError, loadEngine }):
+ *   engines        { opencode?, claude?, codex? }: the EngineContext of each engine to load; one left out is not loaded
+ *   onListError(engineId, error)   hears an engine's failure to list, which the lists leave out
+ *   loadEngine     test seam: (id) => module, in place of require
+ */
+const { ENGINE_IDS, EngineError } = require('./contract');
+
+const MODULES = { opencode: './opencode', claude: './claude', codex: './codex' };
+const LABELS = { opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' };
+const PREFIXED = ['claude', 'codex'];
+
+/* The engine a model id names: 'claude' or 'codex' by its first part, else 'opencode'. */
+function engineOfModel(model) {
+  const id = String((model && typeof model === 'object' ? model.id : model) || '');
+  const head = id.split('/')[0];
+  return id.includes('/') && PREFIXED.includes(head) ? head : 'opencode';
+}
+
+/* A model id as its engine takes it: without the `claude/` or `codex/` prefix. */
+function bare(model) {
+  const id = String((model && typeof model === 'object' ? model.id : model) || '');
+  return engineOfModel(id) !== 'opencode' ? id.slice(id.indexOf('/') + 1) : id;
+}
+
+function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEngine } = {}) {
+  const log = (line) => { try { if (logTo) logTo(line); } catch (_) { /* not logged */ } };
+  const load = loadEngine || ((id) => require(MODULES[id]));
+
+  const loaded = new Map();
+  for (const id of ENGINE_IDS) {
+    const ctx = contexts[id];
+    if (!ctx) continue;
+    try {
+      const m = load(id);
+      if (!m || typeof m.createEngine !== 'function') { log(`the ${LABELS[id]} engine exports no createEngine; leaving it out`); continue; }
+      const e = m.createEngine(ctx);
+      if (e) loaded.set(id, e);
+    } catch (e) {
+      log(`the ${LABELS[id]} engine could not be loaded: ${(e && e.message) || e}`);
+    }
+  }
+  const fallback = loaded.has('opencode') ? 'opencode' : [...loaded.keys()][0] || '';
+  const labelOf = (id) => (loaded.get(id) && loaded.get(id).label) || LABELS[id] || id;
+
+  const owner = new Map();
+  const tag = (eid, c) => {
+    if (c && typeof c === 'object' && c.id) { owner.set(c.id, eid); if (!c.engine) c.engine = eid; }
+    return c;
+  };
+
+  /* The engine id of a conversation id, asking the engines when the router has not seen it. */
+  async function whose(id) {
+    if (owner.has(id)) return owner.get(id);
+    for (const [eid, e] of loaded) {
+      if (eid === fallback) continue;
+      let yes = false;
+      try { yes = typeof e.owns === 'function' && (await e.owns(id)) === true; } catch (_) { yes = false; }
+      if (yes) { owner.set(id, eid); return eid; }
+    }
+    return fallback;
+  }
+
+  const engineOrThrow = (eid) => {
+    const e = loaded.get(eid);
+    if (!e) throw new EngineError('notFound', `${labelOf(eid)} conversations are not available here`);
+    return e;
+  };
+
+  async function routed(id, name, ...args) {
+    const eid = await whose(id);
+    const e = engineOrThrow(eid);
+    if (typeof e[name] !== 'function') throw new EngineError('unsupported', `${e.label} cannot do ${name}()`);
+    return e[name](id, ...args);
+  }
+
+  /* Calls `name` on every engine and puts the lists together, leaving out an engine that failed. */
+  async function gather(name, what) {
+    const lists = await Promise.all([...loaded].map(([eid, e]) => Promise.resolve().then(() => e[name]()).then(
+      (l) => [eid, Array.isArray(l) ? l : []],
+      (err) => {
+        log(`listing ${labelOf(eid)} ${what} failed: ${(err && err.message) || err}`);
+        try { if (onListError) onListError(eid, err); } catch (_) { /* still listed */ }
+        return [eid, []];
+      })));
+    return lists;
+  }
+
+  const cap = (id, name, method) => {
+    const eid = id ? owner.get(id) || fallback : fallback;
+    const e = loaded.get(eid);
+    if (!e) return false;
+    return typeof e[name] === 'function' ? e[name]() === true : typeof e[method] === 'function';
+  };
+
+  return {
+    listSessions: async () => {
+      const out = [];
+      for (const [eid, l] of await gather('listSessions', 'conversations')) {
+        for (const s of l) {
+          const id = s && String(s.id || s.sessionId || '');
+          if (!id) continue;
+          owner.set(id, eid);
+          out.push({ ...s, engine: eid });
+        }
+      }
+      return out;
+    },
+    onDidChangeSessions(fn) {
+      const subs = [];
+      for (const e of loaded.values()) if (typeof e.onDidChangeSessions === 'function') subs.push(e.onDidChangeSessions(fn));
+      return { dispose() { for (const s of subs) { try { s.dispose(); } catch (_) { /* gone */ } } } };
+    },
+    /* opts: { engine?, model?, channel?, effort? }; the engine is the one asked for, else the model's. */
+    createSession: async (cwd, opts = {}) => {
+      const { engine: asked, ...rest } = opts;
+      const eid = asked || (rest.model ? engineOfModel(rest.model) : fallback);
+      const e = engineOrThrow(eid);
+      if (rest.model) rest.model = bare(rest.model);
+      return tag(eid, await e.createSession(cwd, rest));
+    },
+    session: async (id, opts = {}) => {
+      const eid = await whose(id);
+      const e = engineOrThrow(eid);
+      const where = typeof e.runningElsewhere === 'function' ? await Promise.resolve().then(() => e.runningElsewhere(id)).catch(() => '') : '';
+      if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}. Close it there to continue it here.`);
+      return tag(eid, await e.session(id, opts));
+    },
+    renameSession: (id, title) => routed(id, 'renameSession', title),
+    deleteSession: (id) => routed(id, 'deleteSession'),
+    forkSession: async (id) => tag(await whose(id), await routed(id, 'forkSession')),
+    forkBefore: async (id, messageId) => tag(await whose(id), await routed(id, 'forkBefore', messageId)),
+    rewindStage: (id, messageId) => routed(id, 'rewindStage', messageId),
+    rewindCommit: (id) => routed(id, 'rewindCommit'),
+    rewindClear: (id) => routed(id, 'rewindClear'),
+    userMessages: (id) => routed(id, 'userMessages'),
+    /* Without an id these answer for OpenCode (or the only engine); with one, for that conversation's engine. */
+    canRename: (id) => cap(id, 'canRename', 'renameSession'),
+    canFork: (id) => cap(id, 'canFork', 'forkSession'),
+    canForkBefore: (id) => cap(id, 'canForkBefore', 'forkBefore'),
+    canRewind: (id) => cap(id, 'canRewind', 'rewindStage'),
+    isChild: (id) => {
+      const e = loaded.get(owner.get(id) || fallback);
+      return !!e && typeof e.isChild === 'function' && e.isChild(id) === true;
+    },
+    listModels: async () => (await gather('listModels', 'models')).flatMap(([, l]) => l),
+    defaultModel: () => {
+      const e = loaded.get(fallback);
+      return e && typeof e.defaultModel === 'function' ? e.defaultModel() : null;
+    },
+    /* The engine id of a conversation the router has seen, or '' */
+    engineOf: (id) => owner.get(id) || '',
+    /* An engine's own object, for what only it has (OpenCode's status, restart, MCP list), or null */
+    engine: (id) => loaded.get(id) || null,
+    /* The engines that loaded: [{ id, label, loginArgs, channels(), program() }] */
+    engines: () => [...loaded].map(([id, e]) => ({
+      id, label: e.label || LABELS[id], loginArgs: Array.isArray(e.loginArgs) ? e.loginArgs.slice() : [],
+      channels: () => (contexts[id] && typeof contexts[id].channels === 'function' ? contexts[id].channels() : []),
+      program: () => Promise.resolve().then(() => (typeof e.program === 'function' ? e.program() : '')).catch(() => ''),
+    })),
+    dispose: async () => {
+      await Promise.all([...loaded.values()].map((e) => Promise.resolve().then(() => (typeof e.dispose === 'function' ? e.dispose() : undefined)).catch(() => {})));
+    },
+  };
+}
+
+module.exports = { createBackend, engineOfModel, bare };
