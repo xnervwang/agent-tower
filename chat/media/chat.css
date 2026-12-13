@@ -2020,6 +2020,40 @@ body.vscode-light .rail-btn {
   border: none;
   outline: none;
 }
+/* The layer under the box's text that marks the files picked with @ (chat.js paintMarks): laid out as the text is, its
+   own text unseen. */
+.input-wrap {
+  position: relative;
+}
+.input-marks {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 10px calc(14px + var(--bar, 0px)) 10px 14px;
+  overflow: hidden;
+  font: inherit;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+.input-wrap:not(.marked) > .input-marks {
+  display: none;
+}
+#input {
+  position: relative;
+}
+.input-marks .mention {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-focusBorder)) 24%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-focusBorder)) 24%, transparent);
+}
+body.vscode-high-contrast .input-marks .mention {
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+}
 #input::placeholder {
   color: var(--vscode-input-placeholderForeground);
   white-space: nowrap;

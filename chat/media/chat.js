@@ -3409,9 +3409,45 @@
     heldSaid = !!heldLine;
     api.postMessage({ type: 'held', on: heldSaid });
   }
+  /* The files picked with @ are marked in the box as the Claude Code panel marks its mentions: a layer under the
+     text, laid out as the text is, draws a tinted pill under each token still in the text. */
+  const inputWrap = el('div', 'input-wrap');
+  const inputMarks = el('div', 'input-marks');
+  inputMarks.setAttribute('aria-hidden', 'true');
+  input.replaceWith(inputWrap);
+  inputWrap.append(inputMarks, input);
+  let marksKey = '';
+  function paintMarks() {
+    const text = input.value;
+    const ranges = picked.length ? C.mentionRanges(text, picked) : [];
+    const key = ranges.length ? `${text}\n${ranges.map((r) => `${r.start}-${r.end}`).join(',')}` : '';
+    if (key !== marksKey) {
+      marksKey = key;
+      if (!ranges.length) inputMarks.replaceChildren();
+      else {
+        const parts = [];
+        let at = 0;
+        for (const r of ranges) {
+          if (r.start > at) parts.push(document.createTextNode(text.slice(at, r.start)));
+          parts.push(el('span', 'mention', text.slice(r.start, r.end)));
+          at = r.end;
+        }
+        parts.push(document.createTextNode(`${text.slice(at)}\n`));
+        inputMarks.replaceChildren(...parts);
+      }
+    }
+    inputWrap.classList.toggle('marked', !!ranges.length);
+    if (ranges.length) {
+      /* A box that scrolls is narrower by its scroll bar, so the layer is too. */
+      inputMarks.style.setProperty('--bar', `${Math.max(0, input.offsetWidth - input.clientWidth)}px`);
+      inputMarks.scrollTop = input.scrollTop;
+    }
+  }
+  input.addEventListener('scroll', () => { inputMarks.scrollTop = input.scrollTop; }, { passive: true });
   function saveDraft() {
     clearTimeout(draftTimer);
     draftTimer = 0;
+    paintMarks();
     tellHeld();
     api.setState({ ...(api.getState() || {}), draft: input.value, heldLine });
   }
@@ -3479,6 +3515,7 @@
   input.addEventListener('input', () => {
     saveDraftSoon();
     typedAt = performance.now();
+    paintMarks();
     paintSend();
     updateMenu();
   });

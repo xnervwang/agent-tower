@@ -85,6 +85,25 @@
     return out;
   }
 
+  /* Where the picked files are named in `text`, for the marks drawn under them: [{ start, end }] in order, not
+     overlapping, for each token (as filesInText finds them) that starts the text or follows a space. */
+  function mentionRanges(text, files) {
+    const t = String(text || '');
+    const out = [];
+    for (const f of Array.isArray(files) ? files : []) {
+      if (!f || !f.rel) continue;
+      const token = f.token || `@${f.rel}`;
+      for (let i = t.indexOf(token); i >= 0; i = t.indexOf(token, i + 1)) {
+        const after = t.charAt(i + token.length);
+        if ((i === 0 || /\s/.test(t.charAt(i - 1))) && (after === '' || /[\s.,;:!?)]/.test(after))) out.push({ start: i, end: i + token.length });
+      }
+    }
+    out.sort((a, b) => a.start - b.start || b.end - a.end);
+    const kept = [];
+    for (const r of out) if (!kept.length || r.start >= kept[kept.length - 1].end) kept.push(r);
+    return kept;
+  }
+
   /* Puts the tokens of `refs` into `text` at `caret` (the end when it is not a number), each set off by spaces;
      returns the new text and caret. */
   function insertRefs(text, caret, refs) {
@@ -348,5 +367,5 @@
   }
 
   return { slashToken, filterCommands, slashItems, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
-    commandTitle, outlineRows, subagentShare, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS };
+    commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS };
 }));
