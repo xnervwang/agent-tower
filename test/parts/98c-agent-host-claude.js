@@ -99,6 +99,15 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       eq(moved, 'moved', 'a call running in the foreground is moved to the background through the host');
       const usage = await c.contextUsage({ estimate: true });
       eq(!!(usage && Array.isArray(usage.categories) && usage.categories.length), true, "the context window's use by category comes through the host");
+      const j = seen.length;
+      const keep = c.send('fgkeep');
+      const shown2 = await until(() => seen.slice(j).find((e) => e.type === 'foreground'));
+      if (shown2) await c.runInBackground(shown2.toolId);
+      await keep;
+      const left = await until(() => seen.slice(j).find((e) => e.type === 'background' && e.status === 'running'));
+      const stopped = left && typeof c.stopBackground === 'function' ? await c.stopBackground(left.id) : null;
+      const ended = await until(() => seen.slice(j).find((e) => e.type === 'background' && e.status === 'done'));
+      eq([!!stopped && stopped.ok, !!ended], [true, true], 'what the conversation left running stops through the host, and its end reaches the window');
     }
 
     c.dispose();

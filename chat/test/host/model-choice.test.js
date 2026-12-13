@@ -114,3 +114,11 @@ test('a Deny passes its words on, and moving a call to the background and the co
   const g = withModelChoice(inner(), { needsChoice: false, choose: async () => null, tell() {} });
   assert.deepStrictEqual([await g.runInBackground('t1'), await g.contextUsage()], ['notFound', null]);
 });
+
+test('stopping what the conversation left running passes through where its engine\'s conversation can, and is absent where it cannot', async () => {
+  const c = Object.assign(inner(), { stopBackground: async (id) => ({ ok: id === 'b1', said: id === 'b1' ? '' : 'It has already ended.' }) });
+  const f = withModelChoice(c, { needsChoice: false, choose: async () => null, tell() {} });
+  const g = withModelChoice(inner(), { needsChoice: false, choose: async () => null, tell() {} });
+  assert.deepStrictEqual([await f.stopBackground('b1'), await f.stopBackground('b2'), typeof g.stopBackground],
+    [{ ok: true, said: '' }, { ok: false, said: 'It has already ended.' }, 'undefined']);
+});
