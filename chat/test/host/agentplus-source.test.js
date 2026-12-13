@@ -45,7 +45,7 @@ test('identity members', () => {
   const { source } = make(fakeManager());
   assert.strictEqual(source.protocol, 1);
   assert.strictEqual(source.id, 'opencode-plus');
-  assert.strictEqual(source.label, 'Agent Plus');
+  assert.strictEqual(source.label, 'OpenCode');
   assert.strictEqual(source.extensionId, 'xnervwang.agent-plus');
   assert.deepStrictEqual(source.features, ['shows', 'openHere']);
   assert.strictEqual(source.logo.light.fsPath, '/ext/l.svg');

@@ -58,7 +58,7 @@ test('through extension.js: a chat page\'s links to other conversations, and del
   assert.ok(sent, 'a conversations message');
   assert.deepStrictEqual(sent.self, { sourceId: 'opencode-plus', sessionId: a });
   assert.deepStrictEqual(sent.list.map((c) => c.sessionId).sort(), [a, b].sort());
-  assert.ok(sent.list.every((c) => c.sourceId === 'opencode-plus' && c.label === 'Agent Plus'));
+  assert.ok(sent.list.every((c) => c.sourceId === 'opencode-plus' && c.label === 'OpenCode'));
   assert.deepStrictEqual(api.test.links().map((c) => c.sessionId).sort(), [a, b].sort());
 
   /* A click on a conversation no other window holds opens it in this window. */

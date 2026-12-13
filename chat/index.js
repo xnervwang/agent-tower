@@ -1258,19 +1258,21 @@ function start(context, log, gate, channel, core) {
   }
 
   /* On OpenCode 2 the rows are the roots among the records the session list read last, with the titles and the new
-     conversations this window has; OpenCode 1 lists them over ACP. */
+     conversations this window has; OpenCode 1 lists them over ACP. Only OpenCode's: they are listed under the OpenCode
+     source, and Agent Plus lists the Claude Code and Codex ones under theirs. */
+  const openCodeOnly = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r && (r.engine || backend.engineOf(r.id) || 'opencode') === 'opencode');
   async function linkRows() {
     const found = await backend.detect().catch(() => null);
-    if (!found || !(found.line >= 2)) return backend.listSessions();
+    if (!found || !(found.line >= 2)) return openCodeOnly(await backend.listSessions());
     let records;
     try { records = await sessionIndex.all(); } catch (e) {
       log(`reading OpenCode's records for the conversation links failed: ${(e && e.message) || e}`);
-      return backend.listSessions();
+      return openCodeOnly(await backend.listSessions());
     }
     const rows = records.filter((r) => !r.parentId).map((r) => ({ id: r.id, title: titleOf(r.id) || r.title, cwd: r.cwd, lastActiveAt: r.lastActiveAt }));
     const listed = new Set(rows.map((r) => r.id));
     for (const s of manager.list()) {
-      if (listed.has(s.sessionId) || backend.isChild(s.sessionId)) continue;
+      if (listed.has(s.sessionId) || backend.isChild(s.sessionId) || (backend.engineOf(s.sessionId) || 'opencode') !== 'opencode') continue;
       rows.push({ id: s.sessionId, title: s.named ? s.title : '', cwd: s.cwd || '', lastActiveAt: s.lastActiveAt || 0 });
     }
     return rows.sort((a, b) => b.lastActiveAt - a.lastActiveAt).slice(0, LINK_ROWS);

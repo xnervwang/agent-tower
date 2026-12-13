@@ -48,6 +48,10 @@ const CORE_ID = 'xnervwang.agent-plus';
 const VIEW_TYPE = `${brand.prefix}.chat`;
 const SCHEME = 'agentpluschat-session';
 const EXTENSION_ID = `${brand.publisher}.${brand.packageName}`;
+/* The source's label, which Agent Plus shows as the agent's name: in its notifications, the Work plan view, the
+   Conversations hovers and the New bar. The source's conversations are OpenCode's, as the Claude Code and Codex sources
+   are named after their agents (src/host/engine-source.js). */
+const LABEL = 'OpenCode';
 /* Agent Plus waits ten seconds for a prefill and takes no answer as 'uncertain'; this answers a little before that. */
 const PREFILL_MS = 9500;
 /* How long draft() may take to put a message in the box. */
@@ -227,7 +231,7 @@ function createAgentPlusSource(deps) {
         ...(supervise ? ['supervise'] : []), ...(typeof deps.setModel === 'function' ? ['setModel'] : []), ...(deps.sessions ? deps.sessions.features : [])];
     },
     id: ownId.current(),
-    label: brand.displayName,
+    label: LABEL,
     extensionId: EXTENSION_ID,
     get logo() { try { return deps.logo ? deps.logo() : null; } catch (_) { return null; } },
     planDir: () => deps.planDir(),
