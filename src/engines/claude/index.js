@@ -16,6 +16,10 @@
  * environment with the channel's on top, else ~/.claude. The list, the transcripts and the processes are looked for in
  * every such folder, and a conversation is opened on the first channel whose folder has it.
  *
+ * Claude Code writes a conversation's transcript with its first message. A conversation started here that has none yet
+ * is kept in the engine's storage folder (src/engines/unsent-ids.js), so that its tab, restored after a reload, is still
+ * this engine's and starts as a new conversation under the same id, in its folder and on its channel.
+ *
  * A conversation another process has open is not renamed, deleted or copied here; renaming one the engine runs goes
  * through its program. A copy (forkSession) is a new conversation with its own id that starts from the other one's
  * history, through the program's --fork-session; the original is not touched.
@@ -32,6 +36,7 @@ const { createConversation } = require('./conversation');
 const { findProgram, SESSION_ID } = require('./launch');
 const { PROVIDER } = require('./mapper');
 const sessions = require('./sessions');
+const { createUnsentIds } = require('../unsent-ids');
 
 const LIST_MAX = 200;
 const MODELS_FILE = 'claude-models.json';
@@ -60,6 +65,7 @@ function createEngine(ctx = {}) {
   const open = new Map();
   const listeners = new Set();
   const summaries = new Map();
+  const unsent = createUnsentIds({ dir: ctx.storageDir, log });
   let found = null;
 
   /* The Claude Code folders the channels use, each listed once with the names of its channels. */
@@ -106,11 +112,11 @@ function createEngine(ctx = {}) {
 
   const make = (cwd, o) => {
     const c = createConversation({
-      ctx: { ...ctx, env, channels }, cwd, sessionId: o.sessionId, forkFrom: o.forkFrom, model: o.model, effort: o.effort, channel: o.channel,
+      ctx: { ...ctx, env, channels }, cwd, sessionId: o.sessionId, unsent: o.unsent, forkFrom: o.forkFrom, model: o.model, effort: o.effort, channel: o.channel,
       program, ownPids, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
     });
     open.set(c.id, c);
-    let first = !o.sessionId;
+    let first = !o.sessionId || o.unsent === true;
     c.on((ev) => { if (ev.type === 'title') { const kept = [...summaries.keys()].find((f) => f.endsWith(`${c.id}.jsonl`)); if (kept) summaries.delete(kept); } });
     c.on((ev) => {
       if (ev.type === 'turnStart' && first) { first = false; changed({}); }
@@ -128,6 +134,9 @@ function createEngine(ctx = {}) {
   const conversationOf = async (id, cwd) => {
     if (open.has(id)) return open.get(id);
     const l = located(id, cwd);
+    const kept = l ? null : unsent.get(id);
+    if (l) unsent.drop(id);
+    if (kept) return make(cwd || kept.cwd || process.cwd(), { sessionId: id, unsent: true, channel: kept.channel || undefined, model: kept.model, effort: kept.effort });
     const s = l ? sessions.summarize(l.file) : null;
     return make(cwd || (s && s.cwd) || process.cwd(), { sessionId: id, channel: l ? l.home.channels[0] : undefined });
   };
@@ -146,7 +155,7 @@ function createEngine(ctx = {}) {
     label: 'Claude Code',
     loginArgs: ['auth', 'login'],
     program,
-    owns: (id) => SESSION_ID.test(String(id || '')) && (open.has(id) || !!fileOf(id)),
+    owns: (id) => SESSION_ID.test(String(id || '')) && (open.has(id) || !!fileOf(id) || !!unsent.get(id)),
     listSessions: async () => {
       const out = [];
       const seen = new Set();
@@ -175,7 +184,11 @@ function createEngine(ctx = {}) {
       return out;
     },
     onDidChangeSessions(fn) { listeners.add(fn); return { dispose() { listeners.delete(fn); } }; },
-    createSession: async (cwd, o = {}) => make(cwd, { model: o.model, effort: o.effort, channel: o.channel }),
+    createSession: async (cwd, o = {}) => {
+      const c = make(cwd, { model: o.model, effort: o.effort, channel: o.channel });
+      unsent.add(c.id, { cwd, channel: c.channel(), model: o.model, effort: o.effort });
+      return c;
+    },
     session: async (id, o = {}) => conversationOf(id, o.cwd),
     runningElsewhere: async (id) => elsewhereOf(id),
     canRename: () => true,
@@ -198,6 +211,7 @@ function createEngine(ctx = {}) {
       }
       const file = fileOf(id);
       if (file) { sessions.removeTranscript(file); summaries.delete(file); }
+      unsent.drop(id);
       changed({});
     },
     forkSession: async (id) => {

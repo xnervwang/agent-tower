@@ -29,7 +29,8 @@
  *   program()                  Promise of the program path used when a channel names none (found on PATH, or inside
  *                              the program's own VS Code extension), or '' when there is none
  *   owns(id)                   whether a conversation id is this engine's (a boolean or a Promise of one). Asked only
- *                              for an id the router has not seen listed or created, such as a tab VS Code restored.
+ *                              for an id the router has not seen listed or created, such as a tab VS Code restored,
+ *                              which may be a conversation the engine started and that has had no message yet.
  *   listSessions()             Promise of the engine's conversations, each SessionInfo: { id, title, cwd, createdAt,
  *                              lastActiveAt, status: 'working' | 'waiting' | 'idle', waitingFor?: { kind: 'permission' |
  *                              'question', tool }, lastUserAt, lastReplyAt }, times in epoch milliseconds, plus
@@ -220,8 +221,9 @@ const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'thr
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);
 
 class EngineError extends Error {
-  /* code: 'notFound' (no such program or engine), 'elsewhere' (another process runs the conversation) or
-     'unsupported' */
+  /* code: 'notFound' (no such program or engine), 'elsewhere' (another process runs the conversation), 'unsupported',
+     or 'notKept' (the program never kept the conversation: one started here that sent no message before its program
+     stopped; the error's `engine` names the engine, and `temporary` says whether it was started as a temporary one) */
   constructor(code, message) {
     super(message);
     this.name = 'EngineError';

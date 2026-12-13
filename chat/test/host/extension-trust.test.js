@@ -36,7 +36,9 @@ const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: asyn
 /* A stand-in for Agent Plus's agentPlus interface that records the sources registered with it. */
 const sources = [];
 const core = { version: '1.4.0',
-  registerSource: (s) => { sources.push(s); return { accepted: true, code: '', reason: '', registration: { dispose() {} } }; } };
+  registerSource: (s) => { sources.push(s); return { accepted: true, code: '', reason: '', registration: { dispose() { gone.push(s.id); } } }; } };
+/* The ids of the registrations given up. */
+const gone = [];
 const context = {
   subscriptions: [],
   secrets: control.secrets,
@@ -129,6 +131,16 @@ test('once trust is granted it starts without a reload, and the chat tab already
   assert.deepStrictEqual(sources.map((s) => s.id).slice(1), ['claude-code', 'codex'],
     'Agent Plus now has the OpenCode source, then the Claude Code and Codex ones');
   assert.strictEqual(sources[0], api.test.source);
+  /* The window tests give the Claude Code and Codex ids up for their stand-ins, and take them back. */
+  const engines = api.test.engineSources;
+  assert.equal(engines.dispose(), true);
+  assert.deepStrictEqual(gone, ['claude-code', 'codex'], 'disposing gives up both ids');
+  assert.equal(engines.dispose(), true, 'twice does nothing more');
+  assert.deepStrictEqual(gone, ['claude-code', 'codex']);
+  assert.equal(engines.start(), true);
+  assert.deepStrictEqual(sources.map((s) => s.id).slice(3), ['claude-code', 'codex'], 'and starting registers them again');
+  assert.equal(engines.start(), true, 'once');
+  assert.equal(sources.length, 5);
 
   /* The tab that showed the Restricted Mode page now shows the chat page of its conversation. */
   /* The page is built once the conversation has opened, which takes longer while many tests run at once. */
@@ -168,7 +180,7 @@ test('package.json: the settings that decide how an agent is started are read fr
 test('package.json: the commands are hidden in Restricted Mode', () => {
   const c = PKG.contributes;
   const titleButton = c.menus['editor/title'].find((m) => m.command === 'agentPlus.chat.newConversationInEditor');
-  assert.deepStrictEqual(titleButton, { command: 'agentPlus.chat.newConversationInEditor', when: 'isWorkspaceTrusted', group: 'navigation' },
+  assert.deepStrictEqual(titleButton, { command: 'agentPlus.chat.newConversationInEditor', when: 'isWorkspaceTrusted', group: 'navigation@0.5' },
     'every editor has the New Conversation button once the workspace is trusted');
   for (const id of COMMANDS) {
     const entry = c.menus.commandPalette.find((e) => e.command === id);

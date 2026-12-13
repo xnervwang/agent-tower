@@ -86,6 +86,7 @@ function questionForm(input) {
  *   ctx              the engine's context (channels(), env, log)
  *   cwd              the folder the conversation works in
  *   sessionId        an existing conversation's id; without one a new conversation is started
+ *   unsent           with sessionId: the conversation has no transcript yet, so it starts as a new one under that id
  *   forkFrom         for a new conversation, the id of the one it copies (the program's --fork-session)
  *   model, effort, channel, permissionMode   to start with
  *   program()        Promise of the program to start when the channel names none
@@ -110,7 +111,7 @@ function createConversation(opts) {
   let effort = EFFORTS.includes(opts.effort) ? opts.effort : '';
   let mode = MODES.includes(opts.permissionMode) ? opts.permissionMode : '';
   let channel = (opts.channel && channelsOf().some((c) => c.name === opts.channel)) ? opts.channel : '';
-  let filed = existing;
+  let filed = existing && opts.unsent !== true;
   let proc = null, proto = null, starting = null, info = null, commands = [];
   let stderr = '';
   const listeners = new Set();

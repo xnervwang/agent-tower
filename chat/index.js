@@ -320,7 +320,15 @@ function start(context, log, gate, channel, core) {
     keepInterrupted: (id) => interrupted.save(id),
     keepUnsent: (id, items) => unsent.save(id, items),
     makeConversation: async ({ id }) => {
-      const inner = made.get(id) || await backend.session(id, folders.has(id) ? { cwd: folders.get(id) } : {});
+      let inner = made.get(id);
+      if (!inner) {
+        try {
+          inner = await backend.session(id, folders.has(id) ? { cwd: folders.get(id) } : {});
+        } catch (e) {
+          if (e && e.code === 'notKept') replaceNotKept(id, e);
+          throw e;
+        }
+      }
       made.delete(id);
       noteVersion();
       let events = [];
@@ -913,6 +921,23 @@ function start(context, log, gate, channel, core) {
   const loadTimer = setTimeout(() => { loadRestored().catch((e) => log(`loading the restored chat tabs failed: ${(e && e.message) || e}`)); }, 8000);
   subs.push({ dispose: () => clearTimeout(loadTimer) });
 
+  /*
+   * A tab restored after a reload whose conversation its program never kept (an engine's notKept error, as Codex gives
+   * for one that had no message): a new conversation of the same engine opens in its place and the old tab closes.
+   * Nothing is done when no tab shows the conversation.
+   */
+  function replaceNotKept(id, e) {
+    const tabs = chatTabs(id);
+    if (!tabs.length) return;
+    log(`${id} was never kept by ${e.engine || 'its program'}; starting a new conversation in its place`);
+    setTimeout(async () => {
+      try {
+        const next = await newConversationId({ engine: e.engine || '', temporary: e.temporary === true });
+        if (next) for (const t of chatTabs(id)) await vscode.window.tabGroups.close(t, true);
+      } catch (err) { log(`replacing ${id} failed: ${(err && err.message) || err}`); }
+    }, 0);
+  }
+
   /* Starts a conversation and opens its tab; resolves with its id, or '' when either failed. A temporary one's id is
      returned even if its tab did not open: Agent Plus registers it and later deletes it like any closed temporary
      conversation. */
@@ -1405,15 +1430,27 @@ function start(context, log, gate, channel, core) {
     return vscode.commands.executeCommand('setContext', CONTEXT_AGENT_PLUS, r.accepted);
   }).catch((e) => log(`Agent Plus registration failed: ${(e && e.message) || e}`));
   /* Registers these pages' Claude Code and Codex conversations with Agent Plus, for each agent whose own extension is
-     not installed. */
-  if (core) {
+     not installed. The window tests give the two ids up while stand-ins of Claude Code Plus and Codex Plus register
+     them, and take them back after (engineSources in the tests' handle). */
+  let engineSources = null;
+  const startEngineSources = () => {
+    if (!core || engineSources) return !!engineSources;
     try {
-      subs.push(require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, open: (id) => openSession(id),
+      engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, open: (id) => openSession(id),
         create: (engine) => newConversationId({ engine }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
-        installed: (extensionId) => !!vscode.extensions.getExtension(extensionId), log }));
-    } catch (e) { log(`registering the Claude Code and Codex conversations failed: ${(e && e.message) || e}`); }
-  }
+        installed: (extensionId) => !!vscode.extensions.getExtension(extensionId), log });
+    } catch (e) { log(`registering the Claude Code and Codex conversations failed: ${(e && e.message) || e}`); engineSources = null; }
+    return !!engineSources;
+  };
+  const stopEngineSources = () => {
+    const was = engineSources;
+    engineSources = null;
+    if (was) { try { was.dispose(); } catch (_) { /* gone */ } }
+    return true;
+  };
+  startEngineSources();
+  subs.push({ dispose: stopEngineSources });
 
   running = { manager, backend, registration: null };
   log(`activated ${context.extension ? context.extension.packageJSON.version : ''}`.trim());
@@ -1433,6 +1470,8 @@ function start(context, log, gate, channel, core) {
          times the sign-in ran. */
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),
       loadRestored: () => loadRestored(),
+      /* dispose() gives up the claude-code and codex ids of the conversations these pages run, start() takes them back. */
+      engineSources: { dispose: () => stopEngineSources(), start: () => startEngineSources() },
       chatPages: () => [...chats].map((c) => c.conversation && c.conversation.id).filter(Boolean),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
       /* Tells the session list's source that what it reads changed, as a DB change or another window would. */

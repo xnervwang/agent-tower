@@ -12,6 +12,12 @@
  * A conversation another process has loaded (Codex's panel, the terminal interface, `codex exec`) holds Codex's writer
  * lock, and only that process can drive it; session() refuses it with an `elsewhere` error
  * (src/engines/codex/holders.js).
+ *
+ * Codex writes a conversation down with its first turn, so one started here and never sent a message is gone once its
+ * app-server stops. Such a conversation is kept in the engine's storage folder (src/engines/unsent-ids.js): its tab,
+ * restored after a reload, is still this engine's, and session() refuses it with a `notKept` error that says so, for
+ * the chat pages to start a new one in its place. Such a conversation is not looked for in other processes: the
+ * window's app-server before the reload may hold it for a moment yet, and nothing can drive it again anyway.
  */
 const fs = require('fs');
 const os = require('os');
@@ -22,6 +28,7 @@ const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./ma
 const { lockHolders, holderKind, isHeldError } = require('./holders');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
+const { createUnsentIds } = require('../unsent-ids');
 
 const ID = 'codex';
 const LABEL = 'Codex';
@@ -35,6 +42,8 @@ const RESUME_RETRY_MS = 2000;
 /* After thread/unsubscribe, an app-server that keeps running can hold the conversation's lock for about a minute. */
 const MOVE_WAIT_MS = 75000;
 const MODEL_PAGES = 5;
+/* What the app-server answers to resuming a conversation it has no record of. */
+const NO_RECORD = /no rollout found/i;
 
 /* The codex program that Codex's VS Code extension ships under bin/<platform>/ in `extensionPath`. */
 function bundledCodex(extensionPath, { platform = process.platform, arch = process.arch } = {}) {
@@ -119,6 +128,7 @@ function createEngine(ctx = {}) {
   const servers = new Map();
   const open = new Map();
   const sessionListeners = new Set();
+  const unsent = createUnsentIds({ dir: ctx.storageDir, log });
   let models = [];
   let modelsAt = 0;
 
@@ -262,7 +272,7 @@ function createEngine(ctx = {}) {
     program,
     async owns(id) {
       if (!THREAD_ID.test(String(id || ''))) return false;
-      if (open.has(id)) return true;
+      if (open.has(id) || unsent.get(id)) return true;
       try { const s = await server(); await s.request('thread/read', { threadId: id, includeTurns: false }); return true; } catch (_) { return false; }
     },
     async listSessions() {
@@ -290,6 +300,7 @@ function createEngine(ctx = {}) {
          out of its lists. */
       const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(opts.ephemeral ? { ephemeral: true } : {}) });
       const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '' });
+      unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.ephemeral === true });
       fireSessions({ sessionId: conv.id });
       return conv;
     },
@@ -297,15 +308,24 @@ function createEngine(ctx = {}) {
       if (open.has(id)) return open.get(id);
       const channel = pick(opts.channel);
       const s = await server(channel.name);
-      const elsewhere = holderOf(id, s);
+      const kept = unsent.get(id);
+      const elsewhere = kept ? '' : holderOf(id, s);
       if (elsewhere) throw new EngineError('elsewhere', `This conversation is open in ${elsewhere}`);
       await modelList(s).catch((e) => log(`model/list: ${e.message}`));
       /* Without its turns, which history() reads when the page asks for them. */
-      const r = await resume(s, id, { cwd: opts.cwd || '' });
+      let r;
+      try {
+        r = await resume(s, id, { cwd: opts.cwd || '' });
+      } catch (e) {
+        if (!kept || !NO_RECORD.test(String((e && e.message) || ''))) throw e;
+        unsent.drop(id);
+        throw Object.assign(new EngineError('notKept', 'Codex keeps a conversation only once its first message is sent, and this one had none'), { engine: ID, temporary: kept.temporary });
+      }
+      unsent.drop(id);
       return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '' });
     },
     async runningElsewhere(id) {
-      if (open.has(id)) return '';
+      if (open.has(id) || unsent.get(id)) return '';
       const entry = servers.get(pick().name);
       return holderOf(id, entry && entry.handle);
     },
@@ -329,6 +349,7 @@ function createEngine(ctx = {}) {
       const s = await server();
       const conv = open.get(id);
       if (conv) conv.dispose();
+      unsent.drop(id);
       await s.request('thread/delete', { threadId: id });
       fireSessions({});
     },
