@@ -8,16 +8,17 @@
  * stream-json input and output (conversation.js), listed and replayed from Claude Code's own transcripts
  * (sessions.js).
  *
- * The list is the transcripts written last across every project folder, at most LIST_MAX, each read again only when
- * its size or modification time changed. A conversation the engine runs reports its own status and times.
+ * The list holds at most LIST_MAX transcripts, the ones written most recently in any project folder; a transcript is
+ * read again only when its size or modification time changed. A conversation the engine runs reports its own status
+ * and times.
  *
- * Each channel's program keeps its conversations under the Claude Code folder its environment names (the extension's
- * with the channel's on top: CLAUDE_CONFIG_DIR, else ~/.claude). The list, the transcripts and the processes are looked
- * for in every such folder, and a conversation is opened on the first channel whose folder has it.
+ * Each channel's program keeps its conversations in its own Claude Code folder: CLAUDE_CONFIG_DIR from the extension's
+ * environment with the channel's on top, else ~/.claude. The list, the transcripts and the processes are looked for in
+ * every such folder, and a conversation is opened on the first channel whose folder has it.
  *
  * A conversation another process has open is not renamed, deleted or copied here; renaming one the engine runs goes
- * through its program. A copy (forkSession) is a new conversation that starts as the other one stands, through the
- * program's --fork-session, with its own id; the original is not touched.
+ * through its program. A copy (forkSession) is a new conversation with its own id that starts from the other one's
+ * history, through the program's --fork-session; the original is not touched.
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
@@ -41,7 +42,6 @@ const ALIASES = Object.freeze([
   { value: 'haiku', displayName: 'Haiku', supportsEffort: false },
 ]);
 
-/* A ModelInfo for one of the models the program lists in its answer to initialize. */
 function modelInfo(m, known) {
   const value = String(m.value);
   return {
@@ -62,7 +62,7 @@ function createEngine(ctx = {}) {
   const summaries = new Map();
   let found = null;
 
-  /* The Claude Code folders of the channels, each once: { dir, env, channels } with the names of the channels using it. */
+  /* The Claude Code folders the channels use, each listed once with the names of its channels. */
   const homes = () => {
     const out = [];
     for (const ch of channels()) {
@@ -125,7 +125,6 @@ function createEngine(ctx = {}) {
     if (!other) return '';
     return other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel' : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
   };
-  /* The conversation of an id, opened when the engine has not opened it yet. */
   const conversationOf = async (id, cwd) => {
     if (open.has(id)) return open.get(id);
     const l = located(id, cwd);
@@ -159,7 +158,7 @@ function createEngine(ctx = {}) {
         if (!s || seen.has(s.id)) continue;
         seen.add(s.id);
         const row = { id: s.id, title: s.title, cwd: s.cwd, createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt };
-        /* A folder only one channel uses tells which channel ran the conversation. */
+        /* When only one channel uses the folder, that channel ran the conversation. */
         if (h.channels.length === 1) row.channel = h.channels[0];
         out.push(row);
       }

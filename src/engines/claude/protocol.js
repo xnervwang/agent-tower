@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * The stream-json protocol of Claude Code's program over a pair of streams: one JSON object per line each way.
+ * Claude Code's stream-json protocol: one JSON object per line on the program's stdin and stdout.
  *
- * Messages that are not control traffic (system, stream_event, assistant, user, result and the rest) go to `onMessage`.
- * Requests sent from here (`request`: initialize, interrupt, set_model and the like) carry a request_id and are settled
- * by the control_response with that id: a `success` resolves with its `response`, an `error` rejects with its text and
- * code. Requests the program sends (control_request: can_use_tool and others) go to the handler registered for their
- * subtype, whose result is sent back as the success response; a subtype with no handler, or a handler that throws, is
- * answered with an error so that the program does not wait for it. A control_cancel_request withdraws a request the
- * program sent earlier; its handler's `signal` is aborted.
+ * Messages other than control traffic (system, stream_event, assistant, user, result) go to `onMessage`. Requests sent
+ * from here (`request`, such as initialize or interrupt) carry a request_id and are settled by the control_response
+ * with that id: a `success` resolves with its `response`, an `error` rejects with its text and code. Requests the
+ * program sends (control_request, such as can_use_tool) go to the handler registered for their subtype, whose result
+ * is sent back as the success response; a subtype with no handler, or a handler that throws, is answered with an error
+ * so that the program does not wait for it. A control_cancel_request withdraws a request the program sent earlier; its
+ * handler's `signal` is aborted.
  *
  * A line that is not JSON is passed to `onNoise` (the program writes some of its warnings to stdout) and dropped.
  */
@@ -28,7 +28,7 @@ class ControlError extends Error {
 }
 
 /*
- * `output` is the program's stdout (a readable stream), `input` its stdin (a writable stream).
+ * `output` is the program's stdout, `input` its stdin.
  *   onMessage(msg)    every message that is not control traffic, in order
  *   onNoise(line)     a line that is not JSON
  *   onClose()         once output has ended
@@ -116,13 +116,13 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
   return {
     /* Sends a message that is not a control request, such as a user message. False when the program's input is gone. */
     send: (msg) => write(msg),
-    /* Sends a control request; resolves with the response's `response`, rejects with a ControlError. */
+    /* Sends a control request; a `timeout` of 0 waits for the answer without a limit. */
     request(subtype, fields = {}, { timeout = timeoutMs } = {}) {
       if (closed) return Promise.reject(new ControlError('Claude Code is not running.', 'closed'));
       const id = `req_${Date.now().toString(36)}_${++seq}`;
       return new Promise((resolve, reject) => {
         const timer = timeout > 0 ? setTimeout(() => {
-          if (pending.delete(id)) reject(new ControlError(`Claude Code did not answer ${subtype} in time.`, 'timeout'));
+          if (pending.delete(id)) reject(new ControlError(`Claude Code did not answer the ${subtype} request in time.`, 'timeout'));
         }, timeout) : null;
         pending.set(id, { resolve, reject, timer });
         if (!write({ type: 'control_request', request_id: id, request: { subtype, ...fields } })) {
@@ -132,7 +132,6 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
         }
       });
     },
-    /* Registers the handler of a control request the program sends; returns a function that removes it. */
     handle(subtype, fn) { handlers.set(subtype, fn); return () => { if (handlers.get(subtype) === fn) handlers.delete(subtype); }; },
     /* Feeds text as if it came from the program, for a caller that reads the stream itself. */
     feed(chunk) { buf += chunk; let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); dispatch(line); } },

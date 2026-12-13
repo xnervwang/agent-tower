@@ -14,31 +14,31 @@
  * An engine's module exports createEngine(ctx) and returns an Engine.
  *
  * ctx (EngineContext):
- *   log(line)                  the extension's log
- *   channels()                 the engine's channels as the settings give them now (src/engines/channels.js), the
- *                              default first; read it each time a process starts
+ *   log(line)                  writes a line to the extension's log
+ *   channels()                 the engine's channels from the current settings (src/engines/channels.js), the default
+ *                              first; read it each time a process starts
  *   onDidChangeChannels(fn)    { dispose }; fn() after the user changes them
- *   storageDir                 a folder of the extension's own on this machine, for the engine's files
+ *   storageDir                 the extension's storage folder for the engine's files
  *   env                        the environment the extension runs in; a program gets it with the channel's on top
  *
  * Engine:
  *   id, label                  'opencode' and 'OpenCode', 'claude' and 'Claude Code', 'codex' and 'Codex'
  *   loginArgs                  the arguments that sign in to the program's own account, such as ['auth', 'login']; the
- *                              extension runs them in a terminal with the channel's program, arguments and environment
- *                              before them, and never sees the account's tokens
- *   program()                  Promise of the path of the program the engine starts when a channel names none (on
- *                              PATH, or inside the program's own VS Code extension), or '' when there is none
- *   owns(id)                   boolean or Promise of one: whether a conversation id is this engine's. Asked only for an
- *                              id the router has not seen in a list or a creation, such as a tab VS Code restored.
+ *                              extension runs them in a terminal after the channel's program and arguments, with its
+ *                              environment, and never sees the account's tokens
+ *   program()                  Promise of the program path used when a channel names none (found on PATH, or inside
+ *                              the program's own VS Code extension), or '' when there is none
+ *   owns(id)                   whether a conversation id is this engine's (a boolean or a Promise of one). Asked only
+ *                              for an id the router has not seen listed or created, such as a tab VS Code restored.
  *   listSessions()             Promise of the engine's conversations, each SessionInfo: { id, title, cwd, createdAt,
  *                              lastActiveAt, status: 'working' | 'waiting' | 'idle', waitingFor?: { kind: 'permission' |
  *                              'question', tool }, lastUserAt, lastReplyAt }, times in epoch milliseconds, plus
- *                              `channel`, the name of the channel it last ran on when the engine knows it
+ *                              `channel`, the channel the conversation last ran on, if the engine knows
  *   onDidChangeSessions(fn)    { dispose }; fn({ sessionId }) when one changes, fn({}) when the list does
  *   createSession(cwd, opts)   Promise of a new Conversation. opts: { model?, channel?, effort? }, `model` without the
  *                              engine's prefix and `channel` a name from ctx.channels(). The program may start only
  *                              when the first message is sent.
- *   session(id, { cwd })       Promise of the Conversation of an existing conversation
+ *   session(id, { cwd })       Promise of a Conversation for an existing conversation id
  *   runningElsewhere(id)       Promise of '' or a short phrase naming where the conversation runs now, such as "Claude
  *                              Code's panel"; the router then does not open it, so that one conversation is never
  *                              driven by two programs at once
@@ -49,13 +49,14 @@
  *                              canFork() saying whether they work
  *   dispose()                  Promise; stops every process the engine started
  *
- * A Conversation of an engine carries `engine`, the engine's id. Among its options() are { id: 'channel', name:
+ * Each Conversation has an `engine` field with its engine's id. Among its options() are { id: 'channel', name:
  * 'Channel', value, values } when the engine has more than one channel, and { id: 'effort', ... } when the model has
- * levels; setOption('channel', name) before the first message changes where the program runs, and after it restarts
- * the program on the same conversation, or rejects when the program cannot do that.
+ * levels. Before the first message, setOption('channel', name) only changes where the program will run; after it, the
+ * conversation goes on in the new channel's program, and setOption rejects when it cannot, for example while a turn
+ * runs.
  *
- * Events are the AgentEvents below. A program's own tool names stay as they are (Bash, Edit, Read, shell,
- * apply_patch, ...); the chat page knows how to show the common ones.
+ * In the AgentEvents below, a program's own tool names stay as they are (Bash, Edit, Read, shell, apply_patch, ...);
+ * the chat page knows how to show the common ones.
  */
 
 /**
@@ -121,7 +122,7 @@
  *                    agent's id of that message (rewinding goes by it).
  *   text, reasoning  a replayed one may carry the `at` of its message.
  *   at               in a replayed event, 0 says the engine does not know when it happened, and its row shows no time;
- *                    a replayed event without `at` takes the time of the event before it.
+ *                    without `at`, a replayed event takes the time of the one before it.
  *   permission       `toolId` names the call that asked.
  *   usage            when the agent reports `contextWindow`, the share in use can be shown before the model list knows
  *                    the window.
@@ -219,8 +220,8 @@ const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'thr
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);
 
 class EngineError extends Error {
-  /* code: 'notFound' (the program or the engine is not there), 'elsewhere' (the conversation runs in another
-     process), 'unsupported' (the engine cannot do it) */
+  /* code: 'notFound' (no such program or engine), 'elsewhere' (another process runs the conversation) or
+     'unsupported' */
   constructor(code, message) {
     super(message);
     this.name = 'EngineError';

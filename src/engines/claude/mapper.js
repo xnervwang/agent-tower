@@ -4,25 +4,23 @@
 
 'use strict';
 /*
- * Claude Code's stream-json messages as agent events: the events a chat page draws a conversation from, as OpenCode
- * Agent Plus's chat page defines them (turnStart, userMessage, text, reasoning, toolCall, toolResult, permission,
- * question, usage, turnEnd and the rest).
+ * Claude Code's stream-json messages as the AgentEvents of src/engines/contract.js.
  *
  * With --include-partial-messages the program sends each model call twice over: as stream_event deltas while it
- * streams, and as one assistant message per content block once the block is complete. Text and reasoning are taken
- * from the deltas, so they show as they arrive; a block whose message streamed no deltas (a program run without that
- * option, a reply the program made up itself) is taken from the assistant message instead. Tool calls are taken from
- * the assistant message, which has the whole input.
+ * streams, and as one assistant message per content block once the block is complete. Text and reasoning come from
+ * the deltas, so they show as they arrive; a block whose message streamed no deltas (a program run without that
+ * option, a reply the program made up itself) comes from the assistant message instead, as do tool calls, whose whole
+ * input only the assistant message has.
  *
  * A subagent's messages carry the id of the tool call that started it in parent_tool_use_id; they become `subagent`
  * events of that call, titled by the call's description.
  *
  * Every turn ends with a result message, which carries the stop reason, the whole session's cost so far and the
- * figures of each model. A turn the program begins on its own (a background task it waited for finished) starts with
- * content and no message from here, and is reported as a turnStart with `unsolicited: true`.
+ * figures of each model. The program also begins turns on its own, when a background task it waited for has finished;
+ * such a turn starts with content and no message from here, and is reported as a turnStart with `unsolicited: true`.
  *
- * Beyond those events, `notice` carries a warning the program showed the user (a model the organisation does not
- * allow, and the model it used instead); the conversation logs it rather than passing it to the chat page.
+ * `notice` is an extra event for a warning the program showed the user (a model the organization does not allow, and
+ * the model it used instead); the conversation logs it and does not pass it to the chat page.
  */
 const PROVIDER = 'claude';
 const AGENT_TOOLS = new Set(['Task', 'Agent']);
@@ -32,21 +30,19 @@ const STOP = Object.freeze({ end_turn: 'endTurn', stop_sequence: 'endTurn', tool
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const timeOf = (msg, now) => { const t = msg && Date.parse(msg.timestamp || msg.written_at || ''); return t > 0 ? t : now(); };
 
-/* The text of a tool result's content, which is a string or an array of text and image parts. */
 function resultText(content) {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
   return content.map((p) => (p && p.type === 'text' ? String(p.text || '') : p && p.type === 'image' ? '[image]' : '')).filter(Boolean).join('\n');
 }
 
-/* The text of a user message, which is a string or an array of parts. */
 function userText(content) {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
   return content.filter((p) => p && p.type === 'text').map((p) => String(p.text || '')).join('\n');
 }
 
-/* A ProviderError for a failed turn, from the HTTP status of the model call and the program's own words. */
+/* A ProviderError for a failed turn, from the HTTP status of the model call and the program's error text. */
 function errorOf(result) {
   const words = Array.isArray(result.errors) && result.errors.length ? result.errors.join('\n')
     : typeof result.result === 'string' && result.result ? result.result : 'Claude Code ended the turn with an error.';
@@ -59,17 +55,14 @@ function errorOf(result) {
   return { kind: 'unavailable', message: words };
 }
 
-/* The usage figures of one model call, with the share of the context window it took. */
+/* The usage figures of one model call; contextUsed is its input, cache and output tokens together. */
 function usageOf(u) {
   const input = num(u.input_tokens), output = num(u.output_tokens);
   const cacheRead = num(u.cache_read_input_tokens), cacheWrite = num(u.cache_creation_input_tokens);
   return { input, output, cacheRead, cacheWrite, contextUsed: input + cacheRead + cacheWrite + output };
 }
 
-/*
- * The permission request of a can_use_tool request: { kind, tool, summary, detail?, path?, command?, diff? }, kind
- * being edit, write, command, read-outside or other.
- */
+/* The PermissionRequest (src/engines/contract.js) of a can_use_tool request. */
 function permissionOf(req) {
   const tool = String(req.tool_name || '');
   const input = req.input && typeof req.input === 'object' ? req.input : {};
@@ -93,14 +86,16 @@ function permissionOf(req) {
 }
 
 /*
- * One mapper per conversation. `now` gives the time of events that carry none. `id()` names a turn the program began.
+ * One mapper per conversation. `now` stamps the events of a message that has no timestamp. `newTurnId()` names a turn
+ * the program began.
  */
 function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toString(36)}` } = {}) {
   const state = { sessionId: '', model: '', permissionMode: '', tools: [], contextWindow: 0, costSoFar: null };
   let turn = null;
   const streamed = new Set();
   const subagents = new Map();
-  /* The context the last model call of the conversation took, which the turn's own usage does not say. */
+  /* The context size of the conversation's last model call; the result message's usage covers the whole turn and
+     does not give it. */
   let lastContext = 0;
 
   const begin = (out, at, unsolicited) => {
@@ -223,12 +218,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
 
   return {
     state,
-    /* Marks the start of a turn begun here, for the turnStart sent with the message. */
+    /* Sets the id of a turn the conversation began with a message, or '' when none runs. */
     startTurn(turnId) { turn = { id: turnId, interrupted: false }; },
     /* Marks the turn as stopped from here, so that its end is reported as aborted whatever the program says. */
     interrupted() { if (turn) turn.interrupted = true; },
     get turnId() { return turn ? turn.id : ''; },
-    /* The AgentEvents of one message from the program. */
     feed(msg) {
       const out = [];
       if (!msg || typeof msg !== 'object') return out;
@@ -246,7 +240,6 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
 }
 
-/* The slash commands of an initialize response or a commands_changed message. */
 function commandsOf(list) {
   return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name)
     .map((c) => ({ name: c.name, description: String(c.description || '') }));

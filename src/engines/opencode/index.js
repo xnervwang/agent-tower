@@ -4,10 +4,9 @@
 
 'use strict';
 /*
- * The OpenCode engine (src/engines/contract.js): OpenCode's server over ACP, as chat/src/opencode/index.js drives it,
- * or the module AGENT_PLUS_CHAT_TEST_BACKEND names in the window tests. ctx.opencode() gives the options that module
- * starts OpenCode with (its path, environment, permissions and folder). Besides the engine's calls it keeps what only
- * OpenCode has: bedrockStatus, detect, restart, info, mcpList, dataPaths, credentials, refreshModels and the rest.
+ * The OpenCode engine wraps chat/src/opencode/index.js, which drives OpenCode's server over ACP; the window tests put
+ * the module named by AGENT_PLUS_CHAT_TEST_BACKEND in its place. ctx.opencode() gives the options that module starts
+ * OpenCode with (its path, environment, permissions and folder).
  */
 
 function createEngine(ctx) {
@@ -27,7 +26,7 @@ function createEngine(ctx) {
     program: async () => {
       try { const found = await oc.detect(); return (found && found.path) || ''; } catch (_) { return ''; }
     },
-    /* The router asks the other engines first; an id none of them owns is OpenCode's. */
+    /* The router does not ask the fallback engine; every id the other engines do not own is OpenCode's. */
     owns: () => true,
     session: typeof oc.session === 'function' ? (id, o) => oc.session(id, o) : (id, o) => oc.openSession(id, o),
   });
