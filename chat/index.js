@@ -63,7 +63,7 @@ const takeOverSetting = require('../src/take-over');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice } = require('./src/host/model-choice');
 const { createProviderConfig } = require('./src/host/provider-config');
-const { historyFor } = require('./src/host/history');
+const { historyFor, keepEarlier } = require('./src/host/history');
 const { ChatEditorProvider } = require('./src/host/chat-editor');
 const chatSidebar = require('./src/host/chat-sidebar');
 const { createInterrupted } = require('./src/host/interrupted');
@@ -466,14 +466,21 @@ function start(context, log, gate, channel, core) {
     },
   };
 
-  /* Focus view and the pinned prompt (agentPlus.chat.focusView, .pinPrompt) go to every chat page as they change. */
+  /* Focus view, the pinned prompt and the colour of your own messages (agentPlus.chat.focusView, .pinPrompt,
+     .userMessageColor) go to every chat page as they change; a value set for the colour that is none gets a warning. */
   const view = {
     focus: () => vscode.workspace.getConfiguration(brand.prefix).get('focusView', false) === true,
     pin: () => vscode.workspace.getConfiguration(brand.prefix).get('pinPrompt', true) !== false,
     setFocus: (on) => vscode.workspace.getConfiguration(brand.prefix).update('focusView', on === true, vscode.ConfigurationTarget.Global),
+    userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
   };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
+    const color = e.affectsConfiguration(`${brand.prefix}.userMessageColor`);
+    if (color || e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
+    const typed = color ? String(view.userColor() || '').trim() : '';
+    if (typed && !require('./src/ui/chat-panel').ownColor(typed)) {
+      noticeTime.warning(vscode, `"${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); your messages keep their colour.`);
+    }
   }));
 
   const links = createConversationLinks({
@@ -562,9 +569,11 @@ function start(context, log, gate, channel, core) {
       },
       listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
-      respond: (requestId, decision) => (decision === 'deny' ? conv.respond(requestId, decision) : saveEdited().then(() => conv.respond(requestId, decision))),
+      respond: (requestId, decision, opts) => (decision === 'deny' ? conv.respond(requestId, decision, opts) : saveEdited().then(() => conv.respond(requestId, decision))),
       beforeSend: saveEdited,
       history: conv.saved ? conv.saved.records : [],
+      /* Earlier turns a tab loaded are kept, for the conversation's tabs opened later in this window. */
+      onEarlier: (older, before) => { conv.saved = keepEarlier(conv.saved, older, before); },
       model: conv.model || infoOf(conv.modelName),
       modelInfo: (providerId, modelId) => models.cached(providerId ? `${providerId}/${modelId}` : modelId) || models.cached(modelId),
       findFiles: (vscode.workspace.workspaceFolders || []).some((f) => f.uri.scheme === 'file') ? (query) => files.search(query) : undefined,
@@ -629,7 +638,7 @@ function start(context, log, gate, channel, core) {
     if (draft) { drafts.delete(entry.id); chat.compose({ draft }); }
     /* Another page of this conversation has the turns this window ran since it opened, which conv.saved lacks. */
     const twin = [...chats].find((c) => c !== chat && !c.disposed && c.conversation === conv);
-    if (twin) chat.adopt(twin.state);
+    if (twin) chat.adopt(twin.state, twin.events);
     else for (const ev of (conv.saved && conv.saved.events) || []) chat.dispatch(ev);
     /* Shows the model a turn runs on (turnStart.modelId) and, after the model's first call, the context window
        OpenCode has learned for it. */

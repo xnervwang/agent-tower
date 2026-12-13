@@ -32,14 +32,27 @@
  * counts are not those of the call that left the context, such as a whole turn's): from the usage event that gave the
  * context its size.
  *
+ * The reducer also takes a `context` event, the agent's own account of what fills the context, which the AgentEvent
+ * types of src/engines/contract.js do not list:
+ *   { type: 'context', used?, window?, autoCompactAt?, categories?: [{ label, tokens, free? }], memoryFiles?: [{ path, tokens }] }
+ * `used` and `window` are the agent's count of the context in use and of the window, `autoCompactAt` the count at which
+ * the agent compacts on its own, `categories` what fills the window by kind (`free: true` marks the space left) and
+ * `memoryFiles` the instruction files it read, with their sizes in tokens. Claude Code gives all of these in its answer
+ * to the get_context_usage control request. Each event replaces the one before, and head().contextDetail carries it
+ * ({ used, window, autoCompactAt, categories, memoryFiles }, zeros and empty lists for what it left out), or null. A
+ * completed compaction leaves only autoCompactAt of it, and a change of model none: the rest tells of the context before.
+ *
  * What still runs in the background goes to the page in head().background, each with the item it is drawn on:
  * subagents not done yet, and shell commands the agent moved to the background (`background` events).
  *
  * A tool item may also carry `change` (changeOf: the rows of what an edit, write or patch changes, replaced by the whole
  * file's change once a permission request brings it; a permission item carries the same, or its call's change when the
  * request brings no texts or only the strings the call already has), `todos` (todowrite's list), `file` (the file it reads or
- * writes, which the page links once the extension has found it) and `permissionItem` (the permission request it
- * waits on, while that request is open; the request's `toolItem` names the call back).
+ * writes, which the page links once the extension has found it), `description` (what a shell call says its command
+ * does, which also names its row) and `permissionItem` (the permission request it waits on, while that request is
+ * open; the request's `toolItem` names the call back). A permission item's `request` is the event's, with the call's
+ * `description` when the request brings none of its own; what answering it with allowSession grants (`allowRules`,
+ * `allowDirectories`, `allowMode`, which the page names on that button) comes through as the engine sent it.
  *
  * A message that a supervisor conversation sent for the user starts with a line naming the supervisor by its key
  * (supervisorOf, by src/shared/supervisor-line.js): a Claude Code session id, or `<sourceId>:<sessionId>` for a Codex
@@ -61,6 +74,11 @@
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
  * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself),
  * not a user item, and leaves whose turn it is as it was.
+ *
+ * The replay of a long transcript holds only its latest turns and begins with { type: 'earlierHistory', before }: the
+ * state keeps it as `earlier` ({ before }), and head().earlier is true while it has one, for the page's Load earlier
+ * messages. Only an earlierHistory event that comes before any item counts; the panel builds the view again from the
+ * turns before `before` followed by the events it had (src/host/history.js withEarlier).
  */
 const messageLine = require('../shared/message-line');
 const supervisorLine = require('../shared/supervisor-line');
@@ -113,6 +131,8 @@ function initialState() {
     engine: 'opencode',
     loose: null,
     usage: null,
+    earlier: null,
+    contextDetail: null,
   };
 }
 
@@ -235,6 +255,24 @@ function breakdownText(u, used) {
   return lines.join('\n');
 }
 
+/* head().contextDetail from a `context` event: positive counts only, at most CONTEXT_ROWS categories and memory files. */
+const CONTEXT_ROWS = 40;
+function contextDetailOf(ev) {
+  const n = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? Math.round(v) : 0);
+  const categories = (Array.isArray(ev.categories) ? ev.categories : [])
+    .filter((c) => c && typeof c.label === 'string' && c.label.trim() && n(c.tokens)).slice(0, CONTEXT_ROWS)
+    .map((c) => ({ label: oneLine(c.label, 80), tokens: n(c.tokens), ...(c.free === true ? { free: true } : {}) }));
+  const memoryFiles = (Array.isArray(ev.memoryFiles) ? ev.memoryFiles : [])
+    .filter((f) => f && typeof f.path === 'string' && f.path && n(f.tokens)).slice(0, CONTEXT_ROWS)
+    .map((f) => ({ path: f.path, tokens: n(f.tokens) }));
+  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, memoryFiles };
+  return d.used || d.window || d.autoCompactAt || categories.length || memoryFiles.length ? d : null;
+}
+/* What still holds of the agent's account once the context changed under it: the point where it compacts. */
+function keptDetail(d) {
+  return d && d.autoCompactAt ? { used: 0, window: 0, autoCompactAt: d.autoCompactAt, categories: [], memoryFiles: [] } : null;
+}
+
 function contextPct(used, window) {
   return window > 0 && typeof used === 'number' ? Math.round((used / window) * 100) : null;
 }
@@ -261,9 +299,12 @@ function oneLine(s, max = 200) {
 }
 
 /* The words after a tool's name on its card: the command, path or pattern it was called with, or the questions of
-   OpenCode's question tool. */
+   OpenCode's question tool. A shell command that says what it does (Claude Code's Bash, OpenCode's bash) is named by
+   that description, as the Claude Code panel names it; the command shows when the row opens. */
 function summarizeInput(name, input) {
   if (!input || typeof input !== 'object') return '';
+  const described = shellDescription(name, input);
+  if (described) return oneLine(described);
   if (typeof input.command === 'string') return oneLine(input.command);
   if (Array.isArray(input.questions)) {
     const asked = input.questions.map((q) => q && (q.question || q.header)).filter((q) => typeof q === 'string' && q);
@@ -291,6 +332,13 @@ function exitFailed(name, content) {
   if (!SHELLS.has(String(name || ''))) return false;
   const m = /(?:^|\n)\s*Exit code:?\s*(-?\d+)\s*$/.exec(String(content || ''));
   return !!m && Number(m[1]) !== 0;
+}
+/* The shell tools whose input may carry a `description` of the command beside it. */
+const DESCRIBED_SHELLS = new Set([...SHELLS, 'PowerShell']);
+/* What a shell call says its command does, or '' for any other call or one that says nothing. */
+function shellDescription(name, input) {
+  if (!DESCRIBED_SHELLS.has(String(name || '')) || !input || typeof input.command !== 'string') return '';
+  return typeof input.description === 'string' ? input.description.trim() : '';
 }
 
 function inputText(input) {
@@ -912,12 +960,14 @@ function reduce(s, ev, now) {
       const todos = todosOf(ev.name, ev.input);
       const file = fileOf(ev.input, change);
       const prompt = SUBAGENT_CALLS.has(ev.name) && ev.input && typeof ev.input.prompt === 'string' ? clip(ev.input.prompt) : null;
+      const described = shellDescription(ev.name, ev.input);
       const r = append(s, {
         kind: 'tool', turn: s.turn.id, at, toolId: ev.id, name: ev.name || 'tool',
         /* A patch names its files only inside its text, whose first line says nothing. */
         summary: todos ? todoSummary(todos) : change && change.kind === 'patch' && change.path ? oneLine(change.path) : summarizeInput(ev.name, ev.input), input: inputText(ev.input),
         state: 'running', result: '', doneAt: null,
         ...(change ? { change } : {}), ...(todos ? { todos } : {}), ...(file ? { file } : {}), ...(prompt != null ? { prompt } : {}),
+        ...(described ? { description: described.slice(0, 2000) } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
       });
       return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id } } };
@@ -960,9 +1010,11 @@ function reduce(s, ev, now) {
         && sameRows(changeOf('edit', { oldString: typeof diff.before === 'string' ? diff.before : '', newString: diff.after }), call.change);
       const whole = texts && !ownStrings ? changeOfTexts(diff.path || req.path, diff.before, diff.after) : null;
       const change = whole || (call && call.change) || null;
+      /* What the call says it does: the request's own description, or else that of the call it asks for. */
+      const described = typeof req.description === 'string' && req.description.trim() ? req.description.trim() : (call && call.description) || '';
       const r = append(s, {
         kind: 'permission', turn: s.turn.id, at, requestId: ev.requestId,
-        request: { ...rest, hasDiff: !!(diff && typeof diff === 'object') }, decision: null,
+        request: { ...rest, hasDiff: !!(diff && typeof diff === 'object'), ...(described ? { description: described } : {}) }, decision: null,
         ...(change ? { change } : {}),
         ...(asking ? { toolItem: asking } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
@@ -1022,8 +1074,11 @@ function reduce(s, ev, now) {
         const r = append(s, { kind: 'compaction', turn: s.turn ? s.turn.id : null, ...patch });
         s = { ...r.s, compaction: r.id };
       }
-      return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at };
+      return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}) };
     }
+
+    case 'context':
+      return { ...s, contextDetail: contextDetailOf(ev) };
 
     case 'subagent':
       return onSubagent(s, ev, at);
@@ -1099,6 +1154,11 @@ function reduce(s, ev, now) {
     case 'title':
       return { ...s, title: String(ev.title || '') };
 
+    /* The transcript holds turns before the first one replayed; `before` is where they end, for history({ before }). */
+    case 'earlierHistory':
+      if (s.items.length || !Number.isInteger(ev.before) || ev.before < 0) return s;
+      return { ...s, earlier: { before: ev.before } };
+
     case 'ui.agent':
       return ENGINES.includes(ev.engine) && ev.engine !== s.engine ? { ...s, engine: ev.engine } : s;
 
@@ -1109,7 +1169,8 @@ function reduce(s, ev, now) {
       /* A running turn on this model gets its context window too, which OpenCode learns from the model's first call. */
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
         ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow } : s.turn;
-      return { ...s, model, turn };
+      const moved = s.model && s.model.id !== m.id;
+      return { ...s, model, turn, ...(moved ? { contextDetail: null } : {}) };
     }
 
     case 'ui.queued': {
@@ -1246,6 +1307,7 @@ function head(s) {
     contextPct: s.contextUsed > 0 ? contextPct(s.contextUsed, window) : null,
     contextText: s.contextUsed ? `${fmtTokens(s.contextUsed)}${window ? ` of ${fmtTokens(window)}` : ''} tokens` : '',
     contextBreakdown: breakdownText(s.usage, s.contextUsed),
+    contextDetail: s.contextDetail || null,
     costUsd: s.costKnown ? s.costUsd : null,
     costText: s.costKnown ? fmtCost(s.costUsd) : '',
     queued: s.queued,
@@ -1255,6 +1317,7 @@ function head(s) {
     background: backgroundOf(s),
     waitingFor: Object.keys(s.pending).some((k) => (s.items[indexOf(s.pending[k])] || {}).kind === 'question') ? 'question' : 'permission',
     byMessage: s.turnBy === 'message',
+    earlier: !!s.earlier,
   };
 }
 

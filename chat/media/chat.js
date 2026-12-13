@@ -9,25 +9,28 @@
  * survives the page being unloaded while hidden, and the attachments waiting for the next message (images,
  * selections, files picked with @), which do not.
  *
- * Messages in:  reset { items, head }, update { items, head }, models { models, current, error },
+ * Messages in:  reset { items, head, shift? }, update { items, head }, models { models, current, error },
  *               options { options: [{ id, name, value, values: [{ value, name, description? }] }] },
  *               commands { commands: [{ name, description }] },
- *               caps { images, files, selection, rewind, info, replyImages, connect, forkFrom, detached },
+ *               caps { images, files, selection, rewind, info, replyImages, connect, forkFrom, detached, denyMessage,
+ *               earlier },
  *               selection { label, context: { selection, file } }, selectionAdded { item }, files { seq, query, items },
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
  *               { ctrlEnter, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
  *               prefill { id, text }, draftMessage { id, text }, focus, agentMap { shown, me, background, detached, runs,
- *               subagents }, stopWork { key, ok }, view { focus, pin, toggle }, paths { results: [{ path, ok }] },
- *               supervisorBadge { mode, ui }, supervisors { keys }, note { text }; each carries the extension host's `now`.
- * Messages out: ready { tz }, send { text, images?, files?, ranges?, selections?, context? }, abort, permission, question
- *               { requestId, action, values }, viewDiff, setModel, setOption, reloadModels, connectProvider, copy,
+ *               subagents }, stopWork { key, ok }, view { focus, pin, toggle }, userColor { color },
+ *               paths { results: [{ path, ok }] }, supervisorBadge { mode, ui }, supervisors { keys }, note { text },
+ *               earlier { ok, error }; each carries the extension host's `now`.
+ * Messages out: ready { tz }, send { text, images?, files?, ranges?, selections?, context? }, abort, permission
+ *               { requestId, decision, message? }, question { requestId, action, values }, viewDiff, setModel,
+ *               setOption, reloadModels, connectProvider, copy,
  *               openLink, findFiles { query, seq }, addSelection, planBarOpen { part: 'plan' | 'answer', row? }, rewind
  *               { itemId }, forkFrom { itemId }, info, setSound { on }, image { id, src }, background, stopWork { key },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
- *               dropFiles { paths }.
+ *               dropFiles { paths }, loadEarlier.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -44,7 +47,8 @@
  * Esc stops the turn when no list or box is open. A chime (Agent Plus's kit.js, the same three as Claude Code Plus)
  * sounds when a turn ends and when a permission request or a question arrives, unless the footer's button has muted
  * the chimes. A local image in a reply is read by the extension and comes back as a data: URL; one from the web is
- * shown as a link and never fetched, so an image URL in a reply cannot send data anywhere.
+ * shown as a link and never fetched, so an image URL in a reply cannot send data anywhere. A click on an image drawn
+ * smaller than it is shows it over the page, as large as the panel allows.
  *
  * Replies link the other conversations they mention by title or id (agentPlusKit's mentions); a click opens one.
  * When the list of conversations changes, a reply is drawn again only if it names or links a conversation that changed.
@@ -52,8 +56,14 @@
  * shade lighter. A message another conversation sent through Agent Plus is a row of its own on a grey fill, with a
  * coloured bar and a label naming the sender, whose title opens that conversation.
  * The rail on the right edge moves between the user's messages, and its middle button opens a list of them and of the
- * compaction points; a click scrolls to one. The Subagents button hides what subagents did and folds their progress,
- * but a subagent's request that still waits for the user stays. Both choices live in the page's state.
+ * compaction points; a click scrolls to one. The , and . keys move as its arrows do, while the focus is in no text
+ * field. The subagent filter's pill opens a menu, as the Claude Code panel's does: All shows everything; Main hides what
+ * subagents did and folds their progress; a subagent's entry shows only that subagent's rows. A request that still
+ * waits for the user stays under every choice. The menu lists each subagent the log has, finished ones too, for as long
+ * as the log has it. Whether the list is open and what the filter shows live in the page's state.
+ * The ring under the message box fills with the share of the context window in use. Hovered or focused, it opens a box
+ * with what is left until the agent compacts on its own and what fills the context, and a Compact now button where the
+ * agent has a compact command.
  *
  * Code blocks that name a language are coloured by highlight.js with the theme's colours; one without a language stays
  * plain, as guessing goes wrong on logs and output. A reply that is streaming is drawn again at a pace its drawing cost
@@ -62,6 +72,9 @@
  * opens to show its change as red and green lines, and a todowrite row opens to show its list. Focus view hides all but
  * your messages and the last reply of each turn; the message whose reply is being read stays pinned at the top of the
  * log.
+ *
+ * A long conversation shows its latest turns first; Load earlier messages at the top of the log brings the turns
+ * before them, which go in above while the row being read stays where it is on the screen.
  */
 
 /* The page's logic that needs no DOM, for the tests (require) and the page (window.ChatPage). */
@@ -188,6 +201,43 @@
       out.add(it.id);
     }
     return out;
+  }
+  /* Focus view's line for each turn whose calls it hides, by turn, as the Claude Code panel folds a turn's calls into
+     one row: `before`, the id of the turn's first row it hides, which the line goes in front of; `calls`, `running` and
+     `failed`, how many calls the turn made, how many of them still run and how many failed; and `latest`, the call the
+     line names: the one started last of those still running, else the one started last. A subagent's own calls are
+     left out, as the panel counts them under the call that started the subagent. `hidden` is focusHidden's set. */
+  function focusLines(items, hidden) {
+    const out = new Map();
+    for (const it of items || []) {
+      if (!it || it.turn == null || !hidden || !hidden.has(it.id)) continue;
+      let line = out.get(it.turn);
+      if (!line) { line = { before: it.id, calls: 0, running: 0, failed: 0, latest: null }; out.set(it.turn, line); }
+      if (it.kind !== 'tool' || it.hidden === true || it.subagent) continue;
+      line.calls += 1;
+      if (it.state === 'running') line.running += 1;
+      if (it.state === 'error') line.failed += 1;
+      if (!line.latest || it.state === 'running' || line.latest.state !== 'running') line.latest = it;
+    }
+    for (const [turn, line] of out) if (!line.calls) out.delete(turn);
+    return out;
+  }
+  /* What a focusLines line says, in parts: `count` as the Claude Code panel words its row ("3 tool calls · 1 failed"),
+     the latest call's `name` and `summary` as its own row has them, and `time`: how long it has run so far, or how long
+     it took; `state` colours the line's dot. `secs` writes a span of milliseconds. */
+  function focusLineWords(line, now, secs) {
+    const n = line.calls;
+    const t = line.latest || {};
+    let time = '';
+    if (t.state === 'running') time = t.permissionItem ? 'waiting for permission' : t.at ? `running for ${secs(now - t.at)}` : 'running';
+    else if (t.at && t.doneAt) time = t.state === 'aborted' ? `stopped after ${secs(t.doneAt - t.at)}` : secs(t.doneAt - t.at);
+    return {
+      count: `${n} tool call${n === 1 ? '' : 's'}${line.failed ? ` · ${line.failed} failed` : ''}`,
+      name: String(t.name || 'tool'),
+      summary: String(t.summary || ''),
+      time,
+      state: line.running ? 'running' : line.failed ? 'error' : 'done',
+    };
   }
 
   /* Whether drawing `item` over `prev` (null for a new row) can change the rail, the list of your messages, the count
@@ -344,11 +394,12 @@
   }
 
   /* The lines of a permission request, as Claude Code lays one out: the question naming the tool, the call on a line
-     of its own (a command in monospace), the command's description, and any other detail. An answered request is one
-     row whose title says what was asked. */
+     of its own (a command in monospace), the command's description, and any other detail. Under a command, the call's
+     own description (`description`) comes before the agent's reason for asking (`detail`), as on Claude Code's panel.
+     An answered request is one row whose title says what was asked. */
+  const text = (v) => (typeof v === 'string' ? v : '');
   function requestLines(req, decided) {
     const r = req && typeof req === 'object' ? req : {};
-    const text = (v) => (typeof v === 'string' ? v : '');
     const command = text(r.command);
     const summary = text(r.summary);
     const detail = text(r.detail);
@@ -356,8 +407,85 @@
       const shown = command || detail;
       return { label: 'Permission', tool: text(r.tool), summary, what: '', mono: false, desc: '', detail: shown && shown !== summary ? shown : '' };
     }
+    const described = text(r.description).trim();
     return { label: 'Allow', tool: `${text(r.tool) || 'this'}?`, summary: '', what: command || summary, mono: !!command,
-      desc: command && detail !== command ? detail : '', detail: !command && detail !== summary ? detail : '' };
+      desc: command ? described || (detail !== command ? detail : '') : '', detail: !command && detail !== summary ? detail : '' };
+  }
+  /* The reason Claude Code gives for asking about any command it has no rule for. Its panel leaves that out and shows
+     only the reasons that tell something, such as which part of a pipe needs approval. */
+  const ANY_COMMAND_REASON = /^This command requires approval\.?$/i;
+  /* The agent's reason for asking, on a line under a command's description, when it says something of its own; '' when
+     the request has no description (the reason is then the description line), no reason, or the generic one. */
+  function requestReason(req) {
+    const r = req && typeof req === 'object' ? req : {};
+    const described = text(r.description).trim();
+    const detail = text(r.detail).trim();
+    if (!text(r.command) || !described || !detail || detail === described || detail === text(r.command) || ANY_COMMAND_REASON.test(detail)) return '';
+    return detail;
+  }
+
+  /* Where allowSession keeps what it grants, by the `destination` of a grant (Claude Code's settings files), in the
+     words of Claude Code's panel; the tooltip says what that means. */
+  const ALLOW_PLACES = {
+    localSettings: ['in this project (just you)', 'Saved for you alone in this project'],
+    projectSettings: ['in this project (shared)', "Saved in this project's shared settings"],
+    userSettings: ['in all projects', 'Saved in your settings for every project'],
+    session: ['for this session', 'Not saved: it lasts until this session ends'],
+  };
+  const ALLOW_SHOWN = 40;
+  const oneRow = (s) => s.replace(/\r\n|[\r\n\v\f\u0085\u2028\u2029]/g, '\u23ce');
+  const cut = (s, n) => ([...s].length > n ? `${[...s].slice(0, n - 1).join('')}…` : s);
+  /* A grant's name on the button: a rule's content (a command prefix `x:*` as `x *`, as Claude Code's panel shows it),
+     or its tool for a rule on the whole tool; and the rule in full, `Tool(content)`, for the tooltip. */
+  function ruleNames(rule) {
+    const tool = oneRow(text(rule.tool));
+    const content = oneRow(text(rule.content));
+    if (!content) return { label: cut(tool, ALLOW_SHOWN), full: tool };
+    const prefix = /^(.+):\*$/.exec(content);
+    return { label: cut(prefix ? `${prefix[1]} *` : content, ALLOW_SHOWN), full: `${tool}(${content})` };
+  }
+  /* A folder by its last two names, as Claude Code's panel shows one. */
+  function folderLabel(p) {
+    const sep = /^[A-Za-z]:[\\/]|^\\\\/.test(p) ? '\\' : '/';
+    const parts = p.split(/[\\/]+/).filter(Boolean);
+    const kept = parts.slice(-2).map((x) => cut(x, 32));
+    const lead = parts.length > 2 ? `…${sep}` : p.startsWith(sep) || p.startsWith('/') ? sep : '';
+    return `${lead}${kept.join(sep)}${sep}`;
+  }
+  /* The words of the allowSession button and its tooltip, from what the request says that answer grants: `allowRules`
+     ([{ tool, content?, destination }], a rule on the whole tool without content), `allowDirectories` ([{ path,
+     destination }]) and `allowMode` ({ mode, destination }). Null when it says none of these, or only a mode other
+     than acceptEdits; the button then keeps its own words. */
+  function allowLabel(req) {
+    const r = req && typeof req === 'object' ? req : {};
+    const rules = (Array.isArray(r.allowRules) ? r.allowRules : []).filter((x) => x && typeof x === 'object' && text(x.tool));
+    const dirs = (Array.isArray(r.allowDirectories) ? r.allowDirectories : []).filter((x) => x && typeof x === 'object' && text(x.path));
+    const mode = r.allowMode && typeof r.allowMode === 'object' && r.allowMode.mode === 'acceptEdits' ? r.allowMode : null;
+    const first = rules[0] || dirs[0] || mode;
+    if (!first) return null;
+    const [where, tip] = ALLOW_PLACES[first.destination] || ['from now on', ''];
+    const named = rules.map(ruleNames);
+    const ruleWords = named.length === 1 ? named[0].label : named.length === 2 ? `${named[0].label} and ${named[1].label}`
+      : named.length ? `${named[0].label} and ${named.length - 1} more` : '';
+    const dirWords = dirs.length === 1 ? folderLabel(oneRow(dirs[0].path)) : dirs.length ? `${dirs.length} folders` : '';
+    const words = ruleWords && dirWords ? `${ruleWords} and access to ${dirWords}` : ruleWords || (dirWords ? `access to ${dirWords}` : 'all edits and deletes');
+    const title = [...named.map((n) => n.full), ...dirs.map((d) => oneRow(d.path)), ...(!rules.length && !dirs.length ? ['Switches the permission mode to Edit automatically'] : []), tip].filter(Boolean).join('\n');
+    return { text: `Allow ${words} ${where}`, title };
+  }
+
+  /* The longest sentence a denial carries. */
+  const DENY_MAX = 4000;
+  /* The words typed to deny a request with, as they are sent; '' denies with none. */
+  function denyWords(v) {
+    return String(v == null ? '' : v).trim().slice(0, DENY_MAX);
+  }
+  /* What a key in a request's deny box does: 'deny' for Enter, which denies with its words, 'leave' for Escape, which
+     only leaves the box (a second Esc then stops the turn), and '' for any other key or one typed into an IME. */
+  function denyKey(e) {
+    if (!e || e.isComposing || e.keyCode === 229) return '';
+    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) return 'deny';
+    if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) return 'leave';
+    return '';
   }
 
   /* True while `question` waits: the call is then drawn as the row Claude Code keeps in the log, its time and
@@ -426,6 +554,16 @@
   function keysAnswer(active, box, sinceTyped, listOpen) {
     if (!inTextField(active)) return true;
     return !!box && active === box && !listOpen && sinceTyped >= TYPING_MS;
+  }
+  /* Which way a key steps between your messages, as Claude Code Plus's , and . do: -1 for ',', 1 for '.', and 0 for
+     any other key, for one held with a modifier or typed while composing, and while the focus `active` is in a text
+     field, where the key is typed. */
+  function stepKey(e, active) {
+    if (!e || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return 0;
+    if (e.key !== ',' && e.key !== '.') return 0;
+    if (inTextField(active)) return 0;
+    if (active && typeof active.closest === 'function' && active.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return 0;
+    return e.key === ',' ? -1 : 1;
   }
 
   /* A map that holds at most `count` entries and `chars` characters of keys and values together, `sizeOf` giving a
@@ -545,6 +683,23 @@
     return { head: lines.slice(0, OUT_HEAD).join('\n'), tail: lines.slice(-OUT_TAIL).join('\n'), hidden: lines.length - OUT_HEAD - OUT_TAIL };
   }
 
+  /* Whether an image is drawn smaller than it is, so that a click shows it larger, as Claude Code Plus opens one: an
+     <img>'s natural and drawn sizes, or an object with the same fields. */
+  function imageShrunk(img) {
+    if (!img || !(img.naturalWidth > 0)) return false;
+    return img.naturalWidth > img.clientWidth + 1 || img.naturalHeight > img.clientHeight + 1;
+  }
+
+  /* The colour of your own messages ('userColor' { color }) when it is one, else '': a plain CSS colour or a theme colour
+     var(--vscode-…), checked as src/ui/chat-panel.js ownColor checks the setting, so nothing else reaches the page's
+     styles. */
+  function ownColor(value) {
+    const v = String(value == null ? '' : value).trim();
+    if (/^#[0-9a-fA-F]{3,8}$/.test(v) || /^[a-zA-Z]{3,30}$/.test(v) || /^(rgb|rgba|hsl|hsla)\([0-9.,%\s/deg]+\)$/.test(v)
+      || /^var\(--vscode-[a-zA-Z0-9-]+\)$/.test(v)) return v;
+    return '';
+  }
+
   /* A path as the panel names a file on a row: its name, then the folder it is in. */
   function pathParts(p) {
     const t = String(p || '').replace(/[\\/]+$/, '');
@@ -566,6 +721,27 @@
     return entries.map(([k, x]) => `${k}: ${x}`).join('\n');
   }
 
+  /* An item's id once `shift` items have come in before it: item i<n> sits at place n (view-model's indexOf). */
+  function shiftedId(id, shift) {
+    const m = /^i(\d+)$/.exec(String(id || ''));
+    return m && shift > 0 ? `i${Number(m[1]) + shift}` : id;
+  }
+
+  /* The row being read: the first of `rows` ({ id, top, bottom }, in the log's order, measured from the log's top)
+     that reaches below the log's top, with how far below the top it starts; null when none does. */
+  function readingRow(rows) {
+    for (const r of Array.isArray(rows) ? rows : []) if (r && r.bottom > 0) return { id: r.id, offset: r.top };
+    return null;
+  }
+
+  /* What Load earlier messages shows for { busy, error }: its words, whether it is disabled, and the line under it
+     after a failure, whose tooltip names the reason. */
+  function earlierView(s) {
+    const busy = !!(s && s.busy);
+    const error = !busy && s && typeof s.error === 'string' ? s.error : '';
+    return { text: busy ? 'Loading…' : 'Load earlier messages', disabled: busy, note: error ? "Couldn't load earlier messages." : '', reason: error };
+  }
+
   /* The callbacks Agent Plus's media/plan-bar.js runs on a click. onOpen gets `at.row` when the click was on a row
      named under a waiting one, and onSupervisor posts the same message as the supervisor badge. */
   function planBarCalls(post) {
@@ -577,7 +753,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, pathParts, inputText, OUT_OVER };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -638,6 +814,7 @@
   const soundBtn = $('sound');
   const navBtn = $('navBtn');
   const subBtn = $('subBtn');
+  const subMenu = $('subMenu');
   const rail = $('rail');
   const outlineEl = $('outline');
   const outlineList = outlineEl.querySelector('.outline-list');
@@ -674,6 +851,19 @@
      a slice at a time, so that no frame lays out or draws all of a long conversation. */
   const staged = document.createElement('div');
   const SLICE_MS = 25;
+  /* A long conversation's transcript is read from its end. While there are turns before the first one shown
+     (head.earlier) and the extension can read them (caps.earlier), the log starts with Load earlier messages, which
+     asks for them ('loadEarlier'). They come back in a reset with `shift`, and a failure as 'earlier' { ok: false,
+     error }. Staged rows go in after it. */
+  const earlierEl = el('div', 'earlier');
+  const earlierBtn = el('button', 'earlier-btn');
+  earlierBtn.type = 'button';
+  const earlierNote = el('div', 'earlier-note');
+  earlierEl.append(earlierBtn, earlierNote);
+  let earlierAsk = { busy: false, error: '' };
+  /* After a reset with `shift`, the row the reader was on ({ el }): the rows staged above it go in a slice at a time,
+     and the log scrolls by what each adds, so that it stays where it is on the screen. */
+  let held = null;
   function lastEntry(ok) {
     for (let i = ordered.length - 1; i >= 0; i--) if (ok(ordered[i])) return ordered[i];
     return null;
@@ -691,7 +881,7 @@
   let endTop = -1;
 
   /* Page features the extension turned on (caps). */
-  let caps = { images: false, files: false, selection: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false };
+  let caps = { images: false, files: false, selection: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false };
   let lastModels = null;
   let composerSet = { ctrlEnter: false, attachFile: true, attachSelection: true };
   /* What the editor offers ({ selection, file }), and the keys of what the user removed from this message. */
@@ -722,10 +912,13 @@
   let colorBy = new Map();
   /* The supervisors of this conversation, as lower-case `<sourceId>:<sessionId>` keys ('supervisors'). */
   let supKeys = new Set();
-  /* The list of the user's messages and the subagent filter, as the user last left them in this page. */
+  /* The list of the user's messages and the subagent filter, as the user last left them in this page. The filter is
+     'all', 'main' or a subagent's childId (C.savedSubagentView), kept as `hideSubagents` for Main and `subagentView`. */
   const kept = api.getState() || {};
   let outlineOpen = kept.outline === true;
-  let hideSubs = kept.hideSubagents === true;
+  let subView = C.savedSubagentView(kept);
+  /* Whether the page has drawn a reset since it loaded, so a subagent the saved filter names can be looked for. */
+  let drawnOnce = false;
   /* Ids of the folded permission requests; the page's saved state keeps them across a reload. */
   let foldedAsks = P.foldedRequests(kept.foldedRequests, '', false);
   let sideFrame = 0;
@@ -996,6 +1189,7 @@
   function markLines() {
     const b = document.body.classList;
     const shown = (n) => !n.hidden && !(b.contains('hide-subagents') && n.classList.contains('sub-hide'))
+      && !(b.contains('one-subagent') && n.classList.contains('sub-out'))
       && !(b.contains('focus-view') && n.classList.contains('focus-out'));
     const next = (n, v) => {
       if (v) { if (n.dataset.next !== v) n.dataset.next = v; } else if (n.dataset.next !== undefined) delete n.dataset.next;
@@ -1010,7 +1204,7 @@
       run = [];
     };
     for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
-      if (!shown(n)) continue;
+      if (n === earlierEl || !shown(n)) continue;
       const row = n.classList.contains('tl');
       if (before) next(before, row ? (n.classList.contains('reply') ? 'reply' : 'row') : '');
       before = n;
@@ -1032,11 +1226,14 @@
       if (e && toRender.has(e)) { drawEntry(e); toRender.delete(e); }
       if (e && e.clip) folds.push(e);
     } while (row !== through && staged.lastChild && (until === undefined || performance.now() < until));
-    log.prepend(slice);
+    const was = held && log.contains(held.el) ? held.el.getBoundingClientRect().top : null;
+    if (earlierEl.parentNode === log) earlierEl.after(slice); else log.prepend(slice);
     markLines();
     /* Fold them now, before the frame's layout. If foldWatch folded them after it, the whole log would be laid out
        and prepainted a second time. */
     paintFolds(folds);
+    if (was !== null) log.scrollTop += held.el.getBoundingClientRect().top - was;
+    if (held && !staged.lastChild) letGo();
     if (!frame && (staged.lastChild || toRender.size)) frame = requestAnimationFrame(drawFrame);
     schedulePin();
     return true;
@@ -1053,6 +1250,57 @@
     pace.flush();
     for (const e of plainOpen) scheduleRender(e);
     plainOpen.clear();
+  }
+
+  /* ---------- earlier messages ---------- */
+
+  let earlierShown = '';
+  function paintEarlier() {
+    if (!(head && head.earlier === true && caps.earlier === true)) { earlierEl.remove(); earlierShown = ''; return; }
+    if (log.firstChild !== earlierEl) log.prepend(earlierEl);
+    const v = P.earlierView(earlierAsk);
+    const key = JSON.stringify(v);
+    if (key === earlierShown) return;
+    earlierShown = key;
+    earlierBtn.replaceChildren(...(v.disabled ? [] : [icon('chevron-up')]), el('span', 'earlier-words', v.text));
+    earlierBtn.disabled = v.disabled;
+    earlierNote.textContent = v.note;
+    earlierNote.title = v.reason;
+    earlierNote.hidden = !v.note;
+  }
+  earlierBtn.addEventListener('click', () => {
+    if (earlierAsk.busy) return;
+    earlierAsk = { busy: true, error: '' };
+    paintEarlier();
+    api.postMessage({ type: 'loadEarlier' });
+  });
+  /* The row at the top of the log, the one being read, and how far below the log's top it starts. */
+  function readingAt() {
+    const top = log.getBoundingClientRect().top;
+    for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
+      if (!nodes.has(n.dataset.id) || !n.getClientRects().length) continue;
+      const r = n.getBoundingClientRect();
+      const got = P.readingRow([{ id: n.dataset.id, top: r.top - top, bottom: r.bottom - top }]);
+      if (got) return got;
+    }
+    return null;
+  }
+  /* Puts `entry`'s row, and the rows after it, in the log `offset` below its top, then holds it there while the rows
+     staged above it go in. Without its row among the staged ones, the log goes to its end as after any reset. */
+  function holdRow(entry, offset) {
+    let row = entry.el;
+    while (row && row.parentNode !== staged) row = row.parentNode;
+    if (!row) return false;
+    showStaged(undefined, row);
+    held = { el: entry.el };
+    log.classList.add('holding');
+    log.scrollTop += entry.el.getBoundingClientRect().top - log.getBoundingClientRect().top - offset;
+    showStaged(performance.now() + SLICE_MS);
+    return true;
+  }
+  function letGo() {
+    held = null;
+    log.classList.remove('holding');
   }
 
   /* ---------- items ---------- */
@@ -1509,12 +1757,29 @@
           button('allowSession', 'Allow in this project', ''),
           button('deny', 'Deny', ''),
         ];
+        /* The words to deny with, under Deny, as on Claude Code's request: Deny, 3 or Enter in the box sends them with
+           the denial. Shown only for an agent that passes them on (caps.denyMessage). */
+        entry.denyBox = el('input', 'perm-deny');
+        entry.denyBox.type = 'text';
+        entry.denyBox.maxLength = P.DENY_MAX;
+        entry.denyBox.placeholder = `Tell ${AGENT} what to do instead`;
+        entry.denyBox.setAttribute('aria-label', `Tell ${AGENT} what to do instead. Enter denies the request with these words.`);
+        entry.denyBox.hidden = true;
+        entry.denyBox.addEventListener('keydown', (e) => {
+          const act = P.denyKey(e);
+          if (!act) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (act === 'leave') input.focus();
+          else if (entry.item && !entry.item.decision && !entry.sent) answer(entry, 'deny');
+        });
         entry.diffBtn = el('button', 'diff', 'View diff');
         entry.diffBtn.type = 'button';
-        entry.actions.append(...entry.decide, entry.diffBtn);
+        entry.actions.append(...entry.decide, entry.denyBox, entry.diffBtn);
         entry.hint = el('div', 'prompt-hint', 'Press 1, 2 or 3 to answer · Esc stops the turn');
         entry.result = el('div', 'perm-result');
-        entry.el.append(meta, entry.heading, entry.what, entry.desc, entry.detail, entry.path, entry.cardDiff, entry.actions, entry.hint, entry.result);
+        entry.reason = el('div', 'perm-reason');
+        entry.el.append(meta, entry.heading, entry.what, entry.desc, entry.reason, entry.detail, entry.path, entry.cardDiff, entry.actions, entry.hint, entry.result);
         break;
       }
       case 'question': {
@@ -1813,6 +2078,8 @@
         } else if (entry.childC) {
           entry.childC.box.hidden = true;
         }
+        /* A call that ends, fails or is stopped changes what its turn's line in Focus view says. */
+        if (view.focus && prev && prev.state !== item.state) scheduleSide();
         break;
       }
       case 'subagent':
@@ -1838,6 +2105,9 @@
         entry.what.hidden = !lines.what;
         entry.desc.textContent = lines.desc;
         entry.desc.hidden = !lines.desc;
+        const reason = decided ? '' : P.requestReason(req);
+        put(entry.reason, reason);
+        entry.reason.hidden = !reason;
         entry.detail.textContent = lines.detail;
         entry.detail.hidden = !lines.detail;
         /* The file by its name, then the folder it is in. */
@@ -1849,6 +2119,11 @@
           b.hidden = decided;
           if (!decided && !entry.sent) b.disabled = false;
         }
+        /* allowSession says what it grants when the request names it: `npm test *`, a folder, or all edits. */
+        const grant = decided ? null : P.allowLabel(req);
+        put(entry.decide[1], grant ? grant.text : 'Allow in this project');
+        entry.decide[1].title = grant ? grant.title : '';
+        paintDeny(entry);
         entry.diffBtn.hidden = !req.hasDiff;
         /* The change of the call it asks for: the whole file's when the request brought its texts. */
         const call = item.toolItem ? nodes.get(item.toolItem) : null;
@@ -1933,6 +2208,7 @@
     entry.share = share;
     entry.el.classList.toggle('sub-hide', share === 'hide');
     entry.el.classList.toggle('sub-fold', share === 'fold');
+    markSubOut(entry);
     /* A row that grows can still move where a turn ends under the pinned prompt. */
     if (side) scheduleSide();
     else if (view.pin) schedulePin();
@@ -1998,6 +2274,60 @@
       drawImage(img, src);
     }
   }
+  /* A click on an image of a reply that is drawn smaller than it is shows it over the page, as large as the panel
+     allows, as Claude Code Plus does; it keeps the data: URL the image has, so the page's policy is unchanged. Esc, a
+     click on it or its close button closes it, and the focus goes back to where it was. While it is open the page's
+     own keys do nothing, and its Esc does not stop the turn. */
+  let imageView = null;
+  let imageBack = null;
+  function openImage(img) {
+    if (!imageView) {
+      const box = el('div');
+      box.id = 'imageView';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.hidden = true;
+      const shown = el('img', 'image-view-img');
+      const close = el('button', 'image-view-close');
+      close.type = 'button';
+      close.title = 'Close (Esc)';
+      close.setAttribute('aria-label', 'Close');
+      close.append(icon('close'));
+      box.append(shown, close);
+      box.addEventListener('click', (e) => { e.stopPropagation(); closeImage(); });
+      document.body.append(box);
+      imageView = { box, shown, close };
+    }
+    imageBack = document.activeElement;
+    imageView.shown.src = img.currentSrc || img.src;
+    imageView.shown.alt = img.alt || '';
+    imageView.box.setAttribute('aria-label', img.alt || 'Image');
+    imageView.box.hidden = false;
+    imageView.close.focus({ preventScroll: true });
+  }
+  function closeImage() {
+    if (!imageView || imageView.box.hidden) return;
+    imageView.box.hidden = true;
+    imageView.shown.removeAttribute('src');
+    const back = imageBack;
+    imageBack = null;
+    if (back && back !== document.body && back.isConnected && typeof back.focus === 'function') back.focus({ preventScroll: true });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (!imageView || imageView.box.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeImage(); }
+    else if (e.key === 'Tab') { e.preventDefault(); imageView.close.focus({ preventScroll: true }); }
+    else if (/^[,.123]$/.test(e.key)) e.preventDefault();
+  }, true);
+  log.addEventListener('mouseover', (e) => {
+    const img = e.target && e.target.closest ? e.target.closest('.md img') : null;
+    if (img) img.classList.toggle('zoomable', P.imageShrunk(img));
+  });
+  /* A press on such an image leaves the focus where it is, so that closing the view gives it back there. */
+  log.addEventListener('mousedown', (e) => {
+    const img = e.target && e.target.closest ? e.target.closest('.md img') : null;
+    if (img && e.button === 0 && P.imageShrunk(img)) e.preventDefault();
+  });
 
   function upsert(item) {
     let entry = nodes.get(item.id);
@@ -2066,6 +2396,9 @@
   function keep(patch) { api.setState({ ...(api.getState() || {}), ...patch }); }
   /* Whether rows carry Focus view's focus-out mark. */
   let focusMarked = false;
+  /* Focus view's line of each turn by turn (placeFocusLines), and the turns whose rows a click on it showed. */
+  const focusLineOf = new Map();
+  const focusOpen = new Set();
   function scheduleSide() {
     if (sideFrame) return;
     sideFrame = requestAnimationFrame(() => { sideFrame = 0; renderSide(); });
@@ -2105,20 +2438,73 @@
     document.body.classList.toggle('outline-open', !outlineEl.hidden);
     /* The list is filled only while it is open. */
     if (outlineOpen) fillOutline(rows);
-    const subs = entries.filter((e) => e.share).length;
-    subBtn.hidden = !subs;
-    subBtn.textContent = hideSubs ? `Subagents hidden (${subs})` : 'Subagents';
-    subBtn.setAttribute('aria-pressed', hideSubs ? 'true' : 'false');
-    subBtn.title = hideSubs ? 'Show what the subagents did' : 'Hide what the subagents did';
-    document.body.classList.toggle('hide-subagents', hideSubs);
+    paintSubFilter(entries);
     /* The rows are marked only while Focus view is on, and cleared once when it goes off. */
     if (view.focus || focusMarked) {
       const out = view.focus ? P.focusHidden(entries.map((e) => e.item)) : null;
-      for (const e of entries) if (e.item) e.el.classList.toggle('focus-out', !!out && out.has(e.item.id));
+      placeFocusLines(out);
+      for (const e of entries) if (e.item) e.el.classList.toggle('focus-out', !!out && out.has(e.item.id) && !focusOpen.has(e.item.turn));
       focusMarked = view.focus;
     }
     markLines();
     schedulePin();
+  }
+  /* Focus view's line for each turn whose calls it hides (P.focusLines), by turn: in front of the first row it hides,
+     where the Claude Code panel puts the row of a turn's folded calls. A click on it shows that turn's rows under it,
+     and another folds them again; the turns opened so far are forgotten when Focus view goes off. */
+  function placeFocusLines(out) {
+    const lines = out ? P.focusLines(ordered.map((e) => e.item), out) : new Map();
+    if (!out) focusOpen.clear();
+    for (const [turn, r] of focusLineOf) {
+      if (lines.has(turn)) continue;
+      r.el.remove();
+      focusLineOf.delete(turn);
+    }
+    for (const [turn, line] of lines) {
+      const anchor = nodes.get(line.before);
+      if (!anchor) continue;
+      let r = focusLineOf.get(turn);
+      if (!r) { r = focusLineRow(turn); focusLineOf.set(turn, r); }
+      r.line = line;
+      paintFocusLine(r);
+      if (anchor.el.previousElementSibling !== r.el) anchor.el.before(r.el);
+    }
+  }
+  function focusLineRow(turn) {
+    const r = { turn, el: el('div', 'focus-line tl') };
+    r.el.setAttribute('role', 'button');
+    r.el.tabIndex = 0;
+    r.count = el('span', 'focus-count');
+    r.name = el('span', 'tool-name');
+    r.summary = el('span', 'tool-summary');
+    r.timeSep = el('span', 'focus-sep', '·');
+    r.time = el('span', 'focus-time');
+    r.el.append(r.count, el('span', 'focus-sep', '·'), r.name, r.summary, r.timeSep, r.time, el('span', 'chev'));
+    const toggle = () => {
+      if (focusOpen.has(turn)) focusOpen.delete(turn); else focusOpen.add(turn);
+      renderSide();
+    };
+    r.el.addEventListener('click', toggle);
+    r.el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    return r;
+  }
+  function paintFocusLine(r) {
+    const w = P.focusLineWords(r.line, hostNow(), seconds);
+    const open = focusOpen.has(r.turn);
+    const cls = `focus-line tl state-${w.state}${open ? ' open' : ''}`;
+    if (r.el.className !== cls) r.el.className = cls;
+    put(r.count, w.count);
+    put(r.name, w.name);
+    put(r.summary, inFolder(w.summary));
+    if (r.summary.title !== w.summary) r.summary.title = w.summary;
+    put(r.time, w.time);
+    r.timeSep.hidden = !w.time;
+    r.el.setAttribute('aria-expanded', open ? 'true' : 'false');
+    r.el.title = open ? "Fold this turn's tool calls again" : "Show this turn's tool calls";
+  }
+  /* The lines whose latest call still runs count its time up with the status line, each second while a turn runs. */
+  function tickFocusLines() {
+    for (const r of focusLineOf.values()) if (r.line && r.line.latest && r.line.latest.state === 'running') paintFocusLine(r);
   }
   function fillOutline(rows) {
     const q = outlineFilter.value.trim().toLowerCase();
@@ -2314,7 +2700,9 @@
      first message goes to one of them: the last of your messages that is still staged. */
   function stepTo(dir) {
     const top = log.getBoundingClientRect().top;
-    const users = [...nodes.values()].filter((e) => e.item && e.item.kind === 'user' && !e.el.hidden && !staged.contains(e.el));
+    /* A subagent's entry in the filter hides your messages too (sub-out). */
+    const users = [...nodes.values()].filter((e) => !e.el.classList.contains('sub-out'))
+      .filter((e) => e.item && e.item.kind === 'user' && !e.el.hidden && !staged.contains(e.el));
     const off = (e) => e.el.getBoundingClientRect().top - top - 8;
     const target = dir < 0 ? users.filter((e) => off(e) < -4).pop() || lastStagedUser() || users[0] : users.find((e) => off(e) > 4);
     if (target) jumpTo(target);
@@ -2323,7 +2711,7 @@
   function lastStagedUser() {
     for (let row = staged.lastChild; row; row = row.previousElementSibling) {
       const e = nodes.get(row.dataset.id);
-      if (e && e.item && e.item.kind === 'user' && !e.el.hidden) return e;
+      if (e && e.item && e.item.kind === 'user' && !e.el.hidden && !e.el.classList.contains('sub-out')) return e;
     }
     return null;
   }
@@ -2339,18 +2727,136 @@
   $('railPrev').addEventListener('click', () => stepTo(-1));
   $('railNext').addEventListener('click', () => stepTo(1));
   outlineFilter.addEventListener('input', () => renderSide());
-  /* Hiding what the subagents did shortens the log, so the place in the whole log is kept and gone back to when they
-     show again, at its new end if the log was at its end. */
+  /* The subagent filter. Its pill shows once the log has a subagent and names what it shows; its menu has All, Main
+     and one entry per subagent with the dot of its card. The rows a subagent's entry leaves out carry sub-out, set as
+     each row is drawn and on every row when the choice changes; Main goes by the rows' sub-hide and sub-fold. */
+  let subViews = [];
+  let subOut = false;
+  let subIndex = 0;
+  function markSubOut(e) {
+    if (!e.item) return;
+    const out = subView !== 'all' && subView !== 'main' && !C.subagentShown(e.item, subView);
+    if (out !== e.el.classList.contains('sub-out')) e.el.classList.toggle('sub-out', out);
+  }
+  function paintSubFilter(entries) {
+    subViews = C.subagentViews(entries.map((e) => e.item).filter(Boolean));
+    /* A subagent missing from the log, after a rewind or a reload, leaves the filter at All. */
+    if (drawnOnce && subView !== 'all' && subView !== 'main' && !subViews.some((v) => v.childId === subView)) {
+      subView = 'all';
+      keep({ hideSubagents: false, subagentView: 'all' });
+    }
+    const one = subView !== 'all' && subView !== 'main';
+    subBtn.hidden = !subViews.length;
+    if (subBtn.hidden) closeSubMenu(false);
+    const label = C.subagentViewLabel(subView, subViews);
+    if (subBtn.textContent !== label) subBtn.textContent = label;
+    subBtn.classList.toggle('filtered', subView !== 'all');
+    subBtn.title = subView === 'all' ? "Whose rows to show: the conversation's own, or one subagent's"
+      : subView === 'main' ? "Showing the conversation's own rows; what the subagents did is hidden"
+        : `Showing only what the subagent "${label}" did`;
+    document.body.classList.toggle('hide-subagents', subView === 'main');
+    document.body.classList.toggle('one-subagent', one);
+    /* Every row is marked while a subagent's entry is chosen, and cleared once when the choice goes back. */
+    if (one || subOut) for (const e of entries) markSubOut(e);
+    subOut = one;
+    if (!subMenu.hidden) renderSubMenu();
+  }
+  function renderSubMenu() {
+    const row = (value, name, dot) => {
+      const r = el('div', `menu-item sub-view${value === subView ? ' current' : ''}`);
+      r.setAttribute('role', 'menuitemradio');
+      r.setAttribute('aria-checked', value === subView ? 'true' : 'false');
+      r.dataset.view = value;
+      if (dot !== undefined) r.append(el('span', `sub-dot${dot ? ` state-${dot}` : ''}`));
+      r.append(el('span', 'menu-name', name));
+      if (value === subView) r.append(icon('check'));
+      return r;
+    };
+    const rows = [row('all', 'All'), row('main', 'Main')];
+    if (subViews.length) rows.push(el('div', 'menu-sep'));
+    for (const v of subViews) {
+      const r = row(v.childId, v.title, v.status);
+      r.title = `${v.title}${v.status ? ` · ${CHILD_STATE_WORDS[v.status] || v.status}` : ''}`;
+      rows.push(r);
+    }
+    subMenu.replaceChildren(...rows);
+    markSubRow();
+  }
+  const subRows = () => [...subMenu.querySelectorAll('.menu-item')];
+  function markSubRow() {
+    const rows = subRows();
+    subIndex = Math.max(0, Math.min(subIndex, rows.length - 1));
+    rows.forEach((r, i) => r.classList.toggle('active', i === subIndex));
+  }
+  function openSubMenu() {
+    closeMenu();
+    closeModels(false);
+    subMenu.hidden = false;
+    subBtn.setAttribute('aria-expanded', 'true');
+    /* A subagent's dot follows its card, which may have ended since the list was last made. */
+    subViews = C.subagentViews(ordered.map((e) => e.item).filter(Boolean));
+    renderSubMenu();
+    subIndex = Math.max(0, subRows().findIndex((r) => r.dataset.view === subView));
+    markSubRow();
+    /* Above the pill, its right edge at the pill's, inside the dock. */
+    const d = dock.getBoundingClientRect(), b = subBtn.getBoundingClientRect();
+    subMenu.style.right = `${Math.max(0, Math.round(d.right - b.right))}px`;
+    subMenu.style.bottom = `${Math.round(d.bottom - b.top + 4)}px`;
+  }
+  function closeSubMenu(refocus) {
+    if (subMenu.hidden) return;
+    subMenu.hidden = true;
+    subBtn.setAttribute('aria-expanded', 'false');
+    if (refocus) subBtn.focus();
+  }
+  /* Filtering shortens the log, so the place in the whole log is kept and gone back to when All shows everything
+     again, at its new end if the log was at its end. */
   let wholeAt = null;
-  subBtn.addEventListener('click', () => {
-    if (!hideSubs) wholeAt = { top: log.scrollTop, end: stick };
-    hideSubs = !hideSubs; keep({ hideSubagents: hideSubs }); renderSide();
-    if (hideSubs || !wholeAt) return;
+  function setSubView(v) {
+    if (v === subView) return;
+    if (subView === 'all') wholeAt = { top: log.scrollTop, end: stick };
+    subView = v;
+    keep({ hideSubagents: v === 'main', subagentView: v });
+    renderSide();
+    if (v !== 'all' || !wholeAt) return;
     const at = wholeAt;
     wholeAt = null;
     if (at.end) { scrollEnd(); stick = true; } else log.scrollTop = at.top;
     schedulePin();
+  }
+  subBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (subMenu.hidden) openSubMenu(); else closeSubMenu(false);
   });
+  subBtn.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (subMenu.hidden) openSubMenu(); subMenu.focus(); }
+  });
+  subMenu.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const r = e.target.closest('.menu-item');
+    if (!r) return;
+    closeSubMenu(true);
+    setSubView(r.dataset.view);
+  });
+  subMenu.addEventListener('keydown', (e) => {
+    const rows = subRows();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (rows.length) { subIndex = (subIndex + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length; markSubRow(); }
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const r = rows[subIndex];
+      closeSubMenu(true);
+      if (r) setSubView(r.dataset.view);
+    } else if (e.key === 'Escape' || e.key === 'Tab') {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); }
+      closeSubMenu(e.key === 'Escape');
+    }
+  });
+  document.addEventListener('mousedown', (e) => {
+    if (!subMenu.hidden && !subMenu.contains(e.target) && !subBtn.contains(e.target)) closeSubMenu(false);
+  });
+  window.addEventListener('resize', () => { closeSubMenu(false); if (!ctxBox.hidden) placeCtxBox(); });
   outlineList.addEventListener('click', (e) => {
     const row = e.target.closest('.outline-row');
     if (row) jumpTo(nodes.get(row.dataset.item));
@@ -2434,12 +2940,9 @@
     ring.classList.toggle('low', C.ringLow(pct));
     ring.classList.toggle('empty', pct == null);
     ringLabel.textContent = pct == null ? '' : `${pct}%`;
-    const costLine = h.costText ? `\nCost so far: ${h.costText}` : '';
-    ring.title = pct != null
-      ? `${pct}% of the context window used (${h.contextText})${costLine}`
-      : `${h.contextText || 'Context usage shows after the first reply'}${costLine}`;
-    /* The context in use by kind of token, when the agent's counts say. */
-    if (typeof h.contextBreakdown === 'string' && h.contextBreakdown) ring.title += `\n\n${h.contextBreakdown}`;
+    /* What the box over the ring says, read out for the ring itself; the box has the rest. */
+    ring.setAttribute('aria-label', pct != null ? `${pct}% of the context window used. Context usage` : 'Context usage');
+    if (!ctxBox.hidden) { fillCtxBox(); placeCtxBox(); }
 
     if (h.model && modelSel.dataset.current !== h.model.id) {
       modelSel.dataset.current = h.model.id;
@@ -2450,6 +2953,7 @@
     paintQueued(h);
 
     showRewinds();
+    paintEarlier();
     renderBackground(h.background);
     chimeFor(h);
     renderStatus();
@@ -2710,12 +3214,149 @@
     const row = e.target.closest('.map-card');
     const entry = row && row.dataset.item ? nodes.get(row.dataset.item) : null;
     if (!entry) return;
-    if (hideSubs && entry.share) { hideSubs = false; keep({ hideSubagents: false }); renderSide(); }
+    /* A row the filter hides, or a call whose progress Main folds away, shows again under All. */
+    if ((subView === 'main' && entry.share) || !C.subagentShown(entry.item, subView)) setSubView('all');
     bgEl.open = false;
     scrollLogTo(entry.el, true);
     if (entry.childC && entry.childC.details) entry.childC.details.open = true;
     entry.el.classList.add('flash');
     setTimeout(() => entry.el.classList.remove('flash'), 1200);
+  });
+
+  /* ---------- the box over the context ring ---------- */
+
+  /* As on the Claude Code panel, the ring shows a box while the pointer is on it or the keyboard's focus reaches it:
+     how much of the context is left until the agent compacts on its own, the model and the count, and, when the agent
+     gives them (head.contextDetail), what fills the window by category and the instruction files it read, then the
+     counts by kind of token and the cost so far. A click on the ring keeps the box open until a click elsewhere, Esc
+     or another click on the ring. Compact now sends /compact, as the slash menu would, and shows only when the agent
+     lists that command. A click on the ring does not compact by itself: compacting cannot be undone, and the ring is a
+     small button between the / button and the model pill, easy to hit on the way to either. */
+  const ctxBox = $('ctxBox');
+  /* The swatch colours, one theme chart colour each (chat.css .sw-0 to .sw-5). */
+  const SWATCHES = 6;
+  let ctxPinned = false;
+  let ctxTimer = 0;
+  /* Set while Esc in the box gives the focus back to the ring, which would open the box again. */
+  let ctxRefocus = false;
+  const agentHas = (name) => commands.some((c) => c && c.name === name);
+  function fillCtxBox() {
+    const m = C.contextBox(head, { compact: agentHas('compact'), kfmt: KIT && KIT.kfmt, pct: KIT && KIT.pct });
+    const out = [el('div', 'ctx-remaining', m.remaining)];
+    if (m.compact) {
+      const b = el('button', 'secondary ctx-compact', 'Compact now');
+      b.type = 'button';
+      b.disabled = m.compact.disabled;
+      b.title = m.compact.title;
+      out.push(b);
+    }
+    if (m.figures) {
+      const top = el('div', 'ctx-head');
+      top.append(el('span', 'ctx-model', m.model), el('span', 'ctx-figures', m.figures));
+      out.push(top);
+    }
+    if (m.bar.length) {
+      const bar = el('div', 'ctx-bar');
+      bar.setAttribute('aria-hidden', 'true');
+      bar.append(...m.bar.map((x) => {
+        const seg = el('span', `ctx-seg sw-${x.color % SWATCHES}`);
+        seg.style.width = `${x.width}%`;
+        seg.title = x.label;
+        return seg;
+      }));
+      out.push(bar);
+    }
+    const row = (cls, sw, name, tokens, pct, title) => {
+      const r = el('div', `ctx-row${cls ? ` ${cls}` : ''}`);
+      r.append(el('span', sw >= 0 ? `ctx-sw sw-${sw % SWATCHES}` : 'ctx-sw'), el('span', 'ctx-name', name), el('span', 'ctx-tokens', tokens), el('span', 'ctx-pct', pct));
+      r.title = title || name;
+      return r;
+    };
+    for (const r of m.rows) out.push(row(r.free ? 'free' : '', r.color, r.label, r.tokens, r.pct));
+    if (m.memory.length) {
+      const sec = el('div', 'ctx-section');
+      sec.append(el('span', 'ctx-section-name', 'Memory files'));
+      if (agentHas('memory')) sec.append(el('span', 'ctx-hint', '/memory'));
+      out.push(sec);
+      /* A file in the conversation's folder is named from there, as in the tool rows. */
+      for (const f of m.memory) {
+        const near = inFolder(f.full);
+        out.push(row('file', -1, near !== f.full ? near : f.path, f.tokens, '', f.full));
+      }
+    }
+    if (m.kinds.length) {
+      const kinds = el('div', 'ctx-kinds');
+      kinds.append(...m.kinds.map((t) => el('div', 'ctx-kind', t)));
+      out.push(kinds);
+    }
+    if (m.cost) out.push(el('div', 'ctx-cost', m.cost));
+    ctxBox.replaceChildren(...out);
+  }
+  /* 4px above the ring, from the ring's left edge, inside the dock. */
+  function placeCtxBox() {
+    const d = dock.getBoundingClientRect(), r = ring.getBoundingClientRect();
+    ctxBox.style.bottom = `${Math.round(d.bottom - r.top + 4)}px`;
+    ctxBox.style.left = `${Math.round(Math.max(0, Math.min(r.left - d.left, d.width - ctxBox.offsetWidth)))}px`;
+  }
+  function openCtxBox(pin) {
+    clearTimeout(ctxTimer);
+    if (pin) ctxPinned = true;
+    fillCtxBox();
+    ctxBox.hidden = false;
+    ring.setAttribute('aria-expanded', 'true');
+    placeCtxBox();
+  }
+  function closeCtxBox() {
+    clearTimeout(ctxTimer);
+    ctxPinned = false;
+    if (ctxBox.hidden) return;
+    ctxBox.hidden = true;
+    ring.setAttribute('aria-expanded', 'false');
+  }
+  /* Leaving the ring or the box closes it a moment later, so that the pointer can cross the gap between them; not while
+     a click keeps it open, the pointer is back on either, or the keyboard's focus is on the ring or in the box. */
+  function leaveCtxBox() {
+    clearTimeout(ctxTimer);
+    ctxTimer = setTimeout(() => {
+      ctxTimer = 0;
+      const a = document.activeElement;
+      if (ctxPinned || ring.matches(':hover') || ctxBox.matches(':hover') || ctxBox.contains(a) || (a === ring && ring.matches(':focus-visible'))) return;
+      closeCtxBox();
+    }, 200);
+  }
+  ring.addEventListener('mouseenter', () => openCtxBox(false));
+  ring.addEventListener('mouseleave', leaveCtxBox);
+  ring.addEventListener('focus', () => { if (!ctxRefocus && ring.matches(':focus-visible')) openCtxBox(false); });
+  ring.addEventListener('blur', leaveCtxBox);
+  ctxBox.addEventListener('mouseenter', () => clearTimeout(ctxTimer));
+  ctxBox.addEventListener('mouseleave', leaveCtxBox);
+  ctxBox.addEventListener('focusout', leaveCtxBox);
+  /* A click keeps the box open, or closes one it kept open. From the keyboard it also takes the focus to Compact now. */
+  ring.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!ctxBox.hidden && ctxPinned) { closeCtxBox(); return; }
+    openCtxBox(true);
+    const b = ctxBox.querySelector('.ctx-compact');
+    if (b && !b.disabled && e.detail === 0) b.focus();
+  });
+  ring.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !ctxBox.hidden) { e.preventDefault(); e.stopPropagation(); closeCtxBox(); }
+  });
+  ctxBox.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeCtxBox();
+    ctxRefocus = true;
+    try { ring.focus(); } finally { ctxRefocus = false; }
+  });
+  ctxBox.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const b = e.target.closest('.ctx-compact');
+    if (!b || b.disabled) return;
+    closeCtxBox();
+    api.postMessage({ type: 'send', text: '/compact' });
+    stick = true;
   });
 
   /* ---------- the info box ---------- */
@@ -2757,6 +3398,7 @@
   });
   document.addEventListener('click', (e) => {
     if (!infoBox.hidden) closeInfo();
+    if (!ctxBox.hidden && !ctxBox.contains(e.target) && !ring.contains(e.target)) closeCtxBox();
     if (bgEl.open && !bgEl.contains(e.target)) bgEl.open = false;
     /* The list of your messages closes on a click anywhere else, as a popup does. */
     if (outlineOpen && !outlineEl.contains(e.target) && !navBtn.contains(e.target)) closeOutline();
@@ -2773,11 +3415,22 @@
     foldedAsks = P.foldedRequests(foldedAsks, requestId, on);
     keep({ foldedRequests: foldedAsks });
   }
+  /* A denial carries what the request's deny box holds, when the box is shown. The box gives up the focus first, so
+     that the message box can take it back. */
   function answer(entry, decision) {
     entry.sent = true;
     for (const b of entry.decide) b.disabled = true;
-    api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision });
+    const message = decision === 'deny' && !entry.denyBox.hidden ? P.denyWords(entry.denyBox.value) : '';
+    if (document.activeElement === entry.denyBox) entry.denyBox.blur();
+    entry.denyBox.disabled = true;
+    api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision, ...(message ? { message } : {}) });
     noteAsks();
+  }
+  /* The deny box of an open request, for an agent that takes words with a denial. */
+  function paintDeny(entry) {
+    const open = !!entry.item && !entry.item.decision;
+    entry.denyBox.hidden = !open || !caps.denyMessage;
+    entry.denyBox.disabled = !open || !!entry.sent;
   }
   /* As in Claude Code's panel, the message box takes the focus back 100 ms after no permission request or question is
      left waiting for an answer, answered here or elsewhere; not while the focus is in another text field, a list or
@@ -2801,12 +3454,13 @@
     }, 100);
   }
 
-  /* Esc closes the open box or list, and otherwise stops the turn; 1, 2 and 3 answer a permission request. */
+  /* Esc closes the open box or list, and otherwise stops the turn; 1, 2 and 3 answer a permission request; , and .
+     go to your message before or after the one at the top, as the rail's arrows do. */
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
     if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
-      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle' });
-      if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; }
+      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle' });
+      if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); closeCtxBox(); }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
       else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
       else if (act === 'abort') { e.preventDefault(); stopTurn(); }
@@ -2814,6 +3468,8 @@
     }
     /* The agent map covers the page, so the keys of what is under it do nothing while it is open. */
     if (bgEl.open) return;
+    const step = P.stepKey(e, document.activeElement);
+    if (step) { e.preventDefault(); stepTo(step); return; }
     if (/^[123]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
       const entry = openPermission();
       const decision = Object.keys(KEYS).find((k) => KEYS[k] === e.key);
@@ -2822,6 +3478,7 @@
   });
 
   function renderStatus() {
+    if (view.focus) tickFocusLines();
     if (!head || head.status === 'idle') {
       statusEl.hidden = true;
       return;
@@ -3602,6 +4259,12 @@
 
   log.addEventListener('click', (e) => {
     const target = e.target;
+    const shrunk = target.closest('.md img');
+    if (shrunk && shrunk.getAttribute('src') && P.imageShrunk(shrunk)) {
+      e.preventDefault();
+      openImage(shrunk);
+      return;
+    }
     const conv = target.closest('a.conv-link');
     if (conv) {
       e.preventDefault();
@@ -3762,8 +4425,9 @@
     if (stick && log.scrollTop === endTop) return;
     if (!observed || `${log.clientWidth}x${log.clientHeight}` === seenSize) stick = atBottom();
     /* At the top of the log the browser keeps no row in place as a slice goes in above it, so it would show each new
-       slice in turn: the rest go in at once and the log stays at the first message, as with the top button. */
-    if (log.scrollTop === 0 && staged.lastChild) { showStaged(); log.scrollTop = 0; }
+       slice in turn: the rest go in at once and the log stays at the first message, as with the top button. A row held
+       after earlier turns came in keeps its place by itself (holdRow). */
+    if (log.scrollTop === 0 && staged.lastChild && !held) { showStaged(); log.scrollTop = 0; }
   });
   /* The scrollbar's width, which the rail and an open request allow for. */
   const gutter = () => document.body.style.setProperty('--sb', `${Math.max(0, log.offsetWidth - log.clientWidth)}px`);
@@ -3814,6 +4478,16 @@
     const m = e.data || {};
     if (typeof m.now === 'number') skew = m.now - Date.now();
     if (m.type === 'reset') {
+      /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
+         reader is on stays where it is, and the bookmarks follow their replies. */
+      const shift = Number.isInteger(m.shift) && m.shift > 0 ? m.shift : 0;
+      const reading = shift && !stick ? readingAt() : null;
+      if (held) letGo();
+      earlierAsk = { busy: false, error: '' };
+      if (shift && marked.size) {
+        marked = new Set([...marked].map((id) => P.shiftedId(id, shift)));
+        keep({ bookmarks: [...marked].slice(-200) });
+      }
       heard = null;
       foldWatch.disconnect();
       nodes.clear();
@@ -3826,14 +4500,23 @@
       plainOpen.clear();
       log.replaceChildren();
       staged.replaceChildren();
+      focusLineOf.clear();
       scheduleSide();
       resetting = true;
       try { for (const item of m.items || []) upsert(item); } finally { resetting = false; }
+      drawnOnce = true;
       if (m.head) applyHead(m.head);
       noteAsks();
-      stick = true;
-      showStaged(performance.now() + SLICE_MS);
-      scrollEnd();
+      const at = reading && nodes.get(P.shiftedId(reading.id, shift));
+      /* The date lines and Focus view's marks change the rows' heights, so they are drawn now rather than a frame
+         later, when nothing would keep the row in place. */
+      if (at) renderSide();
+      if (at && holdRow(at, reading.offset)) stick = false;
+      else {
+        stick = true;
+        showStaged(performance.now() + SLICE_MS);
+        scrollEnd();
+      }
     } else if (m.type === 'update') {
       const wasAtBottom = stick;
       for (const item of m.items || []) upsert(item);
@@ -3841,6 +4524,9 @@
       if (wasAtBottom) scheduleEnd();
       if ((m.items || []).some((it) => it && (it.kind === 'permission' || it.kind === 'question'))) noteAsks();
       markLines();
+    } else if (m.type === 'earlier') {
+      earlierAsk = { busy: false, error: m.ok === false ? String(m.error || 'unknown') : '' };
+      paintEarlier();
     } else if (m.type === 'models') {
       lastModels = m;
       applyModels(m);
@@ -3923,18 +4609,22 @@
     } else if (m.type === 'commands') {
       commands = Array.isArray(m.commands) ? m.commands : [];
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];
+      if (!ctxBox.hidden) fillCtxBox();
       historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
       placeholder();
       if (document.activeElement === input) updateMenu();
     } else if (m.type === 'caps') {
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
-        connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true };
+        connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
+        denyMessage: m.denyMessage === true };
+      for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       renderAttachments();
       if (lastModels) applyModels(lastModels);
       infoBtn.hidden = !caps.info;
       placeholder();
       applySelection(selectionLabel);
       showRewinds();
+      paintEarlier();
     } else if (m.type === 'sound') {
       sound = { shown: m.shown === true, on: m.on === true };
       paintSound();
@@ -3980,6 +4670,11 @@
       paintFocus();
       renderSide();
       renderStatus();
+    } else if (m.type === 'userColor') {
+      /* chat.css colours your messages' words with it; without it they keep the theme's text colour. */
+      const color = P.ownColor(m.color);
+      if (color) document.body.style.setProperty('--own-text', color);
+      else document.body.style.removeProperty('--own-text');
     } else if (m.type === 'paths') {
       filesAnswered(m.results);
     } else if (m.type === 'questionErrors') {

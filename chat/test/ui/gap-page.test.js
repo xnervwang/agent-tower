@@ -131,7 +131,7 @@ test('a page drawn again from scratch folds its long messages after one layout, 
 test('a conversation drawn again from scratch is scrolled to its end once, then the rows above are added one slice per frame', () => {
   const reset = /if \(m\.type === 'reset'\) \{([\s\S]*?)\} else if \(m\.type === 'update'\)/.exec(PAGE)[1];
   assert.equal((reset.match(/scrollEnd\(\)/g) || []).length, 1, 'one scroll while the message is handled');
-  assert.match(reset, /stick = true;\n\s*showStaged\(performance\.now\(\) \+ SLICE_MS\);\n\s*scrollEnd\(\);\n\s*$/, 'after the first slice');
+  assert.match(reset, /stick = true;\n\s*showStaged\(performance\.now\(\) \+ SLICE_MS\);\n\s*scrollEnd\(\);\n\s*\}\n\s*$/, 'after the first slice');
   assert.match(reset, /log\.replaceChildren\(\);\n\s*staged\.replaceChildren\(\);/);
   assert.match(PAGE, /if \(item\.kind !== 'figures'\) \(resetting \? staged : log\)\.appendChild\(entry\.el\);/, 'the rows are kept in staged, outside the page');
   assert.match(PAGE, /if \(!entry\.row\.parentElement\) \(resetting \? staged : log\)\.appendChild\(entry\.row\);/, 'and so are the rows of figures');
@@ -154,7 +154,7 @@ test('a conversation drawn again from scratch is scrolled to its end once, then 
   assert.match(CSS, /\.msg\.user \{[^}]*margin: 18px /);
   assert.match(PAGE, /\$\('railTop'\)\.addEventListener\('click', \(\) => \{ showStaged\(\); log\.scrollTop = 0; \}\);/);
   const onScroll = /log\.addEventListener\('scroll', \(\) => \{\n\s*if \(stick && log\.scrollTop === endTop\) return;([\s\S]*?)\n  \}\);/.exec(PAGE)[1];
-  assert.match(onScroll, /if \(log\.scrollTop === 0 && staged\.lastChild\) \{ showStaged\(\); log\.scrollTop = 0; \}/,
+  assert.match(onScroll, /if \(log\.scrollTop === 0 && staged\.lastChild && !held\) \{ showStaged\(\); log\.scrollTop = 0; \}/,
     'a log scrolled to its top while rows are staged shows them all and stays at the first message');
 });
 

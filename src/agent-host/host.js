@@ -37,6 +37,7 @@
  *                                         gets the first one's answer instead of sending again
  *   abort, setModel, preferEffort, setOption, respondPermission, respondQuestion, checkBackground { key, ... }
  *   reload { key }                        { epoch, seq, events }: the conversation read again; other windows get reset
+ *   history { key, before }               { events }: the turns before an earlierHistory event's place (contract.js)
  *   call { name, args }                   one of CALLS on the backend; sessionStore answers { store: [its calls] }
  *   store { name, args }                  one call of the backend's session store
  *   isChild { ids }                       { <id>: boolean }
@@ -536,7 +537,7 @@ function createHost(deps) {
     respondPermission(p) {
       const rec = recordOrThrow(p && p.key);
       const f = typeof rec.conv.respondPermission === 'function' ? rec.conv.respondPermission : rec.conv.respond;
-      return typeof f === 'function' ? f.call(rec.conv, p.requestId, p.decision) === true : false;
+      return typeof f === 'function' ? f.call(rec.conv, p.requestId, p.decision, ...(typeof p.message === 'string' ? [{ message: p.message }] : [])) === true : false;
     },
     respondQuestion(p) {
       const rec = recordOrThrow(p && p.key);
@@ -551,6 +552,12 @@ function createHost(deps) {
       rec.epoch = `${instanceId}.${++gen}`;
       for (const o of rec.clients) if (o !== c) send(o, { method: 'reset', params: { key: rec.key, epoch: rec.epoch } });
       return { epoch: rec.epoch, seq: rec.ring.seq, events: rec.ring.all() };
+    },
+    async history(p) {
+      const rec = recordOrThrow(p && p.key);
+      if (typeof rec.conv.history !== 'function' || !Number.isInteger(p.before) || p.before < 0) throw new HostError('unsupported', "This agent doesn't read a conversation's earlier turns.");
+      const events = await rec.conv.history({ before: p.before });
+      return { events: Array.isArray(events) ? events : [] };
     },
     async call(p) {
       const name = String((p && p.name) || '');
