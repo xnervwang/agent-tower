@@ -24,8 +24,8 @@
  *      kind 'bg' and the job's id) while that pid still has the record's start time (procStart). Linux only, read from
  *      /proc/<pid>/exe; the daemon runs sessions with the program that has the subcommand, so it is not asked first;
  *   2. each of `programs` (the conversation's own program, then the ones inside Claude Code's VS Code extension) that is
- *      a native executable rather than a script and whose `stop --help` describes `claude stop <id>`. --help starts no
- *      session, whatever a program takes the rest of its arguments for.
+ *      a native executable rather than a script and whose `stop --help` describes `claude stop <id>`. --help asks a
+ *      program for its help rather than for a session, whatever it takes the rest of its arguments for.
  * A program that cannot be started is passed over for the next; one that answers decides. The answer counts only as
  * `stopped <id>` or `removed <id>` with exit 0 (an ended session is `stopped` again), and the session counts as stopped
  * only once its record (~/.claude/jobs/<id>/state.json) says it has ended, read again for up to STOP_WAIT_MS. The
