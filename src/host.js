@@ -78,8 +78,8 @@ async function offerReload(text) {
  * `opts.views(host)` builds the views and returns { attach(entry), detach(entry), dispose() } (src/views.js); without
  * it, sources register and nothing is drawn. `opts.limit` and `opts.tokenMode` build the request limit and the token
  * mode's notice and status bar entry (src/request-limit.js, src/token-choice.js). `opts.fetch` replaces fetch() for the
- * gallery lookups and `opts.noticeDelayMs` the wait before the one-off notices, in tests; `opts.viewOptions` is passed
- * on to the views.
+ * gallery lookups, `opts.noticeDelayMs` the wait before the one-off notices and `opts.statusWaitMs` how long Show Status
+ * waits for each engine of the chat pages (src/engine-status.js), in tests; `opts.viewOptions` is passed on to the views.
  */
 function start(context, log, opts = {}) {
   const say = (m) => { try { if (log) log.appendLine(`${new Date().toISOString()} ${m}`); } catch (_) { /* no log */ } };
@@ -596,6 +596,14 @@ function start(context, log, opts = {}) {
     return chatHandles.get(sourceId) || chatHandles.get(local(sourceId)) || null;
   };
 
+  /* What the chat pages hand Show Status: their backend's engines, { engine(id), started() } (src/engine-status.js). */
+  const statusParts = new Set();
+  const offerStatus = (part) => {
+    if (!part || typeof part !== 'object' || typeof part.engine !== 'function') return Object.freeze({ dispose() {} });
+    statusParts.add(part);
+    return Object.freeze({ dispose: () => { statusParts.delete(part); } });
+  };
+
   const agentPlus = Object.freeze({
     family: FAMILY,
     version: core.version,
@@ -632,6 +640,8 @@ function start(context, log, opts = {}) {
     chatPages: chatPagesOf,
     /* Agent Plus's own chat pages offer their part here; returns { dispose }. */
     offerChatPages: offerChat,
+    /* Agent Plus's own chat pages hand Show Status their engines here; returns { dispose }. */
+    offerStatus,
     /* With 'confirmRequest' (src/confirm-request.js). */
     confirmRequest: (sourceId, sessionId, kind, text, details) => confirm(local(sourceId), sessionId, kind, text, details),
     /* With 'planPathOf'. */
@@ -709,7 +719,10 @@ function start(context, log, opts = {}) {
   });
 
   /* ── Commands ── */
-  const status = () => {
+  /* The core's lines are written at once; the chat pages' engines answer after them (src/engine-status.js), each
+     within `opts.statusWaitMs`, and their lines follow when they come. Resolves to all the lines. */
+  const statusWait = Number.isFinite(opts.statusWaitMs) ? opts.statusWaitMs : undefined;
+  const status = async () => {
     const lines = [
       `Agent Plus ${core.version}: protocol ${core.protocol}, accepts ${core.accepts.join(', ')}`,
       `Workspace trusted: ${host.trusted() ? 'yes' : 'no (Restricted Mode: read only)'}`,
@@ -717,7 +730,15 @@ function start(context, log, opts = {}) {
       ...(choice ? choice.statusLines() : []),
       ...(views ? views.commands.statusLines() : ['The views are not built: nothing here uses this extension.']),
     ];
-    if (log) { for (const l of lines) log.appendLine(l); try { log.show(true); } catch (_) { /* no panel */ } }
+    const write = (list) => { if (log) { for (const l of list) log.appendLine(l); try { log.show(true); } catch (_) { /* no panel */ } } };
+    write(lines);
+    const engineStatus = require('./engine-status');
+    for (const part of [...statusParts]) {
+      let more = [];
+      try { more = await engineStatus.engineLines(part, { waitMs: statusWait }); } catch (e) { more = [`The chat pages' engines gave no status: ${(e && e.message) || e}`]; }
+      write(more);
+      lines.push(...more);
+    }
     return lines;
   };
   const run = (name, args) => {
@@ -750,6 +771,7 @@ function start(context, log, opts = {}) {
     stewardChanges.dispose();
     dueChanges.dispose();
     tempChanges.dispose();
+    statusParts.clear();
   } });
   host.api = agentPlus;
   host.views = () => views;
