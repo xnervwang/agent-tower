@@ -74,6 +74,7 @@ const ownId = require('./src/host/source-id');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
+const { createCodexWorkPlan } = require('./src/host/codex-work-plan');
 const { createFileSearch } = require('./src/host/file-search');
 const { createSelectionTracker } = require('./src/host/selection');
 const { createPlanBar } = require('./src/host/plan-bar');
@@ -428,6 +429,11 @@ function start(context, log, gate, channel, core) {
   const claudePlan = createClaudeWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
+  /* Codex's work plan plugin, and the take-over of Codex Plus's plans (src/host/codex-work-plan.js). */
+  const codexPlan = createCodexWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone,
+    channels: createChannels({ vscode, section: brand.prefix, engine: { id: 'codex', label: 'Codex' }, log }).channels });
+  subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }));
+  codexPlan.start().catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
   /* For OpenCode's plugin, for Claude Code's (claudePlan) and for Codex's in its plan folder while these pages keep its
      source and its home folder exists (Codex Plus writes its own otherwise). */
   const writeZone = (zone) => {
@@ -441,6 +447,7 @@ function start(context, log, gate, channel, core) {
       try { if (hookSettings.writeClientZone(dir, zone)) log(`time zone written for the plugin in ${dir}: ${zone}`); } catch (e) { log(`writing the time zone failed: ${e.message}`); }
     }
     claudePlan.writeZone(zone);
+    codexPlan.writeZone(zone);
   };
   writeZone(timeZone);
 
@@ -1623,6 +1630,8 @@ function start(context, log, gate, channel, core) {
         prefill: (id, text, deadline) => prefill(id, text, deadline),
         steward: (id) => crowns.has(id),
         setModel: (id, args) => modelChanges.setModel(id, args),
+        /* By engine: planNotice() and onDidChangeNotice for the row above that agent's plans. */
+        planNotices: { codex: codexPlan },
         mark: (engine) => {
           const files = logoFiles(context.extensionPath, context.globalStorageUri.fsPath, engine);
           return files ? { light: vscode.Uri.file(files.light), dark: vscode.Uri.file(files.dark) } : null;
