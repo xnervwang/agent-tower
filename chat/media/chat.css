@@ -3056,3 +3056,7 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 #toBottom:hover {
   background: var(--vscode-list-hoverBackground);
 }
+/* The channel the agent's program starts on, shown when the agent has more than one. */
+.mode-pick.channel-pick:has(#channel[hidden]) {
+  display: none;
+}

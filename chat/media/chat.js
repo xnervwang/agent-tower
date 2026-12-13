@@ -596,7 +596,7 @@
   const outlineList = outlineEl.querySelector('.outline-list');
   const outlineFilter = outlineEl.querySelector('.outline-filter');
   /* The settings shown next to the model, by the id the conversation's options() gives them. */
-  const optionSels = { mode: $('mode'), effort: $('effort') };
+  const optionSels = { mode: $('mode'), effort: $('effort'), channel: $('channel') };
   const ring = $('ring');
   const ringFill = ring.querySelector('.fill');
   const ringLabel = el('span', 'ring-label');
