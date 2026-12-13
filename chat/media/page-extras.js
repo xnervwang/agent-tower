@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * What the chat page decides for a few buttons and commands the Codex page has: a code block's Wrap button, Branch from
- * a reply, /goal and the approval policy and sandbox a Codex conversation runs with. Logic only, no DOM: the tests
- * require it, and the page loads it as window.ChatExtras before chat.js.
+ * What the chat page decides for a few buttons and commands the Codex page has: a code block's Wrap button, Fork from
+ * here under a reply, /goal, and the approval policy and sandbox a Codex conversation runs with. Logic only, no DOM:
+ * the tests require it, and the page loads it as window.ChatExtras before chat.js.
  */
 (function (root, factory) {
   const api = factory();
@@ -18,5 +18,32 @@
     return on ? 'Stop wrapping: scroll long lines sideways' : 'Wrap long lines to the width of the panel';
   }
 
-  return { codeWrapTitle };
+  /* The title of Fork from here under a reply. */
+  const BRANCH_TITLE = 'Fork from here: a new conversation with everything up to this reply, in a new tab';
+
+  /*
+   * Where Fork from here under each reply forks: `rows` are the log's rows in order ({ id, kind, reply }, `reply` for
+   * a turn's reply that has the button). Returns a Map from such a reply's id to { whole: true } when no message of
+   * yours follows it, so the copy of the whole conversation is the conversation up to it; or { before: <id> } naming
+   * the first message of yours after it, before which the conversation is copied. A reply gets none while the
+   * conversation is not idle (`idle`), or when its agent cannot make that copy: `whole` for the whole conversation,
+   * `before` for a copy before a message.
+   */
+  function replyForks(rows, { idle, before, whole } = {}) {
+    const out = new Map();
+    if (!idle) return out;
+    let next = '';
+    const list = Array.isArray(rows) ? rows : [];
+    for (let i = list.length - 1; i >= 0; i--) {
+      const r = list[i];
+      if (!r || !r.id) continue;
+      if (r.kind === 'user') { next = r.id; continue; }
+      if (!r.reply) continue;
+      if (next && before) out.set(r.id, { before: next });
+      else if (!next && whole) out.set(r.id, { whole: true });
+    }
+    return out;
+  }
+
+  return { codeWrapTitle, BRANCH_TITLE, replyForks };
 }));

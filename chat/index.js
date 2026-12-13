@@ -805,13 +805,14 @@ function start(context, log, gate, channel, core) {
   };
 
   /* Fork from here: OpenCode copies the history before the user message `target` into a new conversation, which opens
-     in a tab of its own with that message in its box. */
+     in a tab of its own with that message in its box; from a reply's Fork from here (`target.branch`) the box stays
+     empty, as the copy is meant to go on from that reply. */
   async function forkFromMessage(id, target) {
     const mid = rewinding.messageOf(target, target.messageId ? [] : await backend.userMessages(id));
     if (!mid) throw new Error('Cannot fork here: OpenCode\'s copy of the conversation does not have this message.');
     const f = await backend.forkBefore(id, mid);
     if (f.cwd) folders.set(f.id, f.cwd);
-    if (target.text) drafts.set(f.id, target.text);
+    if (target.text && target.branch !== true) drafts.set(f.id, target.text);
     log(`forked ${id} before ${mid} as ${f.id}`);
     return openSession(f.id);
   }

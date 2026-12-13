@@ -5,18 +5,42 @@
 'use strict';
 /*
  * Tests for the buttons and commands the chat page has as the Codex page does (media/page-extras.js and how
- * media/chat.js and the panel use it): a code block's Wrap button.
+ * media/chat.js and the panel use it): a code block's Wrap button, and Fork from here under a reply.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const X = require('../../media/page-extras.js');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
+function conversation(more = {}) {
+  const listeners = new Set();
+  const c = {
+    id: 'ses_pageextras', sent: [], options: () => c.opts, opts: [], set: [],
+    on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    fire(ev) { for (const fn of [...listeners]) fn(ev); },
+    send(...a) { c.sent.push(a); }, abort() {}, setModel: async () => {},
+    setOption: async (id, v) => { c.set.push([id, v]); },
+    attachments: () => ({ images: true, files: true, selection: true }),
+    dispose() {},
+    ...more,
+  };
+  return c;
+}
+function panelFor(conv, extra = {}) {
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond() {}, ...extra });
+  return { panel, chat };
+}
 
 /* The body of the CSS rule whose selector list is exactly `selector`. */
 const rule = (selector) => {
@@ -76,4 +100,65 @@ test('a wrapped block breaks its lines at the edge, and the button is drawn as t
   const pressed = rule('.code .wrap-code[aria-pressed="true"]');
   for (const body of [btn, pressed]) assert.doesNotMatch(body, /#[0-9a-fA-F]{3,8}\b|rgb\(/, 'theme colours only');
   assert.match(pressed, /--vscode-inputOption-activeBackground/, "pressed, it looks as VS Code's own toggle buttons do");
+});
+
+/* ---------- Fork from here under a reply ---------- */
+
+const ROWS = [
+  { id: 'i0', kind: 'user', reply: false },
+  { id: 'i1', kind: 'tool', reply: false },
+  { id: 'i2', kind: 'text', reply: true },
+  { id: 'i3', kind: 'figures', reply: false },
+  { id: 'i4', kind: 'user', reply: false },
+  { id: 'i5', kind: 'text', reply: false },
+  { id: 'i6', kind: 'text', reply: true },
+  { id: 'i7', kind: 'other', reply: false },
+];
+
+test("the latest reply forks the whole conversation, an earlier one before the next message of yours", () => {
+  const to = X.replyForks(ROWS, { idle: true, before: true, whole: true });
+  assert.deepEqual([...to], [['i6', { whole: true }], ['i2', { before: 'i4' }]], "a row of the agent's own after the reply leaves it the latest");
+});
+
+test('a reply gets no Fork from here while a turn runs, or where its agent cannot make that copy', () => {
+  assert.equal(X.replyForks(ROWS, { idle: false, before: true, whole: true }).size, 0);
+  assert.deepEqual([...X.replyForks(ROWS, { idle: true, before: false, whole: true })], [['i6', { whole: true }]], 'Codex copies only the whole conversation');
+  assert.deepEqual([...X.replyForks(ROWS, { idle: true, before: true, whole: false })], [['i2', { before: 'i4' }]]);
+  assert.equal(X.replyForks([], { idle: true, before: true, whole: true }).size, 0);
+  assert.equal(X.replyForks(null, { idle: true, before: true, whole: true }).size, 0);
+});
+
+test("the button sits after Copy and Bookmark, and a click forks the whole conversation or before the next message", () => {
+  assert.match(fn('replyActions'), /host\.acts\.append\(host\.copyBtn, host\.markBtn\);\n {6}addBranchButton\(host\);/);
+  const add = fn('addBranchButton');
+  assert.match(add, /actButton\('reply-branch', 'repo-forked', X\.BRANCH_TITLE\)/, 'the icon of Fork from here on your messages');
+  assert.match(add, /hidden = true/);
+  const show = fn('showReplyForks');
+  assert.match(show, /const whole = hostCommands\.some\(\(c\) => c\.name === 'fork'\);/, 'the whole copy is the host\'s /fork');
+  assert.match(show, /X\.replyForks\(rows, \{ idle, before: caps\.forkFrom, whole \}\)/, 'a copy before a message is what Fork from here on a message makes');
+  assert.match(show, /e\.branchBtn\.hidden = !e\.branchTo;/);
+  assert.ok(PAGE.indexOf("target.closest('button.reply-branch')") < PAGE.indexOf("target.closest('button.reply-act')"), 'a click on it is not taken for Bookmark');
+  assert.match(PAGE, /if \(to && to\.whole\) api\.postMessage\(\{ type: 'pageCommand', name: 'fork' \}\);\n {6}else if \(to && to\.before\) api\.postMessage\(\{ type: 'forkFrom', itemId: to\.before, branch: true \}\);/);
+  assert.equal((PAGE.match(/\n {4,6}showReplyForks\(\);/g) || []).length, 4, 'set again with the head, the caps, the host\'s commands and each new button');
+  assert.match(X.BRANCH_TITLE, /^Fork from here: a new conversation with everything up to this reply/);
+});
+
+test("a reply's fork reaches the host as a fork before the next message with branch set, and leaves the new box empty", async () => {
+  const conv = conversation();
+  const forks = [];
+  const { panel, chat } = panelFor(conv, { forkFrom: (t) => { forks.push(t); } });
+  conv.fire({ type: 'turnStart', turnId: 't1' });
+  conv.fire({ type: 'userMessage', text: 'first' });
+  conv.fire({ type: 'turnEnd', turnId: 't1', reason: 'endTurn' });
+  conv.fire({ type: 'turnStart', turnId: 't2' });
+  conv.fire({ type: 'userMessage', text: 'second' });
+  conv.fire({ type: 'turnEnd', turnId: 't2', reason: 'endTurn' });
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  const second = chat.state.items.filter((i) => i.kind === 'user')[1];
+  panel.fromPage({ type: 'forkFrom', itemId: second.id, branch: true });
+  await settle();
+  assert.deepEqual(forks, [{ itemId: second.id, messageId: '', text: 'second', ordinal: 1, branch: true }]);
+  chat.dispose();
+  assert.match(INDEX, /if \(target\.text && target\.branch !== true\) drafts\.set\(f\.id, target\.text\);/, "the extension puts the message in the new box only for a message's own Fork from here");
 });

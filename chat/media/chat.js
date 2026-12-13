@@ -2326,9 +2326,37 @@
       host.copyBtn = actButton('reply-copy', 'copy', 'Copy the reply');
       host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
       host.acts.append(host.copyBtn, host.markBtn);
+      addBranchButton(host);
       host.el.appendChild(host.acts);
     }
     paintMark(host);
+  }
+  /* Fork from here under a reply, as the Codex page's Branch in new chat: a new conversation with everything up to the
+     reply. Under the latest reply that is the whole conversation (/fork); under an earlier one it is the conversation
+     before the next message of yours, with the message box left empty. Shown while the conversation is idle and its
+     agent can make that copy (X.replyForks). */
+  function addBranchButton(host) {
+    host.branchBtn = actButton('reply-branch', 'repo-forked', X.BRANCH_TITLE);
+    host.branchBtn.hidden = true;
+    host.acts.append(host.branchBtn);
+    replyForkKey = '';
+    showReplyForks();
+  }
+  /* The idle state, caps, whole fork and number of rows the replies' Fork from here was last set for. */
+  let replyForkKey = '';
+  function showReplyForks() {
+    const idle = !!head && head.status === 'idle';
+    const whole = hostCommands.some((c) => c.name === 'fork');
+    const key = `${idle} ${caps.forkFrom} ${whole} ${ordered.length}`;
+    if (key === replyForkKey) return;
+    replyForkKey = key;
+    const rows = ordered.map((e) => ({ id: e.item ? e.item.id : '', kind: e.item ? e.item.kind : '', reply: !!e.branchBtn }));
+    const to = X.replyForks(rows, { idle, before: caps.forkFrom, whole });
+    for (const e of ordered) {
+      if (!e.branchBtn) continue;
+      e.branchTo = (e.item && to.get(e.item.id)) || null;
+      e.branchBtn.hidden = !e.branchTo;
+    }
   }
   function paintMark(host) {
     const on = marked.has(host.item.id);
@@ -3464,6 +3492,7 @@
     paintQueued(h);
 
     showRewinds();
+    showReplyForks();
     paintEarlier();
     renderBackground(h.background);
     chimeFor(h);
@@ -4974,6 +5003,14 @@
       if (holder) api.postMessage({ type: 'rewind', itemId: holder.dataset.id });
       return;
     }
+    const branch = target.closest('button.reply-branch');
+    if (branch) {
+      const entry = nodes.get(branch.closest('[data-id]').dataset.id);
+      const to = entry && entry.branchTo;
+      if (to && to.whole) api.postMessage({ type: 'pageCommand', name: 'fork' });
+      else if (to && to.before) api.postMessage({ type: 'forkFrom', itemId: to.before, branch: true });
+      return;
+    }
     const act = target.closest('button.reply-act');
     if (act) {
       const entry = nodes.get(act.closest('[data-id]').dataset.id);
@@ -5268,6 +5305,7 @@
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];
       if (!ctxBox.hidden) fillCtxBox();
       historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
+      showReplyForks();
       placeholder();
       if (document.activeElement === input) updateMenu();
     } else if (m.type === 'caps') {
@@ -5282,6 +5320,7 @@
       placeholder();
       applySelection(selectionLabel);
       showRewinds();
+      showReplyForks();
       paintEarlier();
     } else if (m.type === 'sound') {
       sound = { shown: m.shown === true, on: m.on === true };

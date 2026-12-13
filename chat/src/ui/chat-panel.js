@@ -51,7 +51,8 @@
  *   permissionMode   { get(), set(on), onDidChange(fn), bypassed() }: whether this conversation's edits are allowed
  *              without asking (src/host/auto-edit.js), which the mode pill sets, and whether OpenCode runs without
  *              this extension's permission rules, so that the pill offers Bypass permissions instead
- *   forkFrom   copies the history before a user message into a new conversation and opens it (OpenCode 2)
+ *   forkFrom   copies the history before a user message into a new conversation and opens it (OpenCode 2); from a
+ *              reply's Fork from here ('forkFrom' { itemId, branch: true }) the target carries `branch: true`
  *   detached   () => [{ pid, command, startedAt }], or { detached: that, runs: [{ pid, command, startedAt, sessionId,
  *              title }], codexExec: [{ pid, command, startedAt }] }, or a promise of either: the conversation's
  *              detached commands, `opencode run`s (src/host/detached.js) and `codex exec`s, looked for when a turn
@@ -1320,7 +1321,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         const found = this.forkFrom && this.userItem(String(msg.itemId || ''));
         if (!found) break;
         if (this.state.status !== 'idle') { this.showError(new Error('Stop the turn or wait for it to end before forking.')); break; }
-        Promise.resolve().then(() => this.forkFrom({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal }))
+        /* From a reply's Fork from here (`branch`), the copy before the next message of the user's, without it. */
+        Promise.resolve().then(() => this.forkFrom({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal,
+          ...(msg.branch === true ? { branch: true } : {}) }))
           .catch((err) => this.showError(err));
         break;
       }
