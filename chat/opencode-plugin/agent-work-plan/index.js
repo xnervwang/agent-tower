@@ -550,15 +550,19 @@ function claudeDataDir() {
 }
 
 /*
- * The folder of the supervisors' table: while Claude Code Plus is not installed Agent Plus keeps it in a folder of its
- * own, which it names in AGENT_PLUS_SUPERVISORS for the OpenCode it starts and marks with owner.json for any other
- * (hooks/claude_data.py supervisors()); else Claude Code Plus's data folder.
+ * The folder of the supervisors' table: supervisors/ in Agent Plus's shared folder once the machine's switch record says
+ * Agent Plus keeps the supervisors (hooks/claude_data.py supervisors()), else Claude Code Plus's data folder. The plugin
+ * runs inside OpenCode as one folder, so it reads the record with switch-record.js beside this file, the core's
+ * src/switch-record.js copied in; without that copy the supervisors count as kept by Claude Code Plus.
+ * AGENT_PLUS_SUPERVISORS names the folder outright, for tests.
  */
 function supervisorsDir() {
   const given = process.env.AGENT_PLUS_SUPERVISORS || '';
   if (given && path.isAbsolute(given)) return given;
-  const home = path.join(process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan'), 'supervisors');
-  try { if (fs.statSync(path.join(home, 'owner.json')).isFile()) return home; } catch (_) { /* Claude Code Plus keeps it */ }
+  let state = 'legacy';
+  try { state = require(path.join(__dirname, 'switch-record.js')).read('supervisors'); } catch (_) { state = 'legacy'; }
+  if (state && typeof state === 'object') state = state.state;
+  if (typeof state === 'string' && state && state !== 'legacy' && state !== 'migrating') return path.join(process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan'), 'supervisors');
   return claudeDataDir();
 }
 

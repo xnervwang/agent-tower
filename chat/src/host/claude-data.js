@@ -13,9 +13,9 @@
  * runs. The work plan plugin's index.js runs inside OpenCode as a single file and so picks the folder with code of its
  * own.
  *
- * While Claude Code Plus is not installed, Agent Plus keeps the supervisors' table in its own folder instead
- * (supervisors() below, claude_data.supervisors() in the plugin): the folder named by AGENT_PLUS_SUPERVISORS, set for
- * the processes Agent Plus starts, else supervisors/ in Agent Plus's shared folder once owner.json is in it.
+ * Once the machine's switch record (the core's src/switch-record.js) says Agent Plus keeps the supervisors, the
+ * supervisors' table is in supervisors/ of Agent Plus's shared folder instead (supervisors() below,
+ * claude_data.supervisors() in the plugin). AGENT_PLUS_SUPERVISORS names the folder outright, for tests.
  */
 const fs = require('fs');
 const os = require('os');
@@ -59,15 +59,26 @@ function folderIn(parent, given = names()) {
 const folder = (env = process.env) => folderIn(path.join(configDir(env), 'plugins', 'data'));
 
 const SUPERVISORS_ENV = 'AGENT_PLUS_SUPERVISORS';
-/** The folder of the supervisors' table while Agent Plus keeps it, else ''. */
-function keptByAgentPlus(env = process.env) {
+/* The state of the supervisors' part in the switch record, 'legacy' when the record gives none. `record` stands in for
+   the core's src/switch-record.js in tests. A state this build does not know comes from a later Agent Plus and counts as
+   past 'agent-plus'. */
+function supervisorsState(record) {
+  let r = record;
+  if (!r) { try { r = require('../../../src/switch-record'); } catch (_) { r = null; } }
+  let state = '';
+  try { state = r ? r.read('supervisors') : ''; } catch (_) { state = ''; }
+  if (state && typeof state === 'object') state = state.state;
+  return typeof state === 'string' && state ? state : 'legacy';
+}
+/** The folder of the supervisors' table while Agent Plus keeps it (the part past 'migrating'), else ''. */
+function keptByAgentPlus(env = process.env, record = null) {
   const given = env[SUPERVISORS_ENV] || '';
   if (given && path.isAbsolute(given)) return given;
-  const home = path.join(env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan'), 'supervisors');
-  try { return fs.statSync(path.join(home, 'owner.json')).isFile() ? home : ''; } catch (_) { return ''; }
+  if (['legacy', 'migrating'].includes(supervisorsState(record))) return '';
+  return path.join(env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan'), 'supervisors');
 }
 /** The folder of the supervisors' table: Agent Plus's while it keeps the table, else folder(env); null without the
     names. */
-const supervisors = (env = process.env) => keptByAgentPlus(env) || folder(env);
+const supervisors = (env = process.env, record = null) => keptByAgentPlus(env, record) || folder(env);
 
 module.exports = { RULE, namesIn, names, configDir, folderIn, folder, keptByAgentPlus, supervisors, SUPERVISORS_ENV };
