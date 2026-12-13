@@ -92,10 +92,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ step: name, at: new Date().toISOString(), notifications, frames }, null, 2) + '\n');
     } catch (e) { note(`${name}: the window's state could not be kept: ${(e && e.message) || e}`); }
   };
+  /* Set for a run whose steps show the stand-ins' conversations only: each step starts with the chat pages' own sources
+     given up, as a window reloaded by an earlier step has registered them again. */
+  let quietChat = false;
   const step = async (name, fn) => {
     if (picked && !picked.has(name)) return;
     console.log(`\n── ${name}`);
     current = name;
+    if (quietChat) await chatSources('dispose').catch(() => {});
     const failedBefore = failedChecks;
     try { await fn(); done.add(name); } catch (e) {
       check(false, `${name}: ran to its end`, String((e && e.stack) || e).split('\n').slice(0, 4).join(' | '));
@@ -451,6 +455,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   appRoot = await call('return vscode.env.appRoot;');
   /* The steps of this run show the stand-ins' conversations only: the chat pages' own sources would add theirs, and take
      the ids of the stand-ins of Claude Code Plus, Codex Plus and OpenCode Agent Plus. */
+  quietChat = true;
   await chatSources('dispose');
 
   await step('first-start', async () => {
@@ -4829,6 +4834,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     }
   });
   await shut();
+
+  quietChat = false;
 
   /* ═══ restricted: the helper and the stand-in source in Restricted Mode ═══ */
   writeSettings({ 'security.workspace.trust.enabled': true, 'security.workspace.trust.startupPrompt': 'never' });
