@@ -1,0 +1,225 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The chat page in the side bar: a webview view that shows one conversation at a time, of any of the three agents.
+ * VS Code 1.106 and later have a secondary side bar to contribute to, and the view is there (VIEW_SECONDARY); earlier
+ * ones get it in an activity bar container of its own (VIEW), shown by the context key NO_SECONDARY.
+ *
+ * A conversation goes into the view through the chat editor (src/host/chat-editor.js), as into a tab: the view is
+ * wrapped in an object shaped like a webview panel (viewPanel), so the lock that keeps a conversation to one window, the
+ * offer to take it over from another and the page itself work as they do in a tab. A conversation already in a tab of
+ * this window is brought forward there instead, so that it is never on two pages here. Opening another conversation in
+ * the view closes the one it had, as closing that one's tab would; so does closing the view, and taking the
+ * conversation over from another window.
+ *
+ * The conversation shown is kept in the workspace state, so that the view opens it again after a reload or once the view
+ * is shown again. With none, the view shows a short page with a button that starts a conversation in it.
+ */
+const crypto = require('crypto');
+
+const VIEW = 'agentPlus.chat.sidebar';
+const VIEW_SECONDARY = 'agentPlus.chat.sidebarSecondary';
+const VIEWS = Object.freeze([VIEW, VIEW_SECONDARY]);
+/* True where VS Code has no secondary side bar, so the view is in its own activity bar container. */
+const NO_SECONDARY = 'agentPlus.chat.noSecondarySidebar';
+/* True while the view holds a conversation, for its Close button. */
+const SHOWS = 'agentPlus.chat.sidebarShows';
+const KEY = 'agentPlus.chat.sidebarConversation';
+const EMPTY = 'No conversation in the sidebar.';
+const START = 'New Conversation';
+const HINT = 'Or right-click a conversation in the Conversations sidebar and choose Open in Sidebar.';
+
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function emptyPage(nonce = crypto.randomBytes(16).toString('base64')) {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
+<style>
+body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); padding: 12px 20px; }
+p.hint { color: var(--vscode-descriptionForeground); }
+button { font: inherit; padding: 4px 12px; border: none; border-radius: 2px; cursor: pointer;
+  background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+button:hover { background: var(--vscode-button-hoverBackground); }
+button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+</style></head>
+<body><p id="empty">${esc(EMPTY)}</p>
+<p><button id="start" type="button">${esc(START)}</button></p>
+<p class="hint">${esc(HINT)}</p>
+<script nonce="${nonce}">const vscode = acquireVsCodeApi();
+document.getElementById('start').addEventListener('click', () => vscode.postMessage({ type: 'start' }));</script></body></html>`;
+}
+
+/* Whether this VS Code can show the view in its secondary side bar (1.106 and later). */
+function hasSecondary(version) {
+  const [major, minor] = String(version || '').split('.').map(Number);
+  return major > 1 || (major === 1 && minor >= 106);
+}
+
+/*
+ * A webview view in the shape of the webview panel the chat editor and the chat page use: `active` and `visible` are
+ * whether the view is visible, a change of that is onDidChangeViewState, the title goes in the view's description, and
+ * reveal() shows the view. dispose() takes the conversation out of the view, not the view itself.
+ */
+function viewPanel(vscode, view, show) {
+  const changed = new vscode.EventEmitter(), disposed = new vscode.EventEmitter();
+  let gone = false;
+  const subs = [view.onDidChangeVisibility(() => { if (!gone) changed.fire({ webviewPanel: panel }); })];
+  const panel = {
+    inSidebar: true,
+    get webview() { return view.webview; },
+    get visible() { return !gone && view.visible === true; },
+    get active() { return !gone && view.visible === true; },
+    get title() { return view.description || ''; },
+    set title(t) { if (!gone) view.description = String(t || ''); },
+    iconPath: undefined,
+    viewColumn: undefined,
+    reveal(_column, preserveFocus) { if (!gone) show(preserveFocus === true); },
+    onDidChangeViewState: changed.event,
+    onDidDispose: disposed.event,
+    get disposed() { return gone; },
+    dispose() {
+      if (gone) return;
+      gone = true;
+      for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
+      try { disposed.fire(); } finally { disposed.dispose(); changed.dispose(); }
+    },
+  };
+  return panel;
+}
+
+/*
+ * deps:
+ *   vscode
+ *   editor          the chat editor (resolveCustomEditor(document, panel)), which opens the conversation in a panel
+ *   uriOf(id)       the conversation's agentpluschat-session URI
+ *   tabOf(id)       the panel of the conversation in this window, or null
+ *   memo            the workspace state, which keeps the conversation shown
+ *   start()         starts a conversation in the view, for the empty page's button
+ *   log(line)       optional
+ */
+function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, log = () => {} }) {
+  const secondary = hasSecondary(vscode.version);
+  const viewId = secondary ? VIEW_SECONDARY : VIEW;
+  let view = null;
+  let viewSubs = [];
+  /* The conversation the view holds (its panel), and its id, kept also while the view is not built. */
+  let holder = null;
+  let shown = memo && typeof memo.get === 'function' ? String(memo.get(KEY, '') || '') : '';
+  let blankSub = null;
+  let flagged = null;
+
+  const flag = () => {
+    const on = !!holder;
+    if (on === flagged) return;
+    flagged = on;
+    Promise.resolve(vscode.commands.executeCommand('setContext', SHOWS, on)).catch(() => { flagged = null; });
+  };
+  const remember = (id) => {
+    shown = id;
+    if (memo && typeof memo.update === 'function') Promise.resolve(memo.update(KEY, id || undefined)).catch(() => {});
+  };
+  const offBlank = () => { if (blankSub) { try { blankSub.dispose(); } catch (_) { /* gone */ } blankSub = null; } };
+  function blank() {
+    if (!view) return;
+    offBlank();
+    view.description = '';
+    view.webview.options = { enableScripts: true };
+    view.webview.html = emptyPage();
+    blankSub = view.webview.onDidReceiveMessage((m) => {
+      if (m && m.type === 'start') Promise.resolve().then(() => start()).catch((e) => log(`starting a conversation in the sidebar: ${(e && e.message) || e}`));
+    });
+  }
+  /* Shows the view, which builds it when it has not been: VS Code then calls resolveWebviewView. */
+  function showView(preserveFocus = false) {
+    if (view && preserveFocus) { try { view.show(true); return Promise.resolve(); } catch (_) { /* by the command */ } }
+    return Promise.resolve(vscode.commands.executeCommand(`${viewId}.focus`)).catch((e) => {
+      log(`showing the chat sidebar: ${(e && e.message) || e}`);
+      if (view) { try { view.show(preserveFocus); } catch (_) { /* not shown */ } }
+    });
+  }
+  /* Takes the conversation out of the view; the chat editor then lets it go as when its tab closes. */
+  function drop() {
+    const p = holder;
+    holder = null;
+    if (p) { try { p.dispose(); } catch (e) { log(`closing the sidebar's conversation: ${(e && e.message) || e}`); } }
+    flag();
+  }
+  function attach(id) {
+    offBlank();
+    const p = viewPanel(vscode, view, (keep) => { showView(keep); });
+    holder = p;
+    flag();
+    /* Taken out from elsewhere, as by a takeover from another window: the view goes back to its empty page. */
+    p.onDidDispose(() => {
+      if (holder !== p) return;
+      holder = null;
+      remember('');
+      flag();
+      blank();
+    });
+    log(`showing ${id} in the sidebar`);
+    Promise.resolve().then(() => editor.resolveCustomEditor({ uri: uriOf(id) }, p))
+      .catch((e) => log(`opening ${id} in the sidebar failed: ${(e && e.stack) || e}`));
+  }
+
+  const provider = {
+    resolveWebviewView(v) {
+      if (view && view !== v) drop();
+      for (const d of viewSubs) { try { d.dispose(); } catch (_) { /* gone */ } }
+      view = v;
+      viewSubs = [v.onDidDispose(() => {
+        if (view !== v) return;
+        view = null;
+        offBlank();
+        /* The conversation stops as with a closed tab, and opens again when the view is shown again. */
+        const keep = shown;
+        drop();
+        shown = keep;
+      })];
+      if (shown) attach(shown);
+      else blank();
+    },
+  };
+
+  return {
+    provider,
+    viewId,
+    secondary,
+    /* The conversation the view holds, or ''. */
+    current: () => (holder ? shown : ''),
+    /* Whether `panel` is the view's. */
+    isSidebar: (panel) => !!panel && panel === holder,
+    /*
+     * Opens conversation `id` in the view and shows it. One in a tab of this window is brought forward there instead.
+     * Resolves true once the view has it, or shows it in its tab.
+     */
+    async open(id) {
+      if (typeof id !== 'string' || !id) return false;
+      const tab = tabOf(id);
+      if (tab && tab !== holder) { tab.reveal(tab.viewColumn); return true; }
+      if (holder && shown === id) { await showView(); return true; }
+      drop();
+      remember(id);
+      if (view) attach(id);
+      await showView();
+      return true;
+    },
+    /* Closes the conversation the view holds. False when it holds none. */
+    close() {
+      if (!holder && !shown) return false;
+      drop();
+      remember('');
+      blank();
+      return true;
+    },
+    dispose() {
+      offBlank();
+      for (const d of viewSubs) { try { d.dispose(); } catch (_) { /* gone */ } }
+      viewSubs = [];
+    },
+  };
+}
+
+module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, KEY, EMPTY, START, HINT };

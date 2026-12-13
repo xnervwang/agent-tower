@@ -6,7 +6,8 @@
 /*
  * The parts of the VS Code API that src/host/ touches, enough to run it in Node: events, URIs, tab inputs, a tab model
  * the test drives, commands, settings, secrets, messages, quick picks (also one made with createQuickPick, which the
- * test answers through state.quickPick), webview panels and workspace trust (control.grantTrust()). install() makes
+ * test answers through state.quickPick), webview panels, webview views (control.view(), the providers in state.views)
+ * and workspace trust (control.grantTrust()). install() makes
  * require('vscode') return it. With state.strictCommands set, registering a command id that is still registered throws,
  * as VS Code does.
  */
@@ -62,6 +63,25 @@ function panel({ viewColumn = 1, active = true } = {}) {
   return p;
 }
 
+/* A webview view the test can show, hide or close; its title-bar description is `description`. */
+function webviewView() {
+  const visibility = new EventEmitter(), disposed = new EventEmitter();
+  const v = {
+    title: '', description: '', visible: true, shown: 0,
+    webview: { options: {}, html: '', posted: [], cspSource: 'vscode-resource:', asWebviewUri: (u) => u,
+      postMessage: async (m) => { v.webview.posted.push(m); return true; },
+      onDidReceiveMessage: (fn) => { v.heard.add(fn); return { dispose: () => v.heard.delete(fn) }; } },
+    heard: new Set(),
+    fromPage(m) { for (const fn of [...v.heard]) fn(m); },
+    onDidChangeVisibility: visibility.event,
+    onDidDispose: disposed.event,
+    show() { v.shown++; if (!v.visible) { v.visible = true; visibility.fire(); } },
+    setVisible(on) { v.visible = on; visibility.fire(); },
+    dispose() { disposed.fire(); },
+  };
+  return v;
+}
+
 function create() {
   const tabsChanged = new EventEmitter();
   const configChanged = new EventEmitter();
@@ -72,7 +92,7 @@ function create() {
      (test/parts/98-agent-host.js). */
   const state = { commands: [], handlers: {}, registered: [], said: [], answers: [], config: { 'agentPlus.chat.runInBackground': false }, configWrites: [], secrets: new Map(),
     picks: [], pickAnswer: null, inputs: [], inputAnswer: undefined, extensions: new Map(), context: {}, progress: [],
-    editors: {}, trees: {}, log: [], closedTabs: [], treeProviders: {}, live: new Map(), unregistered: [], strictCommands: false, saves: 0 };
+    editors: {}, views: {}, trees: {}, log: [], closedTabs: [], treeProviders: {}, live: new Map(), unregistered: [], strictCommands: false, saves: 0 };
   /* Records each notification without the time src/shared/notice-time.js puts before it; the time goes in `stamp`. */
   const say = (kind) => async (raw, ...rest) => {
     const buttons = rest.filter((b) => typeof b === 'string');
@@ -99,6 +119,7 @@ function create() {
       },
       createOutputChannel: (name) => ({ name, info: (l) => state.log.push(l), appendLine: (l) => state.log.push(l), clear() {}, show() { state.shownChannel = name; }, dispose() {} }),
       registerCustomEditorProvider: (viewType, provider, opts) => { state.editors[viewType] = { provider, opts }; return { dispose() {} }; },
+      registerWebviewViewProvider: (id, provider, opts) => { state.views[id] = { provider, opts }; return { dispose() {} }; },
       createTreeView: (id, opts) => {
         const shown = new EventEmitter();
         const view = { id, opts, message: undefined, onDidChangeVisibility: shown.event, dispose() {} };
@@ -180,6 +201,7 @@ function create() {
     groups,
     secrets,
     panel,
+    view: webviewView,
     /* Puts these tabs in the one group, `active` the index of the one in front (-1 for none). */
     setTabs(list, active = 0) {
       groups[0].tabs = list.map((t) => ({ label: t.label || '', input: t.input, isActive: false, group: groups[0] }));

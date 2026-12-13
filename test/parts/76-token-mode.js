@@ -148,7 +148,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
 
   /* ── The first install ── */
-  /* test/boot.js passes no tokenMode, so these start the host with one, as extension.js does. */
+  /* test/boot.js passes no tokenMode, so these start the host with one, as extension.js does. `over.chat` starts it
+     with the chat pages, as extension.js also does; `over.switchHome` is the folder of the switch record the token mode
+     reads. */
   const host = (over = {}) => {
     const { vscode, control } = fake.create({ trusted: over.trusted !== false });
     const undo = fake.install(vscode);
@@ -162,8 +164,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const context = { subscriptions: subs, globalState: memento, workspaceState: fake.memento(), globalStorageUri: vscode.Uri.file(tmp('storage')),
       extensionPath: root };
     const hostMod = require(path.join(root, 'src', 'host.js'));
+    const make = require(path.join(root, 'src', 'token-choice.js')).create;
     const api = hostMod.start(context, { appendLine: (l) => control.state.log.push(l) }, { noticeDelayMs: 0, home: over.home || tmp('shared'),
-      tokenMode: require(path.join(root, 'src', 'token-choice.js')).create });
+      ...(over.chat ? { chat: true } : {}),
+      tokenMode: over.switchHome ? (h, o) => make(h, Object.assign({}, o, { switchHome: over.switchHome })) : make });
     return { vscode, control, memento, api, close() { for (const d of subs.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } } undo(); } };
   };
 
@@ -402,6 +406,116 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     alone.close();
   }
 
+  /* ── Agent Plus's own chat pages ── */
+  /* A switch record (src/switch-record.js) in a folder of its own, giving each part in `parts` its state; every other
+     part is legacy. */
+  const record = (parts = {}) => {
+    const dir = tmp('switch');
+    const entries = Object.entries(parts).map(([part, state]) => [part, { state, since: 1, by: 'host' }]);
+    fs.writeFileSync(path.join(dir, 'switch.json'), JSON.stringify({ format: 1, parts: Object.fromEntries(entries) }) + '\n');
+    return dir;
+  };
+  const tipOf = (w) => (w.control.state.status.find((s) => s.id === 'agentPlus.tokenMode') || {}).tooltip || '';
+  const CHAT_QUERY = `@id:${CHAT_KEYS.join(',')}`;
+  const CHAT_ON = 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, image note, supervisor note, skill search (auto)';
+  const NO_CODEX = 'Agent Plus adds none of these to Codex conversations.';
+  {
+    const a = host({ chat: true, extensions: [], switchHome: record(), answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
+    let placeholder = '';
+    a.control.state.onQuickPick = (qp) => { placeholder = qp.placeholder; qp.accept(qp.items.find((i) => i.mode === 'custom')); };
+    await wait(20);
+    eq(a.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).map((s) => s.message),
+      ['Some features add text to the agent\'s context and use tokens. Choose which Agent Plus features run. You can change this later from the token mode entry in the status bar.'],
+      'with the chat pages and nothing that uses this extension, a first install asks for a mode, naming Agent Plus');
+    eq(placeholder, 'What Agent Plus may add to the agent\'s context', 'the list it opens says Agent Plus adds to the context');
+    eq(a.control.state.commands.filter((c) => c[0] === 'workbench.action.openSettings'), [['workbench.action.openSettings', CHAT_QUERY]],
+      'and Custom opens the Settings editor on the four settings of the chat pages alone');
+    a.close();
+    const both = host({ chat: true, extensions: [CLAUDE()], switchHome: record() });
+    await wait(20);
+    eq(both.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).map((s) => s.message),
+      [choice.askText(['Claude Code Plus', 'Agent Plus'])], 'with Claude Code Plus as well, the notice names it and then Agent Plus');
+    eq(choice.askText(['Claude Code Plus', 'Agent Plus']).includes('Choose which Claude Code Plus and Agent Plus features run.'), true,
+      'as one list');
+    both.close();
+  }
+  {
+    const a = host({ chat: true, extensions: [], memento: earlier(), switchHome: record() });
+    await wait(20);
+    const item = a.control.state.status.find((s) => s.id === 'agentPlus.tokenMode');
+    eq([item.shown, item.tooltip.split('\n')], [true, ['Token mode: All features', CHAT_ON, NO_CODEX,
+      'What the extensions show in VS Code costs no tokens.', 'Click to choose another mode.']],
+    'with the chat pages alone, the hover lists only their features, with no wake-ups or detached-command notices, and says Agent Plus adds none of them to Codex conversations');
+    const lines = {};
+    for (const mode of MODES) {
+      a.control.state.config['agentPlus.tokenMode'] = mode;
+      a.control.changeConfig(['agentPlus.tokenMode']);
+      lines[mode] = item.tooltip.split('\n').slice(1, -2);
+    }
+    eq(lines, {
+      interface: ['Adds to the agent\'s context: nothing', 'Left out: work plan, time-zone note, conversation brief, image note, supervisor note, skill search'],
+      essential: ['Adds to the agent\'s context: work plan, time-zone note, image note, supervisor note, skill search (auto)', 'Left out: conversation brief', NO_CODEX],
+      all: [CHAT_ON, NO_CODEX],
+      custom: [CHAT_ON, NO_CODEX],
+    }, 'the Codex line follows the other lines in every mode that adds something, and Interface features, which adds nothing, has none');
+    a.control.state.config['agentPlus.chat.tellClaudeYourTimeZone'] = false;
+    a.control.changeConfig(['agentPlus.chat.tellClaudeYourTimeZone']);
+    eq(item.tooltip.split('\n').slice(1, 3), ['Adds to the agent\'s context: work plan, time-zone note (Agent Plus for OpenCode), conversation brief, image note, supervisor note, skill search (auto)',
+      'Left out: time-zone note (Agent Plus for Claude Code)'], 'in Custom, the chat pages\' two time-zone settings, when they differ, are named by agent');
+    a.control.state.config['agentPlus.tokenMode'] = 'all';
+    a.control.changeConfig(['agentPlus.tokenMode']);
+    const lines2 = await a.control.state.handlers['agentPlus.showStatus']();
+    eq(lines2.filter((l) => l.startsWith('Token mode:')), [`Token mode: All features (agentPlus.tokenMode); ${CHAT_ON.replace('Adds', 'adds')}; Agent Plus adds none of these to Codex conversations`],
+      'Show Status says it too');
+    a.close();
+  }
+  {
+    const withCodex = host({ chat: true, extensions: [CODEX()], memento: earlier(), switchHome: record() });
+    await wait(20);
+    eq(tipOf(withCodex).split('\n'), ['Token mode: All features',
+      'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto)',
+      'What the extensions show in VS Code costs no tokens.', 'Click to choose another mode.'], 'with Codex Plus installed there is no Codex line');
+    withCodex.close();
+    const moved = {};
+    for (const state of ['migrating', 'agent-plus', 'from-a-newer-build']) {
+      const w = host({ chat: true, extensions: [], memento: earlier(), switchHome: record({ codex: state }) });
+      await wait(20);
+      moved[state] = tipOf(w).includes(NO_CODEX);
+      w.close();
+    }
+    eq(moved, { migrating: false, 'agent-plus': false, 'from-a-newer-build': false }, 'nor when the switch record no longer gives the codex part to Codex Plus');
+    const claude = host({ chat: true, extensions: [CLAUDE()], memento: earlier(), switchHome: record() });
+    await wait(20);
+    eq(tipOf(claude).split('\n'), ['Token mode: All features',
+      'Adds to the agent\'s context: work plan, time-zone note, conversation brief, notices when a detached command stops, image note, supervisor note, skill search (auto)',
+      NO_CODEX, 'What the extensions show in VS Code costs no tokens.', 'Click to choose another mode.'],
+    'with Claude Code Plus and the chat pages, the hover lists the features of both, and Codex is still left out');
+    claude.close();
+    const legacyOnly = host({ extensions: [CLAUDE()], memento: earlier(), switchHome: record() });
+    await wait(20);
+    eq(tipOf(legacyOnly).includes('adds none of these'), false, 'without the chat pages there is no such line');
+    legacyOnly.close();
+    const home = record();
+    const watched = host({ chat: true, extensions: [], memento: earlier(), switchHome: home });
+    await wait(20);
+    const before = tipOf(watched).includes(NO_CODEX);
+    fs.writeFileSync(path.join(home, 'switch.json'), JSON.stringify({ format: 1, parts: { codex: { state: 'agent-plus', since: 2, by: 'host' } } }) + '\n');
+    for (let i = 0; i < 300 && tipOf(watched).includes(NO_CODEX); i++) await wait(10);
+    eq([before, tipOf(watched).includes(NO_CODEX)], [true, false], 'and the hover is drawn again when the switch record changes');
+    watched.close();
+  }
+  {
+    const self = 'xnervwang.agent-plus';
+    const legacy = () => 'legacy';
+    eq([choice.agentsLeftOut([self], legacy), choice.agentsLeftOut([self, 'xnervwang.codex-plus'], legacy),
+      choice.agentsLeftOut([self], (p) => (p === 'codex' ? 'agent-plus' : 'legacy')), choice.agentsLeftOut([self], () => 'agent-plus')],
+    [['Codex'], [], [], []], 'Codex is left out only while neither Codex Plus nor the switch record gives it the plugin');
+    eq(choice.AGENTS.map((g) => [g.name, g.whileLegacy]), [['OpenCode', true], ['Claude Code', null], ['Codex', false]],
+      'OpenCode always gets it from the chat pages, and Claude Code with its part legacy and no Claude Code Plus is not judged');
+    eq(choice.tipLines('all', ['work plan'], [], ['Claude Code', 'Codex'])[2], 'Agent Plus adds none of these to Claude Code and Codex conversations.',
+      'two agents left out are named in one line');
+  }
+
   /* ── extension.js starts it ── */
   {
     const { vscode } = fake.create();
@@ -412,7 +526,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     let given = null;
     require.cache[hostPath].exports = Object.assign({}, real, { start: (ctx, log, opts) => { given = opts; return real.unavailable(new Error('stub')); } });
     require(path.join(root, 'extension.js')).activate({ subscriptions: [], globalState: fake.memento(), workspaceState: fake.memento() });
-    eq(!!given && given.tokenMode === require(path.join(root, 'src', 'token-choice.js')).create, true, 'extension.js passes the token mode to the host');
+    eq([!!given && given.tokenMode === require(path.join(root, 'src', 'token-choice.js')).create, !!given && given.chat], [true, true],
+      'extension.js passes the token mode to the host, with the chat pages, which the host hands on to it');
     delete require.cache[hostPath];
     undo();
   }

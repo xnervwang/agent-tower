@@ -1,6 +1,6 @@
 # Agent Plus
 
-The part that Claude Code Plus, Codex Plus and OpenCode Agent Plus share: the work plan view, one list of every agent's conversations, and the notifications when a conversation needs you. You can also use Agent Plus on its own to run OpenCode, Claude Code and Codex conversations in editor tabs through its chat pages.
+The part that Claude Code Plus, Codex Plus and OpenCode Agent Plus share: the work plan view, one list of every agent's conversations, and the notifications when a conversation needs you. You can also use Agent Plus on its own to run OpenCode, Claude Code and Codex conversations in editor tabs or the sidebar through its chat pages.
 
 ![The Agent Plus sidebar, a Claude Code conversation with its plan bar, and the Conversations panel](images/shots/overview.png)
 

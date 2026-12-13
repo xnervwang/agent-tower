@@ -88,8 +88,9 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *   locked()         optional: the ids that have a lock file (locks.js), or null; with it the rows ask holder() only for
  *                    those
  *   otherWindows()   optional: Promise of the conversations the other windows on this machine report
- *   open(id, where)  Promise<boolean>: opens it in a tab here
- *   create(where, { temporary })  Promise<string>: starts a conversation in a tab here and returns its id
+ *   open(id, where)  Promise<boolean>: opens it here, `where` 'tab' or 'sidebar' (src/host/chat-sidebar.js)
+ *   create(where, { temporary })  Promise<string>: starts a conversation here, in a tab or the sidebar, and returns its
+ *                    id
  *   canRename()      whether OpenCode can rename (2.x)
  *   rename(id, t)    Promise
  *   records          optional: title-record.js createTitleRecords. With it the rename action writes who set the
@@ -102,7 +103,7 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *   removeTemporary(id, { children, gone })  optional, needed with `temporary`: Promise, deletes a temporary conversation
  *                    and its own things (src/host/temporary.js remover); `children` its subagents' session ids, `gone`
  *                    when OpenCode no longer has it
- *   tabbed(id)       optional: whether a tab of this window shows it, its page loaded or not
+ *   tabbed(id)       optional: whether a tab of this window shows it, its page loaded or not, or the sidebar does
  *   closeTabs(id)    optional, needed with `tabbed` for the close action: Promise<boolean>, closes the chat tabs of this
  *                    window that show it as their close buttons do; false when VS Code did not close them
  *   canFork()        whether OpenCode can fork
@@ -516,7 +517,7 @@ function createSessionSource(deps) {
     },
 
     get sessionActions() {
-      return Object.freeze({ open: ['tab'], create: ['tab'], rename: !!deps.canRename(), delete: true, close: canClose(),
+      return Object.freeze({ open: ['tab', 'sidebar'], create: ['tab', 'sidebar'], rename: !!deps.canRename(), delete: true, close: canClose(),
         own: deps.canFork && deps.canFork() ? [{ id: 'fork', title: 'Fork Conversation' }] : [] });
     },
 

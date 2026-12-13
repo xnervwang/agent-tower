@@ -440,6 +440,20 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await open('alone', []);
   await step('alone', async () => {
     check(await noToast(ALONE, 15000), 'installed with nothing else that uses it, Agent Plus says nothing about being alone, as its chat pages use it', await toasts());
+    /* Its chat pages put the work plan plugin in their agents, so a first install asks for a token mode, once. The main
+       window below has the same profile, and does not ask again. */
+    const ask = await toastWith(ASK_TOKEN, 30000);
+    check(!!ask && sameList(ask.buttons, ['Choose a Mode...', 'Learn More']) && /Choose which Agent Plus features run/.test(ask.text),
+      'on a first install, with its chat pages alone, a notice asks for a token mode for Agent Plus\'s features, with one button for the list and one to learn more', ask || await toasts());
+    await look('token-mode-first-notice', { toasts: true, expect: 'A notification saying that some features add text to the agent\'s context and use tokens, asking which Agent Plus features run, with the buttons Choose a Mode... and Learn More. No other button, and no text cut off.' },
+      toastLoc(ASK_TOKEN));
+    await press(ASK_TOKEN, 'Choose a Mode...');
+    const rows = await pickRows();
+    check(!!rows && sameList(rows.map((x) => x.label), ['Interface features', 'Essential features', 'All features', 'Custom']),
+      'its button opens the list of the four modes', rows);
+    check(!!rows && /current/.test((rows.find((x) => x.label === 'All features') || {}).text || ''), 'with All features marked as the current one', rows);
+    await pick('All features');
+    check(await until(async () => (await userValue('agentPlus.tokenMode')) === 'all', 5000), 'choosing All features there writes it as the mode', await userValue('agentPlus.tokenMode'));
     const bar = await until(() => page.evaluate(() => {
       const labels = [...document.querySelectorAll('.activitybar .action-item .action-label')].map((a) => a.getAttribute('aria-label') || '').filter((t) => /^Agent Plus/.test(t));
       return labels.length >= 2 && labels;
@@ -461,21 +475,12 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('first-start', async () => {
     const r = await src('return src.result;');
     check(!!r && r.accepted, 'the stand-in source is registered with Agent Plus', r);
-    const ask = await toastWith(ASK_TOKEN, 30000);
-    check(!!ask && sameList(ask.buttons, ['Choose a Mode...', 'Learn More']),
-      'on a first install with an extension that uses it, a notice asks for a token mode, with one button for the list and one to learn more', ask || await toasts());
-    await look('token-mode-first-notice', { toasts: true, expect: 'A notification saying that some features add text to the agent\'s context and use tokens, asking which Codex Plus features run, with the buttons Choose a Mode... and Learn More. No other button, and no text cut off.' },
-      toastLoc(ASK_TOKEN));
-    await press(ASK_TOKEN, 'Choose a Mode...');
-    const rows = await pickRows();
-    check(!!rows && sameList(rows.map((x) => x.label), ['Interface features', 'Essential features', 'All features', 'Custom']),
-      'its button opens the list of the four modes', rows);
-    check(!!rows && /current/.test((rows.find((x) => x.label === 'All features') || {}).text || ''), 'with All features marked as the current one', rows);
-    await pick('All features');
-    check(await until(async () => (await userValue('agentPlus.tokenMode')) === 'all', 5000), 'choosing All features there writes it as the mode', await userValue('agentPlus.tokenMode'));
 
     check(swLimit() === 32, 'VS Code\'s service-worker.js starts with the request limit at 32', { appRoot, limit: swLimit() });
     const lim = await toastWith(ASK_LIMIT, 30000);
+    /* The token mode was asked for in the alone window, on the same profile. With that step left out, it may or may not
+       have been asked there before the window closed, so this window may ask. */
+    if (done.has('alone')) check(!(await toasts()).some((x) => x.text.includes(ASK_TOKEN)), 'the token mode is asked for once: this window, on the same profile as the alone one, does not ask again', await toasts());
     const want = linux ? ['Raise it this time', 'Leave it'] : ['Raise it, now and after updates', 'Raise it this time', 'Leave it'];
     check(!!lim && sameList(lim.buttons, want), `with agentPlus.webviewRequestLimit at ask, a notice asks whether to raise VS Code's request limit, with ${want.join(', ')}`, lim || await toasts());
     if (lim && linux) check(/too many open files can crash a window/.test(lim.text), 'on Linux it says why VS Code has the limit there', lim.text);

@@ -54,6 +54,8 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     deleteSession: async (id) => { calls.push(['delete', id]); },
   };
   const panels = new Map();
+  /* The conversation the chat pages' sidebar shows. */
+  let inSidebar = '';
   const snaps = new Map();
   const managerFired = [];
   const manager = {
@@ -66,8 +68,9 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   };
   const deps = {
     vscode, core, backend, manager,
-    open: async (id) => { calls.push(['open', id]); return true; },
-    create: async (engine) => { calls.push(['create', engine]); return engine === 'codex' ? CX : ''; },
+    open: async (id, where) => { calls.push(where === 'sidebar' ? ['open', id, where] : ['open', id]); return true; },
+    create: async (engine, where) => { calls.push(where === 'sidebar' ? ['create', engine, where] : ['create', engine]); return engine === 'codex' ? CX : ''; },
+    shownIn: (id) => (id === inSidebar ? 'sidebar' : 'tab'),
     isChatTab: (tab) => !!tab && tab.kind === 'chat',
     sessionOfUri: (uri) => (uri && uri.id) || '',
     folders: () => ['/w'],
@@ -295,6 +298,10 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq(codex.isFocused(CX), false, 'another tab in front puts it behind');
     panels.set(CX, { viewColumn: 1, reveal: () => calls.push(['reveal', CX]) });
     eq([await codex.reveal(CX), codex.shows(CX), await codex.reveal(CX_OTHER)], [true, true, false], 'reveal brings up a conversation shown in this window');
+    eq([codex.features.includes('shownIn'), codex.shownIn(CX), codex.shownIn(CX_OTHER)], [true, 'tab', ''], 'shownIn says a tab for a conversation shown here, nothing for one that is not');
+    inSidebar = CX;
+    eq(codex.shownIn(CX), 'sidebar', 'and the sidebar for the one the sidebar shows');
+    inSidebar = '';
   }
 
   /* ── actions and answers ── */
@@ -304,6 +311,12 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq([r.results, calls], [[{ sessionId: CX_OTHER, outcome: 'done', reason: '' }], [['open', CX_OTHER]]], 'the open action shows it in a chat tab in this window');
     eq((await codex.runSessionAction('create', [], { where: 'tab' })).results, [{ sessionId: CX, outcome: 'done', reason: '' }], 'create starts a Codex conversation and answers with its id');
     eq((await claude.runSessionAction('create', [], { where: 'tab' })).results[0], { sessionId: '', outcome: 'done', reason: '' }, 'Claude Code\'s create answers done with an empty id when the new id is not known yet');
+    eq([codex.sessionActions.open, codex.sessionActions.create, claude.sessionActions.open, claude.sessionActions.create], [['tab', 'sidebar'], ['tab', 'sidebar'], ['tab', 'sidebar'], ['tab', 'sidebar']],
+      'both open and start conversations in a tab or in the sidebar');
+    calls.length = 0;
+    await codex.runSessionAction('open', [CX_OTHER], { where: 'sidebar' });
+    await claude.runSessionAction('create', [], { where: 'sidebar' });
+    eq(calls, [['open', CX_OTHER, 'sidebar'], ['create', 'claude', 'sidebar']], 'with where sidebar the conversation opens or starts in the sidebar');
     await codex.runSessionAction('rename', [CX], { title: '  Parser   fix ', by: 'user' });
     eq(calls.filter((c) => c[0] === 'rename'), [['rename', CX, 'Parser fix']], 'rename gives the backend the title with its spaces tidied');
     const del = await codex.runSessionAction('delete', [CX, CX_OTHER], {});
