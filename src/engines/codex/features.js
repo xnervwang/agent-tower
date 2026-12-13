@@ -32,4 +32,5 @@ module.exports = [
   /* The work plan plugin in Codex: installing, checking, trusting, the token mode, and taking over Codex Plus's. */
   require('./plugin'),
   require('./elsewhere'),
+  require('./session-list'),
 ];

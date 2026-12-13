@@ -37,13 +37,6 @@ const FEATURES = require('./features');
 const ID = 'codex';
 const LABEL = 'Codex';
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LIST_LIMIT = 100;
-const LIST_PAGES = 3;
-/* Pages of the conversations in the window's folders: at most this many hundred of them. */
-const FOLDER_PAGES = 20;
-/* The source kinds of conversations a person started: Codex's terminal interface, an editor, and an app-server client
-   such as this one. `codex exec` runs and subagents' conversations are left out. */
-const LIST_SOURCES = Object.freeze(['cli', 'vscode', 'appServer']);
 /* The source kinds of sub-agents' conversations. */
 const SUBAGENT_SOURCES = Object.freeze(['subAgent', 'subAgentReview', 'subAgentCompact', 'subAgentThreadSpawn', 'subAgentOther']);
 const RESUME_RETRY_MS = 2000;
@@ -403,36 +396,19 @@ function createEngine(ctx = {}) {
       if (open.has(id) || unsent.get(id)) return true;
       try { const s = await server(); await s.request('thread/read', { threadId: id, includeTurns: false }); return true; } catch (_) { return false; }
     },
-    /* The newest conversations on this machine, and every one whose folder is exactly one of opts.folders: Codex
-       filters by folder only by an exact match, so a conversation in a folder below one of them is listed only among
-       the newest. */
+    /* The conversations of the window's folders opts.folders, read by the session list's part of the engine
+       (src/engines/codex/session-list.js), each with the fields the other parts add and the channel it last ran on. */
     async listSessions(opts = {}) {
       const s = await server();
-      /* An empty modelProviders lists every provider's conversations: a conversation keeps the provider it ran on, and
-         a channel can run another. */
-      const pages = async (pagesMax, extra) => {
-        const out = [];
-        let cursor = null;
-        for (let i = 0; i < pagesMax; i++) {
-          const r = await s.request('thread/list', { limit: LIST_LIMIT, sortKey: 'updated_at', modelProviders: [], sourceKinds: LIST_SOURCES, ...extra, ...(cursor ? { cursor } : {}) });
-          out.push(...((r && r.data) || []));
-          cursor = r && r.nextCursor;
-          if (!cursor) break;
-        }
-        return out;
-      };
-      const folders = [...new Set((opts && Array.isArray(opts.folders) ? opts.folders : []).map(String).filter(Boolean))];
-      const [newest, inFolders] = await Promise.all([pages(LIST_PAGES, {}), folders.length ? pages(FOLDER_PAGES, { cwd: folders }) : []]);
-      const seen = new Set();
-      const threads = newest.concat(inFolders).filter((t) => t && t.id && !seen.has(t.id) && seen.add(t.id));
+      const part = features.find((f) => f && f.listing && typeof f.listing.rows === 'function');
+      if (!part) throw new EngineError('unsupported', 'The Codex engine has no session list part');
+      const rows = await part.listing.rows(s, opts);
       const channel = pick().name;
-      for (const t of threads) noteModel(t && t.id, t && t.model);
-      return threads.map((t) => {
-        const info = sessionInfoOf(t);
-        if (!info) return null;
+      return rows.map(({ info, thread: t }) => {
+        noteModel(info.id, t && t.model);
         for (const more of each('sessionInfo', info, t)) Object.assign(info, more || {});
         return { ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel };
-      }).filter(Boolean);
+      });
     },
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
     async createSession(cwd, opts = {}) {

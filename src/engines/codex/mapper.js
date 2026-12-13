@@ -467,22 +467,51 @@ function historyEvents(thread) {
   return out;
 }
 
+/*
+ * What started a thread, from its `source`: a person in Codex's terminal interface, an editor or an app-server client
+ * ('user'); a sub-agent another conversation spawned ('subagent', with that conversation as `parentId` and the nickname
+ * Codex gave it); or a run nobody watches ('background'): `codex exec`, and the threads Codex starts on its own to review
+ * an approval request, compact or review. Codex fills parentThreadId only in some of its listings; a spawned sub-agent
+ * names its parent inside the source too.
+ */
+function originOf(t) {
+  const src = t && t.source;
+  const sub = src && typeof src === 'object' ? src.subAgent : null;
+  const parent = String((t && t.parentThreadId) || '');
+  if (sub && typeof sub === 'object' && sub.thread_spawn) {
+    const spawn = sub.thread_spawn || {};
+    return { kind: 'subagent', parentId: parent || String(spawn.parent_thread_id || ''), nickname: String(t.agentNickname || spawn.agent_nickname || '') };
+  }
+  if (sub || src === 'exec') return { kind: 'background', parentId: parent, nickname: '' };
+  return { kind: 'user', parentId: '', nickname: '' };
+}
+
+/*
+ * A thread of thread/list as a row of the session list. `lastUserAt` is when its last turn started, which Codex keeps as
+ * recencyAt; when that turn's reply landed takes a request of its own (src/engines/codex/session-list.js fills
+ * `lastReplyAt`). `branch` is the one Codex recorded when the conversation started.
+ */
 function sessionInfoOf(t) {
   if (!t || !t.id) return null;
   const st = t.status || {};
   const flags = Array.isArray(st.activeFlags) ? st.activeFlags : [];
   const waiting = flags.includes('waitingOnApproval') ? 'permission' : flags.includes('waitingOnUserInput') ? 'question' : '';
   const status = st.type === 'active' ? (waiting ? 'waiting' : 'working') : 'idle';
+  const origin = originOf(t);
   const info = {
     id: String(t.id),
-    title: String(t.name || t.preview || '').split('\n')[0].slice(0, 200),
+    title: String(origin.nickname || t.name || t.preview || '').split('\n')[0].slice(0, 200),
     cwd: String(t.cwd || ''),
     createdAt: secondsToMs(t.createdAt),
     lastActiveAt: secondsToMs(t.recencyAt) || secondsToMs(t.updatedAt),
     status,
-    lastUserAt: 0,
+    lastUserAt: secondsToMs(t.recencyAt),
     lastReplyAt: 0,
+    kind: origin.kind,
   };
+  if (origin.parentId) info.parentId = origin.parentId;
+  const branch = t.gitInfo && typeof t.gitInfo.branch === 'string' ? t.gitInfo.branch : '';
+  if (branch) info.branch = branch.slice(0, 200);
   if (waiting) info.waitingFor = { kind: waiting, tool: '' };
   return info;
 }

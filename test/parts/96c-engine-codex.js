@@ -247,9 +247,10 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq([inOld.map((x) => x.title), requests().filter((r) => r.method === 'thread/list' && r.params.cwd).pop().params.cwd],
       [['Parser fix', 'From last year'], ['/old-project', '/w']],
       'asked for its folders, the list has every conversation in them besides the newest, which Codex filters by exact folder');
-    const listed = requests().filter((r) => r.method === 'thread/list' && !r.params.cwd && !r.params.ancestorThreadId).pop();
+    const listed = requests().filter((r) => r.method === 'thread/list' && !r.params.cwd && !r.params.ancestorThreadId && !r.params.archived
+      && (r.params.sourceKinds || []).includes('cli')).pop();
     eq([listed.params.modelProviders, listed.params.sourceKinds], [[], ['cli', 'vscode', 'appServer']],
-      'the list asks for every model provider\'s conversations from the terminal, editors and app-server clients, not `codex exec` runs or subagents');
+      'the newest conversations on the machine are asked for from every model provider, as the terminal, editors and app-server clients started them');
     await conv.setOption('effort', 'high');
     await conv.setModel('codex/gpt-mini');
     eq([conv.getModel(), conv.options().find((o) => o.id === 'effort').value], ['codex/gpt-mini', 'low'], 'a model without the chosen effort level takes its own default');
