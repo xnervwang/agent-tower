@@ -38,4 +38,6 @@ module.exports = [
   require('./session-list'),
   require('./background'),
   require('./native'),
+  /* A supervisor's model and effort for a conversation no window shows, set when one opens it. */
+  require('./supervisor-choice'),
 ];

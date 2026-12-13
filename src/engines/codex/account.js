@@ -90,12 +90,13 @@ const exact = (n) => Math.round(n).toLocaleString('en-US');
 const resetMs = (sec) => (Number.isFinite(num(sec)) && num(sec) > 0 ? num(sec) * 1000 : 0);
 const percent = (v) => Math.max(0, Math.min(100, Math.round(v)));
 
-function signInRows(st, links) {
+/* `channel` is named when there is more than one, so that Sign In opens that channel's program without asking which. */
+function signInRows(st, links, channel = '') {
   if (!st.read) return [st.failed ? { label: 'Codex', value: 'Not available', tooltip: String(st.failed).slice(0, 300) } : { label: 'Sign-in', value: 'Reading' }];
   const a = st.account;
   if (!a) {
     if (!st.requiresOpenaiAuth) return [{ label: 'Sign-in', value: 'Not needed', tooltip: 'Codex\'s model provider takes no OpenAI sign-in' }];
-    links.push({ ...SIGN_IN, arguments: [] });
+    links.push({ ...SIGN_IN, arguments: ['codex', ...(channel ? [channel] : [])] });
     return [{ label: 'Sign-in', value: 'Not signed in' }];
   }
   if (a.type === 'chatgpt') {
@@ -191,7 +192,7 @@ function viewOf({ state, channel = '', conv = null, usage = null, today = '' } =
   const links = [];
   const rows = [];
   if (channel) rows.push({ label: 'Channel', value: channel });
-  rows.push(...signInRows(st, links));
+  rows.push(...signInRows(st, links, channel));
   if (st.read) rows.push(...limitRows(st), ...tokenRows(st, today));
   const conversation = conversationOf(conv, usage);
   return { rows: rows.slice(0, 12), bars: st.read ? barsOf(st) : [], links: links.slice(0, 3), ...(conversation ? { conversation } : {}) };

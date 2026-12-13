@@ -20,6 +20,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
   const extra = path.join(root, 'test', 'fake-codex', 'status.js');
   const ID = 'agent-work-plan@agent-plus';
+  /* The version of the plugin Agent Plus ships (chat/codex-plugin). */
+  const shipped = require(path.join(dir, 'plugin.js')).pluginVersion();
 
   /* ── reading config.toml ── */
   {
@@ -79,7 +81,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
         `Codex channel "Two": no app-server started in this window; it would run ${path.join(bin, 'codex')} --profile b app-server with CODEX_HOME ${homeB}`,
       ], 'before anything runs, the lines name the program found and what each channel would start, and with which CODEX_HOME');
       eq(before.slice(3, 5), [
-        `Codex work plan plugin in ${homeA}: loaded (${ID} 0.3.0)`,
+        `Codex work plan plugin in ${homeA}: loaded (${ID} 0.3.0); NOT the copy Agent Plus ships (other version: Agent Plus ships ${shipped})`,
         `Codex work plan plugin in ${homeB}: not installed (config.toml has no [plugins."${ID}"]); Codex Plus's agent-work-plan@codex-plus is loaded there instead`,
       ], 'each CODEX_HOME says whether its config.toml has Codex load the plugin, and names Codex Plus\'s copy when that one is what loads');
       eq(before.slice(5), ['Codex wake-ups: none set', 'Codex commands left running: none', 'second line',

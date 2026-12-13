@@ -30,6 +30,37 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const watch = (conv) => { const evs = []; conv.on((ev) => evs.push(ev)); return evs; };
   const replyOf = (evs) => evs.filter((e) => e.type === 'text').map((e) => e.delta).join('');
 
+  await section('what a tool call carries', async () => {
+    const mapper = require(path.join(dir, 'mapper.js'));
+    eq([
+      mapper.toolCallOf({ type: 'webSearch', id: 'w1', query: '', action: { type: 'openPage', url: 'https://example.com/a' } }).input,
+      mapper.toolCallOf({ type: 'webSearch', id: 'w2', query: '', action: { type: 'findInPage', url: 'https://example.com/a', pattern: 'install' } }).input,
+      mapper.toolCallOf({ type: 'webSearch', id: 'w3', query: 'node streams', action: { type: 'search', query: 'node streams', queries: ['node streams', 'node pipes'] } }).input,
+      mapper.toolCallOf({ type: 'webSearch', id: 'w4', query: 'one' }).input,
+    ], [{ query: '', url: 'https://example.com/a' }, { query: '', url: 'https://example.com/a', pattern: 'install' }, { query: 'node streams', queries: ['node streams', 'node pipes'] }, { query: 'one' }],
+    'a web search says the page it opened and what it looked for there, or the queries it ran');
+    eq([mapper.toolCallOf({ type: 'sleep', id: 's1', durationMs: 4000 }).input, mapper.toolCallOf({ type: 'imageGeneration', id: 'g1', revisedPrompt: 'A red fox' }).input],
+      [{ durationMs: 4000 }, { prompt: 'A red fox' }], 'a sleep says how long, and a generated image the prompt Codex used');
+    eq([
+      mapper.toolResultOf({ type: 'imageGeneration', id: 'g1', status: 'completed', savedPath: '/w/.codex/fox.png' }),
+      mapper.toolResultOf({ type: 'imageGeneration', id: 'g2', status: 'failed', failure: { message: 'The prompt was refused' } }),
+      mapper.toolResultOf({ type: 'mcpToolCall', id: 'm1', server: 'db', tool: 'q', status: 'completed', result: { content: [], structuredContent: { rows: 2 } } }),
+    ], [{ id: 'g1', content: '/w/.codex/fox.png', isError: false }, { id: 'g2', content: 'The prompt was refused', isError: true }, { id: 'm1', content: '{"rows":2}', isError: false }],
+    'a generated image\'s result is where Codex saved it or why it failed, and an MCP tool that answers with structured content alone shows that');
+    const got = [];
+    const m = mapper.createLiveMapper((ev) => got.push(ev), { now: () => 5 });
+    m.handle('turn/started', { threadId: 'th', turn: { id: 't1' } });
+    m.handle('item/started', { threadId: 'th', turnId: 't1', item: { type: 'agentMessage', id: 'a1', text: '', phase: 'commentary' } });
+    m.handle('item/agentMessage/delta', { threadId: 'th', turnId: 't1', itemId: 'a1', delta: 'Looking at it.' });
+    m.handle('item/completed', { threadId: 'th', turnId: 't1', item: { type: 'agentMessage', id: 'a1', text: 'Looking at it.', phase: 'commentary' } });
+    m.handle('item/completed', { threadId: 'th', turnId: 't1', item: { type: 'agentMessage', id: 'a2', text: 'Done.', phase: 'final_answer' } });
+    m.handle('item/completed', { threadId: 'th', turnId: 't1', item: { type: 'agentMessage', id: 'a3', text: 'Old model.' } });
+    eq(got.filter((e) => e.type === 'text').map((e) => [e.delta, e.phase]), [['Looking at it.', 'commentary'], ['Done.', 'final_answer'], ['Old model.', undefined]],
+      'a reply\'s text says whether Codex calls it commentary or the answer, live, and nothing when Codex does not say');
+    const replay = mapper.historyEvents({ id: 'th', turns: [{ id: 't1', status: 'completed', items: [{ type: 'agentMessage', id: 'a1', text: 'Narrating.', phase: 'commentary' }] }] });
+    eq(replay.filter((e) => e.type === 'text').map((e) => e.phase), ['commentary'], 'and in a replay');
+  });
+
   const engine = createEngine({ channels: () => [channel()], env: process.env });
   try {
     await section('the approval policy and sandbox', async () => {
@@ -152,6 +183,50 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   } finally {
     await engine.dispose();
   }
+
+  await section('a supervisor\'s choice for a conversation no window shows', async () => {
+    const storageDir = tmp('codex-leftovers-storage');
+    const kept = createEngine({ channels: () => [channel()], env: process.env, storageDir });
+    try {
+      const id = '01a2bbbb-0000-7000-8000-0000000000b2';
+      eq([await kept.keepSupervisorChoice(id, { model: 'codex/gpt-mini', effort: 'low' }), await kept.keepSupervisorChoice('ses_x', { model: 'gpt-mini' })], [true, false],
+        'a supervisor\'s model and effort are kept for a Codex conversation, and not for an id that is not one');
+      const conv = await kept.session(id, { cwd: '/w' });
+      await until(() => conv.getModel() === 'codex/gpt-mini' && sent('thread/settings/update').filter((p) => p.threadId === id).some((p) => p.effort === 'low'));
+      const last = sent('thread/settings/update').filter((p) => p.threadId === id).pop();
+      eq([conv.getModel(), conv.options().find((o) => o.id === 'effort').value, last], ['codex/gpt-mini', 'low', { threadId: id, model: 'gpt-mini', effort: 'low' }],
+        'opening it sets them, and they go into the conversation\'s own settings');
+      const file = path.join(storageDir, 'supervisor-choices.json');
+      eq(id in JSON.parse(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '{}'), false, 'then the kept choice goes');
+      conv.dispose();
+    } finally { await kept.dispose(); }
+  });
+
+  await section('the Sign in link', async () => {
+    const account = require(path.join(dir, 'account.js'));
+    const out = { read: true, account: null, requiresOpenaiAuth: true };
+    eq([account.viewOf({ state: out }).links[0].arguments, account.viewOf({ state: out, channel: 'Work' }).links[0].arguments], [['codex'], ['codex', 'Work']],
+      'Sign in names Codex, and the channel when there is more than one, so that it opens without asking which');
+  });
+
+  await section('the work plan plugin', async () => {
+    const plugin = require(path.join(dir, 'plugin.js'));
+    const status = require(path.join(dir, 'status.js'));
+    const home = tmp('codex-leftovers-plugin-home');
+    const want = plugin.pluginVersion();
+    const copy = path.join(home, 'plugins', 'cache', 'agent-plus', 'agent-work-plan', want);
+    fs.mkdirSync(path.join(copy, '.codex-plugin'), { recursive: true });
+    fs.writeFileSync(path.join(copy, plugin.DIGEST_FILE), `${plugin.sourceDigest()}\n${plugin.SHIPPED}\n`);
+    fs.writeFileSync(path.join(home, 'config.toml'), '[plugins."agent-work-plan@agent-plus"]\nenabled = true\n');
+    eq(status.pluginLine(home), `Codex work plan plugin in ${home}: loaded (agent-work-plan@agent-plus ${want}); the same as the copy Agent Plus ships`,
+      'Show Status says when the copy Codex loads is the one Agent Plus ships');
+    fs.writeFileSync(path.join(copy, plugin.DIGEST_FILE), 'another digest\npython3\n');
+    eq(status.pluginLine(home), `Codex work plan plugin in ${home}: loaded (agent-work-plan@agent-plus ${want}); NOT the copy Agent Plus ships (files differ: Agent Plus ships ${want})`,
+      'and when it is not, why');
+    const hooks = JSON.parse(fs.readFileSync(path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', 'hooks.json'), 'utf8')).hooks;
+    eq((hooks.Interrupt || []).flatMap((g) => g.hooks || []).filter((h) => !(h.timeout <= 3)).map((h) => h.timeout), [],
+      'an Interrupt hook takes 3 seconds at most, the most Codex gives one, so Codex has no warning to repeat each turn');
+  });
 
   await section('a listed row\'s goal, the first time it is listed', async () => {
     const goalsFile = path.join(tmp('codex-leftovers-goals'), 'goals.json');
