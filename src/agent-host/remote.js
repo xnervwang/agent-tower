@@ -52,7 +52,7 @@ function statusLine(text) {
 }
 
 /* The engines that run in the conversation host; the others run in the window. */
-const HOST_ENGINES = Object.freeze(['opencode']);
+const HOST_ENGINES = Object.freeze(['opencode', 'codex']);
 
 const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindStage', 'rewindCommit', 'rewindClear', 'userMessages',
   'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths', 'credentials', 'sessionStore'];
