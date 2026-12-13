@@ -38,6 +38,13 @@ const TOLD_DIR = 'stewards-told';
 const TOLD_SUFFIXES = Object.freeze(['.json', '.supervisor.json']);
 /* The handoffs to the steward, their results and their temporary files: <session id>.handoff-<key>.json and so on. */
 const HANDOFF = /^\.handoff-[0-9A-Za-z]{8,64}(\.result\.json|\.json|\.taken-\d+|\.\d+\.tmp|\.tmp)$/;
+/* A Codex thread id, which names a Codex conversation's plan files in Codex's plan folder. */
+const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* Beside a Codex conversation's plan, Codex's work plan plugin also keeps its wake-up (.wakeup, .woke) and a model change
+   waiting for the turn to end (.model-pending.json), and makes the lock folders <plan>.lock and <id>.wakeup.lock around
+   a write. */
+const THREAD_SUFFIXES = Object.freeze(['.wakeup', '.woke', '.model-pending.json']);
+const THREAD_LOCKS = Object.freeze(['.json.lock', '.wakeup.lock']);
 
 /* The plugin as it ships in this extension. */
 function sourceFile() {
@@ -209,10 +216,28 @@ function planPath(sessionId) {
  */
 function removePlan(sessionId, dir = planDir()) {
   if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) return [];
+  return removeFiles(sessionId, dir, []);
+}
+
+/*
+ * removePlan for a Codex conversation, in Codex's plan folder `dir` (src/host/engine-source.js planDirFor): the same
+ * files, the ones only Codex's plugin keeps, and its lock folders, which are removed only when empty. Only names built
+ * from a Codex thread id are touched.
+ */
+function removeThreadPlan(threadId, dir) {
+  if (typeof threadId !== 'string' || !THREAD_ID.test(threadId) || typeof dir !== 'string' || !dir) return [];
+  const removed = removeFiles(threadId, dir, THREAD_SUFFIXES);
+  for (const lock of THREAD_LOCKS) {
+    try { fs.rmdirSync(path.join(dir, `${threadId}${lock}`)); removed.push(`${threadId}${lock}`); } catch (_) { /* not there, or in use */ }
+  }
+  return removed;
+}
+
+function removeFiles(id, dir, extra) {
   let handoffs = [];
-  try { handoffs = fs.readdirSync(dir).filter((n) => n.startsWith(sessionId) && HANDOFF.test(n.slice(sessionId.length))).sort(); } catch (_) { /* no folder */ }
-  const names = [...SIDE_SUFFIXES, ...OWN_SUFFIXES].map((s) => `${sessionId}${s}`)
-    .concat(handoffs, path.join('closed', `${sessionId}.json`), ...TOLD_SUFFIXES.map((s) => path.join(TOLD_DIR, `${sessionId}${s}`)));
+  try { handoffs = fs.readdirSync(dir).filter((n) => n.startsWith(id) && HANDOFF.test(n.slice(id.length))).sort(); } catch (_) { /* no folder */ }
+  const names = [...SIDE_SUFFIXES, ...OWN_SUFFIXES, ...extra].map((s) => `${id}${s}`)
+    .concat(handoffs, path.join('closed', `${id}.json`), ...TOLD_SUFFIXES.map((s) => path.join(TOLD_DIR, `${id}${s}`)));
   const removed = [];
   for (const name of names) {
     try { fs.unlinkSync(path.join(dir, name)); removed.push(name); } catch (_) { /* not there */ }
@@ -269,8 +294,10 @@ module.exports = {
   planPath,
   writeLauncher,
   removePlan,
+  removeThreadPlan,
   scratchDir,
   removeScratch,
   SIDE_SUFFIXES,
   OWN_SUFFIXES,
+  THREAD_SUFFIXES,
 };

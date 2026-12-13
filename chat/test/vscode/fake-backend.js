@@ -645,10 +645,12 @@ function createOpenCode() {
     listSessions: async () => Object.values(read().sessions).filter((s) => !s.parent).map(row).sort((a, b) => b.lastActiveAt - a.lastActiveAt),
     isChild: (id) => !!(read().sessions[id] || {}).parent,
     onDidChangeSessions(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
-    async createSession(cwd, { model } = {}) {
+    /* `temporary` is kept in the record, for a check that the window asked for a temporary conversation. */
+    async createSession(cwd, { model, temporary } = {}) {
       const db = read();
       const now = Date.now();
       const s = { id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: '', cwd, lastActiveAt: now, lastUserAt: 0, lastReplyAt: 0, model: model || MODELS[0].id, events: [] };
+      if (temporary === true) s.temporary = true;
       db.sessions[s.id] = s;
       write(db);
       changed(s.id);
@@ -658,6 +660,10 @@ function createOpenCode() {
       if (live.has(id)) return live.get(id);
       const saved = read().sessions[id];
       if (!saved) throw new Error(`no session ${id}`);
+      /* A record a check wrote with `notKept` fails as Codex fails to open a conversation it never kept. */
+      if (saved.notKept) {
+        throw Object.assign(new Error('the program never kept this conversation'), { code: 'notKept', engine: 'opencode', temporary: saved.notKept.temporary === true });
+      }
       return handle(saved);
     },
     canRename: () => true,
