@@ -16,7 +16,7 @@
  * Codex writes a conversation down with its first turn, so one started here and never sent a message is gone once its
  * app-server stops. Such a conversation is kept in the engine's storage folder (src/engines/unsent-ids.js): its tab,
  * restored after a reload, is still this engine's, and session() refuses it with a `notKept` error that says so, for
- * the chat pages to start a new one in its place. Such a conversation is not looked for in other processes: the
+ * the chat pages to start a new one in its place. It is not looked for in other processes: the
  * window's app-server before the reload may hold it for a moment yet, and nothing can drive it again anyway.
  */
 const fs = require('fs');

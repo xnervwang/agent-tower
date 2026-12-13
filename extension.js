@@ -28,8 +28,8 @@ function refusing(error) {
 
 /*
  * The chat pages (chat/index.js) start after the core, with chat/ as their extension folder, where their page, images
- * and plugin are. A failure there leaves the core running. Returns what their activate() returns, which is something
- * only for the window tests (AGENT_PLUS_CHAT_TEST_CONTROL).
+ * and plugin are. A failure there leaves the core running. The result is the chat pages' handle for the window tests
+ * (AGENT_PLUS_CHAT_TEST_CONTROL), or undefined.
  */
 function startChat(context, agentPlus, log) {
   try {

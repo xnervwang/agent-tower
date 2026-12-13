@@ -58,7 +58,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     handle = { test: { restricted: () => false } };
     const tested = ext.activate(context());
     eq([Object.keys(plain), plain.agentPlus === core, Object.keys(tested), tested.chat === handle], [['agentPlus'], true, ['agentPlus', 'chat'], true],
-      "activate() returns the core's interface, and the chat pages' handle beside it only when they return one");
+      "activate() returns { agentPlus }, with `chat` beside it only when the chat pages give a test handle");
     delete require.cache[hostPath];
     delete require.cache[chatPath];
     undo();

@@ -1470,8 +1470,8 @@ function start(context, log, gate, channel, core) {
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),
       loadRestored: () => loadRestored(),
       engineSources: { dispose: () => stopEngineSources(), start: () => startEngineSources() },
-      /* The same for the OpenCode source, whose id Agent Plus's own window tests give a stand-in of OpenCode Agent Plus.
-         The pieces attached to Agent Plus when it first registered stay attached. */
+      /* The same for the OpenCode source: Agent Plus's own window tests give its id to a stand-in of OpenCode Agent
+         Plus. The plan bar, the links and the rest attached at the first registration stay attached. */
       openCodeSource: {
         dispose: () => {
           const r = running && running.registration;
