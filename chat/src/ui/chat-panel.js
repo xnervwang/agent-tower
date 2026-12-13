@@ -102,7 +102,7 @@ const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../shared/notice-time');
 
-const DIFF_SCHEME = 'agentPlus.chat-diff';
+const DIFF_SCHEME = 'agentpluschat-diff';
 const OPEN_DIFFS_KEY = 'agentPlus.chat.openDiffs';
 /* Limits per message. Image bytes are counted after base64 decoding; MAX_FILES covers files and selections together. */
 const MAX_IMAGES = 8;
