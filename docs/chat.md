@@ -121,6 +121,9 @@ In the Command Palette, you see `Agent Plus: ` before each command title, as in 
 | **Open Conversation** | [Open a conversation](#open-a-conversation) |
 | **Rename Conversation** | Renames the conversation of the active chat tab |
 | **Fork Conversation** | Starts a copy of the conversation of the active chat tab |
+| **Install the Work Plan Plugin into Codex** | Installs Agent Plus's work plan plugin into Codex, with agentPlus.takeOverFromPlusExtensions on |
+| **Stop Loading the Work Plan Plugin in Codex** | Has Codex stop loading that plugin, which stays installed |
+| **Trust the Work Plan Hooks in Codex** | Trusts the plugin's hooks after showing which ones |
 | **Choose Model for New Conversations** | Sets `agentPlus.chat.model` from the models of every agent |
 | **Connect a Model Provider** | Runs OpenCode's sign-in, `opencode auth login`, in a terminal |
 | **Sign In to Claude Code or Codex** | [Sign in](#sign-in) |

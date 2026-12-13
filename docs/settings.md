@@ -92,6 +92,9 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **Open Conversation** | yes | `Open in Agent Plus Chat` in the menu of a Claude Code or Codex row in the Conversations sidebar | [Chat pages](chat.md#commands) |
 | **Rename Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title | [Chat pages](chat.md#commands) |
 | **Fork Conversation** | yes, with a chat tab in front | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
+| **Install the Work Plan Plugin into Codex** | yes | The row above a Codex conversation's plan, when the plugin is not installed | [Chat pages](chat.md#commands) |
+| **Stop Loading the Work Plan Plugin in Codex** | yes | | [Chat pages](chat.md#commands) |
+| **Trust the Work Plan Hooks in Codex** | yes | The row above a Codex conversation's plan, when its hooks are not trusted | [Chat pages](chat.md#commands) |
 | **Choose Model for New Conversations** | yes | | [Chat pages](chat.md#commands) |
 | **Test OpenCode Connection** | yes | | [Chat pages](chat.md#commands) |
 | **Download OpenCode 2.4.1** | yes | | [Chat pages](chat.md#commands) |
