@@ -81,8 +81,9 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     ['turnEnd', 'turnStart', true, 'userMessage', true, `${NOTICE_HEAD} something ended.`, false, true],
     'sendNotice() starts a turn of its own: unsolicited, its text a synthetic message the page does not draw as the user\'s');
     const busy = conv.send('wait');
+    const early = await conv.sendNotice(`${NOTICE_HEAD} too soon.`);
     await until(() => conv.status === 'working');
-    eq(await conv.sendNotice(`${NOTICE_HEAD} again.`), null, 'no notice is sent while a turn runs');
+    eq([early, await conv.sendNotice(`${NOTICE_HEAD} again.`)], [null, null], 'no notice is sent while a turn is starting or runs');
     conv.abort();
     await busy;
     const replayed = markNotices([{ type: 'turnStart', turnId: 'a' }, { type: 'userMessage', text: 'Hi' }, { type: 'turnEnd', turnId: 'a' },
@@ -140,5 +141,115 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     bad(`the run without background terminals failed: ${(e && e.stack) || e}`);
   } finally {
     await older.dispose();
+  }
+
+  /* ── commands that left Codex, found in /proc by CODEX_THREAD_ID ── */
+  const bg = require(path.join(dir, 'background.js'));
+  const { NOTICE_HEAD } = require(path.join(dir, 'conversation.js'));
+  const proc = tmp('codex-bg-proc');
+  const BOOT = 1797000000;
+  fs.writeFileSync(path.join(proc, 'stat'), `cpu 0 0 0\nbtime ${BOOT}\n`);
+  const put = (pid, { comm, ppid = 1, sid = 0, state = 'S', start = 100, argv, env = {} }) => {
+    const d = path.join(proc, String(pid));
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'stat'), `${pid} (${comm}) ${state} ${ppid} ${sid || pid} ${sid || pid} 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${start} 0 0\n`);
+    fs.writeFileSync(path.join(d, 'cmdline'), `${argv.join('\0')}\0`);
+    fs.writeFileSync(path.join(d, 'environ'), Object.entries({ PATH: '/usr/bin', ...env }).map(([k, v]) => `${k}=${v}`).join('\0') + '\0');
+  };
+  const drop = (pid) => fs.rmSync(path.join(proc, String(pid)), { recursive: true, force: true });
+  let clock = 1797000500000;
+  let tick = null;
+  const sent = [];
+  const notices = { on: true };
+  const logD = path.join(tmp('codex-bg-detached'), 'requests.jsonl');
+  const killed = [];
+  const withProc = createEngine({
+    channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: logD, FAKE_CODEX_EXTRA: extra } }],
+    env: process.env, proc, now: () => clock, codexSettings: () => ({ detachedEndNotices: notices.on }),
+    timers: { setInterval: (fn) => { tick = fn; return { unref() {} }; }, clearInterval: () => { tick = null; } },
+    kill: (pid, sig) => { killed.push([pid, sig]); if (sig === 'SIGTERM' && pid !== 92) drop(pid); }, wait: async () => {},
+  });
+  const turnTexts = () => fs.readFileSync(logD, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => r.method === 'turn/start')
+    .map((r) => r.params.input[0].text);
+  try {
+    const conv = await withProc.createSession('/w', {});
+    const other = '01a2ffff-0000-7000-8000-0000000000aa';
+    const id = { CODEX_THREAD_ID: conv.id };
+    put(10, { comm: 'codex', argv: ['/usr/bin/codex', 'app-server'] });
+    put(11, { comm: 'bash', ppid: 10, argv: ['/bin/bash', '-lc', 'sleep 9'], env: id });
+    put(20, { comm: 'bash', argv: ['/bin/bash', '-c', 'make all'], env: id, start: 200 });
+    put(21, { comm: 'make', ppid: 20, sid: 20, argv: ['make', 'all'], env: id, start: 210 });
+    put(30, { comm: 'sleep', argv: ['sleep', '200'], env: id, start: 300 });
+    put(31, { comm: 'python3', sid: 5, argv: ['python3', 'job.py'], env: id });
+    put(40, { comm: 'tool', argv: ['/opt/tool/bin/tool', '__otel-server'], env: id });
+    put(50, { comm: 'codex', argv: ['/usr/bin/codex', '-c', 'x=1', 'exec', 'do it'], env: id, start: 500 });
+    put(60, { comm: 'bash', argv: ['/bin/bash', 'other.sh'], env: { CODEX_THREAD_ID: other } });
+    put(70, { comm: 'bash', state: 'Z', argv: ['/bin/bash'], env: id });
+    put(80, { comm: 'claude', argv: ['claude', '-p', 'x'] });
+    put(81, { comm: 'bash', ppid: 80, argv: ['/bin/bash', '-c', 'y'], env: id });
+    const changed = [];
+    const off = withProc.onDidChangeLeftRunning((ev) => changed.push(ev.sessionId));
+    eq(await withProc.scanLeftRunning(), true, 'the /proc folder is read for the open conversations');
+    const found = await conv.detached();
+    eq([found.detached.map((d) => [d.pid, d.command, d.startedAt]), found.codexExec.map((d) => [d.pid, d.command]), found.runs, changed],
+      [[[20, '/bin/bash -c make all', BOOT * 1000 + 2000], [30, 'sleep 200', BOOT * 1000 + 3000]], [[50, '/usr/bin/codex -c x=1 exec do it']], [], [conv.id]],
+      'a shell or a session leader outside Codex carrying the conversation\'s id is a detached command, only the top of its tree; a `codex exec` is listed apart; a command Codex runs, one under claude, a helper mode, a non-leader program, a zombie and another conversation\'s are not');
+    /* Show Status's lines, from the part made on its own over the same /proc. */
+    const stub = { id: conv.id, title: 'Parser fix', on: () => () => {}, backgroundWork: () => [{ id: 'exec-1', command: 'sleep 20; echo finished', startedMs: Date.UTC(2026, 11, 13, 9, 30, 5) }] };
+    const alone = bg.create({ ctx: { proc, now: () => clock }, log: () => {}, open: new Map([[conv.id, stub]]), ownServers: () => [] });
+    await alone.engine.scanLeftRunning();
+    eq(alone.status(), ['Commands Codex still runs after their turn: sleep 20; echo finished (since 09:30:05 UTC, in Parser fix)',
+      'Commands that left Codex: /bin/bash -c make all (pid 20, since 14:40:02 UTC, in Parser fix); sleep 200 (pid 30, since 14:40:03 UTC, in Parser fix); '
+      + '/usr/bin/codex -c x=1 exec do it (pid 50, since 14:40:05 UTC, in Parser fix)'],
+    'status() gives a line for the commands Codex still runs and one for those that left it, each with when it started and its conversation');
+    alone.dispose();
+    const away = bg.create({ ctx: { proc: path.join(proc, 'none') }, log: () => {}, open: new Map(), ownServers: () => [] });
+    eq(away.status(), ['Commands Codex still runs after their turn: none', 'Commands that left Codex: none'], 'with nothing running, each line says none');
+    away.dispose();
+
+    drop(21); drop(20);
+    await withProc.scanLeftRunning();
+    await until(() => turnTexts().some((t) => t.startsWith(NOTICE_HEAD)));
+    const notice = turnTexts().find((t) => t.startsWith(NOTICE_HEAD)) || '';
+    eq(notice.split('\n'), [`${NOTICE_HEAD} a command this conversation left running detached is no longer running. Its exit code cannot be known; look at its output if you need the result.`,
+      '- /bin/bash -c make all (pid 20, started 2026-12-11 14:40 UTC, ran for about 8m 18s)'],
+    'when a detached command is gone, the conversation is told in a turn of its own what ended, when it started and for how long it ran');
+    await until(() => conv.status === 'idle');
+    drop(30);
+    await withProc.scanLeftRunning();
+    await wait(20);
+    eq(turnTexts().filter((t) => t.startsWith(NOTICE_HEAD)).length, 1, 'another end within a minute of a notice waits');
+    clock += bg.BATCH_MS;
+    eq(typeof tick, 'function', 'a timer runs while some conversation has detached work or ends to tell');
+    tick();
+    await until(() => turnTexts().filter((t) => t.startsWith(NOTICE_HEAD)).length === 2);
+    eq(turnTexts().filter((t) => t.startsWith(NOTICE_HEAD)).pop().split('\n')[1], '- sleep 200 (pid 30, started 2026-12-11 14:40 UTC, ran for about 8m 17s)',
+      'and is told once the minute has passed');
+    await until(() => conv.status === 'idle');
+
+    /* Stopping one: it and the processes under it that carry the conversation's id. */
+    put(90, { comm: 'bash', argv: ['/bin/bash', '-c', 'serve'], env: id, start: 900 });
+    put(91, { comm: 'node', ppid: 90, sid: 90, argv: ['node', 'server.js'], env: id, start: 910 });
+    put(92, { comm: 'helper', ppid: 90, sid: 90, argv: ['helper'], start: 920 });
+    await withProc.scanLeftRunning();
+    const wrong = await conv.stopDetached({ pid: 90, startedAt: BOOT * 1000 + 5000 });
+    const right = await conv.stopDetached({ pid: 90, startedAt: BOOT * 1000 + 9000 });
+    eq([wrong.ok, wrong.said, right.ok, right.signalled, killed.map(([p, sig]) => `${p}:${sig}`)],
+      [false, 'It has already ended, or it is no longer a process of this conversation.', true, [90, 91], ['90:SIGTERM', '91:SIGTERM']],
+      'a stop with another start time touches nothing; the right one signals the command and what under it carries the id, and nothing else');
+    const appServer = await conv.stopDetached({ pid: 50, startedAt: BOOT * 1000 + 5000 });
+    eq(appServer.ok, true, 'a `codex exec` it started can be stopped too');
+    notices.on = false;
+    drop(91);
+    await withProc.scanLeftRunning();
+    eq((await conv.detached()).detached.map((d) => d.pid), [], 'with notices off, an end is not told');
+    await wait(20);
+    eq(turnTexts().filter((t) => t.startsWith(NOTICE_HEAD)).length, 2, 'and no turn is started for it');
+    off.dispose();
+    conv.dispose();
+  } catch (e) {
+    bad(`the run with a /proc failed: ${(e && e.stack) || e}`);
+  } finally {
+    await withProc.dispose();
   }
 };

@@ -159,6 +159,8 @@ function createConversation(opts) {
   let terminals = true;
   /* Set while a turn from sendNotice() is starting: its turnStart is the next one. */
   let noticeText = null;
+  /* The turn/start requests on their way, before their answer says which turn they began. */
+  let starting = 0;
   let historyRead = false;
   let replay =thread.turns && thread.turns.length ? markNotices(historyEvents(thread)) : null;
   let disposed = false;
@@ -337,12 +339,15 @@ function createConversation(opts) {
   async function startTurn(input) {
     const params = { threadId: id, input, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(MODE_PARAMS[mode] || {}) };
     const end = waitTurnEnd();
+    starting++;
     try {
       const r = await (await live()).request('turn/start', params, { timeoutMs: 120000 });
+      starting--;
       persisted = true;
       const started = r && r.turn && r.turn.id ? String(r.turn.id) : '';
       if (started && !turnId && !ended.has(started)) { turnId = started; status = 'working'; }
     } catch (e) {
+      starting--;
       const ev = { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(e) };
       waiters = waiters.filter((w) => w !== end.resolve);
       emit(ev);
@@ -394,11 +399,12 @@ function createConversation(opts) {
   /* Starts a turn with `text`, which begins with NOTICE_HEAD, when no turn runs and nothing waits: resolves with the
      turn's turnEnd, or with null when the notice was not sent. */
   async function sendNotice(text) {
-    if (disposed || turnId || pending.size || queued.length || noticeText !== null) return null;
+    if (disposed || turnId || starting || pending.size || queued.length || noticeText !== null) return null;
     const body = String(text || '');
     noticeText = body;
     const ev = await startTurn(inputOf(body));
-    if (noticeText === body) noticeText = null;
+    /* The turn never started: a message that waited for it goes now. */
+    if (noticeText === body) { noticeText = null; startQueued(); }
     return ev;
   }
 
