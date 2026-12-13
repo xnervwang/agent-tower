@@ -23,7 +23,10 @@ const ROW_NUMBER = /^[1-9][0-9]{0,5}(?:\.[1-9][0-9]{0,5}){0,7}$/;
 const SOURCE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 /* `run(command, arg)` is vscode.commands.executeCommand, passed in so the tests need no editor. */
-function createPlanBar({ on, run, log = () => {} }) {
+/* `sourceOf(sessionId)` names the Agent Plus source whose plan a conversation has: Claude Code's and Codex's
+   conversations keep theirs under those agents' sources, OpenCode's under this extension's. */
+function createPlanBar({ on, run, log = () => {}, sourceOf = () => ownId.current() }) {
+  const srcOf = (sessionId) => { try { return sourceOf(sessionId) || ownId.current(); } catch (_) { return ownId.current(); } };
   let core = null, sub = null, closed = false;
   /* sessionId -> the pages' listeners for its summary */
   const followers = new Map();
@@ -33,7 +36,7 @@ function createPlanBar({ on, run, log = () => {} }) {
     && typeof core.planSummary === 'function' && typeof core.onDidChangePlanSummary === 'function');
   const summaryOf = (sessionId) => {
     if (closed || !enabled() || !usesCore()) return null;
-    try { return core.planSummary(ownId.current(), sessionId) || null; } catch (e) { say(e); return null; }
+    try { return core.planSummary(srcOf(sessionId), sessionId) || null; } catch (e) { say(e); return null; }
   };
   const tell = (sessionId) => {
     const fns = followers.get(sessionId);
@@ -47,7 +50,7 @@ function createPlanBar({ on, run, log = () => {} }) {
     if (sub) return;
     try {
       sub = core.onDidChangePlanSummary((e) => {
-        if (closed || !e || !ids.same(e.sourceId, ownId.current()) || typeof e.sessionId !== 'string') return;
+        if (closed || !e || typeof e.sessionId !== 'string' || !ids.same(e.sourceId, srcOf(e.sessionId))) return;
         tell(e.sessionId);
       });
     } catch (e) { sub = null; say(e); }
@@ -82,9 +85,9 @@ function createPlanBar({ on, run, log = () => {} }) {
     },
     async open(sessionId, part, row) {
       if (closed || typeof sessionId !== 'string' || !sessionId || !usesCore()) return false;
-      if (part === 'answer') await run('agentPlus.answerQuestionOf', { sourceId: ownId.current(), sessionId });
-      else if (typeof row === 'string' && ROW_NUMBER.test(row)) await run('agentPlus.showWorkPlanOf', { sourceId: ownId.current(), sessionId, row });
-      else await run('agentPlus.showWorkPlanOf', { sourceId: ownId.current(), sessionId });
+      if (part === 'answer') await run('agentPlus.answerQuestionOf', { sourceId: srcOf(sessionId), sessionId });
+      else if (typeof row === 'string' && ROW_NUMBER.test(row)) await run('agentPlus.showWorkPlanOf', { sourceId: srcOf(sessionId), sessionId, row });
+      else await run('agentPlus.showWorkPlanOf', { sourceId: srcOf(sessionId), sessionId });
       return true;
     },
     /* `target` can be another agent's conversation, so any well-formed source id is accepted. */

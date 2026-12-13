@@ -369,6 +369,7 @@ function start(context, log, gate, channel, core) {
   /* Agent Plus feeds the plan bar on each chat page once this extension has registered with it. */
   const planBar = createPlanBar({
     on: () => vscode.workspace.getConfiguration(brand.prefix).get('planBar', true) !== false,
+    sourceOf: (id) => ({ claude: 'claude-code', codex: 'codex' })[backend ? backend.engineOf(id) : ''] || ap.ID,
     run: (command, arg) => vscode.commands.executeCommand(command, arg),
     log,
   });
@@ -1279,6 +1280,7 @@ function start(context, log, gate, channel, core) {
   let logo;
   link = ap.createAgentPlusSource({
     manager,
+    isOwn: (id) => { const e = backend.engineOf(id); return !e || e === 'opencode'; },
     deliver: (id, text) => deliverHere(id, text),
     planDir: () => workplan.planDir(),
     planPath: (id) => workplan.planPath(id),

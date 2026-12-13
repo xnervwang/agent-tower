@@ -235,9 +235,11 @@ function createAgentPlusSource(deps) {
     onDidFocus: focused.event,
     onDidChangeConversations: changed.event,
 
+    /* A tab of a Claude Code or Codex conversation (deps.isOwn false) belongs to that agent's source, not this one. */
     sessionForTab(tab) {
       if (!isChatTab(tab)) return null;
-      return sessionOfUri(tab.input.uri);
+      const id = sessionOfUri(tab.input.uri);
+      return typeof deps.isOwn === 'function' && id && !deps.isOwn(id) ? null : id;
     },
 
     isFocused(sessionId) {
