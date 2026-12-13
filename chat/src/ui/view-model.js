@@ -511,6 +511,19 @@ function waitingIds(s) {
   return Object.values(s.pending).filter((id) => (s.items[indexOf(id)] || {}).blocking !== false);
 }
 
+/* Questions an agent puts in its reply for the user's next message to answer: an `other` row of kind agentMessage, as
+   Codex's asynchronous questions come (src/engines/codex/native.js), which media/asks.js draws as a question card. The
+   user's next message marks each one still open `answered`, with that message as `answerText`. */
+const ASK_KIND = 'agentMessage';
+function askIds(s) {
+  return Object.values(s.others || {}).filter((id) => { const it = s.items[indexOf(id)]; return it && it.kind === 'other' && it.otherKind === ASK_KIND; });
+}
+const openAsks = (s) => askIds(s).filter((id) => s.items[indexOf(id)].answered !== true).length;
+function answerAsks(s, text, at) {
+  for (const id of askIds(s)) if (s.items[indexOf(id)].answered !== true) s = replace(s, id, { answered: true, answerText: clip(text, 4000), answeredAt: at });
+  return s;
+}
+
 /* What a question event says of how it waits (src/engines/contract.js): `blocking: false`, with `autoResolveMs` when
    the agent gives it, for one it answers by itself; `approval: { tool? }` for one that asks to approve a tool's call,
    `tool` as `mcp__<server>__<tool>`. An ordinary question carries neither. */
@@ -1140,6 +1153,8 @@ function reduce(s, ev, now) {
       const before = s.turn ? s.turnBy : s.loose ? s.loose.by : '';
       /* A wake-up's message is nobody's, like a turn the agent starts by itself. */
       const by = woke ? before : (peer || (!from && isNotice(text))) && before !== 'user' ? 'message' : 'user';
+      /* A message the user wrote, or a supervisor sent for them, answers the questions the agent left in its reply. */
+      if (!woke && !peer && (from || !isNotice(text))) s = answerAsks(s, text, at);
       const r = append({ ...s, queued, lastAt: at }, item);
       if (s.turn) return { ...r.s, turnBy: by };
       return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
@@ -1504,6 +1519,11 @@ function backgroundOf(s) {
 
 function head(s) {
   const window = s.model ? s.model.contextWindow || 0 : 0;
+  const waits = waitingIds(s);
+  /* Questions left in a reply wait for the user once the turn is over: they count as one open request each, so that
+     the page chimes for a question in place of the turn's end. */
+  const asking = openAsks(s);
+  const asked = s.turn ? 0 : asking;
   return {
     status: s.status,
     title: s.title,
@@ -1524,10 +1544,12 @@ function head(s) {
     queued: s.queued,
     retry: s.retry,
     turnStartedAt: s.turn ? s.turn.startedAt : null,
-    pending: waitingIds(s).length,
+    pending: waits.length + asked,
+    /* How many of the questions an agent left in its reply still wait for the user's next message. */
+    asking,
     background: backgroundOf(s),
     /* A question that asks to approve a tool's call waits as a permission request does. */
-    waitingFor: waitingIds(s).some((id) => { const it = s.items[indexOf(id)] || {}; return it.kind === 'question' && !it.approval; }) ? 'question' : 'permission',
+    waitingFor: waits.some((id) => { const it = s.items[indexOf(id)] || {}; return it.kind === 'question' && !it.approval; }) || (!waits.length && asked) ? 'question' : 'permission',
     byMessage: s.turnBy === 'message',
     earlier: !!s.earlier,
   };

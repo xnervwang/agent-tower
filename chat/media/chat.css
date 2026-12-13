@@ -1447,6 +1447,21 @@ body.vscode-high-contrast .exit-code {
 .q-self:empty {
   display: none;
 }
+/* Send, on a card for questions an agent left in its reply, is drawn as an ordinary question's Submit. */
+.question .perm-actions button.q-send {
+  width: auto;
+  padding: 3px 14px;
+  font-weight: 400;
+}
+.question .perm-actions button.q-send:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+.question .perm-actions button.q-send.idle {
+  background: var(--vscode-button-secondaryBackground, var(--pill));
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  border-color: var(--vscode-button-border, transparent);
+  opacity: 0.6;
+}
 /* An open question's text size and the space between its choices match Claude Code's question box. */
 .question:not(.settled) .q-ask {
   font-size: 1.05em;

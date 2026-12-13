@@ -193,9 +193,10 @@
   }
 
   /* The ids Focus view hides: everything but your messages, the last text of each turn, the figures, compaction lines,
-     error notices, the permission requests and questions still waiting, and a plan Codex proposes. The last text is
-     the turn's answer: a text Codex marks as its narration between calls (phase 'commentary') folds away with the calls
-     once a text that is not narration follows it, as Codex's own page folds it into the turn's work. */
+     error notices, the permission requests and questions still waiting (among them the questions an agent left in its
+     reply), and a plan Codex proposes. The last text is the turn's answer: a text Codex marks as its narration between
+     calls (phase 'commentary') folds away with the calls once a text that is not narration follows it, as Codex's own
+     page folds it into the turn's work. */
   function focusHidden(items) {
     const last = new Map();
     const answered = new Set();
@@ -213,6 +214,7 @@
       if (it.kind === 'other' && it.otherKind === 'plan') continue;
       if (it.kind === 'text' && kept.has(it.id)) continue;
       if ((it.kind === 'permission' || it.kind === 'question') && !it.decision) continue;
+      if (it.kind === 'other' && it.otherKind === 'agentMessage' && it.answered !== true) continue;
       if (it.kind === 'notice' && it.level === 'error') continue;
       out.add(it.id);
     }
@@ -261,6 +263,8 @@
   const SIDE_KINDS = new Set(['user', 'compaction', 'permission', 'question']);
   function sideChanged(prev, item, wasShare, share) {
     if (!prev || !item || SIDE_KINDS.has(item.kind)) return true;
+    /* Questions an agent left in its reply leave Focus view once answered. */
+    if (item.kind === 'other' && prev.answered !== item.answered) return true;
     return wasShare !== share || (prev.hidden === true) !== (item.hidden === true);
   }
 
@@ -1663,6 +1667,7 @@
   /* An other row is drawn as a tool call: its name and line, a dot for its state, and a body that opens to its change,
      its text and its detail. Raw reasoning is drawn folded, as Thinking is. */
   function createOther(entry, item) {
+    if (A.isAsk(item) && A.asksOf(item).length) { createAsk(entry, item); return; }
     const style = O.otherStyle(item);
     if (style === 'plan') { createPlan(entry); return; }
     if (style === 'review') { createReview(entry); return; }
@@ -1701,6 +1706,7 @@
     entry.el.append(meta, entry.head, entry.bodyBox);
   }
   function fillOther(entry, item, prev) {
+    if (entry.ask) { fillAsk(entry, item); return; }
     if (entry.plan) { fillPlan(entry, item); return; }
     if (entry.review) { fillReview(entry, item); return; }
     stampIn(entry.time, item, item.doneAt && item.doneAt !== item.at ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
@@ -1965,6 +1971,74 @@
     entry.selfLine.hidden = !!item.decision;
     if (!item.decision && item.autoResolveMs > 0 && !entry.selfTimer) entry.selfTimer = setInterval(paint, 1000);
     if (item.decision && entry.selfTimer) stop();
+  }
+
+  /* Questions the agent left in its reply, answered by the next message: a question card built as an ordinary
+     question's (questionForm), one choice per question. With one question that has options, picking one sends it at
+     once; otherwise Send sends what is picked. A message the user writes answers them as well. Once answered, the
+     card shows only what was picked, or that the message answered it. */
+  function createAsk(entry, item) {
+    entry.ask = true;
+    entry.asks = A.asksOf(item);
+    entry.askItem = { requestId: `ask:${item.id}`, fields: A.askFields(entry.asks), message: '' };
+    entry.oneClick = entry.asks.length === 1 && entry.asks[0].options.length > 0;
+    entry.el = el('div', 'question q-async');
+    const { meta, time } = metaRow();
+    entry.time = time;
+    entry.heading = el('div', 'perm-title');
+    entry.result = el('div', 'perm-result');
+    entry.form = el('form', 'q-form');
+    entry.form.addEventListener('submit', (e) => e.preventDefault());
+    entry.actions = el('div', 'perm-actions');
+    entry.submit = el('button', 'primary q-send', 'Send');
+    entry.submit.type = 'button';
+    entry.submit.addEventListener('click', () => sendAsk(entry));
+    entry.actions.append(entry.submit);
+    entry.actions.hidden = entry.oneClick;
+    entry.hint = el('div', 'prompt-hint', entry.oneClick ? 'Pick an answer, or write your own in the message box'
+      : 'Pick your answers and send them, or write your own in the message box');
+    entry.allBtn = el('button', 'q-show-all');
+    entry.allBtn.type = 'button';
+    entry.allBtn.hidden = true;
+    entry.allBtn.addEventListener('click', () => {
+      entry.allOptions = !entry.allOptions;
+      entry.el.classList.toggle('q-all', entry.allOptions);
+      entry.allBtn.textContent = entry.allOptions ? 'Show only the answer' : 'Show all options';
+      entry.allBtn.setAttribute('aria-expanded', entry.allOptions ? 'true' : 'false');
+    });
+    entry.heading.append(el('span', 'perm-label', entry.asks.length === 1 ? 'Question' : 'Questions'), el('span', 'perm-summary', entry.asks.map((q) => q.title).join(' · ')));
+    questionForm(entry, entry.askItem);
+    if (entry.oneClick) entry.form.addEventListener('change', () => sendAsk(entry));
+    entry.el.append(meta, entry.heading, entry.result, entry.form, entry.allBtn, entry.actions, entry.hint);
+  }
+  function fillAsk(entry, item) {
+    const answered = item.answered === true;
+    stampIn(entry.time, item, answered && item.answeredAt ? `${stamp(item.at)}→${clock(item.answeredAt)}` : '');
+    if (answered && !entry.shownAnswer) {
+      entry.shownAnswer = true;
+      const picks = A.askPicks(entry.asks, item.answerText);
+      restoreAnswer(entry, { requestId: entry.askItem.requestId, answer: picks });
+      const said = entry.asks.length === 1 ? picks.q0 || '' : answerText(entry.askItem, picks);
+      entry.result.textContent = said ? `Answered: ${said}` : 'Answered in your message';
+    }
+    entry.form.inert = answered || !!entry.sent;
+    entry.actions.hidden = answered || entry.oneClick;
+    entry.submit.disabled = !!entry.sent;
+    entry.el.className = `question q-async${answered ? ' settled tl decision-answered' : ''}${answered && entry.allOptions ? ' q-all' : ''}`;
+    entry.result.className = `perm-result decision-${answered ? 'answered' : 'none'}`;
+    if (!answered) entry.result.textContent = '';
+    const unpicked = answered ? entry.form.querySelectorAll('.q-option input:not(:checked)').length : 0;
+    entry.allBtn.hidden = !unpicked;
+    entry.allBtn.textContent = entry.allOptions ? 'Show only the answer' : 'Show all options';
+  }
+  function sendAsk(entry) {
+    if (entry.sent || !entry.item || entry.item.answered === true) return;
+    const text = A.askAnswer(entry.asks, entry.values());
+    if (!text) return;
+    entry.sent = true;
+    entry.form.inert = true;
+    entry.submit.disabled = true;
+    api.postMessage({ type: 'send', text });
   }
 
   function create(item) {
@@ -3991,7 +4065,13 @@
   function renderStatus() {
     if (view.focus) tickFocusLines();
     if (!head || head.status === 'idle') {
-      statusEl.hidden = true;
+      /* Questions the agent left in its reply wait for the next message once the turn is over. */
+      const asked = !!head && head.asking > 0;
+      statusEl.hidden = !asked;
+      if (asked) {
+        statusEl.className = 'waiting';
+        statusEl.textContent = 'Waiting for your answer';
+      }
       return;
     }
     const r = head.retry;

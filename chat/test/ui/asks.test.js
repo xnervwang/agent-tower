@@ -192,3 +192,88 @@ test('the page loads the helpers before its script, and draws approvals and self
   assert.match(PAGE, /paintSelfAnswer\(entry, item\);/);
   assert.match(CSS, /\.q-self \{\n\s+margin: 0 0 8px;\n\s+font-size: var\(--small\);\n\s+color: var\(--muted\);/);
 });
+
+/* ---------- questions left in a reply, answered by the next message ---------- */
+
+const ONE = { type: 'other', kind: 'agentMessage', id: 'questions:m1', title: 'Codex asks: Which database?', status: 'done', text: 'Which database?\n- Postgres\n- SQLite', at: 20 };
+const TWO = { type: 'other', kind: 'agentMessage', id: 'questions:m2', title: 'Codex asks 2 questions', status: 'done',
+  text: 'Which database?\n- Postgres\n- SQLite\n\nKeep the old tables?\n- Yes\n- No', at: 20 };
+const end = { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 30 };
+const askOf = (s) => s.items.find((it) => it.kind === 'other' && it.otherKind === 'agentMessage');
+
+test('questions left in a reply wait for the user once the turn is over, with one question chime in place of the end', () => {
+  const during = headAt([...begin, ONE]);
+  assert.equal(during.asking, 1);
+  assert.equal(during.pending, 0, 'the agent is still working');
+  assert.equal(during.status, 'working');
+  const after = headAt([...begin, ONE, end]);
+  assert.equal(after.status, 'idle');
+  assert.equal(after.asking, 1);
+  assert.equal(after.pending, 1);
+  assert.equal(after.waitingFor, 'question');
+  assert.equal(C.chimeKind(during, after), 'question', 'the question chime, not the end of the turn');
+  assert.equal(C.chimeKind(headAt([...begin]), headAt([...begin, end])), 'done', 'a turn with none ends as before');
+  const again = headAt([...begin, ONE, end, { type: 'turnStart', turnId: 't2', at: 40, unsolicited: true }]);
+  assert.equal(again.pending, 0, 'a turn the agent starts by itself leaves them open, and does not wait');
+  assert.equal(again.asking, 1);
+});
+
+test("the user's next message answers them, whether it is a pick or words of their own; another conversation's message does not", () => {
+  const s = vm.reduceAll([...begin, TWO, end, { type: 'userMessage', text: 'Which database?: SQLite\nKeep the old tables?: No', at: 50 }], vm.initialState(), 10);
+  const ask = askOf(s);
+  assert.equal(ask.answered, true);
+  assert.equal(ask.answerText, 'Which database?: SQLite\nKeep the old tables?: No');
+  assert.equal(ask.answeredAt, 50);
+  const h = vm.head(s);
+  assert.equal(h.asking, 0);
+  assert.equal(h.pending, 0);
+  const own = vm.reduceAll([...begin, ONE, end, { type: 'userMessage', text: 'Use MySQL instead', at: 50 }]);
+  assert.equal(askOf(own).answered, true, 'words of their own answer it too');
+  const peer = vm.reduceAll([...begin, ONE, end, { type: 'userMessage', text: 'hello', synthetic: true, origin: 'peer', at: 50 }]);
+  assert.notEqual(askOf(peer).answered, true);
+  const again = vm.reduceAll([...begin, ONE, end, { type: 'userMessage', text: 'SQLite', at: 50 }, { ...ONE, at: 60 }]);
+  assert.equal(askOf(again).answered, true, 'the same questions sent again stay answered');
+  const later = vm.reduceAll([...begin, ONE, end, { type: 'userMessage', text: 'SQLite', at: 50 }, { type: 'turnStart', turnId: 't2', at: 51 },
+    { ...ONE, id: 'questions:m9', at: 60 }]);
+  assert.equal(later.items.filter((it) => it.otherKind === 'agentMessage' && it.answered !== true).length, 1, 'new questions in a later turn are drawn open');
+});
+
+test('the questions are read from the detail the agent gives, or else from its text', () => {
+  const item = askOf(vm.reduceAll([...begin, TWO]));
+  assert.deepEqual(A.asksOf(item), [{ title: 'Which database?', options: ['Postgres', 'SQLite'] }, { title: 'Keep the old tables?', options: ['Yes', 'No'] }]);
+  const detailed = askOf(vm.reduceAll([...begin, { ...ONE, detail: { questions: [{ id: 'db', title: 'Which database?', options: ['Postgres', { label: 'SQLite' }, ''] }, { title: '' }] } }]));
+  assert.deepEqual(A.asksOf(detailed), [{ id: 'db', title: 'Which database?', options: ['Postgres', 'SQLite'] }]);
+  assert.deepEqual(A.asksOfText('What next?'), [{ title: 'What next?', options: [] }], 'a question with no options');
+  assert.deepEqual(A.asksOf({ kind: 'other', otherKind: 'plan', text: 'x\n- y' }), []);
+  assert.ok(A.askOpen(item));
+  assert.ok(!A.askOpen({ ...item, answered: true }));
+});
+
+test('the message a pick sends: the option alone for one question, a line per question answered for several, read back the same', () => {
+  const one = A.asksOfText(ONE.text);
+  const two = A.asksOfText(TWO.text);
+  assert.deepEqual(A.askFields(one), [{ key: 'q0', title: 'Which database?', description: '', required: false, type: 'choice',
+    options: [{ value: 'Postgres', label: 'Postgres' }, { value: 'SQLite', label: 'SQLite' }] }]);
+  assert.equal(A.askFields(A.asksOfText('What next?'))[0].type, 'text');
+  assert.equal(A.askAnswer(one, { q0: 'SQLite' }), 'SQLite');
+  assert.equal(A.askAnswer(two, { q0: 'SQLite', q1: 'No' }), 'Which database?: SQLite\nKeep the old tables?: No');
+  assert.equal(A.askAnswer(two, { q1: 'No' }), 'Keep the old tables?: No', 'only the questions answered');
+  assert.equal(A.askAnswer(two, {}), '');
+  assert.deepEqual(A.askPicks(one, 'SQLite'), { q0: 'SQLite' });
+  assert.deepEqual(A.askPicks(one, 'Use MySQL instead'), {}, 'words of their own pick nothing');
+  assert.deepEqual(A.askPicks(two, 'Which database?: SQLite\nKeep the old tables?: No'), { q0: 'SQLite', q1: 'No' });
+});
+
+test('the page draws questions left in a reply as a question card, sends a pick as the next message, and says it waits', () => {
+  assert.match(PAGE, /function createOther\(entry, item\) \{\n\s+if \(A\.isAsk\(item\) && A\.asksOf\(item\)\.length\) \{ createAsk\(entry, item\); return; \}/);
+  assert.match(PAGE, /function fillOther\(entry, item, prev\) \{\n\s+if \(entry\.ask\) \{ fillAsk\(entry, item\); return; \}/);
+  assert.match(PAGE, /questionForm\(entry, entry\.askItem\);/, 'built as an ordinary question is');
+  assert.match(PAGE, /const text = A\.askAnswer\(entry\.asks, entry\.values\(\)\);[\s\S]{0,200}api\.postMessage\(\{ type: 'send', text \}\);/);
+  assert.match(PAGE, /if \(entry\.oneClick\) entry\.form\.addEventListener\('change', \(\) => sendAsk\(entry\)\);/, 'one pick sends a lone question');
+  assert.match(PAGE, /entry\.el\.className = `question q-async\$\{answered \? ' settled tl decision-answered' : ''\}/, 'answered, it shows only the pick');
+  assert.match(PAGE, /const asked = !!head && head\.asking > 0;\n\s+statusEl\.hidden = !asked;/);
+  assert.match(PAGE, /statusEl\.textContent = 'Waiting for your answer';\n\s+\}\n\s+return;/);
+  assert.match(PAGE, /it\.kind === 'other' && it\.otherKind === 'agentMessage' && it\.answered !== true\) continue;/, 'Focus view keeps open ones');
+  assert.doesNotMatch(PAGE, /'primary q-send q-submit'|'q-submit q-send'/, 'not the ordinary question\'s Submit, which answers a request');
+  assert.match(CSS, /\.question \.perm-actions button\.q-send\.idle \{/);
+});
