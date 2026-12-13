@@ -16,6 +16,8 @@
  *             up waiting, say), this window registers it with addTemporary, and the mark goes when that is refused.
  *   deleting  OpenCode's session, which takes its subagents' sessions with it, and the files this extension keeps by
  *             session id for it and each subagent (remover, below).
+ *   sources   one record for each source: OpenCode's conversations under this window's own source id, Claude Code's
+ *             and Codex's under the ids of their sources (createTemporaries).
  */
 const fs = require('fs');
 const path = require('path');
@@ -123,6 +125,36 @@ function createTemporary({ sourceId, log, confirmMs = CONFIRM_MS, setTimeout: la
 }
 
 /*
+ * One createTemporary for each Agent Plus source the conversations of these pages belong to, picked by the
+ * conversation's engine: Agent Plus records a temporary conversation under the source that listed it.
+ *
+ *   sources       { engine: sourceId }, `fallback` among them
+ *   engineOf(id)  the conversation's engine, or '' when not known yet
+ *   fallback      the engine of a conversation engineOf does not know ('opencode')
+ *   log, confirmMs, setTimeout, clearTimeout   passed to each createTemporary
+ *
+ * of(engine) is that engine's record (the fallback's for an engine not in `sources`). is(id) asks every record, so a
+ * restored tab whose engine is not known yet still gets its hourglass: the ids of different engines never collide.
+ */
+function createTemporaries({ sources = {}, engineOf = () => '', fallback = 'opencode', ...opts } = {}) {
+  const each = new Map(Object.entries(sources).map(([engine, sourceId]) => [engine, createTemporary({ ...opts, sourceId })]));
+  if (!each.has(fallback)) throw new Error(`no source is given for ${fallback}`);
+  const of = (engine) => each.get(engine) || each.get(fallback);
+  const engineFor = (id) => { try { return String(engineOf(id) || '') || fallback; } catch (_) { return fallback; } };
+  return {
+    of,
+    /* The record of the conversation's engine. */
+    forId: (id) => of(engineFor(id)),
+    is: (id) => [...each.values()].some((t) => t.is(id)),
+    onDidChange(fn) {
+      const subs = [...each.values()].map((t) => t.onDidChange(fn));
+      return { dispose: () => { for (const s of subs) s.dispose(); } };
+    },
+    dispose() { for (const t of each.values()) t.dispose(); },
+  };
+}
+
+/*
  * Deletes a temporary conversation for session-source's removeTemporary(id, { children, gone }): first OpenCode's
  * session, unless `gone` (OpenCode no longer has it). Then, for it and each of `children`, the plan with the files
  * beside it, the scratch folder and a lock no live process holds; last, forget(id). Resolves to the names removed,
@@ -154,4 +186,4 @@ function remover({ deleteSession, removePlan, removeScratch, lockFile, held, for
   };
 }
 
-module.exports = { createTemporary, remover, descendants, CONFIRM_MS };
+module.exports = { createTemporary, createTemporaries, remover, descendants, CONFIRM_MS };

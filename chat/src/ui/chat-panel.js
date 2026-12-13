@@ -12,7 +12,8 @@
  * asks for the whole view ('ready'); after that, only the items that changed are posted, at most once per frame.
  *
  * From the conversation, options() (mode, effort), commands() and attachments() go to the page as 'options',
- * 'commands' and 'caps', and again on each `options` or `commands` event.
+ * 'commands' and 'caps', and again on each `options` or `commands` event. A conversation with compact() (Codex's) has
+ * `compact` on in 'caps'; the page's context ring then sends 'compact', and an agent's refusal comes back as 'note'.
  *
  * Without one of these constructor options, the page leaves out its feature:
  *   findFiles  workspace files for @
@@ -52,9 +53,9 @@
  *              this extension's permission rules, so that the pill offers Bypass permissions instead
  *   forkFrom   copies the history before a user message into a new conversation and opens it (OpenCode 2)
  *   detached   () => [{ pid, command, startedAt }], or { detached: that, runs: [{ pid, command, startedAt, sessionId,
- *              title }] }, or a promise of either: the conversation's detached commands and `opencode run`s
- *              (src/host/detached.js), looked for when a turn starts or ends and when the agent map opens, and
- *              every DETACHED_RECHECK_MS while any of them runs
+ *              title }], codexExec: [{ pid, command, startedAt }] }, or a promise of either: the conversation's
+ *              detached commands, `opencode run`s (src/host/detached.js) and `codex exec`s, looked for when a turn
+ *              starts or ends and when the agent map opens, and every DETACHED_RECHECK_MS while any of them runs
  *   recheck    optional false when the host calls lookForDetached itself while any of them runs; the panel then
  *              sets no timer of its own
  *   onDetached (count) => void: the number of detached commands and runs found the last time
@@ -64,8 +65,15 @@
  *              with what `detached` found, make the agent map (src/host/agent-map.js), which the page gets as
  *              'agentMap' each time it changes
  *   stop       (entry) => { ok, said } or a promise of it: stops an entry of the agent map whose `stop` is 'signal'
- *              (src/host/agent-stop.js) when the page sends 'stopWork' { key }, and the page gets 'stopWork'
+ *              (src/host/agent-stop.js) or 'engine' when the page sends 'stopWork' { key }, and the page gets 'stopWork'
  *              { key, ok } back; without it no entry can be stopped
+ *   mapExtras  { engine, goal(), wakeups(), act(entry, action), onDidChange(fn) }: what the conversation's engine adds
+ *              to its agent map (src/host/codex-map.js for Codex). `engine` true makes `stop` get the work the engine
+ *              stops itself; goal() and wakeups() give the goal and wake-ups the map shows; act() does a goal's
+ *              'pause', 'resume' or 'clear', or a wake-up's 'remove', when the page sends 'mapAction' { key, action },
+ *              and the page gets 'mapAction' { key, action, ok } back, an error's message going to the user;
+ *              onDidChange(fn) calls fn('work') when the work that left the agent changed, which is looked for again,
+ *              and fn() when the goal or a wake-up did
  *   readRange  (path, startLine, endLine) => text or null: lines of a file named with @<path>#L.. in a message
  *   foldLines  () => the agentPlus.chat.foldedMessageLines setting, how many lines of a long message of the user's or a
  *              supervisor's the page shows before it folds the rest; postFold() sends it to the page as 'fold' { lines }
@@ -76,6 +84,11 @@
  *              loads and when the setting changes; open() opens the supervisor's conversation for 'openSupervisor'
  *              { sessionId, title } and resolves to 'nowhere' when nothing lists it; of() gives the keys of the
  *              conversation's supervisors, sent as 'supervisors' { keys } when the page loads and on onDidChange
+ *   readOnly   { text, retry }: the page shows a history only, of a conversation another program has open. It draws
+ *              `text` in a banner above the log, with a Retry button when `retry` is set ('readOnly' { text, retry,
+ *              busy }), and its message box sends nothing. setReadOnly({ text, retry, busy }) changes the banner;
+ *              `busy` says the conversation is being opened again, and Retry waits meanwhile
+ *   retry      called when the banner's Retry is pressed ('retry')
  *
  * A long transcript's replay begins with an earlierHistory event (view-model's `earlier`); the page then offers Load
  * earlier messages ('loadEarlier'), when the conversation has history(). The panel keeps the events its view was
@@ -225,6 +238,8 @@ const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\
 
 /* A text or reasoning delta with nothing beside its text and time. */
 const bareDelta = (ev) => typeof ev.delta === 'string' && ev.delta !== '' && Object.keys(ev).every((k) => k === 'type' || k === 'delta' || k === 'at');
+/* Whether the view `state` shows another model than `model`, as after a replay whose last turn ran on an earlier one. */
+const otherModel = (state, model) => !!(model && model.id && (!state.model || state.model.id !== model.id));
 
 /* The regular file `ref` names: an absolute path as it is, a relative one inside one of `roots` without leaving it. '' when
    there is none. */
@@ -266,7 +281,7 @@ class ChatPanel {
    *   conversation: { on(listener: (ev: object) => void): (Function|{dispose(): void}), send(text: string, extra?: object): unknown,
    *     abort(): unknown, setModel(model: object): unknown, options?(): object[], setOption?(id: string, value: string): unknown,
    *     commands?(): object[], attachments?(): object, respondQuestion?(requestId: string, answer: object): unknown,
-   *     checkBackground?(): unknown, history?(opts?: { before: number }): unknown, id?: string },
+   *     checkBackground?(): unknown, history?(opts?: { before: number }): unknown, compact?(): Promise<void>, id?: string },
    *   listModels: () => Promise<object[]>,
    *   respond: (requestId: string, decision: string, opts?: { message: string }) => unknown,
    *   history?: object[],
@@ -340,17 +355,22 @@ class ChatPanel {
     this.recheck = opts.recheck !== false;
     this.snapshot = typeof opts.snapshot === 'function' ? opts.snapshot : null;
     this.stopWork = typeof opts.stop === 'function' ? opts.stop : null;
-    this.found = { detached: [], runs: [] };
+    this.mapExtras = opts.mapExtras && typeof opts.mapExtras === 'object' ? opts.mapExtras : null;
+    this.found = { detached: [], runs: [], codexExec: [] };
     this.map = agentMap.NO_MAP;
     this.mapKey = '';
     this.readRange = typeof opts.readRange === 'function' ? opts.readRange : null;
     this.supervisor = opts.supervisor && typeof opts.supervisor.badge === 'function' ? opts.supervisor : null;
     this.foldLines = typeof opts.foldLines === 'function' ? opts.foldLines : null;
+    this.readOnly = readOnlyOf(opts.readOnly);
+    this.retryOpen = typeof opts.retry === 'function' ? opts.retry : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
     this.waiting = [];
     this.prefills = new Map();
     this.prefillSeq = 0;
     this.detachedTimer = null;
+    /* True while the conversation's compact() is asked (compactNow). */
+    this.compacting = false;
 
     let state = Array.isArray(opts.history) ? vm.fromRecords(opts.history, { modelInfo: opts.modelInfo }) : vm.initialState();
     state = vm.reduce(state, { type: 'ui.agent', engine: this.conversation.engine || 'opencode' });
@@ -398,6 +418,9 @@ class ChatPanel {
     }
     if (this.supervisor && typeof this.supervisor.onDidChange === 'function') {
       this.subs.push(toOff(this.supervisor.onDidChange(() => this.postSupervisors())));
+    }
+    if (this.mapExtras && typeof this.mapExtras.onDidChange === 'function') {
+      this.subs.push(toOff(this.mapExtras.onDidChange((what) => { if (what === 'work') this.lookForDetached(0); else this.postMap(); })));
     }
   }
 
@@ -492,10 +515,21 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
+<script src="${media('context-ring.js')}"></script>
 <script src="${media('plan-bar.js')}"></script>
+<script src="${media('agent-own.js')}"></script>
 <script src="${media('chat.js')}"></script>
 </body>
 </html>`;
+  }
+
+  /* Whether the open permission request `requestId` offers the answer `choice` among its own (`request.choices`). */
+  offers(requestId, choice) {
+    if (typeof choice !== 'string' || !choice) return false;
+    const itemId = this.state.pending[requestId];
+    const item = itemId ? this.state.items.find((it) => it.id === itemId) : null;
+    const list = item && item.request && Array.isArray(item.request.choices) ? item.request.choices : [];
+    return list.some((c) => c && c.id === choice);
   }
 
   /* Applies one AgentEvent or ui.* action and schedules a post. */
@@ -611,7 +645,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (!this.ready || this.disposed) return;
     let snap;
     try { snap = this.snapshot ? this.snapshot() : {}; } catch (_) { snap = null; }
-    const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork });
+    const x = this.mapExtras;
+    const extra = (name, fallback) => { try { return x && typeof x[name] === 'function' ? x[name]() : fallback; } catch (_) { return fallback; } };
+    const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork, engine: !!(x && x.engine === true && this.stopWork),
+      goal: extra('goal', null), wakeups: extra('wakeups', []) });
     const key = JSON.stringify(map);
     if (key === this.mapKey) return;
     this.mapKey = key;
@@ -634,10 +671,29 @@ ${hl}<script src="${media('kit.js')}"></script>
     });
   }
 
+  /* A button of the goal's or a wake-up's card: `action` is one the entry offers now. */
+  actOnMap(key, action) {
+    const entry = agentMap.find(this.map, key);
+    const done = (ok) => { if (this.ready) this.post({ type: 'mapAction', key, action, ok }); };
+    const x = this.mapExtras;
+    const offered = !!entry && (entry.kind === 'goal' ? entry.actions.includes(action) : entry.kind === 'wakeup' && action === 'remove');
+    if (!offered || !x || typeof x.act !== 'function') { done(false); return; }
+    Promise.resolve().then(() => x.act(entry, action)).then(() => done(true), (err) => { this.showError(err); done(false); })
+      .then(() => this.postMap());
+  }
+
   /* `now` lets the page correct for a clock that differs from the extension host's, as over Remote-SSH. */
   post(msg) {
     if (this.disposed) return;
     Promise.resolve(this.panel.webview.postMessage({ ...msg, now: this.now() })).catch(() => {});
+  }
+
+  /* Draws a conversation's saved events, as when its tab opens. A replayed turn names the model it ran on, which need
+     not be the one the conversation uses now (`model`, a ModelInfo); the head and the model list then show `model`. */
+  replay(events, model) {
+    if (this.disposed) return;
+    for (const ev of Array.isArray(events) ? events : []) this.dispatch(ev);
+    if (otherModel(this.state, model)) this.dispatch({ type: 'ui.model', model });
   }
 
   /* Shows the view of another page of the same conversation, and keeps the events it was built from (that page's
@@ -655,7 +711,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     const now = this.now();
     const list = (Array.isArray(events) ? events : []).filter((e) => e && typeof e.type === 'string')
       .map((e) => (typeof e.at === 'number' && isFinite(e.at) ? e : { ...e, at: now }));
-    this.state = this.rebuilt(list);
+    const model = this.state.model;
+    let state = this.rebuilt(list);
+    if (otherModel(state, model)) state = vm.reduce(state, { type: 'ui.model', model });
+    this.state = state;
     this.events = this.state.earlier ? list : null;
     forgetDiffs(this);
     if (this.ready) this.sendReset();
@@ -682,6 +741,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.state = {
       ...vm.initialState(), seq: items.length, qseq: this.state.qseq, title: this.state.title, model: this.state.model, engine: this.state.engine,
       items, diffs, diffOrder, children: this.state.children, lastAt: typeof last === 'number' ? last : 0,
+      others: Object.fromEntries(Object.entries(this.state.others || {}).filter(([, id]) => Number(String(id).slice(1)) <= items.length)),
       contextUsed: figures && figures.contextUsed > 0 ? figures.contextUsed : 0,
       costUsd: figures && figures.costUsd != null ? figures.costUsd : 0,
       costKnown: !!figures && figures.costUsd != null,
@@ -840,9 +900,11 @@ ${hl}<script src="${media('kit.js')}"></script>
         const list = away.filter(valid).map((d) => ({ pid: Number(d.pid), command: String(d.command || ''), startedAt: Number(d.startedAt) || 0 }));
         const runs = (found && Array.isArray(found.runs) ? found.runs : []).filter(valid)
           .map((r) => ({ pid: Number(r.pid), command: String(r.command || ''), startedAt: Number(r.startedAt) || 0, sessionId: String(r.sessionId || ''), title: String(r.title || '') }));
-        this.found = { detached: list, runs };
+        const codexExec = (found && Array.isArray(found.codexExec) ? found.codexExec : []).filter(valid)
+          .map((d) => ({ pid: Number(d.pid), command: String(d.command || ''), startedAt: Number(d.startedAt) || 0 }));
+        this.found = { detached: list, runs, codexExec };
         this.postMap();
-        const count = list.length + runs.length;
+        const count = list.length + runs.length + codexExec.length;
         try { if (this.onDetached) this.onDetached(count); } catch (_) { /* nobody listening */ }
         if (count && this.recheck && !this.detachedTimer) this.lookForDetached(DETACHED_RECHECK_MS);
       }, () => {});
@@ -881,12 +943,23 @@ ${hl}<script src="${media('kit.js')}"></script>
     const a = this.read('attachments', {});
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
       rewind: !!this.rewind, info: !!this.info, replyImages: !!this.loadImage, connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
-      detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function' });
+      detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function' });
   }
 
   /* Whether the conversation's agent takes words with a denial (DENY_MESSAGE_ENGINES). */
   denyMessages() {
     return !!this.conversation && DENY_MESSAGE_ENGINES.has(this.conversation.engine);
+  }
+
+  /* Compacts the conversation now, for a click on the page's context ring. It is no message: nothing leaves the box and
+     nothing is queued. While one request is out a second click asks nothing; the agent's refusal, such as Codex's while
+     a turn runs, is shown under the box. */
+  compactNow() {
+    if (typeof this.conversation.compact !== 'function' || this.compacting) return;
+    this.compacting = true;
+    Promise.resolve().then(() => this.conversation.compact())
+      .catch((err) => this.post({ type: 'note', text: (err && err.message) || String(err) }))
+      .then(() => { this.compacting = false; });
   }
 
   /* Lists the models again, as is done after a provider is connected; the page then shows the new list. */
@@ -1122,6 +1195,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         }
         this.sendReset();
         this.postRecent();
+        this.postReadOnly();
+        break;
+      case 'retry':
+        if (this.readOnly && this.retryOpen) Promise.resolve().then(() => this.retryOpen()).catch((err) => this.showError(err));
         break;
       case 'openRecent': {
         const id = String(msg.id || '').slice(0, 200);
@@ -1129,6 +1206,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       }
       case 'send': {
+        if (this.readOnly) break;
         const text = String(msg.text || '');
         const extra = this.extraOf(msg);
         /* Without text, a message goes when the user attached something to it: images or a selection added with its
@@ -1212,6 +1290,9 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'stopWork':
         this.stopEntry(String(msg.key || '').slice(0, 500));
         break;
+      case 'mapAction':
+        this.actOnMap(String(msg.key || '').slice(0, 500), String(msg.action || '').slice(0, 40));
+        break;
       case 'setPermissionMode':
         this.setPermissionMode(String(msg.mode || ''));
         break;
@@ -1251,6 +1332,9 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'abort':
         Promise.resolve().then(() => this.conversation.abort()).catch((err) => this.showError(err));
         break;
+      case 'compact':
+        this.compactNow();
+        break;
       case 'planBarOpen': {
         if (!this.planBar) break;
         const part = msg.part === 'answer' ? 'answer' : 'plan';
@@ -1268,7 +1352,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       }
       case 'permission':
-        if (PERMISSION_DECISIONS.includes(msg.decision) && msg.requestId) {
+        if (msg.requestId && (PERMISSION_DECISIONS.includes(msg.decision) || this.offers(String(msg.requestId), msg.decision))) {
           const requestId = String(msg.requestId);
           const message = msg.decision === 'deny' && this.denyMessages() && typeof msg.message === 'string' ? msg.message.trim().slice(0, MAX_DENY_MESSAGE) : '';
           Promise.resolve().then(() => (message ? this.respond(requestId, msg.decision, { message }) : this.respond(requestId, msg.decision)))
@@ -1369,6 +1453,19 @@ ${hl}<script src="${media('kit.js')}"></script>
     }, () => {});
   }
 
+  /* The banner of a page that shows a history only (the readOnly option); a page that has none is not given one. */
+  setReadOnly(info) {
+    if (this.disposed || !this.readOnly) return;
+    const next = readOnlyOf(info);
+    if (!next) return;
+    this.readOnly = next;
+    this.postReadOnly();
+  }
+
+  postReadOnly() {
+    if (this.ready && this.readOnly) this.post({ type: 'readOnly', ...this.readOnly });
+  }
+
   showError(err) {
     const text = (err && err.message) || String(err);
     Promise.resolve(noticeTime.error(this.vscode, text)).catch(() => {});
@@ -1401,6 +1498,12 @@ ${hl}<script src="${media('kit.js')}"></script>
 
 function toOff(disposable) {
   return () => disposable && disposable.dispose && disposable.dispose();
+}
+
+/* { text, retry, busy } from the readOnly option or setReadOnly(), or null without a text. */
+function readOnlyOf(info) {
+  if (!info || typeof info.text !== 'string' || !info.text.trim()) return null;
+  return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true };
 }
 
 module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, answerFromDiff, ownColor };

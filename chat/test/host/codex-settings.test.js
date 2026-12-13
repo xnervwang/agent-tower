@@ -1,0 +1,48 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for src/host/codex-settings.js: the settings the Codex engine reads, and the token mode and Restricted Mode
+ * deciding whether wake-ups and detached-command notices start turns.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fake = require('./fake-vscode');
+const { codexSettings, KEYS } = require('../../src/host/codex-settings');
+const tokenMode = require('../../src/shared/token-mode');
+
+const make = (config = {}, trusted = true) => {
+  const { vscode, control } = fake.create();
+  Object.assign(control.state.config, config);
+  vscode.workspace.isTrusted = trusted;
+  return vscode;
+};
+const pair = (s) => [s.wakeUps, s.detachedEndNotices];
+
+test('the Codex settings are passed as they are', () => {
+  const s = codexSettings(make({ 'agentPlus.chat.codex.contextWindow': { 'gpt-x': '512K' }, 'agentPlus.chat.codex.skillsListBudget': 4000,
+    'agentPlus.chat.codex.disabledSkills': ['a:b'] }));
+  assert.deepEqual(s.contextWindow, { 'gpt-x': '512K' });
+  assert.equal(s.skillsListBudget, 4000);
+  assert.deepEqual(s.disabledSkills, ['a:b']);
+});
+
+test('wake-ups and detached-command notices follow the token mode, and in Custom their own settings', () => {
+  assert.deepEqual(pair(codexSettings(make())), [true, true], 'the default mode, All features, turns both on');
+  for (const mode of ['all', 'essential', 'interface']) {
+    const on = tokenMode.onIn(mode, 'wakeUps');
+    assert.deepEqual(pair(codexSettings(make({ 'agentPlus.tokenMode': mode, [KEYS.wakeUps]: !on, [KEYS.detachedEndNotices]: !on }))), [on, on],
+      `${mode}: the mode's table decides, whatever the settings say`);
+  }
+  assert.deepEqual(pair(codexSettings(make({ 'agentPlus.tokenMode': 'interface' }))), [false, false], 'Interface features adds nothing to the context');
+  assert.deepEqual(pair(codexSettings(make({ 'agentPlus.tokenMode': 'custom' }))), [true, true], 'Custom: on until turned off');
+  assert.deepEqual(pair(codexSettings(make({ 'agentPlus.tokenMode': 'custom', [KEYS.wakeUps]: false }))), [false, true]);
+  assert.deepEqual(pair(codexSettings(make({ 'agentPlus.tokenMode': 'custom', [KEYS.detachedEndNotices]: false }))), [true, false]);
+});
+
+test('in Restricted Mode neither starts a turn', () => {
+  assert.deepEqual(pair(codexSettings(make({}, false))), [false, false]);
+  assert.deepEqual(pair(codexSettings(make({ 'agentPlus.tokenMode': 'custom' }, false))), [false, false]);
+});

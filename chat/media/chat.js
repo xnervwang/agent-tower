@@ -13,24 +13,25 @@
  *               options { options: [{ id, name, value, values: [{ value, name, description? }] }] },
  *               commands { commands: [{ name, description }] },
  *               caps { images, files, selection, rewind, info, replyImages, connect, forkFrom, detached, denyMessage,
- *               earlier },
+ *               earlier, compact },
  *               selection { label, context: { selection, file } }, selectionAdded { item }, files { seq, query, items },
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
  *               { ctrlEnter, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
  *               prefill { id, text }, draftMessage { id, text }, focus, agentMap { shown, me, background, detached, runs,
- *               subagents }, stopWork { key, ok }, view { focus, pin, toggle }, userColor { color },
- *               paths { results: [{ path, ok }] }, supervisorBadge { mode, ui }, supervisors { keys }, note { text },
- *               earlier { ok, error }; each carries the extension host's `now`.
+ *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
+ *               pin, toggle }, userColor { color }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
+ *               supervisors { keys }, note { text }, earlier { ok, error }; each carries the extension host's `now`.
  * Messages out: ready { tz }, send { text, images?, files?, ranges?, selections?, context? }, abort, permission
  *               { requestId, decision, message? }, question { requestId, action, values }, viewDiff, setModel,
  *               setOption, reloadModels, connectProvider, copy,
  *               openLink, findFiles { query, seq }, addSelection, planBarOpen { part: 'plan' | 'answer', row? }, rewind
  *               { itemId }, forkFrom { itemId }, info, setSound { on }, image { id, src }, background, stopWork { key },
+ *               mapAction { key, action },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
- *               dropFiles { paths }, loadEarlier.
+ *               dropFiles { paths }, loadEarlier, compact.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -42,7 +43,8 @@
  * its state, a tool call is one row that opens to its input and result, and the message box carries its buttons in a
  * row under the text. An open permission request or question sits right above the message box until it is answered;
  * 1, 2 and 3 answer a permission request while the focus is in no text field, or in the message box with nothing typed
- * in it for a moment.
+ * in it for a moment. For an agent that can (caps.compact), a click on the context ring compacts the conversation while
+ * no turn runs.
  *
  * Esc stops the turn when no list or box is open. A chime (Agent Plus's kit.js, the same three as Claude Code Plus)
  * sounds when a turn ends and when a permission request or a question arrives, unless the footer's button has muted
@@ -75,6 +77,9 @@
  *
  * A long conversation shows its latest turns first; Load earlier messages at the top of the log brings the turns
  * before them, which go in above while the row being read stays where it is on the screen.
+ *
+ * A tab whose conversation another program has open shows its history only: 'readOnly' { text, retry, busy } puts a
+ * banner above the log, whose Retry sends 'retry', and leaves the message box out of use.
  */
 
 /* The page's logic that needs no DOM, for the tests (require) and the page (window.ChatPage). */
@@ -764,6 +769,8 @@
   const api = shared ? shared() : acquireVsCodeApi();
   const C = window.ChatComposer;
   const P = window.ChatPage;
+  const O = window.ChatOwn;
+  const R = window.ChatRing;
   const HL = window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
   /* The coloured HTML of the latest code blocks, since a reply that is still streaming is drawn again as it grows; the
      block it is still writing stays plain until it is closed (drawEntry). */
@@ -881,7 +888,7 @@
   let endTop = -1;
 
   /* Page features the extension turned on (caps). */
-  let caps = { images: false, files: false, selection: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false };
+  let caps = { images: false, files: false, selection: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false, compact: false };
   let lastModels = null;
   let composerSet = { ctrlEnter: false, attachFile: true, attachSelection: true };
   /* What the editor offers ({ selection, file }), and the keys of what the user removed from this message. */
@@ -1571,16 +1578,16 @@
     target.replaceChildren(...parts.flatMap((p, i) => (i ? [document.createTextNode(' '), p] : [p])));
   }
 
-  /* A todowrite call's list, a row per item. */
+  /* A todowrite call's list, a row per item, and under it the explanation Codex gives with its plan update. */
   const TODO_ICONS = { pending: 'circle-large-outline', in_progress: 'circle-large-filled', completed: 'pass-filled', cancelled: 'circle-slash' };
   const TODO_WORDS = { pending: 'To do', in_progress: 'In progress', completed: 'Done', cancelled: 'Cancelled' };
-  function drawTodos(box, todos) {
+  function drawTodos(box, todos, note) {
     box.replaceChildren(...(todos || []).map((t) => {
       const row = el('div', `todo todo-${t.status}`);
       row.title = TODO_WORDS[t.status] || '';
       row.append(icon(TODO_ICONS[t.status] || TODO_ICONS.pending), el('span', 'todo-text', t.content));
       return row;
-    }));
+    }), ...(note ? [el('div', 'todo-note', note)] : []));
   }
 
   function toolRow(cls, label) {
@@ -1634,6 +1641,132 @@
     document.body.style.setProperty('--fold-lines', String(foldAt));
     paintFolds(ordered.filter((e) => e.clip));
     schedulePin();
+  }
+
+  /* ---------- what is the agent's own, folded asides, wake-ups and offered answers (media/agent-own.js) ---------- */
+
+  /* An other row is drawn as a tool call: its name and line, a dot for its state, and a body that opens to its change,
+     its text and its detail. Raw reasoning is drawn folded, as Thinking is. */
+  function createOther(entry, item) {
+    if (item.otherKind === 'reasoning') {
+      entry.el = el('details', 'reasoning other-raw tl');
+      const summary = el('summary');
+      entry.time = el('span', 'time');
+      entry.label = el('span', 'label');
+      summary.append(entry.time, entry.label);
+      entry.body = el('div', 'md');
+      entry.el.append(summary, entry.body);
+      entry.raw = true;
+      return;
+    }
+    entry.el = el('div', 'tool other tl');
+    const { meta, time } = metaRow();
+    entry.time = time;
+    entry.head = el('div', 'tool-head');
+    entry.head.setAttribute('role', 'button');
+    entry.head.tabIndex = 0;
+    entry.name = el('span', 'tool-name');
+    entry.summary = el('span', 'tool-summary');
+    entry.state = el('span', 'tool-state');
+    entry.chev = el('span', 'chev');
+    entry.head.append(entry.name, entry.summary, entry.state, entry.chev);
+    entry.bodyBox = el('div', 'tool-body');
+    entry.diffBox = el('div', 'tool-diff');
+    entry.body = el('div', 'md other-md');
+    const textRow = toolRow('tool-out other-text', 'TEXT');
+    const detailRow = toolRow('tool-in other-detail', 'DETAIL');
+    entry.textBox = textRow.row;
+    entry.textPre = textRow.pre;
+    entry.detailBox = detailRow.row;
+    entry.detailPre = detailRow.pre;
+    entry.bodyBox.append(entry.diffBox, entry.body, entry.textBox, entry.detailBox);
+    entry.el.append(meta, entry.head, entry.bodyBox);
+  }
+  function fillOther(entry, item, prev) {
+    stampIn(entry.time, item, item.doneAt && item.doneAt !== item.at ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
+    if (entry.raw) {
+      put(entry.label, item.title || 'Raw reasoning');
+      if (item.text !== entry.text) { entry.text = item.text || ''; scheduleRender(entry); }
+      return;
+    }
+    const h = O.otherHead(item);
+    const body = O.otherHasBody(item);
+    const text = O.otherText(item);
+    const detail = O.otherDetail(item);
+    const markdown = O.otherMarkdown(item) && !!text;
+    if (!entry.shownOnce && O.otherOpens(item)) { entry.shownOnce = true; entry.open = true; }
+    /* A row that failed opens to say why, as a failed call does. */
+    if (item.state === 'error' && (!prev || prev.state !== 'error') && body) entry.open = true;
+    entry.el.className = `tool other tl state-${item.state}${entry.open && body ? ' open' : ''}${h.warn ? ' other-warn' : ''}${body ? '' : ' other-bare'}`;
+    put(entry.name, h.name);
+    put(entry.summary, h.summary);
+    if (entry.summary.title !== (item.title || '')) entry.summary.title = item.title || '';
+    const change = item.change || null;
+    if (change) changeLabel(entry.state, change);
+    else put(entry.state, TOOL_STATE_WORDS[item.state] || '');
+    if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
+    entry.diffBox.hidden = !change;
+    entry.body.hidden = !markdown;
+    entry.textBox.hidden = markdown || !text || !!change;
+    entry.detailBox.hidden = !detail;
+    entry.chev.hidden = !body;
+    entry.head.setAttribute('aria-expanded', entry.open && body ? 'true' : 'false');
+    entry.head.title = !body ? item.title || '' : entry.open ? 'Hide the details' : 'Show the details';
+    /* A closed row gets its text once it is opened. */
+    if (entry.open && body) {
+      if (markdown && text !== entry.text) { entry.text = text; scheduleRender(entry); }
+      if (!markdown && !change) setText(entry, 'textShown', entry.textPre, text);
+      setText(entry, 'detailShown', entry.detailPre, detail);
+    }
+  }
+
+  /* A hook's feedback or a notice Agent Plus sent the agent: one grey line that opens to the whole text. */
+  function createAside(entry) {
+    entry.el = el('details', 'reasoning aside tl');
+    const summary = el('summary');
+    entry.time = el('span', 'time');
+    entry.label = el('span', 'label');
+    summary.append(entry.time, entry.label);
+    entry.body = el('div', 'aside-text');
+    entry.el.append(summary, entry.body);
+  }
+  function fillAside(entry, item) {
+    stampIn(entry.time, item);
+    put(entry.label, O.asideLine(item));
+    put(entry.body, item.text || '');
+  }
+
+  /* The badge on a message a scheduled wake-up sent, in VS Code's display language. */
+  function paintWakeup(entry, item) {
+    if (!item.wakeup) {
+      if (entry.wake) { entry.wake.remove(); entry.wake = null; }
+      return;
+    }
+    if (!entry.wake) { entry.wake = el('span', 'wake-badge'); entry.meta.appendChild(entry.wake); }
+    const zh = P.badgeLanguage('auto', supBadge.ui) === 'zh';
+    entry.wake.lang = zh ? 'zh-CN' : 'en';
+    put(entry.wake, zh ? '定时唤醒' : 'Scheduled wake-up');
+    entry.wake.title = zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
+  }
+
+  /* The answers a request offers beyond the common three, in the agent's order, each on a button of its own that the
+     keys 1 to 9 press; without them the three buttons made with the request stay. */
+  function paintChoices(entry, req) {
+    const list = O.choicesOf(req);
+    const key = list ? JSON.stringify(list) : '';
+    if (key === (entry.choiceKey || '')) return;
+    entry.choiceKey = key;
+    if (!list) return;
+    entry.decide = list.map((c, i) => {
+      const b = el('button', i === 0 ? 'primary' : '', c.label);
+      b.type = 'button';
+      b.dataset.decision = c.id;
+      b.dataset.key = String(i + 1);
+      if (c.description) b.title = c.description;
+      return b;
+    });
+    entry.actions.replaceChildren(...entry.decide, entry.diffBtn);
+    put(entry.hint, `Press 1 to ${list.length} to answer · Esc stops the turn`);
   }
 
   function create(item) {
@@ -1832,6 +1965,12 @@
       case 'figures':
         entry.el = el('span', 'figures');
         break;
+      case 'other':
+        createOther(entry, item);
+        break;
+      case 'aside':
+        createAside(entry);
+        break;
       default:
         entry.el = el('div', 'notice');
         break;
@@ -1922,6 +2061,7 @@
   }
   function paintSupervisors() {
     for (const entry of nodes.values()) if (entry.sup || (entry.item && entry.item.supervisor)) paintSupervisor(entry);
+    for (const entry of userEntries) if (entry.wake) paintWakeup(entry, entry.item);
     paintSenders();
   }
 
@@ -2006,6 +2146,7 @@
         }
         entry.att.replaceChildren(...(item.attachments || []).map((a) => el('span', `att att-${a.kind}`, a.kind === 'image' ? 'Image' : a.kind === 'selection' ? `Selection ${a.name}` : a.name)));
         entry.att.hidden = !(item.attachments && item.attachments.length);
+        paintWakeup(entry, item);
         if (!resetting) paintFold(entry);
         break;
       case 'text':
@@ -2052,7 +2193,7 @@
         else changeLabel(entry.state, change);
         if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
         entry.diffBox.hidden = !change;
-        if (entry.todos !== todos) { entry.todos = todos; drawTodos(entry.todoBox, todos); }
+        if (entry.todos !== todos || entry.todoNote !== (item.explanation || '')) { entry.todos = todos; entry.todoNote = item.explanation || ''; drawTodos(entry.todoBox, todos, entry.todoNote); }
         entry.todoBox.hidden = !todos;
         /* A list is read at once, so its row starts open. */
         if (todos && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
@@ -2115,6 +2256,14 @@
         entry.path.replaceChildren(document.createTextNode(asked.name), ...(asked.dir ? [el('span', 'perm-dir', asked.dir)] : []));
         entry.path.title = req.path || '';
         entry.path.hidden = !req.path || (req.summary || '').includes(req.path);
+        /* A command with no file of its own names the folder it runs in, when the agent says. */
+        if (!req.path && req.cwd && req.command && !decided) {
+          const cwd = P.pathParts(inFolder(req.cwd));
+          entry.path.replaceChildren(document.createTextNode(`in ${cwd.name}`), ...(cwd.dir ? [el('span', 'perm-dir', cwd.dir)] : []));
+          entry.path.title = req.cwd;
+          entry.path.hidden = false;
+        }
+        paintChoices(entry, req);
         for (const b of entry.decide) {
           b.hidden = decided;
           if (!decided && !entry.sent) b.disabled = false;
@@ -2132,7 +2281,7 @@
         entry.cardDiff.hidden = !change;
         entry.diffBtn.dataset.request = item.requestId;
         for (const b of entry.decide) b.dataset.request = item.requestId;
-        entry.result.textContent = decided ? DECISION_WORDS[item.decision] || item.decision : '';
+        entry.result.textContent = decided ? O.choiceWords(req, item.choice) || DECISION_WORDS[item.decision] || item.decision : '';
         entry.result.className = `perm-result decision-${item.decision || 'none'}`;
         entry.el.className = `permission${decided ? ` settled tl decision-${item.decision}` : ''}${folded ? ' folded' : ''}`;
         /* An answered request leaves no row of its own, as in the Claude Code panel: the call's row shows what ran, or
@@ -2197,6 +2346,12 @@
         placeFigures(entry, item);
         break;
       }
+      case 'other':
+        fillOther(entry, item, prev);
+        break;
+      case 'aside':
+        fillAside(entry, item);
+        break;
       default:
         entry.el.className = `notice level-${item.level || 'info'}`;
         entry.el.textContent = item.text || '';
@@ -2336,7 +2491,8 @@
       nodes.set(item.id, entry);
       ordered.push(entry);
       if (item.kind === 'user') userEntries.push(entry);
-      else if (item.kind !== 'figures') turnLast.set(item.turn, entry);
+      /* A row of the agent's own or an aside after the reply (a turn's diff, a hook) leaves the reply its figures. */
+      else if (item.kind !== 'figures' && item.kind !== 'other' && item.kind !== 'aside') turnLast.set(item.turn, entry);
       if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);
     }
     fill(entry, item);
@@ -2922,6 +3078,33 @@
     }));
   }
 
+  /* The ring's hover as applyHead writes it for every agent. */
+  let ringPlain = '';
+  /* What the ring shows beyond its share and its plain hover. For a conversation whose agent says where it compacts
+     (context-ring.js meterLines, Codex), the hover has the window, that point and the conversation's tokens instead,
+     naming the effort the conversation is set to, so a change of the options paints it again. A conversation that can
+     compact (caps.compact) compacts when the ring is clicked; while a turn runs the ring is dimmed and a click does
+     nothing. */
+  function paintRing() {
+    if (!head) return;
+    const lines = R.meterLines(head, optionSels.effort.dataset.current || '');
+    const title = lines.length ? `${lines.join('\n')}${head.costText ? `\nCost so far: ${head.costText}` : ''}` : ringPlain;
+    /* What the box over the ring shows beyond its own rows; the ring itself has no title, the box is its tooltip. */
+    ringPlain = title;
+    const busy = caps.compact && head.status !== 'idle';
+    ring.classList.toggle('compactable', caps.compact);
+    ring.classList.toggle('busy', busy);
+    if (caps.compact) {
+      ring.setAttribute('role', 'button');
+      ring.tabIndex = 0;
+      ring.setAttribute('aria-disabled', String(busy));
+    } else {
+      ring.removeAttribute('role');
+      ring.removeAttribute('tabindex');
+      ring.removeAttribute('aria-disabled');
+    }
+  }
+
   function applyHead(h) {
     head = h;
     if (h.status === 'idle') turnEnded();
@@ -2936,13 +3119,16 @@
     ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(0, (pct / 100) * RING - RING_CAPS) : 0} ${RING}`);
     ringFill.style.visibility = pct ? '' : 'hidden';
     ring.classList.toggle('high', pct != null && pct >= 85);
-    /* An outline once 15% of the window or less is left, as Claude Code Plus draws its meter. */
-    ring.classList.toggle('low', C.ringLow(pct));
+    /* An outline once 15% of the window or less is left, as Claude Code Plus draws its meter; for an agent that says
+       where it compacts, from 15% of the window before that point, as Codex Plus draws its own. */
+    const early = R.lowBeforeCompact(h);
+    ring.classList.toggle('low', early != null ? early : C.ringLow(pct));
     ring.classList.toggle('empty', pct == null);
     ringLabel.textContent = pct == null ? '' : `${pct}%`;
     /* What the box over the ring says, read out for the ring itself; the box has the rest. */
     ring.setAttribute('aria-label', pct != null ? `${pct}% of the context window used. Context usage` : 'Context usage');
     if (!ctxBox.hidden) { fillCtxBox(); placeCtxBox(); }
+    paintRing();
 
     if (h.model && modelSel.dataset.current !== h.model.id) {
       modelSel.dataset.current = h.model.id;
@@ -3003,22 +3189,41 @@
    * with its kind, its pid and its start time. Under each running card is a Stop button, greyed out and saying why
    * where that entry cannot be stopped from here. A click on a subagent's or a background command's card shows it in
    * the conversation; a run's card is not a link.
+   *
+   * A Codex conversation also has a section for its wake-up and one for its goal, as Codex Plus draws them, each only
+   * when the map has it: a click on the card opens the prompt or the objective under it, and the buttons under the card
+   * (Remove; Pause, Resume and Clear, as the goal offers them) ask the extension ('mapAction'). The pill's dot is
+   * orange while only a wake-up that will be sent is left, and grey for a paused one or a goal alone.
    */
   const MAP_TICK_MS = 15000;
   const CMD_SHOWN = 120;
   const CMD_HOVER = 500;
-  const MAP_WORDS = { detached: 'detached', command: 'background command', run: 'opencode run' };
+  const MAP_WORDS = { detached: 'detached', command: 'background command', run: 'opencode run', codexExec: 'codex exec' };
   const ME_STATE = { working: 'running', background: 'work it started is still running', waiting: 'waiting for you', stopped: 'idle' };
   const PILL_TITLE = { waiting: 'This conversation is waiting for you · Click to open the agent map',
-    working: 'Work this conversation started is still running · Click to open the agent map' };
+    working: 'Work this conversation started is still running · Click to open the agent map',
+    timer: 'A wake-up is set · Click to open the agent map', idle: 'Click to open the agent map' };
   const SUBS_NOTE = 'The subagents this conversation runs. Click one to show it in the conversation.';
-  const WORK_NOTE = 'Work this conversation started that is still running after its turn: commands OpenCode moved to the '
+  const WORK_NOTE = AGENT === 'Codex' ? 'Work this conversation started that is still running after its turn: commands Codex still runs '
+    + 'after their turn, commands that left Codex, and codex exec runs. A card\'s hover text is its command line, up to its first 300 characters.'
+    : 'Work this conversation started that is still running after its turn: commands OpenCode moved to the '
     + 'background, commands that left OpenCode, and opencode runs. A card\'s hover text is its command line, up to its first 300 characters.';
   const STOP_TIP = 'Sends SIGTERM to it and to what it started, then SIGKILL to any still running 3 seconds later.';
+  const ENGINE_STOP_TIP = 'Asks Codex to stop it.';
   const NO_STOP = {
     subagent: 'OpenCode cannot stop one subagent on its own; stopping the turn stops its subagents.',
     proc: 'Stopping it needs /proc, to check that the process is this conversation\'s, and this system has none.',
     pid: 'OpenCode did not say which process runs it.',
+  };
+  const CODEX_NO_STOP = { subagent: 'A Codex subagent cannot be stopped from here.', pid: 'This Codex cannot stop it from here.' };
+  const WAKE_NOTE = 'Sent when the conversation is idle. Click one to read its prompt.';
+  const GOAL_NOTE = 'Codex starts another turn each time the conversation is idle, until the goal is done. Click it to read the goal.';
+  const ACT_WORDS = { pause: 'Pause', resume: 'Resume', clear: 'Clear', remove: 'Remove' };
+  const ACT_TIPS = {
+    pause: 'Pauses the goal: Codex starts no more turns for it until it is resumed.',
+    resume: 'Makes the goal active again: Codex starts another turn each time the conversation is idle.',
+    clear: 'Removes the goal from this conversation.',
+    remove: 'Removes the wake-up: no more messages are sent for it.',
   };
   let agentMap = null;
   /* head().background, which knows the row in the log that each background command and subagent is drawn on. */
@@ -3026,10 +3231,14 @@
   let bgKey = '';
   /* The keys of the entries whose Stop was clicked, kept until the entry is gone or the stop failed. */
   const stopping = new Set();
+  /* The keys of the wake-up and the goal whose button was clicked, kept until the extension answers. */
+  const acting = new Set();
+  /* The keys of the cards opened to show their whole text, kept across redraws. */
+  const unfolded = new Set();
   let mapTicker = null;
   const listOf = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
   const cutTo = (text, n) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
-  const entriesOf = (m) => (m ? [...listOf(m.subagents), ...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs)] : []);
+  const entriesOf = (m) => (m ? [...listOf(m.subagents), ...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs), ...listOf(m.codexExec)] : []);
 
   /* The line under a card's title. Each part after the first starts with its own " · " (chat.css .map-sep). */
   function metaParts(meta, parts) {
@@ -3054,9 +3263,10 @@
   }
   function tickMap() { for (const meta of bgList.querySelectorAll('.map-meta[data-lead]')) fillMeta(meta); }
 
-  /* `dot` is working, background, waiting or stopped, as on the chat tab; `meta` goes under the title. */
-  function mapCard(kind, dot, title, meta, note) {
-    const c = el('div', `map-card bg-row bg-${kind}`);
+  /* `dot` is working, background, waiting or stopped, as on the chat tab, or timer or idle for a wake-up and a goal;
+     `meta` goes under the title; `tag` is the card's element, a div unless given. */
+  function mapCard(kind, dot, title, meta, note, tag) {
+    const c = el(tag || 'div', `map-card bg-row bg-${kind}`);
     const line = el('span', 'map-line');
     line.append(el('span', `map-dot dot-${dot}`), el('span', 'map-name', title));
     c.dataset.note = note || '';
@@ -3084,7 +3294,8 @@
     const b = el('button', 'map-act map-stop', 'Stop');
     b.type = 'button';
     b.dataset.key = e.key;
-    const why = e.stop ? '' : e.kind === 'subagent' ? NO_STOP.subagent : e.pid ? NO_STOP.proc : NO_STOP.pid;
+    const words = AGENT === 'Codex' ? { ...NO_STOP, ...CODEX_NO_STOP } : NO_STOP;
+    const why = e.stop ? '' : e.kind === 'subagent' ? words.subagent : e.pid ? words.proc : words.pid;
     if (why) {
       b.setAttribute('aria-disabled', 'true');
       b.classList.add('off');
@@ -3092,7 +3303,7 @@
     } else if (stopping.has(e.key)) {
       b.disabled = true;
       b.title = 'Stopping…';
-    } else b.title = STOP_TIP;
+    } else b.title = e.stop === 'engine' && e.kind === 'command' ? ENGINE_STOP_TIP : STOP_TIP;
     const acts = el('div', 'map-acts');
     acts.append(b);
     w.append(c, acts);
@@ -3118,6 +3329,46 @@
     const c = mapCard('subagent', 'working', cutTo(e.title || 'Subagent', CMD_SHOWN), timedMeta([], e.startMs), row ? 'Click to show it in the conversation.' : '');
     if (row) c.dataset.item = row;
     return withStop(c, e);
+  }
+  /* A card that opens to show `text` whole under it: the card is the summary of a details element, whose key keeps it
+     open across redraws. */
+  function foldCard(kind, dot, title, parts, key, text) {
+    const d = el('details', 'map-fold');
+    d.dataset.key = key;
+    if (unfolded.has(key)) d.open = true;
+    const meta = el('span', 'map-meta');
+    metaParts(meta, parts);
+    const c = mapCard(kind, dot, title, meta, '', 'summary');
+    c.querySelector('.map-line').append(el('span', 'map-more', '▸'));
+    d.append(c, el('pre', 'map-full', text));
+    return d;
+  }
+  /* `card` with a button for each of `actions` under it, which ask the extension to do that to the entry `key`. */
+  function withActs(card, key, actions) {
+    const w = el('div', 'map-item');
+    w.dataset.key = key;
+    const acts = el('div', 'map-acts');
+    for (const a of actions.filter((x) => ACT_WORDS[x])) {
+      const b = el('button', 'map-act', ACT_WORDS[a]);
+      b.type = 'button';
+      b.dataset.key = key;
+      b.dataset.act = a;
+      b.title = ACT_TIPS[a];
+      if (acting.has(key)) b.disabled = true;
+      acts.append(b);
+    }
+    w.append(card, acts);
+    return w;
+  }
+  function wakeupItem(w) {
+    const stamp = (ms) => (KIT ? KIT.stamp(ms, false) : '');
+    const card = foldCard('wakeup', w.paused ? 'idle' : 'timer', cutTo(C.firstLine(w.prompt), CMD_SHOWN) || '(no prompt)', C.wakeupMeta(w, stamp), w.key,
+      String(w.prompt || ''));
+    return withActs(card, w.key, ['remove']);
+  }
+  function goalItem(g) {
+    const card = foldCard('goal', 'idle', cutTo(C.firstLine(g.objective), CMD_SHOWN) || '(no objective)', C.goalMeta(g), g.key, String(g.objective || ''));
+    return withActs(card, g.key, Array.isArray(g.actions) ? g.actions : []);
   }
   /* The conversation's own card shows the model and the context in use, or its state when neither is known. */
   function meItem(m) {
@@ -3153,10 +3404,13 @@
     top.append(el('h3', 'map-title', 'Agent map'), shut);
     const body = el('div', 'map-body');
     const subs = listOf(m.subagents);
-    const work = [...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs)];
+    const work = [...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs), ...listOf(m.codexExec)];
+    const wakes = listOf(m.wakeups);
     body.append(mapSection('map-me', 'This conversation', null, '', [meItem(m)]));
     if (subs.length) body.append(mapSection('map-agents', 'Subagents', subs.length, SUBS_NOTE, subs.map(subItem)));
     if (work.length) body.append(mapSection('map-work', 'Work left running', work.length, WORK_NOTE, work.map(workItem)));
+    if (wakes.length) body.append(mapSection('map-wakeups', 'Wake-ups', wakes.length, WAKE_NOTE, wakes.map(wakeupItem)));
+    if (m.goal && typeof m.goal === 'object') body.append(mapSection('map-goal', 'Goal', 1, GOAL_NOTE, [goalItem(m.goal)]));
     dlg.append(top, body);
     return dlg;
   }
@@ -3168,13 +3422,17 @@
       bgList.replaceChildren();
       return;
     }
-    const dot = m.me && m.me.dot === 'waiting' ? 'waiting' : 'working';
+    const dot = C.mapDot(m) || 'working';
     bgEl.dataset.dot = dot;
     bgSum.textContent = C.mapSummary(m);
-    bgSum.title = PILL_TITLE[dot];
+    /* The whole line too, which a narrow pill cuts short. */
+    bgSum.title = `${bgSum.textContent}\n${PILL_TITLE[dot]}`;
     const was = bgList.querySelector('.map-body');
     const scrolled = was ? was.scrollTop : 0;
     const focused = bgList.contains(document.activeElement);
+    for (const d of bgList.querySelectorAll('details.map-fold')) {
+      if (d.open) unfolded.add(d.dataset.key); else unfolded.delete(d.dataset.key);
+    }
     bgList.replaceChildren(mapDialog(m));
     const body = bgList.querySelector('.map-body');
     if (body) body.scrollTop = scrolled;
@@ -3201,6 +3459,15 @@
   });
   bgList.addEventListener('click', (e) => {
     if (e.target === bgList || e.target.closest('.map-close')) { bgEl.open = false; return; }
+    const act = e.target.closest('.map-act[data-act]');
+    if (act) {
+      const key = act.dataset.key || '';
+      if (!key || act.disabled || acting.has(key)) return;
+      acting.add(key);
+      for (const b of bgList.querySelectorAll('.map-act[data-act]')) if (b.dataset.key === key) b.disabled = true;
+      api.postMessage({ type: 'mapAction', key, action: act.dataset.act });
+      return;
+    }
     const stop = e.target.closest('.map-stop');
     if (stop) {
       const key = stop.dataset.key || '';
@@ -3241,8 +3508,10 @@
   let ctxRefocus = false;
   const agentHas = (name) => commands.some((c) => c && c.name === name);
   function fillCtxBox() {
-    const m = C.contextBox(head, { compact: agentHas('compact'), kfmt: KIT && KIT.kfmt, pct: KIT && KIT.pct });
+    const m = C.contextBox(head, { compact: agentHas('compact') || caps.compact, kfmt: KIT && KIT.kfmt, pct: KIT && KIT.pct });
     const out = [el('div', 'ctx-remaining', m.remaining)];
+    /* An agent's own counts beyond these, as Codex gives: where it compacts, the reasoning share, the totals. */
+    for (const line of R.meterLines(head, optionSels.effort.dataset.current || '')) out.push(el('div', 'ctx-meter', line));
     if (m.compact) {
       const b = el('button', 'secondary ctx-compact', 'Compact now');
       b.type = 'button';
@@ -3355,7 +3624,9 @@
     const b = e.target.closest('.ctx-compact');
     if (!b || b.disabled) return;
     closeCtxBox();
-    api.postMessage({ type: 'send', text: '/compact' });
+    /* Codex compacts on its own request; the others take /compact as the slash menu sends it. */
+    if (caps.compact) api.postMessage({ type: 'compact' });
+    else api.postMessage({ type: 'send', text: '/compact' });
     stick = true;
   });
 
@@ -3470,10 +3741,11 @@
     if (bgEl.open) return;
     const step = P.stepKey(e, document.activeElement);
     if (step) { e.preventDefault(); stepTo(step); return; }
-    if (/^[123]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
+    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
       const entry = openPermission();
-      const decision = Object.keys(KEYS).find((k) => KEYS[k] === e.key);
-      if (entry && decision) { e.preventDefault(); answer(entry, decision); }
+      /* The button the key is written on: one of the three, or of the answers the agent offers. */
+      const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
+      if (pressed) { e.preventDefault(); answer(entry, pressed.dataset.decision); }
     }
   });
 
@@ -3775,6 +4047,7 @@
     /* The effort is picked in the model list's popup and named on the model pill. */
     optionSels.effort.hidden = true;
     paintModelBtn(!lastModels);
+    paintRing();
     if (!modelMenu.hidden) renderEffort();
   }
 
@@ -4472,6 +4745,34 @@
     planBar.update(summary || null);
   }
 
+  /* ---------- a history shown while another program has the conversation ---------- */
+
+  /* 'readOnly' { text, retry, busy }: a banner above the log says where the conversation is open, with Retry, which
+     asks the extension to open it here ('retry') and waits while `busy`. The message box is out of use meanwhile; the
+     extension builds the page anew once the conversation opens here. */
+  let heldBar = null;
+  function applyReadOnly(m) {
+    if (!heldBar) {
+      heldBar = el('div', 'held-bar');
+      heldBar.id = 'heldBar';
+      heldBar.setAttribute('role', 'status');
+      const retry = el('button', 'secondary held-retry', 'Retry');
+      retry.type = 'button';
+      retry.title = 'Open this conversation here';
+      retry.addEventListener('click', () => { retry.disabled = true; api.postMessage({ type: 'retry' }); });
+      heldBar.append(icon('lock'), el('span', 'held-text'), retry);
+      document.body.insertBefore(heldBar, $('middle'));
+    }
+    heldBar.querySelector('.held-text').textContent = typeof m.text === 'string' ? m.text : '';
+    const retry = heldBar.querySelector('.held-retry');
+    retry.hidden = m.retry !== true;
+    retry.disabled = m.busy === true;
+    document.body.classList.add('read-only');
+    form.inert = true;
+    form.setAttribute('aria-disabled', 'true');
+    form.title = 'This conversation is open elsewhere, so this tab only shows its history.';
+  }
+
   /* ---------- messages from the extension ---------- */
 
   window.addEventListener('message', (e) => {
@@ -4554,6 +4855,8 @@
       renderAttachments();
     } else if (m.type === 'note') {
       showNote(typeof m.text === 'string' ? m.text : '');
+    } else if (m.type === 'readOnly') {
+      applyReadOnly(m);
     } else if (m.type === 'compose') {
       const refs = (Array.isArray(m.refs) ? m.refs : []).filter((r) => r && r.token && r.path);
       for (const r of refs) if (!picked.some((x) => x.token === r.token && x.path === r.path)) picked.push(r);
@@ -4606,6 +4909,9 @@
         stopping.delete(String(m.key || ''));
         if (agentMap) drawMap();
       }
+    } else if (m.type === 'mapAction') {
+      acting.delete(String(m.key || ''));
+      if (agentMap) drawMap();
     } else if (m.type === 'commands') {
       commands = Array.isArray(m.commands) ? m.commands : [];
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];
@@ -4616,8 +4922,9 @@
     } else if (m.type === 'caps') {
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
-        denyMessage: m.denyMessage === true };
+        denyMessage: m.denyMessage === true, compact: m.compact === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
+      paintRing();
       renderAttachments();
       if (lastModels) applyModels(lastModels);
       infoBtn.hidden = !caps.info;

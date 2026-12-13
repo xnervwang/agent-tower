@@ -7,6 +7,12 @@
  * The chat page is a read-only custom editor (view type agentPlus.chat.chat) for agentpluschat-session:/<session id>
  * URIs. The session id is in the URI, so each tab knows its conversation and VS Code can reopen the tabs after a reload. There is no
  * file behind the URI; the provider hands each webview panel to the chat panel of src/ui/chat-panel.js.
+ *
+ * A tab whose conversation did not open keeps a page that says why, and tries again when reopen(id) is called, as when
+ * the conversation is picked in a list again. One that another program has open (an `elsewhere` error of
+ * src/engines/contract.js) shows, where the conversation's engine can read it without opening it (heldPage), its
+ * history under a banner that says where it is open, and opens it on its own once that program lets it go
+ * (onReleased) or when the banner's Retry is pressed.
  */
 const vscode = require('vscode');
 const { sessionOfUri } = require('./agentplus-source');
@@ -15,9 +21,24 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const BUSY_PAGE = 'This conversation is open in another VS Code window, which may have lost its connection. '
   + 'Choose "Take over here" in the notification to continue it.';
 const TAKING_BACK_PAGE = 'Reopening this conversation from before the window reloaded…';
+const OPENING = 'Opening this conversation here…';
+const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 const page = (text) => `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';"></head>
 <body><p>${esc(text)}</p></body></html>`;
+
+/* The banner over the history of a conversation another program has open. `where` is the engine's name for that
+   program (its error's `where`); without one the engine could not name it, nor may it follow it, so the banner does
+   not say the tab will open the conversation by itself. */
+function heldText(where, engine) {
+  if (where) return `Open in ${where}. This tab opens it here once it is closed there.`;
+  return AGENTS[engine] ? `Open in another ${AGENTS[engine]} process.` : 'Open in another program.';
+}
+
+/* Where a conversation is open, from the message of an error that names it but carries no `where` of its own, as the
+   engines' router words the error it raises before it asks the engine (src/engines/index.js session()). */
+const ELSEWHERE = /^This conversation is open in (.+?)\. Close it there to continue it here\.$/;
+const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').trim()); return m ? m[1] : ''; };
 
 /*
  * deps:
@@ -39,19 +60,32 @@ const page = (text) => `<!DOCTYPE html><html><head><meta charset="utf-8">
  *   onDidChangeLook(fn, sessionId)
  *                            optional: fires when the label or icon for the same state changes (the colour theme, the
  *                            conversation's plan)
+ *   heldPage(panel, { sessionId, engine, banner, retry })
+ *                            optional: puts into `panel` the history of a conversation another program has open, with
+ *                            `banner` ({ text, retry, busy }) above it and a message box that sends nothing; `retry()`
+ *                            opens it again. Returns { banner(next), refresh(), dispose() }, refresh reading the
+ *                            history again, or null when the conversation's engine cannot read it unopened
+ *   onReleased(sessionId, fn)
+ *                            optional: fn() once the program that had the conversation open lets it go; returns
+ *                            something with dispose()
+ *   engineOf(sessionId)      optional: the conversation's engine id, for an error that does not name it
  *   log(line)                optional
  */
 class ChatEditorProvider {
-  constructor(deps) { this.deps = deps; }
+  constructor(deps) {
+    this.deps = deps;
+    /* Session id -> the tabs that show why it did not open. */
+    this.failed = new Map();
+  }
 
   openCustomDocument(uri) { return { uri, dispose() {} }; }
 
   async resolveCustomEditor(document, panel) {
-    const { manager } = this.deps;
     const id = sessionOfUri(document.uri);
-    let gone = false;
-    const subs = [];
-    subs.push(panel.onDidDispose(() => { gone = true; }));
+    /* view: a history page from heldPage; released: its onReleased subscription; trying: an attempt to open it
+       again; again: another was asked for meanwhile. */
+    const tab = { panel, gone: false, view: null, released: null, trying: null, again: false };
+    panel.onDidDispose(() => { tab.gone = true; this.settle(id, tab); });
     if (!id) { panel.webview.html = page('This tab has no valid conversation id.'); return; }
     /* The title goes on the tab before the conversation opens, and stays there when the conversation cannot open
        (another window has it, or opening failed): VS Code saves a tab's title for the next window, and without one it names the tab after its
@@ -59,27 +93,40 @@ class ChatEditorProvider {
     let known = '';
     try { known = (this.deps.titleOf && this.deps.titleOf(id)) || ''; } catch (_) { known = ''; }
     if (known && panel.title !== known) panel.title = known;
+    await this.open(id, tab);
+  }
+
+  /* Opens conversation `id` in the tab, or leaves a page there that says why it did not. */
+  async open(id, tab) {
+    const { manager } = this.deps;
+    const { panel } = tab;
     let r = await manager.open(id);
-    if (!gone && !r.ok && r.pid && this.deps.busy) {
+    if (!tab.gone && !r.ok && r.pid && this.deps.busy) {
       let own = false;
       try { own = !!(this.deps.ownWindow && this.deps.ownWindow(id)); } catch (_) { own = false; }
+      this.dropView(tab);
       panel.webview.html = page(own ? TAKING_BACK_PAGE : BUSY_PAGE);
       let taken = false;
       try { taken = (await this.deps.busy(id, r.pid)) === true; } catch (_) { /* told nothing */ }
-      if (taken && !gone) r = await manager.open(id);
+      if (taken && !tab.gone) r = await manager.open(id);
     }
-    if (gone) {
+    if (tab.gone) {
       if (r.ok && !manager.panelOf(id)) manager.close(id);
       return;
     }
-    if (!r.ok) {
-      panel.webview.html = page(r.pid ? BUSY_PAGE : `This conversation could not be opened: ${r.error || 'unknown error'}`);
-      return;
-    }
+    if (!r.ok) { this.fail(id, tab, r); return; }
+    this.settle(id, tab);
+    this.attach(id, tab, r.entry);
+  }
+
+  attach(id, tab, entry) {
+    const { manager } = this.deps;
+    const { panel } = tab;
+    const subs = [];
     manager.attach(id, panel);
     try { if (this.deps.reopened) this.deps.reopened(id); } catch (_) { /* best effort */ }
     let view = null;
-    try { view = this.deps.show(panel, r.entry) || null; } catch (e) {
+    try { view = this.deps.show(panel, entry) || null; } catch (e) {
       this.log(`showing ${id} failed: ${(e && e.stack) || e}`);
       panel.webview.html = page(`The chat page could not be shown: ${(e && e.message) || e}`);
     }
@@ -112,7 +159,95 @@ class ChatEditorProvider {
     front();
   }
 
+  /* The tab keeps a page that says why `id` did not open, and is listed for reopen(). */
+  fail(id, tab, r) {
+    let tabs = this.failed.get(id);
+    if (!tabs) this.failed.set(id, (tabs = new Set()));
+    tabs.add(tab);
+    if (r.code === 'elsewhere' && !r.pid && this.held(id, tab, r)) return;
+    this.dropView(tab);
+    this.dropReleased(tab);
+    tab.panel.webview.html = page(r.pid ? BUSY_PAGE : `This conversation could not be opened: ${r.error || 'unknown error'}`);
+  }
+
+  /* Shows the history of `id`, which another program has open; false when there is no such page for its engine. */
+  held(id, tab, r) {
+    const where = r.where || whereOf(r.error);
+    let engine = r.engine || '';
+    try { if (!engine && this.deps.engineOf) engine = String(this.deps.engineOf(id) || ''); } catch (_) { engine = ''; }
+    const banner = { text: heldText(where, engine), retry: true, busy: false };
+    if (tab.view) {
+      try {
+        tab.view.banner(banner);
+        if (typeof tab.view.refresh === 'function') tab.view.refresh();
+      } catch (e) { this.log(`showing where ${id} is open failed: ${(e && e.message) || e}`); }
+    } else {
+      if (!this.deps.heldPage) return false;
+      let view = null;
+      try { view = this.deps.heldPage(tab.panel, { sessionId: id, engine, banner, retry: () => this.retry(id, tab) }) || null; } catch (e) {
+        this.log(`showing the history of ${id} failed: ${(e && e.stack) || e}`);
+        view = null;
+      }
+      if (!view) return false;
+      tab.view = view;
+    }
+    this.log(`${id} is open elsewhere (${r.where || 'unnamed'}): its tab shows the history`);
+    if (!tab.released && this.deps.onReleased) {
+      try { tab.released = this.deps.onReleased(id, () => this.retry(id, tab)) || null; } catch (_) { tab.released = null; }
+    }
+    return true;
+  }
+
+  /* Opens `id` in a tab that shows why it did not open. One attempt at a time; one asked for meanwhile follows it. */
+  retry(id, tab) {
+    if (tab.gone) return Promise.resolve();
+    if (tab.trying) { tab.again = true; return tab.trying; }
+    try {
+      if (tab.view) tab.view.banner({ text: OPENING, retry: true, busy: true });
+      else tab.panel.webview.html = page(OPENING);
+    } catch (_) { /* the attempt still runs */ }
+    tab.trying = this.open(id, tab).catch((e) => this.log(`opening ${id} again failed: ${(e && e.stack) || e}`)).then(() => {
+      tab.trying = null;
+      const tabs = this.failed.get(id);
+      if (tab.again && !tab.gone && tabs && tabs.has(tab)) { tab.again = false; return this.retry(id, tab); }
+      tab.again = false;
+      return undefined;
+    });
+    return tab.trying;
+  }
+
+  /*
+   * Opens `id` again in each tab of this window that shows why it did not open, as when the conversation is picked in a
+   * list again. False when no tab does.
+   */
+  reopen(id) {
+    const tabs = this.failed.get(id);
+    if (!tabs || !tabs.size) return false;
+    for (const tab of [...tabs]) this.retry(id, tab);
+    return true;
+  }
+
+  /* The tab no longer shows why `id` did not open: it opened, or it closed. */
+  settle(id, tab) {
+    const tabs = id ? this.failed.get(id) : null;
+    if (tabs) { tabs.delete(tab); if (!tabs.size) this.failed.delete(id); }
+    this.dropView(tab);
+    this.dropReleased(tab);
+  }
+
+  dropView(tab) {
+    const v = tab.view;
+    tab.view = null;
+    try { if (v && typeof v.dispose === 'function') v.dispose(); } catch (_) { /* gone */ }
+  }
+
+  dropReleased(tab) {
+    const d = tab.released;
+    tab.released = null;
+    try { if (d && typeof d.dispose === 'function') d.dispose(); } catch (_) { /* gone */ }
+  }
+
   log(line) { try { if (this.deps.log) this.deps.log(line); } catch (_) { /* not logged */ } }
 }
 
-module.exports = { ChatEditorProvider, page };
+module.exports = { ChatEditorProvider, page, heldText, whereOf };

@@ -1,0 +1,116 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What a Codex conversation shows that other agents' do not, for test/vscode/chat/run.js after its other steps: the
+ * view model's items for a made-up Codex turn (chat/src/ui/view-model.js), posted to the page of a new conversation
+ * the way the extension posts them. Codex's own rows (a review, a hook that blocked, a proposed plan, a whole turn's
+ * diff, a warning), the folded hook feedback and Agent Plus notice, the wake-up badge, a plan update's explanation,
+ * and a permission request with Codex's answers in its order, which a number key answers.
+ */
+const path = require('path');
+const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
+
+const WAKEUP = '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\n';
+const DIFF = ['diff --git a/note.txt b/note.txt', '--- a/note.txt', '+++ b/note.txt', '@@ -1 +1,2 @@', ' a', '+b',
+  'diff --git a/src/x.js b/src/x.js', '--- a/src/x.js', '+++ b/src/x.js', '@@ -3 +3 @@', '-old();', '+fresh();'].join('\n');
+const CHOICES = [
+  { id: 'accept', label: 'Yes' },
+  { id: 'acceptForSession', label: 'Yes, and allow this for the rest of the conversation' },
+  { id: 'acceptWithExecpolicyAmendment', label: "Yes, and don't ask again for commands that start with git push", description: 'Codex adds this rule to its own settings' },
+  { id: 'decline', label: 'No, and let Codex carry on' },
+  { id: 'cancel', label: 'No, and stop the turn' },
+];
+
+/* The view of a Codex conversation with two turns, the second waiting on a permission request; with `first`, only
+   the first turn, whose rows the open request would otherwise cover. */
+function viewOf(now, first = false) {
+  const at = (s) => now - 120000 + s * 1000;
+  const events = [
+    { type: 'userMessage', text: 'Fix the failing test and review the change.', at: at(1) },
+    { type: 'turnStart', turnId: 'cx1', at: at(1) },
+    { type: 'other', kind: 'warning', title: 'The Interrupt hook timeout was cut to 3 seconds', id: 'warning:0', status: 'done', at: at(2) },
+    { type: 'toolCall', id: 'cxu1', name: 'todowrite', input: { todos: [{ content: 'Read the test', status: 'completed' }, { content: 'Fix x.js', status: 'in_progress' }] }, at: at(3) },
+    { type: 'toolResult', id: 'cxu1', content: 'Starting with the failing assertion in x.js.', isError: false, at: at(3) },
+    { type: 'other', kind: 'hook/completed', title: 'Pre tool use hook blocked: rm -rf is not allowed here', id: 'hook:h1', status: 'failed', text: 'stop: rm -rf is not allowed here', at: at(4) },
+    { type: 'other', kind: 'plan', title: 'Proposed plan', id: 'plan:p1', status: 'done', text: '1. Fix `x.js`\n2. Run the tests', at: at(5) },
+    { type: 'other', kind: 'enteredReviewMode', title: 'Code review: current changes', id: 'review:v1', status: 'running', at: at(6) },
+    { type: 'other', kind: 'exitedReviewMode', title: 'Code review: current changes', id: 'review:v1', status: 'done', at: at(8) },
+    { type: 'text', delta: 'I fixed `x.js`; the test passes now.', at: at(9) },
+    { type: 'other', kind: 'turn/diff/updated', title: 'Changed 2 files (+2 -1)', id: 'diff:cx1', status: 'done', text: DIFF, at: at(10) },
+    { type: 'turnEnd', turnId: 'cx1', reason: 'endTurn', at: at(11) },
+  ];
+  const second = [
+    { type: 'userMessage', text: 'Stop hook: the lint still fails.\nRun npm run lint and fix it.', synthetic: true, hook: true, at: at(20) },
+    { type: 'userMessage', text: 'Agent Plus notice, not a message from the user:\nThe command `make serve` this conversation left running has ended.', synthetic: true, at: at(20) },
+    { type: 'userMessage', text: `${WAKEUP}Check the build again.`, at: at(20) },
+    { type: 'turnStart', turnId: 'cx2', at: at(20) },
+    { type: 'toolCall', id: 'cxc9', name: 'exec_command', input: { command: 'git push origin dev' }, at: at(21) },
+    { type: 'permission', requestId: 'cx-perm-1', toolId: 'cxc9', request: { kind: 'command', tool: 'shell', summary: 'git push origin dev', command: 'git push origin dev', cwd: '/w/repo', choices: CHOICES } },
+  ];
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+  s = vm.reduceAll(first ? events : [...events, ...second], s, now);
+  return vm.toView(s);
+}
+
+/* What the page drew, read from its log. */
+function readPage() {
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const rows = [...document.querySelectorAll('#log .tool.other')].map((r) => ({
+    name: text(r.querySelector('.tool-name')), summary: text(r.querySelector('.tool-summary')), open: r.classList.contains('open'),
+    warn: r.classList.contains('other-warn'), state: (r.className.match(/\bstate-(\w+)/) || [])[1] || '', diff: r.querySelectorAll('.diff-row.d-file').length }));
+  const asides = [...document.querySelectorAll('#log details.aside > summary')].map((n) => text(n.querySelector('.label')));
+  const wake = text(document.querySelector('#log .wake-badge'));
+  const note = text(document.querySelector('#log .todo-note'));
+  const req = [...document.querySelectorAll('#log .permission:not(.settled)')].pop();
+  const answers = req ? [...req.querySelectorAll('.perm-actions button[data-decision]')].map((b) => ({ key: b.dataset.key, id: b.dataset.decision, label: text(b), off: b.disabled })) : [];
+  return { rows, asides, wake, note, answers, hint: text(req && req.querySelector('.prompt-hint')), where: text(req && req.querySelector('.perm-path')) };
+}
+
+/* t: { page, call, check, shot, until, sleep, frameWith } */
+async function run(t) {
+  const { page, call, check, shot, until, sleep, frameWith } = t;
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentPlus.chat.newConversation");').catch(() => {});
+  await sleep(1500);
+  const chat = await frameWith(page, '#input', 20000);
+  if (!check(!!chat, 'a new conversation opens for the rows of a Codex conversation')) return;
+  const now = Date.now();
+  const post = (v) => chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
+  await post(viewOf(now, true));
+  const seen = await until(async () => { const r = await chat.evaluate(readPage); return r.rows.length >= 5 ? r : null; }, 10000);
+  if (!check(!!seen, "the page draws Codex's own rows", seen || await chat.evaluate(readPage))) return;
+  const byName = (n) => seen.rows.find((r) => r.name === n);
+  check(!!byName('Warning') && byName('Warning').warn && !!byName('Pre tool use hook blocked') && byName('Pre tool use hook blocked').state === 'error'
+    && byName('Pre tool use hook blocked').open && !!byName('Proposed plan') && byName('Proposed plan').open
+    && !!byName('Code review') && byName('Code review').state === 'done' && byName('Code review').summary === 'current changes'
+    && !!byName('Changed 2 files') && !byName('Changed 2 files').open,
+  "each of Codex's own events is one row named after what it was: a warning in the warning colour, a blocked hook open on why, the proposed plan open, the review that started and ended one done row, and the turn's diff closed",
+  seen.rows);
+  check(seen.note === 'Starting with the failing assertion in x.js.', "the plan update shows its explanation under the list", seen.note);
+  /* Opens the diff, to picture it. */
+  await chat.evaluate(() => { const r = [...document.querySelectorAll('#log .tool.other')].find((x) => /Changed 2 files/.test(x.textContent)); if (r) r.querySelector('.tool-head').click(); });
+  const opened = await until(() => chat.evaluate(() => { const r = [...document.querySelectorAll('#log .tool.other.open')].find((x) => /Changed 2 files/.test(x.textContent)); return r ? r.querySelectorAll('.diff-row.d-file').length : null; }), 5000);
+  check(opened === 2, "opened, the turn's diff shows its change file by file", opened);
+  await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = 0; });
+  await shot('cx1-codex-rows', { features: ['codex own rows'], part: '#workbench\\.parts\\.editor',
+    expect: 'A Codex conversation: under the first message, a "Warning" row in the warning colour, a todowrite list with "Starting with the failing assertion in x.js." under it, a red "Pre tool use hook blocked" row open on its TEXT, an open "Proposed plan" box with a numbered list, a "Code review current changes" row, the reply, and a "Changed 2 files" row with green and red counts open on its diff. Each row has its time and dot on the line down the left side.' });
+  await post(viewOf(now));
+  const later = await until(async () => { const r = await chat.evaluate(readPage); return r.answers.length ? r : null; }, 10000);
+  if (!check(!!later, "the page draws the second turn's request with its answers", await chat.evaluate(readPage))) return;
+  check(later.asides.length === 2 && /^Hook feedback: Stop hook: the lint still fails\.$/.test(later.asides[0]) && /^Agent Plus notice: The command `make serve`/.test(later.asides[1]),
+    "a hook's feedback and an Agent Plus notice are each one folded grey line", later.asides);
+  check(later.wake === 'Scheduled wake-up', "the wake-up's message has its badge", later.wake);
+  check(later.answers.map((a) => `${a.key} ${a.id}`).join(', ') === CHOICES.map((c, i) => `${i + 1} ${c.id}`).join(', ') && /^Press 1 to 5 to answer/.test(later.hint) && /^in repo/.test(later.where),
+    "the request offers Codex's five answers in its order, numbered 1 to 5, and names the folder the command runs in", { answers: later.answers, hint: later.hint, where: later.where });
+  await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
+  await shot('cx2-codex-answers', { features: ['codex own rows'], part: '#workbench\\.parts\\.editor',
+    expect: 'Two grey lines "Hook feedback: Stop hook: the lint still fails." and "Agent Plus notice: The command `make serve` ...", then the message "Check the build again." with a "Scheduled wake-up" badge after its time. Right above the message box the request "Allow shell?" for git push origin dev, "in repo /w", and five numbered answers in Codex\'s order, the first highlighted, with "Press 1 to 5 to answer" under them.' });
+  await chat.evaluate(() => { const b = document.activeElement; if (b && b.blur) b.blur(); });
+  await page.keyboard.press('3');
+  const answered = await until(async () => { const r = await chat.evaluate(readPage); return r.answers.length && r.answers.every((a) => a.off) ? r : null; }, 5000);
+  check(!!answered, 'the key 3 answers the request with the third of its answers', answered || await chat.evaluate(readPage));
+}
+
+module.exports = { run, viewOf, readPage };
