@@ -271,9 +271,15 @@ function createConversation(opts) {
 
   const stderrTail = () => stderr.trim().split('\n').slice(-5).join('\n');
 
-  /* Begins a turn here for a message the program took while none was in progress. */
-  const openTurn = () => {
-    const turnId = `turn-${crypto.randomUUID()}`;
+  /* A turn begun for a message is named after the message's uuid, which the program keeps in its transcript, so that
+     history.js names the same turn the same way. A turn the program begins on its own gets no such name: what the
+     program writes when it begins one (a task_notification) does not carry the uuid of the record that begins the turn
+     in the transcript. */
+  const turnOf = (e) => `turn-${e.uuid}`;
+
+  /* Begins a turn here for message `e`, which the program took while none was in progress. */
+  const openTurn = (e) => {
+    const turnId = turnOf(e);
     current = { turnId, waiters: [], aborting: false, stopTimer: null, sent: true };
     mapper.startTurn(turnId);
     emit({ type: 'turnStart', turnId, at: now(), modelId: conv.getModel() || undefined, effort: effortNow() || undefined });
@@ -296,7 +302,7 @@ function createConversation(opts) {
   const take = (e) => {
     if (e.taken) return;
     e.taken = true;
-    if (!current) openTurn();
+    if (!current) openTurn(e);
     e.turn = current;
     current.waiters.push(e.finish);
   };
@@ -504,7 +510,7 @@ function createConversation(opts) {
         write(e);
         return;
       }
-      const turnId = `turn-${crypto.randomUUID()}`;
+      const turnId = turnOf(e);
       const c = { turnId, waiters: [e.finish], aborting: false, stopTimer: null, sent: false, announce: null };
       current = c;
       mapper.startTurn(turnId);

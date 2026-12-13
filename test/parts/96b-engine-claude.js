@@ -661,8 +661,9 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     [['turnStart', 'turn 1'], ['userMessage', 'List the files'], ['reasoning', 'ok'], ['toolCall', 'Bash'], ['toolResult', 'a.txt'], ['text', 'There is a.txt.'],
       ['compaction', 'completed'], ['turnEnd', 'turn 1'], ['turnStart', 'turn 2'], ['userMessage', 'Now <b>bold</b> it'], ['text', 'Done.'], ['turnEnd', 'turn 2'], ['title', 'Files in the folder']],
     'the history replays each typed message as a turn with its replies and tools, leaves out model-only, subagent and interruption records, marks the compaction, and ends with the title');
-  eq([evs[0].modelId, evs[1].messageId, evs.filter((e) => e.type === 'turnStart').every((e) => /^replay-\d+$/.test(e.turnId))], ['claude/claude-x', 'u-1', true],
-    'the replay keeps the model of each turn and the id of each message, and names each turn by where it starts in the transcript');
+  eq([evs[0].modelId, evs[1].messageId, evs.filter((e) => e.type === 'turnStart').map((e) => e.turnId).join(' ') === evs.filter((e) => e.type === 'userMessage').map((e) => `turn-${e.messageId}`).join(' ')],
+    ['claude/claude-x', 'u-1', true],
+    'the replay keeps the model of each turn and the id of each message, and names a turn begun by a typed message after that message\'s uuid');
 
   {
     const D = '55555555-5555-4555-8555-555555555555';
@@ -1315,9 +1316,10 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const end2 = await withTimeout(p2, 20000, 'the message that waited');
       const got = records().filter((r) => r.received === 'later' && r.at >= t0).pop();
       const evs = since(n);
-      eq([end1.reason, end2.reason, end1.turnId !== end2.turnId, !!got && got.at < ended1, shape(evs), evs.filter((e) => e.type === 'turnStart').map((e) => !!e.unsolicited)],
-        ['endTurn', 'endTurn', true, true, ['turnStart', 'user:pause', 'turnEnd', 'turnStart', 'user:later', 'turnEnd'], [false, false]],
-        'a message sent while the model writes reaches the program before the turn ends; the program begins the next turn with it, and send() ends with that turn');
+      const named = evs.filter((e) => e.type === 'turnStart').map((e) => e.turnId).join(' ') === evs.filter((e) => e.type === 'userMessage').map((e) => `turn-${e.messageId}`).join(' ');
+      eq([end1.reason, end2.reason, end1.turnId !== end2.turnId, !!got && got.at < ended1, shape(evs), evs.filter((e) => e.type === 'turnStart').map((e) => !!e.unsolicited), named],
+        ['endTurn', 'endTurn', true, true, ['turnStart', 'user:pause', 'turnEnd', 'turnStart', 'user:later', 'turnEnd'], [false, false], true],
+        'a message sent while the model writes reaches the program before the turn ends; the program begins the next turn with it, and send() ends with that turn; each turn is named after the uuid of the message that began it');
     }
 
     {
