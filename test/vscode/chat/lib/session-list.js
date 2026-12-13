@@ -5,19 +5,19 @@
 'use strict';
 /*
  * The window steps on Agent Plus's session list (its activity bar container agentPlusSessions, view agentPlus.sessions)
- * that check the rows this extension's source (chat/src/host/session-source.js) gives it and the actions it carries out, on
- * the fake backend:
+ * that check the rows the chat's source (chat/src/host/session-source.js) gives it and the actions it carries out, on the
+ * fake backend:
  *
  *   rows       the conversations of the window's folder: the one open here with the solid blue stripe, those closed here
  *              in Recently closed and with the grey stripe in Ungrouped, one without a message left out.
  *   dots       each of the five, from what another VS Code window reports of its conversations (the window states
- *              chat/src/host/window-states.js reads) and from the plans' questions; one open in that window is dimmed, and
- *              its hover names the window.
+ *              chat/src/host/window-states.js reads) and from the plans' questions; one open in that window is dimmed,
+ *              and its hover names the window.
  *   actions    rename, the source's own Fork, archive and unarchive, and delete from Archived, carried out by OpenCode;
  *              no Delete for the one open here.
  *   reopening  a row of Recently closed, and Find Conversation by part of the id.
- *   New        the New bar's OpenCode, in a tab.
- *   usage      this extension's part of Account & usage.
+ *   New        the New bar's agent of the chat's source, in a tab.
+ *   usage      the chat's part of Account & usage.
  *   look       the list in the dark and light themes, a narrow side bar, search and a chip, a group and Archived.
  *
  * The conversations these steps make are deleted at the end, so the steps after them find the window as it was.

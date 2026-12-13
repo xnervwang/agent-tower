@@ -4,75 +4,74 @@
 
 'use strict';
 /*
- * node test/vscode/chat/run.js --local --vscode <executable> --out <dir> [--vsix <Agent Plus .vsix>] [--backend fake|opencode]
- *   [--opencode <executable>] [--model <provider/model>] [--aws-profile <name>] [--aws-region <region>]
- *   [--deps <folder with node_modules>] [--fonts <fonts.conf>]
+ * node test/vscode/chat/run.js --local --vscode <executable> --out <dir> [--vsix <Agent Plus .vsix>]
+ *   [--backend fake|opencode] [--opencode <executable>] [--model <provider/model>] [--aws-profile <name>]
+ *   [--aws-region <region>] [--deps <folder with node_modules>] [--fonts <fonts.conf>]
  *   [--restricted | --steward | --title-order [--claude-code <id or .vsix>] [--codex <id or .vsix>]]
  * CI=true node test/vscode/chat/run.js --out <dir> --vsix <Agent Plus .vsix> [--cache <folder>] [--restricted]
  *
  * The window test of Agent Plus's chat pages (chat/). Packs Agent Plus (build/pack.sh), or uses the .vsix given with
  * --vsix, installs it into a profile of its own, starts that VS Code (under xvfb-run on Linux) and goes through the
  * steps below, saving a screenshot of each to <out>/shots with a look.json that shared/test/vscode/LOOK.md explains.
- * `fake` (the default) puts chat/test/vscode/fake-backend.js behind the chat's OpenCode engine; `opencode` uses the real
- * backend with the OpenCode at --opencode and the AWS profile given with --aws-profile (AWS_PROFILE when it is left
- * out), for a run against a real model.
- * With OpenCode 2 the page's mode and effort pickers are switched and the next turns checked against what OpenCode
- * recorded, a subagent's session stays out of the list and the turn OpenCode starts after the subagent finishes shows in
- * the page, the model adds a row to the work plan with the plugin's tool and Agent Plus's Work plan view shows it,
- * and with the token mode switched to Interface the next message gets no plan; then a command picked from the / list
- * compacts the conversation, a pasted image (with Claude Haiku 4.5), a file picked with @ and an editor selection go with
- * a message, a subagent's progress shows on its card, and the question tool's form is answered in the page; the plan bar
- * shows the plan's row and opens the Work plan view, the conversation is renamed from its tab's menu, a delivery through
- * the source is refused while a request waits, and a reply in a tab not in front puts an envelope after its title. The
- * chat tab's icon is checked for its state dot. Then a permission request is answered from its diff's title bar, the
- * conversation is rewound (cancelled first, which puts the files back, then for real, in a workspace with an empty git
- * repository so OpenCode can restore files), a reply shows a local image, a shell command moved to the background shows
- * on the background pill until it ends, Esc stops a turn, the info box and the MCP list show, and a fork opens from the
- * tab's menu, listed beside the conversation in Agent Plus's session list. After the reload a replayed message keeps the
- * time it was sent, and when a reload stops a turn that waits on a request, one notification says so. A supervisor's
- * message delivered through the source goes into the conversation past the draft in the
- * message box, waits in the queue during a turn, and shows its badge in both languages, both themes and a narrow log
- * (lib/supervisor-message.js). On the fake backend, a conversation led by a stand-in supervisor with a plan row waiting
- * on the build is checked with the clock set ahead: its lead is told after half an hour idle and an hour later, not
- * while a background command runs, and not for a row waiting on the user; its plan bar names the lead in English,
- * in Chinese and in a narrow bar (lib/unwatched.js). The source's logo is shot on Agent Plus's rows once a second
- * source is registered (Agent Plus draws a source's logo only then). The fake run goes through Agent Plus's session list
- * with the chat's conversations (lib/session-list.js): their rows, dots and stripes, the actions OpenCode carries out,
- * Recently closed, Find Conversation, the New bar, Account & usage, and the look in both themes and a narrow side bar.
- * One started from the New bar's hourglass is temporary: it has the hourglass on its tab, stays out of that list, and is
- * deleted from the notification that comes when its tab closes (lib/temporary.js). A chat page whose script is missing
- * when it opens is built again and works once the file is back (lib/page-rebuild.js). On the fake backend, one of the
- * chat's conversations messages another with the plugin's message_conversation tool, stand-ins for Claude Code Plus's
- * and Codex Plus's conversations message it too (lib/messages.js). On the fake backend too, one of the chat's
- * conversations supervises another: it calls supervise_list and supervise_relay, the test plays the Claude Code Plus
- * window that takes the request and has Agent Plus confirm it with the chat, and the other conversation shows it as a
- * message its supervisor sent for the user (lib/supervisors.js). Agent Plus's closeConversation() closes an idle
- * conversation's tab, and a busy one's only when the call is confirmed; resumeConversation() then reopens the idle one
- * with a message, and the conversation replies (lib/conversation-actions.js). Agent Plus's setModel() moves a
- * conversation to another model and effort: its picker shows them, a notice names the supervisor, and its model file
- * records the change (lib/supervisor-model.js). With OpenCode 1 the notice that the work plan needs OpenCode 2 is shown
- * once, the / and @ lists, question forms and compaction line show only what it offers, and its tab offers Fork but not
- * Rename. The plugin writes what it does to <out>/plugin.jsonl (AGENT_PLUS_CHAT_PLAN_LOG).
- * After its own steps, the fake run also goes through the OpenCode 2 steps: with AGENT_PLUS_CHAT_FAKE_DEMO=1 the fake
- * backend answers the same prompts (fake-backend.js PROMPTS), and lib/gap-ci.js reads what it recorded where OpenCode's
- * own record is read. Its plan row is a plan file the test writes; the plugin's own steps (its tool, its injection) are
- * left to the real runs. Before the reload three chat tabs are open, one behind another and one in a split to the
- * right; after it each is back in its group with its own conversation.
- * --restricted runs test/vscode/chat/lib/restricted.js instead: the folder untrusted, then trusted.
+ * `fake` (the default) puts chat/test/vscode/fake-backend.js behind the chat's OpenCode engine; `opencode` uses the
+ * real backend with the OpenCode at --opencode and the AWS profile given with --aws-profile (AWS_PROFILE when it is
+ * left out), for a run against a real model. With OpenCode 2 the page's mode and effort pickers are switched and the
+ * next turns checked against what OpenCode recorded, a subagent's session stays out of the list and the turn OpenCode
+ * starts after the subagent finishes shows in the page, the model adds a row to the work plan with the plugin's tool
+ * and Agent Plus's Work plan view shows it, and with the token mode switched to Interface the next message gets no
+ * plan; then a command picked from the / list compacts the conversation, a pasted image (with Claude Haiku 4.5), a file
+ * picked with @ and an editor selection go with a message, a subagent's progress shows on its card, and the question
+ * tool's form is answered in the page; the plan bar shows the plan's row and opens the Work plan view, the conversation
+ * is renamed from its tab's menu, a delivery through the source is refused while a request waits, and a reply in a tab
+ * not in front puts an envelope after its title. The chat tab's icon is checked for its state dot. Then a permission
+ * request is answered from its diff's title bar, the conversation is rewound (cancelled first, which puts the files
+ * back, then for real, in a workspace with an empty git repository so OpenCode can restore files), a reply shows a
+ * local image, a shell command moved to the background shows on the background pill until it ends, Esc stops a turn,
+ * the info box and the MCP list show, and a fork opens from the tab's menu, listed beside the conversation in Agent
+ * Plus's session list. After the reload a replayed message keeps the time it was sent, and when a reload stops a turn
+ * that waits on a request, one notification says so. A supervisor's message delivered through the source goes into the
+ * conversation past the draft in the message box, waits in the queue during a turn, and shows its badge in both
+ * languages, both themes and a narrow log (lib/supervisor-message.js). On the fake backend, a conversation led by a
+ * stand-in supervisor with a plan row waiting on the build is checked with the clock set ahead: its lead is told after
+ * half an hour idle and an hour later, not while a background command runs, and not for a row waiting on the user; its
+ * plan bar names the lead in English, in Chinese and in a narrow bar (lib/unwatched.js). The source's logo is shot on
+ * Agent Plus's rows once a second source is registered (Agent Plus draws a source's logo only then). The fake run goes
+ * through Agent Plus's session list with the chat's conversations (lib/session-list.js): their rows, dots and stripes,
+ * the actions OpenCode carries out, Recently closed, Find Conversation, the New bar, Account & usage, and the look in
+ * both themes and a narrow side bar. One started from the New bar's hourglass is temporary: it has the hourglass on its
+ * tab, stays out of that list, and is deleted from the notification that comes when its tab closes (lib/temporary.js).
+ * A chat page whose script is missing when it opens is built again and works once the file is back
+ * (lib/page-rebuild.js). On the fake backend, one of the chat's conversations messages another with the plugin's
+ * message_conversation tool, stand-ins for Claude Code Plus's and Codex Plus's conversations message it too
+ * (lib/messages.js). On the fake backend too, one of the chat's conversations supervises another: it calls
+ * supervise_list and supervise_relay, the test plays the Claude Code Plus window that takes the request and has Agent
+ * Plus confirm it with the chat, and the other conversation shows it as a message its supervisor sent for the user
+ * (lib/supervisors.js). Agent Plus's closeConversation() closes an idle conversation's tab, and a busy one's only when
+ * the call is confirmed; resumeConversation() then reopens the idle one with a message, and the conversation replies
+ * (lib/conversation-actions.js). Agent Plus's setModel() moves a conversation to another model and effort: its picker
+ * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). With
+ * OpenCode 1 the notice that the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and
+ * compaction line show only what it offers, and its tab offers Fork but not Rename. The plugin writes what it does to
+ * <out>/plugin.jsonl (AGENT_PLUS_CHAT_PLAN_LOG). After its own steps, the fake run also goes through the OpenCode 2
+ * steps: with AGENT_PLUS_CHAT_FAKE_DEMO=1 the fake backend answers the same prompts (fake-backend.js PROMPTS), and
+ * lib/gap-ci.js reads what it recorded where OpenCode's own record is read. Its plan row is a plan file the test
+ * writes; the plugin's own steps (its tool, its injection) are left to the real runs. Before the reload three chat tabs
+ * are open, one behind another and one in a split to the right; after it each is back in its group with its own
+ * conversation. --restricted runs test/vscode/chat/lib/restricted.js instead: the folder untrusted, then trusted.
  * --steward runs test/vscode/chat/lib/steward.js instead, with the real backend and OpenCode 2: a stand-in for Claude
  * Code Plus's source names a lead and an observer for the conversation, and the model hands messages to the lead while
- * the lead changes, is closed and goes away, until the stand-in names no supervisor.
- * --title-order runs test/vscode/chat/lib/title-order.js instead, on the fake backend, with Claude Code and Codex
- * installed; it checks where their editor title buttons and the chat's land.
- * AGENT_PLUS_CHAT_UI_STEPS, a regular expression of the step names in test/vscode/chat/lib/steps.js, takes only the
- * steps it matches and the earlier ones they rely on; each step prints its name as it starts. A pattern that matches
- * none of them runs none (the vscode workflow passes the same pattern to test/vscode/run.js). A failed check keeps a
- * screenshot and each frame's visible text in <out>/failures, and VS Code's logs are copied to <out>/vscode-logs at the
- * end. Exits non-zero if a check fails. Needs playwright-core (found through --deps or NODE_PATH). --fonts gives VS
- * Code a fontconfig file of its own, for a machine with no CJK font, where Chinese text would be drawn as boxes.
- * With CI=true and no --vscode, the version of VS Code in VSCODE_VERSION is downloaded with @vscode/test-electron
- * (found the same way) into --cache, by default a folder under RUNNER_TEMP or the system's temporary folder. The fake
- * and the Restricted Mode runs work on Linux, macOS and Windows; on the last two the window opens without xvfb-run.
+ * the lead changes, is closed and goes away, until the stand-in names no supervisor. --title-order runs
+ * test/vscode/chat/lib/title-order.js instead, on the fake backend, with Claude Code and Codex installed; it checks
+ * where their editor title buttons and the chat's land. AGENT_PLUS_CHAT_UI_STEPS, a regular expression of the step
+ * names in test/vscode/chat/lib/steps.js, takes only the steps it matches and the earlier ones they rely on; each step
+ * prints its name as it starts. A pattern that matches none of them runs none (the vscode workflow passes the same
+ * pattern to test/vscode/run.js). A failed check keeps a screenshot and each frame's visible text in <out>/failures,
+ * and VS Code's logs are copied to <out>/vscode-logs at the end. Exits non-zero if a check fails. Needs playwright-core
+ * (found through --deps or NODE_PATH). --fonts gives VS Code a fontconfig file of its own, for a machine with no CJK
+ * font, where Chinese text would be drawn as boxes. With CI=true and no --vscode, the version of VS Code in
+ * VSCODE_VERSION is downloaded with @vscode/test-electron (found the same way) into --cache, by default a folder under
+ * RUNNER_TEMP or the system's temporary folder. The fake and the Restricted Mode runs work on Linux, macOS and Windows;
+ * on the last two the window opens without xvfb-run.
  */
 const cp = require('child_process');
 const fs = require('fs');

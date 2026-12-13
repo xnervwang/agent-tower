@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * The steward run of test/vscode/chat/run.js (--steward), with OpenCode 2 and a real model. The helper extension registers
- * with Agent Plus a stand-in for Claude Code Plus's source, with the id claude-code and the 'stewards' and 'stewardList'
- * features. Its stewardsOf() names two supervisors for every conversation of this extension, the lead first and marked
- * `lead: true`; stewardOf() returns the lead, and deliverAnswer() keeps each answer it gets. This process writes a
- * window entry in the stand-in's plan folder, as a VS Code window showing the two supervisors would, so that Agent Plus
- * counts them open. A supervisor's message is typed into the conversation through Agent Plus's deliver(), with the line
- * Claude Code Plus puts first in it. The plugin's log (AGENT_PLUS_CHAT_PLAN_LOG) shows what each request held and
- * how each handoff ended.
+ * The steward run of test/vscode/chat/run.js (--steward), with OpenCode 2 and a real model. The helper extension
+ * registers with Agent Plus a stand-in for Claude Code Plus's source, with the id claude-code and the 'stewards' and
+ * 'stewardList' features. Its stewardsOf() names two supervisors for every conversation of this extension, the lead
+ * first and marked `lead: true`; stewardOf() returns the lead, and deliverAnswer() keeps each answer it gets. This
+ * process writes a window entry in the stand-in's plan folder, as a VS Code window showing the two supervisors would,
+ * so that Agent Plus counts them open. A supervisor's message is typed into the conversation through Agent Plus's
+ * deliver(), with the line Claude Code Plus puts first in it. The plugin's log (AGENT_PLUS_CHAT_PLAN_LOG) shows what
+ * each request held and how each handoff ended.
  */
 const fs = require('fs');
 const path = require('path');

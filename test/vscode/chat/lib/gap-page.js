@@ -5,10 +5,10 @@
 'use strict';
 /*
  * The chat page's coloured code blocks, an edit's change in its row, links to the files a reply names, Focus view and
- * its key, the pinned prompt, folded thinking and a todo list, for test/vscode/chat/run.js after its other steps. With the
- * fake backend the demo turns of chat/test/vscode/fake-backend.js (page-*) play; with a real model it is asked for the same
- * things, and on OpenCode 2 also to keep a todo list with its todowrite tool. The pictures are taken in the dark theme
- * and again in the light one.
+ * its key, the pinned prompt, folded thinking and a todo list, for test/vscode/chat/run.js after its other steps. With
+ * the fake backend the demo turns of chat/test/vscode/fake-backend.js (page-*) play; with a real model it is asked for
+ * the same things, and on OpenCode 2 also to keep a todo list with its todowrite tool. The pictures are taken in the
+ * dark theme and again in the light one.
  */
 
 const DARK = 'Default Dark Modern';

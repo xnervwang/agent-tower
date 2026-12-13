@@ -14,7 +14,8 @@ const SOURCE = 'opencode';
 const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-plus"); const ap = (e.isActive ? e.exports : await e.activate()).agentPlus;';
 const TITLE = 'Model set by a supervisor';
 const BY = { key: '0199bbbb-0000-4000-8000-0000000000bb', title: 'Release supervisor' };
-/* Two of the fake backend's models (chat/test/vscode/fake-backend.js MODELS): the conversation is moved to whichever it is not on. */
+/* Two of the fake backend's models (chat/test/vscode/fake-backend.js MODELS): the conversation is moved to whichever it
+   is not on. */
 const MODELS = [{ id: 'fake/fake-small', name: 'Fake Small' }, { id: 'fake/fake-large', name: 'Fake Large' }];
 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };

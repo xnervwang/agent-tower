@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Agent Plus's temporary conversations with this extension's source (chat/src/host/temporary.js): the New bar's hourglass
- * starts one in a tab whose title begins with an hourglass, and the session list leaves it out though the source
- * lists it.
+ * Agent Plus's temporary conversations with this extension's source (chat/src/host/temporary.js): the New bar's
+ * hourglass starts one in a tab whose title begins with an hourglass, and the session list leaves it out though the
+ * source lists it.
  */
 const fs = require('fs');
 const sessionList = require('./session-list');

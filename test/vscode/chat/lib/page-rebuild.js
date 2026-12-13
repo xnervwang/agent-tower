@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * A chat page whose script does not arrive (chat/src/ui/page-rebuild.js), for test/vscode/chat/run.js after its other steps. The
- * installed extension's chat/media/chat.js is moved away while a new conversation opens, so the page's request for it
- * fails. With the file put back as soon as the page reports it, the page built 2 s later works: it shows the model
- * and answers a message.
+ * A chat page whose script does not arrive (chat/src/ui/page-rebuild.js), for test/vscode/chat/run.js after its other
+ * steps. The installed extension's chat/media/chat.js is moved away while a new conversation opens, so the page's
+ * request for it fails. With the file put back as soon as the page reports it, the page built 2 s later works: it shows
+ * the model and answers a message.
  */
 const fs = require('fs');
 const path = require('path');
@@ -55,8 +55,8 @@ async function run(t) {
   };
   const closeTab = (id) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
     if (t) await vscode.window.tabGroups.close(t); return true;`, id);
-  /* The new conversation's chat page as it is now: whether chat/media/chat.js ran in it, and what its model pill says. A page
-     built again is a frame of its own, and the one it replaced is detached. */
+  /* The new conversation's chat page as it is now: whether chat/media/chat.js ran in it, and what its model pill says.
+     A page built again is a frame of its own, and the one it replaced is detached. */
   const pageNow = async () => {
     for (const f of page.frames().reverse()) {
       if (before.has(f) || f.isDetached()) continue;

@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Which steps of test/vscode/chat/run.js to take. The steps share one window and run in their order in run.js, and a step can
- * rely on what one before it left: a conversation with messages in it, or tabs it opened. AGENT_PLUS_CHAT_UI_STEPS
- * holds a regular expression of step names; the steps it matches run, together with every step they rely on through
- * NEEDS. Left empty, every step runs. A run with --restricted, --steward or --title-order is one step of its own,
- * named after that option.
+ * Which steps of test/vscode/chat/run.js to take. The steps share one window and run in their order in run.js, and a
+ * step can rely on what one before it left: a conversation with messages in it, or tabs it opened.
+ * AGENT_PLUS_CHAT_UI_STEPS holds a regular expression of step names; the steps it matches run, together with every step
+ * they rely on through NEEDS. Left empty, every step runs. A run with --restricted, --steward or --title-order is one
+ * step of its own, named after that option.
  */
 
 /* Each step of the run without those options, in order, with the earlier steps it relies on. Behind the fake

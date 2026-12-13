@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * For test/vscode/chat/run.js. What the fake backend keeps of a session, read where the run against a real OpenCode reads
- * OpenCode's own record of it; the work plan the fake run writes itself, since no plugin runs there; and the reload with
- * three chat tabs open (one behind another, one in a split to the right), each checked after it for its editor group,
- * its page and its conversation.
+ * For test/vscode/chat/run.js. What the fake backend keeps of a session, read where the run against a real OpenCode
+ * reads OpenCode's own record of it; the work plan the fake run writes itself, since no plugin runs there; and the
+ * reload with three chat tabs open (one behind another, one in a split to the right), each checked after it for its
+ * editor group, its page and its conversation.
  */
 const fs = require('fs');
 const path = require('path');

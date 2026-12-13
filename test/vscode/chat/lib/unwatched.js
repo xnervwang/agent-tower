@@ -111,7 +111,8 @@ async function run(t) {
     const first = await look(since + 31 * MIN);
     const got1 = await gotNow();
     const title = String(s1.title || '');
-    /* The notice names the conversation by its key, with the id the extension registered under (chat/src/host/source-id.js). */
+    /* The notice names the conversation by its key, with the id the extension registered under
+       (chat/src/host/source-id.js). */
     const oc = (await ext('return api.test.source.id;')) || 'opencode';
     const name = title && title !== 'New conversation' ? `"${title}" (${oc}:${id})` : `a conversation (${oc}:${id})`;
     const text1 = got1.length ? got1[got1.length - 1].text : '';

@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The status line of a turn that OpenCode is about to retry, for test/vscode/chat/run.js after its other steps. Only the
- * fake backend runs it: a real provider is not made to fail on purpose. Its turn reports attempt 2 with a wait and an
- * error, clears it when the attempt starts, then replies.
+ * The status line of a turn that OpenCode is about to retry, for test/vscode/chat/run.js after its other steps. Only
+ * the fake backend runs it: a real provider is not made to fail on purpose. Its turn reports attempt 2 with a wait and
+ * an error, clears it when the attempt starts, then replies.
  */
 
 /* t: { page, call, check, shot, until, sleep, frameWith, real } */

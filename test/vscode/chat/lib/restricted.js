@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * The Restricted Mode run of test/vscode/chat/run.js (--restricted). The window has Workspace Trust turned on and its folder
- * not trusted; the folder's .vscode/settings.json points agentPlus.chat.opencode.path at a program of its own, which
- * writes a file if it is ever run, and sets the other three settings that pick what runs. Until trust is granted no
- * OpenCode process may start, that program may not run, nothing may be written to the extension's folder, Agent Plus's
- * session list says it is in Restricted Mode and has no OpenCode rows, and a chat tab and a command say to trust
- * the workspace. The buttons on the list's note and in the tab each open the Workspace Trust editor, where the folder is
- * then trusted; without a reload the extension starts, the list offers OpenCode, the chat tab is handed over, and a new
- * conversation started from the list runs on the OpenCode of the user settings, not the folder's.
+ * The Restricted Mode run of test/vscode/chat/run.js (--restricted). The window has Workspace Trust turned on and its
+ * folder not trusted; the folder's .vscode/settings.json points agentPlus.chat.opencode.path at a program of its own,
+ * which writes a file if it is ever run, and sets the other three settings that pick what runs. Until trust is granted
+ * no OpenCode process may start, that program may not run, nothing may be written to the extension's folder, Agent
+ * Plus's session list says it is in Restricted Mode and has no OpenCode rows, and a chat tab and a command say to trust
+ * the workspace. The buttons on the list's note and in the tab each open the Workspace Trust editor, where the folder
+ * is then trusted; without a reload the extension starts, the list offers OpenCode, the chat tab is handed over, and a
+ * new conversation started from the list runs on the OpenCode of the user settings, not the folder's.
  */
 const fs = require('fs');
 const path = require('path');
@@ -129,8 +129,8 @@ async function run(t) {
   const tabsAfter = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).length;');
   check(JSON.stringify(answered) === '[false,false]' && !!toast && tabsAfter === tabsBefore,
     'New Conversation and Test OpenCode Connection only say to trust the workspace: no tab opens', { answered, toast, tabsBefore, tabsAfter });
-  /* The notification starts with its time (chat/src/shared/notice-time.js). VS Code runs on this machine, so the hour and
-     minute are this machine's; until a chat page reports the reader's time zone, the zone's name follows them. */
+  /* The notification starts with its time (chat/src/shared/notice-time.js). VS Code runs on this machine, so the hour
+     and minute are this machine's; until a chat page reports the reader's time zone, the zone's name follows them. */
   const said = await page.evaluate((t) => { const e = [...document.querySelectorAll('.notification-toast')].find((x) => x.textContent.includes(t));
     const m = e && (e.querySelector('.notification-list-item-message') || e); return m ? m.innerText.trim() : ''; }, 'does nothing in Restricted Mode');
   const hm = (ms) => new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
@@ -210,7 +210,8 @@ async function run(t) {
   const h = sessionList.create({ page, call, until, sleep });
   await h.show();
   const noteGone = h.sl && await until(async () => !(await h.notice()).some((n) => /Restricted Mode/.test(n.text)), 30000);
-  /* With the chat's source the only one, the New bar's agent button is named after it (chat/src/brand.js displayName). */
+  /* With the chat's source the only one, the New bar's agent button is named after it (displayName in
+     chat/src/brand.js). */
   const label = (await ext('return api.test.source.label;').catch(() => '')) || 'Agent Plus';
   const agents = h.sl && await until(() => h.sl.evaluate((l) => { const b = document.querySelector('.sl-new-agent'), name = b && (b.getAttribute('aria-label') || b.title);
     return name && name.includes(`start in ${l}.`) && name; }, label), 30000);

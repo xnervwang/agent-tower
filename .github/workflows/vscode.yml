@@ -47,6 +47,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
+      # The chat pages' page libraries (markdown-it, highlight.js and the codicon font) are packed from node_modules,
+      # where the checks that pack.sh runs first read them too.
+      - name: Install the run-time packages
+        run: npm install --no-save --no-package-lock --ignore-scripts
       - name: Build the .vsix
         shell: bash
         run: |
