@@ -277,6 +277,37 @@ function userMessagesOf(file) {
 }
 
 /*
+ * Gives a conversation that no process has open the title `title`, as Claude Code's own rename does: a custom-title
+ * record at the end of its transcript, on a line of its own.
+ */
+function appendTitle(file, sessionId, title) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r+');
+    const size = fs.fstatSync(fd).size;
+    let lead = '';
+    if (size > 0) {
+      const b = Buffer.alloc(1);
+      fs.readSync(fd, b, 0, 1, size - 1);
+      if (b[0] !== 0x0a) lead = '\n';
+    }
+    fs.writeSync(fd, lead + JSON.stringify({ type: 'custom-title', customTitle: title, sessionId }) + '\n', size);
+    return true;
+  } catch (_) {
+    return false;
+  } finally {
+    if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ }
+  }
+}
+
+/* Deletes a conversation's transcript and the folder beside it that holds its subagents' and tools' files. */
+function removeTranscript(file) {
+  fs.rmSync(file, { force: true });
+  const dir = file.replace(/\.jsonl$/, '');
+  if (dir !== file && SESSION_ID.test(path.basename(dir))) fs.rmSync(dir, { recursive: true, force: true });
+}
+
+/*
  * The process that has `sessionId` open now, { pid, kind, entrypoint }, or null. `alive(pid)` says whether a process
  * runs; `ownPids` are the processes started here, which do not count.
  */
@@ -299,4 +330,4 @@ function isAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === 'EPERM'; }
 }
 
-module.exports = { SESSION_ID, claudeDir, projectsDir, projectName, projectFolders, transcriptOf, summarize, list, recentTranscripts, historyOf, userMessagesOf, shownText, openElsewhere, isAlive };
+module.exports = { SESSION_ID, claudeDir, projectsDir, projectName, projectFolders, transcriptOf, summarize, list, recentTranscripts, historyOf, userMessagesOf, shownText, appendTitle, removeTranscript, openElsewhere, isAlive };

@@ -35,12 +35,14 @@ const EXTENSION_DIRS = Object.freeze(['.vscode/extensions', '.vscode-server/exte
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
 
 /*
- * The engine's arguments for one start. `session` is { resume } for a conversation that exists or { id } for a new one
- * with its id chosen here. `model`, `effort` and `permissionMode` are passed only when given and valid.
+ * The engine's arguments for one start. `session` is { resume } for a conversation that exists, { id } for a new one
+ * with its id chosen here, or { fork, id } for a copy of conversation `fork` under the new id `id`. `model`, `effort`
+ * and `permissionMode` are passed only when given and valid.
  */
 function argsFor({ session = {}, model = '', effort = '', permissionMode = '' } = {}) {
   const args = [...STREAM_ARGS];
-  if (session.resume && SESSION_ID.test(session.resume)) args.push('--resume', session.resume);
+  if (session.fork && SESSION_ID.test(session.fork) && SESSION_ID.test(session.id || '')) args.push('--resume', session.fork, '--fork-session', '--session-id', session.id);
+  else if (session.resume && SESSION_ID.test(session.resume)) args.push('--resume', session.resume);
   else if (session.id && SESSION_ID.test(session.id)) args.push('--session-id', session.id);
   if (text(model)) args.push('--model', text(model));
   if (EFFORTS.includes(effort)) args.push('--effort', effort);

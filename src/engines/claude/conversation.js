@@ -25,7 +25,7 @@ const crypto = require('crypto');
 const { launchOf, pick } = require('../channels');
 const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID } = require('./launch');
 const { createProtocol } = require('./protocol');
-const { createMapper, permissionOf, commandsOf, PROVIDER } = require('./mapper');
+const { createMapper, permissionOf, commandsOf, errorOf, PROVIDER } = require('./mapper');
 const sessions = require('./sessions');
 
 const INIT_TIMEOUT_MS = 60000;
@@ -83,6 +83,7 @@ function questionForm(input) {
  *   ctx              the engine's context (channels(), env, log)
  *   cwd              the folder the conversation works in
  *   sessionId        an existing conversation's id; without one a new conversation is started
+ *   forkFrom         for a new conversation, the id of the one it copies (the program's --fork-session)
  *   model, effort, channel, permissionMode   to start with
  *   program()        Promise of the program to start when the channel names none
  *   elsewhere(id)    the process that has the conversation open, or null (sessions.openElsewhere)
@@ -97,6 +98,8 @@ function createConversation(opts) {
   const elsewhere = opts.elsewhere || ((sid) => sessions.openElsewhere(sid, { env, ownPids: opts.ownPids ? opts.ownPids() : [] }));
   const existing = SESSION_ID.test(String(opts.sessionId || ''));
   const id = existing ? opts.sessionId : crypto.randomUUID();
+  const forkFrom = !existing && SESSION_ID.test(String(opts.forkFrom || '')) ? opts.forkFrom : '';
+  let pendingTitle = '';
   let model = modelName(opts.model || '');
   let effort = EFFORTS.includes(opts.effort) ? opts.effort : '';
   let mode = MODES.includes(opts.permissionMode) ? opts.permissionMode : '';
@@ -142,7 +145,7 @@ function createConversation(opts) {
     for (const [rid, ask] of pendingAsks) { pendingAsks.delete(rid); emit(ask.settled(ask.isQuestion ? 'cancel' : 'deny')); }
     mapper.startTurn('');
     const aborting = current && current.aborting;
-    emit({ type: 'turnEnd', turnId, reason: aborting ? 'aborted' : 'error', at: now(), ...(aborting ? {} : { error: { kind: 'unavailable', message } }) });
+    emit({ type: 'turnEnd', turnId, reason: aborting ? 'aborted' : 'error', at: now(), ...(aborting ? {} : { error: errorOf({ result: message }) }) });
   };
 
   const stderrTail = () => stderr.trim().split('\n').slice(-5).join('\n');
@@ -198,7 +201,8 @@ function createConversation(opts) {
     }
     const ch = pick(channelsOf(), channel);
     const own = ch.program ? '' : await program();
-    const l = launchOf(ch, { program: own, args: argsFor({ session: filed ? { resume: id } : { id }, model, effort, permissionMode: mode }), baseEnv: cleanEnv(env) });
+    const session = filed ? { resume: id } : forkFrom ? { fork: forkFrom, id } : { id };
+    const l = launchOf(ch, { program: own, args: argsFor({ session, model, effort, permissionMode: mode }), baseEnv: cleanEnv(env) });
     if (!l) throw Object.assign(new Error('Claude Code was not found: install it so that `claude` runs in a terminal, or name its program in the channel.'), { code: 'notFound' });
     stderr = '';
     let child;
@@ -218,7 +222,10 @@ function createConversation(opts) {
       proto = createProtocol({
         output: child.stdout, input: child.stdin,
         onMessage: (msg) => {
-          if (msg.type === 'system' && msg.subtype === 'init') filed = true;
+          if (msg.type === 'system' && msg.subtype === 'init') {
+            filed = true;
+            if (pendingTitle) { const t = pendingTitle; pendingTitle = ''; proto.request('rename_session', { title: t, source: 'host', session_id: id }).catch(() => {}); }
+          }
           for (const ev of mapper.feed(msg)) emit(ev);
         },
       });
@@ -258,7 +265,7 @@ function createConversation(opts) {
       emit({ type: 'turnStart', turnId, at: now(), modelId: conv.getModel() || undefined, effort: effort || undefined });
       try { await conv.start(); } catch (e) {
         mapper.startTurn('');
-        emit({ type: 'turnEnd', turnId, reason: 'error', at: now(), error: { kind: e.code === 'elsewhere' ? 'permission' : 'unavailable', message: e.message } });
+        emit({ type: 'turnEnd', turnId, reason: 'error', at: now(), error: e.code === 'elsewhere' ? { kind: 'permission', message: e.message } : errorOf({ result: e.message }) });
         return done;
       }
       const { blocks, attachments } = contentOf(text, extra);
@@ -365,9 +372,31 @@ function createConversation(opts) {
     return settle(requestId, 'accept', { behavior: 'allow', updatedInput: { ...input, answers } });
   };
 
+  /* The transcript the conversation is in: its own, or before its first message that of the one it copies. */
+  const transcript = () => sessions.transcriptOf(id, { cwd, env }) || (forkFrom ? sessions.transcriptOf(forkFrom, { cwd, env }) : '');
   conv.history = () => {
-    const file = sessions.transcriptOf(id, { cwd, env });
+    const file = transcript();
     return Promise.resolve(file ? sessions.historyOf(file) : []);
+  };
+  conv.userMessages = () => {
+    const file = transcript();
+    return Promise.resolve(file ? sessions.userMessagesOf(file) : []);
+  };
+
+  /*
+   * Renames the conversation as Claude Code's own rename does: through the program when it runs, else with a
+   * custom-title record at the end of the transcript, else (no message sent yet) once the program has started.
+   */
+  conv.rename = async (title) => {
+    const t = String(title || '').trim();
+    if (!t) throw new Error('A title cannot be empty.');
+    if (proto && !proto.closed && filed) await proto.request('rename_session', { title: t, source: 'host', session_id: id });
+    else {
+      const file = sessions.transcriptOf(id, { cwd, env });
+      if (file) { if (!sessions.appendTitle(file, id, t)) throw new Error('The title could not be written to the conversation\'s transcript.'); }
+      else pendingTitle = t;
+    }
+    emit({ type: 'title', title: t });
   };
   conv.reload = conv.history;
   conv.checkBackground = () => {};
@@ -382,6 +411,8 @@ function createConversation(opts) {
     child.once('exit', () => clearTimeout(t));
   };
 
+  /* Resolves once the process has exited, at once when none runs. */
+  conv.stopped = () => (proc ? new Promise((resolve) => proc.once('exit', () => resolve())) : Promise.resolve());
   conv.dispose = () => { conv.stop(); listeners.clear(); };
   /* What the program said about itself when it started (models, account, version), or null before that. */
   conv.info = () => info;
@@ -392,7 +423,12 @@ function createConversation(opts) {
   if (existing) {
     const file = sessions.transcriptOf(id, { cwd, env });
     const s = file ? sessions.summarize(file) : null;
-    if (s) { conv.title = s.title; conv.lastReplyAt = s.lastActiveAt; }
+    if (s) { conv.title = s.title; conv.lastReplyAt = s.lastReplyAt || s.lastActiveAt; conv.lastUserAt = s.lastUserAt; }
+  }
+  if (forkFrom) {
+    const file = sessions.transcriptOf(forkFrom, { cwd, env });
+    const s = file ? sessions.summarize(file) : null;
+    if (s) conv.title = s.title;
   }
   return conv;
 }

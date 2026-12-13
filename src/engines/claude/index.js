@@ -11,6 +11,10 @@
  * The list is the transcripts written last across every project folder, at most LIST_MAX, each read again only when
  * its size or modification time changed. A conversation the engine runs reports its own status and times.
  *
+ * A conversation another process has open is not renamed, deleted or copied here; renaming one the engine runs goes
+ * through its program. A copy (forkSession) is a new conversation that starts as the other one stands, through the
+ * program's --fork-session, with its own id; the original is not touched.
+ *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
  * program's aliases (default, opus, sonnet, haiku), marked as not known.
@@ -18,6 +22,7 @@
 const fs = require('fs');
 const path = require('path');
 const { pick } = require('../channels');
+const { EngineError } = require('../contract');
 const { createConversation } = require('./conversation');
 const { findProgram, SESSION_ID } = require('./launch');
 const { PROVIDER } = require('./mapper');
@@ -75,16 +80,30 @@ function createEngine(ctx = {}) {
 
   const make = (cwd, o) => {
     const c = createConversation({
-      ctx: { ...ctx, env, channels }, cwd, sessionId: o.sessionId, model: o.model, effort: o.effort, channel: o.channel,
+      ctx: { ...ctx, env, channels }, cwd, sessionId: o.sessionId, forkFrom: o.forkFrom, model: o.model, effort: o.effort, channel: o.channel,
       program, ownPids, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
     });
     open.set(c.id, c);
     let first = !o.sessionId;
+    c.on((ev) => { if (ev.type === 'title') { const kept = [...summaries.keys()].find((f) => f.endsWith(`${c.id}.jsonl`)); if (kept) summaries.delete(kept); } });
     c.on((ev) => {
       if (ev.type === 'turnStart' && first) { first = false; changed({}); }
       if (ev.type === 'turnEnd' || ev.type === 'title') changed({ sessionId: c.id });
     });
     return c;
+  };
+
+  const elsewhereOf = (id) => {
+    const other = sessions.openElsewhere(id, { env, ownPids: ownPids() });
+    if (!other) return '';
+    return other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel' : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
+  };
+  /* The conversation of an id, opened when the engine has not opened it yet. */
+  const conversationOf = async (id, cwd) => {
+    if (open.has(id)) return open.get(id);
+    const file = sessions.transcriptOf(id, { cwd, env });
+    const s = file ? sessions.summarize(file) : null;
+    return make(cwd || (s && s.cwd) || process.cwd(), { sessionId: id });
   };
 
   const summary = (t) => {
@@ -125,16 +144,42 @@ function createEngine(ctx = {}) {
     },
     onDidChangeSessions(fn) { listeners.add(fn); return { dispose() { listeners.delete(fn); } }; },
     createSession: async (cwd, o = {}) => make(cwd, { model: o.model, effort: o.effort, channel: o.channel }),
-    session: async (id, o = {}) => {
-      if (open.has(id)) return open.get(id);
-      const file = sessions.transcriptOf(id, { cwd: o.cwd, env });
-      const s = file ? sessions.summarize(file) : null;
-      return make(o.cwd || (s && s.cwd) || process.cwd(), { sessionId: id });
+    session: async (id, o = {}) => conversationOf(id, o.cwd),
+    runningElsewhere: async (id) => elsewhereOf(id),
+    canRename: () => true,
+    canFork: () => true,
+    renameSession: async (id, title) => {
+      const where = elsewhereOf(id);
+      if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; rename it there.`);
+      const c = open.get(id) || (await conversationOf(id));
+      await c.rename(title);
+      changed({ sessionId: id });
     },
-    runningElsewhere: async (id) => {
-      const other = sessions.openElsewhere(id, { env, ownPids: ownPids() });
-      if (!other) return '';
-      return other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel' : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
+    deleteSession: async (id) => {
+      const where = elsewhereOf(id);
+      if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; close it there first.`);
+      const c = open.get(id);
+      if (c) {
+        if (c.running()) { await new Promise((resolve) => { const t = setTimeout(resolve, 5000); c.stopped().then(() => { clearTimeout(t); resolve(); }); c.stop(); }); }
+        c.dispose();
+        open.delete(id);
+      }
+      const file = sessions.transcriptOf(id, { env });
+      if (file) { sessions.removeTranscript(file); summaries.delete(file); }
+      changed({});
+    },
+    forkSession: async (id) => {
+      const where = elsewhereOf(id);
+      if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; copy it there.`);
+      const file = sessions.transcriptOf(id, { env });
+      if (!file) throw new EngineError('notFound', 'This conversation has no transcript to copy yet.');
+      const s = sessions.summarize(file);
+      const from = open.get(id);
+      return make((s && s.cwd) || (from && from.cwd) || process.cwd(), { forkFrom: id, model: from ? from.getModel() : '' });
+    },
+    userMessages: async (id) => {
+      const file = sessions.transcriptOf(id, { env });
+      return file ? sessions.userMessagesOf(file) : [];
     },
     listModels: async () => {
       const kept = readModels();
