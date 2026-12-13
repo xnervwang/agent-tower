@@ -42,6 +42,7 @@
  *   src/host/agent-stop.js        the agent map's Stop button for those processes (Linux)
  *   src/host/messages.js          whether a conversation open here made the request to message another one
  *   src/host/unsent.js            messages a window kept when it closed, sent once the conversation opens again
+ *   src/host/codex-settings.js    the settings the Codex engine reads, wake-ups and detached-command notices among them
  *
  * AGENT_PLUS_CHAT_TEST_BACKEND, an absolute path to a module shaped like src/opencode/index.js, stands in for OpenCode in
  * the window tests; AGENT_PLUS_CHAT_TEST_CONTROL makes activate() return a few internals for them.
@@ -59,6 +60,7 @@ const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
 const { createChannels, pick: pickChannel, launchOf } = require('../src/engines/channels');
 const { engineOfModel } = require('../src/engines/index');
+const { codexSettings } = require('./src/host/codex-settings');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice } = require('./src/host/model-choice');
 const { createProviderConfig } = require('./src/host/provider-config');
@@ -253,10 +255,7 @@ function start(context, log, gate, channel, core) {
       engines: {
         opencode: { ...engineContext('opencode', 'OpenCode'), opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) },
         claude: engineContext('claude', 'Claude Code'),
-        codex: { ...engineContext('codex', 'Codex'), codexSettings: () => {
-          const c = vscode.workspace.getConfiguration(brand.prefix);
-          return { contextWindow: c.get('codex.contextWindow'), skillsListBudget: c.get('codex.skillsListBudget'), disabledSkills: c.get('codex.disabledSkills') };
-        } },
+        codex: { ...engineContext('codex', 'Codex'), codexSettings: () => codexSettings(vscode) },
       },
     }),
   });
