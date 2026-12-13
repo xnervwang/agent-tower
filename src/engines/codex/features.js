@@ -34,4 +34,5 @@ module.exports = [
   require('./elsewhere'),
   require('./session-list'),
   require('./background'),
+  require('./native'),
 ];
