@@ -484,22 +484,37 @@ If a native channel qualifies (see Choosing the channel), the window's answer to
 
 ## Supervisors in any agent
 
-A supervisor is a Claude Code, Codex or OpenCode conversation the user has given other conversations to look after. Claude Code Plus writes the supervisors' table, `stewards.json`, and its VS Code windows take and carry out supervisors' requests.
+A supervisor is a Claude Code, Codex or OpenCode conversation the user has given other conversations to look after. Claude Code Plus writes the supervisors' table, `stewards.json`, and its VS Code windows take and carry out supervisors' requests, until Agent Plus takes the supervisors over (see Who keeps the supervisors).
 
 A Codex or OpenCode supervisor makes a request with one of its agent's supervisor tools, and a Claude Code supervisor with `steward-relay.py`. A request to pass a message on, rename a conversation, change the supervisor's list, take a conversation over, hand one over or change the model a conversation uses goes to one of the five shared Python functions in `supervising.py`.
 
-The function first checks what it can from the supervisors' table, such as whether another supervisor leads the conversation, and writes nothing if a check fails; otherwise, it writes the request to `relay/` in the Claude Code Plus plugin data folder, with the caller's key (see Conversation keys and the supervisors' table) and the call as the tool or command received it.
+The function first checks what it can from the supervisors' table, such as whether another supervisor leads the conversation, and writes nothing if a check fails; otherwise, it writes the request to `relay/` beside the supervisors' table, with the caller's key (see Conversation keys and the supervisors' table) and the call as the tool or command received it.
 
 A Claude Code Plus window takes the request and confirms that the supervisor made the call: it checks a Claude Code supervisor's transcript or, for any other supervisor, calls Agent Plus's `confirmRequest()`, which asks the supervisor's own source. The window carries out the request and writes its answer beside it.
+
+### Who keeps the supervisors
+
+| Item | Rule |
+| --- | --- |
+| Switch record | The part `supervisors` of the machine's switch record (`src/switch-record.js`, `shared/plugin/hooks/switch_record.py`) says who keeps the table: Claude Code Plus while the part is `legacy`, Agent Plus once it is not. |
+| Folder | Claude Code Plus keeps `stewards.json`, `relay/`, `windows/` and the records beside them in its plugin data folder (see Supervisor requests). Agent Plus keeps the same files, in the same forms, in `supervisors/` in the shared folder `~/.agent-work-plan`. The shared Python finds the folder with `claude_data.supervisors()`, which `steward_table.supervisors_dir()` and `steward_table.claude_data_dir()` follow, and Claude Code's plans with `claude_data.claude_plans()`. `AGENT_PLUS_SUPERVISORS` names the folder outright, for tests only. |
+| Moving the table | `supervisors` follows `claude`. Once `claude` is no longer `legacy`, Agent Plus (`src/supervisors/migrate.js`) takes the switch record's lock, moves `supervisors` to `migrating`, merges the records into a new folder beside the target, checks that every file parses and that the table kept its entries, renames the folder into place (or moves each file into a target that exists), and moves the part to `agent-plus`. The sources, oldest first, are the precopy, Claude Code Plus's data folder and the target; a record two of them have takes the newer file, and `stewards.json` takes each entry of `stewards`, `leads` and `tickets` from the newer table and keeps fields it does not know. A move that stops leaves the part `migrating` and runs again. |
+| Precopy | While both parts are `legacy`, Agent Plus copies the table and its records, read only and only the files that changed, into `~/.agent-plus/migrate/supervisors/precopy/` at most every 10 minutes: Claude Code deletes a plugin's data folder when the plugin is uninstalled. |
+| Which window acts | While Agent Plus keeps the table, the window that shows the asking conversation takes its requests: the supervisor's, or for a handoff the conversation's. It confirms each with `confirmRequest()`, a Claude Code supervisor's too, and carries it out with the core's own calls: `deliver()`, `rename()`, `closeConversation()`, `resumeConversation()`, `setModel()`, `answerDraft()`, `archive()`, and the source's `runSessionAction('create')` for `--open`, which that window carries out only when its first folder is the folder named. The same window sends that supervisor its notices (see Notices and hand-offs) and keeps its switches. |
+| Window entries | Each window writes `windows/<pid>.json` beside the table, `{ pid, at, name, folders, sessions }`, `sessions` being the keys of the conversations it shows (`shared/host/window-entries.js`). The shared Python reads them to find a window. |
+| Plan paths | A table Agent Plus writes has a plan file under `paths` for every conversation on a list, a Claude Code conversation's too. A reader takes the recorded path first (`steward_table.plan_path()`). |
+| Not carried out | Agent Plus refuses `--transfer`. It carries out `--draft` and `--archive` only for a supervisor whose source confirms the kinds `draft` and `archive`. |
+| The interface | While Agent Plus keeps the table, `stewardsOf()`, `stewardOf()` and the supervisors in the plan summaries answer from it first, as a source that lists `'stewardList'` would. |
+| The panel | While Agent Plus keeps the table, its Supervisor panel (view `agentPlus.supervisor` in the panel container `agentPlusSupervisor`, shown while the context key `agentPlus.supervisorsKept` is set) is about the conversation in front, of any agent. |
 
 ### Taking part
 
 | Item | Rule |
 | --- | --- |
-| Source feature `'supervise'` | The source gives its model the supervisor skill (`shared/plugin/skills/supervisor/SKILL.md`, which `sync-shared.js` fills in from the agent's `supervisor-skill.txt`) and the seven tools in Supervisor tools. Its `madeRequest` recognises `relay`, `manage`, `take-lead`, `hand-over` and `model` (see Confirming a request). |
+| Source feature `'supervise'` | The source gives its model the supervisor skill (`shared/plugin/skills/supervisor/SKILL.md`, which `sync-shared.js` fills in from the agent's `supervisor-skill.txt`) and the seven tools in Supervisor tools. Its `madeRequest` recognises `relay`, `manage`, `take-lead`, `hand-over` and `model` (see Confirming a request), and a Claude Code conversation's source also `close`, `open`, `resume` and `handoff`, which only `steward-relay.py` makes. |
 | Core feature `'supervise'` | An entry of `allConversations()` has `supervises: true` when its source lists `'supervise'` in its `features`. The field is absent otherwise. |
-| Core feature `'confirmRequest'` | The core provides `confirmRequest(sourceId, sessionId, kind, text, details)`. Only extensions that depend on Agent Plus call it: Claude Code Plus calls it for a supervisor other than a Claude Code conversation (see Confirming a request). |
-| Codex and OpenCode supervisors | Claude Code Plus must be installed on the machine and open in a VS Code window. Without such a window, a request that passes the shared functions' checks comes back `untaken`, and the `reason` says so. |
+| Core feature `'confirmRequest'` | The core provides `confirmRequest(sourceId, sessionId, kind, text, details)`. Claude Code Plus calls it for a supervisor other than a Claude Code conversation, and Agent Plus for every supervisor while it keeps the table (see Confirming a request). |
+| Codex and OpenCode supervisors | While Claude Code Plus keeps the table, it must be installed on the machine and open in a VS Code window; while Agent Plus does, the supervisor must be open in a VS Code window. Without such a window, a request that passes the shared functions' checks comes back `untaken`, and the `reason` says so. |
 
 ### Conversation keys and the supervisors' table
 
@@ -529,7 +544,7 @@ Claude Code Plus, Codex Plus and OpenCode Agent Plus each copy the Python functi
 
 | Item | Rule |
 | --- | --- |
-| `supervising.py` | Writes requests through the five functions below. `data` is Claude Code Plus's plugin data folder, `steward_table.claude_data_dir()` when `None`. Each returns a dict with at least `outcome` and `reason` and passes back the window's answer unchanged. `succeeded(result, kind)` says whether the request was carried out. |
+| `supervising.py` | Writes requests through the five functions below. `data` is the plugin data folder a Claude Code script was given, or `None`; the table and `relay/` are in `steward_table.supervisors_dir(data)` (see Who keeps the supervisors). Each returns a dict with at least `outcome` and `reason` and passes back the window's answer unchanged. `succeeded(result, kind)` says whether the request was carried out. |
 | `request_relay(caller, to, text, action="send", asked=False, via="tool", data=None, wait=15.0, claimed_wait=50.0, said_at=None)` | Writes a `relay` request. `said_at`, the time of the user's message that asked for the rename in epoch milliseconds, is for `steward-relay.py --said-at` only and puts `saidAt` in the request. |
 | `request_manage(caller, op, key="", value="", via="tool", data=None, wait=15.0, claimed_wait=25.0)` | Writes a `manage` request. |
 | `request_take_lead(caller, key, ask=False, via="tool", data=None, wait=15.0, claimed_wait=25.0)` | Writes a `take-lead` request. |
@@ -544,7 +559,7 @@ Claude Code Plus, Codex Plus and OpenCode Agent Plus each copy the Python functi
 
 | Item | Rule |
 | --- | --- |
-| Folder | `steward-relay.py` and the shared functions write to `relay/` in Claude Code Plus's plugin data folder, `<CLAUDE_CONFIG_DIR or ~/.claude>/plugins/data/agent-work-plan-claude-code-plus/relay/`, or under the data folder's earlier name, `EARLIER_NAME` in `shared/plugin/hooks/claude_data.py`. Code that reads or writes `relay/` uses the data folder of the new name once it holds the file `data-folder.json`, and the one of the earlier name otherwise, by the rule of `shared/plugin/hooks/claude_data.py`, which `steward_table.claude_data_dir()` follows. Claude Code Plus's `src/relay.js` watches `relay/`. |
+| Folder | `steward-relay.py` and the shared functions write to `relay/` in Claude Code Plus's plugin data folder, `<CLAUDE_CONFIG_DIR or ~/.claude>/plugins/data/agent-work-plan-claude-code-plus/relay/`, or under the data folder's earlier name, `EARLIER_NAME` in `shared/plugin/hooks/claude_data.py`. Code that reads or writes `relay/` uses the data folder of the new name once it holds the file `data-folder.json`, and the one of the earlier name otherwise, by the rule of `shared/plugin/hooks/claude_data.py`, which `steward_table.claude_data_dir()` follows. Claude Code Plus's `src/relay.js` watches `relay/`. While Agent Plus keeps the table, `relay/` is in its folder instead (see Who keeps the supervisors), and `src/supervisors/relay.js` takes the requests. |
 | Request | `<id>.v4.json` holds `{ id, action, to, text, at, seq, steward, term, ask?, asked?, saidAt?, source?, model?, effort? }`. `at` is when the request was written, in epoch milliseconds. `seq` numbers requests sent to the conversation named by `to`. Each change of lead increases the conversation's `term` under `leads` in `stewards.json` by one, and `term` in the request carries that value. When a request renames, closes, resumes or changes the model of another agent's conversation, `source` holds that conversation's source id. For `ask` and `asked`, see `take-lead` and `relay` under Supervisor request kinds. `action` is `send` or `rename` for `relay`, `take`, `drop`, `all` or `new` for `manage`, or `take-lead`, `hand-over` or `model` (see Supervisor request kinds). Each request a shared function writes, including one from `steward-relay.py`, also has `caller`, `via` and `call`. |
 | `caller` | The caller's key has the same value as `steward`. Claude Code Plus checks a bare id against the caller's transcript and calls `confirmRequest()` for a caller with a `<sourceId>:<sessionId>` key. |
 | `via` | `'command'` for a command line or `'tool'` for a Codex MCP tool or an OpenCode plugin tool. |
@@ -566,7 +581,7 @@ Claude Code Plus, Codex Plus and OpenCode Agent Plus each copy the Python functi
 | --- | --- |
 | `confirmRequest(sourceId, sessionId, kind, text, details)` | Returns `Promise<boolean>` and never rejects. It resolves to `true` only when every rule below holds. |
 | Window and source | The window is outside Restricted Mode. A source with id `sourceId` is registered in that window, lists `'supervise'` in its `features` and has `madeRequest`. |
-| Arguments | `sourceId` and `sessionId` are usable ids (see Ids in Timing and limits). `kind` is `relay`, `manage`, `take-lead`, `hand-over` or `model`. `text` is a string of at most 20000 characters and may be `''`. `details` is a plain object. |
+| Arguments | `sourceId` and `sessionId` are usable ids (see Ids in Timing and limits). `kind` is `relay`, `manage`, `take-lead`, `hand-over`, `model`, `close`, `open`, `resume` or `handoff`. `text` is a string of at most 20000 characters and may be `''`. `details` is a plain object. |
 | Copy of `details` | The core passes `madeRequest` a frozen shallow copy of `details` that keeps only fields whose values are strings, finite numbers or booleans. |
 | Source's answer | `madeRequest(sessionId, kind, text, details)` returns `true` or a `Promise` that resolves to `true` within 10 seconds. |
 
@@ -585,6 +600,10 @@ Claude Code Plus, Codex Plus and OpenCode Agent Plus each copy the Python functi
 | `take-lead` | `supervise_take_lead` | `''` | `key`: the conversation's key or bare id. `ask`: boolean, default `false`; `true` makes the window reply with a question for the user before the supervisor takes the conversation over. |
 | `hand-over` | `supervise_hand_over` | The tool's `text` parameter: a short note for the conversation being handed over. | `key`: the conversation's key or bare id. |
 | `model` | `supervise_model` | `''` | `key`: the conversation's key or bare id. `model`: the model id, default `''` (keep the model). `effort`: the effort, default `''` (keep the effort if the model takes it, else the model's default). |
+| `close` | `steward-relay.py --close` (`via` `'command'`) | `''` | `to`: the conversation's key or bare id. `confirmed`: boolean, `true` only with `--confirmed`. |
+| `open` | `steward-relay.py --open` | What it read on standard input: the new conversation's first message. | `folder`: the folder, an absolute path. `temp`: boolean, `true` only with `--temp`. |
+| `resume` | `steward-relay.py --resume` | What it read on standard input, `''` without a here-document. | `to`: the conversation's key or bare id. |
+| `handoff` | `steward-relay.py --handoff` | What it read on standard input. | None. |
 
 ### The supervisor's first line
 

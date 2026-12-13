@@ -131,8 +131,11 @@ function activate(context) {
     id: 'codex',
     label: 'Codex',
     extensionId: 'xnervwang.codex-plus',
-    features: ['brief', 'prefill', 'sessions', 'sessionImport', 'sessionSeen', 'sessionClose', 'accountInfo', 'sessionsNotice', 'temporary', 'messages', 'stewardList',
-      'stewardManaged', 'setModel'],
+    /* configure({ supervise: true }) offers its conversations as supervisors too, for the Supervisor panel's step. */
+    get features() {
+      return ['brief', 'prefill', 'sessions', 'sessionImport', 'sessionSeen', 'sessionClose', 'accountInfo', 'sessionsNotice', 'temporary', 'messages', 'stewardList',
+        'stewardManaged', 'setModel'].concat(state.supervise ? ['supervise'] : []);
+    },
     logo: { light: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')), dark: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')) },
     planPath: (id) => path.join(plans, `${id}.json`),
     planDir: () => plans,

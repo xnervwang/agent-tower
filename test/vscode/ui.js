@@ -4593,6 +4593,62 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   /* Closing, reopening and archiving another agent's conversation (docs/protocol.md, closeConversation(),
      resumeConversation() and archive()). The step calls them through the interface, as a Claude Code Plus window does
      for a supervisor. */
+  /* The Supervisor panel (src/supervisors/view.js) once the machine's switch record has Agent Plus keep the supervisors:
+     the record is written in this run's home folder, which the window watches. The Codex stand-in offers its
+     conversations as supervisors for this step, so the conversation in front can supervise the others. */
+  await step('supervisor-panel', async () => {
+    needs('first-start');
+    const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus;';
+    const VIEW_ID = 'agentPlus.supervisor';
+    const record = path.join(profile.home, '.agent-plus', 'switch.json');
+    const part = (state) => ({ state, since: Date.now(), by: 'take-over' });
+    await src('return src.configure({ supervise: true, canDeliver: true, outcome: { outcome: "submitted" } });');
+    await conversations([conv('svp-lead', 'Release supervisor', 'idle', 'stopped'), conv('svp-a', 'Port the parser', 'working', 'working'),
+      conv('svp-b', 'Docs pass', 'idle', 'stopped')]);
+    fs.mkdirSync(path.dirname(record), { recursive: true });
+    fs.writeFileSync(record, JSON.stringify({ format: 1, parts: { claude: part('agent-plus'), supervisors: part('agent-plus') } }, null, 2) + '\n');
+    const frameOf = (title) => until(async () => {
+      for (const f of page.frames()) {
+        try { if (await f.evaluate((t) => { const h = document.querySelector('#body h2'); return !!h && h.textContent === t; }, title)) return f; } catch (_) { /* not that frame */ }
+      }
+      return null;
+    }, 20000, 300);
+    try {
+      await openConv('svp-a');
+      await openConv('svp-b');
+      await openConv('svp-lead');
+      await frontIs('Release supervisor');
+      const entry = path.join(profile.shared, 'supervisors', 'windows', `${await call('return process.pid;')}.json`);
+      const kept = await until(() => fs.existsSync(entry), 90000, 500);
+      check(!!kept, 'once the switch record has the supervisors at agent-plus, the window keeps them in the shared folder and writes its entry beside the table', entry);
+      await exec(`${VIEW_ID}.focus`);
+      const f = await frameOf('Supervisor: Release supervisor');
+      check(!!f, 'the Supervisor panel opens in the bottom panel about the conversation in front', f ? 'found' : 'no frame');
+      if (!f) return;
+      const rows = () => f.evaluate(() => [...document.querySelectorAll('li')].map((li) => ({ title: li.querySelector('.title').textContent,
+        ticked: li.querySelector('input').checked, role: (li.querySelector('.role') || { textContent: '' }).textContent })));
+      const before = await until(async () => { const r = await rows(); return r.length === 2 && r; }, 15000, 300);
+      check(!!before && before.every((r) => !r.ticked) && sameList(before.map((r) => r.title).sort(), ['Docs pass', 'Port the parser']),
+        'it lists the other two open conversations under their agent, none ticked', before);
+      await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its view starts with the heading Supervisor: Release supervisor, then two switches, All, including new ones and New conversations, both off, the buttons Select all and Clear, and a line Manages 0. Under a heading Codex are two rows, Docs pass and Port the parser, each with an unticked checkbox; Port the parser has a green dot before its title.' },
+        page.locator('#workbench\\.parts\\.panel'));
+      await f.click('input[data-key="codex:svp-a"]');
+      const after = await until(async () => { const r = await rows(); const a = r.find((x) => x.title === 'Port the parser'); return a && a.ticked && a.role === 'Lead' && r; }, 15000, 300);
+      const stewards = await call(`${API} return api.stewardsOf('codex', 'svp-a');`);
+      check(!!after && sameList((stewards || []).map((s) => [s.sessionId, s.lead, s.title]), [['svp-lead', true, 'Release supervisor']]),
+        'a tick in the panel makes the conversation in front its lead supervisor, which the core\'s stewardsOf() reports', { after, stewards });
+      const count = await f.evaluate(() => document.querySelector('.count').textContent);
+      check(/^Manages 1/.test(count), 'and the line under the switches counts it', count);
+      await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: Port the parser is now ticked and has a small Lead label after its dot; Docs pass is unticked; the line under the switches reads Manages 1.' },
+        page.locator('#workbench\\.parts\\.panel'));
+      await f.click('button[data-act="clear"]');
+      await until(async () => (await rows()).every((r) => !r.ticked), 15000, 300);
+    } finally {
+      await src('return src.configure({ supervise: false });');
+      try { fs.unlinkSync(record); } catch (_) { /* written by no one else */ }
+    }
+  });
+
   await step('conversation-actions', async () => {
     needs('first-start');
     const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus;';

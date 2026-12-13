@@ -321,6 +321,11 @@
           "id": "agentPlusPanel",
           "title": "Conversations",
           "icon": "images/sidebar.svg"
+        },
+        {
+          "id": "agentPlusSupervisor",
+          "title": "Supervisor",
+          "icon": "images/supervisor.svg"
         }
       ]
     },
@@ -343,6 +348,14 @@
           "id": "agentPlus.answer",
           "name": "Answer",
           "when": "!agentPlus.alone && config.agentPlus.conversationsView"
+        }
+      ],
+      "agentPlusSupervisor": [
+        {
+          "type": "webview",
+          "id": "agentPlus.supervisor",
+          "name": "Supervisor",
+          "when": "!agentPlus.alone && agentPlus.supervisorsKept"
         }
       ],
       "agentPlusSessions": [

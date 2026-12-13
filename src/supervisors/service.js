@@ -267,12 +267,21 @@ function create(deps) {
     tick: (s, key, on) => {
       const t = table.read(dir);
       if (!t[s] && table.stewardsOf(t, s).length) return { outcome: 'refused', reason: 'a supervisor manages this conversation' };
-      if (on) { table.claim(dir, s, [key]); return tick(s, key); }
       table.claim(dir, s, [key]);
-      return { outcome: untick(s, key) ? 'unticked' : 'already' };
+      if (!on) return { outcome: untick(s, key) ? 'unticked' : 'already' };
+      if (t[s]) return tick(s, key);
+      /* The first tick makes the conversation a supervisor. */
+      table.setManaged(s, [key], namesOf([key]), { dir, paths: pathsOf([key]), title: titleOf(s), now: now() });
+      changed();
+      return { outcome: table.read(dir)[s] ? 'ticked' : 'refused', reason: '' };
     },
     setSwitch,
-    selectAll: (s, list2) => { for (const k of list2) if (!(table.read(dir)[s] || { manages: [] }).manages.includes(k)) tick(s, k); },
+    selectAll: (s, list2) => {
+      const t = table.read(dir)[s];
+      const all = [...new Set((t ? t.manages : []).concat(list2))];
+      table.setManaged(s, all, namesOf(all), { dir, paths: pathsOf(all), title: titleOf(s), now: now() });
+      changed();
+    },
     clear: (s) => { const t = table.read(dir)[s]; if (!t) return; table.setManaged(s, [], {}, { dir, now: now(), title: titleOf(s) }); changed(); },
     untickClosed: (s) => {
       const t = table.read(dir)[s];
