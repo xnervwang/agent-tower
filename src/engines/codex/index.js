@@ -26,6 +26,7 @@ const os = require('os');
 const path = require('path');
 const { startAppServer } = require('./app-server');
 const { createConversation } = require('./conversation');
+const { readWhole } = require('./history-read');
 const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./mapper');
 const { lockHolders, holderOfThread, isUnder, isHeldError, seesLocks, pidAlive, HOST_ENV, HOSTS_DIR } = require('./holders');
 const { configFor, skillsConfigOf, tidy } = require('./codex-config');
@@ -61,6 +62,11 @@ const MODEL_PAGES = 5;
 const NO_RECORD = /no rollout found/i;
 /* What thread/resume answers for a conversation in Codex's archive, which has to come out of it to open. */
 const ARCHIVED = /\bis archived\b/i;
+/* What thread/name/set answers for a thread Codex keeps nothing of on disk. */
+const NO_METADATA = /does not support metadata updates/i;
+/* How long a listing waits for the fields a part reads for a row it has not read before (a goal, say); what comes
+   later reaches the list with the next onDidChangeSessions. */
+const ROW_FIELDS_WAIT_MS = 1500;
 
 /* The codex program that Codex's VS Code extension ships under bin/<platform>/ in `extensionPath`. */
 function bundledCodex(extensionPath, { platform = process.platform, arch = process.arch } = {}) {
@@ -169,22 +175,37 @@ function createEngine(ctx = {}) {
     return onPath(baseEnv) || bundledCodex(codexExtension(ctx.home || os.homedir())) || '';
   }
 
+  /* The open conversation that started sub-agent `threadId`, with the sub-agent's title, or null. */
+  function parentOf(threadId) {
+    for (const c of open.values()) {
+      const title = typeof c._childTitle === 'function' ? c._childTitle(threadId) : undefined;
+      if (title !== undefined) return { conv: c, title };
+    }
+    return null;
+  }
+
   /* `channel` is the name of the channel whose app-server sent it. */
   function route(method, p, channel) {
     const threadId = String(p.threadId || (p.thread && p.thread.id) || '');
     const conv = threadId && open.get(threadId);
     if (conv) conv._onNotification(method, p);
+    /* A sub-agent's request answered elsewhere is settled in the conversation that showed it. */
+    else if (method === 'serverRequest/resolved' && threadId) { const up = parentOf(threadId); if (up) up.conv._onNotification(method, p); }
     /* Codex writes a conversation down with its first turn, so from then on it is not one that was never sent. */
     if (method === 'turn/started' && threadId && unsent.get(threadId)) unsent.drop(threadId);
     each('onNotification', method, p, channel);
     if (method === 'thread/started' || method === 'thread/status/changed' || method === 'thread/name/updated' || method === 'turn/completed'
-      || method === 'thread/archived' || method === 'thread/deleted') fireSessions(threadId ? { sessionId: threadId } : {});
+      || method === 'thread/archived' || method === 'thread/unarchived' || method === 'thread/deleted') fireSessions(threadId ? { sessionId: threadId } : {});
   }
 
+  /* A sub-agent's thread is open in no tab: its approvals and questions go to the conversation that started it, which
+     names the sub-agent they came from. */
   async function routeRequest(method, p, rpcId) {
     const threadId = String(p.threadId || p.conversationId || '');
     const conv = threadId && open.get(threadId);
     if (conv) return conv._onServerRequest(method, p, rpcId);
+    const up = threadId ? parentOf(threadId) : null;
+    if (up) return up.conv._onServerRequest(method, p, rpcId, { childId: threadId, title: up.title });
     throw { code: -32601, message: `${method} is for a thread that is not open in this window` };
   }
 
@@ -422,11 +443,23 @@ function createEngine(ctx = {}) {
       if (!part) throw new EngineError('unsupported', 'The Codex engine has no session list part');
       const rows = await part.listing.rows(s, opts);
       const channel = pick().name;
-      return rows.map(({ info, thread: t }) => {
+      /* A part's sessionInfo() may answer with a Promise, for a row whose fields it has to read first: the listing
+         waits for those a little (ROW_FIELDS_WAIT_MS) and goes on without the ones that take longer. */
+      const later = [];
+      const listed = rows.map(({ info, thread: t }) => {
         noteModel(info.id, t && t.model);
-        for (const more of each('sessionInfo', info, t)) Object.assign(info, more || {});
-        return { ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel };
+        for (const more of each('sessionInfo', info, t)) {
+          if (more && typeof more.then === 'function') later.push(Promise.resolve(more).then((m) => Object.assign(info, m || {}), (e) => log(`sessionInfo: ${e.message}`)));
+          else Object.assign(info, more || {});
+        }
+        return info;
       });
+      if (later.length) {
+        let timer = null;
+        await Promise.race([Promise.all(later), new Promise((r) => { timer = setTimeout(r, Number.isFinite(ctx.rowFieldsWaitMs) ? ctx.rowFieldsWaitMs : ROW_FIELDS_WAIT_MS); })]);
+        clearTimeout(timer);
+      }
+      return listed.map((info) => ({ ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel }));
     },
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
     async createSession(cwd, opts = {}) {
@@ -509,6 +542,10 @@ function createEngine(ctx = {}) {
       try {
         await s.request('thread/name/set', params);
       } catch (e) {
+        /* A thread Codex does not write down (one started as ephemeral) has nowhere to keep a name. */
+        if (NO_METADATA.test(String((e && e.message) || ''))) {
+          throw Object.assign(new EngineError('unsupported', 'This conversation cannot be renamed: Codex keeps no record of it to hold the name.'), { engine: ID });
+        }
         /* Codex keeps no name for a conversation in its archive, and answers as if it had no record of it. */
         if (!NO_RECORD.test(String((e && e.message) || ''))) throw e;
         try { await s.request('thread/unarchive', { threadId: id }); } catch (_) { throw e; }
@@ -545,7 +582,7 @@ function createEngine(ctx = {}) {
     },
     async userMessages(id) {
       const s = await server();
-      const r = await s.request('thread/read', { threadId: id, includeTurns: true });
+      const r = await readWhole(s, id);
       const out = [];
       for (const turn of (r && r.thread && r.thread.turns) || []) {
         for (const item of turn.items || []) {
@@ -558,7 +595,7 @@ function createEngine(ctx = {}) {
     /* Replays a conversation without loading it, for a tab whose conversation another process holds. */
     async readHistory(id) {
       const s = await server();
-      const r = await s.request('thread/read', { threadId: id, includeTurns: true });
+      const r = await readWhole(s, id);
       return historyEvents(r && r.thread);
     },
     async dispose() {

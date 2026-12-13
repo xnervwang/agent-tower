@@ -1,0 +1,85 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The stand-in app-server's answers for test/parts/96s-codex-leftovers.js, loaded through FAKE_CODEX_EXTRA.
+ *
+ *   turn/start "subagent"            a turn that starts sub-agent CHILD, which then asks to run a command; the turn's reply
+ *                                    names the decision it got
+ *   turn/start "edit-choice"         a file change approval that asks to write under /w/src; the reply names the decision
+ *   turn/start "nonblocking"         an input request Codex answers by itself in 30 s (isBlocking false)
+ *   turn/start "mcp-approval"        Codex asking, through an elicitation, to approve the docs server's search tool
+ *   turn/start "settings-elsewhere"  another client changes the thread's settings during the turn
+ *   turn/start "unarchived"          another client takes UNARCHIVED out of the archive
+ *   thread/settings/update           answered, and written to the request log like every request
+ *   thread/name/set of EPHEMERAL     refused as Codex refuses a thread it keeps nothing of
+ *   thread/turns/list                the turns of a thread the stand-in started or resumed, oldest first for "asc"
+ */
+const CHILD = '01a2cccc-0000-7000-8000-0000000000c1';
+const EPHEMERAL = '01a2eeee-0000-7000-8000-0000000000e9';
+const UNARCHIVED = '01a2aaaa-0000-7000-8000-0000000000a1';
+
+const textOf = (params) => ((params.input || []).find((c) => c.type === 'text') || {}).text || '';
+
+async function run(threadId, turnId, text, fake) {
+  const n = (method, params) => fake.send({ method, params: { threadId, turnId, ...params } });
+  const reply = (t) => n('item/completed', { item: { type: 'agentMessage', id: `m-${turnId}`, text: t }, completedAtMs: Date.now() });
+  const end = () => n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
+  n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
+  if (text === 'subagent') {
+    n('item/completed', { item: { type: 'collabAgentToolCall', id: 'sp1', tool: 'spawnAgent', prompt: 'Check the tests', receiverThreadIds: [CHILD],
+      agentsStates: { [CHILD]: { status: 'running', message: null } }, status: 'completed' }, completedAtMs: Date.now() });
+    const r = await fake.ask('item/commandExecution/requestApproval', { threadId: CHILD, turnId: 'child-turn', itemId: 'cc1', startedAtMs: Date.now(),
+      command: 'make test', cwd: '/w', reason: 'runs the tests' });
+    reply(`The sub-agent was told ${r && r.decision}.`);
+  } else if (text === 'edit-choice') {
+    const change = { path: '/w/src/a.js', kind: { type: 'update', move_path: null }, diff: '@@ -1 +1 @@\n-a\n+b' };
+    n('item/started', { item: { type: 'fileChange', id: 'f3', status: 'inProgress', changes: [change] }, startedAtMs: Date.now() });
+    const r = await fake.ask('item/fileChange/requestApproval', { threadId, turnId, itemId: 'f3', startedAtMs: Date.now(), reason: 'fixes the bug', grantRoot: '/w/src' });
+    reply(`The file change was told ${r && r.decision}.`);
+  } else if (text === 'nonblocking') {
+    const r = await fake.ask('item/tool/requestUserInput', { threadId, turnId, itemId: 'q2', isBlocking: false, autoResolutionMs: 30000,
+      questions: [{ id: 'pick', header: 'Pick', question: 'Which one?', isOther: false, isSecret: false, options: [{ label: 'a', description: '' }, { label: 'b', description: '' }] }] });
+    reply(`Picked ${r && r.answers && r.answers.pick ? r.answers.pick.answers.join(',') : 'nothing'}.`);
+  } else if (text === 'mcp-approval') {
+    const r = await fake.ask('mcpServer/elicitation/request', { threadId, turnId, serverName: 'docs', mode: 'form', message: 'Allow the docs server to run search?',
+      requestedSchema: { type: 'object', properties: {} }, _meta: { codex_approval_kind: 'mcp_tool_call', tool_name: 'search' } });
+    reply(`The tool call was ${r && r.action}.`);
+  } else if (text === 'settings-elsewhere') {
+    fake.send({ method: 'thread/settings/updated', params: { threadId, threadSettings: { model: 'gpt-mini', effort: 'low', modelProvider: 'test' } } });
+    reply('Settings changed elsewhere.');
+  } else if (text === 'unarchived') {
+    fake.send({ method: 'thread/unarchived', params: { threadId: UNARCHIVED } });
+    reply('Unarchived elsewhere.');
+  }
+  end();
+}
+
+const TEXTS = new Set(['subagent', 'edit-choice', 'nonblocking', 'mcp-approval', 'settings-elsewhere', 'unarchived']);
+
+function handle(method, params, fake) {
+  if (method === 'turn/start' && TEXTS.has(textOf(params))) {
+    const turnId = `turn-${fake.uuid()}`;
+    fake.reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
+    setImmediate(() => { run(params.threadId, turnId, textOf(params), fake); });
+    return true;
+  }
+  if (method === 'thread/settings/update') { fake.reply({}); return true; }
+  if (method === 'thread/name/set' && params.threadId === EPHEMERAL) {
+    fake.fail(`ephemeral thread does not support metadata updates: ${EPHEMERAL}`);
+    return true;
+  }
+  if (method === 'thread/turns/list') {
+    const t = fake.threads.get(params.threadId);
+    if (!t) { fake.fail(`no rollout found for thread id ${params.threadId}`); return true; }
+    const turns = (t.turns || []).slice();
+    if (params.sortDirection !== 'asc') turns.reverse();
+    fake.reply({ data: turns.map((x) => ({ ...x, items: params.itemsView === 'full' ? x.items : [], itemsView: params.itemsView || 'summary' })), nextCursor: null });
+    return true;
+  }
+  return false;
+}
+
+module.exports = { handle, CHILD, EPHEMERAL, UNARCHIVED };
