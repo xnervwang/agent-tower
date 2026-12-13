@@ -1,0 +1,233 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What the Codex source of the chat pages (chat/src/host/engine-source.js) makes of the fields the Codex engine puts on
+ * its listed rows, through the backend's normalisation (chat/src/host/backend.js normInfo): a goal as a badge with
+ * Pause, Resume and Clear Goal, the places it is open elsewhere, sub-agents and background runs, other worktrees, the
+ * agent's own unread mark; and what the source hands the engine back: read marks, the import of Codex's own list, what
+ * a deletion removes, and the goal commands of the command palette. Against stand-ins for VS Code, Agent Plus, the
+ * engine module and the session manager.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const ACTIVE = '01a20000-0000-7000-8000-0000000d0001';
+const PAUSED = '01a20000-0000-7000-8000-0000000d0002';
+const DONE = '01a20000-0000-7000-8000-0000000d0003';
+const HELD = '01a20000-0000-7000-8000-0000000d0004';
+const CHILD = '01a20000-0000-7000-8000-0000000d0005';
+const EXEC = '01a20000-0000-7000-8000-0000000d0006';
+const TREE = '01a20000-0000-7000-8000-0000000d0007';
+const FRESH = '01a20000-0000-7000-8000-0000000d0008';
+const OUTSIDE = '01a20000-0000-7000-8000-0000000d0009';
+const CC = 'c1a0d000-1111-4222-8333-444455550001';
+
+module.exports = async ({ eq, ok, bad, root, tmp }) => {
+  const { registerAll, changeGoal } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
+  const { createBackend, normInfo } = require(path.join(root, 'chat', 'src', 'host', 'backend.js'));
+  const { EngineError } = require(path.join(root, 'src', 'engines', 'contract.js'));
+
+  const goal = (status, extra = {}) => ({ status, objective: 'Ship the parser', tokensUsed: 1200, tokenBudget: 50000, timeUsedSeconds: 30,
+    createdAt: 1, updatedAt: 2, actions: status === 'active' ? ['pause', 'clear'] : status === 'complete' ? ['clear'] : ['resume', 'clear'], ...extra });
+  const place = { kind: 'terminal', label: 'terminal pts/9 in ~/proj', detail: ['process 4242', 'folder /w/app', 'command codex', 'in tmux'], running: false };
+  /* Rows as the Codex engine lists them (src/engines/codex/session-list.js, goals.js, elsewhere.js). */
+  const rows = [
+    { id: ACTIVE, title: 'Parser', cwd: '/w/app', createdAt: 1, lastActiveAt: 900, status: 'idle', kind: 'user', branch: 'feature/parser', goal: goal('active') },
+    { id: PAUSED, title: 'Docs', cwd: '/w', createdAt: 1, lastActiveAt: 800, status: 'idle', kind: 'user', goal: goal('paused', { tokenBudget: null, tokensUsed: 300 }) },
+    { id: DONE, title: 'Done', cwd: '/w', createdAt: 1, lastActiveAt: 700, status: 'idle', kind: 'user', goal: goal('complete') },
+    { id: HELD, title: 'In a terminal', cwd: '/w', createdAt: 1, lastActiveAt: 600, status: 'idle', kind: 'user', elsewhere: [place], unseen: true, lastReplyAt: 650, lastUserAt: 640 },
+    { id: CHILD, title: 'Hubble', cwd: '/w', createdAt: 1, lastActiveAt: 500, status: 'idle', kind: 'subagent', parentId: ACTIVE },
+    { id: EXEC, title: 'codex exec', cwd: '/w', createdAt: 1, lastActiveAt: 400, status: 'idle', kind: 'background', parentId: ACTIVE },
+    { id: TREE, title: 'Other tree', cwd: '/elsewhere/app-fix', createdAt: 1, lastActiveAt: 300, status: 'idle', kind: 'user', worktree: 'app-fix' },
+    { id: OUTSIDE, title: 'Not here', cwd: '/other', createdAt: 1, lastActiveAt: 200, status: 'idle', kind: 'user' },
+    { id: CC, title: 'Claude', cwd: '/w', createdAt: 1, lastActiveAt: 100, status: 'idle' },
+  ];
+  const engines = Object.fromEntries(rows.map((r) => [r.id, r.id === CC ? 'claude' : 'codex']));
+  engines[FRESH] = 'codex';
+
+  /* ── the backend keeps the fields ── */
+  {
+    const n = normInfo({ ...rows[3], kind: 'subagent', parentId: ACTIVE, branch: 'main', worktree: 'app-fix', goal: goal('active') });
+    eq([n.kind, n.parentId, n.branch, n.worktree, n.unseen, n.elsewhere, n.goal && n.goal.status],
+      ['subagent', ACTIVE, 'main', 'app-fix', true, [place], 'active'], 'the backend keeps the kind, parent, branch, worktree, unread mark, places elsewhere and goal of a row');
+    const plain = normInfo({ id: ACTIVE, kind: 'odd', goal: 'active', elsewhere: 'terminal', unseen: 'yes' });
+    eq(['kind', 'goal', 'elsewhere', 'unseen', 'parentId'].filter((k) => k in plain), [], 'and drops them when they are not of their shapes');
+  }
+
+  /* An engine module with the Codex engine's methods this source calls. */
+  const asked = [];
+  const sessionsFired = [];
+  let pauseError = null;
+  const goals = new Map([[ACTIVE, goal('active')], [PAUSED, goal('paused')]]);
+  const engine = {
+    goalOf: async (id) => goals.get(id) || null,
+    pauseGoal: async (id) => { asked.push(['pauseGoal', id]); if (pauseError) throw pauseError; return goal('paused'); },
+    resumeGoal: async (id) => { asked.push(['resumeGoal', id]); return goal('active'); },
+    clearGoal: async (id) => { asked.push(['clearGoal', id]); return goals.has(id); },
+    markSeen: async (ids, seen) => { asked.push(['markSeen', ids, seen]); return ids.map((sessionId) => ({ sessionId, outcome: 'done', reason: '' })); },
+    importSessions: async (args) => { asked.push(['importSessions', args]); return { archived: [{ sessionId: DONE, at: 0 }], groups: [], pinned: [], colors: {} }; },
+    describeDeletion: async (ids, opts) => { asked.push(['describeDeletion', ids, opts]); return ids.map((sessionId) => ({ sessionId, what: 'Codex\'s record of it (1.5 KB)' })); },
+  };
+  let deleteError = null;
+  const module_ = {
+    create: () => ({
+      listSessions: async () => rows,
+      onDidChangeSessions: (fn) => { sessionsFired.push(fn); return { dispose() {} }; },
+      engineOf: (id) => engines[id] || '',
+      engine: (id) => (id === 'codex' ? engine : null),
+      renameSession: async () => {},
+      deleteSession: async (id) => { asked.push(['deleteSession', id]); if (deleteError) throw deleteError; },
+    }),
+  };
+  const backend = createBackend({ load: () => module_ });
+
+  const registered = [];
+  const core = {
+    registerSource: (s) => { registered.push(s); return { accepted: true, registration: { dispose: () => registered.splice(registered.indexOf(s), 1) } }; },
+  };
+  const vscode = {
+    Uri: { file: (fsPath) => ({ fsPath }) },
+    extensions: { getExtension: () => undefined },
+    workspace: { isTrusted: true },
+    window: { tabGroups: { activeTabGroup: { activeTab: null }, onDidChangeTabs: () => ({ dispose() {} }) } },
+  };
+  /* Conversations open in this window, with the Codex conversation's goal() of the engine. */
+  const snaps = new Map();
+  const convGoals = new Map();
+  const manager = {
+    has: (id) => snaps.has(id),
+    snapshot: (id) => (snaps.has(id) ? { ...snaps.get(id) } : null),
+    get: (id) => (snaps.has(id) ? { conversation: { goal: () => convGoals.get(id) || null } } : null),
+    list: () => [...snaps.values()].map((s) => ({ ...s })),
+    panelOf: () => null,
+    send: () => {},
+    onDidChange: () => ({ dispose() {} }),
+  };
+  const all = registerAll({ vscode, core, backend, manager, open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '',
+    folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home: tmp('codex-rows-home'), switchRecord: { read: () => 'legacy' } });
+  const codex = registered.find((s) => s.id === 'codex');
+  const claude = registered.find((s) => s.id === 'claude-code');
+
+  eq(await codex.importSessions({ folders: ['/w'] }), null, 'before the engine runs, the import of Codex\'s own list answers null, so that the core asks again');
+
+  /* ── goals: a badge and the row's menu ── */
+  const listed = (await codex.listSessions({ folders: ['/w'] })).sessions;
+  const row = (id) => listed.find((s) => s.sessionId === id) || {};
+  eq([row(ACTIVE).badges, row(ACTIVE).actions], [[{ text: 'goal', tooltip: 'Goal (goal, 1,200 of 50,000 tokens): Ship the parser', dim: false }], ['goal.pause', 'goal.clear']],
+    'an active goal is a badge saying goal, its hover what it has used of its budget and its objective, and the row offers Pause and Clear Goal');
+  eq([row(PAUSED).badges, row(PAUSED).actions], [[{ text: 'goal paused', tooltip: 'Goal (goal paused, 300 tokens, no budget): Ship the parser', dim: true }], ['goal.resume', 'goal.clear']],
+    'a paused goal without a budget is a dimmed badge, and the row offers Resume and Clear Goal');
+  eq(['badges' in row(DONE), 'actions' in row(DONE), 'badges' in row(HELD)], [false, false, false], 'a goal that is done shows nothing and offers nothing, as a row without a goal');
+  const words = ['blocked', 'usageLimited', 'budgetLimited'].map((status) => {
+    const s = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js')).toSession(normInfo({ id: ACTIVE, goal: goal(status) }), null);
+    return [s.badges[0].text, s.badges[0].dim, s.actions];
+  });
+  eq(words, [['goal blocked', true, ['goal.resume', 'goal.clear']], ['goal: usage limit', true, ['goal.resume', 'goal.clear']], ['goal: budget spent', true, ['goal.resume', 'goal.clear']]],
+    'Codex stopping a goal shows why in the badge, dimmed, and the row offers Resume Goal');
+  eq([codex.sessionActions.own, claude.sessionActions.own], [[{ id: 'goal.pause', title: 'Pause Goal' }, { id: 'goal.resume', title: 'Resume Goal' }, { id: 'goal.clear', title: 'Clear Goal' }], []],
+    'the Codex source has Pause, Resume and Clear Goal as its own row actions, the Claude Code source none');
+
+  /* ── elsewhere, sub-agents, background runs, worktrees, unread ── */
+  eq([row(HELD).elsewhere, row(HELD).unseen, row(HELD).lastReplyAt, row(HELD).lastUserAt], [[place], true, 650, 640],
+    'a conversation open in a terminal says where, and Codex\'s own unread mark and reply time come with it');
+  eq([row(CHILD).kind, row(CHILD).parentId, row(CHILD).title, row(EXEC).kind, row(EXEC).parentId, row(ACTIVE).kind, row(ACTIVE).branch],
+    ['subagent', ACTIVE, 'Hubble', 'background', ACTIVE, 'user', 'feature/parser'],
+    'a sub-agent is listed by its nickname under the conversation that started it, a codex exec as a background run, each with its branch when known');
+  eq([row(TREE).worktree, listed.some((s) => s.sessionId === OUTSIDE), listed.some((s) => s.sessionId === CC)], ['app-fix', false, false],
+    'a conversation in another worktree of the folder\'s repository is listed with that worktree\'s name; one in an unrelated folder or of another agent is not');
+
+  /* ── open here: this window's state, and the conversation's own goal ── */
+  snaps.set(HELD, { sessionId: HELD, title: 'In a terminal', cwd: '/w', activity: 'stopped', lastActiveAt: 600, running: true });
+  snaps.set(FRESH, { sessionId: FRESH, title: 'New conversation', cwd: '/w', activity: 'stopped', lastActiveAt: 950, running: true });
+  convGoals.set(FRESH, goal('active', { objective: 'Write the tests' }));
+  snaps.set(PAUSED, { sessionId: PAUSED, title: 'Docs', cwd: '/w', activity: 'working', lastActiveAt: 800, running: true });
+  convGoals.set(PAUSED, goal('active'));
+  const again = (await codex.listSessions({ folders: ['/w'] })).sessions;
+  const now = (id) => again.find((s) => s.sessionId === id) || {};
+  eq('elsewhere' in now(HELD), false, 'once it is open in this window, the row no longer names a place elsewhere');
+  eq([now(FRESH).badges && now(FRESH).badges[0].tooltip, now(FRESH).actions], ['Goal (goal, 1,200 of 50,000 tokens): Write the tests', ['goal.pause', 'goal.clear']],
+    'a new conversation the engine has not listed yet shows the goal its conversation knows');
+  eq([now(PAUSED).badges[0].text, now(PAUSED).actions], ['goal', ['goal.pause', 'goal.clear']], 'and a listed one open here the goal its conversation knows now, before the list reads it again');
+  snaps.clear();
+  convGoals.clear();
+
+  /* ── the goal actions of a row ── */
+  asked.length = 0;
+  eq((await codex.runSessionAction('goal.pause', [ACTIVE], {})).results, [{ sessionId: ACTIVE, outcome: 'done', reason: '' }], 'Pause Goal on a row pauses its goal');
+  eq((await codex.runSessionAction('goal.resume', [PAUSED], {})).results[0].outcome, 'done', 'Resume Goal resumes one');
+  eq((await codex.runSessionAction('goal.clear', [ACTIVE], {})).results[0].outcome, 'done', 'Clear Goal clears one');
+  eq(asked, [['pauseGoal', ACTIVE], ['resumeGoal', PAUSED], ['clearGoal', ACTIVE]], 'each through the Codex engine\'s own method');
+  pauseError = Object.assign(new EngineError('elsewhere', 'Not paused: it is open in the terminal interface on pts/9 in ~/proj. Change its goal there.'), { engine: 'codex' });
+  eq((await codex.runSessionAction('goal.pause', [ACTIVE], {})).results[0],
+    { sessionId: ACTIVE, outcome: 'refused', reason: 'Not paused: it is open in the terminal interface on pts/9 in ~/proj. Change its goal there.' },
+    'one open in another process is refused with the engine\'s words for the user');
+  pauseError = new EngineError('unsupported', 'This Codex has no conversation goals; a newer Codex has them');
+  eq((await codex.runSessionAction('goal.pause', [ACTIVE], {})).results[0], { sessionId: ACTIVE, outcome: 'refused', reason: 'This Codex has no conversation goals; a newer Codex has them' },
+    'and so is any goal action with a Codex that has no goals');
+  pauseError = new Error('the app-server stopped');
+  eq((await codex.runSessionAction('goal.pause', [ACTIVE], {})).results[0], { sessionId: ACTIVE, outcome: 'failed', reason: 'the app-server stopped' }, 'another error is a failure, with its message');
+  pauseError = null;
+  asked.length = 0;
+  eq([(await codex.runSessionAction('goal.pause', [DONE], {})).results[0], (await codex.runSessionAction('goal.resume', [ACTIVE], {})).results[0], asked],
+    [{ sessionId: DONE, outcome: 'refused', reason: 'Not paused: this conversation has no goal.' }, { sessionId: ACTIVE, outcome: 'refused', reason: 'Not resumed: its goal is in progress.' }, []],
+    'a conversation without a goal, or whose goal is not in a state the action changes, is refused without asking Codex');
+  eq((await claude.runSessionAction('goal.pause', [CC], {})).results[0].outcome, 'refused', 'the Claude Code source has no goal actions');
+
+  /* ── the goal commands of the command palette ── */
+  if (typeof changeGoal !== 'function') bad('changeGoal is not exported');
+  else {
+    asked.length = 0;
+    eq([await changeGoal(backend, ACTIVE, 'pause'), await changeGoal(backend, PAUSED, 'resume'), await changeGoal(backend, ACTIVE, 'clear'), asked],
+      [{ outcome: 'done', reason: '' }, { outcome: 'done', reason: '' }, { outcome: 'done', reason: '' }, [['pauseGoal', ACTIVE], ['resumeGoal', PAUSED], ['clearGoal', ACTIVE]]],
+      'the commands pause, resume and clear the goal of the conversation they are given');
+    eq([await changeGoal(backend, '', 'pause'), await changeGoal(backend, CC, 'clear'), await changeGoal(backend, ACTIVE, 'stop')],
+      [{ outcome: 'refused', reason: 'There is no Codex conversation in front to change the goal of.' }, { outcome: 'refused', reason: 'Only Codex conversations have goals.' },
+        { outcome: 'refused', reason: 'stop is not a goal action' }],
+      'with no conversation, another agent\'s or an unknown action, they say so and change nothing');
+    eq(await changeGoal(createBackend({ load: () => module_ }), ACTIVE, 'pause'), { outcome: 'refused', reason: 'Codex has not started in this window yet.' },
+      'before the Codex engine runs in this window they say so');
+  }
+
+  /* ── what the source hands the engine back ── */
+  eq([codex.features.includes('sessionSeen'), codex.features.includes('sessionImport'), claude.features.includes('sessionSeen')], [true, true, false],
+    'the Codex source writes read marks back and imports Codex\'s own list; the Claude Code source does neither');
+  asked.length = 0;
+  codex.noteSeen([HELD, CC], true);
+  codex.noteSeen([PAUSED], false);
+  const imported = await codex.importSessions({ folders: ['/w'] });
+  await new Promise((r) => setImmediate(r));
+  eq([asked.filter((a) => a[0] === 'markSeen'), imported.archived], [[['markSeen', [HELD], true], ['markSeen', [PAUSED], false]], [{ sessionId: DONE, at: 0 }]],
+    'read and unread marks go to Codex for its own conversations only, and the import is Codex\'s own');
+  const said = typeof codex.describeDeletion === 'function' ? await codex.describeDeletion([HELD, CC]) : null;
+  eq([said, asked.filter((a) => a[0] === 'describeDeletion')], [[{ sessionId: HELD, what: 'Codex\'s record of it (1.5 KB)' }], [['describeDeletion', [HELD], {}]]],
+    'the delete confirmation says what Codex removes, asked without a plan folder, since deleting here leaves the plan and wake-up files');
+
+  /* ── deleting one another process holds ── */
+  deleteError = Object.assign(new EngineError('elsewhere', 'Not deleted: it is still held by Agent Plus in another window, which lets go within about a minute. Try again then.'),
+    { engine: 'codex', retryable: true });
+  eq((await codex.runSessionAction('delete', [PAUSED], {})).results[0],
+    { sessionId: PAUSED, outcome: 'refused', reason: 'Not deleted: it is still held by Agent Plus in another window, which lets go within about a minute. Try again then.' },
+    'a delete the engine refuses because another process holds the conversation is refused, not failed');
+  deleteError = null;
+
+  /* ── the engine's change notices ── */
+  let fired = 0;
+  const d = codex.onDidChangeSessions(() => fired++);
+  for (const fn of sessionsFired) fn({ sessionId: HELD, released: true });
+  eq(fired, 1, 'a conversation let go of elsewhere has the list read again, so that its row is no longer drawn as open there');
+  d.dispose();
+
+  /* ── the commands in the manifest ── */
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const cmds = ['pause', 'resume', 'clear'].map((a) => pkg.contributes.commands.find((c) => c.command === `agentPlus.chat.${a}Goal`) || {});
+  eq(cmds.map((c) => [c.title, c.category]), [['Pause Goal', 'Agent Plus'], ['Resume Goal', 'Agent Plus'], ['Clear Goal', 'Agent Plus']],
+    'Pause Goal, Resume Goal and Clear Goal are commands of Agent Plus');
+  eq(['pause', 'resume', 'clear'].map((a) => ((pkg.contributes.menus.commandPalette || []).find((m) => m.command === `agentPlus.chat.${a}Goal`) || {}).when),
+    Array(3).fill('activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted'), 'shown in the command palette for a chat tab in front, in a trusted workspace');
+
+  all.dispose();
+  ok('the sources go with the registration');
+};
