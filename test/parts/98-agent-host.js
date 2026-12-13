@@ -1,0 +1,270 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The conversation host (src/agent-host/): its event ring, leases and handshake; a host with the fake engine of
+ * test/fake-host-engine.js and windows that reach it through remote.js, in temporary folders: a conversation started,
+ * answered, left with a permission request open while no window shows it, caught up after its connection drops, closed
+ * when idle only once nothing is pending, the host stopped and a second one refused; the runner holding a program; and
+ * a copy installed by install.js started apart from this process with launch.js, driving the chat's fake backend.
+ */
+const cp = require('child_process');
+const fs = require('fs');
+const net = require('net');
+const path = require('path');
+
+module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
+  const H = (f) => require(path.join(root, 'src', 'agent-host', f));
+  const { createRing } = H('ring.js');
+  const { settle } = H('wire.js');
+  const { dirs, instanceDirs } = H('dirs.js');
+  const { createLeases } = H('leases.js');
+  const { createHost } = H('host.js');
+  const remote = H('remote.js');
+  const { createFakeEngine } = require(path.join(root, 'test', 'fake-host-engine.js'));
+  const { createBackend: createRouter } = require(path.join(root, 'src', 'engines', 'index.js'));
+  const until = async (f, ms = 5000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
+
+  /* ── The ring ── */
+  {
+    const r = createRing({ maxBytes: 400, base: [{ type: 'userMessage', text: 'old' }] });
+    r.push({ type: 'turnStart', turnId: 't' });
+    r.push({ type: 'text', delta: 'ab' });
+    r.push({ type: 'text', delta: 'cd' });
+    r.push({ type: 'text', delta: 'ef' });
+    eq([r.seq, r.length], [4, 2], 'four events, the deltas kept as one entry');
+    eq(r.since(2), [{ seq: 4, ev: { type: 'text', delta: 'cdef' } }], 'since() inside a run gives the rest of its text');
+    eq(r.all().map((e) => e.type), ['userMessage', 'turnStart', 'text'], 'all() is the history followed by the entries');
+    for (let i = 0; i < 20; i++) r.push({ type: 'toolCall', id: `c${i}`, name: 'bash', input: { command: 'x'.repeat(20) } });
+    eq([r.since(1), r.all().length], [null, 23], 'past maxBytes the oldest entries move into the history, and since() an older number says to read everything');
+  }
+  eq([settle({ min: 1, max: 3 }, { min: 2, max: 5 }), settle({ min: 1, max: 1 }, { min: 2, max: 2 })], [3, 0], 'the protocol is the highest in both ranges, or none');
+
+  /* ── Leases ── */
+  {
+    const dir = tmp('leases');
+    const a = createLeases({ dir, self: { instanceId: 'aaaa', pid: process.pid } });
+    const b = createLeases({ dir, self: { instanceId: 'bbbb', pid: process.pid } });
+    eq((await a.acquire('opencode', 'ses_1')).ok, true, 'a host takes a free lease');
+    eq((await a.acquire('opencode', 'ses_1')).ok, true, 'and again, being its holder');
+    eq(path.basename(a.fileOf('opencode', 'ses_1')).startsWith('opencode-') && !a.fileOf('opencode', 'ses_1').includes('ses_1'), true, "the lease's file is named after a hash of the id");
+    eq([(await b.acquire('opencode', 'ses_1')).ok, b.holder('opencode', 'ses_1').instanceId], [true, 'bbbb'], "another instance's lease is one left over (one host runs at a time) and is taken over");
+    a.release('opencode', 'ses_1');
+    eq(!!b.holder('opencode', 'ses_1'), true, 'a host that no longer holds a lease does not remove it');
+    b.releaseAll();
+    eq(b.holder('opencode', 'ses_1'), null, 'releaseAll removes the leases a host holds');
+  }
+
+  /* ── A host and its windows ── */
+  const base = tmp('host');
+  const d = dirs(base);
+  let fake = createFakeEngine();
+  let exited = 0;
+  const logs = [];
+  const makeHost = (over = {}) => createHost({ d, version: 't', log: (l) => logs.push(l), descendants: async () => 0, idleConversationMs: 300, idleHostMs: 60000,
+    makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
+    onExit: () => { exited++; }, ...over });
+  const window = (over = {}) => remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000, engines: { opencode: { channels: () => [], storageDir: base } }, ...over });
+  let host = makeHost();
+  eq(await host.listen(), { listening: true }, 'the host listens on its entry');
+  eq(fs.existsSync(d.lock) && fs.existsSync(instanceDirs(d, host.instanceId).secret), true, 'it holds the lock and its instance folder has its secret');
+  if (process.platform !== 'win32') eq((fs.statSync(instanceDirs(d, host.instanceId).secret).mode & 0o777).toString(8), '600', 'only the user can read the secret');
+  eq(await makeHost().listen(), { listening: false }, 'a second host finds the first answering and does not start');
+
+  /* A connection without the secret is turned away. */
+  {
+    const answer = await new Promise((resolve) => {
+      const s = net.connect(d.socket);
+      let buf = '';
+      s.setEncoding('utf8');
+      s.on('data', (x) => {
+        buf += x;
+        const lines = buf.split('\n').filter(Boolean).map((l) => JSON.parse(l));
+        if (lines.length === 1) s.write(`${JSON.stringify({ id: 0, method: 'hello', params: { proof: 'not it', nonce: 'n', protocols: { min: 1, max: 1 } } })}\n`);
+        if (lines.length === 2) { s.destroy(); resolve(lines[1]); }
+      });
+      s.on('error', () => resolve(null));
+    });
+    eq(answer && answer.error && answer.error.code, 'denied', 'a hello whose proof is not the HMAC of the challenge is refused');
+  }
+
+  const w1 = window();
+  const c1 = await w1.createSession(base, {});
+  eq([c1.engine, (await c1.history()).length], ['opencode', 0], 'a new conversation through the host, with no history');
+  const seen1 = [];
+  c1.on((ev) => seen1.push(ev));
+  const end = await c1.send('hello');
+  await until(() => seen1.some((e) => e.type === 'turnEnd'));
+  eq([end && end.type, seen1.map((e) => e.type).join(' ')], ['turnEnd', 'turnStart userMessage title text turnEnd'], "send resolves with the turnEnd, and each event comes once, in order");
+  eq([c1.title, c1.status, c1.getModel(), w1.engineOf(c1.id), w1.canRename(c1.id)], ['hello', 'idle', 'fake/model', 'opencode', true], "the conversation's fields, its engine and its engine's abilities are read without asking");
+  eq((await w1.listSessions()).map((r) => [r.id, r.engine]), [[c1.id, 'opencode']], 'the list comes through the host with each row\'s engine');
+
+  /* A permission request waits with no window, and a window that comes later answers it. */
+  const asked = c1.send('ask');
+  await until(() => seen1.some((e) => e.type === 'permission'));
+  c1.dispose();
+  await wait(100);
+  const stateFile = instanceDirs(d, host.instanceId).state;
+  const row = await until(() => { try { const s = JSON.parse(fs.readFileSync(stateFile, 'utf8')); const r = s.conversations[`opencode:${c1.id}`]; return r && r.state === 'waiting' && r.attached === 0 ? r : null; } catch (_) { return null; } }, 3000);
+  eq(row && row.waitingFor, { kind: 'permission', tool: 'bash' }, "with no window attached, state.json says the conversation waits on the permission request");
+  const w2 = window();
+  const c2 = await w2.session(c1.id);
+  const h2 = await c2.history();
+  const permission = h2.find((e) => e.type === 'permission');
+  eq([h2.filter((e) => e.type === 'turnEnd').length, !!permission, c2.status], [1, true, 'waiting'], 'a window that opens it later gets the first turn, the open request and the waiting status');
+  const seen2 = [];
+  c2.on((ev) => seen2.push(ev));
+  eq(c2.respondPermission(permission.requestId, 'allowOnce'), true, 'and answers the request');
+  await asked;
+  await until(() => seen2.some((e) => e.type === 'turnEnd'));
+  eq([fake.answers.length, seen2.map((e) => e.type).join(' ')], [1, 'permissionSettled text turnEnd'], 'the engine gets the answer once, and the turn ends in the window that answered');
+  eq(c2.respondPermission(permission.requestId, 'deny'), false, 'a request already answered is not answered again');
+
+  /* The connection drops in the middle of a reply: the window connects again and gets the rest, nothing twice. */
+  {
+    const seen = [];
+    const off = c2.on((ev) => { if (ev.type === 'text') seen.push(ev.delta); });
+    const running = c2.send('stream 30');
+    await until(() => seen.length >= 5);
+    const rec = host.records.get(`opencode:${c2.id}`);
+    for (const c of rec.clients) c.sock.destroy();
+    await running;
+    await until(() => seen.join('').split(',').filter(Boolean).length >= 30, 5000);
+    const want = Array.from({ length: 30 }, (_, i) => `${i},`).join('');
+    eq(seen.join(''), want, 'after the connection dropped mid-reply, the reply comes whole: no delta lost, none twice');
+    off();
+  }
+
+  /* Closing when idle: only once the engine has said nothing is pending, and no window shows it. */
+  {
+    const c3 = await w2.createSession(base, {});
+    await c3.history();
+    await c3.send('pend');
+    c3.dispose();
+    await wait(900);
+    eq(host.records.has(`opencode:${c3.id}`), true, 'a conversation with a pending timer stays open past the idle time');
+    const c3b = await w2.session(c3.id);
+    await c3b.history();
+    await c3b.send('unpend');
+    c3b.dispose();
+    const closed = await until(() => !host.records.has(`opencode:${c3.id}`), 3000);
+    eq(!!closed, true, 'once its pending list is empty and no window shows it, it is closed after the idle time');
+    eq(fake.live.has(c3.id), false, 'closing it disposes the engine\'s conversation');
+    const c3c = await w2.session(c3.id);
+    eq((await c3c.history()).filter((e) => e.type === 'turnEnd').length, 2, 'and it opens again from the engine\'s record');
+    c3c.dispose();
+  }
+  {
+    fake.engine.reportsPending = false;
+    const c4 = await w2.createSession(base, {});
+    await c4.history();
+    await c4.send('x');
+    c4.dispose();
+    await wait(900);
+    eq(host.records.has(`opencode:${c4.id}`), true, 'a conversation of an engine that does not report pending is never closed on its own');
+    fake.engine.reportsPending = true;
+  }
+
+  /* Stopping, from a window that does not use the host, starting none. */
+  {
+    const list = await remote.askHost('conversations', { d });
+    eq(Array.isArray(list) && list.length >= 2 && list.every((x) => x.key && x.state), true, 'the host lists its conversations to any window');
+    eq((await remote.askHost('stop', { d })).stopped, list.length, 'and stops them all');
+    await until(() => exited === 1, 5000);
+    eq([exited, fs.existsSync(instanceDirs(d, host.instanceId).dir), fs.existsSync(d.lock), fs.readdirSync(d.leases).length], [1, false, false, 0],
+      'the host exits and removes its instance folder, its lock and its leases');
+    eq(await remote.askHost('conversations', { d }), null, 'after that nothing answers, and asking starts no host');
+    await w1.dispose();
+    await w2.dispose();
+  }
+
+  /* A host left by a crash: its lock is taken over once its process is gone. */
+  {
+    fs.mkdirSync(d.lock, { recursive: true });
+    fs.writeFileSync(path.join(d.lock, 'instance.json'), JSON.stringify({ instanceId: 'dead', pid: 2 ** 22 + 12345, at: Date.now() }));
+    const t0 = Date.now();
+    host = makeHost();
+    eq(await host.listen(), { listening: true }, "a lock whose host does not answer and whose process is gone is taken over");
+    ok(`it waited ${Math.round((Date.now() - t0) / 1000)} s for the old host to answer first`);
+    await host.close();
+  }
+
+  /* ── The runner ── */
+  if (process.platform === 'win32') note('the runner checks use sh and run on Linux and macOS');
+  else {
+    const { createRunners } = H('runners.js');
+    const rd = dirs(tmp('runners'));
+    const runners = createRunners({ d: rd });
+    const child = runners.spawn('sh', ['-c', 'echo started; while read l; do echo "got $l"; done; echo bye'], { cwd: rd.base, env: process.env });
+    let out = '';
+    child.stdout.on('data', (b) => { out += b; });
+    const exit = new Promise((r) => child.on('exit', (code, sig) => r([code, sig])));
+    child.stdin.write('one\n');
+    await until(() => out.includes('got one'), 5000);
+    eq([runners.count(), child.pid > 0], [1, true], 'a program started through a runner has a process of its own');
+    child.stdin.end();
+    eq([await exit, out], [[0, null], 'started\ngot one\nbye\n'], 'its output comes through the runner, and closing its input ends it');
+    await until(() => !fs.readdirSync(rd.runners).length, 3000);
+    eq(fs.readdirSync(rd.runners), [], 'once its exit is taken, the runner removes its folder');
+
+    const left = runners.spawn('sh', ['-c', 'sleep 60'], { cwd: rd.base, env: process.env });
+    await new Promise((r) => left.on('spawn', r));
+    const pid = left.pid;
+    const after = createRunners({ d: rd });
+    eq(await after.cleanup(), 1, 'a later host stops a runner an earlier one left');
+    await until(() => { try { process.kill(pid, 0); return false; } catch (_) { return true; } }, 15000);
+    let alive = true;
+    try { process.kill(pid, 0); } catch (_) { alive = false; }
+    eq(alive, false, 'and the program it held is gone');
+  }
+
+  /* ── A host started apart from this process, from its installed copy ── */
+  if (process.platform === 'win32') note('the detached start runs on Linux and macOS here; the window test covers Windows');
+  else {
+    const { install, COPIED } = H('install.js');
+    const hb = tmp('apart');
+    const hd = dirs(hb);
+    const { dir, main } = install({ hostDir: hd.host, version: '9.9.9' });
+    eq(fs.existsSync(main) && path.basename(dir).startsWith('9.9.9-'), true, 'install.js copies the scripts into host/<version>-<hash>');
+    eq(install({ hostDir: hd.host, version: '9.9.9' }).dir, dir, 'and a second install finds the same copy');
+    const loaded = cp.spawnSync(process.execPath, ['-e', `
+      require(${JSON.stringify(path.join(dir, 'src', 'agent-host', 'main.js'))});
+      require(${JSON.stringify(path.join(dir, 'src', 'engines', 'index.js'))}).createBackend({ engines: { opencode: {}, claude: { channels: () => [] }, codex: { channels: () => [] } } });
+      require(${JSON.stringify(path.join(dir, 'src', 'agent-host', 'remote.js'))});
+      const outside = Object.keys(require.cache).filter((f) => !f.startsWith(${JSON.stringify(dir)}));
+      process.stdout.write(JSON.stringify(outside));`], { encoding: 'utf8', env: { ...process.env, AGENT_PLUS_CHAT_TEST_BACKEND: '' } });
+    eq([loaded.status, loaded.stdout], [0, '[]'], `the copy loads the host and all three engines from itself alone (${COPIED.length} paths copied)${loaded.stderr ? `: ${loaded.stderr.slice(0, 300)}` : ''}`);
+
+    const chatHome = tmp('apart-chat');
+    const env = { ...process.env, AGENT_PLUS_CHAT_HOME: chatHome, AGENT_PLUS_CHAT_TEST_BACKEND: path.join(root, 'chat', 'test', 'vscode', 'fake-backend.js'), AGENT_PLUS_CHAT_FAKE_PLAIN: '1' };
+    /* The window that starts the host exits right after: the host must not go with it. */
+    const starter = cp.spawnSync(process.execPath, ['-e', `
+      const { launch } = require(${JSON.stringify(path.join(root, 'src', 'agent-host', 'launch.js'))});
+      const { dirs } = require(${JSON.stringify(path.join(root, 'src', 'agent-host', 'dirs.js'))});
+      process.stdout.write(String(launch({ main: ${JSON.stringify(main)}, d: dirs(${JSON.stringify(hb)}), node: { command: process.execPath, env: {} } })));`], { encoding: 'utf8', env });
+    const hostPid = Number(starter.stdout);
+    ok(`the starting process exited (${starter.status}) after starting the host as process ${hostPid}`);
+    const w = remote.createBackend({ dirs: hd, version: '9.9.9', start: () => {}, connectMs: 10000, engines: { opencode: { channels: () => [], storageDir: chatHome, opencode: () => ({ root: chatHome }) } } });
+    try {
+      const c = await w.createSession(chatHome, {});
+      await c.history();
+      const said = [];
+      c.on((ev) => { if (ev.type === 'text') said.push(ev.delta); });
+      await c.send('Say: from the host apart');
+      await until(() => said.join('') === 'from the host apart', 5000);
+      eq(said.join(''), 'from the host apart', "the host outlives the process that started it and runs the chat's fake backend from its copy");
+      const st = JSON.parse(fs.readFileSync(path.join(hd.instances, fs.readdirSync(hd.instances)[0], 'state.json'), 'utf8'));
+      eq(st.pid, hostPid, "state.json names the host's process");
+    } catch (e) {
+      bad(`the host started apart did not answer: ${(e && e.message) || e}; its log: ${(() => { try { return fs.readFileSync(path.join(hd.run, 'host.log'), 'utf8').slice(-800); } catch (_) { return 'none'; } })()}`);
+    }
+    await remote.askHost('stop', { d: hd }).catch(() => null);
+    await w.dispose();
+    await until(() => { try { process.kill(hostPid, 0); return false; } catch (_) { return true; } }, 5000);
+    let alive = true;
+    try { process.kill(hostPid, 0); } catch (_) { alive = false; }
+    eq(alive, false, 'stopping it ends its process');
+  }
+};

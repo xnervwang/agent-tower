@@ -58,6 +58,49 @@
  *
  * In the AgentEvents below, a program's own tool names stay as they are (Bash, Edit, Read, shell, apply_patch, ...);
  * the chat page knows how to show the common ones.
+ *
+ * In the conversation host (src/agent-host/host.js). With agentPlus.chat.runInBackground on, the engines run in a
+ * process of their own that outlives the windows, and a window sees them through src/agent-host/remote.js. An engine
+ * there meets these conditions:
+ *
+ *   Its context is all it has (src/agent-host/context.js). Beside the fields above:
+ *     spawn(command, args, { cwd, env })   starts the engine's program in a runner of its own and returns an object
+ *                                shaped like child_process's ChildProcess (stdin, stdout, stderr, pid, exitCode,
+ *                                signalCode, kill(), 'spawn', 'exit', 'close', 'error'). Every long-running program
+ *                                starts through it, so that it outlives the host; a short command (a version check,
+ *                                a listing) may still use child_process.
+ *     env                        read when a program starts: the environment of the window that configured the
+ *                                host last, without VS Code's own variables, SSH_AUTH_SOCK pointing at a link the host
+ *                                keeps up to date
+ *     dataDir                    a folder of the engine's own under ~/.agent-plus/engines/; storageDir is the first
+ *                                window's storage folder
+ *     log(line)                  the host's log; nothing a conversation says goes into it
+ *   There is no vscode module, no window, and no other extension.
+ *
+ *   reportsPending: true says that each of its conversations sends a `pending` event listing what it still waits for
+ *   once its turn is over (a timer or a loop it set, a monitor, a wake-up or a goal, a command or a subagent), again
+ *   whenever that list changes, and empty once nothing is left. The host closes a conversation only when its engine
+ *   says this, its latest list is empty, the program that runs only it (conversation processId(), when there is one)
+ *   has no process of its own left, and no window has shown it for 30 minutes; otherwise it stays open until the user
+ *   stops the host. Closing is dispose() with no turn running; session(id) later opens it again from the engine's own
+ *   record, maybe hours later, and history() gives what that record holds.
+ *
+ *   Its events are enough to draw it. A window may attach at any time and is given the history() the host read when
+ *   it opened the conversation, followed by every event since; nothing else of the engine reaches it except the
+ *   conversation's fields (title, status, waitingTool, waitingKind, lastUserAt, lastReplyAt, cwd, getModel(),
+ *   options(), commands(), attachments()), read after each event. A permission request or a question stays open with
+ *   no window attached, without a time limit, until respondPermission() or respondQuestion() answers it; the first
+ *   answer wins, and a later one gets false.
+ *
+ *   To come: a host that restarts takes over the runners of the one before it. For that an engine reads its state
+ *   again from its program's kept output without emitting anything (a silent replay from the start of the turn that
+ *   runs), and its events carry the id of their turn (turnId), so that a window can drop the events of a turn the
+ *   history already holds. Until then a new host stops the runners an earlier one left, and their conversations open
+ *   again from the engines' records.
+ *
+ *   One process per conversation, still. The host holds a lease on each conversation it opens; runningElsewhere()
+ *   still answers for the programs outside Agent Plus (the official panels, a terminal), and the router refuses those
+ *   as before.
  */
 
 /**
@@ -142,6 +185,8 @@
  *                    `settled` says how, and an accepted one carries the `answer` content.
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
  *                    'running' until the process exits, then 'done'.
+ *   pending          everything the conversation still waits for once its turn is over, each a PendingItem, sent whole
+ *                    each time it changes and empty once nothing is left (see "In the conversation host" above).
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, attachments?: Attachment[], messageId?: string } |
@@ -162,8 +207,15 @@
  *   { type: 'commands', commands: Array<{ name: string, description: string }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string } |
  *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent } |
- *   { type: 'background', id: string, kind: 'shell', title: string, status: 'running' | 'done', pid?: number, at: number }
+ *   { type: 'background', id: string, kind: 'shell', title: string, status: 'running' | 'done', pid?: number, at: number } |
+ *   { type: 'pending', items: PendingItem[] }
  * )} AgentEvent
+ */
+
+/**
+ * Something a conversation waits for after its turn: a timer or a scheduled wake-up (`until`, epoch milliseconds, when
+ * it is due), a loop, a monitor, a goal, a background command or a subagent. `label` is what the user would call it.
+ * @typedef {{ kind: 'timer' | 'loop' | 'monitor' | 'wakeUp' | 'goal' | 'command' | 'subagent', until?: number, label: string }} PendingItem
  */
 
 /**

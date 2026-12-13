@@ -199,6 +199,7 @@ function createSessionManager(deps) {
         break;
       case 'options':
       case 'commands':
+      case 'pending':
         return;
       default:
         e.lastActiveAt = now();
