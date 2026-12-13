@@ -116,13 +116,15 @@ function agentsLeftOut(users, stateOf) {
     .map((a) => a.name);
 }
 
-/* The status bar entry's hover. `without` names the agents whose conversations get none of what the mode adds. */
+/* The status bar entry's hover. `without` names the agents whose conversations get none of what the mode adds from
+   Agent Plus. The line says only that: a Plus extension installed in another editor, or disabled in this window, can
+   still have its agent load the plugin. */
 function tipLines(mode, on, off, without = []) {
   return [
     `Token mode: ${tokenMode.labelOf(mode)}`,
     `Adds to the agent's context: ${on.length ? on.join(', ') : 'nothing'}`,
     ...(off.length ? [`Left out: ${off.join(', ')}`] : []),
-    ...(without.length ? [`${nameList(without)} conversations get none of these.`] : []),
+    ...(without.length ? [`Agent Plus adds none of these to ${nameList(without)} conversations.`] : []),
     'What the extensions show in VS Code costs no tokens.',
     'Click to choose another mode.',
   ];
@@ -270,7 +272,7 @@ function create(host, opts = {}) {
   const statusLines = () => {
     const { mode, on, without } = describe();
     return [`Token mode: ${tokenMode.labelOf(mode)} (agentPlus.tokenMode); adds to the agent's context: ${on.join(', ') || 'nothing'}`
-      + (without.length ? `; ${nameList(without)} conversations get none of these` : '')];
+      + (without.length ? `; Agent Plus adds none of these to ${nameList(without)} conversations` : '')];
   };
 
   return {
