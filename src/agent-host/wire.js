@@ -10,7 +10,11 @@
  *   request        { id, method, params }
  *   answer         { id, result } or { id, error: { message, name, code?, kind?, ... } }
  *   notification   { method, params }            from the host: event, snap, reset, closed, sessionsChanged, meta,
- *                                                 stopping (host.js)
+ *                                                 stopping (host.js), windowAction { id, name, args }
+ *
+ * A windowAction is something only a window can do (window-actions.js). The host sends it to one window that said it
+ * takes that name (request windowActions { names }), and the window answers with the request windowResult { id,
+ * result }, { outcome: 'notHere' } when it cannot do it there, so that the host asks the next one.
  *
  * A connection starts with a challenge from the host and a hello from the window, and nothing else is read before:
  *

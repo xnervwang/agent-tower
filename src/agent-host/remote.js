@@ -23,10 +23,15 @@
  * session list when the answer is yes.
  *
  * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses.
+ *
+ * connectWindow() is the window's other link to the host, for what the host's modules need of a window
+ * (src/supervisors/window.js): it takes the window actions it is given (window-actions.js) and asks the modules
+ * (`module` requests). It never starts a host, and while one runs it stays connected, connecting again after a drop.
  */
 const crypto = require('crypto');
 const { dirs: dirsOf, home } = require('./dirs');
 const { createClient, GONE } = require('./client');
+const windowActions = require('./window-actions');
 const { pack, packOpenCode, windowEnv, LABELS } = require('./context');
 const { createBackend: createRouter, engineOfModel } = require('../engines/index');
 
@@ -462,6 +467,43 @@ function connectHost(options = {}) {
 }
 
 /*
+ * options: actions ({ name: (args) => result }, window-actions.js NAMES), log; test seams as connectHost's (dirs,
+ * makeClient, version, connectMs, reconnectMs). Returns { running(), request(method, params), module(name, args),
+ * onConnect(fn), dispose() }: running() connects when it can and resolves whether a host answers; module() rejects with
+ * a code of client.js GONE when none does.
+ */
+function connectWindow(options = {}) {
+  const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
+  const d = options.dirs || dirsOf(home());
+  let version = options.version || '';
+  if (!version) { try { version = String(require('../../package.json').version || ''); } catch (_) { version = ''; } }
+  let disposed = false;
+  let served = null;
+  const connects = new Set();
+  const client = (options.makeClient || createClient)({
+    d, version, log,
+    connectMs: options.connectMs > 0 ? options.connectMs : 1,
+    reconnectMs: options.reconnectMs,
+    shouldReconnect: () => !disposed,
+    init: async (hello, direct) => {
+      if (served) await served.announce(direct);
+      for (const fn of [...connects]) { try { fn(hello); } catch (e) { log(`after connecting to the conversation host: ${(e && e.message) || e}`); } }
+    },
+  });
+  served = windowActions.serve(client, options.actions || {}, { log });
+  const request = (method, params) => (disposed ? Promise.reject(Object.assign(new Error('closed'), { code: 'closed' })) : client.request(method, params));
+  return {
+    get connected() { return client.connected; },
+    running: () => request('conversations').then(() => true, (e) => { if (e && GONE.has(e.code)) return false; throw e; }),
+    request,
+    module: (name, args) => request('module', { name, args: plain(args === undefined ? null : args) }),
+    onConnect(fn) { connects.add(fn); return { dispose: () => connects.delete(fn) }; },
+    onDisconnect: (fn) => client.onDisconnect(fn),
+    dispose() { disposed = true; if (served) served.dispose(); client.close(); },
+  };
+}
+
+/*
  * The chat pages' backend with the host: src/engines/index.js's router over the host's engines (connectHost) and the
  * window's own. options as connectHost takes them, plus onListError and loadEngine (a test seam for the window's
  * engines).
@@ -485,4 +527,4 @@ function createBackend(options = {}) {
   });
 }
 
-module.exports = { createBackend, connectHost, askHost, HOST_ENGINES };
+module.exports = { createBackend, connectHost, connectWindow, askHost, HOST_ENGINES };
