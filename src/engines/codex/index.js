@@ -30,6 +30,7 @@ const { configFor, skillsConfigOf, tidy } = require('./codex-config');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
 const { createUnsentIds } = require('../unsent-ids');
+const FEATURES = require('./features');
 
 const ID = 'codex';
 const LABEL = 'Codex';
@@ -142,6 +143,16 @@ function createEngine(ctx = {}) {
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
   let models = [];
   let modelsAt = 0;
+  /* The parts of the engine in files of their own (src/engines/codex/features.js), made once the engine is. */
+  let features = [];
+  const each = (name, ...args) => {
+    const out = [];
+    for (const f of features) {
+      if (typeof f[name] !== 'function') continue;
+      try { out.push(f[name](...args)); } catch (e) { log(`${name}: ${e.message}`); }
+    }
+    return out;
+  };
 
   const fireSessions = (ev) => { for (const fn of [...sessionListeners]) { try { fn(ev); } catch (e) { log(`session listener: ${e.message}`); } } };
 
@@ -153,6 +164,7 @@ function createEngine(ctx = {}) {
     const threadId = String(p.threadId || (p.thread && p.thread.id) || '');
     const conv = threadId && open.get(threadId);
     if (conv) conv._onNotification(method, p);
+    each('onNotification', method, p);
     if (method === 'thread/started' || method === 'thread/status/changed' || method === 'thread/name/updated' || method === 'turn/completed'
       || method === 'thread/archived' || method === 'thread/deleted') fireSessions(threadId ? { sessionId: threadId } : {});
   }
@@ -291,6 +303,9 @@ function createEngine(ctx = {}) {
       },
     });
     conv.engine = ID;
+    for (const more of each('conversation', conv)) {
+      for (const [k, v] of Object.entries(more || {})) if (!(k in conv)) conv[k] = v;
+    }
     open.set(conv.id, conv);
     return conv;
   }
@@ -340,7 +355,7 @@ function createEngine(ctx = {}) {
           : kind === 'exec' ? '`codex exec`' : `another Codex process (pid ${held.join(', ')})`;
   }
 
-  return {
+  const engine = {
     id: ID,
     label: LABEL,
     loginArgs: ['login'],
@@ -374,7 +389,12 @@ function createEngine(ctx = {}) {
       const threads = newest.concat(inFolders).filter((t) => t && t.id && !seen.has(t.id) && seen.add(t.id));
       const channel = pick().name;
       for (const t of threads) noteModel(t && t.id, t && t.model);
-      return threads.map(sessionInfoOf).filter(Boolean).map((info) => ({ ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel }));
+      return threads.map((t) => {
+        const info = sessionInfoOf(t);
+        if (!info) return null;
+        for (const more of each('sessionInfo', info, t)) Object.assign(info, more || {});
+        return { ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel };
+      }).filter(Boolean);
     },
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
     async createSession(cwd, opts = {}) {
@@ -476,12 +496,22 @@ function createEngine(ctx = {}) {
       return historyEvents(r && r.thread);
     },
     async dispose() {
+      each('dispose');
       for (const c of [...open.values()]) c.dispose();
       const all = [...servers.values()];
       servers.clear();
       await Promise.all(all.map((e) => e.ready.then((h) => h.stop(), () => {})));
     },
   };
+  const api = { ctx, log, server, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features };
+  features = FEATURES.map((m) => {
+    try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
+  });
+  api.features = features;
+  for (const f of features) {
+    for (const [k, v] of Object.entries(f.engine || {})) if (!(k in engine)) engine[k] = v;
+  }
+  return engine;
 }
 
 module.exports = { createEngine, modelInfoOf, bundledCodex, codexExtension, ID, LABEL };

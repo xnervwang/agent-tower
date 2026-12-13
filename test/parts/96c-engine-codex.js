@@ -298,6 +298,32 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       const there = await c2.send('hello');
       eq(there.reason, 'endTurn', 'and its next message runs on the new channel');
     } finally { await two.dispose(); }
+    /* A part of the engine kept in a file of its own (features.js), and the fake answering a method for it. */
+    const features = require(path.join(dir, 'features.js'));
+    const heard = [], disposed = [];
+    const part = { create: (api) => ({
+      engine: { hello: async () => (await api.server()).request('test/hello', {}), label: () => 'not this' },
+      conversation: (c) => ({ partOf: () => c.id, send: () => 'not this' }),
+      onNotification: (m) => heard.push(m),
+      sessionInfo: (info, t) => ({ tag: `${t.id.slice(-1)}` }),
+      dispose: () => disposed.push(true),
+    }) };
+    const extra = path.join(tmp('codex-fake-extra'), 'hello.js');
+    fs.writeFileSync(extra, "module.exports = { handle: (m, p, f) => m === 'test/hello' && (f.reply({ hi: true }), true) };\n");
+    features.push(part);
+    const withPart = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra } }], env: process.env });
+    try {
+      const cp = await withPart.createSession('/w');
+      await cp.send('hello');
+      const rows = await withPart.listSessions();
+      eq([await withPart.hello(), withPart.label, cp.partOf() === cp.id, typeof cp.send, heard.includes('turn/completed'), rows.map((r) => r.tag)],
+        [{ hi: true }, 'Codex', true, 'function', true, ['1']],
+        'a part of the engine in a file of its own adds engine and conversation methods without replacing any, hears the notifications, adds to the listed rows, and the fake answers its method');
+    } finally {
+      await withPart.dispose();
+      features.splice(features.indexOf(part), 1);
+    }
+    eq(disposed, [true], 'and it is told when the engine is disposed');
 
     /* The mode a conversation ran in comes back when it is opened again, and runsUnasked() follows the mode. */
     {

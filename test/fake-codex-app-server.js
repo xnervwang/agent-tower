@@ -25,8 +25,12 @@
  * FAKE_CODEX_RELEASING one whose first resume fails that way and whose next one succeeds, as when an exiting process lets
  * the lock go. FAKE_CODEX_UNKEPT names threads, separated by commas, that Codex has no record of, as one started by an
  * earlier app-server and sent no message.
+ * FAKE_CODEX_EXTRA names modules, separated by the path delimiter, that answer more methods before these do (one for
+ * each part of the engine that needs them, under test/fake-codex/): each exports handle(method, params, fake) and
+ * returns true when it answered. `fake` is { reply, fail, send, threads, thread, uuid, ask }.
  */
 const fs = require('fs');
+const path = require('path');
 
 const logFile = process.env.FAKE_CODEX_LOG || '';
 /* The approval policy and sandbox thread/start reports, and thread/resume unless FAKE_CODEX_RESUME_POLICY gives others. */
@@ -103,11 +107,14 @@ async function runTurn(threadId, turnId, text) {
   n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
 }
 
+const extras = (process.env.FAKE_CODEX_EXTRA || '').split(path.delimiter).filter(Boolean).map((f) => require(f));
+
 function handle(msg) {
   const { id, method, params = {} } = msg;
   const reply = (result) => send({ id, result });
   const fail = (message) => send({ id, error: { code: -32600, message } });
   note(method, params);
+  for (const x of extras) if (x.handle(method, params, { reply, fail, send, threads, thread, uuid, ask })) return undefined;
   switch (method) {
     case 'initialize': return reply({ userAgent: 'fake/0.0.1', codexHome: process.env.CODEX_HOME || '/nowhere', platformFamily: 'unix', platformOs: 'linux' });
     case 'model/list': return reply({ data: [
