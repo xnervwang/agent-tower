@@ -50,6 +50,20 @@ function isFile(p) {
   try { return fs.statSync(p).isFile(); } catch (_) { return false; }
 }
 
+/* Whether an .exe begins as a Windows program does (MZ); true when it cannot be read, for the start to say why. */
+function isProgram(p) {
+  let fd;
+  try {
+    fd = fs.openSync(p, 'r');
+    const b = Buffer.alloc(2);
+    return fs.readSync(fd, b, 0, 2, 0) < 2 || b.toString('latin1') === 'MZ';
+  } catch (_) {
+    return true;
+  } finally {
+    if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ }
+  }
+}
+
 /* A variable of `env`, whose names Windows does not tell apart by case (Path, PATH). */
 function envGet(env, name) {
   if (!env) return '';
@@ -214,15 +228,22 @@ function lookUp(name, env, exists) {
 /*
  * What to start for launch = { command, args, env } on Windows: { command, args, via }, `via` being 'program' (as it
  * is), 'shim' (the program a launcher runs), 'volta' (`volta run`) or 'cmd' (the script through cmd.exe). Throws when the
- * script cannot be started either way. The program gets launch.env all the same; PATH and the variables of Windows'
- * own folders are read from it.
+ * script cannot be started either way, and when the claude.exe a launcher runs is not a program: Claude Code's package
+ * holds a text file there until its install script puts the program in its place, which npm 12 and later do not run
+ * unless allowed to. The program gets launch.env all the same; PATH and the variables of Windows' own folders are read
+ * from it. readFile, exists and isProgram are for the checks.
  */
-function windowsLaunch(launch, { readFile = (f) => fs.readFileSync(f, 'utf8'), exists = isFile } = {}) {
+function windowsLaunch(launch, { readFile = (f) => fs.readFileSync(f, 'utf8'), exists = isFile, isProgram: program = isProgram } = {}) {
   const args = (launch.args || []).map(String);
   const env = launch.env || {};
   const command = lookUp(String(launch.command || ''), env, exists);
   if (!isScript(command)) return { command, args, via: 'program' };
   const shim = shimProgram(command, { env, readFile, exists });
+  if (shim && /\.exe$/i.test(shim.command) && !program(shim.command)) {
+    throw new Error(`${shim.command}, which ${command} starts, is not a program: Claude Code's install script did not run when it was installed. `
+      + 'Install it again with its script allowed (npm install -g @anthropic-ai/claude-code --allow-scripts=@anthropic-ai/claude-code), '
+      + 'or set "program" in a channel of the agentPlus.chat.claude.channels setting to a claude.exe.');
+  }
   if (shim && (!shim.cmd || cmdSafe([...shim.args, ...args]))) return { command: shim.command, args: [...shim.args, ...args], via: shim.cmd ? 'volta' : 'shim' };
   /* With `call` the line does not start with a quote, which cmd.exe /s would take off with the line's last one. */
   if (!PATH_SPECIAL.test(command) && cmdSafe(args)) return { command: cmdExe(env), args: ['/d', '/s', '/c', 'call', command, ...args], via: 'cmd' };
@@ -231,4 +252,4 @@ function windowsLaunch(launch, { readFile = (f) => fs.readFileSync(f, 'utf8'), e
     + 'such as claude.exe.');
 }
 
-module.exports = { windowsLaunch, shimProgram, isScript, cmdSafe, CMD_SPECIAL };
+module.exports = { windowsLaunch, shimProgram, isScript, isProgram, cmdSafe, CMD_SPECIAL };

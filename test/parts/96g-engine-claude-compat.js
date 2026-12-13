@@ -36,6 +36,7 @@ function drive(root) {
     io: {
       readFile: (p) => fs.readFileSync(real(p), 'utf8'),
       exists: (p) => { try { return fs.statSync(real(p)).isFile(); } catch (_) { return false; } },
+      isProgram: (p) => fs.readFileSync(real(p), 'latin1').startsWith('MZ'),
     },
   };
 }
@@ -65,7 +66,7 @@ function fakeChild() {
 }
 
 async function windowsPart({ eq, ok, bad, tmp, root }) {
-  const { windowsLaunch, shimProgram } = require(path.join(root, 'src', 'engines', 'claude', 'shim.js'));
+  const { windowsLaunch, shimProgram, isProgram } = require(path.join(root, 'src', 'engines', 'claude', 'shim.js'));
   const { startLink } = require(path.join(root, 'src', 'engines', 'claude', 'link.js'));
   const C = drive(tmp('win-drive'));
   const npm = `${APPDATA}\\npm`;
@@ -78,6 +79,21 @@ async function windowsPart({ eq, ok, bad, tmp, root }) {
   const exe = C.put(`${npm}\\${PKG}\\bin\\claude.exe`);
   C.put(`${npm}\\claude.cmd`, npmDirect(`${PKG}\\bin\\claude.exe`));
   eq(launchOf(`${npm}\\claude.cmd`), { command: exe, args, via: 'shim' }, 'npm\'s claude.cmd is started as the claude.exe of the package it runs, with the arguments as they are');
+  {
+    const d = tmp('win-exe-head');
+    fs.writeFileSync(path.join(d, 'real.exe'), Buffer.from([0x4d, 0x5a, 0x90, 0x00]));
+    fs.writeFileSync(path.join(d, 'text.exe'), 'echo "Error: claude native binary not installed." >&2\n');
+    eq([isProgram(path.join(d, 'real.exe')), isProgram(path.join(d, 'text.exe')), isProgram(path.join(d, 'none.exe'))], [true, false, true],
+      'an .exe is a program when it begins with MZ; one that cannot be read is left for the start to report');
+  }
+  /* the package as npm leaves it when its install script did not run: bin\claude.exe is the text the package ships */
+  const unbuilt = 'C:\\tools\\npm-unbuilt';
+  C.put(`${unbuilt}\\${PKG}\\bin\\claude.exe`, 'echo "Error: claude native binary not installed." >&2\nexit 126\n');
+  C.put(`${unbuilt}\\claude.cmd`, npmDirect(`${PKG}\\bin\\claude.exe`));
+  let unbuiltError = '';
+  try { launchOf(`${unbuilt}\\claude.cmd`); } catch (e) { unbuiltError = e.message; }
+  eq([/install script/.test(unbuiltError), /--allow-scripts/.test(unbuiltError), /agentPlus\.chat\.claude\.channels/.test(unbuiltError)], [true, true, true],
+    'a claude.exe that is still the text Claude Code\'s package ships is not started, and the error says to install it with its script, or where to name a program');
 
   /* a script run by node: node beside the launcher, else on PATH */
   const script = `${PKG}\\cli.js`;
