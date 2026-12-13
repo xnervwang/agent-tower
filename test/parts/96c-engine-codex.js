@@ -174,11 +174,27 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq(list.map((s) => [s.title, s.status, s.channel]), [['Parser fix', 'waiting', 'Test']], 'the conversation list comes from thread/list with each one\'s channel');
     const models = await engine.listModels();
     eq([models.map((m) => m.id), (await engine.defaultModel()).id, modelInfoOf({ id: 'm', supportedReasoningEfforts: [] }).supports.reasoning],
-      [['codex/gpt-test', 'codex/gpt-other'], 'codex/gpt-test', 'none'], 'models carry the engine\'s prefix and the default one is Codex\'s');
+      [['codex/gpt-test', 'codex/gpt-other', 'codex/gpt-mini'], 'codex/gpt-test', 'none'], 'models carry the engine\'s prefix and the default one is Codex\'s');
+    const listed = requests().filter((r) => r.method === 'thread/list').pop();
+    eq([listed.params.modelProviders, listed.params.sourceKinds], [[], ['cli', 'vscode', 'appServer']],
+      'the list asks for every model provider\'s conversations from the terminal, editors and app-server clients, not `codex exec` runs or subagents');
+    await conv.setOption('effort', 'high');
+    await conv.setModel('codex/gpt-mini');
+    eq([conv.getModel(), conv.options().find((o) => o.id === 'effort').value], ['codex/gpt-mini', 'low'], 'a model without the chosen effort level takes its own default');
+    await conv.setModel('codex/gpt-test');
 
     const old = await engine.session('01a2dddd-0000-7000-8000-000000000001', { cwd: '/w' });
+    const resumed = requests().filter((r) => r.method === 'thread/resume').pop();
     const history = await old.history();
-    eq(history.map((e) => e.type), ['turnStart', 'userMessage', 'text', 'turnEnd'], 'an existing conversation resumes with its history');
+    eq([resumed.params.excludeTurns, history.map((e) => e.type), requests().some((r) => r.method === 'thread/read' && r.params.includeTurns)],
+      [true, ['turnStart', 'userMessage', 'text', 'turnEnd'], true], 'an existing conversation resumes without its turns, and its history is read when the page asks for it');
+
+    const pid = conv._server.pid;
+    process.kill(pid);
+    for (let i = 0; i < 100 && !conv._server.exited; i++) await wait(20);
+    const again = await conv.send('hello');
+    eq([again.reason, conv._server.pid !== pid, requests().filter((r) => r.method === 'thread/resume' && r.params.threadId === conv.id).length > 0],
+      ['endTurn', true, true], 'after Codex\'s app-server exits, the next message starts a new one, resumes the conversation in it and goes out');
     let refused = null;
     try { await engine.session(held, {}); } catch (e) { refused = e; }
     eq(refused && [refused.code, /another Codex process/.test(refused.message)], ['elsewhere', true], 'a conversation another process holds is refused as elsewhere, not opened twice');
@@ -188,14 +204,23 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     conv.dispose();
     for (let i = 0; i < 50 && !requests().some((r) => r.method === 'thread/unsubscribe'); i++) await wait(10);
     ok(requests().some((r) => r.method === 'thread/unsubscribe') ? 'closing a conversation unsubscribes from it, so that Codex can let it go' : 'MISSING');
-    const two = createEngine({ channels: () => [{ name: 'One', program: process.execPath, args: [fake], env: {} }, { name: 'Two', program: process.execPath, args: [fake], env: {} }], env: process.env });
+    const logTwo = path.join(tmp('codex-fake-two'), 'requests.jsonl');
+    const two = createEngine({ channels: () => [{ name: 'One', program: process.execPath, args: [fake], env: {} }, { name: 'Two', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: logTwo } }], env: process.env });
     try {
       const c2 = await two.createSession('/w', { channel: 'One' });
       const opt = c2.options().find((o) => o.id === 'channel');
       eq(opt && [opt.value, opt.values.map((v) => v.value)], ['One', ['One', 'Two']], 'with two channels a conversation offers the channel as an option');
-      let moved = null;
-      try { await c2.setOption('channel', 'Two'); } catch (e) { moved = e; }
-      eq([moved && moved.code, (await c2.setOption('channel', 'One')) === undefined], ['unsupported', true], 'a conversation refuses to move to another channel and keeps its own');
+      let early = null;
+      try { await c2.setOption('channel', 'Two'); } catch (e) { early = e; }
+      eq([early && early.code, c2._channel], ['unsupported', 'One'], 'before its first message a conversation cannot move to another channel, since Codex has not kept it yet');
+      await c2.send('hello');
+      const onePid = c2._server.pid;
+      await c2.setOption('channel', 'Two');
+      const twoLog = fs.readFileSync(logTwo, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+      eq([c2._channel, c2.options().find((o) => o.id === 'channel').value, c2._server.pid !== onePid, twoLog.some((r) => r.method === 'thread/resume' && r.params.threadId === c2.id)],
+        ['Two', 'Two', true, true], 'after a turn the conversation moves: the first channel\'s app-server lets it go and the other one resumes it');
+      const there = await c2.send('hello');
+      eq(there.reason, 'endTurn', 'and its next message runs on the new channel');
     } finally { await two.dispose(); }
   } catch (e) {
     bad(`the stand-in run failed: ${(e && e.stack) || e}; log: ${lines.slice(-5).join(' | ')}`);

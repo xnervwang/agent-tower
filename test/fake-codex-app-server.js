@@ -100,6 +100,8 @@ function handle(msg) {
       { id: 'gpt-test', model: 'gpt-test', displayName: 'GPT Test', isDefault: true, hidden: false, inputModalities: ['text', 'image'], defaultReasoningEffort: 'medium',
         supportedReasoningEfforts: [{ reasoningEffort: 'low', description: 'Fast' }, { reasoningEffort: 'medium', description: '' }, { reasoningEffort: 'high', description: '' }] },
       { id: 'gpt-other', model: 'gpt-other', displayName: 'GPT Other', isDefault: false, hidden: false, inputModalities: ['text'], defaultReasoningEffort: 'low', supportedReasoningEfforts: [] },
+      { id: 'gpt-mini', model: 'gpt-mini', displayName: 'GPT Mini', isDefault: false, hidden: false, inputModalities: ['text'], defaultReasoningEffort: 'low',
+        supportedReasoningEfforts: [{ reasoningEffort: 'low', description: '' }, { reasoningEffort: 'medium', description: '' }] },
     ], nextCursor: null });
     case 'thread/start': { const t = thread(uuid(), params.cwd || '/w'); threads.set(t.id, t); return reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium' }); }
     case 'thread/resume': {
@@ -107,7 +109,7 @@ function handle(msg) {
       const t = thread(params.threadId, '/w', [{ id: 't0', status: 'completed', startedAt: 1797000000, completedAt: 1797000050, error: null,
         items: [{ type: 'userMessage', id: 'u0', content: [{ type: 'text', text: 'Earlier question', text_elements: [] }] }, { type: 'agentMessage', id: 'a0', text: 'Earlier answer' }] }]);
       threads.set(t.id, t);
-      return reply({ thread: t, model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'high' });
+      return reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'high' });
     }
     case 'thread/list': return reply({ data: [{ ...thread('01a2ffff-0000-7000-8000-000000000001', '/w'), name: 'Parser fix', status: { type: 'active', activeFlags: ['waitingOnApproval'] } }], nextCursor: null });
     case 'thread/read': return reply({ thread: threads.get(params.threadId) || thread(params.threadId, '/w') });
