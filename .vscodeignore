@@ -13,6 +13,8 @@ images/shots/**
 shared/**
 # The chat pages' unit tests.
 chat/test/**
+# vsce leaves the lock file out by itself; written here so that build/pack.sh's check reads the same.
+package-lock.json
 # The page libraries: only the files the chat pages load, the same ones build/pack.sh packs.
 node_modules/**
 !node_modules/markdown-it/package.json
