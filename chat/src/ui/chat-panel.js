@@ -12,7 +12,8 @@
  * asks for the whole view ('ready'); after that, only the items that changed are posted, at most once per frame.
  *
  * From the conversation, options() (mode, effort), commands() and attachments() go to the page as 'options',
- * 'commands' and 'caps', and again on each `options` or `commands` event.
+ * 'commands' and 'caps', and again on each `options` or `commands` event. A conversation with compact() (Codex's) has
+ * `compact` on in 'caps'; the page's context ring then sends 'compact', and an agent's refusal comes back as 'note'.
  *
  * Without one of these constructor options, the page leaves out its feature:
  *   findFiles  workspace files for @
@@ -235,7 +236,7 @@ class ChatPanel {
    *   conversation: { on(listener: (ev: object) => void): (Function|{dispose(): void}), send(text: string, extra?: object): unknown,
    *     abort(): unknown, setModel(model: object): unknown, options?(): object[], setOption?(id: string, value: string): unknown,
    *     commands?(): object[], attachments?(): object, respondQuestion?(requestId: string, answer: object): unknown,
-   *     checkBackground?(): unknown, id?: string },
+   *     checkBackground?(): unknown, compact?(): Promise<void>, id?: string },
    *   listModels: () => Promise<object[]>,
    *   respond: (requestId: string, decision: string) => unknown,
    *   history?: object[],
@@ -319,6 +320,8 @@ class ChatPanel {
     this.prefills = new Map();
     this.prefillSeq = 0;
     this.detachedTimer = null;
+    /* True while the conversation's compact() is asked (compactNow). */
+    this.compacting = false;
 
     let state = Array.isArray(opts.history) ? vm.fromRecords(opts.history, { modelInfo: opts.modelInfo }) : vm.initialState();
     state = vm.reduce(state, { type: 'ui.agent', engine: this.conversation.engine || 'opencode' });
@@ -780,7 +783,18 @@ ${hl}<script src="${media('kit.js')}"></script>
     const a = this.read('attachments', {});
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
       rewind: !!this.rewind, info: !!this.info, replyImages: !!this.loadImage, connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
-      detached: !!this.detached });
+      detached: !!this.detached, compact: typeof this.conversation.compact === 'function' });
+  }
+
+  /* Compacts the conversation now, for a click on the page's context ring. It is no message: nothing leaves the box and
+     nothing is queued. While one request is out a second click asks nothing; the agent's refusal, such as Codex's while
+     a turn runs, is shown under the box. */
+  compactNow() {
+    if (typeof this.conversation.compact !== 'function' || this.compacting) return;
+    this.compacting = true;
+    Promise.resolve().then(() => this.conversation.compact())
+      .catch((err) => this.post({ type: 'note', text: (err && err.message) || String(err) }))
+      .then(() => { this.compacting = false; });
   }
 
   /* Lists the models again, as is done after a provider is connected; the page then shows the new list. */
@@ -1138,6 +1152,9 @@ ${hl}<script src="${media('kit.js')}"></script>
       }
       case 'abort':
         Promise.resolve().then(() => this.conversation.abort()).catch((err) => this.showError(err));
+        break;
+      case 'compact':
+        this.compactNow();
         break;
       case 'planBarOpen': {
         if (!this.planBar) break;

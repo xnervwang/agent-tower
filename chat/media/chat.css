@@ -2276,6 +2276,25 @@ body.vscode-high-contrast .send-btn {
 .ring {
   cursor: default;
 }
+/* A ring that compacts the conversation when clicked lights like the buttons beside it; while a turn runs it is dimmed,
+   as a disabled button is. */
+.ring.compactable {
+  cursor: pointer;
+}
+.ring.compactable:hover {
+  background: var(--pill);
+}
+.ring.compactable.busy {
+  cursor: default;
+  opacity: 0.5;
+}
+.ring.compactable.busy:hover {
+  background: none;
+}
+.ring.compactable:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
 .ring svg {
   width: 16px;
   height: 16px;

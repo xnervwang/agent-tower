@@ -11,7 +11,8 @@
  * does), in the layout of Codex Plus's context box: the model and the share in use, the window, what is in it and what
  * is free, where the agent compacts and how far off that is, and the conversation's tokens so far. A conversation
  * without that point keeps the ring's plain hover. lowBeforeCompact() outlines such a ring ahead of that point instead
- * of when little of the window is left.
+ * of when little of the window is left. compactHint() is the hover's line for any conversation that compacts from its
+ * ring.
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
@@ -68,5 +69,12 @@
     return used > 0 && used >= at - LOW_BEFORE * window;
   }
 
-  return { meterLines, lowBeforeCompact, SOURCES, LOW_BEFORE };
+  /* The hover's last line for a conversation that compacts when its ring is clicked (`can`, the page's caps.compact),
+     by the head's status: '' for one that cannot. Whatever the agent, a click compacts only while no turn runs. */
+  function compactHint(can, status) {
+    if (can !== true) return '';
+    return status === 'idle' ? 'Click to compact this conversation now.' : 'Once the turn ends, a click here compacts this conversation.';
+  }
+
+  return { meterLines, lowBeforeCompact, compactHint, SOURCES, LOW_BEFORE };
 }));
