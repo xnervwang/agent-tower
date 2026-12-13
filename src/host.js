@@ -356,7 +356,9 @@ function start(context, log, opts = {}) {
         Promise.resolve(memento.update(TOLD_KEY, rest)).catch(() => {});
       }
     }
-    setActive(deps.length > 0 || registry.size > 0);
+    /* Its own chat pages (opts.chat) use it too, also in Restricted Mode, where they start only once the workspace is
+       trusted and so register nothing yet. */
+    setActive(!!opts.chat || deps.length > 0 || registry.size > 0);
     return deps;
   };
   rescan();

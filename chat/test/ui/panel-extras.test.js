@@ -12,7 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { ChatPanel, OPEN_DIFFS_KEY, answerFromDiff } = require('../../src/ui/chat-panel');
+const { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, answerFromDiff } = require('../../src/ui/chat-panel');
 const vm = require('../../src/ui/view-model');
 const C = require('../../media/composer.js');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
@@ -80,6 +80,7 @@ test('the title bar buttons are in package.json for those diffs only, and Fork s
   assert.deepEqual(buttons.map((b) => b.command), ['agentPlus.chat.diffAllowOnce', 'agentPlus.chat.diffAllowInProject', 'agentPlus.chat.diffDeny']);
   for (const b of buttons) {
     assert.equal(b.when, 'resourceScheme =~ /^agentpluschat-diff$/i && resourcePath in agentPlus.chat.openDiffs');
+    assert.match(DIFF_SCHEME, /^agentpluschat-diff$/i, "the condition names the scheme the diffs are opened under");
     assert.match(b.group, /^navigation@/);
   }
   const titles = Object.fromEntries(pkg.contributes.commands.map((c) => [c.command, c.title]));

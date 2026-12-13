@@ -21,7 +21,7 @@ const SELF = () => ({ id: 'xnervwang.agent-plus', packageJSON: { name: 'agent-pl
 /* `extensionPath` is where this extension is installed, by default the repository; the list of installed extensions
    the host watches is the extensions.json beside it (src/update-notice.js). */
 function boot(root, tmp, { extensions = [CODEX()], trusted = true, config = {}, fetch, noticeDelayMs = 0, version, views, memento, home,
-  viewOptions, limit, extensionPath = root } = {}) {
+  viewOptions, limit, extensionPath = root, chat } = {}) {
   const { vscode, control } = fake.create({ trusted, version });
   const undo = fake.install(vscode);
   fake.fresh(root);
@@ -33,7 +33,7 @@ function boot(root, tmp, { extensions = [CODEX()], trusted = true, config = {}, 
     globalStorageUri: vscode.Uri.file(storage), extensionPath, extensionUri: vscode.Uri.file(extensionPath) };
   const host = require(path.join(root, 'src', 'host.js'));
   const log = { appendLine: (l) => control.state.log.push(l), dispose() {} };
-  const opts = { fetch, noticeDelayMs, home: home || tmp('shared'), viewOptions, limit };
+  const opts = { fetch, noticeDelayMs, home: home || tmp('shared'), viewOptions, limit, ...(chat ? { chat: true } : {}) };
   if (views !== false) {
     try { opts.views = views || require(path.join(root, 'src', 'views.js')).create; } catch (_) { /* before the views exist */ }
   }

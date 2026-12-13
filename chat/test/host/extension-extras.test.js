@@ -91,7 +91,7 @@ test('through extension.js: the time zone, the info box, the chimes, Fork from t
   assert.ok(control.state.log.some((l) => /opencode mcp add/.test(String(l))));
 
   const said = control.state.said.length;
-  assert.strictEqual(await control.state.handlers['agentPlus.chat.diffAllowOnce'](vscode.Uri.from({ scheme: 'agentPlus.chat-diff', path: '/p9/after/a.js' })), false);
+  assert.strictEqual(await control.state.handlers['agentPlus.chat.diffAllowOnce'](vscode.Uri.from({ scheme: 'agentpluschat-diff', path: '/p9/after/a.js' })), false);
   assert.match(control.state.said[said].message, /already been answered/);
   extension.deactivate();
 });
