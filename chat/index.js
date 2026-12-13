@@ -216,6 +216,15 @@ function start(context, log, gate, channel, core) {
   /* After a download the backend finds OpenCode on its next start; refound() then reads again what this window could
      not learn without it: whether Rename works, the version and the list. */
   const fetcher = createOpenCodeDownload({ vscode, ask, tell, log, done: (r) => refound(r) });
+  /* Many who use these pages never use OpenCode. So OpenCode is offered for download, and the session list says it is
+     missing, only once a conversation started or opened here is OpenCode's, never because a list read in the
+     background found no OpenCode. */
+  let openCodeUsed = false;
+  const usedEngine = (engine, e) => {
+    if (engine !== 'opencode') return;
+    if (!openCodeUsed) { openCodeUsed = true; if (sessionListChanged) sessionListChanged(); }
+    if (e && e.code === 'notFound') fetcher.offer(e);
+  };
   /* Each engine's EngineContext (src/engines/contract.js). */
   const engineContext = (id, label) => {
     const ch = createChannels({ vscode, section: brand.prefix, engine: { id, label }, log });
@@ -230,9 +239,7 @@ function start(context, log, gate, channel, core) {
         claude: engineContext('claude', 'Claude Code'),
         codex: engineContext('codex', 'Codex'),
       },
-      onListError: (id, e) => { if (id === 'opencode') fetcher.offer(e); },
     }),
-    onError: (e) => { fetcher.offer(e); },
   });
   /* backend.canRename() is known once the conversation list or a conversation has started OpenCode; the Rename
      context key is set then. */
@@ -326,8 +333,10 @@ function start(context, log, gate, channel, core) {
           inner = await backend.session(id, folders.has(id) ? { cwd: folders.get(id) } : {});
         } catch (e) {
           if (e && e.code === 'notKept') replaceNotKept(id, e);
+          usedEngine(backend.engineOf(id) || 'opencode', e);
           throw e;
         }
+        usedEngine(backend.engineOf(id) || 'opencode');
       }
       made.delete(id);
       noteVersion();
@@ -948,7 +957,8 @@ function start(context, log, gate, channel, core) {
     const engine = asked || (ofModel && ofModel !== 'opencode' ? ofModel : setting);
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
-    try { s = await backend.createSession(folder(), opts); } catch (e) { fail('A new conversation could not be started', e); return ''; }
+    try { s = await backend.createSession(folder(), opts); } catch (e) { usedEngine(engine, e); fail('A new conversation could not be started', e); return ''; }
+    usedEngine(engine);
     if (!s || !s.id) { fail('A new conversation could not be started', 'OpenCode returned no session'); return ''; }
     noteVersion();
     titleRecords.noteCreated(s.id);
@@ -1150,7 +1160,7 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowInProject`, (arg) => answerDiff(arg, 'allowSession')),
     vscode.commands.registerCommand(`${brand.prefix}.diffDeny`, (arg) => answerDiff(arg, 'deny')),
     vscode.commands.registerCommand(`${brand.prefix}.chooseModel`, () => models.pick().catch((e) => fail('The models could not be listed', e))),
-    vscode.commands.registerCommand(fetcher.COMMAND, () => fetcher.run()),
+    vscode.commands.registerCommand(fetcher.COMMAND, () => { usedEngine('opencode'); return fetcher.run(); }),
     vscode.commands.registerCommand(`${brand.prefix}.setBedrockApiKey`, () => settings.setApiKey()),
     vscode.commands.registerCommand(`${brand.prefix}.clearBedrockApiKey`, () => settings.clearApiKey()),
     vscode.commands.registerCommand(`${brand.prefix}.testConnection`, async () => {
@@ -1294,6 +1304,7 @@ function start(context, log, gate, channel, core) {
     providerName: (id) => PROVIDER_NAMES[id] || id,
     timeZone: () => timeZone,
     canDownload: () => require('./src/opencode/download').available(),
+    missingNoted: () => openCodeUsed,
     commands: { download: `${brand.prefix}.downloadOpenCode`, logs: `${brand.prefix}.showLogs` },
     /* What OpenCode's records say of each conversation: its folder, which opens it without asking OpenCode for it, its
        title, which names its tab after a reload, and for one open here a newer title or time. */

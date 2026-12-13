@@ -113,6 +113,8 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *   providerName(id) optional: a provider id's display name
  *   timeZone()       optional: the user's IANA time zone
  *   canDownload()    optional: whether OpenCode can be downloaded for this platform
+ *   missingNoted()   optional: whether the list says OpenCode is missing when it is; false leaves the note out, as
+ *                    for a window where no OpenCode conversation has been started or opened
  *   commands         { download, logs }: the commands the notice's buttons run
  *   noted(records)   optional: called with OpenCode's records each time they are read for the list
  *   steward(id)      optional: true for a supervisor, whose row then has `steward: true`
@@ -143,6 +145,9 @@ function createSessionSource(deps) {
       if (!missing || old) { missing = true; old = ''; retellAccount(); }
       const can = !!(commands.download && deps.canDownload && deps.canDownload());
       const download = can ? [{ label: 'Download OpenCode', command: commands.download, arguments: [] }] : [];
+      let noted = true;
+      try { noted = typeof deps.missingNoted !== 'function' || deps.missingNoted() !== false; } catch (_) { noted = true; }
+      if (!noted) { setNotice(null); log(text); return true; }
       /* The list draws the note as plain text. */
       setNotice({ text: `OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli and reload the window, ${can
         ? 'or download it with the button here.' : 'or set the path of the one you have in agentPlus.chat.opencode.path.'}`, actions: [...download, ...logs] });

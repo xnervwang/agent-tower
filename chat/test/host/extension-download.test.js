@@ -45,19 +45,22 @@ const context = {
 const OFFER = 'OpenCode was not found. Download OpenCode 2.4.1 from GitHub (';
 
 let api;
-test('no OpenCode: the list\'s note says how to install it and has a download button, and the download is offered once', async () => {
+test('no OpenCode: nothing is said of it until an OpenCode conversation is started; then the download is offered once and the list says how to install it', async () => {
   control.state.answers.push([OFFER, undefined]);
   api = extension.activate(context);
   await api.test.registered;
   const source = api.test.source;
   assert.deepStrictEqual((await source.listSessions({ folders: [HOME] })).sessions, []);
-  const notice = source.sessionsNotice();
-  assert.match(notice.text, /^OpenCode was not found\. Install OpenCode 2 with/);
-  assert.deepStrictEqual(notice.actions.map((a) => [a.label, a.command]), [['Download OpenCode', 'agentPlus.chat.downloadOpenCode'], ['Show Logs', 'agentPlus.chat.showLogs']]);
   await settle();
+  assert.strictEqual(source.sessionsNotice(), null, 'a list read in the background says nothing of OpenCode');
+  assert.strictEqual(control.state.said.filter((s) => s.message.startsWith(OFFER)).length, 0, 'and offers no download');
   assert.strictEqual(await control.state.handlers['agentPlus.chat.newConversation'](), false);
   await source.listSessions({ folders: [HOME] });
   await settle();
+  const notice = source.sessionsNotice();
+  assert.ok(notice, 'once one has been started, the list says OpenCode is missing');
+  assert.match(notice.text, /^OpenCode was not found\. Install OpenCode 2 with/);
+  assert.deepStrictEqual(notice.actions.map((a) => [a.label, a.command]), [['Download OpenCode', 'agentPlus.chat.downloadOpenCode'], ['Show Logs', 'agentPlus.chat.showLogs']]);
   const offers = control.state.said.filter((s) => s.message.startsWith(OFFER));
   assert.strictEqual(offers.length, 1);
   assert.deepStrictEqual(offers[0].buttons, ['Download OpenCode']);
