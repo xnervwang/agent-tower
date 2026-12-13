@@ -59,7 +59,12 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     if (process.platform === 'linux') eq([!!pid, parent > 0 && parent !== process.pid], [true, true], "the program's parent is a runner, not the host");
     await until(() => c.runsUnasked() === false, 3000);
     eq(c.runsUnasked(), false, 'whether it runs unasked reaches the window: not in the default permission mode');
-    eq((await c.info()).map((r) => r.label), ['Program', 'Process', 'Transcripts', 'On disk'], 'the rows of its information box come from the engine in the host');
+    const rows = await c.info();
+    eq([rows.map((r) => r.label), /^pid \d+$/.test((rows[1] || {}).value || '')], [['Program', 'Process', 'Transcripts', 'On disk'], true],
+      "the rows of its information box come from the engine in the host, with the pid of its program in its runner");
+    eq(c.title, 'hello', 'until Claude Code names it, the conversation is named by its first message, in the window too');
+    const renamed = await w1.renameSession(c.id, 'Renamed in the host').then(() => '', (e) => e.message);
+    eq(renamed, '', 'it can be renamed while its program runs: the engine knows that program as its own');
     const view = w1.engine('claude');
     let heard = 0;
     const sub = view.onDidChangeAccountInfo(() => { heard++; });
