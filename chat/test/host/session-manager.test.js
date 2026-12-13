@@ -298,6 +298,30 @@ test('closing a tab with a running turn aborts it but does not record a reload i
   assert.deepStrictEqual(interrupted, [], 'the user closed the tab, so it is not a reload interruption');
 });
 
+test('disposeAll asks a function whether to abort each conversation, and records only those it aborts', async () => {
+  const { manager, made, interrupted } = setup();
+  await manager.open(A);
+  await manager.open(B);
+  made[0].fire({ type: 'turnStart', at: 1 });
+  made[1].fire({ type: 'turnStart', at: 1 });
+  const asked = [];
+  manager.disposeAll({ abort: (id) => { asked.push(id); return id === B; } });
+  assert.deepStrictEqual(asked.sort(), [A, B].sort());
+  assert.strictEqual(made[0].aborted, 0, 'the turn of A goes on: its program finishes it');
+  assert.strictEqual(made[0].disposed, 1);
+  assert.strictEqual(made[1].aborted, 1);
+  assert.deepStrictEqual(interrupted, [B]);
+  assert.deepStrictEqual(manager.ids(), []);
+});
+
+test('an abort function that throws aborts that conversation', async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  made[0].fire({ type: 'turnStart', at: 1 });
+  manager.disposeAll({ abort: () => { throw new Error('no engine'); } });
+  assert.strictEqual(made[0].aborted, 1);
+});
+
 test('a disposeAll that does not abort records no interruption', async () => {
   const { manager, made, interrupted } = setup();
   await manager.open(A);

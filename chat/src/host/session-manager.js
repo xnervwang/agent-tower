@@ -323,11 +323,14 @@ function createSessionManager(deps) {
       const r = extra && Object.keys(extra).length ? e.conversation.send(text, extra) : e.conversation.send(text);
       if (r && typeof r.catch === 'function') r.catch((err) => log(`send to ${id} failed: ${(err && err.message) || err}`));
     },
-    /* For the window's shutdown: closes every conversation, aborting running turns when `abort` is set. A running turn
-       whose message had not reached OpenCode is not recorded as interrupted: that message is kept with the others. */
-    disposeAll({ abort = false } = {}) {
+    /* For the window's shutdown: closes every conversation, aborting running turns when `abort` is set. `abort` is
+       true, false, or a function of the conversation's id that answers for that conversation. A running turn whose
+       message had not reached OpenCode is not recorded as interrupted: that message is kept with the others. */
+    disposeAll({ abort: abortWhen = false } = {}) {
       for (const id of [...entries.keys()]) {
         const e = entries.get(id);
+        let abort = abortWhen === true;
+        if (typeof abortWhen === 'function') { try { abort = abortWhen(id) === true; } catch (_) { abort = true; } }
         let kept = [];
         if (typeof deps.keepUnsent === 'function' && typeof e.conversation.unsent === 'function') {
           try {
