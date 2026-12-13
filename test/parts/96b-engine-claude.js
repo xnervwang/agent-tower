@@ -1297,6 +1297,18 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       await wait(100);
       eq([back === c8, gone.includes('No conversation running'), seen.slice(n).includes(c8.id), JSON.stringify(e8.accountInfo(c8.id)).includes('Estimated cost')],
         [true, true, true, true], 'a conversation a tab let go and another opened again tells of its turns again and counts in Account & usage again');
+      /* Let go and opened again at once, before its program has exited: the next message waits for that exit and
+         starts the program anew rather than writing to the one whose input was closed. */
+      const before = starts().filter((r) => r.args.includes(c8.id)).length;
+      const paused = back.send('pause');
+      await untilTrue(() => back.status === 'working', 5000);
+      back.dispose();
+      const again = await e8.session(c8.id);
+      const quick = await withTimeout(again.send('at once'), 20000, 'the turn right after a tab let it go');
+      await withTimeout(paused, 20000, 'the turn the tab let go');
+      const after = starts().filter((r) => r.args.includes(c8.id));
+      eq([quick && quick.reason, after.length - before, (after.pop() || { args: [] }).args.includes('--resume')], ['endTurn', 1, true],
+        'a conversation let go in the middle of a turn and opened again at once goes on in a program started anew once the old one has exited');
       sub8.dispose();
       await e8.dispose();
     }
