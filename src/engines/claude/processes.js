@@ -11,10 +11,10 @@
  * one to finish, and the conversation goes on in a process of the new window after it.
  *
  * An entry is { pid, sessionId, host, start }: `host` is the pid of the extension host that started it, `start` the
- * process's start time where the system gives one (Linux), to tell it from a later process with the same pid. A process
- * whose host still runs belongs to that window, which drives it. Only a process whose command line names the
- * conversation counts; where the command line cannot be read (Windows), none does, and the conversation's own record of
- * an open process (sessions.js openElsewhere) decides as before.
+ * process's start time where the system gives one (Linux, macOS: startOf), to tell it from a later process with the
+ * same pid. A process whose host still runs belongs to that window, which drives it. Only a process whose command line
+ * names the conversation counts; where the command line cannot be read (Windows), none does, and the conversation's own
+ * record of an open process (sessions.js openElsewhere) decides as before.
  */
 const fs = require('fs');
 const path = require('path');
@@ -24,27 +24,73 @@ const FILE = 'claude-processes.json';
 /* How long a window waits for the turn a process of an earlier window is finishing. */
 const SETTLE_MS = 15 * 60 * 1000;
 const POLL_MS = 500;
+/* ps gives a start time in whole seconds; a time kept to the millisecond is the same process within this many. */
+const START_SLACK_S = 2;
+/* ps -o lstart in the C locale: "Sun Dec 13 21:25:44 2026". */
+const LSTART = /^\s*[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})\s+(\d{4})\s*$/;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 const isAlive = (pid) => {
   try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; }
 };
 
-/* The process's command line, or '' when it cannot be read here. */
-function argsOf(pid, { platform = process.platform, proc = '/proc' } = {}) {
+const ps = (args) => childProcess.execFileSync('ps', args, { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' } });
+
+/* The process's command line, or '' when it cannot be read here. `exec` runs ps (for the checks). */
+function argsOf(pid, { platform = process.platform, proc = '/proc', exec = ps } = {}) {
   try {
     if (platform === 'linux') return fs.readFileSync(path.join(proc, String(pid), 'cmdline'), 'utf8').split('\0').join(' ');
-    if (platform === 'darwin') return childProcess.execFileSync('ps', ['-o', 'args=', '-p', String(pid)], { encoding: 'utf8', timeout: 2000 });
+    if (platform === 'darwin') return String(exec(['-o', 'args=', '-p', String(pid)]));
   } catch (_) { /* gone, or not readable */ }
   return '';
 }
 
-/* The process's start time in clock ticks since boot (Linux), or ''. */
-function startOf(pid, { platform = process.platform, proc = '/proc' } = {}) {
-  if (platform !== 'linux') return '';
+/*
+ * The process's start time, or '' where it cannot be read: on Linux in clock ticks since boot, from /proc, as Claude
+ * Code's procStart is; on macOS in seconds since the epoch, from ps (in UTC and the C locale, so that every window
+ * reads the same). Windows gives none here. `exec` runs ps (for the checks).
+ */
+function startOf(pid, { platform = process.platform, proc = '/proc', exec = ps } = {}) {
   try {
-    const stat = fs.readFileSync(path.join(proc, String(pid), 'stat'), 'utf8');
-    return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19] || '';
-  } catch (_) { return ''; }
+    if (platform === 'linux') {
+      const stat = fs.readFileSync(path.join(proc, String(pid), 'stat'), 'utf8');
+      return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19] || '';
+    }
+    if (platform === 'darwin') {
+      const m = LSTART.exec(String(exec(['-o', 'lstart=', '-p', String(pid)])));
+      const month = m ? MONTHS.indexOf(m[1].toLowerCase()) : -1;
+      return month < 0 ? '' : String(Date.UTC(Number(m[6]), month, Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5])) / 1000);
+    }
+  } catch (_) { /* gone, or not readable */ }
+  return '';
+}
+
+/* A time in seconds since the epoch from one given in seconds or milliseconds since it, or null. */
+function epochSeconds(v) {
+  if (!/^\d+(?:\.\d+)?$/.test(String(v).trim())) return null;
+  const n = Number(v);
+  if (n >= 1e9 && n < 1e10) return n;
+  if (n >= 1e12 && n < 1e13) return n / 1000;
+  return null;
+}
+
+/*
+ * Whether `now`, a start time startOf() read, and `kept`, one Claude Code kept as procStart, are those of the same
+ * process: true, false, or null when that cannot be told (either is missing, or they are in forms that cannot be
+ * compared). Times in the same form are the same or not: on Linux both are clock ticks since boot. On macOS startOf()
+ * gives seconds since the epoch, and Claude Code's form there has not been seen: a `kept` in seconds or milliseconds
+ * since the epoch is compared to within START_SLACK_S, and one in any other form tells nothing, so that the pid decides
+ * as it did before macOS had a start time here.
+ */
+function sameStart(now, kept, platform = process.platform) {
+  if (now === undefined || now === null || now === '' || kept === undefined || kept === null || kept === '') return null;
+  if (String(now) === String(kept)) return true;
+  if (platform === 'darwin') {
+    const a = epochSeconds(now), b = epochSeconds(kept);
+    if (a !== null && b !== null) return Math.abs(a - b) <= START_SLACK_S;
+    if (a !== null || b !== null) return null;
+  }
+  return false;
 }
 
 /*
@@ -67,8 +113,13 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
       fs.renameSync(part, file);
     } catch (e) { log(`the claude processes could not be kept: ${e.message}`); }
   };
-  /* Drops the entries of processes that are gone. */
-  const live = (list) => list.filter((e) => alive(e.pid) && (!e.start || start(e.pid) === e.start));
+  /* Drops the entries of processes that are gone: not running, or running with another start time, which is a later
+     process given the same pid. A start time that cannot be read now (ps did not answer) leaves the pid to decide. */
+  const live = (list) => list.filter((e) => {
+    if (!alive(e.pid)) return false;
+    const now = e.start ? start(e.pid) : '';
+    return !now || now === e.start;
+  });
   /* The live processes of `sessionId` that no running window drives: their extension host is gone. */
   const left = (sessionId) => live(read()).filter((e) => e.sessionId === sessionId && e.host !== host && !alive(e.host)
     && args(e.pid).includes(sessionId));
@@ -105,4 +156,4 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
   };
 }
 
-module.exports = { createProcesses, argsOf, startOf, isAlive, FILE, SETTLE_MS };
+module.exports = { createProcesses, argsOf, startOf, sameStart, isAlive, FILE, SETTLE_MS, START_SLACK_S };

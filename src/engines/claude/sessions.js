@@ -25,16 +25,17 @@
  * entry point sdk-cli and prompts marked as given to the SDK, so a caller says which of those to list all the same.
  *
  * Every Claude Code process that has a conversation open keeps a file in the sessions folder, <pid>.json, naming its
- * session id and, where the system gives one, the start time of the process (procStart). A conversation named in the
- * file of a live process is open in that process (a terminal or Claude Code's own panel) and is not started again here:
- * two processes writing one transcript interleave their records. A live process whose start time is not the one in
- * the file is a later process given the same pid, and the conversation is not open in it.
+ * session id and, where the system gives one, the start time of the process (procStart; on Linux the clock ticks since
+ * boot of /proc/<pid>/stat). A conversation named in the file of a live process is open in that process (a terminal or
+ * Claude Code's own panel) and is not started again here: two processes writing one transcript interleave their
+ * records. A live process whose start time is not the one in the file is a later process given the same pid, and the
+ * conversation is not open in it.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { userText } = require('./mapper');
-const { startOf } = require('./processes');
+const { startOf, sameStart, isAlive: processAlive } = require('./processes');
 const history = require('./history');
 
 const { originOf, shownText } = history;
@@ -391,10 +392,12 @@ function removeTranscript(file) {
 
 /*
  * The process that has `sessionId` open now, { pid, kind, entrypoint }, or null. `alive(pid)` says whether a process
- * runs, and `start(pid)` gives its start time in the form of procStart, '' where it cannot be read (then the pid alone
- * decides); `ownPids` are the processes started here, which do not count.
+ * runs, and `start(pid)` gives its start time (processes.js startOf), '' where it cannot be read; a live process whose
+ * start time is not its record's procStart (processes.js sameStart) is a later one with the same pid, and where the two
+ * cannot be compared (Windows, which gives no start time here, or a procStart in a form not read) the pid alone decides.
+ * `ownPids` are the processes started here, which do not count.
  */
-function openElsewhere(sessionId, { env = process.env, alive = isAlive, start = startOf, ownPids = [] } = {}) {
+function openElsewhere(sessionId, { env = process.env, alive = isAlive, start = startOf, ownPids = [], platform = process.platform } = {}) {
   const dir = path.join(claudeDir(env), 'sessions');
   let names;
   try { names = fs.readdirSync(dir); } catch (_) { return null; }
@@ -404,18 +407,15 @@ function openElsewhere(sessionId, { env = process.env, alive = isAlive, start = 
     if (!rec || rec.sessionId !== sessionId) continue;
     const pid = Number(rec.pid || n.slice(0, -5));
     if (!pid || ownPids.includes(pid) || !alive(pid)) continue;
-    if (rec.procStart !== undefined && rec.procStart !== null && rec.procStart !== '') {
-      const now = start(pid);
-      if (now && String(now) !== String(rec.procStart)) continue;
-    }
+    const kept = rec.procStart;
+    if (kept !== undefined && kept !== null && kept !== '' && sameStart(start(pid), kept, platform) === false) continue;
     return { pid, kind: String(rec.kind || ''), entrypoint: String(rec.entrypoint || '') };
   }
   return null;
 }
 
-function isAlive(pid) {
-  try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === 'EPERM'; }
-}
+/* Whether process `pid` runs (EPERM: it runs as another user). */
+const isAlive = processAlive;
 
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf,
   summarize, list, recentTranscripts, kindOf, isBackground, historyOf, userMessagesOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
