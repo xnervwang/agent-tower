@@ -1434,17 +1434,27 @@ function start(context, log, gate, channel, core) {
   });
   subs.push(unwatched);
   /* set_title requests from conversations open here (src/host/retitle.js). */
-  const retitles = createRetitles({
+  /* One for each agent, reading that agent's plan folder: Claude Code's and Codex's while these pages keep that
+     agent's source (its Plus extension takes the requests otherwise). */
+  const ofEngine = (engine) => () => manager.ids().filter((id) => (backend.engineOf(id) || 'opencode') === engine);
+  const retitleWatchers = { opencode: createRetitles({
     dir: () => workplan.planDir(),
-    ids: () => manager.ids(),
+    ids: ofEngine('opencode'),
     rename: (id, title) => renameConversation(id, title),
     records: titleRecords,
     storedTitle: async (id) => { const r = await sessionIndex.find(id); return r ? r.title : null; },
     strip: (title) => plainTitle(title),
     log,
-  });
-  subs.push(retitles, manager.onDidChange(() => retitles.opened()));
-  retitles.opened();
+  }) };
+  for (const a of engineAgents.AGENTS) {
+    if (vscode.extensions.getExtension(a.extension)) continue;
+    retitleWatchers[a.engine] = createRetitles({ engine: a.engine, dir: () => engineAgents.planDirFor(a), ids: ofEngine(a.engine),
+      rename: (id, title) => renameConversation(id, title), records: titleRecords, strip: (title) => plainTitle(title), log });
+  }
+  const retitles = {
+    track: (id, conv, events) => { const w = retitleWatchers[backend.engineOf(id) || 'opencode']; return w ? w.track(id, conv, events) : () => {}; },
+  };
+  for (const w of Object.values(retitleWatchers)) { subs.push(w, manager.onDidChange(() => w.opened())); w.opened(); }
   /* What this window has open, for the other windows' listAllConversations(); rewritten a moment after it changes. */
   const windows = createWindowStates({ dir: path.join(paths.root(), 'windows'), list: () => link.conversations(), log });
   let stateSoon = null;
