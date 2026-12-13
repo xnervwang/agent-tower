@@ -5,22 +5,29 @@
 'use strict';
 /*
  * A supervisor's requests (Agent Plus docs/protocol.md, "Supervisors in any agent"), on this extension's side of making
- * them. An OpenCode conversation the user picked as a supervisor acts with the plugin's supervise_relay,
- * supervise_manage, supervise_take_lead, supervise_hand_over and supervise_model tools, which have the shared supervising.py write the
- * request for Claude Code Plus. The Claude Code Plus window that takes it asks this source, through Agent Plus's
- * confirmRequest() and madeRequest(), whether the conversation made that call, so that no other process on the machine
- * can act in its name.
+ * them. A conversation the user picked as a supervisor makes them in its agent's way:
  *
- * This watches each conversation open in this window for the five tools' calls, as src/host/messages.js watches
- * message_conversation's. A request is confirmed only by a call of its kind's tool in that conversation's own events
- * whose parameters, with defaults filled in, equal `text` and the other fields of `details` string for string. Besides
- * `at` and `via`, `details` holds exactly the tool's parameters, and `via` is 'tool', since this conversation has no
- * command line. The time this window saw the call stands for when it was made, and must lie between CALL_BEFORE_MS
- * before the request was written and CALL_AFTER_MS after. Each call confirms one request. A conversation not open here
- * has no calls recorded, so its requests are refused at once.
+ *   OpenCode     the plugin's supervise_relay, supervise_manage, supervise_take_lead, supervise_hand_over and
+ *                supervise_model tools, which have the shared supervising.py write the request (`via` 'tool')
+ *   Codex        the same tools, from the work plan's MCP server (named work_plan, so a call is work_plan_<tool>)
+ *   Claude Code  steward-relay.py from its Bash tool, which writes the same requests through supervising.py
+ *                (`via` 'command'; src/host/shell-calls.js reads the command back)
+ *
+ * The window that carries a request out asks this source, through Agent Plus's confirmRequest() and madeRequest(),
+ * whether the conversation made it, so that no other process on the machine can act in its name.
+ *
+ * This watches each conversation open in this window for those calls, as src/host/messages.js watches the messages'.
+ * A request is confirmed only by a call of its kind in that conversation's own events, made the way `via` says, whose
+ * parameters, with defaults filled in, equal `text` and the other fields of `details` string for string. Besides `at`
+ * and `via`, `details` holds exactly the tool's parameters; a command's are what steward-relay.py passes supervising.py
+ * for it. The time this window saw the call stands for when it was made, and must lie between CALL_BEFORE_MS before
+ * the request was written and CALL_AFTER_MS after. A subagent's calls come inside `subagent` events and are not read.
+ * Each call confirms one request. A conversation not open here has no calls recorded, so its requests are refused at
+ * once.
  *
  * No editor API here.
  */
+const { relayRequests } = require('./shell-calls');
 
 /* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
 const TOOL = /(?:^|[_.:/-])(supervise_(?:relay|manage|take_lead|hand_over|model))$/;
@@ -33,6 +40,8 @@ const KINDS = Object.freeze({
   'hand-over': Object.freeze({ tool: 'supervise_hand_over', text: true, fields: Object.freeze({ key: undefined }) }),
   model: Object.freeze({ tool: 'supervise_model', text: false, fields: Object.freeze({ key: undefined, model: '', effort: '' }) }),
 });
+/* Codex reports an MCP tool's call as <server>_<tool>. */
+const CODEX_SERVER = 'work_plan';
 /* The protocol's window: no earlier than 5 minutes before the request was written. */
 const CALL_BEFORE_MS = 5 * 60 * 1000;
 /* OpenCode reports the call to this window at about the time the tool starts, which may be just after the shared
@@ -56,6 +65,7 @@ function given(input, name, fallback) {
 /*
  * deps (all optional):
  *   isOpen(id)          whether the conversation is open in this window
+ *   engineOf(id)        'opencode', 'claude' or 'codex'; another answer counts as 'opencode'
  *   now(), confirmMs, pollMs, log(line)
  */
 function createSuperviseChecks(deps = {}) {
@@ -64,33 +74,49 @@ function createSuperviseChecks(deps = {}) {
   const pollMs = deps.pollMs || POLL_MS;
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const open = (id) => { try { return deps.isOpen ? deps.isOpen(id) === true : true; } catch (_) { return false; } };
-  /* id -> [{ tool, input, at }], the calls seen in it lately, oldest first */
+  const engineOf = (id) => { try { return deps.engineOf ? String(deps.engineOf(id) || '') : ''; } catch (_) { return ''; } };
+  /* id -> [{ tool, input, via, at }] for a tool's call, [{ kind, text, fields, via: 'command', command, at }] for a
+     command's, the calls seen in it lately, oldest first; a command's `text` is null when it came from a pipe, which
+     `command` then has to contain */
   const calls = new Map();
   let gone = false;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  function saw(id, tool, input) {
+  function saw(id, call) {
     const list = (calls.get(id) || []).filter((c) => now() - c.at < CALL_BEFORE_MS + CALL_AFTER_MS);
-    list.push({ tool, input, at: now() });
+    list.push({ ...call, at: now() });
     calls.set(id, list.slice(-KEPT));
   }
 
-  /* Watches `conversation` for the tools' calls until the returned function is called. The stored history is not read:
-     a call in it belongs to an earlier request, which has had its answer. */
+  /* Watches `conversation` for its agent's calls until the returned function is called. The stored history is not
+     read: a call in it belongs to an earlier request, which has had its answer. */
   function track(id, conversation) {
+    const engine = engineOf(id);
     const take = (ev) => {
       if (!ev || typeof ev !== 'object' || ev.type !== 'toolCall') return;
-      const m = TOOL.exec(String(ev.name || ''));
-      if (!m) return;
+      const name = String(ev.name || '');
       const input = ev.input && typeof ev.input === 'object' && !Array.isArray(ev.input) ? { ...ev.input } : {};
-      saw(id, m[1], input);
+      if (engine === 'claude') {
+        if (name !== 'Bash' || typeof input.command !== 'string') return;
+        for (const r of relayRequests(input.command)) saw(id, { ...r, via: 'command', command: input.command });
+        return;
+      }
+      const m = TOOL.exec(name);
+      if (!m || (engine === 'codex' && name !== `${CODEX_SERVER}_${m[1]}`)) return;
+      saw(id, { tool: m[1], input, via: 'tool' });
     };
     let off = null;
     try { off = conversation && typeof conversation.on === 'function' ? conversation.on(take) : null; } catch (_) { /* nothing to follow */ }
     return () => { try { if (typeof off === 'function') off(); else if (off && off.dispose) off.dispose(); } catch (_) { /* gone */ } };
   }
 
-  function matches(spec, call, text, details) {
+  function matches(kind, spec, call, text, details) {
+    if (call.via !== details.via) return false;
+    if (call.via === 'command') {
+      if (call.kind !== kind) return false;
+      if (spec.text ? (call.text === null ? !text || !call.command.includes(text) : call.text !== text) : text !== '') return false;
+      return Object.keys(spec.fields).every((name) => call.fields[name] === details[name]);
+    }
     if (call.tool !== spec.tool) return false;
     if (spec.text ? given(call.input, 'text', undefined) !== text : text !== '') return false;
     for (const [name, fallback] of Object.entries(spec.fields)) {
@@ -103,17 +129,23 @@ function createSuperviseChecks(deps = {}) {
   /* Why `details` cannot stand for a call of `spec`'s tool, or '' when it can. */
   function shapeFault(spec, details) {
     if (!details || typeof details !== 'object' || Array.isArray(details)) return 'no details';
-    if (details.via !== 'tool') return `via ${JSON.stringify(details.via)}, not "tool"`;
+    if (details.via !== 'tool' && details.via !== 'command') return `via ${JSON.stringify(details.via)}, neither "tool" nor "command"`;
     if (!Number.isFinite(details.at) || details.at <= 0) return 'no time';
     const want = Object.keys(spec.fields).sort().join(',');
     const got = Object.keys(details).filter((k) => k !== 'at' && k !== 'via').sort().join(',');
     return want === got ? '' : `the fields ${got || '(none)'}, not ${want}`;
   }
 
-  function find(id, spec, text, details) {
+  /* A Claude Code conversation asks with a command, the others with a tool. */
+  function viaFault(id, via) {
+    const want = engineOf(id) === 'claude' ? 'command' : 'tool';
+    return via === want ? '' : `via "${via}", but this conversation asks with a ${want}`;
+  }
+
+  function find(id, kind, spec, text, details) {
     const at = details.at;
     const list = calls.get(id) || [];
-    return list.findIndex((c) => c.at >= at - CALL_BEFORE_MS && c.at <= at + CALL_AFTER_MS && matches(spec, c, text, details));
+    return list.findIndex((c) => c.at >= at - CALL_BEFORE_MS && c.at <= at + CALL_AFTER_MS && matches(kind, spec, c, text, details));
   }
 
   /* Agent Plus's madeRequest(sessionId, kind, text, details) for the kinds above: resolves to true once a matching
@@ -121,10 +153,10 @@ function createSuperviseChecks(deps = {}) {
   async function madeRequest(id, kind, text, details) {
     const spec = Object.prototype.hasOwnProperty.call(KINDS, kind) ? KINDS[kind] : null;
     if (!spec || typeof id !== 'string' || typeof text !== 'string' || !open(id)) return false;
-    const fault = shapeFault(spec, details);
+    const fault = shapeFault(spec, details) || viaFault(id, details.via);
     if (fault) { log(`${kind} request from ${id}: ${fault}`); return false; }
     for (let waited = 0; !gone; waited += pollMs) {
-      const i = find(id, spec, text, details);
+      const i = find(id, kind, spec, text, details);
       if (i >= 0) {
         calls.get(id).splice(i, 1);
         return true;
@@ -132,7 +164,7 @@ function createSuperviseChecks(deps = {}) {
       if (waited >= confirmMs) break;
       await sleep(pollMs);
     }
-    log(`${kind} request from ${id}: no ${spec.tool} call with those parameters was seen in it`);
+    log(`${kind} request from ${id}: no ${details.via === 'command' ? 'steward-relay.py command' : `${spec.tool} call`} with those parameters was seen in it`);
     return false;
   }
 
@@ -146,4 +178,4 @@ function createSuperviseChecks(deps = {}) {
   };
 }
 
-module.exports = { createSuperviseChecks, KINDS, TOOL, CALL_BEFORE_MS, CALL_AFTER_MS, CONFIRM_MS };
+module.exports = { createSuperviseChecks, KINDS, TOOL, CODEX_SERVER, CALL_BEFORE_MS, CALL_AFTER_MS, CONFIRM_MS };
