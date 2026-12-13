@@ -517,7 +517,8 @@ function start(context, log, gate, channel, core) {
       /* Slash commands the host runs for this tab. */
       pageCommands: () => {
         const engine = conv.engine || 'opencode';
-        const list = [{ name: 'new', description: `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' }];
+        const list = [{ name: 'new', description: `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
+          { name: 'history', description: 'Open another conversation of this folder', icon: 'history' }];
         if (backend.canRename(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
         if (backend.canFork(entry.id)) list.push({ name: 'fork', description: 'Copy this conversation into a new one', icon: 'repo-forked' });
         if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
@@ -525,6 +526,8 @@ function start(context, log, gate, channel, core) {
       },
       runPageCommand: (name) => {
         if (name === 'new') return newConversationId({ engine: conv.engine || 'opencode' });
+        /* The Command Palette's Open Conversation: this folder's conversations of every agent, filtered as you type. */
+        if (name === 'history') return pickConversation();
         if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id);
         if (name === 'fork') return vscode.commands.executeCommand(`${brand.prefix}.forkConversation`, entry.id);
         if (name === 'mcp') return showMcp();

@@ -102,3 +102,32 @@ test('package.json: no view, view menu or list command of the chat pages, and co
   assert.ok(!pkg.activationEvents.some((e) => e.startsWith('onView:agentPlus.chat.')));
   assert.strictEqual(c.configuration.properties['agentPlus.chat.conversationLinks'].default, true);
 });
+
+test("through extension.js: a chat page's /history lists the folder's conversations to open one", async () => {
+  extension.activate(context);
+  const opened = [];
+  control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
+  await control.state.handlers['agentPlus.chat.newConversation']();
+  await control.state.handlers['agentPlus.chat.newConversation']();
+  const idOf = (u) => u.slice('agentpluschat-session:/'.length).split('/')[0];
+  const [a, b] = opened.slice(-2).map(idOf);
+  const provider = control.state.editors['agentPlus.chat.chat'].provider;
+  const panel = control.panel();
+  await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agentpluschat-session', path: `/${a}` })), panel);
+  panel.fromPage({ type: 'ready' });
+  await settle(80);
+  const page = panel.webview.posted.filter((m) => m.type === 'commands').pop().page;
+  assert.deepStrictEqual(page.find((c) => c.name === 'history'), { name: 'history', description: 'Open another conversation of this folder', icon: 'history' });
+  const picks = control.state.picks.length;
+  control.state.pickAnswer = (list) => list.find((it) => it.id === b);
+  const before = opened.length;
+  panel.fromPage({ type: 'pageCommand', name: 'history' });
+  /* Listing the conversations asks each agent for its own. */
+  for (let i = 0; i < 200 && (control.state.picks.length === picks || opened.length === before); i++) await settle(50);
+  control.state.pickAnswer = null;
+  assert.strictEqual(control.state.picks.length, picks + 1, 'the conversation picker');
+  assert.strictEqual(control.state.picks[picks].opts.title, 'Open a conversation');
+  assert.ok(control.state.picks[picks].list.some((it) => it.id === b));
+  assert.ok(opened.slice(before).map(idOf).includes(b), 'the one picked opens');
+  extension.deactivate();
+});
