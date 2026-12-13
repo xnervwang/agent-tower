@@ -8,6 +8,7 @@
  * which register, what their session list and conversations hold, the tabs they claim, focus, the session actions and
  * answers, against stand-ins for VS Code, Agent Plus, the backend and the session manager.
  */
+const fs = require('fs');
 const path = require('path');
 
 const CX = '01a20000-0000-7000-8000-00000000c0d1';
@@ -35,6 +36,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       return { accepted: true, code: '', reason: '', registration: { dispose: () => { registered.splice(registered.indexOf(s), 1); } } };
     },
   };
+  const switched = new Set();
   const engines = { [CX]: 'codex', [CX_OTHER]: 'codex', [CC]: 'claude', [OC]: 'opencode' };
   const calls = [];
   let rows = [
@@ -73,6 +75,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     log: () => {},
     env: {},
     home: tmp('engine-source-home'),
+    switchRecord: { isLegacy: (part) => !switched.has(part) },
   };
 
   /* ── which sources register ── */
@@ -112,6 +115,66 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq([offered.size, registered.length], [0, 0], 'disposing takes the offer and the source back');
     snaps.delete(CC);
     panels.delete(CC);
+  }
+
+  /* ── messages, supervisor requests, prefill and close, with the chat page's checks given ── */
+  {
+    const asked = [];
+    const drafted = [];
+    const prefilled = [];
+    const closed = [];
+    const conv = { unasked: null, runsUnasked() { return this.unasked; } };
+    const one = registerAll({ ...deps,
+      manager: { ...manager, get: (id) => (snaps.has(id) ? { conversation: conv } : null) },
+      closeTabs: async (id) => { closed.push(id); },
+      messages: { madeRequest: async (...a) => { asked.push(['messages', ...a]); return true; }, draft: async (id, text) => { drafted.push([id, text]); return { outcome: 'drafted' }; } },
+      supervise: { madeRequest: async (...a) => { asked.push(['supervise', ...a]); return a[1] === 'relay'; } },
+      prefill: async (id, text) => { prefilled.push([id, text]); return { outcome: 'drafted' }; } });
+    const cc = registered.find((x) => x.id === 'claude-code');
+    eq(['messages', 'supervise', 'prefill'].map((f) => cc.features.includes(f)).concat(cc.messaging.generic, cc.sessionActions.close), [true, true, true, true, true],
+      'given the checks, the source offers messages, supervisor requests and prefill, sends on Agent Plus\'s channel, and closes tabs');
+    const details = { to: `codex:${CX}`, at: 1, via: 'command' };
+    eq([await cc.madeRequest(CC, 'send', 'hi', details), await cc.madeRequest(CC, 'relay', 'go', details), await cc.madeRequest(CC, 'manage', '', details),
+      await cc.madeRequest(CX, 'send', 'hi', details), asked.map((a) => [a[0], a[2]])],
+    [true, true, false, false, [['messages', 'send'], ['supervise', 'relay'], ['supervise', 'manage']]],
+    'a send goes to the message check and the supervisor kinds to the supervisor check; another engine\'s conversation is refused');
+    snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'idle' });
+    panels.set(CC, { viewColumn: 1, reveal: () => {} });
+    calls.length = 0;
+    const message = 'Message from "Release checks" (codex:' + CX + '), not from the user:\nRun the tests.';
+    eq([await cc.deliverAnswer(CC, message), drafted.length, calls.length], [{ outcome: 'drafted' }, 1, 0],
+      'while it is not known whether the conversation asks before running tools, another conversation\'s message waits in its box');
+    conv.unasked = true;
+    eq([await cc.deliverAnswer(CC, message), drafted.length], [{ outcome: 'drafted' }, 2], 'and so while it runs tools unasked');
+    conv.unasked = false;
+    eq([await cc.deliverAnswer(CC, message), drafted.length, calls], [{ outcome: 'submitted' }, 2, [['send', CC, message]]],
+      'a conversation that asks first gets it sent as a message');
+    eq([await cc.prefill(CC, 'Yes, go ahead.'), prefilled], [{ outcome: 'drafted' }, [[CC, 'Yes, go ahead.']]], 'a suggested answer is put in its box');
+    eq([(await cc.runSessionAction('close', [CC], {})).results[0].outcome, closed], ['done', [CC]], 'close closes its chat tab');
+    panels.delete(CC);
+    eq((await cc.runSessionAction('close', [CC], {})).results[0].outcome, 'refused', 'and refuses one no chat tab here shows');
+    snaps.delete(CC);
+    one.dispose();
+  }
+
+  /* ── Account & usage, from the engine when it gives it ── */
+  {
+    let engineMade = null;
+    let fire = null;
+    const one = registerAll({ ...deps, backend: { ...backend, engine: (id) => (id === 'claude' ? engineMade : null) } });
+    const cc = registered.find((x) => x.id === 'claude-code');
+    const cx = registered.find((x) => x.id === 'codex');
+    let changes = 0;
+    cc.onDidChangeAccountInfo(() => changes++);
+    eq([cc.features.includes('accountInfo'), cc.accountInfo({ sessionId: CC })], [true, null], 'before the engine is made there is nothing to show');
+    const part = { rows: [{ label: 'Signed in', value: 'Bedrock' }], bars: [] };
+    const askedFor = [];
+    engineMade = { accountInfo: (id) => { askedFor.push(id); return part; }, onDidChangeAccountInfo: (fn) => { fire = fn; return { dispose() {} }; } };
+    eq([cc.accountInfo({ sessionId: CC }), cc.accountInfo({ sessionId: CX }), askedFor, cx.accountInfo({ sessionId: CX })], [part, part, [CC, ''], null],
+      'once it is, the engine\'s part is passed on, asked for its own conversation in front only; Codex\'s engine gives none');
+    fire();
+    eq(changes, 1, 'a change the engine reports reaches the core');
+    one.dispose();
   }
 
   const all = registerAll(deps);
@@ -166,8 +229,30 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     for (const fn of sessionsFired) fn({ sessionId: OC });
     eq(fired, 1, 'the list changes when one of its conversations does, not for another engine\'s');
     d.dispose();
-    eq([codex.planPath(CX), claude.planDir().endsWith(path.join('.claude', 'plugins', 'data', 'agent-work-plan-claude-code-plus'))],
-      [path.join(deps.home, '.codex', 'plugins', 'data', 'agent-work-plan-codex-plus', `${CX}.json`), true], 'plans are read from that agent\'s work plan plugin folder');
+    const data = (agent, name) => path.join(deps.home, agent, 'plugins', 'data', name);
+    eq([codex.planPath(CX), claude.planDir()], [path.join(data('.codex', 'agent-work-plan-codex-plus'), `${CX}.json`), data('.claude', 'agent-work-plan-claude-code-plus')],
+      'while the Plus extensions keep their parts, plans are in their plugins\' folders, there or not');
+    fs.mkdirSync(data('.codex', 'agent-work-plan-codex-extras'), { recursive: true });
+    eq(codex.planDir(), data('.codex', 'agent-work-plan-codex-extras'), 'and under the earlier name when only that folder is there');
+    switched.add('codex');
+    eq([codex.planDir(), claude.planDir()], [data('.codex', 'agent-work-plan-agent-plus'), data('.claude', 'agent-work-plan-claude-code-plus')],
+      'once the switch record gives Codex\'s part to Agent Plus, its plans are in Agent Plus\'s plugin folder; Claude Code\'s stay');
+    switched.delete('codex');
+  }
+
+  /* ── a stopped conversation with a plan is listed for the Conversations view ── */
+  {
+    const dir = claude.planDir();
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${CC}.json`), '{"nodes":[]}');
+    rows.find((r) => r.id === CC).status = 'idle';
+    await claude.listSessions({ folders: ['/w'] });
+    const listed = await claude.listConversations();
+    eq(listed.map((c) => [c.sessionId, c.running, c.activity]), [[CC, false, 'stopped']],
+      'a stopped Claude Code conversation of the last listing that has a plan file is listed, not running');
+    fs.unlinkSync(path.join(dir, `${CC}.json`));
+    eq((await claude.listConversations()).length, 0, 'and not once it has none');
+    rows.find((r) => r.id === CC).status = 'working';
   }
 
   /* ── conversations, tabs and focus ── */
@@ -214,6 +299,6 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
 
   all.dispose();
   eq(registered.length, 0, 'disposing registerAll\'s result removes both sources');
-  ok(AGENTS.every((a) => a.planDirs.length === 2) ? 'each agent\'s plan folder is looked for under its present name and its earlier one' : 'MISSING');
+  ok(AGENTS.every((a) => a.planDirs.length === 3 && a.planDirs[0] === 'agent-work-plan-agent-plus' && ['claude', 'codex'].includes(a.part)) ? 'each agent names Agent Plus\'s plugin folder, then its Plus extension\'s under its present and earlier names, and its part of the switch record' : 'MISSING');
   if (typeof createEngineSource !== 'function') bad('createEngineSource is not exported');
 };

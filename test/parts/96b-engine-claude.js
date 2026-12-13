@@ -22,11 +22,12 @@ const { PassThrough } = require('stream');
  *   ask               an AskUserQuestion call; the reply says which option was chosen
  *   subagent          a Task call whose subagent replies, then the call's result
  *   slow              text every 100 ms until interrupted
+ *   pause             the reply "paused" after a second and a half, as a turn that takes a while
  *   fail              a turn that ends with a throttling error
  *   crash             the process exits in the middle of the turn, with a line on stderr
  *   anything else     the reply "echo: <text>", streamed in two parts
  *
- * Its arguments, its folder and a few variables are appended to FAKE_CLAUDE_LOG as one JSON line per start, and each
+ * Its arguments, its folder, a few variables and the time are appended to FAKE_CLAUDE_LOG as one JSON line per start, and each
  * rename_session request adds a line there too.
  */
 function fakeProgram() {
@@ -39,7 +40,7 @@ function fakeProgram() {
   if (process.env.FAKE_CLAUDE_LOG) {
     const env = {};
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'FAKE_CHANNEL', 'CLAUDE_CONFIG_DIR']) env[k] = process.env[k] === undefined ? null : process.env[k];
-    fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, args, env, cwd: process.cwd() }) + '\n');
+    fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, args, env, cwd: process.cwd(), at: Date.now() }) + '\n');
   }
 
   let seq = 0, cost = 0, interrupted = false;
@@ -131,6 +132,12 @@ function fakeProgram() {
         await sleep(100);
       }
       return interruptedEnd();
+    }
+    if (text === 'pause') {
+      await sleep(1500);
+      streamText(msgId, 0, 'paused');
+      call(msgId, 'end_turn');
+      return result();
     }
     if (text === 'fail') {
       return result({ subtype: 'error_during_execution', is_error: true, stop_reason: null, terminal_reason: 'api_error', api_error_status: 429, errors: ['Too many requests'] });
@@ -815,6 +822,55 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     eq([d.id, end.reason, s.args.includes('--resume'), s.args[s.args.indexOf('--session-id') + 1], s.args[s.args.indexOf('--effort') + 1]], [id, 'endTurn', false, id, 'high'],
       'and its first message starts it under the same id, with the effort it was created with');
     await again.dispose();
+  }
+
+  {
+    /* One process per conversation across a reload, without stopping it. The window going away (here, the
+       conversation let go) closes the process's input: it finishes its turn and exits. A window opening the
+       conversation meanwhile does not count that process as open elsewhere and starts its own only after it. */
+    const { createProcesses } = require(path.join(root, 'src', 'engines', 'claude', 'processes.js'));
+    const aliveNow = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+    const startOf = (sid) => starts().filter((r) => r.args.includes(sid)).pop();
+    const untilTrue = async (fn, ms) => { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await wait(50); } return fn(); };
+
+    const e7 = createEngine({ env, storageDir: tmp('claude-letgo-store'), channels: () => [channel('Fake')], log: () => {} });
+    const c7 = await e7.createSession(cwd, {});
+    const turn7 = c7.send('pause');
+    await untilTrue(() => !!startOf(c7.id), 10000);
+    const pid7 = (startOf(c7.id) || {}).pid;
+    c7.dispose();
+    await wait(300);
+    const kept7 = aliveNow(pid7);
+    const end7 = await withTimeout(turn7, 10000, 'the turn of a conversation let go');
+    eq([!!pid7, kept7, end7.reason, await untilTrue(() => !aliveNow(pid7), 5000)], [true, true, 'endTurn', true],
+      'a conversation let go in the middle of a turn is not stopped: its process finishes the turn, then exits');
+    await e7.dispose();
+
+    const store = tmp('claude-reload-store');
+    const gone = 2 ** 22 + 4321;
+    const left = createEngine({ env, storageDir: store, channels: () => [channel('Fake')], log: () => {}, processes: createProcesses({ dir: store, host: gone }) });
+    const c8 = await left.createSession(cwd, {});
+    const turn8 = c8.send('pause');
+    await untilTrue(() => !!startOf(c8.id), 10000);
+    const p8 = startOf(c8.id) || {};
+    c8.stop();
+    /* Claude Code records an open conversation in its sessions folder; this process is one an earlier window left. */
+    fs.mkdirSync(path.join(config, 'sessions'), { recursive: true });
+    fs.writeFileSync(path.join(config, 'sessions', `${p8.pid}.json`), JSON.stringify({ pid: p8.pid, sessionId: c8.id, kind: 'interactive', entrypoint: 'sdk-cli' }));
+    const reloaded = createEngine({ env, storageDir: store, channels: () => [channel('Fake')], log: () => {} });
+    const where = await reloaded.runningElsewhere(c8.id);
+    let gone8 = 0;
+    const watch = (async () => { await untilTrue(() => !aliveNow(p8.pid), 15000); gone8 = Date.now(); })();
+    const d8 = await reloaded.session(c8.id, {});
+    const end8 = await withTimeout(d8.send('again'), 20000, 'the message after a reload');
+    await watch;
+    const again = starts().filter((r) => r.args.includes(c8.id) && r.pid !== p8.pid).pop();
+    const first8 = await withTimeout(turn8, 10000, 'the turn the earlier window left');
+    eq([where, first8.reason, end8.reason, !!again, !!again && gone8 > 0 && again.at >= gone8 - 50], ['', 'endTurn', 'endTurn', true, true],
+      'after a reload the process an earlier window left is not taken as open elsewhere; it finishes its turn, and the conversation goes on in a new process only after it exits');
+    try { fs.unlinkSync(path.join(config, 'sessions', `${p8.pid}.json`)); } catch (_) { /* gone */ }
+    await reloaded.dispose();
+    await left.dispose();
   }
 
   {

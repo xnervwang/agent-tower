@@ -50,7 +50,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const SETTLE_MS = 2 * 60 * 1000;
 const SUGGESTED_KEPT = 50;
 const MAX_STEWARD = 200;
-const SESSION = /^ses_[0-9A-Za-z]{8,64}$/;
+/* A conversation id of any of the three agents, as Agent Plus takes one. */
+const SESSION = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* Shown for a conversation OpenCode has not named yet. */
 const PLACEHOLDER = 'New conversation';
 /* OpenCode's default title, as src/opencode/mapper.js DEFAULT_TITLE matches it; that module is not loaded here, since
@@ -148,14 +149,14 @@ function recordOf(v) {
 
 /*
  * deps:
- *   dir()       the plans folder
+ *   dir(id)     the plans folder of conversation `id`
  *   now()       optional
  *   log(line)   optional
  */
 function createTitleRecords(deps) {
   const now = deps.now || Date.now;
   const say = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
-  const fileOf = (id, suffix) => path.join(deps.dir(), `${id}${suffix}`);
+  const fileOf = (id, suffix) => path.join(deps.dir(id), `${id}${suffix}`);
   /* id -> the title last read or written here, so that a list with no changes reads no file. */
   const known = new Map();
 
@@ -170,12 +171,12 @@ function createTitleRecords(deps) {
   }
 
   function write(id, { title, by, at = now(), steward = '' }) {
-    if (!valid(id)) throw new Error(`not an OpenCode session id: ${String(id).slice(0, 80)}`);
+    if (!valid(id)) throw new Error(`not a conversation id: ${String(id).slice(0, 80)}`);
     if (!BY.includes(by)) throw new Error(`a title is set by user, self, supervisor or extension, not ${String(by).slice(0, 40)}`);
     /* `steward` is kept only when a supervisor renamed on its own behalf; a rename it passed on for the user is the
        user's and has none. */
     const body = { format: FORMAT, title: String(title), by, at, steward: by === 'supervisor' ? String(steward || '').slice(0, MAX_STEWARD) : '' };
-    fs.mkdirSync(deps.dir(), { recursive: true });
+    fs.mkdirSync(deps.dir(id), { recursive: true });
     writeAtomic(fileOf(id, TITLE_SUFFIX), JSON.stringify(body), 0o600);
     known.set(id, body.title);
     return body;
@@ -237,7 +238,7 @@ function createTitleRecords(deps) {
   /* Adds `to` to the conversation's suggestions unless it is there already. Returns { added, at }, where `at` is when
      `to` was first suggested. */
   function suggest(id, { from = '', to, why = '' }) {
-    if (!valid(id)) throw new Error(`not an OpenCode session id: ${String(id).slice(0, 80)}`);
+    if (!valid(id)) throw new Error(`not a conversation id: ${String(id).slice(0, 80)}`);
     const file = fileOf(id, TITLING_SUFFIX);
     let body = {};
     try {
@@ -249,7 +250,7 @@ function createTitleRecords(deps) {
     if (earlier) return { added: false, at: Number(earlier.at) || 0 };
     const at = now();
     list.push({ key: id, from: String(from), to: String(to), why: String(why), at });
-    fs.mkdirSync(deps.dir(), { recursive: true });
+    fs.mkdirSync(deps.dir(id), { recursive: true });
     writeAtomic(file, JSON.stringify({ ...body, format: FORMAT, suggested: list.slice(-SUGGESTED_KEPT) }), 0o600);
     return { added: true, at };
   }

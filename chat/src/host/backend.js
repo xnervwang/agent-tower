@@ -142,6 +142,8 @@ function createBackend({ options = {}, load, onError } = {}) {
     session: (id, opts) => call(typeof get().session === 'function' ? 'session' : 'openSession', id, opts || {}),
     /* 'opencode', 'claude' or 'codex', or '' for a conversation the backend has not listed or opened yet. */
     engineOf: (id) => { try { return made && typeof made.engineOf === 'function' ? String(made.engineOf(id) || '') : ''; } catch (_) { return ''; } },
+    /* The loaded engine of that id, or null; null too before the engines have been made, which this does not do. */
+    engine: (id) => { try { return made && typeof made.engine === 'function' ? made.engine(id) || null : null; } catch (_) { return null; } },
     /* The engines that loaded: [{ id, label, loginArgs, channels(), program() }]. */
     engines: () => { try { const b = get(); return typeof b.engines === 'function' ? b.engines() : []; } catch (_) { return []; } },
     isChild: (id) => { try { return !!made && typeof made.isChild === 'function' && made.isChild(id) === true; } catch (_) { return false; } },

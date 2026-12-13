@@ -25,6 +25,7 @@
  * its own. Once the conversation has a transcript, it cannot move to a channel with another folder.
  */
 const childProcess = require('child_process');
+const { startLink } = require('./link');
 const crypto = require('crypto');
 const { launchOf, pick } = require('../channels');
 const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID } = require('./launch');
@@ -92,6 +93,8 @@ function questionForm(input) {
  *   program()        Promise of the program to start when the channel names none
  *   elsewhere(id)    the process that has the conversation open, or null (sessions.openElsewhere)
  *   ownPids()        the processes the engine started, which do not count as elsewhere
+ *   processes        optional: processes.js createProcesses(), which records each process started; before a start,
+ *                    the conversation waits for a process an earlier window left finishing a turn of it
  *   onChange()       hears a change of status
  *   onModels(models) gets the models from the program's answer to initialize
  *   spawn, now       for checks
@@ -194,14 +197,17 @@ function createConversation(opts) {
     return true;
   };
 
-  const spawnProgram = (l) => {
-    const win = process.platform === 'win32' && /\.(cmd|bat)$/i.test(l.command);
-    const quote = (a) => (/[\s"]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
-    const o = { cwd, env: l.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true };
-    return win ? spawn(quote(l.command), l.args.map(quote), { ...o, shell: true }) : spawn(l.command, l.args, o);
-  };
 
   const begin = async () => {
+    /* A process an earlier window left goes on with its turn: this one starts after it, so that one process runs the
+       conversation. */
+    if (opts.processes) {
+      let still = [];
+      try { still = await opts.processes.settle(id, { waiting: () => setStatus('working') }); } catch (_) { still = []; }
+      if (still.length) {
+        throw Object.assign(new Error(`A Claude Code process that an earlier window started (pid ${still.join(', ')}) is still running this conversation's turn; it goes on there, and this tab can continue the conversation once it ends.`), { code: 'elsewhere' });
+      }
+    }
     const other = elsewhere(id);
     if (other) {
       const where = other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel' : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
@@ -214,21 +220,24 @@ function createConversation(opts) {
     if (!l) throw Object.assign(new Error('Claude Code was not found: install it so that `claude` runs in a terminal, or set the program of the channel in the settings.'), { code: 'notFound' });
     stderr = '';
     let child;
-    try { child = spawnProgram(l); } catch (e) { throw Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }); }
+    try { child = startLink(l, { cwd, spawn }); } catch (e) { throw Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }); }
     proc = child;
+    if (opts.processes && Number.isInteger(child.pid)) opts.processes.started(child.pid, id);
     await new Promise((resolve, reject) => {
       let failed = false;
-      child.on('error', (e) => {
+      child.onError((e) => {
         if (failed) return;
         failed = true;
         if (proc === child) { proc = null; if (proto) proto.close(); proto = null; }
         reject(Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }));
       });
-      child.on('exit', (code, signal) => { if (proc === child) onExit(code, signal); });
-      if (child.stderr) { child.stderr.setEncoding('utf8'); child.stderr.on('data', (d) => { stderr = (stderr + d).slice(-STDERR_KEPT); }); }
-      if (child.stdin) child.stdin.on('error', () => { /* the process is gone; its exit is handled */ });
+      child.onExit((code, signal) => {
+        if (opts.processes && Number.isInteger(child.pid)) opts.processes.ended(child.pid);
+        if (proc === child) onExit(code, signal);
+      });
+      child.onErrorOutput((d) => { stderr = (stderr + d).slice(-STDERR_KEPT); });
       proto = createProtocol({
-        output: child.stdout, input: child.stdin,
+        output: child.output, input: child.input,
         onMessage: (msg) => {
           if (msg.type === 'system' && msg.subtype === 'init') {
             filed = true;
@@ -410,17 +419,22 @@ function createConversation(opts) {
   conv.reload = conv.history;
   conv.checkBackground = () => {};
 
+  /*
+   * Ends the process: its input closes, and it is killed if it has not exited after EXIT_WAIT_MS. The timer does not
+   * keep the extension host alive: when the window goes (it reloads or closes, a remote connection drops), the process
+   * finishes the turn it is in and exits, and the next window that opens the conversation waits for it (begin).
+   */
   conv.stop = () => {
     const child = proc;
     if (!child) return;
-    try { if (child.stdin) child.stdin.end(); } catch (_) { /* gone */ }
-    const t = setTimeout(() => { try { child.kill(); } catch (_) { /* gone */ } }, EXIT_WAIT_MS);
+    child.end();
+    const t = setTimeout(() => child.kill(), EXIT_WAIT_MS);
     if (t.unref) t.unref();
-    child.once('exit', () => clearTimeout(t));
+    child.onExit(() => clearTimeout(t));
   };
 
   /* Resolves when the process exits, or right away when none runs. */
-  conv.stopped = () => (proc ? new Promise((resolve) => proc.once('exit', () => resolve())) : Promise.resolve());
+  conv.stopped = () => (proc ? new Promise((resolve) => proc.onExit(() => resolve())) : Promise.resolve());
   conv.dispose = () => { conv.stop(); listeners.clear(); };
   /* The program's answer to initialize (models, account, version), or null before it. */
   conv.info = () => info;
