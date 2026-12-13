@@ -13,13 +13,16 @@
  *   pid                    the process id
  *   input, output          the streams of stream-json lines to and from the program
  *   onError(fn)            fn(error) when the program could not be started
- *   onExit(fn)             fn(code, signal) when it has exited; a listener added after the exit is called at once
+ *   onExit(fn)             fn(code, signal) when it has exited and its output has been read; a listener added after
+ *                          that is called at once
  *   onErrorOutput(fn)      fn(text) for each piece of its error output
  *   end()                  closes its input: the program finishes the turn it is in and exits
  *   kill(signal)           ends it
  * It throws when the program cannot be started at all.
  */
 const childProcess = require('child_process');
+
+const DRAIN_MS = 500;
 
 function startLink(launch, { cwd, spawn = childProcess.spawn } = {}) {
   const win = process.platform === 'win32' && /\.(cmd|bat)$/i.test(launch.command);
@@ -28,9 +31,21 @@ function startLink(launch, { cwd, spawn = childProcess.spawn } = {}) {
   const child = win ? spawn(quote(launch.command), launch.args.map(quote), { ...o, shell: true }) : spawn(launch.command, launch.args, o);
   let exited = null;
   const exits = [];
+  /* The exit is reported once its output and error output have been read to their end, so that what the program said
+     last is in hand; at most DRAIN_MS after it, since a command the program left running can hold the pipes open. */
+  const drained = (stream) => new Promise((resolve) => {
+    if (!stream || stream.readableEnded || stream.destroyed) { resolve(); return; }
+    stream.once('end', resolve);
+    stream.once('close', resolve);
+  });
   child.on('exit', (code, signal) => {
-    exited = { code, signal };
-    for (const fn of exits.splice(0)) { try { fn(code, signal); } catch (_) { /* the others still run */ } }
+    let timer = null;
+    Promise.race([Promise.all([drained(child.stdout), drained(child.stderr)]), new Promise((resolve) => { timer = setTimeout(resolve, DRAIN_MS); })])
+      .then(() => {
+        clearTimeout(timer);
+        exited = { code, signal };
+        for (const fn of exits.splice(0)) { try { fn(code, signal); } catch (_) { /* the others still run */ } }
+      });
   });
   if (child.stdin) child.stdin.on('error', () => { /* the process is gone; its exit is handled */ });
   if (child.stderr) child.stderr.setEncoding('utf8');
@@ -49,4 +64,4 @@ function startLink(launch, { cwd, spawn = childProcess.spawn } = {}) {
   };
 }
 
-module.exports = { startLink };
+module.exports = { startLink, DRAIN_MS };

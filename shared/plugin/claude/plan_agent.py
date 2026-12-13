@@ -12,17 +12,40 @@ import re
 
 import claude_data
 
+
+def _host():
+    """What plugin-host.json beside this file says: the extension that installed the plugin, when it is not Claude Code
+    Plus. Agent Plus ships the file with its copy of the plugin; Claude Code Plus's copy has none. {} when it is missing
+    or does not parse."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "plugin-host.json"), encoding="utf-8") as fh:
+            got = json.load(fh)
+    except Exception:
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+_HOST = _host()
+
+
+def _named(key, default):
+    """The name plugin-host.json gives for `key`, else `default`. Only letters, digits, dots, hyphens and underscores."""
+    value = _HOST.get(key)
+    return value if isinstance(value, str) and re.match(r"^[\w.-]+$", value) else default
+
+
 AGENT = "Claude Code"
-SETTING_PREFIX = "claudeCodePlus"
+# Where the user switches the plan off: claudeCodePlus.workPlan, or the installing extension's own setting.
+SETTING_PREFIX = _named("settingPrefix", "claudeCodePlus")
 # The id its VS Code extension registers its conversations under in Agent Plus (messaging.py names the sender with it).
 SOURCE_ID = "claude-code"
 
 # The platform gives every plugin a data directory named <plugin>-<marketplace>, and hooks.json passes ours in as
-# ${CLAUDE_PLUGIN_DATA}. This is that same name spelled out, for the case where the expansion did not happen. The
-# folder also has an earlier name. Every path into either goes through claude_data.followed(), which picks the folder in
-# use, as the VS Code extension does.
+# ${CLAUDE_PLUGIN_DATA}. This is that same name spelled out, for the case where the expansion did not happen: Claude
+# Code Plus's, or the one plugin-host.json names. Claude Code Plus's folder also has an earlier name. Every path into
+# either goes through claude_data.followed(), which picks the folder in use, as the VS Code extension does.
 DATA_ENV = ("CLAUDE_PLUGIN_DATA",)
-FALLBACK = os.path.join(claude_data.config_dir(), "plugins", "data", claude_data.NAME)
+FALLBACK = os.path.join(claude_data.config_dir(), "plugins", "data", _named("dataFolder", claude_data.NAME))
 
 EXTRA_DEFAULTS = {}
 

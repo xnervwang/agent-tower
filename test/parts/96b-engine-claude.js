@@ -19,6 +19,7 @@ const { PassThrough } = require('stream');
  *
  *   tool: <command>   a Bash call that asks for permission; if allowed, its result is <command> without `echo `,
  *                     if denied, an error
+ *   step              a Bash call that runs without asking for 600 ms; the reply is "stepped"
  *   ask               an AskUserQuestion call; the reply says which option was chosen
  *   subagent          a Task call whose subagent replies, then the call's result
  *   slow              text every 100 ms until interrupted
@@ -27,8 +28,14 @@ const { PassThrough } = require('stream');
  *   crash             the process exits in the middle of the turn, with a line on stderr
  *   anything else     the reply "echo: <text>", streamed in two parts
  *
- * Its arguments, its folder, a few variables and the time are appended to FAKE_CLAUDE_LOG as one JSON line per start, and each
- * rename_session request adds a line there too.
+ * A message that comes while a turn runs waits, as it does in Claude Code: a turn takes the messages that waited after
+ * its next tool result, replaying each, and its reply then ends with ", and read: <their texts>"; otherwise the next
+ * turn starts with all of them once the turn has ended, replaying each but the last alone and then the last with the
+ * text of all of them, the turn's text. A replay keeps the uuid the message came with. Messages that waited are run
+ * after an interrupted turn, and before the stand-in exits at the end of its input.
+ *
+ * Its arguments, its folder, a few variables and the time are appended to FAKE_CLAUDE_LOG as one JSON line per start,
+ * each message it reads adds a line with its text and the time, and each rename_session request adds a line too.
  */
 function fakeProgram() {
   const fs = require('fs');
@@ -49,6 +56,16 @@ function fakeProgram() {
   const base = () => ({ session_id: sessionId, uuid: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}` });
   const pendingAnswers = new Map();
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const waiting = [];
+  const textOf = (m) => (m.message.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+  const replay = (m, content) => out({ type: 'user', message: { role: 'user', content: content || m.message.content }, parent_tool_use_id: null, ...base(), ...(m.uuid ? { uuid: m.uuid } : {}), isReplay: true });
+  /* The texts of the messages that waited, which the turn takes now. */
+  function takeWaiting() {
+    const batch = waiting.splice(0);
+    for (const m of batch) replay(m);
+    return batch.map(textOf);
+  }
+  const read = (taken) => (taken.length ? `, and read: ${taken.join(' | ')}` : '');
 
   /* A denial with `interrupt` set, which the engine sends on abort(), ends the turn. */
   function ask(request) {
@@ -80,7 +97,6 @@ function fakeProgram() {
   }
 
   async function turn(text) {
-    out({ type: 'system', subtype: 'init', model, permissionMode: 'default', tools: ['Bash', 'Task', 'AskUserQuestion'], cwd: process.cwd(), ...base() });
     interrupted = false;
     const msgId = id('msg');
     out({ type: 'stream_event', event: { type: 'message_start', message: { model, id: msgId, role: 'assistant', content: [] } }, parent_tool_use_id: null, api_message_id: msgId, ...base() });
@@ -95,8 +111,21 @@ function fakeProgram() {
       const allowed = r && r.behavior === 'allow';
       out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: allowed ? command.replace(/^echo\s+/, '') : String(r && r.message || 'denied'), is_error: !allowed }] },
         parent_tool_use_id: null, ...base(), tool_use_result: { stdout: allowed ? command : '' } });
+      const taken = takeWaiting();
       const next = id('msg');
-      streamText(next, 0, allowed ? `ran it${r.updatedPermissions && r.updatedPermissions.length ? ' and kept the rule' : ''}` : 'it was denied');
+      streamText(next, 0, (allowed ? `ran it${r.updatedPermissions && r.updatedPermissions.length ? ' and kept the rule' : ''}` : 'it was denied') + read(taken));
+      call(next, 'end_turn');
+      return result();
+    }
+    if (text === 'step') {
+      const toolId = id('toolu');
+      out({ type: 'assistant', message: { model, id: msgId, role: 'assistant', content: [{ type: 'tool_use', id: toolId, name: 'Bash', input: { command: 'sleep 0.6', description: 'Wait a moment' } }] }, parent_tool_use_id: null, ...base() });
+      call(msgId, 'tool_use');
+      await sleep(600);
+      out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: '', is_error: false }] }, parent_tool_use_id: null, ...base() });
+      const taken = takeWaiting();
+      const next = id('msg');
+      streamText(next, 0, `stepped${read(taken)}`);
       call(next, 'end_turn');
       return result();
     }
@@ -156,7 +185,6 @@ function fakeProgram() {
     result({ subtype: 'error_during_execution', is_error: true, stop_reason: null, terminal_reason: 'aborted_streaming' });
   }
 
-  let busy = Promise.resolve();
   function onControl(m) {
     const req = m.request || {};
     const ok = (response) => out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
@@ -171,13 +199,29 @@ function fakeProgram() {
     } else if (req.subtype === 'interrupt') {
       interrupted = true;
       for (const [rid, resolve] of pendingAnswers) { pendingAnswers.delete(rid); out({ type: 'control_cancel_request', request_id: rid }); resolve(null); }
-      ok({ still_queued: [] });
+      ok({ still_queued: waiting.map((w) => w.uuid).filter(Boolean) });
     } else if (req.subtype === 'apply_flag_settings' || req.subtype === 'set_permission_mode') ok({});
     else if (req.subtype === 'rename_session') {
       if (process.env.FAKE_CLAUDE_LOG) fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, renamed: req.title, session: req.session_id }) + '\n');
       ok({});
     }
     else out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: `Unsupported: ${req.subtype}` } });
+  }
+
+  /* Runs turns while messages wait. */
+  let running = false, ended = false;
+  async function pump() {
+    running = true;
+    while (waiting.length) {
+      const batch = waiting.splice(0);
+      for (const m of batch.slice(0, -1)) replay(m);
+      out({ type: 'system', subtype: 'init', model, permissionMode: 'default', tools: ['Bash', 'Task', 'AskUserQuestion'], cwd: process.cwd(), ...base() });
+      const last = batch[batch.length - 1];
+      replay(last, batch.length > 1 ? batch.flatMap((m, n) => (m.message.content || []).map((b) => (b.type === 'text' && n < batch.length - 1 ? { ...b, text: `${b.text}\n` } : b))) : undefined);
+      await turn(batch.map(textOf).join('\n'));
+    }
+    running = false;
+    if (ended) process.exit(0);
   }
 
   let buf = '';
@@ -194,13 +238,13 @@ function fakeProgram() {
         const resolve = pendingAnswers.get(m.response.request_id);
         if (resolve) { pendingAnswers.delete(m.response.request_id); resolve(m.response.response); }
       } else if (m.type === 'user') {
-        const text = (m.message.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
-        out({ type: 'user', message: m.message, parent_tool_use_id: null, ...base(), isReplay: true });
-        busy = busy.then(() => turn(text));
+        if (process.env.FAKE_CLAUDE_LOG) fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, received: textOf(m), at: Date.now() }) + '\n');
+        waiting.push(m);
+        if (!running) pump();
       }
     }
   });
-  process.stdin.on('end', () => { busy.then(() => process.exit(0)); });
+  process.stdin.on('end', () => { ended = true; if (!running) process.exit(0); });
 }
 
 /* The stream-json protocol */
@@ -504,6 +548,51 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     eq([S.openElsewhere(A, { env }), S.openElsewhere(B, { env, alive: () => false }), S.openElsewhere(A, { env, ownPids: [process.pid] }), S.openElsewhere(C, { env })],
       [{ pid: process.pid, kind: 'interactive', entrypoint: 'claude-vscode' }, null, null, null],
       'a conversation is open elsewhere while a live process other than ours names it in the sessions folder');
+    fs.writeFileSync(path.join(sessionsDir, `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: A, procStart: '1234', kind: 'interactive', entrypoint: 'claude-vscode' }));
+    eq([!!S.openElsewhere(A, { env, start: () => '1234' }), S.openElsewhere(A, { env, start: () => '98765' }), !!S.openElsewhere(A, { env, start: () => '' })], [true, null, true],
+      'a live process whose start time is not the one its record names is a later process given the same pid, and the conversation is not open in it; where the start time cannot be read, the pid decides');
+    if (process.platform === 'linux') {
+      const { startOf } = require(path.join(root, 'src', 'engines', 'claude', 'processes.js'));
+      fs.writeFileSync(path.join(sessionsDir, `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: A, procStart: startOf(process.pid), kind: 'interactive', entrypoint: 'claude-vscode' }));
+      const same = !!S.openElsewhere(A, { env });
+      fs.writeFileSync(path.join(sessionsDir, `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: A, procStart: '1', kind: 'interactive', entrypoint: 'claude-vscode' }));
+      eq([same, S.openElsewhere(A, { env })], [true, null], 'on Linux the start time is field 22 of /proc/<pid>/stat, the form Claude Code writes as procStart');
+    }
+    fs.unlinkSync(path.join(sessionsDir, `${process.pid}.json`));
+  }
+
+  {
+    /* Who started a session, from the first records of its transcript as Claude Code writes them */
+    const kcwd = path.join(path.sep, 'work', 'kinds');
+    const kdir = path.join(config, 'projects', S.projectName(kcwd));
+    fs.mkdirSync(kdir, { recursive: true });
+    const K = (n) => `${String(n).repeat(8)}-0000-4000-8000-00000000000${n}`;
+    const write = (id, first, prompt = {}, lead = []) => fs.writeFileSync(path.join(kdir, `${id}.jsonl`), [
+      rec({ type: 'queue-operation', operation: 'enqueue', timestamp: '2026-12-01T10:00:00.000Z', sessionId: id }),
+      ...lead.map((r) => rec({ parentUuid: null, sessionId: id, cwd: kcwd, timestamp: '2026-12-01T10:00:00.000Z', ...first, ...r })),
+      rec({ parentUuid: lead.length ? 'x' : null, type: 'user', message: { role: 'user', content: [{ type: 'text', text: `Prompt ${id.slice(0, 1)}` }] }, uuid: `u-${id}`,
+        timestamp: '2026-12-01T10:00:01.000Z', cwd: kcwd, sessionId: id, version: '2.1.346', ...first, ...prompt }),
+      rec({ parentUuid: `u-${id}`, type: 'assistant', message: { model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: 'Done.' }] }, timestamp: '2026-12-01T10:00:02.000Z', cwd: kcwd, sessionId: id, ...first }),
+    ].join('\n') + '\n');
+    const human = { origin: { kind: 'human' } }, sdk = { turnOrigin: 'sdk' };
+    write(K(1), { entrypoint: 'claude-vscode' }, human);
+    write(K(2), { entrypoint: 'cli' }, human);
+    write(K(3), { entrypoint: 'sdk-cli' }, sdk);
+    write(K(4), { entrypoint: 'cli', sessionKind: 'bg' }, human);
+    write(K(5), { entrypoint: 'cli', sessionKind: 'daemon' }, human);
+    write(K(6), { entrypoint: 'claude-vscode' }, sdk);
+    write(K(7), { entrypoint: 'claude-vscode' }, { version: '2.1.300' });
+    write(K(8), { entrypoint: 'claude-vscode' }, { version: '2.1.100' });
+    write(K(9), { entrypoint: 'claude-vscode' }, human, [{ type: 'attachment', attachment: { type: 'file' } }]);
+    const all = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(K);
+    const listed = (opts) => S.recentTranscripts({ env, limit: 100, ...opts }).map((t) => t.id).filter((x) => all.includes(x)).sort();
+    eq([listed(), listed({ keep: (x) => x === K(3) }), S.list(kcwd, { env }).map((x) => x.id).sort()],
+      [[K(1), K(2), K(8), K(9)], [K(1), K(2), K(3), K(8), K(9)], [K(1), K(2), K(8), K(9)]],
+      'the recent transcripts and the list leave out claude -p runs, claude --bg and daemon sessions, and a claude -p run from a conversation\'s Bash tool; keep() lists one all the same');
+    eq(typeof S.kindOf === 'function' ? all.map((x) => S.kindOf(path.join(kdir, `${x}.jsonl`))) : 'no kindOf', ['', '', 'sdk', 'bg', 'daemon', 'sdk', 'sdk', '', ''],
+      'a session\'s kind comes from the entry point and sessionKind of its first linked record, else from the marks on its first prompt: a prompt with neither mark is not typed when its version marks typed prompts');
+    eq(all.map((x) => (S.summarize(path.join(kdir, `${x}.jsonl`)) || {}).background), [false, false, true, true, true, true, true, false, false],
+      'summarize() says whether a session is one no person started');
   }
 }
 
@@ -575,6 +664,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   const events = [];
   c.on((ev) => events.push(ev));
   const since = (n) => events.slice(n);
+  const shape = (evs) => evs.filter((e) => !['usage', 'text', 'reasoning'].includes(e.type)).map((e) => (e.type === 'userMessage' ? `user:${e.text}` : e.type));
+  const replyOf = (evs) => evs.filter((e) => e.type === 'text').map((e) => e.delta).join('');
   try {
     {
       const end = await withTimeout(c.send('hello'), 20000, 'the first message');
@@ -667,6 +758,10 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const s = starts().slice(before).pop() || { args: [] };
       eq([again.reason, s.args.includes('--resume') && s.args[s.args.indexOf('--resume') + 1] === c.id, s.args[s.args.indexOf('--permission-mode') + 1], s.args[s.args.indexOf('--model') + 1]],
         ['endTurn', true, 'acceptEdits', 'claude-fake-2'], 'the next message starts the program again on the same session, with the model and mode chosen');
+      const m = events.length;
+      const [died, kept] = await withTimeout(Promise.all([c.send('crash'), c.send('sent as it died')]), 20000, 'a message sent as the program dies');
+      eq([died.reason, kept.reason, replyOf(since(m)), since(m).filter((e) => e.type === 'userMessage').map((e) => e.text)], ['error', 'endTurn', 'echo: sent as it died', ['crash', 'sent as it died']],
+        'a message the program had not taken when it died goes to the next process');
     }
 
     {
@@ -685,7 +780,59 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     {
       const n = events.length;
       const [a, b] = await withTimeout(Promise.all([c.send('one'), c.send('two')]), 20000, 'two messages');
-      eq([a.reason, b.reason, since(n).filter((e) => e.type === 'text').map((e) => e.delta).join('')], ['endTurn', 'endTurn', 'echo: oneecho: two'], 'a message sent while a turn runs waits for it');
+      eq([a.reason, b.reason, since(n).filter((e) => e.type === 'text').map((e) => e.delta).join('')], ['endTurn', 'endTurn', 'echo: oneecho: two'],
+        'two messages sent together each get their reply');
+    }
+
+    {
+      const n = events.length;
+      const before = starts().length;
+      let mid = null;
+      const off = c.on((ev) => { if (ev.type === 'toolCall' && !mid) mid = c.send('mid one'); });
+      const first = await withTimeout(c.send('step'), 20000, 'the turn with a tool');
+      off();
+      const second = await withTimeout(mid || Promise.resolve(null), 20000, 'the message sent during it');
+      const evs = since(n);
+      eq([first.reason, !!second && second.turnId === first.turnId, shape(evs), replyOf(evs), starts().length - before],
+        ['endTurn', true, ['turnStart', 'user:step', 'toolCall', 'toolResult', 'user:mid one', 'turnEnd'], 'stepped, and read: mid one', 0],
+        'a message sent while the turn waits for a tool goes to the program at once and joins that turn after the tool\'s result; both sends end with the turn');
+    }
+
+    {
+      const n = events.length;
+      const t0 = Date.now();
+      const p1 = c.send('pause');
+      const p2 = c.send('later');
+      const end1 = await withTimeout(p1, 20000, 'the turn that runs');
+      const ended1 = Date.now();
+      const end2 = await withTimeout(p2, 20000, 'the message that waited');
+      const got = records().filter((r) => r.received === 'later' && r.at >= t0).pop();
+      const evs = since(n);
+      eq([end1.reason, end2.reason, end1.turnId !== end2.turnId, !!got && got.at < ended1, shape(evs), evs.filter((e) => e.type === 'turnStart').map((e) => !!e.unsolicited)],
+        ['endTurn', 'endTurn', true, true, ['turnStart', 'user:pause', 'turnEnd', 'turnStart', 'user:later', 'turnEnd'], [false, false]],
+        'a message sent while the model writes reaches the program before the turn ends; the program begins the next turn with it, and send() ends with that turn');
+    }
+
+    {
+      const n = events.length;
+      const [e1, e2, e3] = await withTimeout(Promise.all([c.send('pause'), c.send('b1'), c.send('b2', { images: [{ mediaType: 'image/png', data: 'AAA', name: 'dot.png' }] })]),
+        20000, 'two messages that waited');
+      const evs = since(n);
+      eq([e1.turnId !== e2.turnId, e2.turnId === e3.turnId, evs.filter((e) => e.type === 'userMessage').map((e) => [e.text, (e.attachments || []).map((x) => x.name).join(',')]),
+        evs.filter((e) => e.type === 'turnStart').length, replyOf(evs)],
+      [true, true, [['pause', ''], ['b1', ''], ['b2', 'dot.png']], 2, 'pausedecho: b1\nb2'],
+      'messages that waited for a turn go to the model together in the next one, and each shows once, as it was sent, with its attachments');
+    }
+
+    {
+      const n = events.length;
+      let after = null;
+      const off = c.on((ev) => { if (ev.type === 'text' && !after) { after = c.send('after the stop'); c.abort(); } });
+      const stopped = await withTimeout(c.send('slow'), 20000, 'the stopped turn with a message waiting');
+      off();
+      const next = await withTimeout(after || Promise.resolve(null), 20000, 'the message sent before the stop');
+      eq([stopped.reason, next && next.reason, !!next && next.turnId !== stopped.turnId, replyOf(since(n)).endsWith('echo: after the stop')], ['aborted', 'endTurn', true, true],
+        'a message sent before a turn is stopped runs in the turn after it');
     }
     eq([await engine.session(c.id, { cwd }) === c, await engine.runningElsewhere(c.id)], [true, ''], 'session() returns the running conversation, and runningElsewhere() gives \'\' for it');
     await engine.renameSession(c.id, 'Named here');
@@ -874,6 +1021,44 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   }
 
   {
+    /* The program writes a chat page's conversation as it writes a claude -p run: entry point sdk-cli, prompts given to
+       the SDK. The list leaves out such sessions, but keeps the ones a message was sent in from here. */
+    const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+    const store = tmp('claude-list-store');
+    const home = tmp('claude-list-config');
+    const envL = { ...env, CLAUDE_CONFIG_DIR: home };
+    const e9 = createEngine({ env: envL, storageDir: store, channels: () => [channel('Fake')], log: () => {} });
+    const mine = await e9.createSession(cwd, {});
+    await withTimeout(mine.send('hi'), 20000, 'a conversation of a chat page');
+    await e9.dispose();
+    const pdir = path.join(home, 'projects', S.projectName(cwd));
+    fs.mkdirSync(pdir, { recursive: true });
+    const write = (sid, first, prompt, text) => fs.writeFileSync(path.join(pdir, `${sid}.jsonl`), [
+      JSON.stringify({ type: 'queue-operation', operation: 'enqueue', timestamp: '2026-12-03T10:00:00.000Z', sessionId: sid }),
+      JSON.stringify({ parentUuid: null, type: 'user', message: { role: 'user', content: [{ type: 'text', text }] }, uuid: `${sid}-u`, timestamp: '2026-12-03T10:00:01.000Z',
+        cwd, sessionId: sid, version: '2.1.346', userType: 'external', ...first, ...prompt }),
+      JSON.stringify({ parentUuid: `${sid}-u`, type: 'assistant', message: { model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: 'Done.' }] },
+        timestamp: '2026-12-03T10:00:02.000Z', cwd, sessionId: sid, ...first }),
+    ].join('\n') + '\n');
+    const panel = '88888888-1111-4111-8111-111111111111', worker = '88888888-2222-4222-8222-222222222222';
+    const bg = '88888888-3333-4333-8333-333333333333', fromBash = '88888888-4444-4444-8444-444444444444';
+    write(mine.id, { entrypoint: 'sdk-cli' }, { turnOrigin: 'sdk' }, 'hi');
+    write(panel, { entrypoint: 'claude-vscode' }, { origin: { kind: 'human' } }, 'Typed in the panel');
+    write(worker, { entrypoint: 'sdk-cli' }, { turnOrigin: 'sdk' }, 'Run by claude -p');
+    write(bg, { entrypoint: 'cli', sessionKind: 'bg' }, { origin: { kind: 'human' } }, 'A claude --bg session');
+    write(fromBash, { entrypoint: 'claude-vscode' }, { turnOrigin: 'sdk' }, 'Run by claude -p from a conversation');
+    const e10 = createEngine({ env: envL, storageDir: store, channels: () => [channel('Fake')], log: () => {} });
+    const ids = (await e10.listSessions()).map((r) => r.id);
+    const e11 = createEngine({ env: envL, storageDir: tmp('claude-list-other'), channels: () => [channel('Fake')], log: () => {} });
+    const elsewhereIds = (await e11.listSessions()).map((r) => r.id);
+    eq([ids.includes(panel), ids.includes(mine.id), ids.includes(worker), ids.includes(bg), ids.includes(fromBash), elsewhereIds.includes(mine.id), elsewhereIds.includes(panel)],
+      [true, true, false, false, false, false, true],
+      'the list leaves out claude -p runs and claude --bg sessions; a conversation a message was sent in from here is listed, though its transcript reads like a claude -p run');
+    await e10.dispose();
+    await e11.dispose();
+  }
+
+  {
     const e3 = createEngine({ env, storageDir, channels: () => [{ name: 'Missing', program: path.join(cwd, 'no-such-claude'), args: [], env: {} }] });
     const d = await e3.createSession(cwd, {});
     const ends = [];
@@ -892,7 +1077,40 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   }
 }
 
+/* link.js reports a process's exit once its output and error output have been read, so what the program said last is
+   in hand: an exit that comes before the last of its error output waits for it, and a pipe held open past the exit
+   waits only DRAIN_MS. */
+async function linkPart({ eq }) {
+  const { EventEmitter } = require('events');
+  const { PassThrough } = require('stream');
+  const { startLink, DRAIN_MS } = require(path.join(__dirname, '..', '..', 'src', 'engines', 'claude', 'link.js'));
+  const fake = () => {
+    const c = new EventEmitter();
+    c.stdin = new PassThrough(); c.stdout = new PassThrough(); c.stderr = new PassThrough(); c.pid = 4242; c.kill = () => {};
+    return c;
+  };
+  let child = fake();
+  const link = startLink({ command: 'claude', args: [], env: {} }, { spawn: () => child });
+  const seen = [];
+  link.onErrorOutput((t) => seen.push(`stderr:${t}`));
+  link.output.on('data', () => {});
+  const exited = new Promise((r) => link.onExit((code) => { seen.push(`exit:${code}`); r(); }));
+  child.emit('exit', 1, null);
+  child.stderr.end('Not logged in');
+  child.stdout.end();
+  await exited;
+  let late = 0;
+  child = fake();
+  const held = startLink({ command: 'claude', args: [], env: {} }, { spawn: () => child });
+  held.output.on('data', () => {});
+  const t0 = Date.now();
+  await new Promise((r) => { held.onExit(() => { late = Date.now() - t0; r(); }); child.emit('exit', 0, null); });
+  eq([seen, late >= DRAIN_MS - 50 && late < DRAIN_MS + 1000], [['stderr:Not logged in', 'exit:1'], true],
+    'an exit is reported after the error output the program wrote before its pipes closed, and at most a moment after the exit when a pipe stays open');
+}
+
 module.exports = async (h) => {
+  await linkPart(h);
   await launchPart(h);
   await protocolPart(h);
   await mapperPart(h);

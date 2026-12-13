@@ -70,6 +70,7 @@ const ap = require('./src/host/agentplus-source');
 const ownId = require('./src/host/source-id');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
+const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
 const { createFileSearch } = require('./src/host/file-search');
 const { createSelectionTracker } = require('./src/host/selection');
 const { createPlanBar } = require('./src/host/plan-bar');
@@ -407,17 +408,23 @@ function start(context, log, gate, channel, core) {
   /* When a chat page in this window last sent anything. */
   let pageHeardAt = 0;
   noticeTime.setReaderZone(() => timeZone);
-  /* For OpenCode's plugin, and for Claude Code's and Codex's in their plan folders while these pages keep that agent's
-     source and its home folder exists (their Plus extensions write their own otherwise). */
+  /* Claude Code's work plan plugin, and the take-over of Claude Code Plus's plans (src/host/claude-work-plan.js). */
+  const claudePlan = createClaudeWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
+  subs.push(claudePlan);
+  claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
+  /* For OpenCode's plugin, for Claude Code's (claudePlan) and for Codex's in its plan folder while these pages keep its
+     source and its home folder exists (Codex Plus writes its own otherwise). */
   const writeZone = (zone) => {
     if (!zone || vscode.workspace.isTrusted === false) return;
     const dirs = [workplan.planDir()];
     for (const a of engineAgents.AGENTS) {
+      if (a.engine === 'claude') continue;
       try { if (!vscode.extensions.getExtension(a.extension) && fs.existsSync(a.home(process.env, require('os').homedir()))) dirs.push(engineAgents.planDirFor(a)); } catch (_) { /* left out */ }
     }
     for (const dir of dirs) {
       try { if (hookSettings.writeClientZone(dir, zone)) log(`time zone written for the plugin in ${dir}: ${zone}`); } catch (e) { log(`writing the time zone failed: ${e.message}`); }
     }
+    claudePlan.writeZone(zone);
   };
   writeZone(timeZone);
 

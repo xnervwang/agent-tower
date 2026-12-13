@@ -192,8 +192,9 @@
 /**
  * A conversation as an engine hands it to the chat page's host.
  *
- *   send             resolves with the message's turnEnd and never rejects. A message sent while a turn runs waits
- *                    for that turn. `extra` may also be the images array alone.
+ *   send             resolves with the turnEnd of the turn that took the message and never rejects. A message sent
+ *                    while a turn runs waits for that turn to end, or, where the agent takes it sooner, goes into it
+ *                    (Claude Code's goes in after a tool's result). `extra` may also be the images array alone.
  *   options          returns [] when the agent offers no settings.
  *   setOption        changes a setting from the next turn on.
  *   commands         its slash commands as the agent last offered them.

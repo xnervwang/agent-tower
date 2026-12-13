@@ -14,6 +14,17 @@
  * conversation is looked for in other processes (sessions.js): one open in a terminal or Claude Code's own panel is not
  * started here, since two processes would write one transcript.
  *
+ * A message sent while a turn runs goes to the program at once, as Claude Code's own panel sends it. The program
+ * replays a message (--replay-user-messages) when it takes it, and that replay is the message's userMessage event.
+ * It takes one that comes while it waits for a tool or a permission into the same turn, after that tool's result; one
+ * that comes while the model writes waits for the turn's end, and the program then begins the next turn with it, and
+ * with every other message that waited, as one message to the model. It keeps messages that waited across an
+ * interrupted turn and across the end of its input, and runs them before it exits. Each message is sent with an id of
+ * its own (uuid), which the program's replay and its transcript keep; a replay of several messages that waited carries
+ * the id of the last, and each message still shows as it was sent. send() resolves when the turn that took the message
+ * ends. A message the program had not taken when it exited is sent again to the next process, unless the conversation
+ * was let go (dispose()).
+ *
  * abort() asks the program to stop the turn; one still running after STOP_WAIT_MS is ended here and the process
  * stopped. A permission prompt (can_use_tool) becomes a `permission` event and AskUserQuestion's prompt a `question`
  * event; respondPermission() and respondQuestion() answer them. The model, the effort and the permission mode are
@@ -30,7 +41,7 @@ const crypto = require('crypto');
 const { launchOf, pick } = require('../channels');
 const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID } = require('./launch');
 const { createProtocol } = require('./protocol');
-const { createMapper, permissionOf, commandsOf, errorOf, PROVIDER } = require('./mapper');
+const { createMapper, permissionOf, commandsOf, errorOf, userText, PROVIDER } = require('./mapper');
 const sessions = require('./sessions');
 
 const INIT_TIMEOUT_MS = 60000;
@@ -120,9 +131,14 @@ function createConversation(opts) {
   const listeners = new Set();
   const pendingAsks = new Map();
   const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}` });
+  /* The order messages are written in; a message waits only for the one before it to be written. */
   let queue = Promise.resolve();
+  /* The turn in progress: { turnId, waiters, aborting, stopTimer, sent }, `waiters` resolving with its turnEnd. */
   let current = null;
-  let pendingAttachments = null;
+  /* The messages written to the program and not yet in a turn that ended, by their uuid, in the order written:
+     { uuid, blocks, text, attachments, finish, taken, shown }. */
+  const inbox = new Map();
+  let disposed = false;
 
   const conv = { id, engine: PROVIDER, cwd, title: '', status: 'idle', waitingTool: '', waitingKind: '', lastUserAt: 0, lastReplyAt: 0 };
   const setStatus = (status, kind = '', tool = '') => {
@@ -135,13 +151,22 @@ function createConversation(opts) {
     if (!ev) return;
     /* The program's warnings (`notice`, mapper.js) go to the log, not to the chat page. */
     if (ev.type === 'notice') { try { if (ctx.log) ctx.log(`Claude Code: ${ev.text}`); } catch (_) { /* not logged */ } return; }
-    if (ev.type === 'userMessage' && pendingAttachments) { if (pendingAttachments.length) ev.attachments = pendingAttachments; pendingAttachments = null; }
     if (ev.type === 'userMessage' && !ev.synthetic) conv.lastUserAt = ev.at || now();
     if (ev.type === 'text') conv.lastReplyAt = ev.at || now();
-    if (ev.type === 'turnStart') setStatus('working');
+    if (ev.type === 'turnStart') {
+      /* A turn the program began on its own is the turn in progress too: a message sent during it joins it. */
+      if (!current || current.turnId !== ev.turnId) current = { turnId: ev.turnId, waiters: [], aborting: false, stopTimer: null, sent: true };
+      setStatus('working');
+    }
     if (ev.type === 'turnEnd') {
       setStatus('idle');
-      if (current && current.turnId === ev.turnId) { const c = current; current = null; clearTimeout(c.stopTimer); c.resolve(ev); }
+      if (current && current.turnId === ev.turnId) {
+        const c = current;
+        current = null;
+        clearTimeout(c.stopTimer);
+        for (const [uuid, e] of inbox) if (e.turn === c) inbox.delete(uuid);
+        for (const done of c.waiters.splice(0)) done(ev);
+      }
     }
     if (ev.type === 'commands') commands = ev.commands;
     if (ev.type === 'title') conv.title = ev.title;
@@ -161,6 +186,52 @@ function createConversation(opts) {
 
   const stderrTail = () => stderr.trim().split('\n').slice(-5).join('\n');
 
+  /* Begins a turn here for a message the program took while none was in progress. */
+  const openTurn = () => {
+    const turnId = `turn-${crypto.randomUUID()}`;
+    current = { turnId, waiters: [], aborting: false, stopTimer: null, sent: true };
+    mapper.startTurn(turnId);
+    emit({ type: 'turnStart', turnId, at: now(), modelId: conv.getModel() || undefined, effort: effort || undefined });
+  };
+
+  /* A message the program has taken belongs to the turn in progress, or to one begun for it. */
+  const take = (e) => {
+    if (e.taken) return;
+    e.taken = true;
+    if (!current) openTurn();
+    e.turn = current;
+    current.waiters.push(e.finish);
+  };
+
+  /*
+   * The messages a replay shows: the one it names by its uuid, and the ones written before it that have not shown yet;
+   * [] when that one has shown already, null when the replay is not of a message sent here. A replay without a known
+   * uuid is matched by its text, which is that of the messages not shown yet, the first of them or several together.
+   */
+  const flat = (t) => String(t || '').replace(/\s+/g, '');
+  const replayed = (msg) => {
+    let hit = inbox.get(String(msg.uuid || ''));
+    if (!hit) {
+      const want = flat(userText(msg.message && msg.message.content));
+      let got = '';
+      for (const e of inbox.values()) {
+        if (e.shown) continue;
+        got += flat(e.text);
+        if (got === want) { hit = e; break; }
+        if (!want.startsWith(got)) break;
+      }
+    }
+    if (!hit) return null;
+    const out = [];
+    for (const e of inbox.values()) {
+      if (!e.shown) { e.shown = true; take(e); out.push(e); }
+      if (e === hit) break;
+    }
+    return out;
+  };
+
+  const write = (e) => !!proto && proto.send({ type: 'user', message: { role: 'user', content: e.blocks }, parent_tool_use_id: null, session_id: id, uuid: e.uuid });
+
   const onExit = (code, signal) => {
     const message = stderrTail() || `Claude Code exited${code !== null && code !== undefined ? ` with code ${code}` : ` on ${signal}`}.`;
     proc = null;
@@ -168,6 +239,9 @@ function createConversation(opts) {
     proto = null;
     starting = null;
     failTurn(message);
+    const left = [...inbox.values()].filter((e) => !e.taken);
+    inbox.clear();
+    for (const e of left) { if (disposed) e.finish(null); else deliver(e); }
   };
 
   const askPermission = (req, { requestId, signal }) => new Promise((resolve) => {
@@ -243,7 +317,22 @@ function createConversation(opts) {
             filed = true;
             if (pendingTitle) { const t = pendingTitle; pendingTitle = ''; proto.request('rename_session', { title: t, source: 'host', session_id: id }).catch(() => {}); }
           }
-          for (const ev of mapper.feed(msg)) emit(ev);
+          /* The program says when it starts on a message it was sent; that one is in the turn from then on. */
+          if (msg.type === 'command_lifecycle') {
+            const e = inbox.get(String(msg.command_uuid || ''));
+            if (e && msg.state === 'started') take(e);
+            return;
+          }
+          const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
+          const evs = mapper.feed(msg);
+          if (!mine) { for (const ev of evs) emit(ev); return; }
+          const echo = evs.find((ev) => ev.type === 'userMessage');
+          for (const e of mine) {
+            const ev = { type: 'userMessage', text: e.text, at: (echo && echo.at) || now(), messageId: e.uuid };
+            if (e.attachments.length) ev.attachments = e.attachments;
+            emit(ev);
+          }
+          for (const ev of evs) if (ev.type !== 'userMessage') emit(ev);
         },
       });
       proto.handle('can_use_tool', askPermission);
@@ -273,27 +362,42 @@ function createConversation(opts) {
 
   conv.on = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 
-  conv.send = (text, extra) => {
+  /*
+   * Writes a message: into the turn in progress, or while the program has messages it has not taken yet, at once (they
+   * begin the program's next turn); else it begins a turn here, starting the program first if it does not run.
+   */
+  const deliver = (e) => {
     const run = async () => {
+      if (proto && !proto.closed && (current ? current.sent : [...inbox.values()].some((x) => !x.taken))) {
+        inbox.set(e.uuid, e);
+        /* When the program is gone, its exit sends the message again. */
+        write(e);
+        return;
+      }
       const turnId = `turn-${crypto.randomUUID()}`;
-      const done = new Promise((resolve) => { current = { turnId, resolve, aborting: false, stopTimer: null, sent: false }; });
+      const c = { turnId, waiters: [e.finish], aborting: false, stopTimer: null, sent: false };
+      current = c;
       mapper.startTurn(turnId);
       emit({ type: 'turnStart', turnId, at: now(), modelId: conv.getModel() || undefined, effort: effort || undefined });
-      try { await conv.start(); } catch (e) {
+      try { await conv.start(); } catch (err) {
         mapper.startTurn('');
-        emit({ type: 'turnEnd', turnId, reason: 'error', at: now(), error: e.code === 'elsewhere' ? { kind: 'permission', message: e.message } : errorOf({ result: e.message }) });
-        return done;
+        emit({ type: 'turnEnd', turnId, reason: 'error', at: now(), error: err.code === 'elsewhere' ? { kind: 'permission', message: err.message } : errorOf({ result: err.message }) });
+        return;
       }
-      const { blocks, attachments } = contentOf(text, extra);
-      pendingAttachments = attachments;
-      current.sent = true;
-      if (!proto || !proto.send({ type: 'user', message: { role: 'user', content: blocks }, parent_tool_use_id: null, session_id: id })) failTurn('Claude Code is not running.');
-      return done;
+      if (current !== c) return;
+      e.taken = true;
+      e.turn = c;
+      inbox.set(e.uuid, e);
+      c.sent = true;
+      if (!write(e)) failTurn('Claude Code is not running.');
     };
-    const p = queue.then(run, run);
-    queue = p.then(() => {}, () => {});
-    return p;
+    queue = queue.then(run, run).then(() => {}, () => {});
   };
+
+  conv.send = (text, extra) => new Promise((finish) => {
+    const { blocks, attachments } = contentOf(text, extra);
+    deliver({ uuid: crypto.randomUUID(), blocks, text: userText(blocks), attachments, finish, taken: false, shown: false });
+  });
 
   conv.abort = () => {
     if (!current) return;
@@ -435,7 +539,7 @@ function createConversation(opts) {
 
   /* Resolves when the process exits, or right away when none runs. */
   conv.stopped = () => (proc ? new Promise((resolve) => proc.onExit(() => resolve())) : Promise.resolve());
-  conv.dispose = () => { conv.stop(); listeners.clear(); };
+  conv.dispose = () => { disposed = true; conv.stop(); listeners.clear(); };
   /* The program's answer to initialize (models, account, version), or null before it. */
   conv.info = () => info;
   conv.running = () => !!proc;

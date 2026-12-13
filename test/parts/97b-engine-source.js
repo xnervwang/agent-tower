@@ -75,7 +75,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     log: () => {},
     env: {},
     home: tmp('engine-source-home'),
-    switchRecord: { isLegacy: (part) => !switched.has(part) },
+    switchRecord: { read: (part) => (switched.has(part) ? 'agent-plus' : 'legacy') },
   };
 
   /* ── which sources register ── */

@@ -62,6 +62,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { isMessage } = require('../shared/message-line');
+const switchRecord = require('../shared/switch-record');
 
 const PROTOCOL = 1;
 const EXTENSION_ID = 'xnervwang.agent-plus';
@@ -189,16 +190,17 @@ function logoOf(agent, vscode, exists, mark) {
 
 /*
  * The agent's work plan folder, in its home's plugin data folder: Agent Plus's own plugin's once the machine's switch
- * record (src/switch-record.js) says Agent Plus keeps that agent's part; before that, the Plus extension's plugin's,
- * under its present name or, when only that is there, its earlier one. A folder not there yet is still the answer: the
- * core watches for it to appear.
+ * record (src/shared/switch-record.js) gives Agent Plus that agent's part; until then, while the part is legacy or
+ * migrating, the Plus extension's plugin's, under its present name or, when only that is there, its earlier one, since
+ * that plugin may still write there (src/claude-workplan). A folder not there yet is still the answer: the core watches
+ * for it to appear.
  */
 function planDirFor(agent, { env = process.env, home = os.homedir(), exists = (p) => { try { return fs.existsSync(p); } catch (_) { return false; } }, record } = {}) {
   const root = path.join(agent.home(env, home), 'plugins', 'data');
-  const rec = record || require('../../../src/switch-record');
-  let legacy = true;
-  try { legacy = rec.isLegacy(agent.part); } catch (_) { legacy = true; }
-  if (!legacy) return path.join(root, agent.planDirs[0]);
+  const rec = record || switchRecord;
+  let ours = false;
+  try { ours = rec.read(agent.part, { home: path.join(home, '.agent-plus') }) === 'agent-plus'; } catch (_) { ours = false; }
+  if (ours) return path.join(root, agent.planDirs[0]);
   const own = agent.planDirs.slice(1).map((n) => path.join(root, n));
   return own.find(exists) || own[0];
 }
