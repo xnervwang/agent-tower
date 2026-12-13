@@ -121,6 +121,7 @@ const { createSessionIndex } = require('./src/opencode/session-index');
 const { createElsewhere } = require('./src/opencode/elsewhere');
 const { createSessionSource } = require('./src/host/session-source');
 const { createGitInfo } = require('./src/host/git-info');
+const { createTabRecord } = require('./src/host/tab-record');
 const windowEntries = require('./src/shared/window-entries');
 const { writeAtomic } = require('./src/shared/files');
 /* Agent names by engine id (src/engines). */
@@ -1202,6 +1203,27 @@ function start(context, log, gate, channel, core) {
   subs.push(sidebar);
   gate.useView(sidebar.provider);
   const shownIn = (id) => (sidebar.current() === id ? 'sidebar' : 'tab');
+  /* The chat tabs VS Code did not bring back when this window opened (src/host/tab-record.js) open again, a moment after
+     the start so that the tabs it did restore are in place; the record of this window's chat tabs is written from then
+     on. A window without a folder has no workspace storage and keeps no record. */
+  const tabRecord = createTabRecord({
+    file: context.storageUri && context.storageUri.scheme === 'file' ? path.join(context.storageUri.fsPath, 'chat-tabs.json') : '',
+    tabs: () => vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => ap.isChatTab(t))
+      .map((t) => ({ sessionId: ap.sessionOfUri(t.input.uri), title: ap.nameOfUri(t.input.uri), viewColumn: g.viewColumn }))),
+    shown: (id) => sidebar.current() === id,
+    elsewhere: (id) => !!locks.holder(id) && !locks.ownWindow(id),
+    skip: (id) => temps.is(id),
+    reopen: (t) => Promise.resolve(vscode.commands.executeCommand('vscode.openWith', ap.uriOf(t.sessionId, t.title), ap.VIEW_TYPE,
+      { viewColumn: t.viewColumn || vscode.ViewColumn.Active, preview: false, preserveFocus: true })),
+    onDidChangeTabs: (fn) => vscode.window.tabGroups.onDidChangeTabs(fn),
+    log,
+  });
+  subs.push(tabRecord);
+  const recordTimer = setTimeout(() => {
+    if (vscode.workspace.isTrusted === false) return;
+    tabRecord.restore().catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`));
+  }, 1000);
+  subs.push({ dispose: () => clearTimeout(recordTimer) });
   /* Closes the conversation's chat tabs, and the sidebar's when it shows the conversation. */
   const closeShown = async (id) => {
     const tabs = chatTabs(id);
@@ -1692,6 +1714,10 @@ function start(context, log, gate, channel, core) {
         prefill: (id, text, deadline) => prefill(id, text, deadline),
         steward: (id) => crowns.has(id),
         setModel: (id, args) => modelChanges.setModel(id, args),
+        /* Their plugins run their hooks with Python as OpenCode's does, so the offer of Python is theirs too while the
+           Python looked for here was not found. */
+        planNotice: (engine) => ((engine === 'claude' && claudePlan.python) ? null : plan.pythonNotice()),
+        onDidChangePlanNotice: (fn) => plan.onDidChangeNotice(fn),
         mark: (engine) => {
           const files = logoFiles(context.extensionPath, context.globalStorageUri.fsPath, engine);
           return files ? { light: vscode.Uri.file(files.light), dark: vscode.Uri.file(files.dark) } : null;
