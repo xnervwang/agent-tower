@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * The chat pages' own unit tests (chat/test/, every *.test.js under it), run by node's test runner in a child process
- * with its TAP reporter. Each test that fails is reported by name with its file and the first line of its error; a
- * test marked todo or skipped there is noted with its reason. A test file that leaves a conversation or a timer running
- * keeps its own process alive and the runner waits for it: the runner reports a file still running after FILE_LIMIT_MS
- * as timed out, by its name, and the whole run is stopped, with every process it started, after LIMIT_MS.
+ * The chat pages' own unit tests (every *.test.js under chat/test/, and under test/vscode/chat/ those of the chat
+ * window test's step table, step log and fake backend), run by node's test runner in a child process with its TAP
+ * reporter. Each test that fails is reported by name with its file and the first line of its error; a test marked todo
+ * or skipped there is noted with its reason. A test file that leaves a conversation or a timer running keeps its own
+ * process alive and the runner waits for it: the runner reports a file still running after FILE_LIMIT_MS as timed out,
+ * by its name, and the whole run is stopped, with every process it started, after LIMIT_MS.
  * The temporary folders the tests make go into this suite's scratch folder, which is removed when the suite ends.
  */
 const cp = require('child_process');
@@ -69,7 +70,7 @@ function stop(child) {
 }
 
 module.exports = async ({ ok, bad, note, tmp, root }) => {
-  const files = testFiles(root, path.join(root, 'chat', 'test'));
+  const files = [...testFiles(root, path.join(root, 'chat', 'test')), ...testFiles(root, path.join(root, 'test', 'vscode', 'chat'))];
   if (!files.length) { bad('no unit tests under chat/test'); return; }
   const temp = tmp('chat-temp');
   const child = cp.spawn(process.execPath, ['--test', '--test-reporter=tap', `--test-timeout=${FILE_LIMIT_MS}`, ...files], {
