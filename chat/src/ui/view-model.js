@@ -100,6 +100,10 @@
  * 'done' or 'error' as on a tool item. A later event with the same `id` replaces the item in place. A whole turn's diff
  * (Codex's turn/diff/updated) also carries the `change` an edit row draws. A permission request may carry `choices`,
  * the answers the agent offers beyond the common three, in its order; the settled item keeps the `choice` taken.
+ *
+ * A text item carries `phase` when the agent says which part of its reply the text is (Codex's 'commentary' for its
+ * narration between tool calls, 'final_answer' for the answer), and texts of two phases are two items. A command the
+ * agent left running (a `background` event) keeps its row running until it ends, also when a replay ended its turn first.
  */
 const messageLine = require('../shared/message-line');
 const supervisorLine = require('../shared/supervisor-line');
@@ -543,16 +547,21 @@ function takeLoose(s, loose) {
 /* A reply that is only a dash or [[quiet]]: the answer a supervisor gives a notice that needs nothing from the user. */
 const QUIET = /^\s*(?:-|\[\[quiet\]\])\s*$/;
 
-/* Text and reasoning deltas extend the last item when it is the same kind in the same turn. A text item that holds a
-   quiet reply carries `quiet: true`, so that the page can show it as it is: as Markdown, a lone dash is an empty list. */
-function addDelta(s, kind, delta, at) {
+/* Text and reasoning deltas extend the last item when it is the same kind in the same turn, and for text the same
+   `phase`. A text item that holds a quiet reply carries `quiet: true`, so that the page can show it as it is: as
+   Markdown, a lone dash is an empty list. */
+function addDelta(s, kind, delta, at, phase = '') {
   if (!delta) return s;
   s = ensureTurn(s, at);
   const last = s.items[s.items.length - 1];
   const quiet = (text, was) => (kind !== 'text' ? {} : QUIET.test(text) ? { quiet: true } : was && was.quiet ? { quiet: false } : {});
-  if (last && last.kind === kind && last.turn === s.turn.id) return replace(s, last.id, { text: last.text + delta, ...quiet(last.text + delta, last) });
-  return append(s, { kind, turn: s.turn.id, at, text: delta, ...quiet(delta, null) }).s;
+  if (last && last.kind === kind && last.turn === s.turn.id && (last.phase || '') === phase) return replace(s, last.id, { text: last.text + delta, ...quiet(last.text + delta, last) });
+  return append(s, { kind, turn: s.turn.id, at, text: delta, ...quiet(delta, null), ...(phase ? { phase } : {}) }).s;
 }
+/* What Codex calls a text's part of its reply (src/engines/contract.js text `phase`): 'commentary' for its narration
+   between tool calls, 'final_answer' for the answer; '' when the agent does not say. */
+const PHASES = new Set(['commentary', 'partial_answer', 'final_answer']);
+const phaseOf = (ev) => (PHASES.has(ev.phase) ? ev.phase : '');
 
 /* Clears `permissionItem` on the call that asked, if it still names this request. */
 function unwait(s, permissionId) {
@@ -606,6 +615,18 @@ function endTurn(s, ev, at) {
   figures.text = figuresText(figures);
   s = append(s, { kind: 'figures', turn: turn.id, at, ...figures }).s;
   return settle({ ...s, turn: null, retry: null, lastAt: at });
+}
+
+/* The row of a call that runs on in the background (`background` event `id`). A replayed turn ends before the engine
+   says its command still runs, which marked the row stopped; it runs again until its result comes. One that ends with
+   no result coming, as when the agent's program exits, is no longer drawn running. */
+function leftRunning(s, id, status, at) {
+  const itemId = toolItemOf(s, id);
+  const item = itemId ? s.items[indexOf(itemId)] : null;
+  if (!item || item.kind !== 'tool') return s;
+  if (status === 'running' && item.state === 'aborted' && !item.result) return replace(s, itemId, { state: 'running', doneAt: null });
+  if (status === 'done' && item.state === 'running') return replace(s, itemId, { state: 'done', doneAt: at });
+  return s;
 }
 
 function attachmentsOf(list) {
@@ -1103,7 +1124,7 @@ function reduce(s, ev, now) {
     }
 
     case 'text':
-      return { ...addDelta(s, 'text', ev.delta, at), retry: null };
+      return { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev)), retry: null };
 
     case 'reasoning':
       return { ...addDelta(s, 'reasoning', ev.delta, at), retry: null };
@@ -1248,7 +1269,7 @@ function reduce(s, ev, now) {
         since: before ? before.since : at, pid: Number(ev.pid) || 0 } };
       const keys = Object.keys(background);
       if (keys.length > 50) for (const k of keys.slice(0, keys.length - 50)) if (background[k].status !== 'running') delete background[k];
-      return { ...s, background };
+      return leftRunning({ ...s, background }, id, ev.status, at);
     }
 
     case 'permissionSettled': {
