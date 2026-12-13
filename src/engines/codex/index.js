@@ -41,8 +41,8 @@ const LIST_SOURCES = Object.freeze(['cli', 'vscode', 'appServer']);
 const RESUME_RETRY_MS = 2000;
 /* After thread/unsubscribe, an app-server that keeps running can hold the conversation's lock for about a minute. */
 const MOVE_WAIT_MS = 75000;
-/* How long opening a conversation waits for a lock no live process holds, as the app-server of the window before a
-   reload leaves for a few seconds while it exits. */
+/* How long opening a conversation waits for a lock no live process holds, such as the one the app-server of the
+   window before a reload leaves for a few seconds while it exits. */
 const OPEN_WAIT_MS = 20000;
 const MODEL_PAGES = 5;
 /* What the app-server answers to resuming a conversation it has no record of. */
