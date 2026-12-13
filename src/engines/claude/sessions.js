@@ -15,14 +15,21 @@
  * it (ai-title), else from its first prompt. Records of subagents (isSidechain) and the ones Claude Code adds
  * for the model only (isMeta) are not part of the conversation shown.
  *
+ * Sessions no person started are not listed: `claude -p` runs, `claude --bg` sessions and Claude Code's daemon
+ * sessions (kindOf). The program the engine runs for a chat page writes its transcripts as a `claude -p` run does,
+ * entry point sdk-cli and prompts marked as given to the SDK, so a caller says which of those to list all the same.
+ *
  * Every Claude Code process that has a conversation open keeps a file in the sessions folder, <pid>.json, naming its
- * session id. A conversation named in the file of a live process is open in that process (a terminal or Claude
- * Code's own panel) and is not started again here: two processes writing one transcript interleave their records.
+ * session id and, where the system gives one, the start time of the process (procStart). A conversation named in the
+ * file of a live process is open in that process (a terminal or Claude Code's own panel) and is not started again here:
+ * two processes writing one transcript interleave their records. A live process whose start time is not the one in
+ * the file is a later process given the same pid, and the conversation is not open in it.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER } = require('./mapper');
+const { startOf } = require('./processes');
 
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NAME_MAX = 200;
@@ -30,6 +37,14 @@ const HEAD_BYTES = 65536;
 const TAIL_BYTES = 256 * 1024;
 const MAX_PROMPT = 200;
 const INTERRUPTED = '[Request interrupted by user';
+/* A first record longer than HEAD_BYTES, such as one with a large attachment, is read up to this much. */
+const KIND_BYTES = 1 << 20;
+const SDK = /^sdk-(?:cli|ts|py)$/;
+const BACKGROUND = new Set(['bg', 'daemon', 'daemon-worker', 'sdk']);
+/* The first version that marks a typed prompt with origin.kind "human"; older transcripts mark no prompt. */
+const HUMAN_ORIGIN_FROM = [2, 1, 234];
+/* A transcript that has no prompt yet is taken as settled once it has not changed for this long. */
+const SETTLED_MS = 10000;
 
 const claudeDir = (env = process.env) => env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 /* claudeDir as an absolute path, to tell whether two environments keep their conversations in the same folder. */
@@ -85,8 +100,8 @@ function promptOf(rec) {
   return line.length > MAX_PROMPT ? line.slice(0, MAX_PROMPT - 1) + '…' : line;
 }
 
-/* Reads a transcript's head and tail for its { id, title, createdAt, lastActiveAt, lastUserAt, lastReplyAt, cwd };
-   null when it has no messages. */
+/* Reads a transcript's head and tail for its { id, title, createdAt, lastActiveAt, lastUserAt, lastReplyAt, cwd,
+   background }, `background` saying that no person started the session (kindOf); null when it has no messages. */
 function summarize(file) {
   let fd;
   try {
@@ -130,6 +145,7 @@ function summarize(file) {
     if (!out.lastUserAt) out.lastUserAt = headTyped;
     out.title = custom || ai || first;
     if (!out.lastActiveAt) out.lastActiveAt = out.createdAt;
+    out.background = isBackground(file);
     return out;
   } catch (_) {
     return null;
@@ -138,7 +154,94 @@ function summarize(file) {
   }
 }
 
-/* The conversations started in `cwd`, most recently active first. */
+/* Whether version `v`, such as "2.1.277", is at least `from`. */
+function atLeast(v, from) {
+  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v || ''));
+  if (!m) return false;
+  for (let i = 0; i < 3; i++) {
+    const n = Number(m[i + 1]);
+    if (n !== from[i]) return n > from[i];
+  }
+  return true;
+}
+
+/* A prompt: a user record with text of its own, not a tool's result, a model-only record or the summary that carries a
+   conversation on after compaction. */
+function isPrompt(r) {
+  if (!r || r.type !== 'user' || r.isMeta || r.isCompactSummary || r.isVisibleInTranscriptOnly) return false;
+  const c = contentOf(r);
+  if (typeof c === 'string') return !!c.trim();
+  return Array.isArray(c) && c.some((b) => b && b.type === 'text') && !c.some((b) => b && b.type === 'tool_result');
+}
+
+function promptKind(r) {
+  if (r.origin && r.origin.kind === 'human') return '';
+  if (r.turnOrigin === 'sdk') return 'sdk';
+  if (r.origin || r.turnOrigin) return '';
+  return atLeast(r.version, HUMAN_ORIGIN_FROM) ? 'sdk' : '';
+}
+
+/* The kind the whole records `lines` give, or undefined when they hold no record linked to a parent, or no prompt after
+   it. */
+function kindOfLines(lines) {
+  const at = lines.findIndex((l) => l.includes('"parentUuid":'));
+  if (at < 0) return undefined;
+  const first = parse(lines[at]);
+  if (!first || typeof first !== 'object') return null;
+  if (SDK.test(String(first.entrypoint || ''))) return 'sdk';
+  if (typeof first.sessionKind === 'string' && first.sessionKind) return first.sessionKind;
+  for (let i = at; i < lines.length; i++) {
+    const r = lines[i] && lines[i][0] === '{' ? parse(lines[i]) : null;
+    if (isPrompt(r)) return promptKind(r);
+  }
+  return undefined;
+}
+
+function readKind(file, now) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const st = fs.fstatSync(fd);
+    for (const most of [HEAD_BYTES, KIND_BYTES]) {
+      const size = Math.min(st.size, most);
+      const b = Buffer.alloc(size);
+      const n = fs.readSync(fd, b, 0, size, 0);
+      /* The last piece has no line end: it is the end of a part read, or a record still being written. */
+      const lines = b.toString('utf8', 0, n).split('\n').slice(0, -1);
+      const kind = kindOfLines(lines);
+      if (kind !== undefined) return kind;
+      if (n >= st.size) return lines.some((l) => l.includes('"parentUuid":')) && now - st.mtimeMs >= SETTLED_MS ? '' : null;
+    }
+    return '';
+  } catch (_) {
+    return null;
+  } finally {
+    if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ }
+  }
+}
+
+/*
+ * What started the session of a transcript, read as Claude Code reads it for its own list. The first record linked to a
+ * parent carries the entry point: an SDK one (sdk-cli for `claude -p`) is 'sdk'; it also carries the sessionKind of a
+ * `claude --bg` session ('bg') or a daemon session ('daemon', 'daemon-worker'). Otherwise the first prompt decides: a
+ * prompt typed in a terminal or a panel carries origin.kind "human" and one given to `claude -p` carries turnOrigin
+ * "sdk", and since a version marks every typed prompt (HUMAN_ORIGIN_FROM), a prompt with neither mark from such a version
+ * is 'sdk' too. A `claude -p` that a conversation runs from its Bash tool inherits that conversation's entry point, so
+ * only its prompt tells it apart. '' for a session a person started; null while that cannot be read yet: no linked
+ * record, or no prompt in a transcript that changed in the last SETTLED_MS. A session's kind does not change, so it is
+ * read once.
+ */
+const kinds = new Map();
+function kindOf(file, { now = Date.now() } = {}) {
+  if (kinds.has(file)) return kinds.get(file);
+  const kind = readKind(file, now);
+  if (kind !== null) kinds.set(file, kind);
+  return kind;
+}
+
+const isBackground = (file) => BACKGROUND.has(kindOf(file));
+
+/* The conversations started in `cwd`, most recently active first, without the background sessions. */
 function list(cwd, opts = {}) {
   const out = [];
   for (const dir of projectFolders(cwd, opts)) {
@@ -147,7 +250,7 @@ function list(cwd, opts = {}) {
     for (const n of names) {
       if (!n.endsWith('.jsonl') || !SESSION_ID.test(n.slice(0, -6))) continue;
       const s = summarize(path.join(dir, n));
-      if (s) out.push(s);
+      if (s && !s.background) out.push(s);
     }
   }
   return out.sort((a, b) => b.lastActiveAt - a.lastActiveAt);
@@ -155,9 +258,10 @@ function list(cwd, opts = {}) {
 
 /*
  * The transcripts of every project folder, most recently written first, at most `limit`: [{ id, file, mtimeMs, size }].
- * Only the folders' listings and the files' stats are read.
+ * Background sessions (kindOf) are left out, but for those `keep(id)` says to list all the same. Beyond the folders'
+ * listings and the files' stats, only the head of a transcript not read before is read, for its kind.
  */
-function recentTranscripts({ env = process.env, limit = 200 } = {}) {
+function recentTranscripts({ env = process.env, limit = 200, keep = () => false } = {}) {
   const root = projectsDir(env);
   let dirs;
   try { dirs = fs.readdirSync(root, { withFileTypes: true }); } catch (_) { return []; }
@@ -173,7 +277,12 @@ function recentTranscripts({ env = process.env, limit = 200 } = {}) {
       try { const st = fs.statSync(file); out.push({ id: n.slice(0, -6), file, mtimeMs: st.mtimeMs, size: st.size }); } catch (_) { /* gone */ }
     }
   }
-  return out.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, limit);
+  const shown = [];
+  for (const t of out.sort((a, b) => b.mtimeMs - a.mtimeMs)) {
+    if (shown.length >= limit) break;
+    if (keep(t.id) || !isBackground(t.file)) shown.push(t);
+  }
+  return shown;
 }
 
 /* What a typed user record shows: a slash command as `/name args`, and nothing for a local command's output. */
@@ -305,9 +414,10 @@ function removeTranscript(file) {
 
 /*
  * The process that has `sessionId` open now, { pid, kind, entrypoint }, or null. `alive(pid)` says whether a process
- * runs; `ownPids` are the processes started here, which do not count.
+ * runs, and `start(pid)` gives its start time in the form of procStart, '' where it cannot be read (then the pid alone
+ * decides); `ownPids` are the processes started here, which do not count.
  */
-function openElsewhere(sessionId, { env = process.env, alive = isAlive, ownPids = [] } = {}) {
+function openElsewhere(sessionId, { env = process.env, alive = isAlive, start = startOf, ownPids = [] } = {}) {
   const dir = path.join(claudeDir(env), 'sessions');
   let names;
   try { names = fs.readdirSync(dir); } catch (_) { return null; }
@@ -317,6 +427,10 @@ function openElsewhere(sessionId, { env = process.env, alive = isAlive, ownPids 
     if (!rec || rec.sessionId !== sessionId) continue;
     const pid = Number(rec.pid || n.slice(0, -5));
     if (!pid || ownPids.includes(pid) || !alive(pid)) continue;
+    if (rec.procStart !== undefined && rec.procStart !== null && rec.procStart !== '') {
+      const now = start(pid);
+      if (now && String(now) !== String(rec.procStart)) continue;
+    }
     return { pid, kind: String(rec.kind || ''), entrypoint: String(rec.entrypoint || '') };
   }
   return null;
@@ -326,4 +440,4 @@ function isAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === 'EPERM'; }
 }
 
-module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, transcriptOf, summarize, list, recentTranscripts, historyOf, userMessagesOf, shownText, appendTitle, removeTranscript, openElsewhere, isAlive };
+module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, transcriptOf, summarize, list, recentTranscripts, kindOf, isBackground, historyOf, userMessagesOf, shownText, appendTitle, removeTranscript, openElsewhere, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS };
