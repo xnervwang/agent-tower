@@ -24,7 +24,8 @@
  *              by Agent Plus's fragment (media/plan-bar.js); a null summary hides the bar
  *   pageCommands  () => [{ name, description, icon }]: slash commands the host runs for this tab, listed in the page's
  *              slash menu above the agent's own ('commands' { page }); picking one sends 'pageCommand' { name } to
- *              runPageCommand(name)
+ *              runPageCommand(name). One with `args: true` takes the words typed after it, sent as 'pageCommand'
+ *              { name, text } to runPageCommand(name, text)
  *   rewind     back to before a user message
  *   info       the conversation's ids and paths, for the info box
  *   sound      whether the page chimes; the caller keeps the setting
@@ -167,6 +168,8 @@ const FLUSH_MS = 16;
 /* A subagent's progress alone is posted at most this often; any other change still goes within FLUSH_MS. */
 const CHILD_FLUSH_MS = 200;
 const ownId = require('../host/source-id');
+/* The most of the words typed after a page command that reach the host. */
+const PAGE_COMMAND_TEXT_MAX = 20000;
 
 /* One read-only content provider for every panel; it holds the before/after texts of recent diffs. */
 const diffDocs = new Map();
@@ -944,7 +947,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     let page = [];
     try { page = this.pageCommands ? this.pageCommands() : []; } catch (_) { page = []; }
     page = (Array.isArray(page) ? page : []).filter((c) => c && typeof c.name === 'string' && c.name)
-      .map((c) => ({ name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '' }));
+      .map((c) => ({ name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}) }));
     this.post({ type: 'commands', commands: Array.isArray(this.commands) ? this.commands : [], page });
   }
 
@@ -1416,7 +1419,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       case 'pageCommand': {
         const name = String(msg.name || '');
-        if (name && this.runPageCommand) Promise.resolve().then(() => this.runPageCommand(name)).catch((err) => this.showError(err));
+        /* A command with `args` gets the words typed after it. */
+        const words = typeof msg.text === 'string' ? msg.text.slice(0, PAGE_COMMAND_TEXT_MAX) : undefined;
+        if (name && this.runPageCommand) Promise.resolve().then(() => (words === undefined ? this.runPageCommand(name) : this.runPageCommand(name, words))).catch((err) => this.showError(err));
         break;
       }
       case 'copy':

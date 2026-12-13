@@ -4715,7 +4715,8 @@
     const it = menu && menu.items[i];
     if (!it) return;
     let r;
-    if (menu.kind === 'slash' && it.page) {
+    /* A page command that takes words (/goal) is put in the box as an agent's command is, for its words to follow. */
+    if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands)) {
       /* The command runs here and leaves the box as it was before the slash. */
       const rest = input.value.slice(menu.token.end).replace(/^ /, '');
       input.value = rest;
@@ -4823,6 +4824,16 @@
   function submit() {
     const text = input.value;
     if (!text.trim() && !attached()) return;
+    /* A page command typed with its words (/goal <objective>) goes to the host, not to the agent. */
+    const typedCommand = X.typedPageCommand(text, hostCommands, commands);
+    if (typedCommand) {
+      api.postMessage({ type: 'pageCommand', name: typedCommand.name, text: typedCommand.text });
+      input.value = '';
+      closeMenu();
+      saveDraft();
+      paintSend();
+      return;
+    }
     const msg = { type: 'send', text };
     const named = C.filesInText(text, picked);
     const files = named.filter((f) => !f.startLine).map((f) => ({ path: f.path, name: f.name }));

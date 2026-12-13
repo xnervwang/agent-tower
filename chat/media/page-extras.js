@@ -45,5 +45,23 @@
     return out;
   }
 
-  return { codeWrapTitle, BRANCH_TITLE, replyForks };
+  /* Whether the host's page command `name` (of `page`, the 'commands' message's list) takes the words typed after it. */
+  function takesWords(name, page) {
+    return (Array.isArray(page) ? page : []).some((c) => c && c.name === name && c.args === true);
+  }
+
+  /*
+   * A page command typed with its words, as /goal <objective>: { name, text } when `text` (the whole message box) is a
+   * slash, the name of one of the host's commands in `page` that takes words, and nothing or the words after a space;
+   * null for anything else, and for a name the agent has a command of its own for (`agent`), as the slash menu then
+   * lists the agent's.
+   */
+  function typedPageCommand(text, page, agent) {
+    const m = /^\/([A-Za-z][\w-]*)(?:\s+([\s\S]*))?$/.exec(String(text == null ? '' : text).trim());
+    if (!m || !takesWords(m[1], page)) return null;
+    const own = (Array.isArray(agent) ? agent : []).some((c) => c && typeof c.name === 'string' && c.name.toLowerCase() === m[1].toLowerCase());
+    return own ? null : { name: m[1], text: (m[2] || '').trim() };
+  }
+
+  return { codeWrapTitle, BRANCH_TITLE, replyForks, takesWords, typedPageCommand };
 }));

@@ -234,6 +234,11 @@
         "icon": "$(archive)"
       },
       {
+        "command": "agentPlus.chat.setGoal",
+        "title": "Set Goal...",
+        "category": "Agent Plus"
+      },
+      {
         "command": "agentPlus.chat.chooseModel",
         "title": "Choose Model for New Conversations",
         "category": "Agent Plus"
@@ -622,6 +627,10 @@
         },
         {
           "command": "agentPlus.chat.archiveConversation",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.setGoal",
           "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
         },
         {

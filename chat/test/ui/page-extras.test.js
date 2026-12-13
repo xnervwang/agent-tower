@@ -5,7 +5,8 @@
 'use strict';
 /*
  * Tests for the buttons and commands the chat page has as the Codex page does (media/page-extras.js and how
- * media/chat.js and the panel use it): a code block's Wrap button, and Fork from here under a reply.
+ * media/chat.js and the panel use it): a code block's Wrap button, Fork from here under a reply, and page commands
+ * that take words, as /goal <objective>.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -161,4 +162,49 @@ test("a reply's fork reaches the host as a fork before the next message with bra
   assert.deepEqual(forks, [{ itemId: second.id, messageId: '', text: 'second', ordinal: 1, branch: true }]);
   chat.dispose();
   assert.match(INDEX, /if \(target\.text && target\.branch !== true\) drafts\.set\(f\.id, target\.text\);/, "the extension puts the message in the new box only for a message's own Fork from here");
+});
+
+/* ---------- /goal <objective>: page commands that take words ---------- */
+
+const HOST = [{ name: 'new' }, { name: 'goal', args: true }, { name: 'archive' }];
+
+test('a page command typed with its words goes to the host as one, the words trimmed', () => {
+  assert.equal(X.takesWords('goal', HOST), true);
+  assert.equal(X.takesWords('archive', HOST), false);
+  assert.equal(X.takesWords('goal', null), false);
+  assert.deepEqual(X.typedPageCommand('/goal Make every test pass', HOST, []), { name: 'goal', text: 'Make every test pass' });
+  assert.deepEqual(X.typedPageCommand('  /goal  Two lines\nof goal  ', HOST, []), { name: 'goal', text: 'Two lines\nof goal' });
+  assert.deepEqual(X.typedPageCommand('/goal', HOST, []), { name: 'goal', text: '' }, 'with no words the host asks for them');
+});
+
+test('anything else stays a message to the agent', () => {
+  for (const text of ['/archive now', '/goals x', 'set /goal x', '/ goal x', '', '/goal-x y']) assert.equal(X.typedPageCommand(text, HOST, []), null, text);
+  assert.equal(X.typedPageCommand('/goal x', HOST, [{ name: 'Goal', description: '' }]), null, "the agent's own /goal comes first, as in the slash menu");
+});
+
+test('the page sends /goal <objective> to the host, and picking /goal from the list leaves it in the box for its words', () => {
+  const submit = fn('submit');
+  const at = submit.indexOf('X.typedPageCommand(text, hostCommands, commands)');
+  assert.ok(at > 0 && at < submit.indexOf("type: 'send'"), 'before the message is made');
+  assert.match(submit, /api\.postMessage\(\{ type: 'pageCommand', name: typedCommand\.name, text: typedCommand\.text \}\);\n {6}input\.value = '';/);
+  assert.match(fn('accept'), /if \(menu\.kind === 'slash' && it\.page && !X\.takesWords\(it\.name, hostCommands\)\) \{/);
+});
+
+test('the panel lists which of its commands take words and gives the host the words typed', async () => {
+  const runs = [];
+  const conv = conversation();
+  const { panel, chat } = panelFor(conv, {
+    pageCommands: () => [{ name: 'goal', description: 'Set a goal', icon: 'target', args: true }, { name: 'archive', description: 'Archive', icon: 'archive', args: 'yes' }],
+    runPageCommand: (...a) => { runs.push(a); },
+  });
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.deepEqual(posted(panel, 'commands').pop().page, [{ name: 'goal', description: 'Set a goal', icon: 'target', args: true }, { name: 'archive', description: 'Archive', icon: 'archive' }]);
+  panel.fromPage({ type: 'pageCommand', name: 'goal', text: 'Make every test pass' });
+  panel.fromPage({ type: 'pageCommand', name: 'archive' });
+  panel.fromPage({ type: 'pageCommand', name: 'goal', text: 'x'.repeat(30000) });
+  await settle();
+  assert.deepEqual(runs.slice(0, 2), [['goal', 'Make every test pass'], ['archive']]);
+  assert.equal(runs[2][1].length, 20000, 'the words are cut');
+  chat.dispose();
 });

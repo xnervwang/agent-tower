@@ -156,5 +156,8 @@
     "steps": ["codex-own"], "looks": ["cx1-codex-rows", "cx2-codex-answers"], "settings": [], "commands": [], "views": [] },
   { "id": "archive-from-tab", "what": "Archive Conversation in a chat tab's menus, the Command Palette and the page's /archive: the conversation list's archive mark, set through Agent Plus's archive(), with the tab left open",
     "steps": [], "looks": [], "settings": [], "commands": ["agentPlus.chat.archiveConversation"], "views": [],
-    "notInWindow": "No window step archives from a chat tab yet. chat/test/host/archive-here.test.js covers what Agent Plus is asked, what each of its answers tells the user and where the command is offered; chat/test/host/extension-archive.test.js the command in the extension." }
+    "notInWindow": "No window step archives from a chat tab yet. chat/test/host/archive-here.test.js covers what Agent Plus is asked, what each of its answers tells the user and where the command is offered; chat/test/host/extension-archive-goal.test.js the command in the extension." },
+  { "id": "codex-set-goal", "what": "Set Goal... in the Command Palette and /goal <objective> on a Codex conversation's page: the objective Codex then works toward on its own, made active, asked for with the goal's present objective when no words were typed",
+    "steps": [], "looks": [], "settings": [], "commands": ["agentPlus.chat.setGoal"], "views": [],
+    "notInWindow": "The window test has no Codex app-server, so no Codex conversation has a goal. chat/test/host/goal-set.test.js covers what the Codex engine is asked and each refusal against a stand-in engine, chat/test/host/extension-archive-goal.test.js the command in the extension, and chat/test/ui/page-extras.test.js /goal on the page and in the panel." }
 ]

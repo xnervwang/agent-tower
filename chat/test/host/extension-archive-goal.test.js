@@ -4,8 +4,9 @@
 
 'use strict';
 /*
- * The extension's Archive Conversation command (src/host/archive-here.js): what the user is told when there is nothing
- * to archive or no Agent Plus to archive it, with OpenCode's stand-in as the only backend.
+ * The extension's Archive Conversation and Set Goal... commands (src/host/archive-here.js, src/host/goal-set.js): what
+ * the user is told when there is nothing to archive or no Agent Plus to archive it, and when there is no Codex
+ * conversation to set a goal for, with OpenCode's stand-in as the only backend.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -36,7 +37,7 @@ const context = {
   extension: { packageJSON: { version: '0.0.1' } },
 };
 
-test('Archive Conversation says why it archives nothing when no conversation is in front or Agent Plus cannot archive', async () => {
+test('Archive Conversation and Set Goal... say why they change nothing when there is no conversation for them', async () => {
   const api = extension.activate(context, {});
   await api.test.registered;
   const run = control.state.handlers['agentPlus.chat.archiveConversation'];
@@ -45,4 +46,13 @@ test('Archive Conversation says why it archives nothing when no conversation is 
   assert.strictEqual(api.test.told().pop(), 'Not archived: there is no conversation in front to archive.');
   assert.strictEqual(await run('01a20000-0000-7000-8000-0000000a0002'), false, 'without Agent Plus nothing is archived');
   assert.strictEqual(api.test.told().pop(), 'Not archived: this Agent Plus cannot archive conversations.');
+
+  const set = control.state.handlers['agentPlus.chat.setGoal'];
+  assert.strictEqual(typeof set, 'function', 'Set Goal is registered');
+  assert.strictEqual(await set(), false, 'with no chat tab in front no goal is set');
+  assert.strictEqual(api.test.told().pop(), 'There is no Codex conversation in front to set a goal for.');
+  assert.strictEqual(await set('01a20000-0000-7000-8000-0000000a0003', 'Make the tests pass'), false, 'nor while no Codex runs in this window');
+  assert.strictEqual(api.test.told().pop(), 'Codex has not started in this window yet.');
+  assert.strictEqual(await set('01a20000-0000-7000-8000-0000000a0003'), false, 'with no words it asks for none before Codex runs');
+  assert.strictEqual(api.test.told().pop(), 'Codex has not started in this window yet.');
 });
