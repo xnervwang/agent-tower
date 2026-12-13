@@ -16,8 +16,10 @@
  *
  * cleanupPeriodDays is read like any other setting: the user's settings, then the project's and the local settings of
  * the folder the process started in, then --settings, each overriding the one before, and the value found is applied
- * to the transcripts of every project. Managed settings can set it as well. A value that is not a whole number of at
- * least 1, or a settings file that fails to parse, stops the cleanup of the processes that read it instead.
+ * to the transcripts of every project. Managed settings can set it as well: the managed-settings.json files, and the
+ * MDM policy (on macOS the configuration profile, on Windows the registry value under HKLM) or the value under HKCU,
+ * which managed.js reads. A value that is not a whole number of at least 1, or a settings file that fails to parse,
+ * stops the cleanup of the processes that read it instead.
  *
  * So the conversations Agent Plus's session list still keeps are given a later modification time before they reach
  * the cutoff: a transcript, or a tool output of a kept transcript, older than the cutoff plus `margin` days (the floor)
@@ -26,13 +28,14 @@
  * `claude --continue` resumes by it: set to now, a kept old conversation would be resumed in place of the one the user
  * last worked in. The step past the floor keeps passes in other windows, made within the day, from moving it again.
  *
- * The retention kept ahead of is the smallest cleanupPeriodDays among every settings file a process may read for the
- * folder (retentionDays), never later than the one applied. Background sessions and transcripts with no message are
- * not kept: the session list does not show them.
+ * The retention kept ahead of is the smallest cleanupPeriodDays among every settings file and managed source a process
+ * may read for the folder (retentionDays), never later than the one applied, whichever managed source Claude Code
+ * picks. Background sessions and transcripts with no message are not kept: the session list does not show them.
  */
 const fs = require('fs');
 const path = require('path');
 const sessions = require('./sessions');
+const { managedSources } = require('./managed');
 
 const DAY = 86400000;
 /* Claude Code's own retention when no settings file sets one. */
@@ -73,15 +76,20 @@ function settingsFiles({ configDir = sessions.claudeDir(), folders = [], managed
   return out;
 }
 
-/* The smallest valid cleanupPeriodDays among `files`, or DEFAULT_DAYS when none sets one. */
-function retentionDays(files = settingsFiles()) {
+/* The smallest valid cleanupPeriodDays among `files` and `documents` (managed.js: { settings }), or DEFAULT_DAYS when
+   none sets one. */
+function retentionDays(files = settingsFiles(), documents = []) {
   let days = null;
+  const take = (v) => {
+    v = v && typeof v === 'object' ? v.cleanupPeriodDays : undefined;
+    if (Number.isInteger(v) && v >= 1 && (days === null || v < days)) days = v;
+  };
   for (const f of files) {
     let v;
     try { v = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { continue; }
-    v = v && typeof v === 'object' ? v.cleanupPeriodDays : undefined;
-    if (Number.isInteger(v) && v >= 1 && (days === null || v < days)) days = v;
+    take(v);
   }
+  for (const d of Array.isArray(documents) ? documents : []) take(d && d.settings);
   return days === null ? DEFAULT_DAYS : days;
 }
 
@@ -136,7 +144,8 @@ async function toolResults(file, id) {
 /*
  * One pass. `entries` are the conversations to keep, each { id, file } with the transcript's path, or { id, configDir }
  * to keep every transcript of the id in that Claude Code folder (sessions.claudeDir() when neither is given). `days`,
- * when given, is the retention for every folder; otherwise each folder's is read with `folders` (settingsFiles).
+ * when given, is the retention for every folder; otherwise each folder's is read with `folders` (settingsFiles) and
+ * `documents`, the managed sources (managed.js; this machine's, read now, when not given).
  * `ours(id)` says whether a conversation was started from Agent Plus's chat page: its program writes transcripts as a
  * `claude -p` run does, and it is kept although it reads as a background session.
  *
@@ -144,12 +153,16 @@ async function toolResults(file, id) {
  * read or changed, and for each transcript { id, file, outcome, moved }, the outcome 'moved', 'fresh' (nothing old
  * enough), 'empty', 'background', 'missing' or 'error'.
  */
-async function keep({ entries = [], days = null, folders = [], margin = MARGIN_DAYS, managed = managedDir(), now = Date.now(), ours = () => false } = {}) {
+async function keep({ entries = [], days = null, folders = [], margin = MARGIN_DAYS, managed = managedDir(), documents, now = Date.now(), ours = () => false } = {}) {
   const out = { moved: 0, errors: 0, results: [] };
   const daysOf = new Map();
+  let docs = Array.isArray(documents) ? documents : [];
+  if (!Array.isArray(documents) && !(Number.isInteger(days) && days >= 1)) {
+    try { docs = await managedSources().read(); } catch (_) { docs = []; }
+  }
   const retention = (configDir) => {
     if (Number.isInteger(days) && days >= 1) return days;
-    if (!daysOf.has(configDir)) daysOf.set(configDir, retentionDays(settingsFiles({ configDir, folders, managed })));
+    if (!daysOf.has(configDir)) daysOf.set(configDir, retentionDays(settingsFiles({ configDir, folders, managed }), docs));
     return daysOf.get(configDir);
   };
   const seen = new Set();

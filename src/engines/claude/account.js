@@ -15,9 +15,12 @@
  * (ANTHROPIC_AUTH_TOKEN); a claude.ai account (CLAUDE_CODE_OAUTH_TOKEN, or the account .claude.json keeps); else none.
  * With an API key and a claude.ai token both set, the program sends only the key. The variables are the ones the program
  * gets: the extension's environment, the channel's over it, and the `env` of the settings files over those (user,
- * project, local, then managed, each over the one before). When nothing is found and the channel starts a program of its
- * own (a wrapper), that program decides. The hover says where it was read. Whether the key or the account still works
- * is not checked.
+ * project, local, then managed, each over the one before). The managed ones are the managed-settings.json files, with
+ * the files of managed-settings.d, and the MDM policy over them: on macOS the configuration profile, on Windows the
+ * registry value under HKLM; the value under HKCU only when neither is there (managed.js signInTier). The MDM policy is
+ * read in the background (managed.js), so the row says what the files say until it has been read. A forceLoginMethod
+ * there is named in the hover. When nothing is found and the channel starts a program of its own (a wrapper), that
+ * program decides. The hover says where it was read. Whether the key or the account still works is not checked.
  *
  * The figures are those of the conversation in front, while a chat tab of this window has it open: the estimated cost,
  * the time spent in API calls, the time the conversation has run, and the lines added and removed, as Claude Code's own
@@ -32,6 +35,7 @@ const os = require('os');
 const path = require('path');
 const { pick } = require('../channels');
 const sessions = require('./sessions');
+const { managedSources, signInTier } = require('./managed');
 
 const LABELS = Object.freeze({
   bedrock: 'Amazon Bedrock', vertex: 'Google Vertex AI', foundry: 'Microsoft Foundry', apiKey: 'API key', authToken: 'Auth token',
@@ -150,12 +154,31 @@ function readKept(file, keys = null) {
   return value;
 }
 
+/* The managed settings files beside `managed` (a managed-settings.json), lowest first: the file, then the files of
+   managed-settings.d in the order of their names, each over the ones before. */
+function managedFiles(managed) {
+  if (!managed) return [];
+  let names = [];
+  try { names = fs.readdirSync(path.join(path.dirname(managed), 'managed-settings.d')).filter((n) => n.endsWith('.json') && !n.startsWith('.')).sort(); } catch (_) { names = []; }
+  return [managed].concat(names.map((n) => path.join(path.dirname(managed), 'managed-settings.d', n)));
+}
+
 /* The settings files the program reads for a conversation in `cwd`, lowest first: user, project, local, managed. */
 function settingsFiles({ dir, cwd = '', platform = process.platform, managed = MANAGED[platform] } = {}) {
   const out = [path.join(dir, 'settings.json')];
   if (cwd) out.push(path.join(cwd, '.claude', 'settings.json'), path.join(cwd, '.claude', 'settings.local.json'));
-  if (managed) out.push(managed);
-  return out;
+  return out.concat(managedFiles(managed));
+}
+
+/* What a settings file holds for signing in: its object, null for one that is there and does not parse, undefined for
+   one that is not there. */
+function settingsOf(file) {
+  let st;
+  try { st = fs.statSync(file); } catch (_) { return undefined; }
+  if (!st.isFile()) return undefined;
+  const v = readKept(file);
+  if (v && typeof v === 'object' && Object.keys(v).length) return v;
+  try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch (_) { return null; }
 }
 
 /* A channel's program that is not the claude program itself: it starts claude, and may set how it signs in. */
@@ -167,22 +190,27 @@ const wrapperOf = (channel) => {
 /*
  * The Sign-in row of a channel before its program runs: `env` the extension's environment, `channel` the channel
  * ({ name, program, env }), `cwd` the conversation's folder ('' for none), `home` the home folder, `managed` the managed
- * settings file. `label` names the row.
+ * settings file, `documents` the MDM policy and the HKCU value as managed.js read them. `label` names the row.
  */
 function signInFromFiles({ env = process.env, channel = { name: '', program: '', env: {} }, cwd = '', home = os.homedir(), platform = process.platform,
-  managed = MANAGED[platform], label = 'Sign-in' } = {}) {
+  managed = MANAGED[platform], documents = [], label = 'Sign-in' } = {}) {
   const base = [{ from: 'the environment VS Code runs in', vars: env || {} }, { from: `the ${channel.name || 'default'} channel`, vars: channel.env || {} }];
   const dirVar = lookup(base, 'CLAUDE_CONFIG_DIR');
   const configDir = dirVar && set(dirVar.value) ? dirVar.value : '';
   const dir = configDir || path.join(home, '.claude');
   const layers = base.slice();
   let helper = null;
-  for (const file of settingsFiles({ dir, cwd, platform, managed })) {
+  for (const file of settingsFiles({ dir, cwd, platform, managed: '' })) {
     const s = readKept(file);
     if (!s || typeof s !== 'object') continue;
     if (s.env && typeof s.env === 'object' && !Array.isArray(s.env)) layers.push({ from: file, vars: s.env });
     if (set(s.apiKeyHelper)) helper = { from: file };
   }
+  const files = [];
+  for (const file of managedFiles(managed)) { const s = settingsOf(file); if (s !== undefined) files.push({ from: file, settings: s }); }
+  const tier = signInTier({ documents: Array.isArray(documents) ? documents : [], files });
+  layers.push(...tier.layers);
+  if (tier.helper) helper = tier.helper;
   const configFile = configDir ? path.join(configDir, '.claude.json') : path.join(home, '.claude.json');
   const m = methodOf({ layers, helper, config: readKept(configFile, CONFIG_KEYS) || {}, configFile });
   const wrapper = wrapperOf(channel);
@@ -192,6 +220,7 @@ function signInFromFiles({ env = process.env, channel = { name: '', program: '',
   const parts = [];
   if (m.source) parts.push(`Read from ${m.source}.`);
   else parts.push('No sign-in was found in the variables, the settings or .claude.json that Claude Code reads.');
+  if (tier.login) parts.push(`${tier.login.from[0].toUpperCase()}${tier.login.from.slice(1)} sets forceLoginMethod to "${String(tier.login.value).slice(0, 40)}", which limits how Claude Code may sign in.`);
   if (wrapper) parts.push(`The channel starts Claude Code through ${wrapper}, which can change this.`);
   return { label, value: m.label, tooltip: parts.join(' '), method: m.method };
 }
@@ -326,11 +355,16 @@ function createAccount(deps = {}) {
   const home = deps.home || os.homedir();
   const platform = deps.platform || process.platform;
   const managed = Object.prototype.hasOwnProperty.call(deps, 'managed') ? deps.managed : MANAGED[platform];
+  /* The MDM policy and the HKCU value (managed.js), read in the background; this machine's unless the checks give
+     their own. */
+  const sources = deps.managedSources || (platform === process.platform ? managedSources() : null);
   const listeners = new Set();
   const entries = new Map();
   const transcripts = new Map();
 
   const fire = () => { for (const fn of [...listeners]) { try { fn(); } catch (_) { /* the listener's own */ } } };
+  const sourcesSub = sources && typeof sources.onChange === 'function' ? safe(() => sources.onChange(fire), null) : null;
+  const documents = () => (sources ? safe(() => sources.peek(), []) || [] : []);
   const channelEnv = (name) => ({ ...env, ...(pick(channelsOf(), name).env || {}) });
   const transcriptOf = (conv) => {
     if (typeof deps.transcriptOf === 'function') return safe(() => deps.transcriptOf(conv), '') || '';
@@ -441,7 +475,7 @@ function createAccount(deps = {}) {
       if (r) return r;
     }
     const cwd = e ? String(e.conv.cwd || '') : String(safe(() => (typeof deps.cwd === 'function' ? deps.cwd() : ''), '') || '');
-    return signInFromFiles({ env, channel: ch, cwd, home, platform, managed, label });
+    return signInFromFiles({ env, channel: ch, cwd, home, platform, managed, documents: documents(), label });
   };
 
   const row = ({ label, value, tooltip }) => (tooltip ? { label, value, tooltip } : { label, value });
@@ -475,6 +509,7 @@ function createAccount(deps = {}) {
       return { dispose() { listeners.delete(fn); } };
     },
     dispose() {
+      if (sourcesSub && typeof sourcesSub.dispose === 'function') safe(() => sourcesSub.dispose(), null);
       for (const e of entries.values()) { try { e.unsub(); } catch (_) { /* gone */ } }
       entries.clear();
       transcripts.clear();
@@ -485,5 +520,5 @@ function createAccount(deps = {}) {
 
 module.exports = {
   createAccount, methodOf, methodOfAccount, signInFromFiles, signInFromProgram, figuresOfUsage, figuresOfCostState,
-  afterLastReply, rows, cost, duration, lookup, settingsFiles, LABELS, MANAGED, NOT_YET, NO_CONVERSATION,
+  afterLastReply, rows, cost, duration, lookup, settingsFiles, managedFiles, LABELS, MANAGED, NOT_YET, NO_CONVERSATION,
 };
