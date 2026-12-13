@@ -51,7 +51,11 @@
  * Until the runners an earlier host left have stopped (runners.js cleanup), the requests that may start a program
  * wait, so that no conversation runs in two programs at once.
  *
+ *   engineCall { engine, name, args }    one of the engine's remoteCalls (src/engines/contract.js), awaited
+ *   convCall { key, name, args }         one of the conversation's remoteCalls, awaited; its snap is sent after
+ *
  * Notifications: event { key, epoch, seq, ev, snap? }, snap { key, epoch, snap }, reset { key, epoch },
+ * engineEvent { engine, name, args } when one of an engine's remoteEvents fires,
  * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser, handoff }.
  *
  * `snap` is what a window reads of a conversation without waiting: { title, status, waitingTool, waitingKind,
@@ -215,6 +219,10 @@ function createHost(deps) {
       options: read(() => (typeof c.options === 'function' ? c.options() : []), []),
       commands: read(() => (typeof c.commands === 'function' ? c.commands() : []), []),
       attachments: read(() => (typeof c.attachments === 'function' ? c.attachments() : null), null),
+      /* What the engine's conversation gives besides these: the calls a window may make, and fields read now. */
+      ...(Array.isArray(c.remoteCalls) && c.remoteCalls.length ? { calls: c.remoteCalls.filter((n) => typeof c[n] === 'function') } : {}),
+      ...(Array.isArray(c.remoteFields) && c.remoteFields.length
+        ? { fields: Object.fromEntries(c.remoteFields.filter((n) => typeof c[n] === 'function').map((n) => [n, read(() => c[n](), null)])) } : {}),
     };
   }
   /* The snap when it changed since the last one sent, else null. */
@@ -402,10 +410,18 @@ function createHost(deps) {
     if (deps.onConfigure) deps.onConfigure(params || {});
     if (backend) return;
     backend = deps.makeBackend((params && params.engines) || {});
+    /* The events an engine lets windows hear (its remoteEvents). */
+    for (const x of backend && typeof backend.engines === 'function' ? backend.engines() : []) {
+      const e = typeof backend.engine === 'function' ? backend.engine(x.id) : null;
+      for (const name of e && Array.isArray(e.remoteEvents) ? e.remoteEvents : []) {
+        if (typeof e[name] !== 'function') continue;
+        try { e[name]((...args) => broadcast('engineEvent', { engine: x.id, name, args })); } catch (err) { log(`${x.id} ${name}: ${err.message}`); }
+      }
+    }
     if (backend && typeof backend.onDidChangeSessions === 'function') {
       backendSub = backend.onDidChangeSessions((e) => {
         const sid = e && e.sessionId;
-        broadcast('sessionsChanged', sid ? { sessionId: sid } : {});
+        broadcast('sessionsChanged', sid ? { sessionId: sid, ...(e.released === true ? { released: true } : {}) } : {});
         if (sid) for (const rec of records.values()) if (rec.id === sid) pushSnap(rec);
       });
     }
@@ -419,7 +435,9 @@ function createHost(deps) {
     for (const x of engines) {
       const e = typeof backend.engine === 'function' ? backend.engine(x.id) : null;
       const ask = (name, method) => { try { return !!e && (typeof e[name] === 'function' ? e[name]() === true : typeof e[method] === 'function'); } catch (_) { return false; } };
-      caps[x.id] = { canRename: ask('canRename', 'renameSession'), canFork: ask('canFork', 'forkSession'), canForkBefore: ask('canForkBefore', 'forkBefore'), canRewind: ask('canRewind', 'rewindStage') };
+      const names = (list) => (e && Array.isArray(e[list]) ? e[list].filter((n) => typeof n === 'string' && typeof e[n] === 'function') : []);
+      caps[x.id] = { canRename: ask('canRename', 'renameSession'), canFork: ask('canFork', 'forkSession'), canForkBefore: ask('canForkBefore', 'forkBefore'), canRewind: ask('canRewind', 'rewindStage'),
+        canTemporary: ask('canTemporary', 'deleteTemporary'), remoteCalls: names('remoteCalls'), remoteEvents: names('remoteEvents') };
     }
     let info = null;
     try { info = typeof backend.info === 'function' ? backend.info() : null; } catch (_) { info = null; }
@@ -438,6 +456,28 @@ function createHost(deps) {
 
   const handlers = {
     configure(p) { configure(p); return { ok: true }; },
+    async engineCall(p) {
+      const b = backendOrThrow();
+      const e = typeof b.engine === 'function' ? b.engine(String((p && p.engine) || '')) : null;
+      const name = String((p && p.name) || '');
+      if (!e || !Array.isArray(e.remoteCalls) || !e.remoteCalls.includes(name) || typeof e[name] !== 'function') {
+        throw new HostError('unsupported', `The ${String((p && p.engine) || '')} engine has no ${name}() for windows.`);
+      }
+      const r = await e[name](...(Array.isArray(p.args) ? p.args : []));
+      return r === undefined ? null : r;
+    },
+    async convCall(p) {
+      const rec = recordOrThrow(p && p.key);
+      const name = String((p && p.name) || '');
+      const c = rec.conv;
+      if (!Array.isArray(c.remoteCalls) || !c.remoteCalls.includes(name) || typeof c[name] !== 'function') {
+        throw new HostError('unsupported', `This conversation has no ${name}() for windows.`);
+      }
+      try {
+        const r = await c[name](...(Array.isArray(p.args) ? p.args : []));
+        return r === undefined ? null : r;
+      } finally { pushSnap(rec); }
+    },
     listSessions(p) { return backendOrThrow().listSessions((p && p.opts) || {}); },
     async createSession(p) { return recordOut(await createRecord(String((p && p.cwd) || ''), p && p.opts)); },
     async open(p) { return recordOut(await openRecord(p && p.id, p && p.cwd)); },

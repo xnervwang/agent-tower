@@ -67,6 +67,15 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
         ['agentPlus', 'agentPlusHere', 'agentPlusHere'],
         'an app-server the conversation host started in a runner is a live Agent Plus one to another process, and its own to the host');
     }
+    /* The engine's and the conversation's further calls and fields reach the window through the host. */
+    const view = window.engine('codex');
+    const rows = await view.statusRows();
+    eq([Array.isArray(rows) && rows.some((r) => /^Codex program/.test(r)), view.canTemporary(), typeof view.pauseGoal, typeof view.onDidChangeWakeups, typeof view.nothingSuch],
+      [true, true, 'function', 'function', 'undefined'],
+      "the engine's own calls (statusRows here) and change events reach the window, its abilities come with the host's meta, and a name it does not list is not there");
+    eq([typeof conv.compact, conv.goal(), conv.runsUnasked(), await conv.pendingItems(), await conv.removeWakeup()],
+      ['function', null, false, [], false],
+      "the conversation's own calls go to the host and its fields come with its snap");
     const requests = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
     const start = requests.find((r) => r.method === 'thread/start');
     eq(start && start.params.config && start.params.config.model_context_window, 123456, "the window's Codex settings reach the engine in the host");

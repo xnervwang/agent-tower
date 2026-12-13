@@ -34,6 +34,14 @@ const { launchOf, pick: pickChannel } = require('../channels');
 const { createUnsentIds } = require('../unsent-ids');
 const FEATURES = require('./features');
 
+/* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
+   the parts' methods) a window may make there. */
+const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'backgroundWork', 'goal', 'wakeup']);
+const REMOTE_CALLS = Object.freeze(['stopBackground']);
+/* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
+   window keeps (Account & usage), told by the host's meta (canTemporary), or used only inside the engine. */
+const LOCAL_ONLY = Object.freeze(['accountInfo', 'onDidChangeAccountInfo', 'canTemporary', 'wakeupMessage', 'checkWakeups']);
+
 const ID = 'codex';
 const LABEL = 'Codex';
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -305,9 +313,15 @@ function createEngine(ctx = {}) {
       },
     });
     conv.engine = ID;
+    const added = [];
     for (const more of each('conversation', conv)) {
-      for (const [k, v] of Object.entries(more || {})) if (!(k in conv)) conv[k] = v;
+      for (const [k, v] of Object.entries(more || {})) if (!(k in conv)) { conv[k] = v; added.push(k); }
     }
+    /* What a window reaches through the conversation host (src/engines/contract.js): the calls it may make, and the
+       fields it reads from the host's snap of the conversation. */
+    conv.remoteFields = REMOTE_FIELDS.filter((k) => typeof conv[k] === 'function');
+    conv.remoteCalls = [...REMOTE_CALLS, ...added].filter((k, i, all) => all.indexOf(k) === i && typeof conv[k] === 'function'
+      && !conv.remoteFields.includes(k) && !/^(on[A-Z]|_)/.test(k));
     open.set(conv.id, conv);
     return conv;
   }
@@ -541,9 +555,14 @@ function createEngine(ctx = {}) {
     try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
   });
   api.features = features;
+  const fromParts = [];
   for (const f of features) {
-    for (const [k, v] of Object.entries(f.engine || {})) if (!(k in engine)) engine[k] = v;
+    for (const [k, v] of Object.entries(f.engine || {})) if (!(k in engine)) { engine[k] = v; fromParts.push(k); }
   }
+  /* What a window reaches through the conversation host: the parts' calls, and their change events. */
+  const shared = fromParts.filter((k) => typeof engine[k] === 'function' && !LOCAL_ONLY.includes(k) && !k.startsWith('_'));
+  engine.remoteEvents = shared.filter((k) => /^onDidChange/.test(k));
+  engine.remoteCalls = shared.filter((k) => !/^on[A-Z]/.test(k));
   return engine;
 }
 
