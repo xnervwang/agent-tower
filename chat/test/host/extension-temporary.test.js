@@ -20,7 +20,7 @@ const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext-temp-'));
 process.env.AGENT_PLUS_CHAT_HOME = HOME;
 process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
-const extension = require('../../extension');
+const extension = require('../../index');
 
 const SOURCE = 'opencode-plus';
 const HOURGLASS = '⏳';
@@ -80,7 +80,7 @@ test('a temporary conversation from the create action to its deletion', async ()
   assert.strictEqual(made.results[0].outcome, 'done');
   assert.strictEqual(opened.length, 1, 'opened in a tab');
 
-  const provider = control.state.editors['agentPlusChat.chat'].provider;
+  const provider = control.state.editors['agentPlus.chat.chat'].provider;
   const panel = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(opened[0]), panel);
   assert.strictEqual(panel.title, `${HOURGLASS} New conversation`, 'marked from its first title, before Agent Plus has registered it');
@@ -97,7 +97,7 @@ test('a temporary conversation from the create action to its deletion', async ()
   assert.strictEqual(panel.title, `${HOURGLASS} New conversation`);
 
   control.state.inputAnswer = `${HOURGLASS} Temp notes`;
-  assert.strictEqual(await control.state.handlers['agentPlusChat.renameConversation'](id), true);
+  assert.strictEqual(await control.state.handlers['agentPlus.chat.renameConversation'](id), true);
   assert.ok(!String(control.state.inputs[control.state.inputs.length - 1].value).includes(HOURGLASS), 'the rename box has no hourglass');
   assert.strictEqual(fakeDb().sessions[id].title, 'Temp notes', 'OpenCode stores the title without it');
   await until(() => panel.title === `${HOURGLASS} Temp notes`);

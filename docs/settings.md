@@ -21,6 +21,32 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | `agentPlus.sessions.hideBackground` | `true` | [Organize conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) |
 | `agentPlus.temporaryConversations.deleteAfterMinutes` | `10` | [Temporary conversations](temporary-conversations.md#after-you-close-it) |
 | `agentPlus.messages.maxInARow` | `5` | [Messages between conversations](messages.md#limit-messages-in-a-row) |
+| `agentPlus.chat.model` | empty | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.openCodeModels` | `auto` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.autosave` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.attachOpenFile` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.attachSelection` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.useCtrlEnterToSend` | `false` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.showFixActions` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.opencode.path` | empty | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.opencode.askPermissions` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.opencode.environment` | `{}` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.todoList` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.bedrock.profile` | empty | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.bedrock.region` | empty | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.engine` | `opencode` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.claude.channels` | `[{"name": "Claude Code"}]` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.codex.channels` | `[{"name": "Codex"}]` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.workPlan` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.planBar` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.conversationLinks` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.supervisorBadgeLanguage` | `auto` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.foldedMessageLines` | `8` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.focusView` | `false` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.pinPrompt` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.conversationBrief` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.tellOpenCodeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |
 
 `agentPlus.tokenMode`, `agentPlus.skillSearch` and `agentPlus.webviewRequestLimit` are user settings; the others can also be set for a workspace.
 
@@ -50,5 +76,33 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **Agent Plus: Reopen Closed Conversation** | yes | The Conversations sidebar's `...` menu; Ctrl+Shift+T (Cmd+Shift+T on macOS) when the last thing closed in the window was a conversation | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
 | **Agent Plus: Find Conversation by Title or ID...** | yes | The Conversations sidebar's `...` menu | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
 | **Agent Plus: New Temporary Conversation** | yes | | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
+| **New Conversation** | yes | | [Chat pages](chat.md#commands) |
+| **Agent Plus: New Conversation** | no | | [Chat pages](chat.md#commands) |
+| **New OpenCode Conversation** | yes | | [Chat pages](chat.md#commands) |
+| **New Claude Code Conversation** | yes | | [Chat pages](chat.md#commands) |
+| **New Codex Conversation** | yes | | [Chat pages](chat.md#commands) |
+| **Open Conversation** | no | | [Chat pages](chat.md#commands) |
+| **Rename Conversation** | no | | [Chat pages](chat.md#commands) |
+| **Fork Conversation** | yes | | [Chat pages](chat.md#commands) |
+| **Choose Model for New Conversations** | yes | | [Chat pages](chat.md#commands) |
+| **Test OpenCode Connection** | yes | | [Chat pages](chat.md#commands) |
+| **Download OpenCode 2.4.1** | yes | | [Chat pages](chat.md#commands) |
+| **Set Amazon Bedrock API Key** | yes | | [Chat pages](chat.md#commands) |
+| **Clear Amazon Bedrock API Key** | yes | | [Chat pages](chat.md#commands) |
+| **Download Python for Work Plans** | yes | | [Chat pages](chat.md#commands) |
+| **Look for Python Again for Work Plans** | yes | | [Chat pages](chat.md#commands) |
+| **Show MCP Servers** | yes | | [Chat pages](chat.md#commands) |
+| **Show Logs** | yes | | [Chat pages](chat.md#commands) |
+| **Toggle Focus View** | yes | | [Chat pages](chat.md#commands) |
+| **Connect a Model Provider** | yes | | [Chat pages](chat.md#commands) |
+| **Sign In to Claude Code or Codex** | yes | | [Chat pages](chat.md#commands) |
+| **Focus the Message Box** | yes | | [Chat pages](chat.md#commands) |
+| **Back to the Editor** | no | | [Chat pages](chat.md#commands) |
+| **Insert @-Mention Reference** | yes | | [Chat pages](chat.md#commands) |
+| **Add to Conversation** | no | | [Chat pages](chat.md#commands) |
+| **Fix with Agent Plus** | no | | [Chat pages](chat.md#commands) |
+| **Allow Once** | no | | [Chat pages](chat.md#commands) |
+| **Allow in This Project** | no | | [Chat pages](chat.md#commands) |
+| **Deny** | no | | [Chat pages](chat.md#commands) |
 
 When an extension that uses Agent Plus is installed, the Command Palette lists every command marked "yes". Without an extension that uses Agent Plus, only **Agent Plus: Show Status** and **Agent Plus: Put Back VS Code's Request Limit** work. The Command Palette lists both, along with the six commands from **Agent Plus: Search Conversations** through **Agent Plus: New Temporary Conversation**.

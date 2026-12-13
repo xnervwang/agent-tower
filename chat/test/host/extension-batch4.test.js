@@ -21,7 +21,7 @@ fake.install(vscode);
 process.env.AGENT_PLUS_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext4-'));
 process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
-const extension = require('../../extension');
+const extension = require('../../index');
 
 const store = new Map();
 const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); } });
@@ -41,11 +41,11 @@ test('through extension.js: a chat page\'s links to other conversations, and del
   const api = extension.activate(context);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
-  await control.state.handlers['agentPlusChat.newConversation']();
-  await control.state.handlers['agentPlusChat.newConversation']();
+  await control.state.handlers['agentPlus.chat.newConversation']();
+  await control.state.handlers['agentPlus.chat.newConversation']();
   const idOf = (u) => u.slice('agentpluschat-session:/'.length).split('/')[0];
   const [a, b] = opened.map(idOf);
-  const provider = control.state.editors['agentPlusChat.chat'].provider;
+  const provider = control.state.editors['agentPlus.chat.chat'].provider;
   const panel = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agentpluschat-session', path: `/${a}` })), panel);
 
@@ -76,7 +76,7 @@ test('through extension.js: a chat page\'s links to other conversations, and del
   const [t0] = control.groups[0].tabs;
   panel.dispose();
   control.closeTabs([t0]);
-  assert.strictEqual(store.has('agentPlusChat.recentlyClosed'), false);
+  assert.strictEqual(store.has('agentPlus.chat.recentlyClosed'), false);
   assert.strictEqual(api.test.recent, undefined);
 
   assert.deepStrictEqual((await api.test.source.runSessionAction('delete', [b], {})).results, [{ sessionId: b, outcome: 'done' }]);
@@ -85,17 +85,17 @@ test('through extension.js: a chat page\'s links to other conversations, and del
 });
 
 test('package.json: no list of its own (no view, no view menus, no commands only it used), and the links setting', () => {
-  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   const c = pkg.contributes;
   assert.strictEqual(c.viewsContainers, undefined);
   assert.strictEqual(c.views, undefined);
   assert.strictEqual(c.viewsWelcome, undefined);
   assert.strictEqual(c.menus['view/title'], undefined);
   assert.strictEqual(c.menus['view/item/context'], undefined);
-  for (const id of ['agentPlusChat.findConversation', 'agentPlusChat.clearRecentlyClosed', 'agentPlusChat.deleteConversation']) {
+  for (const id of ['agentPlus.chat.findConversation', 'agentPlus.chat.clearRecentlyClosed', 'agentPlus.chat.deleteConversation']) {
     assert.ok(!c.commands.some((x) => x.command === id), id);
     assert.ok(!JSON.stringify(c.menus).includes(id), `${id} in no menu`);
   }
   assert.ok(!pkg.activationEvents.some((e) => e.startsWith('onView:')));
-  assert.strictEqual(c.configuration.properties['agentPlusChat.conversationLinks'].default, true);
+  assert.strictEqual(c.configuration.properties['agentPlus.chat.conversationLinks'].default, true);
 });

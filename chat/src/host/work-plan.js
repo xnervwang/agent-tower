@@ -12,8 +12,8 @@
  *                 being unloaded (opencode-plugin/agent-work-plan/index.js). skillSearch is Agent Plus's
  *                 agentPlus.skillSearch, off in Interface (skillSearchValue).
  *                 Essential keeps the plan and the time-zone note without the brief, All keeps all three, and in Custom
- *                 agentPlusChat.workPlan, agentPlusChat.conversationBrief and
- *                 agentPlusChat.tellOpenCodeYourTimeZone decide. replyImages is on outside Interface: the chat page
+ *                 agentPlus.chat.workPlan, agentPlus.chat.conversationBrief and
+ *                 agentPlus.chat.tellOpenCodeYourTimeZone decide. replyImages is on outside Interface: the chat page
  *                 draws the local images a reply links. Written at activation and on every change of those settings
  *                 and of agentPlus.skillSearch;
  *                 the plugin reads it at each user message, so a change applies from the next one.

@@ -20,13 +20,13 @@ const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-trust-'));
 process.env.AGENT_PLUS_CHAT_HOME = HOME;
 process.env.AGENT_PLUS_CHAT_TEST_BACKEND = BACKEND;
 process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
-const extension = require('../../extension');
+const extension = require('../../index');
 const gate = require('../../src/host/trust-gate');
 
-const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const COMMANDS = PKG.contributes.commands.map((c) => c.command);
-const KEYS = ['agentPlusChat.opencode.path', 'agentPlusChat.opencode.askPermissions', 'agentPlusChat.bedrock.profile', 'agentPlusChat.bedrock.region',
-  'agentPlusChat.opencode.environment'];
+const KEYS = ['agentPlus.chat.opencode.path', 'agentPlus.chat.opencode.askPermissions', 'agentPlus.chat.bedrock.profile', 'agentPlus.chat.bedrock.region',
+  'agentPlus.chat.opencode.environment'];
 const SESSION = 'ses_00000000000000restricted';
 const loaded = (part) => Object.keys(require.cache).some((k) => k.includes(part));
 const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));
@@ -61,13 +61,13 @@ test('in Restricted Mode nothing starts: no OpenCode, no conversation, no file, 
   }
   assert.deepStrictEqual(fs.readdirSync(HOME), [], 'nothing is written: no plugin, no plans, no locks, no window state');
   assert.deepStrictEqual(sources, [], 'nothing is registered with Agent Plus');
-  assert.strictEqual(control.state.context['agentPlusChat.agentPlus'], undefined);
+  assert.strictEqual(control.state.context['agentPlus.chat.agentPlus'], undefined);
   assert.ok(control.state.log.some((l) => /Restricted Mode: nothing starts until this workspace is trusted/.test(l)));
 
   /* Every command is there, and says what to do instead of doing it. */
   for (const id of COMMANDS) assert.ok(control.state.handlers[id], `${id} answers`);
   control.state.answers.push(['does nothing in Restricted Mode', 'Manage Workspace Trust']);
-  for (const id of ['agentPlusChat.newConversation', 'agentPlusChat.testConnection', 'agentPlusChat.chooseModel', 'agentPlusChat.showMcpServers']) {
+  for (const id of ['agentPlus.chat.newConversation', 'agentPlus.chat.testConnection', 'agentPlus.chat.chooseModel', 'agentPlus.chat.showMcpServers']) {
     const before = control.state.said.length;
     assert.strictEqual(await control.state.handlers[id](), false, id);
     const said = control.state.said.slice(before);
@@ -75,7 +75,7 @@ test('in Restricted Mode nothing starts: no OpenCode, no conversation, no file, 
     assert.strictEqual(said[0].message, gate.TEXT);
     assert.deepStrictEqual(said[0].buttons, ['Manage Workspace Trust']);
   }
-  assert.strictEqual(await control.state.handlers['agentPlusChat.openConversation'](SESSION), false);
+  assert.strictEqual(await control.state.handlers['agentPlus.chat.openConversation'](SESSION), false);
   await settle();
   assert.ok(control.state.commands.some((c) => c[0] === 'workbench.trust.manage'), 'the button opens Manage Workspace Trust');
   assert.ok(!control.state.commands.some((c) => c[0] === 'vscode.openWith'), 'no chat tab is opened');
@@ -87,7 +87,7 @@ test('in Restricted Mode nothing starts: no OpenCode, no conversation, no file, 
   assert.deepStrictEqual(Object.keys(control.state.treeProviders || {}), []);
 
   /* A chat tab VS Code restores shows the Restricted Mode page with the button, and nothing else. */
-  const editor = control.state.editors['agentPlusChat.chat'];
+  const editor = control.state.editors['agentPlus.chat.chat'];
   assert.ok(editor, 'the chat editor is registered');
   assert.strictEqual(editor.opts.supportsMultipleEditorsPerDocument, false);
   panel = control.panel();
@@ -140,7 +140,7 @@ test('once trust is granted it starts without a reload, and the chat tab already
   /* The commands are the real ones: a new conversation is made and opened. */
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
-  await control.state.handlers['agentPlusChat.newConversation']();
+  await control.state.handlers['agentPlus.chat.newConversation']();
   assert.strictEqual(opened.length, 1);
   assert.match(opened[0], /^agentpluschat-session:\/ses_[0-9a-f]+\/New(%20| )conversation$/, 'a new conversation\'s resource ends in New conversation until it has a title');
   assert.ok(loaded('fake-backend.js'), 'the backend starts on first use');
@@ -154,7 +154,7 @@ test('package.json: the settings that decide how OpenCode is started are read fr
   const props = PKG.contributes.configuration.properties;
   for (const k of KEYS) assert.strictEqual(props[k].scope, 'machine', k);
   for (const [k, v] of Object.entries(props)) if (!KEYS.includes(k)) assert.notStrictEqual(v.scope, 'machine', `${k} keeps its scope`);
-  assert.strictEqual(props['agentPlusChat.model'].scope, undefined, 'the model may still be set per workspace');
+  assert.strictEqual(props['agentPlus.chat.model'].scope, undefined, 'the model may still be set per workspace');
   const ut = PKG.capabilities.untrustedWorkspaces;
   assert.strictEqual(ut.supported, 'limited');
   assert.deepStrictEqual(ut.restrictedConfigurations, KEYS);
@@ -163,8 +163,8 @@ test('package.json: the settings that decide how OpenCode is started are read fr
 
 test('package.json: the commands are hidden in Restricted Mode', () => {
   const c = PKG.contributes;
-  const titleButton = c.menus['editor/title'].find((m) => m.command === 'agentPlusChat.newConversationInEditor');
-  assert.deepStrictEqual(titleButton, { command: 'agentPlusChat.newConversationInEditor', when: 'isWorkspaceTrusted', group: 'navigation' },
+  const titleButton = c.menus['editor/title'].find((m) => m.command === 'agentPlus.chat.newConversationInEditor');
+  assert.deepStrictEqual(titleButton, { command: 'agentPlus.chat.newConversationInEditor', when: 'isWorkspaceTrusted', group: 'navigation' },
     'every editor has the New Conversation button once the workspace is trusted');
   for (const id of COMMANDS) {
     const entry = c.menus.commandPalette.find((e) => e.command === id);

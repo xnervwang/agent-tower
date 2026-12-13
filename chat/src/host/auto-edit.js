@@ -15,7 +15,7 @@
  */
 const path = require('path');
 
-const KEY = 'agentPlusChat.autoEdit';
+const KEY = 'agentPlus.chat.autoEdit';
 const KEPT = 500;
 const EDIT_KINDS = new Set(['edit', 'write']);
 

@@ -21,7 +21,7 @@ const fixes = require('../../src/host/fix-actions');
 const { createSelectionTracker } = require('../../src/host/selection');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
 function terminals() {
@@ -364,19 +364,19 @@ test('what the editor offers a message: the selection and the file of the editor
 test('package.json: the commands, menus, keys and settings of the message box and the editor', () => {
   const c = PKG.contributes;
   const cmd = (id) => c.commands.find((x) => x.command === id);
-  assert.equal(cmd('agentPlusChat.connectProvider').title, 'Connect a Model Provider');
-  for (const id of ['focusInput', 'blurInput', 'insertAtMention', 'addToConversation', 'fixWithOpenCode']) assert.ok(cmd(`agentPlusChat.${id}`), id);
+  assert.equal(cmd('agentPlus.chat.connectProvider').title, 'Connect a Model Provider');
+  for (const id of ['focusInput', 'blurInput', 'insertAtMention', 'addToConversation', 'fixWithOpenCode']) assert.ok(cmd(`agentPlus.chat.${id}`), id);
   const keys = (id) => c.keybindings.filter((k) => k.command === id);
   /* The Claude Code extension's keys: Cmd+Esc on every system (the Windows or Super key outside macOS), and Alt+K. */
-  assert.deepEqual(keys('agentPlusChat.focusInput').map((k) => [k.key, k.mac]), [['cmd+escape', 'cmd+escape']]);
-  assert.deepEqual(keys('agentPlusChat.blurInput').map((k) => [k.key, k.mac]), [['cmd+escape', 'cmd+escape']]);
-  assert.deepEqual(keys('agentPlusChat.insertAtMention').map((k) => [k.key, k.mac]), [['alt+k', 'alt+k']]);
-  assert.match(keys('agentPlusChat.focusInput')[0].when, /editorTextFocus && !agentPlusChat\.otherChatLast/);
-  assert.match(keys('agentPlusChat.blurInput')[0].when, /^isWorkspaceTrusted && activeCustomEditorId == 'agentPlusChat\.chat' && !editorTextFocus/);
-  assert.match(keys('agentPlusChat.insertAtMention')[0].when, /editorTextFocus && !agentPlusChat\.otherChatLast/);
-  const add = (menu) => c.menus[menu].find((m) => m.command === 'agentPlusChat.addToConversation');
+  assert.deepEqual(keys('agentPlus.chat.focusInput').map((k) => [k.key, k.mac]), [['cmd+escape', 'cmd+escape']]);
+  assert.deepEqual(keys('agentPlus.chat.blurInput').map((k) => [k.key, k.mac]), [['cmd+escape', 'cmd+escape']]);
+  assert.deepEqual(keys('agentPlus.chat.insertAtMention').map((k) => [k.key, k.mac]), [['alt+k', 'alt+k']]);
+  assert.match(keys('agentPlus.chat.focusInput')[0].when, /editorTextFocus && !agentPlus.chat\.otherChatLast/);
+  assert.match(keys('agentPlus.chat.blurInput')[0].when, /^isWorkspaceTrusted && activeCustomEditorId == 'agentPlus.chat\.chat' && !editorTextFocus/);
+  assert.match(keys('agentPlus.chat.insertAtMention')[0].when, /editorTextFocus && !agentPlus.chat\.otherChatLast/);
+  const add = (menu) => c.menus[menu].find((m) => m.command === 'agentPlus.chat.addToConversation');
   assert.match(add('editor/context').when, /isWorkspaceTrusted/);
   assert.match(add('explorer/context').when, /!explorerResourceIsFolder/);
   const props = c.configuration.properties;
-  assert.deepEqual(['attachOpenFile', 'attachSelection', 'useCtrlEnterToSend', 'showFixActions'].map((k) => props[`agentPlusChat.${k}`].default), [true, true, false, true]);
+  assert.deepEqual(['attachOpenFile', 'attachSelection', 'useCtrlEnterToSend', 'showFixActions'].map((k) => props[`agentPlus.chat.${k}`].default), [true, true, false, true]);
 });

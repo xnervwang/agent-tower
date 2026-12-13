@@ -5,7 +5,7 @@
 'use strict';
 /*
  * What the editor offers the chat page: the lines selected in a file, and the file open in the editor, which a message
- * takes along (agentPlusChat.attachSelection, attachOpenFile) or the page's selection button adds. The chat tab is
+ * takes along (agentPlus.chat.attachSelection, attachOpenFile) or the page's selection button adds. The chat tab is
  * an editor itself, so no text editor is active while the user is in it; the selection used is the last non-empty one
  * in a file editor that is still visible, and the file is the one in the file editor that was active last, if it is
  * still visible.

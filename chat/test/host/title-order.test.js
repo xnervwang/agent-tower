@@ -14,7 +14,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const pkg = require('../../package.json');
 
-const COMMAND = 'agentPlusChat.newConversationInEditor';
+const COMMAND = 'agentPlus.chat.newConversationInEditor';
 
 /* The order of the workbench's compareMenuItems, for entries { group: 'name@order', title }. */
 function compare(a, b) {

@@ -412,7 +412,7 @@ test('through extension.js: the steward file of an open conversation follows Age
   const sources = [];
   core.registerSource = (src) => { sources.push(src); return { accepted: true, code: '', reason: '', registration: { dispose() {} } }; };
   control.state.extensions.set('xnervwang.agent-plus', { isActive: true, exports: { agentPlus: core } });
-  const extension = require('../../extension');
+  const extension = require('../../index');
   const context = {
     subscriptions: [], secrets: control.secrets, extensionPath: ROOT, extensionUri: vscode.Uri.file(ROOT),
     globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_PLUS_CHAT_HOME, 'storage')), extension: { packageJSON: { version: '0.0.1' } },
@@ -423,9 +423,9 @@ test('through extension.js: the steward file of an open conversation follows Age
   assert.strictEqual(core.listeners.size, 1, 'it listens to onDidChangeStewards');
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
-  await control.state.handlers['agentPlusChat.newConversation']();
+  await control.state.handlers['agentPlus.chat.newConversation']();
   const id = opened[0].slice('agentpluschat-session:/'.length).split('/')[0];
-  const provider = control.state.editors['agentPlusChat.chat'].provider;
+  const provider = control.state.editors['agentPlus.chat.chat'].provider;
   const panel = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agentpluschat-session', path: `/${id}` })), panel);
   const file = api.test.stewardFile(id);

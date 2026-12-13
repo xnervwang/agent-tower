@@ -43,7 +43,7 @@ document.getElementById('manage').addEventListener('click', () => vscode.postMes
 /*
  * deps:
  *   vscode
- *   viewType      agentPlusChat.chat (the chat editor)
+ *   viewType      agentPlus.chat.chat (the chat editor)
  *   commands      the ids of the commands package.json contributes
  *   log(line)     optional
  */

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The chat page is a read-only custom editor (view type agentPlusChat.chat) for agentpluschat-session:/<session id>
+ * The chat page is a read-only custom editor (view type agentPlus.chat.chat) for agentpluschat-session:/<session id>
  * URIs. The session id is in the URI, so each tab knows its conversation and VS Code can reopen the tabs after a reload. There is no
  * file behind the URI; the provider hands each webview panel to the chat panel of src/ui/chat-panel.js.
  */

@@ -44,7 +44,7 @@ test('the token mode decides the switches; in Custom our own settings do', () =>
     [{ 'agentPlus.tokenMode': 'custom', [KEYS.timeZone]: false }, { enabled: true, brief: true, tellTimeZone: false }],
     [{ 'agentPlus.tokenMode': 'no-such-mode' }, { enabled: true, brief: true, tellTimeZone: true }],
   ];
-  assert.equal(KEYS.timeZone, 'agentPlusChat.tellOpenCodeYourTimeZone');
+  assert.equal(KEYS.timeZone, 'agentPlus.chat.tellOpenCodeYourTimeZone');
   for (const [config, want] of cases) {
     const { plan } = make({ config });
     const unloaded = config['agentPlus.tokenMode'] === 'interface';
@@ -153,7 +153,7 @@ test('on OpenCode 1 the notice that the work plan needs OpenCode 2 shows once pe
   const row = plan.planNotice();
   assert.equal(row.title, 'Work plans need OpenCode 2');
   assert.equal(row.description, 'OpenCode 1.19.6 is in use');
-  assert.deepEqual([row.command, row.arguments], ['workbench.action.openSettings', ['agentPlusChat.opencode.path']]);
+  assert.deepEqual([row.command, row.arguments], ['workbench.action.openSettings', ['agentPlus.chat.opencode.path']]);
   plan.checkVersion({ major: 2, text: '2.4.1' });
   assert.equal(plan.planNotice(), null);
   plan.dispose();

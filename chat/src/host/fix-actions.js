@@ -5,10 +5,10 @@
 'use strict';
 /*
  * "Fix with Agent Plus" among the quick fixes where the editor reports an error or a warning
- * (agentPlusChat.showFixActions). Picking it runs COMMAND with the file and the diagnostics at that place, which
+ * (agentPlus.chat.showFixActions). Picking it runs COMMAND with the file and the diagnostics at that place, which
  * puts a draft naming them into the message box of the chat tab in front, without sending it.
  */
-const COMMAND = 'agentPlusChat.fixWithOpenCode';
+const COMMAND = 'agentPlus.chat.fixWithOpenCode';
 const TITLE = 'Fix with Agent Plus';
 
 /* The diagnostics of `context` (a CodeActionContext) worth offering a fix for: errors and warnings. */

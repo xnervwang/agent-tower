@@ -62,7 +62,7 @@
  *              (src/host/agent-stop.js) when the page sends 'stopWork' { key }, and the page gets 'stopWork'
  *              { key, ok } back; without it no entry can be stopped
  *   readRange  (path, startLine, endLine) => text or null: lines of a file named with @<path>#L.. in a message
- *   foldLines  () => the agentPlusChat.foldedMessageLines setting, how many lines of a long message of the user's or a
+ *   foldLines  () => the agentPlus.chat.foldedMessageLines setting, how many lines of a long message of the user's or a
  *              supervisor's the page shows before it folds the rest; postFold() sends it to the page as 'fold' { lines }
  *              when the page loads and when the setting changes
  *   supervisor { badge(): { mode, ui }, open(sessionId, title, conversationId, sourceId), of(conversationId), onDidChange(fn) }:
@@ -82,7 +82,7 @@
  *
  * The plan bar's fragment brings its own style element, so the page's policy lets inline styles in. A diff opened from
  * a permission card gets Allow once, Allow in this project and Deny in its editor's title bar (see answerFromDiff);
- * its right side's path is listed under the context key agentPlusChat.openDiffs while the request is open.
+ * its right side's path is listed under the context key agentPlus.chat.openDiffs while the request is open.
  *
  * The page's inline script, allowed by its nonce, reports any of the page's scripts that did not arrive
  * ('scriptNotDelivered' { file }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js), and
@@ -99,8 +99,8 @@ const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../shared/notice-time');
 
-const DIFF_SCHEME = 'agentPlusChat-diff';
-const OPEN_DIFFS_KEY = 'agentPlusChat.openDiffs';
+const DIFF_SCHEME = 'agentPlus.chat-diff';
+const OPEN_DIFFS_KEY = 'agentPlus.chat.openDiffs';
 /* Limits per message. Image bytes are counted after base64 decoding; MAX_FILES covers files and selections together. */
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -111,6 +111,8 @@ const CODICONS = ['..', 'node_modules', '@vscode', 'codicons', 'dist'];
 /* highlight.js's browser build, with its common languages. Code blocks in replies stay plain without it. */
 const HIGHLIGHT = ['..', 'node_modules', '@highlightjs', 'cdn-assets'];
 const MAX_PATHS = 200;
+/* What the page calls the agent of a conversation, by its engine (src/engines/contract.js). */
+const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 /* A file found is trusted for FILE_OK_MS and a missing one for FILE_MISS_MS, as a reply may name a file about to be written. */
 const FILE_OK_MS = 60000;
 const DETACHED_RECHECK_MS = require('../host/detached').RECHECK_MS;
@@ -351,6 +353,9 @@ class ChatPanel {
       : '';
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
+    /* The agent the conversation runs on, for the page's wording. */
+    const agent = AGENT_NAMES[this.conversation && this.conversation.engine] || AGENT_NAMES.opencode;
+    const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const icon = (name) => `<i class="codicon codicon-${name}" aria-hidden="true"></i>`;
     /* The rail's glyphs are SVG drawn here so they look the same on every system: a bar with a triangle for the two
        ends, a small triangle for one message, a chevron on the handle. */
@@ -370,10 +375,10 @@ class ChatPanel {
 ${pageRebuild.watchScript(nonce)}
 ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 </head>
-<body>
+<body data-agent="${agent}" data-cwd="${attr((this.conversation && this.conversation.cwd) || '')}">
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 24 24" fill="none"><path d="M16 10V18H8V10H16Z" fill="currentColor" fill-opacity="0.35"/><path fill-rule="evenodd" clip-rule="evenodd" d="M20 22H4V2H20V22ZM16 6H8V18H16V6Z" fill="currentColor"/></svg><p>Ask OpenCode about this project, or tell it what to change.</p></div>
+<div id="welcome" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 24 24" fill="none"><path d="M16 10V18H8V10H16Z" fill="currentColor" fill-opacity="0.35"/><path fill-rule="evenodd" clip-rule="evenodd" d="M20 22H4V2H20V22ZM16 6H8V18H16V6Z" fill="currentColor"/></svg><p>Ask ${agent} about this project, or tell it what to change.</p></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>
@@ -393,7 +398,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
     <div id="modelMenu" role="dialog" aria-label="Models" hidden><input class="model-filter" type="text" placeholder="Filter models" aria-label="Filter models"><div class="model-actions"></div><div class="model-list" role="listbox"></div></div>
     <form id="composer">
       <div id="attachments"></div>
-      <textarea id="input" rows="1" placeholder="Ask OpenCode…"></textarea>
+      <textarea id="input" rows="1" placeholder="Ask ${agent}…"></textarea>
       <div id="tools">
         <button id="attach" class="tool-btn" type="button" title="Add images" hidden>${icon('add')}</button>
         <input id="attachFile" type="file" accept="image/*" multiple hidden>

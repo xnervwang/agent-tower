@@ -23,7 +23,7 @@ const sources = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e
 
 test('only a modal dialog calls show…Message directly', () => {
   const direct = [];
-  for (const file of [path.join(ROOT, 'extension.js'), ...sources(path.join(ROOT, 'src'))]) {
+  for (const file of [path.join(ROOT, 'index.js'), ...sources(path.join(ROOT, 'src'))]) {
     fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
       if (/\.window\.show(Information|Warning|Error)Message\(/.test(line) && !/modal: true/.test(line)) direct.push(`${path.relative(ROOT, file)}:${i + 1}`);
     });

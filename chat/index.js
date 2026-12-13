@@ -9,7 +9,7 @@
  * needs it, and a conversation's history is read when its tab opens. In Restricted Mode not even that: start() waits until the
  * workspace is trusted (src/host/trust-gate.js).
  *
- *   src/host/chat-editor.js       a chat tab is the custom editor agentPlusChat.chat of agentpluschat-session:/<session id>
+ *   src/host/chat-editor.js       a chat tab is the custom editor agentPlus.chat.chat of agentpluschat-session:/<session id>
  *   src/host/chat-group.js        the editor group a conversation opens in
  *   src/host/session-manager.js   the conversations open in this window, one window each (src/host/locks.js)
  *   src/host/provider-config.js   the settings OpenCode starts with, the Bedrock API key
@@ -174,7 +174,7 @@ function start(context, log, gate, channel, core) {
   const picked = ownId.decide(vscode.extensions, { log });
   log(picked.waitsOn.length ? `source id ${picked.id}: waits for ${picked.waitsOn.join(', ')} to read the new id` : `source id ${picked.id}`);
 
-  /* Edited files are saved before a message goes and before a request is allowed (agentPlusChat.autosave):
+  /* Edited files are saved before a message goes and before a request is allowed (agentPlus.chat.autosave):
      OpenCode reads and writes the files on disk, not what the editor holds. */
   const saveEdited = () => {
     if (vscode.workspace.getConfiguration(brand.prefix).get('autosave') === false) return Promise.resolve();
@@ -397,7 +397,7 @@ function start(context, log, gate, channel, core) {
     },
   };
 
-  /* Focus view and the pinned prompt (agentPlusChat.focusView, .pinPrompt) go to every chat page as they change. */
+  /* Focus view and the pinned prompt (agentPlus.chat.focusView, .pinPrompt) go to every chat page as they change. */
   const view = {
     focus: () => vscode.workspace.getConfiguration(brand.prefix).get('focusView', false) === true,
     pin: () => vscode.workspace.getConfiguration(brand.prefix).get('pinPrompt', true) !== false,
@@ -425,7 +425,7 @@ function start(context, log, gate, channel, core) {
     if (e.affectsConfiguration(`${brand.prefix}.openCodeModels`)) for (const c of chats) c.postModels();
   }));
 
-  /* For the badge on a supervisor's message: its language setting (agentPlusChat.supervisorBadgeLanguage), and
+  /* For the badge on a supervisor's message: its language setting (agentPlus.chat.supervisorBadgeLanguage), and
      opening the supervisor's conversation. of() and onDidChange() give a conversation's supervisors, for drawing a
      message one of them sent; both work once createStewards() below has run. */
   let supervisorsOf = () => [];
@@ -469,7 +469,8 @@ function start(context, log, gate, channel, core) {
       panel,
       extensionUri: context.extensionUri,
       conversation: conv,
-      listModels: () => models.list(),
+      /* A conversation picks among its own engine's models. */
+      listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
       respond: (requestId, decision) => (decision === 'deny' ? conv.respond(requestId, decision) : saveEdited().then(() => conv.respond(requestId, decision))),
       beforeSend: saveEdited,
@@ -501,7 +502,7 @@ function start(context, log, gate, channel, core) {
         bypassed: () => { try { return runsUnasked(); } catch (_) { return false; } },
         onDidChange: (fn) => {
           const mine = autoEdit.onDidChange((id) => { if (id === entry.id) fn(); });
-          const config = vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('agentPlusChat.opencode')) fn(); });
+          const config = vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('agentPlus.chat.opencode')) fn(); });
           return { dispose: () => { mine.dispose(); config.dispose(); } };
         },
       },
@@ -639,7 +640,7 @@ function start(context, log, gate, channel, core) {
 
   /*
    * Whether this window's conversations run tools without asking. They ask first only under this extension's rules
-   * (agentPlusChat.opencode.askPermissions, src/opencode/server.js asksFirst); Edit automatically still counts as
+   * (agentPlus.chat.opencode.askPermissions, src/opencode/server.js asksFirst); Edit automatically still counts as
    * asking, since it allows only edits in the project folder and asks before commands. OpenCode's own policy is not
    * read here, and its built-in build agent runs tools unasked.
    */
@@ -870,7 +871,7 @@ function start(context, log, gate, channel, core) {
   }));
 
   /*
-   * agentPlusChat.loadRestoredTabs: each chat tab VS Code restored behind another is shown for a moment, which
+   * agentPlus.chat.loadRestoredTabs: each chat tab VS Code restored behind another is shown for a moment, which
    * builds its page and opens its conversation (src/shared/load-tabs.js), a few seconds after the start so that the
    * window has settled. The tabs are not opened again under their titles meanwhile: that would move them under the
    * positions the loading goes through. With the setting off, only the tabs whose conversations have messages kept
@@ -901,8 +902,8 @@ function start(context, log, gate, channel, core) {
   async function newConversationId({ temporary: temp = false, engine: asked = '' } = {}) {
     let s;
     const model = named();
-    /* The engine: the one asked for, else the one agentPlusChat.model names when it names Claude Code or Codex, else
-       agentPlusChat.engine. The model setting goes along only when it is that engine's. */
+    /* The engine: the one asked for, else the one agentPlus.chat.model names when it names Claude Code or Codex, else
+       agentPlus.chat.engine. The model setting goes along only when it is that engine's. */
     const setting = String(vscode.workspace.getConfiguration(brand.prefix).get('engine') || 'opencode');
     const ofModel = model ? engineOfModel(model) : '';
     const engine = asked || (ofModel && ofModel !== 'opencode' ? ofModel : setting);

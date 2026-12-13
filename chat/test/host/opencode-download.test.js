@@ -65,7 +65,7 @@ test('the first notFound in a window offers the download once; other errors and 
   const { lib, calls } = fakeLib();
   const told = [];
   const d = createOpenCodeDownload({ vscode, lib, tell: (t) => told.push(t) });
-  assert.equal(COMMAND, 'agentPlusChat.downloadOpenCode');
+  assert.equal(COMMAND, 'agentPlus.chat.downloadOpenCode');
   assert.equal(await d.offer(Object.assign(new Error('x'), { code: 'configuredNotFound' })), false);
   assert.equal(await d.offer(new Error('something else')), false);
   assert.equal(d.offered, false);

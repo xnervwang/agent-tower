@@ -74,20 +74,20 @@ test('a request answered in the page, or a turn that ends, takes its diff off th
 });
 
 test('the title bar buttons are in package.json for those diffs only, and Fork shows where OpenCode can fork', () => {
-  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   const title = pkg.contributes.menus['editor/title'];
-  const buttons = title.filter((m) => /^agentPlusChat\.diff/.test(m.command));
-  assert.deepEqual(buttons.map((b) => b.command), ['agentPlusChat.diffAllowOnce', 'agentPlusChat.diffAllowInProject', 'agentPlusChat.diffDeny']);
+  const buttons = title.filter((m) => /^agentPlus.chat\.diff/.test(m.command));
+  assert.deepEqual(buttons.map((b) => b.command), ['agentPlus.chat.diffAllowOnce', 'agentPlus.chat.diffAllowInProject', 'agentPlus.chat.diffDeny']);
   for (const b of buttons) {
-    assert.equal(b.when, 'resourceScheme =~ /^agentpluschat-diff$/i && resourcePath in agentPlusChat.openDiffs');
+    assert.equal(b.when, 'resourceScheme =~ /^agentpluschat-diff$/i && resourcePath in agentPlus.chat.openDiffs');
     assert.match(b.group, /^navigation@/);
   }
   const titles = Object.fromEntries(pkg.contributes.commands.map((c) => [c.command, c.title]));
   assert.deepEqual(buttons.map((b) => titles[b.command]), ['Allow Once', 'Allow in This Project', 'Deny']);
-  const fork = Object.entries(pkg.contributes.menus).flatMap(([where, list]) => list.filter((m) => m.command === 'agentPlusChat.forkConversation').map((m) => [where, m.when]));
+  const fork = Object.entries(pkg.contributes.menus).flatMap(([where, list]) => list.filter((m) => m.command === 'agentPlus.chat.forkConversation').map((m) => [where, m.when]));
   assert.deepEqual(fork.map((f) => f[0]).sort(), ['commandPalette', 'editor/title', 'editor/title/context', 'webview/context'], 'and in Agent Plus\'s list, as the source\'s own action');
-  for (const [, when] of fork) assert.match(when, /agentPlusChat\.canFork/);
-  assert.ok(pkg.contributes.commands.some((c) => c.command === 'agentPlusChat.showMcpServers' && c.title === 'Show MCP Servers'));
+  for (const [, when] of fork) assert.match(when, /agentPlus.chat\.canFork/);
+  assert.ok(pkg.contributes.commands.some((c) => c.command === 'agentPlus.chat.showMcpServers' && c.title === 'Show MCP Servers'));
 });
 
 test('rewinding: offered when a rewinder is given, it passes on the message and its position, and is refused while a turn runs', async () => {

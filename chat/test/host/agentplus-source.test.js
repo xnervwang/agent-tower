@@ -79,10 +79,10 @@ test('setModel: listed with its feature, passed on, and always answered with eve
 test('sessionForTab: ours by viewType and scheme, null for any other tab', () => {
   const { source } = make(fakeManager());
   assert.strictEqual(source.sessionForTab(control.chatTab(A)), A);
-  assert.strictEqual(source.sessionForTab({ input: new vscode.TabInputCustom(vscode.Uri.from({ scheme: 'agentpluschat-session', path: '/' }), 'agentPlusChat.chat') }), '');
+  assert.strictEqual(source.sessionForTab({ input: new vscode.TabInputCustom(vscode.Uri.from({ scheme: 'agentpluschat-session', path: '/' }), 'agentPlus.chat.chat') }), '');
   assert.strictEqual(source.sessionForTab({ input: new vscode.TabInputCustom(vscode.Uri.from({ scheme: 'openai-codex', path: `/${A}` }), 'chatgpt.conversationEditor') }), null);
   assert.strictEqual(source.sessionForTab(control.fileTab('/w/a.txt')), null);
-  assert.strictEqual(source.sessionForTab({ input: new vscode.TabInputWebview('mainThreadWebview-agentPlusChat.chat') }), null);
+  assert.strictEqual(source.sessionForTab({ input: new vscode.TabInputWebview('mainThreadWebview-agentPlus.chat.chat') }), null);
   assert.strictEqual(source.sessionForTab(undefined), null);
   assert.strictEqual(ap.sessionOfUri(ap.uriOf(A)), A);
 });
@@ -256,7 +256,7 @@ test('plan members: planPath and planNotice from deps, and brief listed only whi
   assert.strictEqual(source.planNotice(), null);
   let fired = 0;
   source.onDidChangePlanNotice(() => { fired++; });
-  notice = { title: 'Work plans need Python 3', description: 'click to try again', detail: 'd', command: 'agentPlusChat.findPython', arguments: [] };
+  notice = { title: 'Work plans need Python 3', description: 'click to try again', detail: 'd', command: 'agentPlus.chat.findPython', arguments: [] };
   made.noticeChanged();
   assert.strictEqual(fired, 1);
   assert.strictEqual(source.planNotice().title, 'Work plans need Python 3');

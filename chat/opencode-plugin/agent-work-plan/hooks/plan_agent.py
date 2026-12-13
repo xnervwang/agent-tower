@@ -28,7 +28,7 @@ import re
 import source_ids
 
 AGENT = "OpenCode"
-SETTING_PREFIX = "agentPlusChat"
+SETTING_PREFIX = "agentPlus.chat"
 # The id its VS Code extension registers its conversations under in Agent Plus (messaging.py names the sender with it):
 # "opencode" or the earlier "opencode-plus".
 SOURCE_ID = source_ids.opencode_id()

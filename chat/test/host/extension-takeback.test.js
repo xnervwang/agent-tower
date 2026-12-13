@@ -22,7 +22,7 @@ fake.install(vscode);
 process.env.AGENT_PLUS_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext-takeback-'));
 process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
-const extension = require('../../extension');
+const extension = require('../../index');
 const { createLocks } = require('../../src/host/locks');
 
 const store = new Map();
@@ -48,10 +48,10 @@ test('this window takes back what its earlier extension host holds without askin
   extension.activate(context);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
-  await control.state.handlers['agentPlusChat.newConversation']();
-  await control.state.handlers['agentPlusChat.newConversation']();
+  await control.state.handlers['agentPlus.chat.newConversation']();
+  await control.state.handlers['agentPlus.chat.newConversation']();
   const [a, b] = opened.map((u) => u.slice('agentpluschat-session:/'.length).split('/')[0]);
-  const token = store.get('agentPlusChat.window');
+  const token = store.get('agentPlus.chat.window');
   assert.match(String(token), /^[0-9a-f-]{36}$/, 'the window has a name, kept in its workspace state');
 
   const dir = path.join(process.env.AGENT_PLUS_CHAT_HOME, 'locks');
@@ -64,7 +64,7 @@ test('this window takes back what its earlier extension host holds without askin
   t.after(() => other.dispose());
   assert.deepStrictEqual(other.acquire(b), { ok: true });
 
-  const provider = control.state.editors['agentPlusChat.chat'].provider;
+  const provider = control.state.editors['agentPlus.chat.chat'].provider;
   const panelA = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(uriOf(a)), panelA);
   assert.deepStrictEqual(asked, [a]);
@@ -90,14 +90,14 @@ test('the lock of an earlier host of this window that does not answer is taken b
   extension.activate(context);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
-  await control.state.handlers['agentPlusChat.newConversation']();
+  await control.state.handlers['agentPlus.chat.newConversation']();
   const id = opened[0].slice('agentpluschat-session:/'.length).split('/')[0];
   const dir = path.join(process.env.AGENT_PLUS_CHAT_HOME, 'locks');
   /* A frozen host: it holds the lock and never sees the request. */
-  const frozen = createLocks({ dir, pid: ghost.pid, window: store.get('agentPlusChat.window'), watch: () => ({ close() {} }) });
+  const frozen = createLocks({ dir, pid: ghost.pid, window: store.get('agentPlus.chat.window'), watch: () => ({ close() {} }) });
   assert.deepStrictEqual(frozen.acquire(id), { ok: true });
   const saidBefore = control.state.said.length;
-  const provider = control.state.editors['agentPlusChat.chat'].provider;
+  const provider = control.state.editors['agentPlus.chat.chat'].provider;
   const panel = control.panel();
   const started = Date.now();
   await provider.resolveCustomEditor(provider.openCustomDocument(uriOf(id)), panel);

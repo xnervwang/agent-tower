@@ -23,7 +23,7 @@ const { createFakeConversation } = require('./fake-conversation');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const HLJS = path.join(ROOT, 'node_modules', '@highlightjs', 'cdn-assets', 'highlight.min.js');
 const NO_MODULES = !fs.existsSync(HLJS) ? 'no node_modules' : false;
 const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));
@@ -344,11 +344,11 @@ test('the page links files only once the extension says so, asks in batches, and
 
 test('Focus view and the pinned prompt: their settings, the command and its key, and what the panel sends the page', async () => {
   const props = PKG.contributes.configuration.properties;
-  assert.deepEqual([props['agentPlusChat.focusView'].default, props['agentPlusChat.pinPrompt'].default, props['agentPlusChat.todoList'].default], [false, true, true]);
-  assert.ok(PKG.contributes.commands.some((c) => c.command === 'agentPlusChat.toggleFocusView'));
-  const key = PKG.contributes.keybindings.find((k) => k.command === 'agentPlusChat.toggleFocusView');
-  assert.deepEqual(key, { command: 'agentPlusChat.toggleFocusView', key: 'ctrl+alt+f', when: "activeCustomEditorId == 'agentPlusChat.chat'" });
-  const ext = fs.readFileSync(path.join(ROOT, 'extension.js'), 'utf8');
+  assert.deepEqual([props['agentPlus.chat.focusView'].default, props['agentPlus.chat.pinPrompt'].default, props['agentPlus.chat.todoList'].default], [false, true, true]);
+  assert.ok(PKG.contributes.commands.some((c) => c.command === 'agentPlus.chat.toggleFocusView'));
+  const key = PKG.contributes.keybindings.find((k) => k.command === 'agentPlus.chat.toggleFocusView');
+  assert.deepEqual(key, { command: 'agentPlus.chat.toggleFocusView', key: 'ctrl+alt+f', when: "activeCustomEditorId == 'agentPlus.chat.chat'" });
+  const ext = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(ext, /registerCommand\(`\$\{brand\.prefix\}\.toggleFocusView`/);
   assert.match(ext, /affectsConfiguration\(`\$\{brand\.prefix\}\.focusView`\)[\s\S]{0,120}for \(const c of chats\) c\.postView\(\)/);
   let focus = false;
@@ -437,9 +437,9 @@ test('the pinned prompt reads only the boxes it needs: a binary search finds the
   }
 });
 
-test('a long message of yours or a supervisor\'s folds at agentPlusChat.foldedMessageLines lines, and the page gets the setting again whenever it changes', async () => {
+test('a long message of yours or a supervisor\'s folds at agentPlus.chat.foldedMessageLines lines, and the page gets the setting again whenever it changes', async () => {
   const props = PKG.contributes.configuration.properties;
-  const prop = props['agentPlusChat.foldedMessageLines'];
+  const prop = props['agentPlus.chat.foldedMessageLines'];
   assert.deepEqual([prop.type, prop.default, prop.minimum, prop.maximum], ['integer', 8, 2, 50]);
   assert.equal(Object.keys(props).some((k) => /longSupervisorMessages/.test(k)), false, 'no setting folds a supervisor\'s message apart from the user\'s');
   assert.deepEqual([8, 3.4, 1, 0, 99, null, undefined, '', '12', 'x'].map((n) => P.foldLines(n)), [8, 3, 2, 2, 50, 8, 8, 8, 12, 8]);
@@ -449,7 +449,7 @@ test('a long message of yours or a supervisor\'s folds at agentPlusChat.foldedMe
   assert.equal(P.folds(58.5, 19.5, 2), true, 'three lines fold at two');
   assert.match(CSS, /\.pinned-text \{[^}]*-webkit-line-clamp: var\(--fold-lines, 8\)/, 'the pinned copy shows as many lines as a folded message');
   assert.match(PAGE, /m\.type === 'fold'\) \{\s*setFold\(m\.lines\)/);
-  const ext = fs.readFileSync(path.join(ROOT, 'extension.js'), 'utf8');
+  const ext = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(ext, /affectsConfiguration\(`\$\{brand\.prefix\}\.foldedMessageLines`\)\) for \(const c of chats\) c\.postFold\(\)/);
   let n = 12;
   const { panel, chat } = setup({ foldLines: () => n });

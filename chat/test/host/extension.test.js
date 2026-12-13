@@ -17,7 +17,7 @@ fake.install(vscode);
 process.env.AGENT_PLUS_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext-'));
 process.env.AGENT_PLUS_CHAT_TEST_BACKEND = BACKEND;
 process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
-const extension = require('../../extension');
+const extension = require('../../index');
 
 const loaded = (part) => Object.keys(require.cache).some((k) => k.includes(part));
 const context = {
@@ -41,26 +41,26 @@ const until = async (fn, ms = 10000) => {
 
 test('activate registers, and starts nothing', async () => {
   api = extension.activate(context);
-  for (const id of ['agentPlusChat.newConversation', 'agentPlusChat.openConversation', 'agentPlusChat.renameConversation', 'agentPlusChat.chooseModel', 'agentPlusChat.testConnection']) {
+  for (const id of ['agentPlus.chat.newConversation', 'agentPlus.chat.openConversation', 'agentPlus.chat.renameConversation', 'agentPlus.chat.chooseModel', 'agentPlus.chat.testConnection']) {
     assert.ok(control.state.registered.includes(id), id);
   }
-  assert.ok(control.state.editors['agentPlusChat.chat'], 'the chat editor is registered');
-  assert.strictEqual(control.state.editors['agentPlusChat.chat'].opts.supportsMultipleEditorsPerDocument, false);
-  assert.strictEqual(control.state.editors['agentPlusChat.chat'].opts.webviewOptions.retainContextWhenHidden, true, 'a hidden chat tab keeps its page');
+  assert.ok(control.state.editors['agentPlus.chat.chat'], 'the chat editor is registered');
+  assert.strictEqual(control.state.editors['agentPlus.chat.chat'].opts.supportsMultipleEditorsPerDocument, false);
+  assert.strictEqual(control.state.editors['agentPlus.chat.chat'].opts.webviewOptions.retainContextWhenHidden, true, 'a hidden chat tab keeps its page');
   assert.deepStrictEqual(Object.keys(control.state.trees), [], 'no tree view: Agent Plus lists the conversations');
   assert.strictEqual(loaded('fake-backend.js'), false, 'the backend is not loaded');
   assert.strictEqual(loaded('@aws-sdk'), false, 'the AWS SDK is not loaded');
   assert.strictEqual(loaded('src/ui/chat-panel.js'), false, 'the chat page code is not loaded');
   await api.test.registered;
   assert.strictEqual(api.test.agentPlus.code, 'no-core', 'without Agent Plus it says so and carries on');
-  assert.strictEqual(control.state.context['agentPlusChat.agentPlus'], false);
-  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.strictEqual(control.state.context['agentPlus.chat.agentPlus'], false);
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   for (const c of pkg.contributes.commands) assert.ok(control.state.registered.includes(c.command), `${c.command} in package.json is registered`);
   for (const k of pkg.contributes.keybindings) {
     assert.ok(pkg.contributes.commands.some((c) => c.command === k.command), `${k.command} of a keybinding is a command`);
     /* The key works in a chat tab, and in a text editor unless the Claude Code panel came to the front after the chat
        tab, so it does not take the official panel's keys. */
-    assert.ok(/activeCustomEditorId == 'agentPlusChat\.chat'/.test(k.when) || /editorTextFocus && !agentPlusChat\.otherChatLast/.test(k.when),
+    assert.ok(/activeCustomEditorId == 'agentPlus.chat\.chat'/.test(k.when) || /editorTextFocus && !agentPlus.chat\.otherChatLast/.test(k.when),
       `${k.command} works only in a chat tab or an editor: ${k.when}`);
   }
   const home = process.env.AGENT_PLUS_CHAT_HOME;
@@ -79,12 +79,12 @@ test('activate registers, and starts nothing', async () => {
 test('a new conversation is made by the backend and opened in a chat tab; closing the window stops its turn', async () => {
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri, viewType, opts) => opened.push([uri.toString(), viewType, opts]);
-  await control.state.handlers['agentPlusChat.newConversation']();
+  await control.state.handlers['agentPlus.chat.newConversation']();
   assert.strictEqual(opened.length, 1);
   assert.match(opened[0][0], /^agentpluschat-session:\/ses_[0-9a-f]+\/New(%20| )conversation$/, 'a new conversation\'s resource ends in New conversation until it has a title');
-  assert.deepStrictEqual(opened[0].slice(1), ['agentPlusChat.chat', { preview: false, viewColumn: 1 }]);
+  assert.deepStrictEqual(opened[0].slice(1), ['agentPlus.chat.chat', { preview: false, viewColumn: 1 }]);
 
-  const provider = control.state.editors['agentPlusChat.chat'].provider;
+  const provider = control.state.editors['agentPlus.chat.chat'].provider;
   const uri = vscode.Uri.from({ scheme: 'agentpluschat-session', path: opened[0][0].slice('agentpluschat-session:'.length) });
   const panel = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(uri), panel);
@@ -95,12 +95,12 @@ test('a new conversation is made by the backend and opened in a chat tab; closin
   panel.fromPage({ type: 'send', text: 'Say: saved first' });
   await settle();
   assert.strictEqual(control.state.saves, saves + 1, 'edited files are saved before a message is sent');
-  control.state.config['agentPlusChat.autosave'] = false;
+  control.state.config['agentPlus.chat.autosave'] = false;
   panel.fromPage({ type: 'send', text: 'Say: not saved' });
   await settle();
   assert.strictEqual(control.state.saves, saves + 1, 'with autosave off nothing is saved');
-  delete control.state.config['agentPlusChat.autosave'];
-  assert.strictEqual(await control.state.handlers['agentPlusChat.showLogs'](), true);
+  delete control.state.config['agentPlus.chat.autosave'];
+  assert.strictEqual(await control.state.handlers['agentPlus.chat.showLogs'](), true);
   assert.strictEqual(control.state.shownChannel, 'Agent Plus', 'Show Logs opens the extension\'s output channel');
   const id = opened[0][0].slice('agentpluschat-session:/'.length).split('/')[0];
   const folder = api.test.snapshot(id).cwd;

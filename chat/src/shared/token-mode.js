@@ -55,9 +55,9 @@ const SWITCHES = Object.freeze([
   { key: 'codexPlus.conversationBrief', feature: 'conversationBrief', extension: 'xnervwang.codex-plus', default: true },
   { key: 'codexPlus.wakeUps', feature: 'wakeUps', extension: 'xnervwang.codex-plus', default: true },
   { key: 'codexPlus.detachedEndNotices', feature: 'detachedEndNotices', extension: 'xnervwang.codex-plus', default: true },
-  { key: 'agentPlusChat.workPlan', feature: 'workPlan', extension: 'xnervwang.agent-plus', default: true },
-  { key: 'agentPlusChat.tellOpenCodeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-plus', default: true },
-  { key: 'agentPlusChat.conversationBrief', feature: 'conversationBrief', extension: 'xnervwang.agent-plus', default: true },
+  { key: 'agentPlus.chat.workPlan', feature: 'workPlan', extension: 'xnervwang.agent-plus', default: true },
+  { key: 'agentPlus.chat.tellOpenCodeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-plus', default: true },
+  { key: 'agentPlus.chat.conversationBrief', feature: 'conversationBrief', extension: 'xnervwang.agent-plus', default: true },
 ].map((s) => Object.freeze(s)));
 
 /* The sentence each of those settings ends its description with. */

@@ -7,6 +7,6 @@
 module.exports = Object.freeze({
   displayName: 'Agent Plus',
   packageName: 'agent-plus',
-  prefix: 'agentPlusChat',
+  prefix: 'agentPlus.chat',
   publisher: 'xnervwang',
 });

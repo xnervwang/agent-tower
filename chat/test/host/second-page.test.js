@@ -20,7 +20,7 @@ fake.install(vscode);
 process.env.AGENT_PLUS_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext-second-page-'));
 process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
-const extension = require('../../extension');
+const extension = require('../../index');
 
 const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); } });
 const context = {
@@ -44,13 +44,13 @@ const until = async (fn, ms = 10000) => {
 const reset = (p) => p.webview.posted.filter((m) => m.type === 'reset').pop();
 
 test('a second page for an open conversation shows the turns this window ran in it', async () => {
-  control.state.config['agentPlusChat.model'] = 'fake/fake-small';
+  control.state.config['agentPlus.chat.model'] = 'fake/fake-small';
   const api = extension.activate(context);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
-  await control.state.handlers['agentPlusChat.newConversation']();
+  await control.state.handlers['agentPlus.chat.newConversation']();
   const id = opened[0].slice('agentpluschat-session:/'.length).split('/')[0];
-  const provider = control.state.editors['agentPlusChat.chat'].provider;
+  const provider = control.state.editors['agentPlus.chat.chat'].provider;
   const uri = vscode.Uri.from({ scheme: 'agentpluschat-session', path: `/${id}` });
   const first = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(uri), first);

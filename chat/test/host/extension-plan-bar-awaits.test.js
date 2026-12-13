@@ -21,7 +21,7 @@ process.env.AGENT_PLUS_CHAT_HOME = HOME;
 process.env.CLAUDE_CONFIG_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-ext-awaits-claude-'));
 process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
-const extension = require('../../extension');
+const extension = require('../../index');
 
 const CLAUDE_ID = '3f2b6c1e-0000-4000-8000-00000000000b';
 const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); }, keys: () => [...m.keys()] });
@@ -74,7 +74,7 @@ test('the page is sent what each waiting row waits for, and clicking it runs Age
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
   const made = await source.runSessionAction('create', [], { where: 'tab' });
   const id = made.results[0].sessionId;
-  const provider = control.state.editors['agentPlusChat.chat'].provider;
+  const provider = control.state.editors['agentPlus.chat.chat'].provider;
   const panel = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(opened[0]), panel);
   panel.fromPage({ type: 'ready', tz: 'UTC' });

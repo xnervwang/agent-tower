@@ -518,7 +518,7 @@ test('no OpenCode: no rows and a short note with a download button; another fail
   const nowhere = setup({ listError: { current: Object.assign(new Error('OpenCode was not found.'), { code: 'notFound' }) }, canDownload: false }).source;
   await nowhere.listSessions({ folders: ['/w/p'] });
   assert.deepEqual(nowhere.sessionsNotice().actions.map((a) => a.label), ['Show Logs'], 'no download for a platform without a build');
-  assert.match(nowhere.sessionsNotice().text, /or set the path of the one you have in agentPlusChat\.opencode\.path\.$/);
+  assert.match(nowhere.sessionsNotice().text, /or set the path of the one you have in agentPlus.chat\.opencode\.path\.$/);
   assert.ok(nowhere.sessionsNotice().text.length <= 300, 'the note fits the 300 characters the list gives it');
 });
 

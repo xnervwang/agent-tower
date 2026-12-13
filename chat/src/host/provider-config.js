@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * The settings OpenCode starts with: agentPlusChat.opencode.path, .askPermissions and .environment, and for Amazon
- * Bedrock the settings agentPlusChat.bedrock.profile and .region plus an API key kept only in VS Code's secret
+ * The settings OpenCode starts with: agentPlus.chat.opencode.path, .askPermissions and .environment, and for Amazon
+ * Bedrock the settings agentPlus.chat.bedrock.profile and .region plus an API key kept only in VS Code's secret
  * storage. OpenCode gets these three as AWS_PROFILE, AWS_REGION and AWS_BEARER_TOKEN_BEDROCK in its environment, over the
  * same names in .environment. An empty setting adds nothing, so what the user set up in OpenCode or in the environment
  * stays in force. A change restarts OpenCode (backend.restart).
  *
- * agentPlusChat.todoList adds `todo` to OPENCODE_FLAGS, which turns on OpenCode 2's experimental todowrite tool.
+ * agentPlus.chat.todoList adds `todo` to OPENCODE_FLAGS, which turns on OpenCode 2's experimental todowrite tool.
  * OpenCode reads that variable as names separated by commas, `-name` turning one off; a list that already names todo
  * either way is kept as it is. OpenCode 1 has no such variable and ignores it.
  *
- * agentPlusChat.openCodeModels set to `hide` has OpenCode leave out its own provider (`disabled_providers`), whose
+ * agentPlus.chat.openCodeModels set to `hide` has OpenCode leave out its own provider (`disabled_providers`), whose
  * free models run on opencode.ai; `auto` and `show` leave OpenCode as it is, and the model lists sort out the rest
  * (src/host/models.js visibleModels).
  */

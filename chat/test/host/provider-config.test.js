@@ -24,20 +24,20 @@ test('empty settings add only the todo flag; settings that are set become the en
   const empty = setup();
   await empty.cfg.ready;
   assert.deepStrictEqual(empty.cfg.options(), { binaryPath: '', permissions: true, env: TODO, disabledProviders: [] });
-  const s = setup({ 'agentPlusChat.bedrock.profile': 'self', 'agentPlusChat.bedrock.region': 'us-east-1', 'agentPlusChat.opencode.path': '/opt/oc', 'agentPlusChat.opencode.askPermissions': false }, 'k-1');
+  const s = setup({ 'agentPlus.chat.bedrock.profile': 'self', 'agentPlus.chat.bedrock.region': 'us-east-1', 'agentPlus.chat.opencode.path': '/opt/oc', 'agentPlus.chat.opencode.askPermissions': false }, 'k-1');
   await s.cfg.ready;
   assert.deepStrictEqual(s.cfg.options(), { binaryPath: '/opt/oc', permissions: false, env: { ...TODO, AWS_PROFILE: 'self', AWS_REGION: 'us-east-1', AWS_BEARER_TOKEN_BEDROCK: 'k-1' }, disabledProviders: [] });
   assert.deepStrictEqual(s.restarts, [], 'reading the key at activation is no change');
 });
 
 test('opencode.environment adds variables under the Bedrock ones; a bad name or value is left out and logged once', async () => {
-  const s = setup({ 'agentPlusChat.opencode.environment': { OPENAI_BASE_URL: 'https://x', AWS_PROFILE: 'other', 'bad name': 'v', N: 3 },
-    'agentPlusChat.bedrock.profile': 'self' });
+  const s = setup({ 'agentPlus.chat.opencode.environment': { OPENAI_BASE_URL: 'https://x', AWS_PROFILE: 'other', 'bad name': 'v', N: 3 },
+    'agentPlus.chat.bedrock.profile': 'self' });
   await s.cfg.ready;
   assert.deepStrictEqual(s.cfg.options().env, { OPENAI_BASE_URL: 'https://x', ...TODO, AWS_PROFILE: 'self' });
   s.cfg.options();
   assert.deepStrictEqual(s.lines.filter((l) => /left out/.test(l)), ['opencode.environment: left out bad name, N (names must be letters, digits and _, and values strings)']);
-  const off = setup({ 'agentPlusChat.opencode.environment': ['A=1'] });
+  const off = setup({ 'agentPlus.chat.opencode.environment': ['A=1'] });
   await off.cfg.ready;
   assert.deepStrictEqual(off.cfg.options().env, TODO, 'a list is not an object of variables');
 });
@@ -45,18 +45,18 @@ test('opencode.environment adds variables under the Bedrock ones; a bad name or 
 test('a change of setting or key starts OpenCode again, once per real change, and the key is never logged', async () => {
   const s = setup();
   await s.cfg.ready;
-  s.control.setConfig('agentPlusChat.bedrock.profile', 'self');
-  s.control.setConfig('agentPlusChat.model', 'x/y');
-  s.control.setConfig('agentPlusChat.bedrock.profile', 'self');
+  s.control.setConfig('agentPlus.chat.bedrock.profile', 'self');
+  s.control.setConfig('agentPlus.chat.model', 'x/y');
+  s.control.setConfig('agentPlus.chat.bedrock.profile', 'self');
   await new Promise((r) => setImmediate(r));
   assert.deepStrictEqual(s.restarts.map((o) => o.env), [{ ...TODO, AWS_PROFILE: 'self' }]);
   await s.control.secrets.store(SECRET_KEY, 'secret-value');
   await new Promise((r) => setImmediate(r));
   assert.strictEqual(s.restarts.at(-1).env.AWS_BEARER_TOKEN_BEDROCK, 'secret-value');
-  s.control.setConfig('agentPlusChat.opencode.askPermissions', false);
+  s.control.setConfig('agentPlus.chat.opencode.askPermissions', false);
   await new Promise((r) => setImmediate(r));
   assert.strictEqual(s.restarts.at(-1).permissions, false);
-  s.control.setConfig('agentPlusChat.opencode.environment', { EXTRA_TOKEN: 'extra-value' });
+  s.control.setConfig('agentPlus.chat.opencode.environment', { EXTRA_TOKEN: 'extra-value' });
   await new Promise((r) => setImmediate(r));
   assert.strictEqual(s.restarts.at(-1).env.EXTRA_TOKEN, 'extra-value');
   assert.strictEqual(s.restarts.length, 4);
@@ -65,13 +65,13 @@ test('a change of setting or key starts OpenCode again, once per real change, an
 });
 
 test("todoList turns on OpenCode 2's todowrite tool through OPENCODE_FLAGS, merged with the user's own flags", async () => {
-  const off = setup({ 'agentPlusChat.todoList': false }, undefined, { OPENCODE_FLAGS: 'machines' });
+  const off = setup({ 'agentPlus.chat.todoList': false }, undefined, { OPENCODE_FLAGS: 'machines' });
   await off.cfg.ready;
   assert.deepStrictEqual(off.cfg.options().env, {}, 'off: the inherited flags are left alone');
   const inherited = setup({}, undefined, { OPENCODE_FLAGS: 'machines, sqlite_fts' });
   await inherited.cfg.ready;
   assert.strictEqual(inherited.cfg.options().env.OPENCODE_FLAGS, 'machines,sqlite_fts,todo', 'added to what OpenCode would inherit');
-  const own = setup({ 'agentPlusChat.opencode.environment': { OPENCODE_FLAGS: 'artifacts' } }, undefined, { OPENCODE_FLAGS: 'machines' });
+  const own = setup({ 'agentPlus.chat.opencode.environment': { OPENCODE_FLAGS: 'artifacts' } }, undefined, { OPENCODE_FLAGS: 'machines' });
   await own.cfg.ready;
   assert.strictEqual(own.cfg.options().env.OPENCODE_FLAGS, 'artifacts,todo', 'the setting wins over the inherited value');
   for (const flags of ['todo', '-todo', 'machines,-todo']) {
@@ -81,7 +81,7 @@ test("todoList turns on OpenCode 2's todowrite tool through OPENCODE_FLAGS, merg
   }
   const s = setup();
   await s.cfg.ready;
-  s.control.setConfig('agentPlusChat.todoList', false);
+  s.control.setConfig('agentPlus.chat.todoList', false);
   await new Promise((r) => setImmediate(r));
   assert.deepStrictEqual(s.restarts.map((o) => o.env), [{}], 'turning it off starts OpenCode again without the flag');
 });

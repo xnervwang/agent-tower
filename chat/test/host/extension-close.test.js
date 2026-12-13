@@ -22,7 +22,7 @@ const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext-close-'));
 process.env.AGENT_PLUS_CHAT_HOME = HOME;
 process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
-const extension = require('../../extension');
+const extension = require('../../index');
 
 const core = {
   version: '1.20.0',
@@ -64,7 +64,7 @@ const until = async (fn, ms = 10000) => {
 const fakeDb = () => JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.json'), 'utf8'));
 
 test('the close action closes the chat tab of a conversation shown here', async () => {
-  control.state.config['agentPlusChat.model'] = 'fake/fake-small';
+  control.state.config['agentPlus.chat.model'] = 'fake/fake-small';
   const api = extension.activate(context);
   await api.test.registered;
   assert.strictEqual(api.test.agentPlus.accepted, true);
@@ -73,7 +73,7 @@ test('the close action closes the chat tab of a conversation shown here', async 
 
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
-  const provider = control.state.editors['agentPlusChat.chat'].provider;
+  const provider = control.state.editors['agentPlus.chat.chat'].provider;
   /* Starts a conversation from the list and shows it in a chat tab with its page loaded. */
   const start = async () => {
     const made = await source.runSessionAction('create', [], { where: 'tab' });

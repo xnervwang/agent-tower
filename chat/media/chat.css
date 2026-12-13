@@ -2949,3 +2949,24 @@ button.fork .codicon {
   flex: 0 1 auto;
   min-width: 0;
 }
+
+/* A rounder, lifted look than Claude Code's panel: the message box floats over the conversation with a soft shadow
+   and glows when focused, and your messages have rounder corners. */
+#composer {
+  border-radius: 12px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .22);
+  transition: box-shadow .15s ease, border-color .15s ease;
+}
+body.vscode-light #composer {
+  box-shadow: 0 3px 14px rgba(0, 0, 0, .08);
+}
+#composer:focus-within {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--vscode-focusBorder) 28%, transparent), 0 4px 18px rgba(0, 0, 0, .22);
+}
+body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-within {
+  box-shadow: none;
+}
+.msg.user .user-box {
+  padding: 6px 10px 6px 12px;
+  border-radius: 10px;
+}

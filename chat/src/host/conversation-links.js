@@ -63,7 +63,7 @@ const ownEntries = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r &
 
 /*
  * deps:
- *   on()                     the setting agentPlusChat.conversationLinks
+ *   on()                     the setting agentPlus.chat.conversationLinks
  *   active()                 whether a chat page is open in this window
  *   own()                    Promise of this extension's sessions ({ id, title, cwd, lastActiveAt })
  *   openCore(target)         runs agentPlus.openConversation with { sourceId, sessionId, title, cwd }

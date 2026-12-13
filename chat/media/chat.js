@@ -606,7 +606,12 @@
   const RING_CAPS = 2.5;
   const MAX_IMAGES = 8;
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-  const BASE_PLACEHOLDER = 'Ask OpenCode…';
+  /* The agent's name, which the host writes on the page's body. */
+  const AGENT = document.body.dataset.agent || 'OpenCode';
+  const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
+  /* The conversation's folder, which a tool row's summary leaves out of the paths under it; the hover keeps them whole. */
+  const CWD = (document.body.dataset.cwd || '').replace(/[\\/]+$/, '');
+  const inFolder = (text) => (CWD && text ? text.split(`${CWD}/`).join('').split(`${CWD}\\`).join('') : text);
   const BUSY_PLACEHOLDER = 'Queue another message…';
 
   const nodes = new Map();
@@ -1641,7 +1646,7 @@
         entry.el.hidden = !!item.questionItem && !asking;
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
         entry.name.textContent = asking ? 'Question' : item.name;
-        put(entry.summary, item.summary || '');
+        put(entry.summary, inFolder(item.summary || ''));
         if (entry.summary.title !== (item.summary || '')) entry.summary.title = item.summary || '';
         fromSubagent(entry.from, item.subagent);
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
@@ -1727,7 +1732,7 @@
         if (!entry.inputs) {
           const from = el('span', 'from-sub');
           fromSubagent(from, item.subagent);
-          entry.heading.replaceChildren(el('span', 'perm-label', 'Question'), el('span', 'perm-summary', item.summary || (item.message && item.message !== 'Questions' ? item.message : 'OpenCode asks')), from);
+          entry.heading.replaceChildren(el('span', 'perm-label', 'Question'), el('span', 'perm-summary', item.summary || (item.message && item.message !== 'Questions' ? item.message : `${AGENT} asks`)), from);
           questionForm(entry, item);
           entry.submit.dataset.request = item.requestId;
           entry.cancel.dataset.request = item.requestId;
@@ -2266,7 +2271,7 @@
     soundBtn.hidden = !sound.shown;
     soundBtn.textContent = '♪';
     soundBtn.classList.toggle('muted', !sound.on);
-    soundBtn.title = sound.on ? 'Chimes when a turn ends or OpenCode waits for you. Click to mute.'
+    soundBtn.title = sound.on ? `Chimes when a turn ends or ${AGENT} waits for you. Click to mute.`
       : 'Chimes are muted. Click to turn them on.';
     soundBtn.setAttribute('aria-pressed', sound.on ? 'true' : 'false');
   }
@@ -2873,7 +2878,7 @@
     if (commands.length) hints.push('/ for commands');
     if (caps.files) hints.push('@ for files');
     const busy = !!head && head.status !== 'idle';
-    input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask OpenCode. ${hints.join(', ')}` : BASE_PLACEHOLDER;
+    input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
     const more = [];
     if (commands.length) more.push('/ for commands');
     if (caps.files) more.push('@ for workspace files');

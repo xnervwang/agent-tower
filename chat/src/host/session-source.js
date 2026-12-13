@@ -145,7 +145,7 @@ function createSessionSource(deps) {
       const download = can ? [{ label: 'Download OpenCode', command: commands.download, arguments: [] }] : [];
       /* The list draws the note as plain text. */
       setNotice({ text: `OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli and reload the window, ${can
-        ? 'or download it with the button here.' : 'or set the path of the one you have in agentPlusChat.opencode.path.'}`, actions: [...download, ...logs] });
+        ? 'or download it with the button here.' : 'or set the path of the one you have in agentPlus.chat.opencode.path.'}`, actions: [...download, ...logs] });
       log(text);
       return true;
     }
@@ -272,7 +272,7 @@ function createSessionSource(deps) {
      would look as if this extension had no usage figures at all. */
   function stateRow() {
     const m = typeof deps.models === 'function' ? deps.models() || {} : {};
-    if (missing) return { label: 'OpenCode', value: 'Not found', tooltip: 'Install OpenCode 2, or set agentPlusChat.opencode.path to the one you have' };
+    if (missing) return { label: 'OpenCode', value: 'Not found', tooltip: 'Install OpenCode 2, or set agentPlus.chat.opencode.path to the one you have' };
     if (old) return { label: 'OpenCode', value: 'Too old', tooltip: old.slice(0, 300) };
     if (m.listed && !m.count) return { label: 'Provider', value: 'No provider configured', tooltip: 'Connect one from the model picker in a chat tab' };
     if (statsFailed) return { label: 'Usage', value: 'Not available', tooltip: 'OpenCode\'s statistics could not be read; Show Logs has the error' };

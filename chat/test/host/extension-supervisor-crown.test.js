@@ -26,7 +26,7 @@ process.env.AGENT_PLUS_CHAT_HOME = HOME;
 process.env.CLAUDE_CONFIG_DIR = CLAUDE_HOME;
 process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
-const extension = require('../../extension');
+const extension = require('../../index');
 
 const CROWN = '\u{1F451}';
 const CLAUDE_ID = '3f2b6c1e-0000-4000-8000-00000000000a';
@@ -87,7 +87,7 @@ test('a supervisor\'s tab and its rows in Agent Plus have the crown only while t
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
   const made = await source.runSessionAction('create', [], { where: 'tab' });
   const id = made.results[0].sessionId;
-  const provider = control.state.editors['agentPlusChat.chat'].provider;
+  const provider = control.state.editors['agentPlus.chat.chat'].provider;
   const panel = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(opened[0]), panel);
   assert.strictEqual(panel.title, 'New conversation', 'no table yet: no crown');

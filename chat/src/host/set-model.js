@@ -35,7 +35,7 @@ function noticeText(lang, { supervisor, conversation, label, effort }) {
   return `Supervisor "${supervisor || 'supervisor'}" changed the model of "${conversation}" to ${label}${effort ? `, effort ${effort}` : ''}, as you asked.`;
 }
 
-/* 'zh' or 'en', chosen as for the badge on a supervisor's message: `mode` is agentPlusChat.supervisorBadgeLanguage,
+/* 'zh' or 'en', chosen as for the badge on a supervisor's message: `mode` is agentPlus.chat.supervisorBadgeLanguage,
    `ui` VS Code's display language. */
 function languageOf(mode, ui) {
   if (mode === 'chinese') return 'zh';
