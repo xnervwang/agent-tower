@@ -114,13 +114,18 @@ def kept_by_agent_plus(env=None):
 
 def supervisors(data=None, env=None):
     """The folder of the supervisors' table, the relay folder and the window entries that go with them: Agent Plus's
-    while it keeps them (kept_by_agent_plus), else the folder of Claude Code Plus's two names in use, next to `data`
-    when given (the plugin data folder of the Claude Code conversation asking)."""
+    while it keeps them (kept_by_agent_plus); else `data` when given, the plugin data folder of the Claude Code
+    conversation asking, followed between Claude Code Plus's two names; else the one of those two in use. Given Agent
+    Plus's own plugin folder before Agent Plus keeps the table, the table is still in Claude Code Plus's folder beside it."""
     kept = kept_by_agent_plus(env)
     if kept:
         return kept
-    parent = os.path.dirname(os.path.normpath(data)) if data else os.path.join(config_dir(env), "plugins", "data")
-    return cc_plus_folder_in(parent)
+    if not data:
+        return cc_plus_folder_in(os.path.join(config_dir(env), "plugins", "data"))
+    data = os.path.normpath(data)
+    if os.path.basename(data) == AGENT_PLUS_NAME:
+        return cc_plus_folder_in(os.path.dirname(data))
+    return followed(data)
 
 
 def claude_plans(data=None, env=None):

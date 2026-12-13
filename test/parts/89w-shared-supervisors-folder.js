@@ -35,14 +35,17 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     hooksOf[agent] = dir;
   }
   /* A machine of its own for each case: Claude Code's configuration folder, Agent Plus's shared folder and, as `state`,
-     the supervisors' state in the switch record. */
-  const machine = (name, { state = 'legacy', named = '' } = {}) => {
+     the supervisors' state in the switch record; `claude` the state of its claude part, and with 'agent-plus' Agent
+     Plus's plugin data folder is there, as Claude Code makes it once the plugin is registered. */
+  const machine = (name, { state = 'legacy', claude = 'legacy', named = '' } = {}) => {
     const base = tmp(`folder-${name}`);
     const config = path.join(base, 'claude'), home = path.join(base, 'agent-work-plan');
     const sup = path.join(home, 'supervisors');
     fs.mkdirSync(config, { recursive: true });
     fs.mkdirSync(sup, { recursive: true });
-    const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home, TEST_SWITCH_SUPERVISORS: state };
+    const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home,
+      TEST_SWITCH_SUPERVISORS: state, TEST_SWITCH_CLAUDE: claude };
+    if (claude === 'agent-plus') fs.mkdirSync(path.join(config, 'plugins', 'data', 'agent-work-plan-agent-plus'), { recursive: true });
     delete env.AGENT_PLUS_SUPERVISORS;
     if (named) env.AGENT_PLUS_SUPERVISORS = named;
     return { base, config, home, sup, env, cc: path.join(config, 'plugins', 'data', 'agent-work-plan-claude-code-extras'),
@@ -75,16 +78,18 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
 import claude_data as D
 print(json.dumps([D.supervisors(), D.supervisors(sys.argv[1]), D.claude_plans(), D.claude_plans(sys.argv[1]), D.kept_by_agent_plus()]))`;
     const given = '/given/plugin/data';
-    const free = machine('rule-free'), moving = machine('rule-moving', { state: 'migrating' }), owned = machine('rule-owned', { state: 'agent-plus' });
+    const free = machine('rule-free'), moving = machine('rule-moving', { state: 'migrating' }), owned = machine('rule-owned', { state: 'agent-plus', claude: 'agent-plus' });
     const later = machine('rule-later', { state: 'retired' }), named = machine('rule-named', { named: '/x/named' });
     eq(py(free, 'claude', body, [given]), [free.cc, given, free.cc, given, ''],
       'while the supervisors are legacy, the table and Claude Code\'s plans are in Claude Code Plus\'s folder, or the folder given');
     eq(py(moving, 'claude', body, [given])[0], moving.sup, 'once they are migrating, the table is in Agent Plus\'s folder');
     eq(py(owned, 'claude', body, [given]), [owned.sup, owned.sup, owned.ap, given, owned.sup],
-      'once the switch record has them at agent-plus the table is in Agent Plus\'s supervisors folder, whatever folder is given, and Claude Code\'s plans are in Agent Plus\'s plugin folder');
+      'once the switch record has them at agent-plus the table is in Agent Plus\'s supervisors folder, whatever folder is given, and with the claude part at agent-plus Claude Code\'s plans are in Agent Plus\'s plugin folder');
     eq(py(later, 'claude', body, [given])[0], later.sup, 'and so with a state this build does not know');
-    eq(py(named, 'claude', body, [given]), ['/x/named', '/x/named', named.ap, given, '/x/named'],
-      'AGENT_PLUS_SUPERVISORS, set in a test, names the folder of the table outright');
+    eq(py(named, 'claude', body, [given]), ['/x/named', '/x/named', named.cc, given, '/x/named'],
+      'AGENT_PLUS_SUPERVISORS, set in a test, names the folder of the table outright, and leaves Claude Code\'s plans where the claude part has them');
+    eq(py(free, 'claude', body, [path.join(free.config, 'plugins', 'data', 'agent-work-plan-agent-plus')])[1], free.cc,
+      'given Agent Plus\'s own plugin folder before Agent Plus keeps the table, the table is in Claude Code Plus\'s folder beside it');
   }
 
   /* ── A supervisor's request with Agent Plus keeping the table ── */
