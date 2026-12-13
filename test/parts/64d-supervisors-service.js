@@ -143,7 +143,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     w.add(CL, { title: 'Release supervisor' }); w.add(M, { title: 'Fix the build' });
     table.setManaged(CL, [M], {}, { dir: w.dir, now: 1 });
     const close = (confirmed) => ({ action: 'close', to: M, text: '', steward: CL, term: termOf(w, M), caller: CL, via: 'command',
-      call: Object.assign({ tool: 'steward-relay.py', flag: '--close', text: '', to: M }, confirmed ? { confirmed: true } : {}), confirmed });
+      call: { tool: 'steward-relay.py', text: '', to: M, confirmed }, confirmed });
     const busy = request(w, close(false));
     await w.svc.pass();
     const done = request(w, Object.assign(close(true), { at: clock + 1 }));
@@ -152,12 +152,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       ['refused', true, 'submitted', [[M, false], [M, true]], ['close', 'close']],
       'a close of a working conversation is refused until it is confirmed, and each is confirmed by the supervisor\'s source under its own kind');
     const handoff = request(w, { action: 'handoff', to: CL, text: 'This belongs to the docs.', from: M, caller: M, via: 'command',
-      call: { tool: 'steward-relay.py', flag: '--handoff', text: 'This belongs to the docs.', to: CL } });
+      call: { tool: 'steward-relay.py', text: 'This belongs to the docs.' } });
     w.acts.add(M);
     await w.svc.pass();
     const got = w.delivered.find(([k, t]) => k === CL && t.startsWith('Handoff from "Fix the build"'));
     eq([answer(w, handoff).outcome, answer(w, handoff).steward, !!got], ['submitted', CL, true], 'a handoff reaches the conversation\'s lead as a notice');
-    const move = request(w, { action: 'transfer', to: S(7), ids: [M], text: '', steward: CL, caller: CL, via: 'command', call: { tool: 'steward-relay.py', flag: '--transfer', text: '' } });
+    const move = request(w, { action: 'transfer', to: S(7), ids: [M], text: '', steward: CL, caller: CL, via: 'command', call: { tool: 'steward-relay.py', text: '' } });
     await w.svc.pass();
     eq([answer(w, move).outcome, /does not move conversations/.test(answer(w, move).reason)], ['refused', true], 'a move to another supervisor is refused');
   }

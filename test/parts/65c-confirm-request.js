@@ -46,7 +46,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const said = [];
   const ask = confirm.create({ registry, trusted: () => trusted, closing: () => closing, later, cancel, say: (m) => said.push(m) });
 
-  eq([confirm.KINDS, confirm.MAX_TEXT], [['relay', 'manage', 'take-lead', 'hand-over', 'model'], 20000], 'the five kinds and the longest text');
+  eq([confirm.KINDS, confirm.MAX_TEXT], [['relay', 'manage', 'take-lead', 'hand-over', 'model', 'close', 'open', 'resume', 'handoff'], 20000],
+    'the five tool kinds, the four kinds only steward-relay.py makes, and the longest text');
 
   /* The five kinds, each with the fields that kind's tool call has. */
   {

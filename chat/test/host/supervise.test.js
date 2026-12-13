@@ -56,14 +56,14 @@ const ask = (t, kind, over = {}, at = t.clock.at) => {
   return t.checks.madeRequest(OC, kind, over.text === undefined ? c.text : over.text, { ...c.details, ...(over.details || {}), at, via: over.via || 'tool' });
 };
 
-test('each of the five kinds is confirmed by a call of its tool with the same parameters, the defaults filled in', async () => {
+test('each of the five tool kinds is confirmed by a call of its tool with the same parameters, the defaults filled in', async () => {
   for (const kind of Object.keys(CASES)) {
     const t = setup();
     t.conv.call(CASES[kind].tool, CASES[kind].input);
     t.clock.at += 500;
     assert.equal(await ask(t, kind), true, kind);
   }
-  assert.deepEqual(Object.keys(KINDS), ['relay', 'manage', 'take-lead', 'hand-over', 'model']);
+  assert.deepEqual(Object.keys(KINDS), ['relay', 'manage', 'take-lead', 'hand-over', 'model', 'close', 'open', 'resume', 'handoff']);
   const t = setup();
   t.conv.call('supervise_relay', { to: CX, text: 'New title', action: 'rename', asked: true });
   t.conv.call('supervise_manage', { op: 'all', value: 'on' });

@@ -79,6 +79,15 @@ const NOT_MOVED = 'Agent Plus does not move conversations from one supervisor to
   + 'Supervisor panel and ticks them in the other\'s';
 
 const trimmed = (v) => (typeof v === 'string' ? v.trim() : '');
+/* The fields of the call each kind only steward-relay.py makes carries, worked out from the request. */
+const SCRIPT_FIELDS = {
+  close: (req, to) => ({ to, confirmed: req.confirmed === true }),
+  open: (req) => ({ folder: String(req.to || ''), temp: req.temp === true }),
+  resume: (req, to) => ({ to }),
+  handoff: () => ({}),
+  draft: (req, to) => ({ to, row: String(req.row || '') }),
+  archive: (req) => ({ ids: Array.isArray(req.ids) ? req.ids.join(' ') : '' }),
+};
 const askerOf = (req) => keys.managedId(req.action === 'handoff' ? req.from : req.steward);
 const targetOf = (req) => {
   const action = req.action === undefined ? 'send' : req.action;
@@ -235,11 +244,12 @@ function create(deps) {
     if (kind === 'take-lead') return keys.managedId(trimmed(c.key)) === to && (c.ask === true) === (req.ask === true);
     if (kind === 'model') return keys.managedId(trimmed(c.key)) === to && trimmed(c.model) === trimmed(req.model) && trimmed(c.effort) === trimmed(req.effort);
     if (kind === 'hand-over') return keys.managedId(trimmed(c.key)) === to && trimmed(c.text) === trimmed(req.text);
-    if (c.tool !== SCRIPT || c.flag !== FLAGS[action] || trimmed(c.text) !== trimmed(req.text)) return false;
-    if ((c.confirmed === true) !== (req.confirmed === true) || (c.temp === true) !== (req.temp === true)) return false;
-    if (action === 'draft' && String(c.row || '') !== String(req.row || '')) return false;
-    if (action === 'archive') return String(c.ids || '') === (Array.isArray(req.ids) ? req.ids.join(' ') : '');
-    return action === 'open' ? c.to === req.to : keys.managedId(String(c.to || '')) === to;
+    /* The kinds only steward-relay.py makes carry these fields, each always given. */
+    const want = SCRIPT_FIELDS[action] ? SCRIPT_FIELDS[action](req, to) : null;
+    if (!want || c.tool !== SCRIPT || trimmed(c.text) !== trimmed(req.text)) return false;
+    const have = Object.keys(c).filter((k) => k !== 'tool' && k !== 'text').sort();
+    if (have.join(',') !== Object.keys(want).sort().join(',')) return false;
+    return have.every((k) => (k === 'to' ? keys.managedId(String(c.to || '')) === want.to : c[k] === want[k]));
   };
 
   /* { call: { id } } when the asking conversation's own source confirms that it made the call the request carries, or

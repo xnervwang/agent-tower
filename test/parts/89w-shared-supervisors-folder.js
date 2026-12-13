@@ -147,7 +147,7 @@ print(json.dumps(peeking.peek(${JSON.stringify(CX)}, ${JSON.stringify(M)})))`);
     }
     await ended;
     eq(seen && [seen.action, seen.to, seen.source, seen.term, seen.caller, seen.via, seen.call],
-      ['close', M, 'claude-code', 3, SUP, 'command', { tool: 'steward-relay.py', flag: '--close', text: '', to: M }],
+      ['close', M, 'claude-code', 3, SUP, 'command', { tool: 'steward-relay.py', text: '', to: M, confirmed: false }],
       'with Agent Plus keeping the table, steward-relay.py --close writes its request beside it, with the source, the caller, via and the call');
     eq(/^Closed:/m.test(out), true, 'and prints the window\'s answer');
   }

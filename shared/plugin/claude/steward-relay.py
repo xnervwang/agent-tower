@@ -273,11 +273,12 @@ def folders(given):
     return plans, steward_table.supervisors_dir(plans)
 
 
-def stamped(request, me, flag, text, **fields):
+def stamped(request, me, text, **fields):
     """`request` with the caller, "command" as `via` and the call it came from, as supervising.py writes them: while
-    Agent Plus keeps the supervisors' table, its window asks the caller's own extension, through confirmRequest(),
-    whether the conversation ran this command (Agent Plus's docs/protocol.md, "Supervisor request kinds")."""
-    call = {"tool": SCRIPT, "flag": flag, "text": text}
+    Agent Plus keeps the supervisors' table, it asks the caller's own extension, through confirmRequest() with the
+    request's action as the kind, whether the conversation ran this command (Agent Plus's docs/protocol.md, "Supervisor
+    request kinds"). `fields` are the ones that kind has, each always given."""
+    call = {"tool": SCRIPT, "text": text}
     call.update(fields)
     request.update({"caller": me, "via": "command", "call": call})
     return request
@@ -510,7 +511,7 @@ def archive(args):
     request_file, result = write_request(directory, stamped({
         "id": rid, "action": "archive", "to": ids[0], "ids": ids, "text": "", "steward": steward.lower(),
         "term": steward_table.term_of(table, ids[0]), "terms": {sid: steward_table.term_of(table, sid) for sid in ids},
-        "at": int(time.time() * 1000)}, steward.lower(), "--archive", "", ids=" ".join(ids)))
+        "at": int(time.time() * 1000)}, steward.lower(), "", ids=" ".join(ids)))
     deadline = time.time() + WAIT_SECONDS
     while time.time() < deadline:
         if os.path.exists(result):
@@ -915,14 +916,8 @@ def main(argv):
         request["confirmed"] = True
     if temporary:
         request["temp"] = True
-    fields = {"to": target}
-    if confirmed:
-        fields["confirmed"] = True
-    if temporary:
-        fields["temp"] = True
-    if drafting:
-        fields["row"] = row
-    stamped(request, me, action, text, **fields)
+    stamped(request, me, text, **{"--close": {"to": target, "confirmed": confirmed}, "--open": {"folder": target, "temp": temporary},
+                                  "--resume": {"to": target}, "--handoff": {}, "--draft": {"to": target, "row": row}}[action])
     directory = os.path.join(sup, RELAY_DIR)
     request_file, result = write_request(directory, request)
     # An open also waits for the new tab to send its first message, and a resume for the panel to show the conversation.
