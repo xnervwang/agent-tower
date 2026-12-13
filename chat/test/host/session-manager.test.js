@@ -464,3 +464,14 @@ test('send passes the images and files of a message on to the conversation, and 
   manager.send(A, 'three', { files: [{ path: '/w/a.txt' }] });
   assert.deepStrictEqual(calls, [['one'], ['two'], ['three', { files: [{ path: '/w/a.txt' }] }]]);
 });
+
+test("a message another Claude Code session sent with SendMessage is not the user's: the turn ends with lastTurnByUser false, and the title comes from inside its envelope", async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  const c = made[0];
+  c.fire({ type: 'turnStart', turnId: 't1', at: 10 });
+  c.fire({ type: 'userMessage', text: 'Another Claude session sent a message:\n<cross-session-message from="uds:/x" from-name="Peer" from-mode="prompting">\nRun the checks.\n</cross-session-message>\n\nThis came from another Claude session.', at: 11 });
+  c.fire({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 20 });
+  const snap = manager.snapshot(A);
+  assert.deepStrictEqual([snap.lastTurnByUser, snap.lastUserAt, snap.title], [false, 0, 'Run the checks.']);
+});

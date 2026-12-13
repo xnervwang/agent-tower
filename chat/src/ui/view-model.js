@@ -44,7 +44,10 @@
  *
  * A message another conversation sent through Agent Plus starts with the whole line that src/shared/message-line.js
  * parses; it is not the user's. Its user item and its entry in the queue carry `sender: { sourceId, sessionId,
- * title }`, with the words after the line as `text`. head().byMessage is true while the latest turn has such a
+ * title }`, with the words after the line as `text`. A message another Claude Code session sent with Claude Code's own
+ * SendMessage tool comes in an envelope (crossSessionOf) and is drawn the same way, with `sourceId` 'claude-code', the
+ * name the envelope gives as `title` and an empty `sessionId`, since the envelope names no conversation that could be
+ * opened; `text` is what the envelope holds. head().byMessage is true while the latest turn has such a
  * message or a supervisor's notice or hand-off (src/notices.js) and nothing the user typed; the page then plays no
  * chime when the turn ends.
  */
@@ -112,11 +115,31 @@ function supervisorOf(text) {
   return { sourceId: m.sourceId, sessionId: m.sessionId, key: m.key, title: m.title.replace(/\s+/g, ' ').trim().slice(0, 200), body: supervisorLine.bodyOf(t) };
 }
 
-/* { sourceId, sessionId, title, body } when the first line of `text` is the whole line Agent Plus puts before a
-   message from another conversation, `body` being the words after it; else null. */
+/* A message another Claude Code session sent with Claude Code's SendMessage tool, as Claude Code puts it in the
+   conversation: an envelope naming the sender, after a line saying what it is, and Claude Code's own words for the model
+   after the envelope. Only the words inside the envelope are the message. */
+const CROSS_SESSION = /^\s*(?:Another Claude session sent a message:[ \t]*\r?\n)?<cross-session-message\b([^>]*)>\r?\n?([\s\S]*?)\r?\n?<\/cross-session-message>/;
+const ENTITIES = Object.freeze({ quot: '"', apos: "'", lt: '<', gt: '>', amp: '&' });
+function attrOf(attrs, name) {
+  const m = new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(attrs);
+  return m ? m[1].replace(/&(quot|apos|lt|gt|amp);/g, (_, e) => ENTITIES[e]) : '';
+}
+
+/* { sourceId: 'claude-code', sessionId: '', title, body } for such a message, `title` being the name the envelope
+   gives the sender ('' without one). The envelope names no conversation that Agent Plus could open. */
+function crossSessionOf(text) {
+  const m = CROSS_SESSION.exec(typeof text === 'string' ? text : '');
+  if (!m) return null;
+  return { sourceId: 'claude-code', sessionId: '', title: attrOf(m[1], 'from-name').replace(/\s+/g, ' ').trim().slice(0, 200), body: m[2] };
+}
+
+/* { sourceId, sessionId, title, body } when `text` is a message from another conversation, `body` being its words: the
+   first line is the whole line Agent Plus puts before such a message, or it is a message from another Claude Code
+   session (crossSessionOf); else null. */
 function senderOf(text) {
-  const m = messageLine.messageFrom(typeof text === 'string' ? text : '');
-  return m ? { sourceId: m.sourceId, sessionId: m.sessionId, title: m.title, body: m.body } : null;
+  const t = typeof text === 'string' ? text : '';
+  const m = messageLine.messageFrom(t);
+  return m ? { sourceId: m.sourceId, sessionId: m.sessionId, title: m.title, body: m.body } : crossSessionOf(t);
 }
 
 /* ---------- formatting, shared with the tests ---------- */
@@ -1172,4 +1195,5 @@ module.exports = {
   fileOf,
   supervisorOf,
   senderOf,
+  crossSessionOf,
 };
