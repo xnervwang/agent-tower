@@ -15,7 +15,8 @@
  *   "fail"      fails with a context window error
  *   "edit <f>"  asks to change line 2 of file <f> and reports the change as applied or declined
  *   otherwise   reasons, replies with text, runs a command, changes a file, updates the plan and reports usage
- * FAKE_CODEX_RESUME_POLICY is the JSON of the { approvalPolicy, sandbox } thread/resume reports.
+ * FAKE_CODEX_RESUME_POLICY is the JSON of the { approvalPolicy, sandbox } thread/resume reports, and with
+ * FAKE_CODEX_RESUME_USAGE set the thread's token usage follows the answer at once, as Codex sends it.
  * FAKE_CODEX_THREAD_MODEL is the model thread/read and thread/resume give a thread it has not started (gpt-test
  * without it), and
  * FAKE_CODEX_SKILLS the JSON of config.toml's skills.config list that config/read gives. FAKE_CODEX_CHILD is
@@ -136,8 +137,15 @@ function handle(msg) {
       const t = thread(params.threadId, '/w', [{ id: 't0', status: 'completed', startedAt: 1797000000, completedAt: 1797000050, error: null,
         items: [{ type: 'userMessage', id: 'u0', content: [{ type: 'text', text: 'Earlier question', text_elements: [] }] }, { type: 'agentMessage', id: 'a0', text: 'Earlier answer' }] }]);
       threads.set(t.id, t);
-      return reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: process.env.FAKE_CODEX_THREAD_MODEL || 'gpt-test', modelProvider: 'test', reasoningEffort: 'high',
+      reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: process.env.FAKE_CODEX_THREAD_MODEL || 'gpt-test', modelProvider: 'test', reasoningEffort: 'high',
         ...(process.env.FAKE_CODEX_RESUME_POLICY ? JSON.parse(process.env.FAKE_CODEX_RESUME_POLICY) : ASKING) });
+      /* As Codex does, the thread's token usage right after the answer. */
+      if (process.env.FAKE_CODEX_RESUME_USAGE) {
+        send({ method: 'thread/tokenUsage/updated', params: { threadId: t.id, turnId: 't0', tokenUsage: {
+          total: { totalTokens: 900, inputTokens: 800, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 100, reasoningOutputTokens: 0 },
+          last: { totalTokens: 300, inputTokens: 250, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 50, reasoningOutputTokens: 0 }, modelContextWindow: 400000 } } });
+      }
+      return undefined;
     }
     case 'thread/list': {
       if (params.ancestorThreadId) {
