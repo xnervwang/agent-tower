@@ -116,3 +116,23 @@ test('the pinned message shows two lines and an arrow that opens it, with a band
   assert.match(PAGE, /if \(pinnedId !== e\.item\.id\) pinOpen = false;/, 'another message pinned starts folded');
   assert.match(CSS, /#pinned::after \{[^}]*height: 16px;\s*background: linear-gradient\(var\(--page-bg\) 50%, transparent\);/);
 });
+
+test('Esc closes the list of your messages before it stops the turn, a click elsewhere closes it, and the buttons move out from under it', () => {
+  assert.equal(C.escapeAction({ outline: true, status: 'working' }), 'closeOutline');
+  assert.equal(C.escapeAction({ menu: true, outline: true, status: 'working' }), 'closeMenu', 'an open list under the box first');
+  assert.equal(C.escapeAction({ outline: false, status: 'working' }), 'abort');
+  assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\)\) closeOutline\(\);/);
+  assert.match(CSS, /body\.outline-open \.user-actions \{\n\s*right: auto;\n\s*left: 8px;/);
+});
+
+test('the empty page stays put while a list opens over the message box, and its recent conversations say how long ago', () => {
+  assert.match(CSS, /#welcome \{\n\s*position: absolute;\n\s*inset: 0 0 var\(--box-h, /);
+  assert.match(PAGE, /document\.body\.style\.setProperty\('--box-h', `\$\{Math\.round\(b\.bottom - f\.top\)\}px`\);/);
+  assert.match(PAGE, /const ago = it\.at && KIT && typeof KIT\.age === 'function' \? KIT\.age\(it\.at, hostNow\(\)\) : '';/);
+});
+
+test('the / and @ lists show the letters typed so far in bold', () => {
+  assert.match(PAGE, /row\.append\(matchName\('\/', it\.name, menu\.token\.query\), /);
+  assert.match(PAGE, /box\.append\(`\$\{lead\}\$\{n\.slice\(0, at\)\}`, el\('b', 'menu-match', n\.slice\(at, at \+ q\.length\)\), n\.slice\(at \+ q\.length\)\);/);
+  assert.match(CSS, /\.menu-match \{\n\s*font-weight: 700;/);
+});

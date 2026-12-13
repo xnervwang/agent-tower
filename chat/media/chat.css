@@ -139,10 +139,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
 #log::-webkit-scrollbar-thumb:hover {
   background: var(--vscode-scrollbarSlider-hoverBackground);
 }
-/* Centred on the log above the bottom bar's contents. */
+/* Centred on the log above the message box (chat.js puts the height from the box's top to the page's bottom in --box-h),
+   so a list or popup opening over the box leaves it where it is. */
 #welcome {
   position: absolute;
-  inset: 0 0 calc(var(--float-h, var(--fade)) - var(--fade));
+  inset: 0 0 var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade)));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2410,6 +2411,9 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 .menu-name {
   flex: none;
 }
+.menu-match {
+  font-weight: 700;
+}
 .menu-desc, .menu-empty {
   flex: 1 1 auto;
   min-width: 0;
@@ -3105,6 +3109,11 @@ body.focus-view .focus-out {
 }
 .user-actions button.rewind {
   position: static;
+}
+/* While the list of your messages is open over the right side of the log, the buttons sit at the message's left end. */
+body.outline-open .user-actions {
+  right: auto;
+  left: 8px;
 }
 button.fork {
   display: flex;

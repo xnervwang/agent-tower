@@ -196,11 +196,12 @@
     return m ? { mediaType: m[1], data: m[2], bytes: Math.floor(m[2].length * 3 / 4) } : null;
   }
 
-  /* What Esc does: close the open box, else close the list, else stop a running turn. Null when there is nothing
-     to do. */
-  function escapeAction({ box = false, menu = false, status = 'idle' } = {}) {
+  /* What Esc does: close the open box, else close the list, else close the list of your messages, else stop a
+     running turn. Null when there is nothing to do. */
+  function escapeAction({ box = false, menu = false, outline = false, status = 'idle' } = {}) {
     if (box) return 'closeBox';
     if (menu) return 'closeMenu';
+    if (outline) return 'closeOutline';
     return status && status !== 'idle' ? 'abort' : null;
   }
 

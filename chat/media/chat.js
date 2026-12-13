@@ -2099,6 +2099,8 @@
     navBtn.setAttribute('aria-pressed', outlineOpen ? 'true' : 'false');
     navBtn.title = outlineOpen ? 'Hide the list of your messages' : 'Show a list of your messages';
     outlineEl.hidden = !(outlineOpen && rows.length);
+    /* While the list is open, the buttons on your messages move to their left end, out from under it. */
+    document.body.classList.toggle('outline-open', !outlineEl.hidden);
     /* The list is filled only while it is open. */
     if (outlineOpen) fillOutline(rows);
     const subs = entries.filter((e) => e.share).length;
@@ -2313,6 +2315,12 @@
     return null;
   }
   navBtn.addEventListener('click', () => { outlineOpen = !outlineOpen; keep({ outline: outlineOpen }); renderSide(); if (outlineOpen) outlineFilter.focus(); });
+  function closeOutline() {
+    if (!outlineOpen) return;
+    outlineOpen = false;
+    keep({ outline: false });
+    renderSide();
+  }
   $('railTop').addEventListener('click', () => { showStaged(); log.scrollTop = 0; });
   $('railBottom').addEventListener('click', () => { scrollEnd(); stick = true; });
   $('railPrev').addEventListener('click', () => stepTo(-1));
@@ -2358,7 +2366,11 @@
       const b = el('button', 'recent-row');
       b.type = 'button';
       b.title = String(it.title || '');
-      b.append(el('span', 'recent-title', String(it.title || '(untitled)')), el('span', 'recent-meta', [it.agent, it.at ? stamp(it.at) : ''].filter(Boolean).join(' · ')));
+      /* How long ago, as the Claude Code panel lists its recent sessions; the hover has the time. */
+      const ago = it.at && KIT && typeof KIT.age === 'function' ? KIT.age(it.at, hostNow()) : '';
+      const meta = el('span', 'recent-meta', [it.agent, ago ? (ago === 'now' ? 'just now' : ago) : it.at ? stamp(it.at) : ''].filter(Boolean).join(' · '));
+      if (it.at) meta.title = stamp(it.at);
+      b.append(el('span', 'recent-title', String(it.title || '(untitled)')), meta);
       b.addEventListener('click', () => api.postMessage({ type: 'openRecent', id: String(it.id || '') }));
       box.append(b);
     }
@@ -2733,6 +2745,8 @@
   document.addEventListener('click', (e) => {
     if (!infoBox.hidden) closeInfo();
     if (bgEl.open && !bgEl.contains(e.target)) bgEl.open = false;
+    /* The list of your messages closes on a click anywhere else, as a popup does. */
+    if (outlineOpen && !outlineEl.contains(e.target) && !navBtn.contains(e.target)) closeOutline();
   });
 
   /* The open permission request the number keys answer: the oldest one still waiting, if any. */
@@ -2778,9 +2792,10 @@
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
     if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
-      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open, menu: !!menu, status: head ? head.status : 'idle' });
+      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle' });
       if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
+      else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
       else if (act === 'abort') { e.preventDefault(); stopTurn(); }
       return;
     }
@@ -3312,6 +3327,16 @@
   }
   const slashCommands = (query) => C.slashItems(commands, pageCommands(), query);
 
+  /* A row's name with the letters typed so far in bold, as the Claude Code panel shows its matches. */
+  function matchName(lead, name, query) {
+    const box = el('span', 'menu-name');
+    const n = String(name || '');
+    const q = String(query || '').toLowerCase();
+    const at = q ? n.toLowerCase().indexOf(q) : -1;
+    if (at < 0) { box.textContent = `${lead}${n}`; return box; }
+    box.append(`${lead}${n.slice(0, at)}`, el('b', 'menu-match', n.slice(at, at + q.length)), n.slice(at + q.length));
+    return box;
+  }
   function renderMenu() {
     if (!menu) { closeMenu(); return; }
     const rows = [];
@@ -3324,8 +3349,8 @@
       row.setAttribute('role', 'option');
       if (menu.kind === 'slash') {
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
-        row.append(el('span', 'menu-name', `/${it.name}`), el('span', 'menu-desc', it.description || ''));
-      } else row.append(icon('file'), el('span', 'menu-name', it.name), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
+        row.append(matchName('/', it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
+      } else row.append(icon('file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
     });
     if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : 'No file matches'));
@@ -3731,7 +3756,14 @@
   const gutter = () => document.body.style.setProperty('--sb', `${Math.max(0, log.offsetWidth - log.clientWidth)}px`);
   gutter();
   /* The bottom bar's height: the bar floats over the log, which keeps that much room below its last row. */
-  const floatH = () => document.body.style.setProperty('--float-h', `${bottom.offsetHeight}px`);
+  const floatH = () => {
+    document.body.style.setProperty('--float-h', `${bottom.offsetHeight}px`);
+    /* From the top of the message box to the bottom of the page: what the empty page's words are centred above, which a
+       list or the model popup opening over the box does not change. */
+    const b = bottom.getBoundingClientRect();
+    const f = form.getBoundingClientRect();
+    if (b.height && f.height) document.body.style.setProperty('--box-h', `${Math.round(b.bottom - f.top)}px`);
+  };
   floatH();
   /* When the log is resized, or the bottom bar grows (a list, attachments, a status line), a log scrolled to its end
      stays there. */
