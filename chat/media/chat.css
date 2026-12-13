@@ -2307,7 +2307,8 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 .ring-label {
   display: none;
 }
-/* An outline once 15% of the window or less is left, as Claude Code Plus draws its meter. */
+/* An outline when the context runs low: 15% of the window or less left, or less than that before the point where the
+   agent compacts (chat.js applyHead). */
 .ring.low {
   outline: 1px solid var(--vscode-editorWarning-foreground);
   outline-offset: -2px;

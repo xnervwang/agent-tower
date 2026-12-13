@@ -69,6 +69,19 @@ test('a conversation without a compaction point or a window keeps the plain hove
   assert.deepEqual(R.meterLines(null, ''), []);
 });
 
+test('a ring with a compaction point is outlined from 15% of the window before that point; one without keeps the 15%-left rule', () => {
+  /* 784,800 - 0.15 × 828,400 = 660,540, about 80% of the window. */
+  assert.equal(R.lowBeforeCompact(codexHead({ input: 660539, contextUsed: 660539 })), false);
+  assert.equal(R.lowBeforeCompact(codexHead({ input: 660540, contextUsed: 660540 })), true);
+  assert.equal(R.lowBeforeCompact(codexHead({ input: 800000, contextUsed: 800000 })), true, 'past the point');
+  assert.equal(R.lowBeforeCompact(codexHead({ compactAt: 100000, compactSource: 'limit', input: 0, contextUsed: 0, totals: undefined })), false,
+    'nothing in use yet, even below a low limit');
+  assert.equal(R.lowBeforeCompact(codexHead({ compactAt: 400000, compactSource: 'limit', input: 300000, contextUsed: 300000 })), true, 'from a limit too');
+  assert.equal(R.lowBeforeCompact({ ...codexHead(), compactAt: null }), null, "no point: the page's own rule");
+  assert.equal(R.lowBeforeCompact({ ...codexHead(), contextWindow: 0 }), null);
+  assert.match(PAGE, /const early = R\.lowBeforeCompact\(h\);\n\s*ring\.classList\.toggle\('low', early != null \? early : C\.ringLow\(pct\)\);/);
+});
+
 test("the page writes the meter's lines over the plain hover, with the effort the conversation is set to, and loads the ring's script before its own", () => {
   assert.match(PAGE, /ringPlain = ring\.title;\n\s*paintMeter\(\);/, 'after the plain hover');
   assert.match(PAGE, /const lines = R\.meterLines\(head, optionSels\.effort\.dataset\.current \|\| ''\);\n\s*ring\.title = lines\.length \? `\$\{lines\.join\('\\n'\)\}/);

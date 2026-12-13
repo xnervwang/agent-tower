@@ -2442,8 +2442,10 @@
     ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(0, (pct / 100) * RING - RING_CAPS) : 0} ${RING}`);
     ringFill.style.visibility = pct ? '' : 'hidden';
     ring.classList.toggle('high', pct != null && pct >= 85);
-    /* An outline once 15% of the window or less is left, as Claude Code Plus draws its meter. */
-    ring.classList.toggle('low', C.ringLow(pct));
+    /* An outline once 15% of the window or less is left, as Claude Code Plus draws its meter; for an agent that says
+       where it compacts, from 15% of the window before that point, as Codex Plus draws its own. */
+    const early = R.lowBeforeCompact(h);
+    ring.classList.toggle('low', early != null ? early : C.ringLow(pct));
     ring.classList.toggle('empty', pct == null);
     ringLabel.textContent = pct == null ? '' : `${pct}%`;
     const costLine = h.costText ? `\nCost so far: ${h.costText}` : '';

@@ -10,7 +10,8 @@
  * meterLines() is the hover of a conversation whose agent says where it compacts on its own (head().compactAt; Codex
  * does), in the layout of Codex Plus's context box: the model and the share in use, the window, what is in it and what
  * is free, where the agent compacts and how far off that is, and the conversation's tokens so far. A conversation
- * without that point keeps the ring's plain hover.
+ * without that point keeps the ring's plain hover. lowBeforeCompact() outlines such a ring ahead of that point instead
+ * of when little of the window is left.
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
@@ -54,5 +55,18 @@
     return lines;
   }
 
-  return { meterLines, SOURCES };
+  /* How far before the compaction point, as a share of the window, the ring is outlined: Codex compacts at about 94.7% of
+     the window it reports, so the outline comes at about 80%, where Codex Plus outlines its meter. */
+  const LOW_BEFORE = 0.15;
+  /* Whether the ring of a head with a compaction point and a window is outlined, once some context is in use; null
+     without them, for the page's own rule (composer.js ringLow). */
+  function lowBeforeCompact(h) {
+    const at = h ? num(h.compactAt) : 0;
+    const window = h ? num(h.contextWindow) : 0;
+    if (!at || !window) return null;
+    const used = num(h.contextUsed);
+    return used > 0 && used >= at - LOW_BEFORE * window;
+  }
+
+  return { meterLines, lowBeforeCompact, SOURCES, LOW_BEFORE };
 }));
