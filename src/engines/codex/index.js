@@ -259,6 +259,14 @@ function createEngine(ctx = {}) {
     entry.ready = (async () => {
       const launch = launchOf(channel, { program: channel.program ? '' : await program(), args: ['app-server'], baseEnv });
       if (!launch) throw new EngineError('notFound', 'Codex is not installed: no codex program on PATH or in Codex\'s VS Code extension');
+      /* A channel's own program given as npm's codex.cmd: on Windows a script starts only through a shell, which neither
+         this window nor a runner uses, so the codex.exe it runs is started instead. */
+      if ((ctx.platform || process.platform) === 'win32' && /\.cmd$/i.test(launch.command)) {
+        const exe = cmdTarget(launch.command, { arch: ctx.arch || process.arch });
+        if (!exe) throw new EngineError('notFound', `The program of the Codex channel "${key}", ${launch.command}, is a script that starts no codex.exe here. Give the path of codex.exe itself.`);
+        log(`channel ${key}: ${launch.command} starts ${exe}, which is started instead`);
+        launch.command = exe;
+      }
       const handle = await startAppServer({ program: launch.command, args: launch.args, env: { ...launch.env, [HOST_ENV]: String(hostPid) } }, {
         clientInfo: { name: 'agent_plus', title: 'Agent Plus', version },
         log,

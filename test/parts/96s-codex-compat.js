@@ -121,6 +121,22 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     } catch (e) { bad(`a conversation started through codex.cmd: ${(e && e.stack) || e}`); } finally { await engine.dispose(); }
   }
 
+  /* ── a channel's own program given as codex.cmd, on Windows ── */
+  {
+    const given = npmPrefix('codex-npm-channel');
+    const bare = npmPrefix('codex-npm-channel-bare', { at: 'none' });
+    const started = [];
+    const spawn = (command) => { started.push(command); throw new Error('not started in this check'); };
+    const engineOf = (program) => createEngine({ channels: () => [{ name: 'Mine', program, args: [], env: {} }], env: process.env, platform: 'win32', arch: 'x64', spawn });
+    const one = engineOf(given.cmd), two = engineOf(bare.cmd);
+    const refused = await two.listSessions().then(() => null, (e) => e);
+    await one.listSessions().catch(() => {});
+    eq([started[0], refused && refused.code, /Give the path of codex\.exe itself/.test((refused && refused.message) || ''), started.length],
+      [given.exe, 'notFound', true, 1],
+      'on Windows a channel whose program is npm\'s codex.cmd starts the codex.exe behind it, and one with none behind it says to give codex.exe');
+    await one.dispose(); await two.dispose();
+  }
+
   /* ── with no lock list, the host records alone ── */
   if (H.seesLocks()) {
     note('the host records alone, on a system with no lock list: this system lists held locks (96h has the records alone with a stand-in /proc)');
