@@ -31,10 +31,12 @@
  *   owns(id)                   whether a conversation id is this engine's (a boolean or a Promise of one). Asked only
  *                              for an id the router has not seen listed or created, such as a tab VS Code restored,
  *                              which may be a conversation the engine started and that has had no message yet.
- *   listSessions()             Promise of the engine's conversations, each SessionInfo: { id, title, cwd, createdAt,
+ *   listSessions(opts)         Promise of the engine's conversations, each SessionInfo: { id, title, cwd, createdAt,
  *                              lastActiveAt, status: 'working' | 'waiting' | 'idle', waitingFor?: { kind: 'permission' |
  *                              'question', tool }, lastUserAt, lastReplyAt }, times in epoch milliseconds, plus
- *                              `channel`, the channel the conversation last ran on, if the engine knows
+ *                              `channel`, the channel the conversation last ran on, if the engine knows. opts, when
+ *                              given, is { folders }: the folders whose conversations the caller wants, which an engine
+ *                              that lists only its newest conversations lists in full
  *   onDidChangeSessions(fn)    { dispose }; fn({ sessionId }) when one changes, fn({}) when the list does
  *   createSession(cwd, opts)   Promise of a new Conversation. opts: { model?, channel?, effort? }, `model` without the
  *                              engine's prefix and `channel` a name from ctx.channels(). The program may start only

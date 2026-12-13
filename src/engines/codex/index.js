@@ -30,15 +30,20 @@ const { configFor, skillsConfigOf, tidy } = require('./codex-config');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
 const { createUnsentIds } = require('../unsent-ids');
+const FEATURES = require('./features');
 
 const ID = 'codex';
 const LABEL = 'Codex';
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LIST_LIMIT = 100;
 const LIST_PAGES = 3;
+/* Pages of the conversations in the window's folders: at most this many hundred of them. */
+const FOLDER_PAGES = 20;
 /* The source kinds of conversations a person started: Codex's terminal interface, an editor, and an app-server client
    such as this one. `codex exec` runs and subagents' conversations are left out. */
 const LIST_SOURCES = Object.freeze(['cli', 'vscode', 'appServer']);
+/* The source kinds of sub-agents' conversations. */
+const SUBAGENT_SOURCES = Object.freeze(['subAgent', 'subAgentReview', 'subAgentCompact', 'subAgentThreadSpawn', 'subAgentOther']);
 const RESUME_RETRY_MS = 2000;
 /* After thread/unsubscribe, an app-server that keeps running can hold the conversation's lock for about a minute. */
 const MOVE_WAIT_MS = 75000;
@@ -138,6 +143,16 @@ function createEngine(ctx = {}) {
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
   let models = [];
   let modelsAt = 0;
+  /* The parts of the engine in files of their own (src/engines/codex/features.js), made once the engine is. */
+  let features = [];
+  const each = (name, ...args) => {
+    const out = [];
+    for (const f of features) {
+      if (typeof f[name] !== 'function') continue;
+      try { out.push(f[name](...args)); } catch (e) { log(`${name}: ${e.message}`); }
+    }
+    return out;
+  };
 
   const fireSessions = (ev) => { for (const fn of [...sessionListeners]) { try { fn(ev); } catch (e) { log(`session listener: ${e.message}`); } } };
 
@@ -149,6 +164,7 @@ function createEngine(ctx = {}) {
     const threadId = String(p.threadId || (p.thread && p.thread.id) || '');
     const conv = threadId && open.get(threadId);
     if (conv) conv._onNotification(method, p);
+    each('onNotification', method, p);
     if (method === 'thread/started' || method === 'thread/status/changed' || method === 'thread/name/updated' || method === 'turn/completed'
       || method === 'thread/archived' || method === 'thread/deleted') fireSessions(threadId ? { sessionId: threadId } : {});
   }
@@ -207,6 +223,8 @@ function createEngine(ctx = {}) {
     return models;
   }
 
+  /* The approval policy and sandbox an answer to thread/start or thread/resume reports. */
+  const policyOf = (r) => (r && r.approvalPolicy ? { approvalPolicy: r.approvalPolicy, sandbox: r.sandbox || null } : null);
   /* The model each conversation last ran with, as the list and the requests that opened it said. */
   const threadModels = new Map();
   const noteModel = (id, model) => { if (id && model) threadModels.set(String(id), String(model).replace(/^codex\//, '')); };
@@ -250,7 +268,7 @@ function createEngine(ctx = {}) {
 
   function wrap(s, channelName, thread, extra = {}) {
     const conv = createConversation({
-      server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, log, models: () => models,
+      server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, policy: extra.policy, log, models: () => models,
       channel: channelName,
       channels: () => channelsOf().map((c) => c.name),
       /* A conversation moves between turns. This window's app-server lets it go (stopping when nothing else of its
@@ -285,6 +303,9 @@ function createEngine(ctx = {}) {
       },
     });
     conv.engine = ID;
+    for (const more of each('conversation', conv)) {
+      for (const [k, v] of Object.entries(more || {})) if (!(k in conv)) conv[k] = v;
+    }
     open.set(conv.id, conv);
     return conv;
   }
@@ -306,6 +327,22 @@ function createEngine(ctx = {}) {
     return '';
   }
 
+  /* Throws an `elsewhere` error when another process has `id` loaded: `done` is what would have been done to it. */
+  function refuseHeld(id, s, done, who = 'it') {
+    const where = holderOf(id, s);
+    if (where) throw new EngineError('elsewhere', `Not ${done}: ${who} is open in ${where}. Close it there first.`);
+  }
+  /* The ids of `id`'s sub-agents and theirs, [] when Codex does not list them. */
+  async function subAgentsOf(s, id) {
+    try {
+      const r = await s.request('thread/list', { limit: 100, ancestorThreadId: id, modelProviders: [], sourceKinds: SUBAGENT_SOURCES });
+      return ((r && r.data) || []).map((t) => String((t && t.id) || '')).filter((x) => x && x !== id);
+    } catch (e) {
+      log(`thread/list of ${id}'s sub-agents: ${e.message}`);
+      return [];
+    }
+  }
+
   /* Where another process has `id` loaded, or '' when none does or this system cannot tell before trying. This
      window's own app-servers, on any channel, do not count. */
   function holderOf(id, s) {
@@ -318,7 +355,7 @@ function createEngine(ctx = {}) {
           : kind === 'exec' ? '`codex exec`' : `another Codex process (pid ${held.join(', ')})`;
   }
 
-  return {
+  const engine = {
     id: ID,
     label: LABEL,
     loginArgs: ['login'],
@@ -328,21 +365,36 @@ function createEngine(ctx = {}) {
       if (open.has(id) || unsent.get(id)) return true;
       try { const s = await server(); await s.request('thread/read', { threadId: id, includeTurns: false }); return true; } catch (_) { return false; }
     },
-    async listSessions() {
+    /* The newest conversations on this machine, and every one whose folder is exactly one of opts.folders: Codex
+       filters by folder only by an exact match, so a conversation in a folder below one of them is listed only among
+       the newest. */
+    async listSessions(opts = {}) {
       const s = await server();
       /* An empty modelProviders lists every provider's conversations: a conversation keeps the provider it ran on, and
          a channel can run another. */
-      const threads = [];
-      let cursor = null;
-      for (let i = 0; i < LIST_PAGES; i++) {
-        const r = await s.request('thread/list', { limit: LIST_LIMIT, sortKey: 'updated_at', modelProviders: [], sourceKinds: LIST_SOURCES, ...(cursor ? { cursor } : {}) });
-        threads.push(...((r && r.data) || []));
-        cursor = r && r.nextCursor;
-        if (!cursor) break;
-      }
+      const pages = async (pagesMax, extra) => {
+        const out = [];
+        let cursor = null;
+        for (let i = 0; i < pagesMax; i++) {
+          const r = await s.request('thread/list', { limit: LIST_LIMIT, sortKey: 'updated_at', modelProviders: [], sourceKinds: LIST_SOURCES, ...extra, ...(cursor ? { cursor } : {}) });
+          out.push(...((r && r.data) || []));
+          cursor = r && r.nextCursor;
+          if (!cursor) break;
+        }
+        return out;
+      };
+      const folders = [...new Set((opts && Array.isArray(opts.folders) ? opts.folders : []).map(String).filter(Boolean))];
+      const [newest, inFolders] = await Promise.all([pages(LIST_PAGES, {}), folders.length ? pages(FOLDER_PAGES, { cwd: folders }) : []]);
+      const seen = new Set();
+      const threads = newest.concat(inFolders).filter((t) => t && t.id && !seen.has(t.id) && seen.add(t.id));
       const channel = pick().name;
       for (const t of threads) noteModel(t && t.id, t && t.model);
-      return threads.map(sessionInfoOf).filter(Boolean).map((info) => ({ ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel }));
+      return threads.map((t) => {
+        const info = sessionInfoOf(t);
+        if (!info) return null;
+        for (const more of each('sessionInfo', info, t)) Object.assign(info, more || {});
+        return { ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel };
+      }).filter(Boolean);
     },
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
     async createSession(cwd, opts = {}) {
@@ -356,7 +408,7 @@ function createEngine(ctx = {}) {
       const config = await openConfig(s, model || (def ? String(def.model || def.id || '') : ''));
       const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(opts.ephemeral ? { ephemeral: true } : {}), ...(config ? { config } : {}) });
       noteModel(r.thread && r.thread.id, r.model || model);
-      const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '' });
+      const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '', policy: policyOf(r) });
       unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.ephemeral === true });
       fireSessions({ sessionId: conv.id });
       return conv;
@@ -380,7 +432,7 @@ function createEngine(ctx = {}) {
       }
       unsent.drop(id);
       noteModel(id, r.model);
-      return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '' });
+      return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r) });
     },
     async runningElsewhere(id) {
       if (open.has(id) || unsent.get(id)) return '';
@@ -400,11 +452,16 @@ function createEngine(ctx = {}) {
     canRename: () => true,
     async renameSession(id, title) {
       const s = await server();
+      refuseHeld(id, s, 'renamed');
       await s.request('thread/name/set', { threadId: id, name: String(title || '') });
       fireSessions({ sessionId: id });
     },
+    /* Deleting a conversation another process has loaded, or whose sub-agent it has, would take the history away from
+       under it, so either is refused. */
     async deleteSession(id) {
       const s = await server();
+      refuseHeld(id, s, 'deleted');
+      for (const child of await subAgentsOf(s, id)) refuseHeld(child, s, 'deleted', 'its sub-agent');
       const conv = open.get(id);
       if (conv) conv.dispose();
       unsent.drop(id);
@@ -439,12 +496,22 @@ function createEngine(ctx = {}) {
       return historyEvents(r && r.thread);
     },
     async dispose() {
+      each('dispose');
       for (const c of [...open.values()]) c.dispose();
       const all = [...servers.values()];
       servers.clear();
       await Promise.all(all.map((e) => e.ready.then((h) => h.stop(), () => {})));
     },
   };
+  const api = { ctx, log, server, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features };
+  features = FEATURES.map((m) => {
+    try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
+  });
+  api.features = features;
+  for (const f of features) {
+    for (const [k, v] of Object.entries(f.engine || {})) if (!(k in engine)) engine[k] = v;
+  }
+  return engine;
 }
 
 module.exports = { createEngine, modelInfoOf, bundledCodex, codexExtension, ID, LABEL };

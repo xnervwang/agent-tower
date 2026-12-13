@@ -8,7 +8,7 @@
  * OpenCode (chat/src/opencode/index.js), Claude Code and Codex behind one set of calls. This file is the one place that
  * knows that module's names; the rest of src/host/ sees:
  *
- *   listSessions()               Promise<SessionInfo[]>
+ *   listSessions(opts)           Promise<SessionInfo[]>; opts { folders } is handed to the engines
  *   onDidChangeSessions(fn)      { dispose }
  *   createSession(cwd, opts)     Promise of the new session object
  *   renameSession(id, title)     Promise; OpenCode 1 refuses it
@@ -106,7 +106,7 @@ function createBackend({ options = {}, load, onError } = {}) {
 
   return {
     get started() { return !!made; },
-    listSessions: () => call('listSessions').then((l) => (Array.isArray(l) ? l.map(normInfo).filter(Boolean) : [])),
+    listSessions: (opts) => call('listSessions', opts).then((l) => (Array.isArray(l) ? l.map(normInfo).filter(Boolean) : [])),
     onDidChangeSessions(fn) {
       listeners.add(fn);
       if (made) hook();

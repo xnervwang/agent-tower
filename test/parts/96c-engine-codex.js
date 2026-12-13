@@ -76,6 +76,27 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq(replay.map((e) => [e.type, e.at]), [['turnStart', 1797000000000], ['userMessage', 1797000000000], ['toolCall', 0], ['toolResult', 0], ['text', 0],
       ['toolCall', 1797000010000], ['toolResult', 1797000011000], ['turnEnd', 1797000059000]],
     'a replayed item without a recorded time gets 0, while a user message keeps its turn\'s start');
+    const spawn = { type: 'collabAgentToolCall', id: 'sp', tool: 'spawnAgent', status: 'completed', senderThreadId: 'p', prompt: 'Read the tests\nand report',
+      receiverThreadIds: ['k1', 'k2'], agentsStates: { k1: { status: 'running' }, k2: { status: 'errored', message: 'boom' } } };
+    eq(mapper.subagentEventsOf(spawn), [
+      { type: 'subagent', childId: 'k1', title: 'Read the tests', status: 'running', toolId: 'sp' },
+      { type: 'subagent', childId: 'k2', title: 'Read the tests', status: 'failed', toolId: 'sp', error: 'boom' }],
+    'a spawning call gives a subagent event per sub-agent, titled by its prompt\'s first line, with its state and the call as its tool');
+    eq([mapper.subagentEventsOf({ type: 'collabAgentToolCall', id: 'w', tool: 'wait', receiverThreadIds: ['k1'], agentsStates: { k1: { status: 'completed' } } }),
+      mapper.subagentEventsOf({ type: 'collabAgentToolCall', id: 'w2', tool: 'sendInput', receiverThreadIds: ['k1'], agentsStates: {} }),
+      mapper.subagentEventsOf({ type: 'subAgentActivity', id: 'v', agentThreadId: 'k1', agentPath: '/root/explorer', kind: 'interrupted' })],
+    [[{ type: 'subagent', childId: 'k1', title: '', status: 'done' }], [],
+      [{ type: 'subagent', childId: 'k1', title: 'explorer', status: 'stopped' }]],
+    'a later call on a sub-agent gives its state with no title, one with no state gives none, and a sub-agent activity gives its kind as the state');
+    const live = [];
+    const lm = mapper.createLiveMapper((e) => live.push(e), { now: () => 5 });
+    lm.handle('item/completed', { threadId: 'p', turnId: 't', item: spawn });
+    lm.handle('item/completed', { threadId: 'p', turnId: 't', item: { type: 'subAgentActivity', id: 'v2', agentThreadId: 'k1', agentPath: 'explorer', kind: 'completed' } });
+    const kids = (evs) => evs.filter((e) => e.type === 'subagent').map((e) => [e.childId, e.status]);
+    const played = mapper.historyEvents({ turns: [{ id: 't', status: 'completed', items: [spawn,
+      { type: 'subAgentActivity', id: 'v2', agentThreadId: 'k1', agentPath: 'explorer', kind: 'completed' }] }] });
+    eq([kids(live), kids(played)], [[['k1', 'running'], ['k2', 'failed'], ['k1', 'done']], [['k1', 'running'], ['k2', 'failed'], ['k1', 'done']]],
+      'the sub-agent events come both live and in a replayed thread');
     const failed = mapper.toolResultOf({ type: 'commandExecution', id: 'c', command: 'false', status: 'failed', aggregatedOutput: 'boom', exitCode: 2 });
     eq(failed, { id: 'c', content: 'boom\nExit code 2', isError: true }, 'a failed command\'s result has its output and exit code and is marked as an error');
     const info = mapper.sessionInfoOf({ id: 'x', name: null, preview: 'First line\nsecond', cwd: '/w', createdAt: 1797000000, updatedAt: 1797000100, status: { type: 'active', activeFlags: ['waitingOnUserInput'] } });
@@ -135,6 +156,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     stub.respondPermission('7', 'allowSession');
     eq([await command, await patch, await allowed], [{ decision: { denied: { rejection: 'The user denied this request.' } } }, { decision: 'abort' }, { decision: 'approved_for_session' }],
       'a denied approval of Codex\'s first protocol is its denied object with the text the model is told; stopping is abort, and an approval for the session is approved_for_session');
+    eq(stub.runsUnasked(), null, 'a conversation Codex reported no approval policy for does not know whether it runs tools unasked');
     const unknown = await stub._onServerRequest('item/tool/call', { threadId: tid, turnId: 't', callId: 'x4', tool: 'lookup', arguments: {} }, 8).then(() => 'answered', (e) => e);
     eq(unknown && [unknown.code, unknown.message], [-32601, 'Method not found: item/tool/call'], 'a request the conversation does not know, such as a dynamic tool\'s call, is answered with method not found rather than a null result');
     stub.dispose();
@@ -221,7 +243,11 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const models = await engine.listModels();
     eq([models.map((m) => m.id), (await engine.defaultModel()).id, modelInfoOf({ id: 'm', supportedReasoningEfforts: [] }).supports.reasoning],
       [['codex/gpt-test', 'codex/gpt-other', 'codex/gpt-mini'], 'codex/gpt-test', 'none'], 'models carry the engine\'s prefix, the default one is Codex\'s, and one without effort levels has no reasoning setting');
-    const listed = requests().filter((r) => r.method === 'thread/list').pop();
+    const inOld = await engine.listSessions({ folders: ['/old-project', '/w'] });
+    eq([inOld.map((x) => x.title), requests().filter((r) => r.method === 'thread/list' && r.params.cwd).pop().params.cwd],
+      [['Parser fix', 'From last year'], ['/old-project', '/w']],
+      'asked for its folders, the list has every conversation in them besides the newest, which Codex filters by exact folder');
+    const listed = requests().filter((r) => r.method === 'thread/list' && !r.params.cwd && !r.params.ancestorThreadId).pop();
     eq([listed.params.modelProviders, listed.params.sourceKinds], [[], ['cli', 'vscode', 'appServer']],
       'the list asks for every model provider\'s conversations from the terminal, editors and app-server clients, not `codex exec` runs or subagents');
     await conv.setOption('effort', 'high');
@@ -272,6 +298,48 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       const there = await c2.send('hello');
       eq(there.reason, 'endTurn', 'and its next message runs on the new channel');
     } finally { await two.dispose(); }
+    /* A part of the engine kept in a file of its own (features.js), and the fake answering a method for it. */
+    const features = require(path.join(dir, 'features.js'));
+    const heard = [], disposed = [];
+    const part = { create: (api) => ({
+      engine: { hello: async () => (await api.server()).request('test/hello', {}), label: () => 'not this' },
+      conversation: (c) => ({ partOf: () => c.id, send: () => 'not this' }),
+      onNotification: (m) => heard.push(m),
+      sessionInfo: (info, t) => ({ tag: `${t.id.slice(-1)}` }),
+      dispose: () => disposed.push(true),
+    }) };
+    const extra = path.join(tmp('codex-fake-extra'), 'hello.js');
+    fs.writeFileSync(extra, "module.exports = { handle: (m, p, f) => m === 'test/hello' && (f.reply({ hi: true }), true) };\n");
+    features.push(part);
+    const withPart = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra } }], env: process.env });
+    try {
+      const cp = await withPart.createSession('/w');
+      await cp.send('hello');
+      const rows = await withPart.listSessions();
+      eq([await withPart.hello(), withPart.label, cp.partOf() === cp.id, typeof cp.send, heard.includes('turn/completed'), rows.map((r) => r.tag)],
+        [{ hi: true }, 'Codex', true, 'function', true, ['1']],
+        'a part of the engine in a file of its own adds engine and conversation methods without replacing any, hears the notifications, adds to the listed rows, and the fake answers its method');
+    } finally {
+      await withPart.dispose();
+      features.splice(features.indexOf(part), 1);
+    }
+    eq(disposed, [true], 'and it is told when the engine is disposed');
+
+    /* The mode a conversation ran in comes back when it is opened again, and runsUnasked() follows the mode. */
+    {
+      const full = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
+        env: { FAKE_CODEX_RESUME_POLICY: JSON.stringify({ approvalPolicy: 'never', sandbox: { type: 'dangerFullAccess' } }) } }], env: process.env });
+      try {
+        const fresh = await full.createSession('/w', {});
+        const before = fresh.runsUnasked();
+        await fresh.setOption('mode', 'full-access');
+        const after = fresh.runsUnasked();
+        const reopened = await full.session('01a2dddd-0000-7000-8000-0000000000d1', { cwd: '/w' });
+        eq([before, after, reopened.options().find((o) => o.id === 'mode').value, reopened.runsUnasked()], [false, true, 'full-access', true],
+          'a new conversation Codex runs asking says so, Full access runs unasked, and one opened again after running with full access keeps that mode');
+        fresh.dispose(); reopened.dispose();
+      } finally { await full.dispose(); }
+    }
 
     /* A conversation closed on one channel stays loaded in that channel's app-server for a while; opening it again
        uses that app-server rather than calling it held elsewhere. */
@@ -357,11 +425,28 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       eq([owned, /pid 4242/.test(where[0]), where[1], refused && refused.code, refused && refused.engine, refused && refused.temporary, await restarted.owns(unsentId)],
         [true, true, '', 'notKept', 'codex', false, false],
         'after a restart, a conversation started with no message is still Codex\'s and the old app-server\'s lock does not count as open elsewhere; opening it fails with notKept, and the engine then drops it');
+      const refusedOf = (pr) => pr.then(() => null, (e) => e && [e.code, e.message]);
+      eq([await refusedOf(restarted.deleteSession(sent)), await refusedOf(restarted.renameSession(sent, 'New name'))],
+        [['elsewhere', 'Not deleted: it is open in another Codex process (pid 4242). Close it there first.'],
+          ['elsewhere', 'Not renamed: it is open in another Codex process (pid 4242). Close it there first.']],
+        'a conversation another process has loaded is neither deleted nor renamed, and the refusal says where it is open');
+      eq(requests().some((r) => (r.method === 'thread/delete' || r.method === 'thread/name/set') && r.params.threadId === sent), false, 'and neither request reaches Codex');
       fs.mkdirSync(path.join(heldProc, '4242'), { recursive: true });
       fs.writeFileSync(path.join(heldProc, '4242', 'cmdline'), '/usr/bin/codex\0app-server\0');
       fs.writeFileSync(path.join(heldProc, '4242', 'environ'), `${HOST_ENV}=4100\0`);
       eq(await restarted.runningElsewhere(sent), 'Agent Plus in another window', 'a conversation another window\'s Agent Plus holds is said to be open there');
     } finally { await restarted.dispose(); }
+    /* Deleting a conversation whose sub-agent another process has loaded. */
+    const parent = '01a2eeee-0000-7000-8000-0000000000b1', child = '01a2eeee-0000-7000-8000-0000000000b2';
+    fs.writeFileSync(path.join(heldProc, 'locks'), `${lockLine(1, 4343, child)}\n`);
+    const withChild = createEngine({ channels: withEnv({ FAKE_CODEX_CHILD: `${parent}:${child}` }), env: { ...process.env, CODEX_HOME: codexHome }, version: '9.9.9', proc: heldProc });
+    try {
+      const r = await withChild.deleteSession(parent).then(() => null, (e) => e && [e.code, e.message]);
+      eq(r, ['elsewhere', 'Not deleted: its sub-agent is open in another Codex process (pid 4343). Close it there first.'], 'nor is one whose sub-agent another process has loaded');
+      fs.writeFileSync(path.join(heldProc, 'locks'), '');
+      await withChild.deleteSession(parent);
+      eq(requests().filter((x) => x.method === 'thread/delete' && x.params.threadId === parent).length, 1, 'once nothing else holds them, it is deleted');
+    } finally { await withChild.dispose(); }
   } catch (e) {
     bad(`the stand-in run failed: ${(e && e.stack) || e}; log: ${lines.slice(-5).join(' | ')}`);
   } finally {
