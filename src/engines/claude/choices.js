@@ -15,6 +15,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { writeAtomic } = require('../../files');
 
 const FILE = 'claude-choices.json';
 const MAX = 2000;
@@ -34,9 +35,7 @@ function createChoices({ dir = '', now = Date.now, log = () => {} } = {}) {
     const kept = Object.entries(all).filter(([, e]) => e && typeof e === 'object').sort((a, b) => (Number(b[1].at) || 0) - (Number(a[1].at) || 0)).slice(0, MAX);
     try {
       fs.mkdirSync(dir, { recursive: true });
-      const part = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(part, JSON.stringify(Object.fromEntries(kept)));
-      fs.renameSync(part, file);
+      writeAtomic(file, JSON.stringify(Object.fromEntries(kept)));
     } catch (e) { log(`the model and effort chosen for a conversation could not be kept: ${e.message}`); }
   };
   return {

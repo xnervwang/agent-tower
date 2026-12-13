@@ -16,18 +16,25 @@ const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'na-host
 const PY = async () => ({ launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' });
 const json = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
 
-/* A stand-in claude program that keeps the records the real one keeps for install and disable. */
+/* A stand-in claude program that keeps the records the real one keeps for install and disable; on Windows a
+   claude.cmd that starts Node, as npm's launcher does. */
 function fakeClaude(dir, config) {
-  const file = path.join(dir, 'claude');
-  fs.writeFileSync(file, `#!${process.execPath}
-const fs = require('fs'), path = require('path');
+  const body = `const fs = require('fs'), path = require('path');
 const a = process.argv.slice(2), c = ${JSON.stringify(config)};
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return d; } };
 const wr = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v)); };
 fs.appendFileSync(${JSON.stringify(path.join(dir, 'calls'))}, a.join(' ') + '\\n');
 if (a[1] === 'install') { const r = rd(path.join(c, 'plugins', 'installed_plugins.json'), { plugins: {} }); r.plugins[a[2]] = []; wr(path.join(c, 'plugins', 'installed_plugins.json'), r); }
 if (a[1] === 'disable' || a[1] === 'enable') { const s = rd(path.join(c, 'settings.json'), {}); s.enabledPlugins = Object.assign({}, s.enabledPlugins, { [a[2]]: a[1] === 'enable' }); wr(path.join(c, 'settings.json'), s); }
-`, { mode: 0o755 });
+`;
+  if (process.platform !== 'win32') {
+    const file = path.join(dir, 'claude');
+    fs.writeFileSync(file, `#!${process.execPath}\n${body}`, { mode: 0o755 });
+    return file;
+  }
+  fs.writeFileSync(path.join(dir, 'claude.js'), body);
+  const file = path.join(dir, 'claude.cmd');
+  fs.writeFileSync(file, `@"${process.execPath}" "%~dp0claude.js" %*\r\n`);
   return file;
 }
 

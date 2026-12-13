@@ -50,6 +50,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { claudeRecordElsewhere } = require('./machine');
 
 /* How early the program may run a one-shot prompt, and how long after its time one that did not show is dropped. */
 const EARLY_MS = 90000;
@@ -220,7 +221,8 @@ function createJobs({ dir, now = Date.now, isAlive = alive } = {}) {
     for (const n of names) {
       let d;
       try { d = JSON.parse(fs.readFileSync(path.join(home(), 'sessions', n), 'utf8')); } catch (_) { continue; }
-      if (d && d.kind === 'bg' && typeof d.jobId === 'string' && Number.isInteger(d.pid) && isAlive(d.pid)) out.add(d.jobId);
+      /* A session of another machine sharing this home folder runs there, where its pid cannot be looked at. */
+      if (d && d.kind === 'bg' && typeof d.jobId === 'string' && Number.isInteger(d.pid) && (claudeRecordElsewhere(d.pidDomain) || isAlive(d.pid))) out.add(d.jobId);
     }
     return out;
   };

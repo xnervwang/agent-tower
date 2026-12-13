@@ -868,6 +868,13 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     eq([S.openElsewhere(A, { env }), S.openElsewhere(B, { env, alive: () => false }), S.openElsewhere(A, { env, ownPids: [process.pid] }), S.openElsewhere(C, { env })],
       [{ pid: process.pid, kind: 'interactive', entrypoint: 'claude-vscode' }, null, null, null],
       'a conversation is open elsewhere while a live process other than ours names it in the sessions folder');
+    /* A record another machine sharing the home folder wrote: its pid is that machine's, not looked at here. */
+    const other = process.platform === 'linux' ? 'linux:0000000000000000000000000000beef:pid:[4026531836]' : 'linux:0000000000000000000000000000beef:pid:[1]';
+    fs.writeFileSync(path.join(sessionsDir, '999998.json'), JSON.stringify({ pid: 999998, sessionId: B, kind: 'interactive', entrypoint: 'cli', pidDomain: other }));
+    const away = S.openElsewhere(B, { env, alive: () => false });
+    eq([away, S.placeOf({ ...away, cwd: '' }).label], [{ pid: 999998, kind: 'interactive', entrypoint: 'cli', machine: true }, 'another machine sharing this home folder'],
+      'a record of another machine sharing the home folder counts as open there, whether or not its pid runs here');
+    fs.rmSync(path.join(sessionsDir, '999998.json'));
     fs.writeFileSync(path.join(sessionsDir, `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: A, procStart: '1234', kind: 'interactive', entrypoint: 'claude-vscode' }));
     eq([!!S.openElsewhere(A, { env, start: () => '1234' }), S.openElsewhere(A, { env, start: () => '98765' }), !!S.openElsewhere(A, { env, start: () => '' })], [true, null, true],
       'a live process whose start time is not the one its record names is a later process given the same pid, and the conversation is not open in it; where the start time cannot be read, the pid decides');
@@ -993,8 +1000,10 @@ async function launchPart({ eq, root }) {
       read: () => { throw new Error('none'); } });
     eq(winList.slice(0, 2), ['C:\\Users\\me\\.local\\bin\\claude.exe', 'C:\\Users\\me\\AppData\\Roaming\\npm\\claude.cmd'],
       'on Windows the native installer\'s %USERPROFILE%\\.local\\bin and npm\'s %APPDATA%\\npm are looked in');
-    eq([L.findProgram({ env: { PATH: '/nowhere', npm_config_prefix: '/opt/npm' }, platform: 'linux', home, exists: has(['/opt/npm/bin/claude', path.join(home, '.bun', 'bin', 'claude')]) }),
-      /agentPlus\.chat\.claude\.channels/.test(L.NOT_FOUND || '') && /"program"/.test(L.NOT_FOUND || '')], ['/opt/npm/bin/claude', true],
+    /* The places are joined as this system joins paths, as the list above is. */
+    const npmBin = path.join('/opt/npm', 'bin', 'claude');
+    eq([L.findProgram({ env: { PATH: '/nowhere', npm_config_prefix: '/opt/npm' }, platform: 'linux', home, exists: has([npmBin, path.join(home, '.bun', 'bin', 'claude')]) }),
+      /agentPlus\.chat\.claude\.channels/.test(L.NOT_FOUND || '') && /"program"/.test(L.NOT_FOUND || '')], [npmBin, true],
     'with no claude on PATH the first of those places that has one is used, and when none has, the error says which setting names the program');
   }
   const a = L.argsFor({ session: { id: SID }, model: 'sonnet', effort: 'high', permissionMode: 'acceptEdits' });

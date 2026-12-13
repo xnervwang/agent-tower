@@ -393,7 +393,8 @@ function createConversation(opts) {
     }
     const other = elsewhere(id);
     if (other) {
-      const where = other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel' : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
+      const where = other.machine ? 'a Claude Code process on another machine that shares this home folder' : other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel'
+        : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
       throw Object.assign(new Error(`This conversation is open in ${where}; close it there to continue it here.`), { code: 'elsewhere' });
     }
     const ch = pick(channelsOf(), channel);
