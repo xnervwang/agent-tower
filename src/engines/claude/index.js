@@ -41,6 +41,7 @@ const sessions = require('./sessions');
 const { createUnsentIds } = require('../unsent-ids');
 const { createProcesses } = require('./processes');
 const { createSentIds } = require('./sent-ids');
+const { createAccount } = require('./account');
 
 const LIST_MAX = 200;
 const MODELS_FILE = 'claude-models.json';
@@ -75,6 +76,11 @@ function createEngine(ctx = {}) {
      conversation waits for it before it starts (processes.js). */
   const processes = ctx.processes || createProcesses({ dir: ctx.storageDir, log });
   let found = null;
+  /* The engine's part of Account & usage (account.js). */
+  const account = createAccount({ channels, env });
+  if (typeof ctx.onDidChangeChannels === 'function') {
+    try { ctx.onDidChangeChannels(() => account.changed()); } catch (_) { /* no change events */ }
+  }
 
   /* The Claude Code folders the channels use, each listed once with the names of its channels. */
   const homes = () => {
@@ -124,7 +130,15 @@ function createEngine(ctx = {}) {
       program, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
     });
     open.set(c.id, c);
-    let first = !o.sessionId || o.unsent === true;
+    /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
+       it again gets the same object back from conversationOf(), with them attached again. */
+    const dispose = c.dispose;
+    c.dispose = () => { c.letGo = true; account.closed(c.id); dispose(); };
+    attach(c, !o.sessionId || o.unsent === true);
+    return c;
+  };
+  /* The engine's listeners on a conversation, and Account & usage's: `first` while no turn has started in it yet. */
+  const attach = (c, first) => {
     let noted = false;
     c.on((ev) => { if (ev.type === 'title') { const kept = [...summaries.keys()].find((f) => f.endsWith(`${c.id}.jsonl`)); if (kept) summaries.delete(kept); } });
     /* The program has a message sent from here: the conversation is one of a chat page. */
@@ -133,7 +147,7 @@ function createEngine(ctx = {}) {
       if (ev.type === 'turnStart' && first) { first = false; changed({}); }
       if (ev.type === 'turnEnd' || ev.type === 'title') changed({ sessionId: c.id });
     });
-    return c;
+    account.track(c);
   };
 
   const elsewhereOf = (id) => {
@@ -144,7 +158,11 @@ function createEngine(ctx = {}) {
     return other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel' : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
   };
   const conversationOf = async (id, cwd) => {
-    if (open.has(id)) return open.get(id);
+    if (open.has(id)) {
+      const c = open.get(id);
+      if (c.letGo) { c.letGo = false; c.reuse(); attach(c, false); }
+      return c;
+    }
     const l = located(id, cwd);
     const kept = l ? null : unsent.get(id);
     if (l) unsent.drop(id);
@@ -225,6 +243,7 @@ function createEngine(ctx = {}) {
       }
       const file = fileOf(id);
       if (file) { sessions.removeTranscript(file); summaries.delete(file); }
+      account.forget(id);
       unsent.drop(id);
       changed({});
     },
@@ -248,10 +267,13 @@ function createEngine(ctx = {}) {
       return (list || ALIASES).map((m) => modelInfo(m, !!list));
     },
     defaultModel: async () => null,
+    accountInfo: (sessionId) => account.accountInfo(sessionId),
+    onDidChangeAccountInfo: (fn) => account.onDidChangeAccountInfo(fn),
     dispose: async () => {
       for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }
       open.clear();
       listeners.clear();
+      account.dispose();
     },
   };
 }
