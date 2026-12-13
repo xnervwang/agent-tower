@@ -103,11 +103,13 @@ test('package.json: no view, view menu or list command of the chat pages, and co
   assert.strictEqual(c.configuration.properties['agentPlus.chat.conversationLinks'].default, true);
 });
 
-test("through extension.js: a chat page's /history lists the folder's conversations to open one", async () => {
+test("through extension.js: the status bar says a new conversation is starting until its tab opens, and a chat page's /history lists the folder's conversations to open one", async () => {
   extension.activate(context);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
+  control.state.progress.length = 0;
   await control.state.handlers['agentPlus.chat.newConversation']();
+  assert.deepStrictEqual(control.state.progress, [{ location: vscode.ProgressLocation.Window, title: 'Starting a new OpenCode conversation' }]);
   await control.state.handlers['agentPlus.chat.newConversation']();
   const idOf = (u) => u.slice('agentpluschat-session:/'.length).split('/')[0];
   const [a, b] = opened.slice(-2).map(idOf);

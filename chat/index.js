@@ -1008,7 +1008,14 @@ function start(context, log, gate, channel, core) {
     const engine = asked || setting;
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
-    try { s = await backend.createSession(folder(), opts); } catch (e) { usedEngine(engine, e); fail('A new conversation could not be started', e); return ''; }
+    /* The tab opens once the agent has made the conversation, which in a window's first one waits for the agent's
+       program to start; the status bar says so meanwhile. */
+    const making = backend.createSession(folder(), opts);
+    if (typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation) {
+      Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Starting a new ${AGENTS[engine] || AGENTS.opencode} conversation` },
+        () => making.catch(() => null))).catch(() => {});
+    }
+    try { s = await making; } catch (e) { usedEngine(engine, e); fail('A new conversation could not be started', e); return ''; }
     usedEngine(engine);
     if (!s || !s.id) { fail('A new conversation could not be started', 'OpenCode returned no session'); return ''; }
     noteVersion();
