@@ -3008,27 +3008,52 @@ body.focus-view .focus-out {
   height: 8px;
   background: var(--page-bg);
 }
-/* A short fade under it, over the row it cuts through. */
+/* Under it a band of the page's background and then a short fade, so the rows scrolling up stop below it rather than
+   run on under it. */
 #pinned::after {
   content: '';
   position: absolute;
   left: -5px;
   right: -5px;
   top: calc(100% + 1px);
-  height: 10px;
-  background: linear-gradient(var(--page-bg), transparent);
+  height: 16px;
+  background: linear-gradient(var(--page-bg) 50%, transparent);
   pointer-events: none;
 }
+/* Two lines, as the Claude Code panel pins your message; opened, the fold's line count, capped at this share of the
+   window. */
 .pinned-text {
+  flex: 1 1 auto;
   min-width: 0;
-  /* The fold's line count, capped at this share of the window. */
   max-height: 40vh;
   overflow: hidden;
   display: -webkit-box;
-  -webkit-line-clamp: var(--fold-lines, 8);
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+#pinned.open .pinned-text {
+  -webkit-line-clamp: var(--fold-lines, 8);
+}
+.pin-more {
+  flex: none;
+  align-self: flex-start;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  border-radius: 6px;
+}
+.pin-more:hover {
+  color: var(--vscode-foreground);
+  background: var(--pill);
+}
+#pinned.open .pin-more .codicon {
+  transform: rotate(180deg);
 }
 
 /* ---------- narrow log ---------- */

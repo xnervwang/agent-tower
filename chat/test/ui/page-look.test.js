@@ -110,3 +110,9 @@ test('a file picked with @ is marked in the box wherever its token stands as a w
   assert.match(PAGE, /function saveDraft\(\) \{\n\s*clearTimeout\(draftTimer\);\n\s*draftTimer = 0;\n\s*paintMarks\(\);/, 'every change saved to the draft redraws the marks');
   assert.match(CSS, /\.input-marks \{[\s\S]*?color: transparent;[\s\S]*?pointer-events: none;/, 'the layer shows only its marks and never takes the pointer');
 });
+
+test('the pinned message shows two lines and an arrow that opens it, with a band of the page under it', () => {
+  assert.match(PAGE, /pinMore\.hidden = !pinOpen && pinText\.scrollHeight <= pinText\.clientHeight \+ 1;/, 'the arrow only for a longer message');
+  assert.match(PAGE, /if \(pinnedId !== e\.item\.id\) pinOpen = false;/, 'another message pinned starts folded');
+  assert.match(CSS, /#pinned::after \{[^}]*height: 16px;\s*background: linear-gradient\(var\(--page-bg\) 50%, transparent\);/);
+});

@@ -466,7 +466,8 @@ test('a long message of yours or a supervisor\'s folds at agentPlus.chat.foldedM
   assert.equal(P.folds(157, 19.5, 8), false, 'and a pixel more, for rounding');
   assert.equal(P.folds(175.5, 19.5, 8), true, 'nine lines fold');
   assert.equal(P.folds(58.5, 19.5, 2), true, 'three lines fold at two');
-  assert.match(CSS, /\.pinned-text \{[^}]*-webkit-line-clamp: var\(--fold-lines, 8\)/, 'the pinned copy shows as many lines as a folded message');
+  assert.match(CSS, /\.pinned-text \{[^}]*-webkit-line-clamp: 2;/, 'the pinned copy shows two lines');
+  assert.match(CSS, /#pinned\.open \.pinned-text \{\s*-webkit-line-clamp: var\(--fold-lines, 8\);/, 'and opened, as many as a folded message');
   assert.match(PAGE, /m\.type === 'fold'\) \{\s*setFold\(m\.lines\)/);
   const ext = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(ext, /affectsConfiguration\(`\$\{brand\.prefix\}\.foldedMessageLines`\)\) for \(const c of chats\) c\.postFold\(\)/);

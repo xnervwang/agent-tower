@@ -2194,7 +2194,19 @@
   pinEl.title = 'Go to this message';
   const pinTime = el('span', 'time');
   const pinText = el('span', 'pinned-text');
-  pinEl.append(pinTime, pinText);
+  /* The pin shows two lines of the message, as the Claude Code panel's does; its arrow opens it to the fold's lines. */
+  const pinMore = el('button', 'pin-more');
+  pinMore.type = 'button';
+  pinMore.hidden = true;
+  pinMore.append(icon('chevron-down'));
+  let pinOpen = false;
+  pinEl.append(pinTime, pinText, pinMore);
+  pinMore.addEventListener('click', (e) => {
+    e.stopPropagation();
+    pinOpen = !pinOpen;
+    updatePin();
+  });
+  pinMore.addEventListener('keydown', (e) => e.stopPropagation());
   log.after(pinEl);
   let pinFrame = 0;
   let pinnedId = '';
@@ -2230,6 +2242,7 @@
     const fill = (e) => {
       pinTime.textContent = stamp(e.item.at);
       if (pinText.textContent !== e.item.text) pinText.textContent = e.item.text;
+      pinEl.classList.toggle('open', pinOpen && e.item.id === pinnedId);
       pinEl.classList.toggle('supervisor', !!e.item.supervisor);
       pinEl.classList.toggle('peer', !!e.item.sender);
       if (e.item.sender) markSender(pinEl, e.item.sender);
@@ -2244,12 +2257,17 @@
       return pinEl.offsetHeight + 8 + PIN_TURN_ROOM;
     };
     const i = P.pinIndex(rects, height);
-    if (i < 0) { pinEl.hidden = true; pinnedId = ''; return; }
+    if (i < 0) { pinEl.hidden = true; pinnedId = ''; pinOpen = false; return; }
     const e = users[i];
+    if (pinnedId !== e.item.id) pinOpen = false;
     pinnedId = e.item.id;
     fill(e);
     pinEl.dataset.item = e.item.id;
     pinEl.hidden = false;
+    /* The arrow shows only for a message longer than its two lines. */
+    pinMore.hidden = !pinOpen && pinText.scrollHeight <= pinText.clientHeight + 1;
+    pinMore.title = pinOpen ? 'Show two lines' : 'Show more of the message';
+    pinMore.setAttribute('aria-expanded', pinOpen ? 'true' : 'false');
   }
   log.addEventListener('scroll', schedulePin, { passive: true });
   pinEl.addEventListener('click', () => jumpTo(nodes.get(pinnedId)));
