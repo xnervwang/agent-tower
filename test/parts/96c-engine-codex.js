@@ -414,7 +414,17 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const withEnv = (extra) => () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, CODEX_HOME: codexHome, ...extra } }];
     const first = createEngine({ channels: withEnv({}), env: process.env, storageDir: store, version: '9.9.9' });
     let unsentId = '';
-    try { unsentId = (await first.createSession('/w', {})).id; } finally { await first.dispose(); }
+    let sentFirst = '';
+    try {
+      unsentId = (await first.createSession('/w', {})).id;
+      const c = await first.createSession('/w', {});
+      await c.send('hello');
+      sentFirst = c.id;
+    } finally { await first.dispose(); }
+    const { createUnsentIds } = require(path.join(root, 'src', 'engines', 'unsent-ids.js'));
+    const record = createUnsentIds({ dir: store });
+    eq([!!record.get(unsentId), !!record.get(sentFirst)], [true, false],
+      'a conversation started here stays in the record of those never sent until its first turn starts, and leaves it then');
     const sent = '01a2eeee-0000-7000-8000-00000000000a';
     fs.writeFileSync(path.join(heldProc, 'locks'), `${lockLine(1, 4242, unsentId)}\n${lockLine(2, 4242, sent)}\n`);
     const restarted = createEngine({ channels: withEnv({ FAKE_CODEX_UNKEPT: unsentId }), env: { ...process.env, CODEX_HOME: codexHome }, storageDir: store, version: '9.9.9', proc: heldProc });
@@ -434,6 +444,10 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       fs.mkdirSync(path.join(heldProc, '4242'), { recursive: true });
       fs.writeFileSync(path.join(heldProc, '4242', 'cmdline'), '/usr/bin/codex\0app-server\0');
       fs.writeFileSync(path.join(heldProc, '4242', 'environ'), `${HOST_ENV}=4100\0`);
+      /* The other window's extension host runs: one that has gone is letting go (96h). */
+      fs.mkdirSync(path.join(heldProc, '4100'), { recursive: true });
+      fs.writeFileSync(path.join(heldProc, '4100', 'cmdline'), '/opt/code/code\0--type=extensionHost\0');
+      fs.writeFileSync(path.join(heldProc, '4100', 'stat'), '4100 (code) S 1 0 0');
       eq(await restarted.runningElsewhere(sent), 'Agent Plus in another window', 'a conversation another window\'s Agent Plus holds is said to be open there');
     } finally { await restarted.dispose(); }
     /* Deleting a conversation whose sub-agent another process has loaded. */

@@ -6,20 +6,38 @@
 /*
  * Whether another process has a Codex conversation open. Whichever Codex process loads it (an editor's app-server,
  * the terminal interface, `codex exec`) holds an exclusive lock on CODEX_HOME/thread-writer-locks/<thread id>.lock
- * until it lets the conversation go.
+ * until it lets the conversation go; it takes the lock when it starts or resumes the conversation. An app-server lets
+ * go about a minute after thread/unsubscribe, and within a few seconds of SIGTERM or of its standard input closing, as
+ * when the extension host that started it goes.
  *
  * Linux lists every held lock in /proc/locks by device and inode, so the engine can name the holder before it tries to
  * open the conversation. On other systems the only sign is the app-server's refusal.
+ *
+ * Each Codex engine also keeps a host record, <storage folder>/hosts/<extension host pid>.json: the conversations it
+ * has open, the ones it let go of lately, and whether it is stopping. Every window on the machine shares the storage
+ * folder, so a lock held by Agent Plus's app-server can be told apart: one whose extension host has gone (the window
+ * reloaded or closed), one whose window let the conversation go or is closing, and one whose window has it open. Off
+ * Linux the records alone say which Agent Plus window has a conversation open.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
 const LOCK_DIR = 'thread-writer-locks';
+const HOSTS_DIR = 'hosts';
 /* Set in the environment of each app-server this engine starts, to the pid of the extension host that started it, so
    that another window can tell its holder is Agent Plus rather than Codex's own panel. */
 const HOST_ENV = 'AGENT_PLUS_CODEX_HOST';
 const HELD = /already has an active writer|failed to acquire thread writer lock/i;
+/* How long a conversation a window let go of counts as being let go: Codex keeps the lock about 62 seconds after
+   thread/unsubscribe. */
+const LET_GO_MS = 70000;
+/* The holders that let go of the lock by themselves: an Agent Plus app-server whose extension host has gone, one whose
+   window has let the conversation go or is closing, and one of this window's that is stopping. */
+const LEAVING = Object.freeze(['agentPlusGone', 'agentPlusLeaving', 'agentPlusHere']);
+/* The protocol's limits for a place (docs/protocol.md, Limits). */
+const LABEL_MAX = 80;
+const DETAIL_MAX = 200;
 
 const codexHomeOf = (codexHome) => codexHome || process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
 
@@ -55,14 +73,20 @@ function parentOf(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
   } catch (_) { return 0; }
 }
 
+const argvOf = (pid, { proc = '/proc', readFile = fs.readFileSync } = {}) => {
+  try { return String(readFile(path.join(proc, String(pid), 'cmdline'), 'utf8')).split('\0').filter(Boolean); } catch (_) { return []; }
+};
+const envOf = (pid, { proc = '/proc', readFile = fs.readFileSync } = {}) => {
+  try { return String(readFile(path.join(proc, String(pid), 'environ'), 'utf8')).split('\0'); } catch (_) { return []; }
+};
+const isHost = (argv) => argv.some((a) => a === '--type=extensionHost' || a.includes('extensionHost'));
+
 /*
- * The pids holding the writer lock of `threadId` now, leaving out `exclude` (this window's own app-server) and every
- * process under it: the program started may be a launcher whose child is the Codex process that takes the lock. null
- * when this system has no lock list to read, [] when no other process holds it.
+ * The pids holding `threadId`'s writer lock in the lock list `text` (the contents of /proc/locks), leaving out `exclude`
+ * (this window's own app-servers) and every process under them: the program started may be a launcher whose child is
+ * the Codex process that takes the lock.
  */
-function lockHolders(threadId, { codexHome = '', proc = '/proc', exclude = [], stat = (f) => fs.statSync(f, { bigint: true }), readFile = fs.readFileSync } = {}) {
-  let text;
-  try { text = readFile(path.join(proc, 'locks'), 'utf8'); } catch (_) { return null; }
+function holdersIn(text, threadId, { codexHome = '', proc = '/proc', exclude = [], stat = (f) => fs.statSync(f, { bigint: true }), readFile = fs.readFileSync, locks = null } = {}) {
   let st;
   try { st = stat(path.join(codexHomeOf(codexHome), LOCK_DIR, `${String(threadId).toLowerCase()}.lock`)); } catch (_) { return []; }
   const skip = new Set(exclude.map(Number).filter((pid) => pid > 1));
@@ -70,7 +94,16 @@ function lockHolders(threadId, { codexHome = '', proc = '/proc', exclude = [], s
     for (let p = pid, n = 0; p > 1 && n < 64; p = parentOf(p, { proc, readFile }), n++) if (skip.has(p)) return true;
     return false;
   };
-  return (heldLocks(text).get(keyOf(st)) || []).filter((pid) => !ours(pid));
+  return ((locks || heldLocks(text)).get(keyOf(st)) || []).filter((pid) => !ours(pid));
+}
+
+/* holdersIn() for the lock list read now: null when this system has no lock list to read, [] when no other process
+   holds the lock. */
+function lockHolders(threadId, opts = {}) {
+  const { proc = '/proc', readFile = fs.readFileSync } = opts;
+  let text;
+  try { text = readFile(path.join(proc, 'locks'), 'utf8'); } catch (_) { return null; }
+  return holdersIn(text, threadId, opts);
 }
 
 /* Whether `pid` is `ancestor` or runs under it. */
@@ -79,29 +112,201 @@ function isUnder(pid, ancestor, { proc = '/proc', readFile = fs.readFileSync } =
   return false;
 }
 
+/* Whether `pid` is a live extension host, read from /proc: there, not a zombie, and with an extension host's command
+   line, so that a pid another process has taken since does not count. */
+function hostAlive(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
+  if (!(Number(pid) > 1)) return false;
+  let st;
+  try { st = String(readFile(path.join(proc, String(pid), 'stat'), 'utf8')); } catch (_) { return false; }
+  const state = st.slice(st.lastIndexOf(')') + 2).split(' ')[0];
+  if (state === 'Z' || state === 'X' || state === 'x') return false;
+  return isHost(argvOf(pid, { proc, readFile }));
+}
+
+/* Whether a process `pid` runs, where there is no /proc to read. */
+function pidAlive(pid) {
+  if (!(Number(pid) > 0)) return false;
+  try { process.kill(Number(pid), 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; }
+}
+
+/* ── host records ── */
+
+const recordFile = (dir, pid) => path.join(dir, `${Number(pid)}.json`);
+
+/* A record as written, or null: { pid, at, open: [thread id], closed: { thread id: when let go }, stopping }. */
+function tidyRecord(rec) {
+  if (!rec || typeof rec !== 'object' || !Number.isInteger(rec.pid) || rec.pid <= 0) return null;
+  const open = Array.isArray(rec.open) ? rec.open.filter((x) => typeof x === 'string').map((x) => x.toLowerCase()) : [];
+  const closed = {};
+  for (const [k, v] of Object.entries(rec.closed && typeof rec.closed === 'object' ? rec.closed : {})) if (Number.isFinite(v)) closed[k.toLowerCase()] = v;
+  return { pid: rec.pid, at: Number(rec.at) || 0, open, closed, stopping: rec.stopping === true };
+}
+
+function readHostRecord(dir, pid) {
+  if (!dir) return null;
+  try { return tidyRecord(JSON.parse(fs.readFileSync(recordFile(dir, pid), 'utf8'))); } catch (_) { return null; }
+}
+
+function readHostRecords(dir) {
+  if (!dir) return [];
+  let names;
+  try { names = fs.readdirSync(dir).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { return []; }
+  return names.map((n) => readHostRecord(dir, Number(n.slice(0, -5)))).filter(Boolean);
+}
+
+/* Writes the record whole under another name and renames it into place, so that a reader never sees half of one.
+   Entries let go of more than twice LET_GO_MS ago are dropped. Returns whether it was written. */
+function writeHostRecord(dir, rec, { now = Date.now() } = {}) {
+  const r = tidyRecord(rec);
+  if (!dir || !r) return false;
+  for (const [k, v] of Object.entries(r.closed)) if (now - v > 2 * LET_GO_MS || r.open.includes(k)) delete r.closed[k];
+  const file = recordFile(dir, r.pid);
+  const tmp = path.join(dir, `.${r.pid}.${process.pid}.${now}.tmp`);
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(tmp, JSON.stringify({ ...r, at: now }));
+    fs.renameSync(tmp, file);
+    return true;
+  } catch (_) {
+    try { fs.unlinkSync(tmp); } catch (_e) { /* not there */ }
+    return false;
+  }
+}
+
+function dropHostRecord(dir, pid) {
+  try { fs.unlinkSync(recordFile(dir, pid)); } catch (_) { /* gone */ }
+}
+
+/* Whether the window of record `rec` is letting `threadId` go: it is stopping, or it let the conversation go lately and
+   has not opened it again. */
+const lettingGo = (rec, threadId, now = Date.now()) => {
+  const id = String(threadId || '').toLowerCase();
+  if (!rec) return false;
+  if (rec.stopping) return true;
+  return !!id && !rec.open.includes(id) && Number.isFinite(rec.closed[id]) && now - rec.closed[id] < LET_GO_MS;
+};
+
+/* ── what a holder is ── */
+
 /*
  * What a holder is, read from /proc/<pid>/cmdline, /proc/<pid>/environ and /proc/<pid>/stat up the parent chain:
- *   'exec'        `codex exec`
- *   'agentPlus'   an app-server this engine started in another window: HOST_ENV in its environment names another
- *                 extension host; 'agentPlusHere' when it names `hostPid`, this window's
- *   'panel'       any other process under an editor's extension host, as Codex's own extension runs its app-server;
- *                 'panelHere' when that extension host is `hostPid`
- *   ''            anything else, such as Codex's terminal interface
+ *   'exec'              `codex exec`
+ *   'agentPlus'         an app-server this engine started in another window: HOST_ENV in its environment names another
+ *                       extension host, which runs and, as its host record says, has the conversation open
+ *   'agentPlusGone'     one whose extension host is gone, as after a reload or once the window closed
+ *   'agentPlusLeaving'  one whose window is closing or let `threadId` go lately (its record in `hosts`)
+ *   'agentPlusHere'     one HOST_ENV names `hostPid`, this window's, for an app-server this window is stopping
+ *   'panel'             any other process under an editor's extension host, as Codex's own extension runs its
+ *                       app-server; 'panelHere' when that extension host is `hostPid`
+ *   ''                  anything else, such as Codex's terminal interface
+ * Without `hosts` (no storage folder) an app-server of another live extension host is 'agentPlus'.
  */
-function holderKind(pid, { proc = '/proc', readFile = fs.readFileSync, hostPid = 0 } = {}) {
-  const argvOf = (p) => { try { return String(readFile(path.join(proc, String(p), 'cmdline'), 'utf8')).split('\0').filter(Boolean); } catch (_) { return []; } };
-  const own = argvOf(pid);
+function holderKind(pid, { proc = '/proc', readFile = fs.readFileSync, hostPid = 0, hosts = '', threadId = '', now = Date.now() } = {}) {
+  const own = argvOf(pid, { proc, readFile });
   if (own.includes('exec')) return 'exec';
-  let env = [];
-  try { env = String(readFile(path.join(proc, String(pid), 'environ'), 'utf8')).split('\0'); } catch (_) { env = []; }
-  const mark = env.find((e) => e.startsWith(`${HOST_ENV}=`));
-  if (mark) return Number(mark.slice(HOST_ENV.length + 1)) === Number(hostPid) ? 'agentPlusHere' : 'agentPlus';
+  const mark = envOf(pid, { proc, readFile }).find((e) => e.startsWith(`${HOST_ENV}=`));
+  if (mark) {
+    const host = Number(mark.slice(HOST_ENV.length + 1));
+    if (host === Number(hostPid)) return 'agentPlusHere';
+    if (!hostAlive(host, { proc, readFile })) return 'agentPlusGone';
+    if (hosts && lettingGo(readHostRecord(hosts, host), threadId, now)) return 'agentPlusLeaving';
+    return 'agentPlus';
+  }
   for (let p = parentOf(pid, { proc, readFile }), n = 0; p > 1 && n < 64; p = parentOf(p, { proc, readFile }), n++) {
-    if (argvOf(p).some((a) => a === '--type=extensionHost' || a.includes('extensionHost'))) return p === Number(hostPid) ? 'panelHere' : 'panel';
+    if (isHost(argvOf(p, { proc, readFile }))) return p === Number(hostPid) ? 'panelHere' : 'panel';
   }
   return '';
 }
 
+/* `folder` written with ~ for the home folder, whether it is given through home's symbolic link or its real path. */
+function tilde(folder, home = os.homedir()) {
+  let real = home;
+  try { real = fs.realpathSync(home); } catch (_) { /* as given */ }
+  for (const h of [home, real]) if (h && (folder === h || folder.startsWith(h + path.sep))) return '~' + folder.slice(h.length);
+  return folder;
+}
+
+const readLinkOf = (file) => { try { return fs.readlinkSync(file); } catch (_) { return ''; } };
+
+/*
+ * Where holder `pid` of kind `kind` is, for the session list and for messages: { where, place }. `where` is a phrase
+ * such as "the terminal interface on pts/3 in ~/proj"; `place` is the list row's `elsewhere` entry, { kind: 'vscode' |
+ * 'terminal' | 'exec' | 'other', label, detail, running: false }, or null for a holder letting go. Another process's
+ * turn cannot be seen from here (Codex reports a conversation another process has loaded as notLoaded), so `running`
+ * is false.
+ */
+function placeOf(pid, kind, { proc = '/proc', readFile = fs.readFileSync, readLink = readLinkOf, home = os.homedir(), pids = [pid] } = {}) {
+  const argv = argvOf(pid, { proc, readFile });
+  const cwd = readLink(path.join(proc, String(pid), 'cwd'));
+  const inFolder = cwd ? ` in ${tilde(cwd, home)}` : '';
+  const tty = /^\/dev\/(pts\/\d+|tty\w*)$/.exec(readLink(path.join(proc, String(pid), 'fd', '0')) || '');
+  const detail = [`process ${pid}`];
+  if (cwd) detail.push(`folder ${cwd}`);
+  if (argv.length) detail.push(`command ${argv.join(' ')}`);
+  const at = (k, label) => ({ kind: k, label: label.slice(0, LABEL_MAX), detail: detail.map((d) => d.slice(0, DETAIL_MAX)), running: false });
+  switch (kind) {
+    case 'exec': return { where: '`codex exec`', place: at('exec', `codex exec${inFolder}`) };
+    case 'agentPlus': return { where: 'Agent Plus in another window', place: at('vscode', 'Agent Plus in another VS Code window') };
+    case 'panel': return { where: 'Codex\'s panel in another editor window', place: at('vscode', 'Codex\'s panel in another VS Code window') };
+    case 'panelHere': return { where: 'Codex\'s panel in this window', place: at('other', 'Codex\'s panel in this window') };
+    case 'agentPlusGone': return { where: 'Agent Plus in a window that has reloaded or closed', place: null };
+    case 'agentPlusLeaving': return { where: 'Agent Plus in another window, which has let it go', place: null };
+    case 'agentPlusHere': return { where: 'an app-server of this window that is stopping', place: null };
+    default: break;
+  }
+  if (tty) {
+    const env = envOf(pid, { proc, readFile });
+    if (env.some((e) => e.startsWith('TMUX='))) detail.push('in tmux');
+    else if (env.includes('TERM_PROGRAM=vscode')) detail.push('in a terminal of VS Code');
+    return { where: `the terminal interface on ${tty[1]}${inFolder}`, place: at('terminal', `terminal ${tty[1]}${inFolder}`) };
+  }
+  return { where: `another Codex process (pid ${pids.join(', ')})`, place: at('other', `codex process ${pid}`) };
+}
+
+/*
+ * Who other than this window holds `threadId`: null when no process does, or when this system cannot tell before trying
+ * and no host record says; else { pid, kind, leaving, where, place }, leaving being true for a holder that lets go by
+ * itself (LEAVING).
+ *   codexHome, proc, exclude, stat, readFile   as for lockHolders(); `text` a lock list already read
+ *   hostPid, hosts                             this extension host, and the folder of the host records ('' for none)
+ *   alive(pid)                                 whether a process runs, where there is no /proc (pidAlive)
+ * Without a lock list, an id a live record has open is in that window, and one a record let go lately, or that the
+ * record of a gone or stopping host has open, is being let go.
+ */
+function holderOfThread(threadId, opts = {}) {
+  const { proc = '/proc', readFile = fs.readFileSync, hostPid = 0, hosts = '', now = Date.now(), alive = pidAlive } = opts;
+  const id = String(threadId || '').toLowerCase();
+  let pids;
+  if (typeof opts.text === 'string') pids = holdersIn(opts.text, id, opts);
+  else pids = lockHolders(id, opts);
+  const info = (pid, kind, list) => {
+    const { where, place } = placeOf(pid, kind, { ...opts, pids: list });
+    return { pid, kind, leaving: LEAVING.includes(kind), where, place };
+  };
+  if (pids) {
+    if (!pids.length) return null;
+    return info(pids[0], holderKind(pids[0], { proc, readFile, hostPid, hosts, threadId: id, now }), pids);
+  }
+  /* A record names an extension host, not the app-server holding the lock, so its place has the host's pid. */
+  const ofRecord = (rec, kind) => ({ pid: rec.pid, kind, leaving: LEAVING.includes(kind), where: placeOf(rec.pid, kind, { readFile: () => '', readLink: () => '' }).where,
+    place: kind === 'agentPlus' ? { kind: 'vscode', label: 'Agent Plus in another VS Code window', detail: [`extension host ${rec.pid}`], running: false } : null });
+  for (const rec of readHostRecords(hosts)) {
+    const mine = rec.pid === Number(hostPid);
+    if (!mine && rec.open.includes(id)) return ofRecord(rec, !alive(rec.pid) ? 'agentPlusGone' : rec.stopping ? 'agentPlusLeaving' : 'agentPlus');
+    if (!rec.open.includes(id) && Number.isFinite(rec.closed[id]) && now - rec.closed[id] < LET_GO_MS) return ofRecord(rec, mine ? 'agentPlusHere' : 'agentPlusLeaving');
+  }
+  return null;
+}
+
+/* Whether this system lists held locks, so that a conversation no listed process holds is free. */
+function seesLocks({ proc = '/proc' } = {}) {
+  try { return fs.statSync(path.join(proc, 'locks')).isFile(); } catch (_) { return false; }
+}
+
 const isHeldError = (e) => HELD.test(String((e && e.message) || e || ''));
 
-module.exports = { lockHolders, holderKind, isUnder, isHeldError, heldLocks, keyOf, LOCK_DIR, HOST_ENV };
+module.exports = {
+  lockHolders, holdersIn, holderKind, holderOfThread, placeOf, hostAlive, pidAlive, isUnder, isHeldError, heldLocks, keyOf, seesLocks, tilde,
+  readHostRecord, readHostRecords, writeHostRecord, dropHostRecord, lettingGo,
+  LOCK_DIR, HOSTS_DIR, HOST_ENV, LET_GO_MS, LEAVING,
+};
