@@ -253,7 +253,7 @@ function createAgentPlusSource(deps) {
     },
 
     isFocused(sessionId) {
-      if (typeof sessionId !== 'string' || !sessionId) return false;
+      if (typeof sessionId !== 'string' || !sessionId || !ownsId(sessionId)) return false;
       const tab = activeTab();
       if (tab && isChatTab(tab)) return sessionOfUri(tab.input.uri) === sessionId;
       if (tab) return false;
@@ -384,8 +384,11 @@ function createAgentPlusSource(deps) {
     source,
     /* The same list as listConversations(), for the window state file. */
     conversations: own,
+    /* A page of another engine's conversation (Claude Code, Codex) is that engine's source's to report: told as this
+       source's, the core would look for its plan among OpenCode's. */
     focus(sessionId) {
       if (typeof sessionId !== 'string' || !sessionId) return;
+      if (!ownsId(sessionId)) { front = ''; return; }
       front = sessionId;
       focused.fire({ sessionId });
     },
@@ -394,7 +397,7 @@ function createAgentPlusSource(deps) {
     refocus() {
       const tab = activeTab();
       const id = isChatTab(tab) ? sessionOfUri(tab.input.uri) : front;
-      if (id) focused.fire({ sessionId: id });
+      if (id && ownsId(id)) focused.fire({ sessionId: id });
     },
     changed() { changed.fire(); },
     noticeChanged() { noticed.fire(); },

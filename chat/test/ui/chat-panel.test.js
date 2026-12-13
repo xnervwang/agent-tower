@@ -65,7 +65,7 @@ test('sets the webview up with the extension\'s scripts and one inline script wi
     for (const t of html.match(/<(circle|path|rect)\b[^>]*>/g) || []) assert.match(t, /\sfill="/, t);
     const csp = /Content-Security-Policy" content="default-src 'none'; img-src https:\/\/fake\.webview data:; style-src https:\/\/fake\.webview 'unsafe-inline'; font-src https:\/\/fake\.webview; script-src https:\/\/fake\.webview 'nonce-([A-Za-z0-9+/=]{24})';"/.exec(html);
     assert.ok(csp, 'scripts from the extension, and an inline one only with the nonce');
-    assert.match(html, /media\/plan-bar\.js"><\/script>\n<script src="[^"]*media\/chat\.js/, 'the fragment loads before the page script');
+    assert.match(html, /media\/plan-bar\.js"><\/script>\n<script src="[^"]*media\/agent-own\.js"><\/script>\n<script src="[^"]*media\/chat\.js/, 'the fragment and the drawing of what is the agent\'s own load before the page script');
     assert.match(html, /markdown-it\.umd\.min\.js/, 'the markdown library is installed and loaded');
     assert.match(html, /media\/chat\.js/);
     const inline = html.match(/<script(?! src=)[^>]*>/g) || [];
@@ -227,7 +227,7 @@ test('beforeSend runs before the message is sent, and an error in it does not st
 test('the ring is 16 by 16 with unfilled circles before chat.css applies', () => {
   const { panel, chat } = setup();
   try {
-    const ring = /<span id="ring"[^>]*>([\s\S]*?)<\/span>/.exec(panel.webview.html)[1];
+    const ring = /<button id="ring"[^>]*>([\s\S]*?)<\/button>/.exec(panel.webview.html)[1];
     assert.match(ring, /<svg [^>]*width="16" height="16"/);
     const circles = ring.match(/<circle [^>]*>/g);
     assert.equal(circles.length, 2);

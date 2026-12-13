@@ -38,6 +38,32 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.close();
   }
 
+  /* ── With the take-over off: Agent Plus's where Claude Code Plus has no part in the supervisors ── */
+  {
+    const fs = require('fs');
+    const startOff = (state) => {
+      let views = null;
+      const b = boot(root, tmp, { config: { 'agentPlus.notifications.enabled': false },
+        views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
+        viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10, switchRecord: record(state) } });
+      return { b, views: () => views };
+    };
+    const free = startOff('agent-plus');
+    await until(() => !!free.views()._parts.supervisors().service());
+    eq(!!free.views()._parts.supervisors().service(), true,
+      'with the take-over off and no table or extension of Claude Code Plus\'s, the window runs the supervisors as the switch record has them');
+    free.b.close();
+    const claudeData = require(path.join(root, 'chat', 'src', 'host', 'claude-data.js'));
+    const old = claudeData.folder(process.env);
+    fs.mkdirSync(old, { recursive: true });
+    fs.writeFileSync(path.join(old, 'stewards.json'), '{}');
+    const kept = startOff('agent-plus');
+    await wait(150);
+    eq(kept.views()._parts.supervisors().service(), null, 'while Claude Code Plus\'s table is on disk, the take-over off leaves the supervisors alone');
+    kept.b.close();
+    fs.unlinkSync(path.join(old, 'stewards.json'));
+  }
+
   /* ── Agent Plus keeps them ── */
   {
     const { b, views } = start('agent-plus');

@@ -298,6 +298,30 @@ test('closing a tab with a running turn aborts it but does not record a reload i
   assert.deepStrictEqual(interrupted, [], 'the user closed the tab, so it is not a reload interruption');
 });
 
+test('disposeAll asks a function whether to abort each conversation, and records only those it aborts', async () => {
+  const { manager, made, interrupted } = setup();
+  await manager.open(A);
+  await manager.open(B);
+  made[0].fire({ type: 'turnStart', at: 1 });
+  made[1].fire({ type: 'turnStart', at: 1 });
+  const asked = [];
+  manager.disposeAll({ abort: (id) => { asked.push(id); return id === B; } });
+  assert.deepStrictEqual(asked.sort(), [A, B].sort());
+  assert.strictEqual(made[0].aborted, 0, 'the turn of A goes on: its program finishes it');
+  assert.strictEqual(made[0].disposed, 1);
+  assert.strictEqual(made[1].aborted, 1);
+  assert.deepStrictEqual(interrupted, [B]);
+  assert.deepStrictEqual(manager.ids(), []);
+});
+
+test('an abort function that throws aborts that conversation', async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  made[0].fire({ type: 'turnStart', at: 1 });
+  manager.disposeAll({ abort: () => { throw new Error('no engine'); } });
+  assert.strictEqual(made[0].aborted, 1);
+});
+
 test('a disposeAll that does not abort records no interruption', async () => {
   const { manager, made, interrupted } = setup();
   await manager.open(A);
@@ -318,6 +342,16 @@ test('a conversation that fails to start gives its lock back', async () => {
   assert.match(r.error, /no provider/);
   assert.deepStrictEqual(locks.held(), []);
   assert.ok(lines.some((l) => l.includes('no provider')));
+});
+
+test("a conversation open in another program reports the engine error's code, where it is open and whether to try again", async () => {
+  const held = (fields) => createSessionManager({ makeConversation: async () => { throw Object.assign(new Error('This conversation is open in a terminal'), fields); } });
+  assert.deepStrictEqual(await held({ code: 'elsewhere', engine: 'codex', retryable: true, where: 'the terminal interface on pts/3 in ~/proj' }).open(A),
+    { ok: false, pid: 0, error: 'This conversation is open in a terminal', code: 'elsewhere', engine: 'codex', retryable: true, where: 'the terminal interface on pts/3 in ~/proj' });
+  assert.deepStrictEqual(await held({ code: 'elsewhere' }).open(A),
+    { ok: false, pid: 0, error: 'This conversation is open in a terminal', code: 'elsewhere' }, "the router's error carries the code alone");
+  assert.deepStrictEqual(await held({ code: 7, where: { pid: 1 }, retryable: 'yes', engine: '' }).open(A),
+    { ok: false, pid: 0, error: 'This conversation is open in a terminal' }, 'fields of the wrong type are left out');
 });
 
 test('ids are checked', async () => {
@@ -378,6 +412,26 @@ test('a conversation whose turn ended with a background command or subagent stil
   c.fire({ type: 'background', id: 'call_1', kind: 'shell', title: 'npm test', status: 'done', pid: 4321, at: 130 });
   assert.strictEqual(manager.snapshot(A).activity, 'stopped');
   assert.deepStrictEqual(manager.snapshot(A).background, []);
+});
+
+test('a running subagent\'s later event without a title keeps its title; one with a new title replaces it', async () => {
+  const { manager, made, changes } = setup();
+  await manager.open(A);
+  const c = made[0];
+  c.fire({ type: 'turnStart', turnId: 't1', at: 100 });
+  c.fire({ type: 'subagent', childId: 'thr_child', title: 'Look for the bug', status: 'running', at: 110 });
+  const sub = () => manager.snapshot(A).background.find((b) => b.kind === 'subagent');
+  const since = sub().since;
+  changes.length = 0;
+  c.fire({ type: 'subagent', childId: 'thr_child', title: '', status: 'running', at: 130 });
+  assert.deepStrictEqual(sub(), { kind: 'subagent', id: 'thr_child', title: 'Look for the bug', pid: 0, since });
+  assert.deepStrictEqual(changes, [], 'nothing changed, so nothing is announced');
+  c.fire({ type: 'subagent', childId: 'thr_child', status: 'running', at: 140 });
+  assert.strictEqual(sub().title, 'Look for the bug', 'nor without the field');
+  c.fire({ type: 'subagent', childId: 'thr_child', title: 'Fix the bug', status: 'running', at: 150 });
+  assert.deepStrictEqual([sub().title, sub().since], ['Fix the bug', since]);
+  c.fire({ type: 'subagent', childId: 'thr_other', title: '', status: 'running', at: 160 });
+  assert.strictEqual(manager.snapshot(A).background.find((b) => b.id === 'thr_other').title, '', 'a new one without a title has none');
 });
 
 test('a message held in the chat tab\'s box makes a stopped conversation wait for the user; a turn or an approval outranks it', async () => {

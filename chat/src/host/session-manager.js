@@ -79,6 +79,18 @@ const toolOfInfo = (info) => {
 const modelOf = (conv) => {
   try { return conv && typeof conv.modelName === 'string' ? conv.modelName.slice(0, 200) : ''; } catch (_) { return ''; }
 };
+/* What an engine's error (an EngineError of src/engines/contract.js) says beyond its message, for the tab that shows it:
+   its code, such as 'elsewhere', and for that code where the conversation is open and whether opening it again may
+   work. Fields of the wrong type are left out. */
+const failureOf = (err) => {
+  const out = {};
+  if (!err || typeof err !== 'object') return out;
+  if (typeof err.code === 'string' && err.code) out.code = err.code;
+  if (typeof err.where === 'string') out.where = err.where.slice(0, 200);
+  if (typeof err.retryable === 'boolean') out.retryable = err.retryable;
+  if (typeof err.engine === 'string' && err.engine) out.engine = err.engine;
+  return out;
+};
 
 /*
  * deps:
@@ -197,8 +209,12 @@ function createSessionManager(deps) {
       case 'subagent': {
         const key = `subagent:${ev.childId}`;
         if (ev.status === 'running') {
-          if (e.background.has(key) && e.background.get(key).title === String(ev.title || '')) return;
-          e.background.set(key, { kind: 'subagent', id: String(ev.childId || ''), title: String(ev.title || ''), pid: 0, since: e.background.has(key) ? e.background.get(key).since : at });
+          /* A later event of a subagent already running may come without a title (Codex's wait and sendInput), which
+             keeps the one it had. */
+          const was = e.background.get(key);
+          const title = String(ev.title || '') || (was ? was.title : '');
+          if (was && was.title === title) return;
+          e.background.set(key, { kind: 'subagent', id: String(ev.childId || ''), title, pid: 0, since: was ? was.since : at });
         } else if (!e.background.delete(key)) return;
         break;
       }
@@ -243,11 +259,12 @@ function createSessionManager(deps) {
       try { if (conversation && typeof conversation.dispose === 'function') conversation.dispose(); } catch (_) { /* gone */ }
       if (locks) locks.release(id);
       log(`opening ${id} failed: ${(err && err.stack) || err}`);
-      return { ok: false, pid: 0, error: String((err && err.message) || err) };
+      return { ok: false, pid: 0, error: String((err && err.message) || err), ...failureOf(err) };
     }
   }
 
-  /* { ok: true, entry } | { ok: false, pid } (another window has it) | { ok: false, error }. */
+  /* { ok: true, entry } | { ok: false, pid } (another window has it) | { ok: false, error, code?, where?, retryable?,
+     engine? }, the last four as the engine's error had them (failureOf). */
   function open(id) {
     if (!validId(id)) return Promise.resolve({ ok: false, pid: 0, error: `not a conversation id: ${String(id).slice(0, 80)}` });
     if (entries.has(id)) return Promise.resolve({ ok: true, entry: entries.get(id) });
@@ -323,11 +340,14 @@ function createSessionManager(deps) {
       const r = extra && Object.keys(extra).length ? e.conversation.send(text, extra) : e.conversation.send(text);
       if (r && typeof r.catch === 'function') r.catch((err) => log(`send to ${id} failed: ${(err && err.message) || err}`));
     },
-    /* For the window's shutdown: closes every conversation, aborting running turns when `abort` is set. A running turn
-       whose message had not reached OpenCode is not recorded as interrupted: that message is kept with the others. */
-    disposeAll({ abort = false } = {}) {
+    /* For the window's shutdown: closes every conversation, aborting running turns when `abort` is set. `abort` is
+       true, false, or a function of the conversation's id that answers for that conversation. A running turn whose
+       message had not reached OpenCode is not recorded as interrupted: that message is kept with the others. */
+    disposeAll({ abort: abortWhen = false } = {}) {
       for (const id of [...entries.keys()]) {
         const e = entries.get(id);
+        let abort = abortWhen === true;
+        if (typeof abortWhen === 'function') { try { abort = abortWhen(id) === true; } catch (_) { abort = true; } }
         let kept = [];
         if (typeof deps.keepUnsent === 'function' && typeof e.conversation.unsent === 'function') {
           try {

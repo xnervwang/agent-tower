@@ -93,6 +93,25 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq(registerAll({ ...deps, core: null }) && registered.length, 0, 'without Agent Plus nothing registers and nothing throws');
   }
 
+  /* ── the row above the plan ── */
+  {
+    const asked = [];
+    let heard = 0;
+    const listeners = new Set();
+    const PY = { title: 'Python is needed', description: 'click to download it' };
+    const one = registerAll({ ...deps, planNotice: (engine) => { asked.push(engine); return engine === 'codex' ? PY : null; },
+      onDidChangePlanNotice: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; } });
+    const cc = registered.find((x) => x.id === 'claude-code'), cx = registered.find((x) => x.id === 'codex');
+    const sub = cx.onDidChangePlanNotice(() => heard++);
+    for (const fn of listeners) fn();
+    eq([cc.planNotice(), cx.planNotice(), asked, heard], [null, PY, ['claude', 'codex'], 1], 'each source asks for its own agent\'s row above the plan, and hears it change');
+    sub.dispose();
+    one.dispose();
+    const bare = registerAll(deps);
+    eq([registered[0].planNotice(), typeof registered[0].onDidChangePlanNotice(() => {}).dispose], [null, 'function'], 'without the dependency there is no row');
+    bare.dispose();
+  }
+
   /* ── with the agent's own extension installed, its chat tabs are offered to it ── */
   {
     const offered = new Map();
@@ -113,6 +132,23 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       { outcome: 'refused', reason: 'it is waiting for an answer', busy: 'waiting for an answer' }, []],
     'while it waits for an approval a message is not sent and says it waits, and its tab is not closed');
     eq([await cc.reveal(CC), revealed], [true, [1]], 'its tab is brought to the front');
+    /* What the core joins to Claude Code Plus's source (src/chat-pages.js). */
+    vscode.window.tabGroups.activeTabGroup.activeTab = chatTab(CC);
+    eq([cc.sessionForTab(chatTab(CC)), cc.sessionForTab(chatTab(CX)), cc.sessionForTab(chatTab('3f2b6c1e-0000-4000-8000-0000000000ee')), cc.sessionForTab({ kind: 'file' })],
+      [CC, null, '', null], 'it claims a chat tab of its own conversation, not another engine\'s, and answers \'\' while a tab\'s engine is not known yet');
+    eq([cc.isFocused(CC), cc.shownIn(CC), cc.canDeliver(CC)], [true, 'tab', true], 'its chat tab in front is its conversation in front');
+    eq(cc.conversations().map((c) => [c.sessionId, c.activity]), [[CC, 'waiting']], 'it lists the conversation its chat tab shows, in the protocol\'s shape');
+    eq([cc.sessionRows({ folders: ['/w'] }).map((r) => [r.sessionId, r.running]), cc.sessionRows({ folders: ['/elsewhere'] })], [[[CC, true]], []],
+      'and gives its session-list row, within the folders asked about');
+    const fronts = [];
+    vscode.window.tabGroups.activeTabGroup.activeTab = null;
+    for (const fn of tabListeners) fn();
+    const sub = cc.onDidFocus((e) => fronts.push(e.sessionId));
+    vscode.window.tabGroups.activeTabGroup.activeTab = chatTab(CC);
+    for (const fn of managerFired) fn({ sessionId: CC });
+    eq(fronts, [CC], 'a change of the conversation with its chat tab in front reports it in front');
+    sub.dispose();
+    vscode.window.tabGroups.activeTabGroup.activeTab = null;
     eq([await cc.close(CC, { confirmed: true }), closed], [{ outcome: 'submitted', reason: '' }, [CC]], 'confirmed, the tab is closed');
     one.dispose();
     eq([offered.size, registered.length], [0, 0], 'disposing takes the offer and the source back');

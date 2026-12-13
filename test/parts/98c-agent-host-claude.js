@@ -86,7 +86,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const m = seen.length;
       const denied = c.send('tool: echo hi');
       const ask = await until(() => seen.slice(m).find((e) => e.type === 'permission'));
-      if (ask) c.respondPermission(ask.requestId, 'deny', 'Use yarn test instead.');
+      if (ask) c.respondPermission(ask.requestId, 'deny', { message: 'Use yarn test instead.' });
       const endDeny = await denied;
       const result = seen.slice(m).find((e) => e.type === 'toolResult');
       eq([endDeny && endDeny.reason, !!(result && /Use yarn test instead\./.test(result.content))], ['endTurn', true],

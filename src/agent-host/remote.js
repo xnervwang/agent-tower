@@ -51,10 +51,10 @@ function statusLine(text) {
   try { require('vscode').window.setStatusBarMessage(text, 15000); } catch (_) { /* no window here */ }
 }
 
-/* The engines that run in the conversation host; the others run in the window. On Windows Claude Code's program is
-   often a .cmd, which the runner, starting no shell, could not start: the engine starts the program it runs instead
-   (src/engines/claude/shim.js). */
-const HOST_ENGINES = Object.freeze(['opencode', 'claude']);
+/* The engines that run in the conversation host; the others run in the window. Codex stays in the window on Windows,
+   where its program is often a .cmd that the runner, which starts no shell, cannot start; Claude Code's engine starts
+   the program such a .cmd runs instead (src/engines/claude/shim.js), so it runs in the host there too. */
+const HOST_ENGINES = Object.freeze(process.platform === 'win32' ? ['opencode', 'claude'] : ['opencode', 'claude', 'codex']);
 
 const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindStage', 'rewindCommit', 'rewindClear', 'userMessages',
   'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths', 'credentials', 'sessionStore'];
@@ -97,6 +97,8 @@ function connectHost(options = {}) {
   const sessionListeners = new Set();
   const resetListeners = new Set();
   const proxies = new Map();
+  /* Listeners of the engines' remoteEvents, by "<engine>:<name>". */
+  const engineEvents = new Map();
   /* Each host engine's part of Account & usage as this window last heard it (accountView). */
   const accountViews = new Map();
   let stoppedByUser = false;
@@ -215,7 +217,12 @@ function connectHost(options = {}) {
 
   function onNote(c, method, params) {
     if (method === 'meta') { meta = params; for (const v of accountViews.values()) v.changed(); return; }
-    if (method === 'sessionsChanged') { fireSessions(params && params.sessionId ? { sessionId: params.sessionId } : {}); return; }
+    if (method === 'sessionsChanged') { fireSessions(params && params.sessionId ? { sessionId: params.sessionId, ...(params.released === true ? { released: true } : {}) } : {}); return; }
+    if (method === 'engineEvent') {
+      const set = engineEvents.get(`${String((params && params.engine) || '')}:${String((params && params.name) || '')}`);
+      for (const fn of set ? [...set] : []) { try { fn(...(Array.isArray(params.args) ? params.args : [])); } catch (_) { /* the others still run */ } }
+      return;
+    }
     if (method === 'stopping') {
       leaving = true;
       if (params && params.byUser && !handingOver) stoppedByUser = true;
@@ -357,8 +364,17 @@ function connectHost(options = {}) {
         off.dispose = off;
         return off;
       },
-      /* Every event so far; from then on the new ones come to on(). */
-      async history() { const events = await attach(0, false); return events || []; },
+      /* Every event so far; from then on the new ones come to on(). With { before }, the turns before an earlierHistory
+         event's place, which the host reads from its engine without attaching again. */
+      async history(opts) {
+        if (opts && Number.isInteger(opts.before)) {
+          await p.live();
+          const r = await c.request('history', { key: p.key, before: opts.before });
+          return Array.isArray(r && r.events) ? r.events : [];
+        }
+        const events = await attach(0, false);
+        return events || [];
+      },
       /* A message the connection lost on its way is sent again once, with the same operation id, which the host
          takes only once. */
       async send(text, extra) {
@@ -403,12 +419,11 @@ function connectHost(options = {}) {
         return Array.isArray(rows) ? rows : [];
       },
       attachments() { return p.snap.attachments && typeof p.snap.attachments === 'object' ? p.snap.attachments : { images: false, files: true, selection: true }; },
-      /* `message`: what the user wrote with a Deny, for the agent to read instead of the tool's result. */
-      respondPermission(requestId, decision, message) {
+      /* `opts`, with a Deny: { message }, what the user wrote for the agent instead of the tool's result. */
+      respondPermission(requestId, decision, opts) {
         if (!open.has(requestId)) return false;
         open.delete(requestId);
-        const words = typeof message === 'string' && message.trim() ? { message } : {};
-        c.request('respondPermission', { key: p.key, requestId, decision, ...words }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        c.request('respondPermission', { key: p.key, requestId, decision, ...(opts && typeof opts.message === 'string' ? { message: opts.message } : {}) }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
         return true;
       },
       /* Moves a call running in the foreground to the background: 'moved', 'notFound', 'disabled' or 'failed'. */
@@ -458,6 +473,16 @@ function connectHost(options = {}) {
         p.attached = false;
       },
     };
+    /* What the engine's conversation gives besides the calls above, as its snap names them: each call goes to the
+       host, and each field is read from the latest snap. */
+    for (const name of Array.isArray(p.snap.calls) ? p.snap.calls : []) {
+      if (typeof name !== 'string' || name in conv) continue;
+      conv[name] = async (...args) => { await p.live(); return c.request('convCall', { key: p.key, name, args: plain(args) }); };
+    }
+    for (const name of Object.keys(p.snap.fields && typeof p.snap.fields === 'object' ? p.snap.fields : {})) {
+      if (name in conv) continue;
+      conv[name] = () => { const f = p.snap.fields || {}; return f[name] === undefined ? null : f[name]; };
+    }
     p.conv = conv;
     proxies.set(p.key, p);
     owner.set(p.id, p.engine);
@@ -638,7 +663,27 @@ function connectHost(options = {}) {
       dispose: async () => {},
     };
     for (const name of CALLS) if (!(name in view)) view[name] = backend[name];
-    return view;
+    view.canTemporary = () => caps().canTemporary === true;
+    /* The engine's own further calls and events (its remoteCalls and remoteEvents, which the host's meta lists): a call
+       goes to the host, and a listener hears the host's engineEvent. */
+    const remote = (k) => {
+      if (typeof k !== 'string') return undefined;
+      const cp = caps();
+      if (Array.isArray(cp.remoteCalls) && cp.remoteCalls.includes(k)) return (...args) => request('engineCall', { engine: eid, name: k, args: plain(args) });
+      if (Array.isArray(cp.remoteEvents) && cp.remoteEvents.includes(k)) {
+        return (fn) => {
+          const key = `${eid}:${k}`;
+          if (!engineEvents.has(key)) engineEvents.set(key, new Set());
+          engineEvents.get(key).add(fn);
+          return { dispose: () => { const set = engineEvents.get(key); if (set) set.delete(fn); } };
+        };
+      }
+      return undefined;
+    };
+    return new Proxy(view, {
+      get: (t, k) => (k in t ? t[k] : remote(k)),
+      has: (t, k) => k in t || remote(k) !== undefined,
+    });
   };
   return backend;
 }

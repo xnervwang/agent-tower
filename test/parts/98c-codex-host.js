@@ -33,7 +33,8 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     makeBackend: () => createBackend({ engines: contexts.contexts(), log: (l) => hostLog.push(l) }), onConfigure: (p) => { contexts.update(p); }, onExit: () => {} });
   eq(await host.listen(), { listening: true }, 'a host with the Codex engine listens');
   const settings = { contextWindow: { 'gpt-test': 123456 }, skillsListBudget: 0, disabledSkills: [] };
-  const window = remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000, hostEngines: ['codex'],
+  eq(remote.HOST_ENGINES.includes('codex'), true, 'Codex is one of the engines that run in the conversation host');
+  const window = remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000,
     engines: { codex: { channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log } }], storageDir: base, codexSettings: () => settings } } });
   try {
     const conv = await window.createSession(base, {});
@@ -67,6 +68,19 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
         ['agentPlus', 'agentPlusHere', 'agentPlusHere'],
         'an app-server the conversation host started in a runner is a live Agent Plus one to another process, and its own to the host');
     }
+    /* The engine's and the conversation's further calls and fields reach the window through the host. */
+    const view = window.engine('codex');
+    const rows = await view.statusRows();
+    eq([Array.isArray(rows) && rows.some((r) => /^Codex program/.test(r)), view.canTemporary(), typeof view.pauseGoal, typeof view.onDidChangeWakeups, typeof view.nothingSuch],
+      [true, true, 'function', 'function', 'undefined'],
+      "the engine's own calls (statusRows here) and change events reach the window, its abilities come with the host's meta, and a name it does not list is not there");
+    eq([typeof conv.compact, conv.goal(), conv.runsUnasked(), await conv.pendingItems(), await conv.removeWakeup()],
+      ['function', null, false, [], false],
+      "the conversation's own calls go to the host and its fields come with its snap");
+    /* Account & usage: the window answers at once from what it keeps, and asks the host for the rest. */
+    view.accountInfo('');
+    const account = await until(() => view.accountInfo(''), 5000);
+    eq(Array.isArray(account && account.rows), true, "Codex's part of Account & usage reaches the window from the engine in the host");
     const requests = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
     const start = requests.find((r) => r.method === 'thread/start');
     eq(start && start.params.config && start.params.config.model_context_window, 123456, "the window's Codex settings reach the engine in the host");

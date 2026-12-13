@@ -662,11 +662,12 @@ function createConversation(opts) {
   conv.attachments = () => ({ images: true, files: true, selection: true });
 
   /*
-   * `message`, with a denial, is what the user tells Claude to do instead: as with Claude Code's own No and a reason,
+   * `opts`, with a denial, is { message }: what the user tells Claude to do instead (a string is taken as the message
+   * too). As with Claude Code's own No and a reason,
    * the model reads it in place of the call's result and the turn goes on. Without one the turn stops there and waits
    * for what the user says next. allowSession applies what the request's allowSession names (mapper.js grantOf()).
    */
-  conv.respondPermission = (requestId, decision, message) => {
+  conv.respondPermission = (requestId, decision, opts) => {
     const ask = pendingAsks.get(requestId);
     if (!ask || ask.isQuestion) return false;
     const input = ask.req.input || {};
@@ -674,6 +675,7 @@ function createConversation(opts) {
     if (decision === 'allowSession') {
       return settle(requestId, decision, { behavior: 'allow', updatedInput: input, updatedPermissions: grantOf(ask.req.permission_suggestions) });
     }
+    const message = opts && typeof opts === 'object' ? opts.message : opts;
     const instead = typeof message === 'string' ? message.trim() : '';
     if (instead) return settle(requestId, 'deny', { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false });
     return settle(requestId, 'deny', { behavior: 'deny', message: DENIED, interrupt: true });

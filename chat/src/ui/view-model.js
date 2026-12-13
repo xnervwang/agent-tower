@@ -32,14 +32,34 @@
  * counts are not those of the call that left the context, such as a whole turn's): from the usage event that gave the
  * context its size.
  *
+ * The reducer also takes a `context` event, the agent's own account of what fills the context, which the AgentEvent
+ * types of src/engines/contract.js do not list:
+ *   { type: 'context', used?, window?, autoCompactAt?, categories?: [{ label, tokens, free? }], memoryFiles?: [{ path, tokens }] }
+ * `used` and `window` are the agent's count of the context in use and of the window, `autoCompactAt` the count at which
+ * the agent compacts on its own, `categories` what fills the window by kind (`free: true` marks the space left) and
+ * `memoryFiles` the instruction files it read, with their sizes in tokens. Claude Code gives all of these in its answer
+ * to the get_context_usage control request. Each event replaces the one before, and head().contextDetail carries it
+ * ({ used, window, autoCompactAt, categories, memoryFiles }, zeros and empty lists for what it left out), or null. A
+ * completed compaction leaves only autoCompactAt of it, and a change of model none: the rest tells of the context before.
+ *
+ * head() also gives what an agent says with its usage events beyond those counts, as Codex does, each from the latest
+ * event that has it and null (compactSource '') until one has: `compactAt`, the context in tokens at which the agent
+ * compacts the conversation on its own, and `compactSource`, what sets that point ('window' for the model's window,
+ * 'limit' for a limit in the agent's settings); `reasoning`, the part of the last call's output spent reasoning;
+ * `totals`, the conversation's tokens so far ({ input, cacheRead, cacheWrite, output, reasoning, total }); and
+ * `lastCall`, the counts of the call that event came with ({ input, cacheRead, cacheWrite, output }).
+ *
  * What still runs in the background goes to the page in head().background, each with the item it is drawn on:
  * subagents not done yet, and shell commands the agent moved to the background (`background` events).
  *
  * A tool item may also carry `change` (changeOf: the rows of what an edit, write or patch changes, replaced by the whole
  * file's change once a permission request brings it; a permission item carries the same, or its call's change when the
  * request brings no texts or only the strings the call already has), `todos` (todowrite's list), `file` (the file it reads or
- * writes, which the page links once the extension has found it) and `permissionItem` (the permission request it
- * waits on, while that request is open; the request's `toolItem` names the call back).
+ * writes, which the page links once the extension has found it), `description` (what a shell call says its command
+ * does, which also names its row) and `permissionItem` (the permission request it waits on, while that request is
+ * open; the request's `toolItem` names the call back). A permission item's `request` is the event's, with the call's
+ * `description` when the request brings none of its own; what answering it with allowSession grants (`allowRules`,
+ * `allowDirectories`, `allowMode`, which the page names on that button) comes through as the engine sent it.
  *
  * A message that a supervisor conversation sent for the user starts with a line naming the supervisor by its key
  * (supervisorOf, by src/shared/supervisor-line.js): a Claude Code session id, or `<sourceId>:<sessionId>` for a Codex
@@ -60,7 +80,26 @@
  *
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
  * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself),
- * not a user item, and leaves whose turn it is as it was.
+ * not a user item, and leaves whose turn it is as it was. A replayed message the engine marks `synthetic` with an
+ * `origin` is drawn the same way (originMessage): a subagent's report and a scheduled prompt as a line, another
+ * conversation's message as a message from it; the line takes the place of the turn's own line when it follows it.
+ *
+ * The replay of a long transcript holds only its latest turns and begins with { type: 'earlierHistory', before }: the
+ * state keeps it as `earlier` ({ before }), and head().earlier is true while it has one, for the page's Load earlier
+ * messages. Only an earlierHistory event that comes before any item counts; the panel builds the view again from the
+ * turns before `before` followed by the events it had (src/host/history.js withEarlier).
+ *
+ * Two kinds of synthetic message are drawn rather than dropped, each as an `aside` item { label, text } that the page
+ * folds to one line: a hook's feedback that makes the agent carry on (`hook: true`), and a notice Agent Plus sent the
+ * agent about work the conversation left running (NOTICE_HEAD). Neither is the user's, so neither changes whose turn it
+ * is or leaves the queue. A message a scheduled wake-up sent (WAKEUP_LINE) is a user item with `wakeup: true` and the
+ * prompt as its text, and the turn it starts is nobody's.
+ *
+ * An `other` event, something of the agent's own that no event type carries, is an `other` item: `otherKind` is the
+ * agent's name for it, `title` its line, `text` and `detail` (as JSON) what opening it shows, and `state` 'running',
+ * 'done' or 'error' as on a tool item. A later event with the same `id` replaces the item in place. A whole turn's diff
+ * (Codex's turn/diff/updated) also carries the `change` an edit row draws. A permission request may carry `choices`,
+ * the answers the agent offers beyond the common three, in its order; the settled item keeps the `choice` taken.
  */
 const messageLine = require('../shared/message-line');
 const supervisorLine = require('../shared/supervisor-line');
@@ -74,12 +113,31 @@ const CHILD_TEXT = 4000;
 const ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
 /* Shown on a turn the agent starts by itself (an `unsolicited` turnStart). OpenCode starts one after a background task
    finishes, or when a background subagent asks for permission; Claude Code after a background task it waited for has
-   finished, or for a scheduled prompt. Codex begins none. */
+   finished, or for a scheduled prompt. Codex starts one to keep working on the conversation's goal. */
 const OWN_TURN_NOTES = Object.freeze({
   opencode: 'OpenCode started this turn on its own, for a background subagent or command.',
   claude: 'Claude Code started this turn on its own, for a background task or a scheduled prompt.',
-  codex: 'Codex started this turn on its own.',
+  codex: 'Codex started this turn on its own, to keep working on its goal.',
 });
+/* How a notice Agent Plus sends a Codex conversation begins (src/engines/codex/conversation.js NOTICE_HEAD). */
+const NOTICE_HEAD = 'Agent Plus notice, not a message from the user:';
+/* The first line of a message a scheduled wake-up sends (src/engines/codex/wakeup.js PREFIX). */
+const WAKEUP_LINE = /^\[Wake-up set in this conversation:[^\]\n]*\][ \t]*\r?\n/;
+/* Codex's name for the event that brings a whole turn's diff. */
+const TURN_DIFF = 'turn/diff/updated';
+const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+/* The same line when the turnStart names what began the turn (`origin`). The message that follows it in the turn says
+   which task, subagent or prompt it was, and takes the line's place (originNotice). */
+const ORIGIN_NOTES = Object.freeze({
+  'task-notification': (agent) => `${agent} started this turn on its own: a background task finished.`,
+  'subagent-report': (agent) => `${agent} started this turn on its own: a subagent handed back its report.`,
+  peer: (agent) => `${agent} started this turn on its own, for a message from another conversation.`,
+  scheduled: (agent) => `${agent} started this turn on its own, for a scheduled prompt.`,
+});
+const ownTurnNote = (engine, origin) => (ORIGIN_NOTES[origin] ? ORIGIN_NOTES[origin](AGENT_NAMES[engine] || AGENT_NAMES.opencode)
+  : OWN_TURN_NOTES[engine] || OWN_TURN_NOTES.opencode);
+/* What a scheduled prompt's `wakeup` names: one the agent set for itself, or a scheduled task. */
+const WAKEUPS = Object.freeze({ schedule_wakeup: 'A wake-up the agent set fired', loop_wakeup: 'A loop the agent runs came round', cron: 'A scheduled task fired' });
 /* The agents that drop the messages queued behind a turn the user stops. OpenCode does; Claude Code keeps those it was
    sent and runs them after the stop, and Codex gives each message's userMessage as soon as it is sent, which takes it
    out of the queue at once. */
@@ -113,6 +171,10 @@ function initialState() {
     engine: 'opencode',
     loose: null,
     usage: null,
+    earlier: null,
+    contextDetail: null,
+    others: {},
+    meter: null,
   };
 }
 
@@ -216,6 +278,27 @@ function usageParts(ev) {
   return null;
 }
 
+/* What a usage event says beyond the counts of the context, as Codex's do: where the agent compacts, the reasoning in
+   the last call's output and the conversation's totals, with the counts of the call they came with. An event with none
+   of them leaves `prev` as it is; one that leaves out a figure keeps the one before. */
+function meterOf(prev, ev) {
+  const n = (v) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : null);
+  const count = (v) => n(v) || 0;
+  const compactAt = n(ev.compactAt) ? ev.compactAt : null;
+  const reasoning = n(ev.reasoning);
+  const t = ev.totals && typeof ev.totals === 'object' ? ev.totals : null;
+  if (compactAt == null && reasoning == null && !t) return prev;
+  const was = prev || {};
+  return {
+    compactAt: compactAt != null ? compactAt : was.compactAt || null,
+    compactSource: compactAt != null ? (ev.compactSource === 'limit' || ev.compactSource === 'window' ? ev.compactSource : '') : was.compactSource || '',
+    reasoning: reasoning != null ? reasoning : was.reasoning != null ? was.reasoning : null,
+    totals: t ? { input: count(t.input), cacheRead: count(t.cacheRead), cacheWrite: count(t.cacheWrite), output: count(t.output),
+      reasoning: count(t.reasoning), total: count(t.total) } : was.totals || null,
+    lastCall: { input: count(ev.input), cacheRead: count(ev.cacheRead), cacheWrite: count(ev.cacheWrite), output: count(ev.output) },
+  };
+}
+
 const grouped = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 /* One line for each count there is, for the context in use when the counts are those of the call that left it. */
@@ -233,6 +316,24 @@ function breakdownText(u, used) {
   }
   if (u.output) lines.push(`Output: ${tokens(u.output)}`);
   return lines.join('\n');
+}
+
+/* head().contextDetail from a `context` event: positive counts only, at most CONTEXT_ROWS categories and memory files. */
+const CONTEXT_ROWS = 40;
+function contextDetailOf(ev) {
+  const n = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? Math.round(v) : 0);
+  const categories = (Array.isArray(ev.categories) ? ev.categories : [])
+    .filter((c) => c && typeof c.label === 'string' && c.label.trim() && n(c.tokens)).slice(0, CONTEXT_ROWS)
+    .map((c) => ({ label: oneLine(c.label, 80), tokens: n(c.tokens), ...(c.free === true ? { free: true } : {}) }));
+  const memoryFiles = (Array.isArray(ev.memoryFiles) ? ev.memoryFiles : [])
+    .filter((f) => f && typeof f.path === 'string' && f.path && n(f.tokens)).slice(0, CONTEXT_ROWS)
+    .map((f) => ({ path: f.path, tokens: n(f.tokens) }));
+  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, memoryFiles };
+  return d.used || d.window || d.autoCompactAt || categories.length || memoryFiles.length ? d : null;
+}
+/* What still holds of the agent's account once the context changed under it: the point where it compacts. */
+function keptDetail(d) {
+  return d && d.autoCompactAt ? { used: 0, window: 0, autoCompactAt: d.autoCompactAt, categories: [], memoryFiles: [] } : null;
 }
 
 function contextPct(used, window) {
@@ -261,9 +362,12 @@ function oneLine(s, max = 200) {
 }
 
 /* The words after a tool's name on its card: the command, path or pattern it was called with, or the questions of
-   OpenCode's question tool. */
+   OpenCode's question tool. A shell command that says what it does (Claude Code's Bash, OpenCode's bash) is named by
+   that description, as the Claude Code panel names it; the command shows when the row opens. */
 function summarizeInput(name, input) {
   if (!input || typeof input !== 'object') return '';
+  const described = shellDescription(name, input);
+  if (described) return oneLine(described);
   if (typeof input.command === 'string') return oneLine(input.command);
   if (Array.isArray(input.questions)) {
     const asked = input.questions.map((q) => q && (q.question || q.header)).filter((q) => typeof q === 'string' && q);
@@ -291,6 +395,13 @@ function exitFailed(name, content) {
   if (!SHELLS.has(String(name || ''))) return false;
   const m = /(?:^|\n)\s*Exit code:?\s*(-?\d+)\s*$/.exec(String(content || ''));
   return !!m && Number(m[1]) !== 0;
+}
+/* The shell tools whose input may carry a `description` of the command beside it. */
+const DESCRIBED_SHELLS = new Set([...SHELLS, 'PowerShell']);
+/* What a shell call says its command does, or '' for any other call or one that says nothing. */
+function shellDescription(name, input) {
+  if (!DESCRIBED_SHELLS.has(String(name || '')) || !input || typeof input.command !== 'string') return '';
+  return typeof input.description === 'string' ? input.description.trim() : '';
 }
 
 function inputText(input) {
@@ -407,6 +518,7 @@ function startTurn(s, id, at, effort) {
       modelId: model ? model.id : '',
       contextWindow: model ? model.contextWindow || 0 : 0,
       tools: {},
+      others: [],
       costUsd: 0,
       costKnown: false,
       contextUsed: null,
@@ -461,7 +573,14 @@ function endTurn(s, ev, at) {
   const turn = s.turn;
   for (const toolItemId of Object.values(turn.tools)) {
     const item = s.items[indexOf(toolItemId)];
-    if (item && item.state === 'running') s = replace(s, toolItemId, { state: 'aborted', doneAt: at });
+    /* A command the agent left running past the turn's end keeps running until its result comes. */
+    const left = item && item.toolId && s.background[item.toolId];
+    if (item && item.state === 'running' && !(left && left.status === 'running')) s = replace(s, toolItemId, { state: 'aborted', doneAt: at });
+  }
+  const stopped = ev.reason === 'aborted' || ev.reason === 'error';
+  for (const otherId of turn.others || []) {
+    const item = s.items[indexOf(otherId)];
+    if (item && item.state === 'running') s = replace(s, otherId, { state: stopped ? 'aborted' : 'done', doneAt: at });
   }
   for (const itemId of Object.values(s.pending)) s = replace(unwait(s, itemId), itemId, { decision: 'cancelled' });
   s = { ...s, pending: {} };
@@ -846,6 +965,83 @@ function formContent(fields, values) {
   return { content, errors };
 }
 
+/* ---------- what is the agent's own, and synthetic messages worth a line ---------- */
+
+/* { label, text } for a synthetic message the page shows folded: a hook's feedback, or a notice Agent Plus sent the
+   agent; null for any other, such as a work-plan line a plugin added. */
+function asideOf(ev) {
+  const text = String(ev.text || '');
+  if (ev.hook === true) return text.trim() ? { label: 'Hook feedback', text: clip(text.trim()) } : null;
+  if (text.startsWith(NOTICE_HEAD)) return { label: 'Agent Plus notice', text: clip(text.slice(NOTICE_HEAD.length).trim()) };
+  return null;
+}
+
+/* Appends an aside to the turn in progress or, before any, to what the next turn takes; whose turn it is stays. */
+function addAside(s, aside, at) {
+  if (!aside) return s;
+  const r = append({ ...s, lastAt: at }, { kind: 'aside', turn: s.turn ? s.turn.id : null, at, label: aside.label, text: aside.text });
+  return s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose ? s.loose.by : '' } };
+}
+
+const OTHER_STATES = { running: 'running', done: 'done', failed: 'error' };
+
+function onOther(s, ev, at) {
+  const otherKind = String(ev.kind || '');
+  const title = oneLine(ev.title || otherKind || 'Event', 300);
+  if (!title) return s;
+  const state = OTHER_STATES[ev.status] || 'done';
+  const text = typeof ev.text === 'string' ? clip(ev.text) : '';
+  const patch = { otherKind, title, text, detail: ev.detail === undefined || ev.detail === null ? '' : inputText(ev.detail), state, doneAt: state === 'running' ? null : at };
+  if (otherKind === TURN_DIFF && text) {
+    const p = patchOps(text);
+    if (p.rows.length) patch.change = changeView('patch', p.path, p.rows);
+  }
+  const id = typeof ev.id === 'string' ? ev.id : '';
+  const known = id ? s.others[id] : '';
+  if (known && s.items[indexOf(known)]) return { ...replace(s, known, patch), lastAt: at };
+  const r = append(s, { kind: 'other', turn: s.turn ? s.turn.id : null, at, ...patch });
+  s = id ? { ...r.s, others: { ...r.s.others, [id]: r.id } } : r.s;
+  if (s.turn && state === 'running') s = { ...s, turn: { ...s.turn, others: [...(s.turn.others || []), r.id] } };
+  return { ...s, lastAt: at };
+}
+
+/*
+ * A userMessage the program marked `synthetic` with an `origin` (src/contracts.js). A message from another conversation
+ * is a user item with its sender, as one with an envelope is; the others are an info line that leaves whose turn it is
+ * as it was. The line takes the place of the turn's own line saying the agent began it, when that line is the latest
+ * item, so the turn shows one line for what began it.
+ */
+function originMessage(s, ev, at) {
+  const text = String(ev.text || '');
+  const from = typeof ev.from === 'string' ? ev.from.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+  if (ev.origin === 'peer') {
+    const peer = senderOf(text) || { sourceId: 'claude-code', sessionId: '', title: from, body: text };
+    const item = { kind: 'user', turn: s.turn ? s.turn.id : null, at, text: peer.body,
+      sender: { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title || from } };
+    if (typeof ev.messageId === 'string' && ev.messageId) item.messageId = ev.messageId;
+    const r = append({ ...s, lastAt: at }, item);
+    if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
+    return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose && s.loose.by === 'user' ? 'user' : 'message' } };
+  }
+  let line;
+  if (ev.origin === 'task-notification') {
+    const task = taskNoticeOf(text);
+    line = task ? taskNoticeText(task) : 'A background task ended.';
+  } else if (ev.origin === 'subagent-report') {
+    line = from ? `Subagent "${from}" handed back its report.` : 'A subagent handed back its report.';
+  } else {
+    const said = text.replace(/\s+/g, ' ').trim();
+    const what = WAKEUPS[ev.wakeup] || 'A scheduled prompt came';
+    line = said ? `${what}: ${said.length > 200 ? `${said.slice(0, 199)}…` : said}` : `${what}.`;
+  }
+  const last = s.items[s.items.length - 1];
+  if (s.turn && last && last.kind === 'notice' && last.unsolicited === true && last.turn === s.turn.id && last.origin === ev.origin) {
+    return { ...replace(s, last.id, { text: line }), lastAt: at };
+  }
+  const r = append({ ...s, lastAt: at }, { kind: 'notice', turn: s.turn ? s.turn.id : null, at, level: 'info', text: line, unsolicited: true, origin: ev.origin });
+  return s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose ? s.loose.by : '' } };
+}
+
 /* ---------- the reducer ---------- */
 
 function reduce(s, ev, now) {
@@ -865,14 +1061,17 @@ function reduce(s, ev, now) {
         /* A turn the agent began itself has no user message to explain the reply that follows, unless one came just
            before it. */
         if (ev.unsolicited === true && !loose) {
-          s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: OWN_TURN_NOTES[s.engine] || OWN_TURN_NOTES.opencode, unsolicited: true }).s;
+          const origin = typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin] ? ev.origin : '';
+          s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: ownTurnNote(s.engine, origin), unsolicited: true, ...(origin ? { origin } : {}) }).s;
         }
       }
       return s;
 
     case 'userMessage': {
-      /* Text a plugin added for the model to read, not something the user wrote. */
-      if (ev.synthetic === true) return s;
+      /* Text the program gave the model that the user did not type: a background task's end, another conversation's
+         message, a subagent's report or a scheduled prompt (`origin`), each drawn as what it is; otherwise a hook's
+         feedback and a notice about work left running are drawn folded, and text a plugin added is left out. */
+      if (ev.synthetic === true) return typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin] ? originMessage(s, ev, at) : addAside(s, asideOf(ev), at);
       const text = String(ev.text || '');
       let queued = s.queued;
       const qi = queued.findIndex((q) => (q.sent != null ? q.sent : q.text).trim() === text.trim());
@@ -884,9 +1083,11 @@ function reduce(s, ev, now) {
         const r = append({ ...s, queued, lastAt: at }, { kind: 'notice', turn: s.turn ? s.turn.id : null, at, level: 'info', text: taskNoticeText(task), unsolicited: true });
         return s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose ? s.loose.by : '' } };
       }
-      const from = supervisorOf(text);
-      const peer = from ? null : senderOf(text);
-      const item = { kind: 'user', turn: s.turn ? s.turn.id : null, at, text: from ? from.body : peer ? peer.body : text };
+      const woke = WAKEUP_LINE.exec(text);
+      const from = woke ? null : supervisorOf(text);
+      const peer = from || woke ? null : senderOf(text);
+      const item = { kind: 'user', turn: s.turn ? s.turn.id : null, at, text: woke ? text.slice(woke[0].length) : from ? from.body : peer ? peer.body : text };
+      if (woke) item.wakeup = true;
       if (from) item.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
       if (peer) item.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
       if (typeof ev.messageId === 'string' && ev.messageId) item.messageId = ev.messageId;
@@ -894,7 +1095,8 @@ function reduce(s, ev, now) {
       if (shown.length) item.attachments = shown;
       /* A message that comes before its turn starts, as Codex sends it, belongs to the turn that starts next. */
       const before = s.turn ? s.turnBy : s.loose ? s.loose.by : '';
-      const by = (peer || (!from && isNotice(text))) && before !== 'user' ? 'message' : 'user';
+      /* A wake-up's message is nobody's, like a turn the agent starts by itself. */
+      const by = woke ? before : (peer || (!from && isNotice(text))) && before !== 'user' ? 'message' : 'user';
       const r = append({ ...s, queued, lastAt: at }, item);
       if (s.turn) return { ...r.s, turnBy: by };
       return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
@@ -912,12 +1114,14 @@ function reduce(s, ev, now) {
       const todos = todosOf(ev.name, ev.input);
       const file = fileOf(ev.input, change);
       const prompt = SUBAGENT_CALLS.has(ev.name) && ev.input && typeof ev.input.prompt === 'string' ? clip(ev.input.prompt) : null;
+      const described = shellDescription(ev.name, ev.input);
       const r = append(s, {
         kind: 'tool', turn: s.turn.id, at, toolId: ev.id, name: ev.name || 'tool',
         /* A patch names its files only inside its text, whose first line says nothing. */
         summary: todos ? todoSummary(todos) : change && change.kind === 'patch' && change.path ? oneLine(change.path) : summarizeInput(ev.name, ev.input), input: inputText(ev.input),
         state: 'running', result: '', doneAt: null,
         ...(change ? { change } : {}), ...(todos ? { todos } : {}), ...(file ? { file } : {}), ...(prompt != null ? { prompt } : {}),
+        ...(described ? { description: described.slice(0, 2000) } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
       });
       return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id } } };
@@ -935,6 +1139,9 @@ function reduce(s, ev, now) {
         itemId = found && found.id;
       }
       if (itemId) {
+        /* Codex's plan update gives its explanation as the call's result. */
+        const found = s.items[indexOf(itemId)];
+        if (s.engine === 'codex' && found && found.todos && typeof ev.content === 'string' && ev.content.trim()) patch.explanation = clip(ev.content.trim(), 4000);
         s = replace(s, itemId, patch);
         const asked = s.items[indexOf(itemId)].questionItem;
         if (asked) s = replace(s, asked, { doneAt: at });
@@ -960,9 +1167,11 @@ function reduce(s, ev, now) {
         && sameRows(changeOf('edit', { oldString: typeof diff.before === 'string' ? diff.before : '', newString: diff.after }), call.change);
       const whole = texts && !ownStrings ? changeOfTexts(diff.path || req.path, diff.before, diff.after) : null;
       const change = whole || (call && call.change) || null;
+      /* What the call says it does: the request's own description, or else that of the call it asks for. */
+      const described = typeof req.description === 'string' && req.description.trim() ? req.description.trim() : (call && call.description) || '';
       const r = append(s, {
         kind: 'permission', turn: s.turn.id, at, requestId: ev.requestId,
-        request: { ...rest, hasDiff: !!(diff && typeof diff === 'object') }, decision: null,
+        request: { ...rest, hasDiff: !!(diff && typeof diff === 'object'), ...(described ? { description: described } : {}) }, decision: null,
         ...(change ? { change } : {}),
         ...(asking ? { toolItem: asking } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
@@ -1022,8 +1231,11 @@ function reduce(s, ev, now) {
         const r = append(s, { kind: 'compaction', turn: s.turn ? s.turn.id : null, ...patch });
         s = { ...r.s, compaction: r.id };
       }
-      return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at };
+      return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}) };
     }
+
+    case 'context':
+      return { ...s, contextDetail: contextDetailOf(ev) };
 
     case 'subagent':
       return onSubagent(s, ev, at);
@@ -1045,8 +1257,12 @@ function reduce(s, ev, now) {
       if (!itemId) return s;
       const pending = { ...s.pending };
       delete pending[ev.requestId];
-      return settle({ ...replace(unwait(s, itemId), itemId, { decision: ev.decision }), pending });
+      const choice = typeof ev.choice === 'string' && ev.choice ? { choice: ev.choice } : {};
+      return settle({ ...replace(unwait(s, itemId), itemId, { decision: ev.decision, ...choice }), pending });
     }
+
+    case 'other':
+      return onOther(s, ev, at);
 
     case 'usage': {
       const cost = typeof ev.costUsd === 'number' && isFinite(ev.costUsd) ? ev.costUsd : null;
@@ -1056,6 +1272,8 @@ function reduce(s, ev, now) {
       s = { ...s, contextUsed: used, retry: null };
       const parts = usageParts(ev);
       if (parts) s = { ...s, usage: parts };
+      const meter = meterOf(s.meter, ev);
+      if (meter !== s.meter) s = { ...s, meter };
       if (win && s.model && !s.model.contextWindow && (!s.turn || !s.turn.modelId || s.turn.modelId === s.model.id)) s = { ...s, model: { ...s.model, contextWindow: win } };
       if (cost != null) s = { ...s, costUsd: s.costUsd + cost, costKnown: true };
       if (s.turn) {
@@ -1099,6 +1317,11 @@ function reduce(s, ev, now) {
     case 'title':
       return { ...s, title: String(ev.title || '') };
 
+    /* The transcript holds turns before the first one replayed; `before` is where they end, for history({ before }). */
+    case 'earlierHistory':
+      if (s.items.length || !Number.isInteger(ev.before) || ev.before < 0) return s;
+      return { ...s, earlier: { before: ev.before } };
+
     case 'ui.agent':
       return ENGINES.includes(ev.engine) && ev.engine !== s.engine ? { ...s, engine: ev.engine } : s;
 
@@ -1109,7 +1332,8 @@ function reduce(s, ev, now) {
       /* A running turn on this model gets its context window too, which OpenCode learns from the model's first call. */
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
         ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow } : s.turn;
-      return { ...s, model, turn };
+      const moved = s.model && s.model.id !== m.id;
+      return { ...s, model, turn, ...(moved ? { contextDetail: null } : {}) };
     }
 
     case 'ui.queued': {
@@ -1246,6 +1470,12 @@ function head(s) {
     contextPct: s.contextUsed > 0 ? contextPct(s.contextUsed, window) : null,
     contextText: s.contextUsed ? `${fmtTokens(s.contextUsed)}${window ? ` of ${fmtTokens(window)}` : ''} tokens` : '',
     contextBreakdown: breakdownText(s.usage, s.contextUsed),
+    contextDetail: s.contextDetail || null,
+    compactAt: s.meter ? s.meter.compactAt : null,
+    compactSource: s.meter ? s.meter.compactSource : '',
+    reasoning: s.meter ? s.meter.reasoning : null,
+    totals: s.meter ? s.meter.totals : null,
+    lastCall: s.meter ? s.meter.lastCall : null,
     costUsd: s.costKnown ? s.costUsd : null,
     costText: s.costKnown ? fmtCost(s.costUsd) : '',
     queued: s.queued,
@@ -1255,6 +1485,7 @@ function head(s) {
     background: backgroundOf(s),
     waitingFor: Object.keys(s.pending).some((k) => (s.items[indexOf(s.pending[k])] || {}).kind === 'question') ? 'question' : 'permission',
     byMessage: s.turnBy === 'message',
+    earlier: !!s.earlier,
   };
 }
 

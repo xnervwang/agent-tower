@@ -1,2 +1,5 @@
 *.vsix
 node_modules/
+
+# Python byte code the plugins' scripts leave beside them when run.
+__pycache__/

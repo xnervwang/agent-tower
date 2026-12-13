@@ -10,8 +10,16 @@
  * better.
  *
  *   conversations  the ones of this engine open in this window (deps.manager)
- *   session list   this engine's rows of backend.listSessions() in the window's folders, with the state of those
- *                  open here; open and create, in a tab or the sidebar (src/host/chat-sidebar.js), rename and delete
+ *   session list   this engine's rows of backend.listSessions() in the window's folders and their other worktrees,
+ *                  with the state of those open here; open and create, in a tab or the sidebar
+ *                  (src/host/chat-sidebar.js), rename and delete. The fields the Codex engine adds to its rows go on to
+ *                  the Session: sub-agents and background runs with their parent, the branch and worktree, Codex's own
+ *                  unread mark, the places it is open elsewhere (left out while it is open here), and its goal as a
+ *                  badge with Pause, Resume and Clear Goal among the row's actions (changeGoal())
+ *   read marks     Codex's: the list's read and unread marks are written back to it (noteSeen), and its archive,
+ *                  sections and pins are imported once (importSessions)
+ *   deletion       what deleting a Codex conversation removes, for the confirmation (describeDeletion); one the engine
+ *                  refuses because another process holds it is refused rather than failed
  *   tabs           a chat tab's resource names its conversation (deps.sessionOfUri); shownIn() names the sidebar for
  *                  the conversation the sidebar shows
  *   focus          reported when a chat tab of one of these conversations comes to the front
@@ -59,6 +67,7 @@
  *   prefill(sessionId, text, deadline)   optional: Promise<{ outcome, reason? }>, putting text in the chat tab's box
  *   steward(sessionId)      optional: whether the conversation is a supervisor, for `steward: true` in its listing
  *   setModel(sessionId, args)  optional: src/host/set-model.js's setModel, for the 'setModel' feature
+ *   planNotice(engine), onDidChangePlanNotice(fn)  optional: the row above that agent's plans, or null, and its change
  *   log(line)
  * For the checks also: env, home, exists(path), switchRecord (src/switch-record.js's isLegacy).
  */
@@ -81,8 +90,25 @@ const AGENTS = Object.freeze([
     home: (env, home) => env.CODEX_HOME || path.join(home, '.codex'),
     logo: { extension: 'openai.chatgpt', light: 'resources/blossom-black.svg', dark: 'resources/blossom-white.svg' } },
 ]);
-const ACTIONS = Object.freeze({ open: Object.freeze(['tab', 'sidebar']), create: Object.freeze(['tab', 'sidebar']), rename: true, delete: true, close: true,
-  own: Object.freeze([]) });
+const PLACES = Object.freeze(['tab', 'sidebar']);
+/* A Codex conversation's goal (src/engines/codex/goals.js): Pause, Resume and Clear Goal on its row, as Codex Plus's
+   list has them. */
+const GOAL_OWN = Object.freeze([Object.freeze({ id: 'goal.pause', title: 'Pause Goal' }), Object.freeze({ id: 'goal.resume', title: 'Resume Goal' }),
+  Object.freeze({ id: 'goal.clear', title: 'Clear Goal' })]);
+const actionsOf = (agent) => Object.freeze({ open: PLACES, create: PLACES, rename: true, delete: true, close: true,
+  own: agent.engine === 'codex' ? GOAL_OWN : Object.freeze([]) });
+/* The goal's badge, by its status, as Codex Plus words it; a goal that is done has none. */
+const GOAL_WORD = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
+  budgetLimited: 'goal: budget spent' });
+/* The status in a sentence, for an action refused because the goal is not in a state it changes. */
+const GOAL_STATE = Object.freeze({ active: 'in progress', paused: 'paused', blocked: 'blocked', usageLimited: 'stopped at the usage limit',
+  budgetLimited: 'out of budget', complete: 'done' });
+/* Each goal action: the engine's method, the word its refusals start with, and the statuses it changes. */
+const GOAL_ACTIONS = Object.freeze({
+  pause: { method: 'pauseGoal', done: 'paused', from: ['active'] },
+  resume: { method: 'resumeGoal', done: 'resumed', from: ['paused', 'blocked', 'usageLimited', 'budgetLimited'] },
+  clear: { method: 'clearGoal', done: 'cleared', from: ['active', 'paused', 'blocked', 'usageLimited', 'budgetLimited', 'complete'] },
+});
 const placeOf = (args) => (args && args.where === 'sidebar' ? 'sidebar' : 'tab');
 /* Agent Plus waits ten seconds for a prefill and takes no answer as 'uncertain'; these answer a little before that. */
 const PREFILL_MS = 9500;
@@ -151,15 +177,43 @@ function busyReason(s) {
   return tool ? `${tool} is waiting for approval in its window` : 'a tool is waiting for approval in its window';
 }
 
-function toSession(row, here) {
+/* The badge and row actions of a goal: the badge says its status, dimmed unless it is active, and its hover what it has
+   used of its budget and its objective; the actions are those of its status. A goal that is done has neither. */
+function goalMarks(goal) {
+  if (!goal || typeof goal !== 'object' || !GOAL_WORD[goal.status]) return null;
+  const n = (x) => (Number(x) || 0).toLocaleString('en-US');
+  const used = goal.tokenBudget ? `${n(goal.tokensUsed)} of ${n(goal.tokenBudget)} tokens` : `${n(goal.tokensUsed)} tokens, no budget`;
+  const word = GOAL_WORD[goal.status];
+  const can = Array.isArray(goal.actions) ? goal.actions : Object.keys(GOAL_ACTIONS).filter((a) => GOAL_ACTIONS[a].from.includes(goal.status));
+  return {
+    badge: { text: word, tooltip: `Goal (${word}, ${used}): ${String(goal.objective || '').slice(0, 240)}`, dim: goal.status !== 'active' },
+    actions: Object.keys(GOAL_ACTIONS).filter((a) => can.includes(a) && GOAL_ACTIONS[a].from.includes(goal.status)).map((a) => `goal.${a}`),
+  };
+}
+
+/* `goal`, when given, is the goal the conversation open here knows, newer than the row's. */
+function toSession(row, here, { goal = null } = {}) {
   const out = {
     sessionId: String(row.id),
     title: String((here && here.named && here.title) || row.title || 'New conversation').slice(0, 500),
     cwd: String(row.cwd || ''),
     createdAt: Number(row.createdAt) || 0,
     lastActiveAt: Math.max(Number(row.lastActiveAt) || 0, (here && Number(here.lastActiveAt)) || 0),
-    kind: 'user',
+    kind: ['background', 'subagent'].includes(row.kind) ? row.kind : 'user',
   };
+  if (row.parentId) out.parentId = String(row.parentId);
+  if (row.branch) out.branch = String(row.branch).slice(0, 200);
+  if (row.worktree) out.worktree = String(row.worktree).slice(0, 100);
+  /* The agent's own unread mark, which only the agent clears (noteSeen). */
+  if (row.unseen === true) out.unseen = true;
+  const marks = goalMarks(goal || row.goal);
+  if (marks) { out.badges = [marks.badge]; out.actions = marks.actions; }
+  /* Where else it is open: while this window has it open, the engine's places are this window's own app-server or
+     one letting go of it. */
+  if (!here && Array.isArray(row.elsewhere) && row.elsewhere.length) {
+    out.elsewhere = row.elsewhere.slice(0, 8).filter((e) => e && typeof e === 'object').map((e) => ({ kind: String(e.kind || 'other'),
+      label: String(e.label || '').slice(0, 80), detail: (Array.isArray(e.detail) ? e.detail : []).map((x) => String(x).slice(0, 200)), running: e.running === true }));
+  }
   const lastUser = Math.max(Number(row.lastUserAt) || 0, (here && Number(here.lastUserAt)) || 0);
   const lastReply = Math.max(Number(row.lastReplyAt) || 0, (here && Number(here.lastReplyAt)) || 0);
   if (lastUser) out.lastUserAt = lastUser;
@@ -185,6 +239,36 @@ function toSession(row, here) {
     out.running = false;
   }
   return out;
+}
+
+/*
+ * Pause, Resume or Clear Goal (`act` 'pause', 'resume' or 'clear') for Codex conversation `id`, through the Codex
+ * engine of `backend` (src/host/backend.js). Resolves { outcome, reason }: 'done'; 'refused' when there is nothing to
+ * change or Codex will not (another process has the conversation open, or this Codex has no goals), with the engine's
+ * words for the user; or 'failed' with the error's message. Never rejects.
+ */
+async function changeGoal(backend, id, act) {
+  const a = Object.prototype.hasOwnProperty.call(GOAL_ACTIONS, act) ? GOAL_ACTIONS[act] : null;
+  if (!a) return { outcome: 'refused', reason: `${act} is not a goal action` };
+  if (!id) return { outcome: 'refused', reason: 'There is no Codex conversation in front to change the goal of.' };
+  let kind = '';
+  try { kind = backend.engineOf(id); } catch (_) { kind = ''; }
+  let e = null;
+  try { e = typeof backend.engine === 'function' ? backend.engine('codex') : null; } catch (_) { e = null; }
+  /* Before the engines run, the backend knows no conversation's engine. */
+  if (kind !== 'codex' && (kind || e)) return { outcome: 'refused', reason: 'Only Codex conversations have goals.' };
+  if (!e || typeof e[a.method] !== 'function') return { outcome: 'refused', reason: 'Codex has not started in this window yet.' };
+  const said = (err) => ({ outcome: err && (err.code === 'elsewhere' || err.code === 'unsupported') ? 'refused' : 'failed',
+    reason: String((err && err.message) || err).slice(0, 300) });
+  try {
+    /* Read first, so that a stale row or a command for the wrong state does not make or change a goal in Codex. */
+    const goal = typeof e.goalOf === 'function' ? await e.goalOf(id) : undefined;
+    if (goal === null) return { outcome: 'refused', reason: `Not ${a.done}: this conversation has no goal.` };
+    if (goal && !a.from.includes(goal.status)) return { outcome: 'refused', reason: `Not ${a.done}: its goal is ${GOAL_STATE[goal.status] || goal.status}.` };
+    const r = await e[a.method](id);
+    if (act === 'clear' && r === false) return { outcome: 'refused', reason: `Not ${a.done}: this conversation has no goal.` };
+    return { outcome: 'done', reason: '' };
+  } catch (err) { return said(err); }
 }
 
 /* The agent's logo as { light, dark } file Uris: its official extension's while that is installed, else `mark(engine)`,
@@ -237,6 +321,14 @@ function createEngineSource(agent, deps) {
   };
 
   const planDir = () => planDirFor(agent, { env, home, exists, record: deps.switchRecord });
+  /* The goal the conversation open here knows (its goal() of src/engines/codex/goals.js), or null. */
+  const goalHere = (id) => {
+    try {
+      const c = deps.manager.get ? (deps.manager.get(id) || {}).conversation : null;
+      const g = c && typeof c.goal === 'function' ? c.goal() : null;
+      return g && typeof g === 'object' && typeof g.then !== 'function' ? g : null;
+    } catch (_) { return null; }
+  };
 
   const open = () => deps.manager.list().filter((s) => mine(s.sessionId));
   /* Whether the conversation is a supervisor (deps.steward, the crowns of src/host/supervisor-marks.js). */
@@ -293,19 +385,24 @@ function createEngineSource(agent, deps) {
     const sessions = (Array.isArray(rows) ? rows : [])
       /* A row may come without `engine`; backend.engineOf() has it from the listing. */
       .filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine)
-      .filter((r) => !folders.length || folders.some((f) => within(r.cwd, f)))
-      .map((r) => toSession(r, snapshotOf(r.id)));
+      /* The engine marks a row in another working tree of a folder's repository with that tree's name. */
+      .filter((r) => !folders.length || folders.some((f) => within(r.cwd, f)) || !!r.worktree)
+      .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null }); });
     /* A conversation open here that the engine's list does not have yet, such as a new one before its first message. */
     for (const s of open()) {
       if (sessions.some((x) => x.sessionId === s.sessionId)) continue;
       if (folders.length && !folders.some((f) => within(s.cwd, f))) continue;
-      sessions.push(toSession({ id: s.sessionId, title: s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s));
+      sessions.push(toSession({ id: s.sessionId, title: s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s, { goal: goalHere(s.sessionId) }));
     }
     return { sessions, cursor: null };
   }
 
   async function runOne(action, id, args) {
     try {
+      if (agent.engine === 'codex' && /^goal\.(pause|resume|clear)$/.test(action)) {
+        if (!mine(id)) return { sessionId: id, outcome: 'refused', reason: `this is not a ${agent.label} conversation` };
+        return { sessionId: id, ...(await changeGoal(deps.backend, id, action.slice(5))) };
+      }
       if (action === 'open') {
         if (!mine(id)) return { sessionId: id, outcome: 'refused', reason: `this is not a ${agent.label} conversation` };
         return { sessionId: id, outcome: (await deps.open(id, placeOf(args))) === true ? 'done' : 'failed', reason: '' };
@@ -320,7 +417,11 @@ function createEngineSource(agent, deps) {
         if (deps.manager.has(id)) return { sessionId: id, outcome: 'refused', reason: 'it is open in this window' };
         const snap = await listSessions({ folders: [] }).then((r) => r.sessions.find((s) => s.sessionId === id), () => null);
         if (snap && (snap.activity === 'working' || snap.activity === 'waiting')) return { sessionId: id, outcome: 'refused', reason: 'it is running in another process' };
-        await deps.backend.deleteSession(id);
+        try { await deps.backend.deleteSession(id); } catch (e) {
+          /* Another process holds it, or is letting go of it: the engine's words say which, and when to try again. */
+          if (e && e.code === 'elsewhere') return { sessionId: id, outcome: 'refused', reason: String(e.message || 'it is open in another process').slice(0, 300) };
+          throw e;
+        }
         return { sessionId: id, outcome: 'done', reason: '' };
       }
       /* Agent Plus's closeConversation() sends this only for a conversation that is not busy, or once confirmed. */
@@ -369,7 +470,8 @@ function createEngineSource(agent, deps) {
     get features() {
       return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(messages ? ['messages'] : []), ...(supervise ? ['supervise'] : []),
         ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : []),
-        ...(typeof deps.setModel === 'function' ? ['setModel'] : [])]);
+        ...(typeof deps.setModel === 'function' ? ['setModel'] : []),
+        ...(typeof source.noteSeen === 'function' ? ['sessionSeen'] : []), ...(typeof source.importSessions === 'function' ? ['sessionImport'] : [])]);
     },
     id: agent.id,
     label: agent.label,
@@ -380,7 +482,10 @@ function createEngineSource(agent, deps) {
     onDidFocus: focused.event,
     onDidChangeConversations: conversationsChanged.event,
     onDidChangeSessions: sessionsChanged.event,
-    sessionActions: ACTIONS,
+    sessionActions: actionsOf(agent),
+    /* The row above the plan, such as the offer of Python when none was found (deps.planNotice). */
+    planNotice: () => { try { return deps.planNotice ? deps.planNotice(agent.engine) || null : null; } catch (_) { return null; } },
+    onDidChangePlanNotice: (fn) => (typeof deps.onDidChangePlanNotice === 'function' ? deps.onDidChangePlanNotice(fn) : { dispose() {} }),
 
     /* A chat tab of another engine's conversation belongs to that engine's source. */
     sessionForTab(tab) {
@@ -472,6 +577,39 @@ function createEngineSource(agent, deps) {
     };
     accountChanged = () => changed.fire();
   }
+  /* Codex's own read marks, its archive, sections and pins, and what deleting a conversation removes, when its engine
+     keeps them (markSeen(), importSessions(), describeDeletion()). The engine is looked up when asked, as for Account &
+     usage. */
+  if (deps.backend && typeof deps.backend.engine === 'function' && agent.engine === 'codex') {
+    const engine = () => { try { return deps.backend.engine(agent.engine); } catch (_) { return null; } };
+    source.noteSeen = (sessionIds, seen) => {
+      const e = engine();
+      const ids = (Array.isArray(sessionIds) ? sessionIds : []).map(String).filter(mine);
+      if (!e || typeof e.markSeen !== 'function' || !ids.length || !trusted()) return;
+      Promise.resolve().then(() => e.markSeen(ids, seen !== false)).then((r) => {
+        for (const x of Array.isArray(r) ? r : []) if (x && x.outcome === 'failed') log(`read mark of ${x.sessionId}: ${x.reason}`);
+      }, (err) => log(`read marks: ${(err && err.message) || err}`));
+    };
+    /* null while the engine is not running yet: Agent Plus asks again after the next change of the list. */
+    source.importSessions = (args) => {
+      const e = engine();
+      if (!e) return Promise.resolve(null);
+      if (typeof e.importSessions !== 'function') return Promise.resolve({ archived: [], groups: [], pinned: [], colors: {} });
+      const folders = args && Array.isArray(args.folders) ? args.folders : (deps.folders ? deps.folders() : []);
+      return Promise.resolve().then(() => e.importSessions({ folders })).catch(() => null);
+    };
+    /* Deleting here leaves the conversation's plan and wake-up files, so the engine is not given the plan folder and
+       does not say it removes them. */
+    source.describeDeletion = (sessionIds) => {
+      const e = engine();
+      const ids = (Array.isArray(sessionIds) ? sessionIds : []).map(String).filter(mine);
+      if (!e || typeof e.describeDeletion !== 'function' || !ids.length) return Promise.resolve([]);
+      return Promise.resolve().then(() => e.describeDeletion(ids, {})).then((r) => (Array.isArray(r) ? r : []), (err) => {
+        log(`what deleting removes: ${(err && err.message) || err}`);
+        return [];
+      });
+    };
+  }
   if (typeof deps.setModel === 'function') {
     /* Never rejects, and always answers with every field Agent Plus reads (src/host/set-model.js does the change). */
     source.setModel = (sessionId, args) => {
@@ -507,15 +645,18 @@ function createEngineSource(agent, deps) {
       if (accountChanged) accountChanged();
       conversationsChanged.fire();
       sessionsChanged.fire();
+      /* A tab restored after a reload names its conversation before the engine is known; once it opens here, the tab
+         in front may turn out to be this engine's. */
+      refocus();
     }));
   }
   let front = '';
-  const refocus = () => {
+  function refocus() {
     const id = tabSession(activeTab());
     const next = id && mine(id) ? id : '';
     if (next && next !== front) focused.fire({ sessionId: next });
     front = next;
-  };
+  }
   try {
     if (vscode && vscode.window && vscode.window.tabGroups) {
       if (typeof vscode.window.tabGroups.onDidChangeTabs === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabs(refocus));
@@ -523,14 +664,37 @@ function createEngineSource(agent, deps) {
     }
   } catch (_) { /* no tab events: the core still asks isFocused() */ }
 
-  /* What the core hands the agent's own extension when that extension keeps the source (chatPages()). */
+  /* What the core hands the agent's own extension when that extension keeps the source (chatPages()). The core also
+     asks sessionForTab() about a tab no registered source claims, so that a chat tab of this engine's conversation is
+     the conversation in front under that extension's source, whose plan the Work plan view then shows. It answers ''
+     for a chat tab whose conversation's engine is not known yet, so the core asks again with the next tab change. */
   const chatPages = {
+    sessionForTab: (tab) => {
+      const id = tabSession(tab);
+      if (!id) return null;
+      if (mine(id)) return id;
+      let known = '';
+      try { known = String(deps.backend.engineOf(id) || ''); } catch (_) { known = ''; }
+      return known ? null : '';
+    },
     sessions: () => open().map((s) => s.sessionId).filter((id) => source.shows(id)),
     shows: (sessionId) => trusted() && source.shows(sessionId),
     reveal: (sessionId) => source.reveal(sessionId),
     deliver: (sessionId, text) => deliver(sessionId, text),
     close: (sessionId, opts) => closeTab(sessionId, opts || {}),
     onDidChange: conversationsChanged.event,
+    /* The rest is read by the core, which joins these conversations to the source the extension registered. */
+    isFocused: (sessionId) => source.isFocused(sessionId),
+    shownIn: (sessionId) => source.shownIn(sessionId),
+    canDeliver: (sessionId) => source.canDeliver(sessionId),
+    conversations: () => open().filter((s) => source.shows(s.sessionId))
+      .map((s) => { const c = toConversation(s); if (stewardOf(s.sessionId)) c.steward = true; return c; }),
+    sessionRows: (args) => {
+      const folders = args && Array.isArray(args.folders) ? args.folders : [];
+      return open().filter((s) => source.shows(s.sessionId) && (!folders.length || folders.some((f) => within(s.cwd, f))))
+        .map((s) => toSession({ id: s.sessionId, title: s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s));
+    },
+    onDidFocus: focused.event,
   };
 
   return {
@@ -587,4 +751,4 @@ function registerAll(deps) {
   };
 }
 
-module.exports = { registerAll, createEngineSource, planDirFor, logoOf, toConversation, toSession, busyReason, within, AGENTS };
+module.exports = { registerAll, createEngineSource, planDirFor, logoOf, toConversation, toSession, changeGoal, busyReason, within, AGENTS };

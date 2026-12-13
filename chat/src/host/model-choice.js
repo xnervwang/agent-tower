@@ -95,19 +95,20 @@ function withModelChoice(inner, deps) {
       if (typeof inner.setOption !== 'function') return Promise.reject(new Error('This agent has no settings for a conversation.'));
       return Promise.resolve().then(() => inner.setOption(optionId, value));
     },
-    /* `message`, with a Deny: what the user wrote for the agent instead (src/engines/contract.js respondPermission). */
-    respond(requestId, decision, message) {
-      if (typeof inner.respondPermission === 'function') return message === undefined ? inner.respondPermission(requestId, decision) : inner.respondPermission(requestId, decision, message);
-      return typeof inner.respond === 'function' ? inner.respond(requestId, decision) : false;
+    /* `opts`, the user's words with a denial ({ message }), goes on only when it is given. */
+    respond(requestId, decision, opts) {
+      const more = opts && typeof opts === 'object' ? [opts] : [];
+      if (typeof inner.respondPermission === 'function') return inner.respondPermission(requestId, decision, ...more);
+      return typeof inner.respond === 'function' ? inner.respond(requestId, decision, ...more) : false;
     },
-    respondPermission(requestId, decision, message) { return facade.respond(requestId, decision, message); },
+    respondPermission(requestId, decision, opts) { return facade.respond(requestId, decision, opts); },
     runInBackground: (toolId) => (typeof inner.runInBackground === 'function' ? Promise.resolve().then(() => inner.runInBackground(toolId)) : Promise.resolve('notFound')),
     contextUsage: (o) => (typeof inner.contextUsage === 'function' ? Promise.resolve().then(() => inner.contextUsage(o)) : Promise.resolve(null)),
-    history: (opts) => (typeof inner.history === 'function' ? inner.history(opts) : []),
+    /* With { before }, the turns before an earlierHistory event's place. */
+    history: (...a) => (typeof inner.history === 'function' ? inner.history(...a) : []),
     reload: () => (typeof inner.reload === 'function' ? Promise.resolve().then(() => inner.reload()) : Promise.reject(new Error("This agent doesn't support reloading a conversation."))),
     checkBackground: pass('checkBackground'),
-    /* The engine conversation's rows for the information box and whether it runs unasked (src/engines/contract.js). */
-    info: () => (typeof inner.info === 'function' ? Promise.resolve().then(() => inner.info()) : Promise.resolve([])),
+    /* Whether the engine's conversation runs tools unasked (src/engines/contract.js); undefined when it cannot say. */
     runsUnasked: () => (typeof inner.runsUnasked === 'function' ? inner.runsUnasked() : undefined),
     dispose() {
       unsubscribe();

@@ -1103,7 +1103,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     {
       const n = events.length;
       let request = null;
-      const off = c.on((ev) => { if (ev.type === 'permission') { request = ev.request; c.respondPermission(ev.requestId, 'deny', '  Use yarn test instead.  '); } });
+      const off = c.on((ev) => { if (ev.type === 'permission') { request = ev.request; c.respondPermission(ev.requestId, 'deny', { message: '  Use yarn test instead.  ' }); } });
       const end = await withTimeout(c.send('tool: npm test'), 20000, 'the denial with what to do instead');
       off();
       const evs = since(n);

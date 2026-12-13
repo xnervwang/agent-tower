@@ -1,0 +1,186 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The panel's side of a Codex conversation's agent map (src/ui/chat-panel.js with the mapExtras option): the goal and
+ * the wake-ups go into the map, the page's buttons on their cards reach the engine, and the work Codex stops itself is
+ * stopped through the conversation.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('path');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+
+const ROOT = path.join(__dirname, '..', '..');
+const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const THREAD = '01a27100-0000-7000-8000-00000000beef';
+const T0 = 1795590000000;
+
+function conversation(more = {}) {
+  const listeners = new Set();
+  const c = {
+    id: THREAD, engine: 'codex', sent: [],
+    on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    fire(ev) { for (const fn of [...listeners]) fn(ev); },
+    send(...a) { c.sent.push(a); }, abort() {}, setModel: async () => {}, options: () => [],
+    attachments: () => ({ images: true, files: false, selection: false }),
+    dispose() {},
+    ...more,
+  };
+  return c;
+}
+function extras(more = {}) {
+  const fns = new Set();
+  const x = {
+    engine: true, goalNow: null, wakeupsNow: [], acted: [], fail: null,
+    goal: () => x.goalNow,
+    wakeups: () => x.wakeupsNow,
+    act: async (entry, action) => { x.acted.push([entry.key, action]); if (x.fail) throw x.fail; return true; },
+    onDidChange(fn) { fns.add(fn); return { dispose: () => fns.delete(fn) }; },
+    change(what) { for (const fn of [...fns]) fn(what); },
+    listeners: fns,
+    ...more,
+  };
+  return x;
+}
+function panelFor(conv, extra = {}) {
+  const vscode = createFakeVscode();
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond() {}, ...extra });
+  return { vscode, panel, chat };
+}
+const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
+const snap = (extra = {}) => ({ sessionId: THREAD, title: 'Parser fix', activity: 'stopped', background: [], ...extra });
+const goal = (extra = {}) => ({ status: 'active', objective: 'Make the parser pass', tokensUsed: 100, tokenBudget: null, actions: ['pause', 'clear'], ...extra });
+const wakeup = { sessionId: THREAD, prompt: 'Check the build', everyMinutes: 5, setAt: T0, expiresAt: T0 + 7 * 86400e3, firedAt: 0, nextAt: T0 + 300e3, paused: false, open: true };
+
+test('the goal and the wake-ups go into the map, which is sent again each time either changes', async () => {
+  const x = extras();
+  const { panel, chat } = panelFor(conversation(), { snapshot: () => snap(), mapExtras: x });
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.equal(posted(panel, 'agentMap').pop().shown, false, 'nothing yet');
+  x.goalNow = goal();
+  x.change();
+  let m = posted(panel, 'agentMap').pop();
+  assert.equal(m.shown, true);
+  assert.deepEqual([m.goal.status, m.goal.actions, m.goal.tokenBudget], ['active', ['pause', 'clear'], 0]);
+  x.wakeupsNow = [wakeup];
+  x.change();
+  m = posted(panel, 'agentMap').pop();
+  assert.deepEqual(m.wakeups.map((w) => [w.key, w.everyMinutes]), [[`wakeup:${THREAD}`, 5]]);
+  const sent = posted(panel, 'agentMap').length;
+  x.change();
+  assert.equal(posted(panel, 'agentMap').length, sent, 'unchanged, it is not sent again');
+  x.goalNow = goal({ tokensUsed: 250 });
+  x.change();
+  assert.equal(posted(panel, 'agentMap').pop().goal.tokensUsed, 250, 'the tokens a turn used');
+  x.goalNow = null;
+  x.wakeupsNow = [];
+  x.change();
+  assert.equal(posted(panel, 'agentMap').pop().shown, false);
+  chat.dispose();
+  assert.equal(x.listeners.size, 0, 'the panel stops listening when it closes');
+});
+
+test('a goal or wake-up that cannot be read leaves the rest of the map as it is', async () => {
+  const x = extras({ goal: () => { throw new Error('gone'); }, wakeups: () => { throw new Error('gone'); } });
+  const { panel, chat } = panelFor(conversation(), { snapshot: () => snap({ background: [{ kind: 'subagent', id: 'thr_x', title: 'Look', since: T0 }] }), mapExtras: x });
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  const m = posted(panel, 'agentMap').pop();
+  assert.deepEqual([m.shown, m.subagents.length, 'goal' in m, 'wakeups' in m], [true, 1, false, false]);
+  chat.dispose();
+});
+
+test('the buttons of the goal and the wake-up reach the engine for the actions their cards offer', async () => {
+  const x = extras();
+  x.goalNow = goal();
+  x.wakeupsNow = [wakeup];
+  const { vscode, panel, chat } = panelFor(conversation(), { snapshot: () => snap(), mapExtras: x });
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  panel.fromPage({ type: 'mapAction', key: 'goal', action: 'pause' });
+  panel.fromPage({ type: 'mapAction', key: `wakeup:${THREAD}`, action: 'remove' });
+  await settle();
+  assert.deepEqual(x.acted, [['goal', 'pause'], [`wakeup:${THREAD}`, 'remove']]);
+  assert.deepEqual(posted(panel, 'mapAction').map(({ now, ...r }) => r), [
+    { type: 'mapAction', key: 'goal', action: 'pause', ok: true }, { type: 'mapAction', key: `wakeup:${THREAD}`, action: 'remove', ok: true }]);
+  panel.fromPage({ type: 'mapAction', key: 'goal', action: 'resume' });
+  panel.fromPage({ type: 'mapAction', key: 'goal', action: 'remove' });
+  panel.fromPage({ type: 'mapAction', key: `wakeup:${THREAD}`, action: 'clear' });
+  panel.fromPage({ type: 'mapAction', key: 'wakeup:other', action: 'remove' });
+  panel.fromPage({ type: 'mapAction' });
+  await settle();
+  assert.equal(x.acted.length, 2, 'an active goal is not resumed, and nothing is done that a card does not offer');
+  assert.deepEqual(posted(panel, 'mapAction').slice(-5).map((r) => r.ok), [false, false, false, false, false]);
+  x.fail = Object.assign(new Error('Not paused: it is open in another window. Change its goal there.'), { code: 'elsewhere' });
+  panel.fromPage({ type: 'mapAction', key: 'goal', action: 'clear' });
+  await settle();
+  assert.equal(posted(panel, 'mapAction').pop().ok, false);
+  assert.ok(vscode.rec.errors.some((e) => /open in another window/.test(e)), "the engine's words reach the user");
+  chat.dispose();
+});
+
+test('without mapExtras the buttons do nothing and the map has no goal or wake-ups', async () => {
+  const { panel, chat } = panelFor(conversation(), { snapshot: () => snap({ background: [{ kind: 'subagent', id: 'thr_x', title: 'Look', since: T0 }] }) });
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.deepEqual(Object.keys(posted(panel, 'agentMap').pop()), ['type', 'shown', 'me', 'background', 'detached', 'runs', 'subagents', 'now']);
+  panel.fromPage({ type: 'mapAction', key: 'goal', action: 'pause' });
+  await settle();
+  assert.equal(posted(panel, 'mapAction').pop().ok, false);
+  chat.dispose();
+});
+
+test('the work Codex stops itself: a command it still runs, a detached command and a codex exec reach stop()', async () => {
+  const x = extras();
+  const stopped = [];
+  let checks = 0;
+  const counts = [];
+  const conv = conversation({ checkBackground() { checks++; } });
+  const { panel, chat } = panelFor(conv, {
+    snapshot: () => snap({ activity: 'background', background: [{ kind: 'command', id: 'item_7', title: 'sleep 20; echo finished', pid: 0, since: T0 }] }),
+    detached: () => ({ detached: [{ pid: 777, command: 'setsid sleep 30', startedAt: T0 + 1 }], runs: [], codexExec: [{ pid: 920, command: 'codex exec run the tests', startedAt: T0 + 2 }, { pid: 0 }] }),
+    onDetached: (n) => counts.push(n),
+    recheck: false,
+    stop: async (e) => { stopped.push([e.kind, e.id, e.pid, e.startMs]); return { ok: true }; },
+    mapExtras: x,
+  });
+  panel.fromPage({ type: 'ready' });
+  await settle(40);
+  const m = posted(panel, 'agentMap').pop();
+  assert.deepEqual([...m.background, ...m.detached, ...m.codexExec].map((e) => [e.key, e.stop]),
+    [['command:0:item_7', 'engine'], ['detached:777:', 'engine'], ['codexExec:920:', 'engine']]);
+  assert.deepEqual(counts, [2], 'a codex exec counts with the detached commands');
+  for (const key of ['command:0:item_7', 'detached:777:', 'codexExec:920:']) panel.fromPage({ type: 'stopWork', key });
+  await settle(40);
+  assert.deepEqual(stopped, [['command', 'item_7', 0, T0], ['detached', '', 777, T0 + 1], ['codexExec', '', 920, T0 + 2]]);
+  assert.deepEqual(posted(panel, 'stopWork').map((r) => r.ok), [true, true, true]);
+  assert.ok(checks >= 1, 'and Codex is asked again which commands still run');
+  chat.dispose();
+});
+
+test("the engine's word that the work left running changed makes the panel look for it again", async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const flush = () => new Promise((r) => setImmediate(r));
+  const x = extras();
+  let asked = 0;
+  const { panel, chat } = panelFor(conversation(), { snapshot: () => snap(), recheck: false, detached: () => { asked++; return { detached: [], runs: [], codexExec: [] }; }, mapExtras: x });
+  panel.fromPage({ type: 'ready' });
+  t.mock.timers.tick(0);
+  await flush();
+  assert.equal(asked, 1);
+  x.change('work');
+  t.mock.timers.tick(0);
+  await flush();
+  assert.equal(asked, 2);
+  x.change();
+  t.mock.timers.tick(0);
+  await flush();
+  assert.equal(asked, 2, 'a change of the goal or a wake-up redraws without looking');
+  chat.dispose();
+});

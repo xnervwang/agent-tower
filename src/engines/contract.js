@@ -111,6 +111,12 @@
  *   history already holds. Until then a new host stops the runners an earlier one left, and their conversations open
  *   again from the engines' records.
  *
+ *   Beyond the calls the window's proxies make for every engine, an engine may list remoteCalls (names of its own
+ *   async methods a window may call: each goes to the host and its answer comes back) and remoteEvents (names of its
+ *   on<Change>(fn) methods: the host listens and a window's listener hears each call), and a conversation
+ *   remoteCalls (async methods, awaited in the host) and remoteFields (methods that answer at once, read in the host
+ *   after every event and kept in the window's copy). Arguments and answers cross as JSON.
+ *
  *   One process per conversation, still. The host holds a lease on each conversation it opens; runningElsewhere()
  *   still answers for the programs outside Agent Plus (the official panels, a terminal), and the router refuses those
  *   as before.
@@ -283,9 +289,9 @@
  *   setOption        changes a setting from the next turn on.
  *   commands         its slash commands as the agent last offered them.
  *   respondPermission  answers a `permission` event; false when that request is no longer open. Claude Code takes a
- *                    third argument with 'deny': what the user tells the agent to do instead, which the model reads in
- *                    place of the call's result while the turn goes on (Claude Code's own "Tell Claude what to do
- *                    instead"); without it a denial stops the turn.
+ *                    third argument with 'deny', { message }: what the user tells the agent to do instead, which the
+ *                    model reads in place of the call's result while the turn goes on (Claude Code's own "Tell Claude
+ *                    what to do instead"); without it a denial stops the turn.
  *   respondQuestion  answers a `question` event; false when that request is no longer open.
  *   reload           used after a rewind.
  *   info             optional: Promise of [{ label, value }], rows for the conversation's information box beyond the
@@ -321,7 +327,7 @@
  *   setOption(id: string, value: string): Promise<void>,
  *   commands(): Array<{ name: string, description: string }>,
  *   attachments(): { images: boolean, files: boolean, selection: boolean },
- *   respondPermission(requestId: string, decision: PermissionDecision, message?: string): boolean,
+ *   respondPermission(requestId: string, decision: PermissionDecision, opts?: { message?: string }): boolean,
  *   respondQuestion(requestId: string, answer: { action: 'accept', content: object } | { action: 'decline' | 'cancel' }): boolean,
  *   history(): Promise<AgentEvent[]>,
  *   reload(): Promise<AgentEvent[]>,

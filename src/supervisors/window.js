@@ -25,10 +25,12 @@ const { sharedHome } = require('../files');
 const keys = require('./keys');
 const migrate = require('./migrate');
 const takeOver = require('../take-over');
+const claudeData = require('../../chat/src/host/claude-data');
 const service = require('./service');
 const windowEntries = require('../../chat/src/shared/window-entries');
 
 const CONTEXT = 'agentPlus.supervisorsKept';
+const CLAUDE_CODE_PLUS = 'xnervwang.claude-code-plus';
 const STEP_MS = 30000;
 const PASS_MS = 3000;
 const READY_MS = 60000;
@@ -175,9 +177,15 @@ function create(deps) {
     say(`supervisors: Agent Plus keeps them, in ${dir}`);
   };
 
+  /* Whether Claude Code Plus still has a part in the supervisors here: installed in this window, or its table on disk. */
+  const oldKept = () => {
+    try { if (vscode.extensions && vscode.extensions.getExtension(CLAUDE_CODE_PLUS)) return true; } catch (_) { return true; }
+    try { const d = claudeData.folder(deps.env || process.env); return !!d && fs.existsSync(path.join(d, 'stewards.json')); } catch (_) { return true; }
+  };
   const step = async () => {
-    /* The table moves only once the user turned the take-over on (src/take-over.js). */
-    if (closed || !host.trusted() || !takeOver.allowed(vscode)) return;
+    /* The table moves once the user turned the take-over on (src/take-over.js); where Claude Code Plus has no part in
+       it, there is nothing to take over and the supervisors are Agent Plus's as the switch record allows. */
+    if (closed || !host.trusted() || (!takeOver.allowed(vscode) && oldKept())) return;
     let state = 'legacy';
     try { state = await mover.step(); } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
     if (state !== 'legacy' && state !== 'migrating') start();

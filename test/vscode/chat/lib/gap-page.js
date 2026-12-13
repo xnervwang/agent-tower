@@ -309,6 +309,16 @@ async function run(t) {
   check(!unpinned.shown, 'with agentPlus.chat.pinPrompt off, nothing is pinned', unpinned);
   await setting('agentPlus.chat.pinPrompt', true);
 
+  // G7b. agentPlus.chat.userMessageColor colours the words of your messages at once, and reset they have the theme's
+  //      text colour again.
+  const ownColor = () => chat.evaluate(() => { const b = document.querySelector('#log .msg.user:not(.supervisor):not(.peer) .bubble'); return b ? getComputedStyle(b).color : ''; });
+  const plainColor = await ownColor();
+  await setting('agentPlus.chat.userMessageColor', 'rgb(144, 238, 144)');
+  const green = await until(async () => ((await ownColor()) === 'rgb(144, 238, 144)' ? true : null), 5000);
+  await setting('agentPlus.chat.userMessageColor', undefined);
+  const plainAgain = await until(async () => ((await ownColor()) === plainColor ? true : null), 5000);
+  check(!!plainColor && !!green && !!plainAgain, "agentPlus.chat.userMessageColor colours the words of your messages, and reset they have the theme's text colour again", { plainColor, now: await ownColor() });
+
   // G7c. A message longer than agentPlus.chat.foldedMessageLines lines (8 by default) folds behind Show more; one no
   //      longer is shown whole. The pinned copy shows as many lines.
   const LONG = [real ? 'Reply with a paragraph of about 200 words on any subject. Do not use any tools.' : 'Demo: page-long', ...Array.from({ length: 13 }, (_, i) => `Line ${i + 2} of a long message.`)].join('\n');

@@ -163,6 +163,43 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   display: none;
 }
 
+/* Load earlier messages, first in a long conversation's log: a quiet button like a call's "show more", centred. */
+.earlier {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 4px;
+}
+.earlier-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  font-size: var(--small);
+  line-height: 16px;
+  color: var(--muted);
+  border-radius: 6px;
+}
+.earlier-btn:not(:disabled):hover {
+  color: var(--vscode-foreground);
+  background: var(--pill);
+}
+body.vscode-high-contrast .earlier-btn:not(:disabled):hover {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+}
+.earlier-btn .codicon {
+  font-size: 12px;
+}
+.earlier-note {
+  font-size: var(--small);
+  color: var(--vscode-errorForeground);
+}
+/* While rows go in above the one being read, chat.js keeps that row in place itself (holdRow). */
+#log.holding {
+  overflow-anchor: none;
+}
+
 /* Your first message of each day starts with the date between two wavy lines, in Claude Code's colour and spacing.
    The waves are a mask over the text colour, so they follow the theme. */
 .day-line {
@@ -225,6 +262,12 @@ body.vscode-high-contrast .msg.user, body.vscode-high-contrast #pinned {
 body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned {
   border-color: var(--vscode-contrastBorder, var(--own));
   border-left-color: var(--own-bar);
+}
+/* Your own messages' words take the colour agentPlus.chat.userMessageColor gives (chat.js sets --own-text), as Claude
+   Code Plus's setting colours them, here and in the pinned copy; without it, the text colour they have. A supervisor's
+   and another conversation's messages keep their own. */
+.msg.user:not(.supervisor):not(.peer) .bubble, #pinned:not(.supervisor):not(.peer) .pinned-text {
+  color: var(--own-text, var(--vscode-foreground));
 }
 .msg.user .bubble {
   white-space: pre-wrap;
@@ -1081,6 +1124,13 @@ body.vscode-high-contrast .exit-code {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+/* Why the agent asks, under the command's description, when it says more than that the command needs approval. */
+.perm-reason {
+  margin-top: 4px;
+  font-size: var(--small);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 .perm-detail {
   margin-top: 4px;
   padding: 0;
@@ -1147,6 +1197,25 @@ body.vscode-high-contrast .exit-code {
   min-width: 1em;
   opacity: 0.7;
   font-weight: 400;
+}
+/* The words to deny with, a text box under Deny as on Claude Code's request. */
+.perm-deny {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 6px;
+}
+.perm-deny::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+.perm-deny:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
 }
 /* Not one of the numbered answers: no frame until hovered, so only the highlighted answer looks picked. */
 .perm-actions button.diff {
@@ -1509,6 +1578,10 @@ body.hide-subagents .sub-hide {
 body.hide-subagents .sub-fold .child {
   display: none;
 }
+/* A subagent's entry in the filter shows only that subagent's rows. */
+body.one-subagent .sub-out {
+  display: none;
+}
 .child {
   margin-top: 6px;
   padding: 6px 8px;
@@ -1728,6 +1801,45 @@ button.rewind .codicon {
   min-width: 120px;
   min-height: 60px;
   background: var(--vscode-textCodeBlock-background);
+}
+/* An image drawn smaller than it is opens larger on a click (chat.js openImage): over the whole page, dimmed in the
+   editor's background, as large as the panel allows, with a close button at the top right. */
+.md img.zoomable {
+  cursor: zoom-in;
+}
+#imageView {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 24px;
+  background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 85%, transparent);
+  cursor: zoom-out;
+}
+.image-view-img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border: 1px solid var(--vscode-contrastBorder, var(--vscode-widget-border, var(--rule)));
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+}
+.image-view-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  padding: 4px;
+  color: var(--vscode-foreground);
+  background: var(--pill);
+}
+.image-view-close:hover {
+  background: var(--pill-hover);
 }
 .image-missing {
   display: block;
@@ -2121,7 +2233,7 @@ button.tool-btn:hover {
 button.pill:hover, .pill:hover {
   background: var(--pill-hover);
 }
-#subBtn[aria-pressed="true"] {
+#subBtn.filtered {
   background: var(--vscode-inputOption-activeBackground, var(--pill-hover));
   color: var(--vscode-inputOption-activeForeground, inherit);
 }
@@ -2274,7 +2386,26 @@ body.vscode-high-contrast .send-btn {
 }
 
 .ring {
+  cursor: pointer;
+}
+/* A ring that compacts the conversation when clicked lights like the buttons beside it; while a turn runs it is dimmed,
+   as a disabled button is. */
+.ring.compactable {
+  cursor: pointer;
+}
+.ring.compactable:hover {
+  background: var(--pill);
+}
+.ring.compactable.busy {
   cursor: default;
+  opacity: 0.5;
+}
+.ring.compactable.busy:hover {
+  background: none;
+}
+.ring.compactable:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
 }
 .ring svg {
   width: 16px;
@@ -2307,7 +2438,8 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 .ring-label {
   display: none;
 }
-/* An outline once 15% of the window or less is left, as Claude Code Plus draws its meter. */
+/* An outline when the context runs low: 15% of the window or less left, or less than that before the point where the
+   agent compacts (chat.js applyHead). */
 .ring.low {
   outline: 1px solid var(--vscode-editorWarning-foreground);
   outline-offset: -2px;
@@ -2402,6 +2534,11 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 }
 .menu-item.active .codicon {
   color: inherit;
+}
+/* High contrast themes give the highlighted row no fill of its own, so it gets their outline. */
+body.vscode-high-contrast .menu-item.active {
+  outline: 1px solid var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+  outline-offset: -1px;
 }
 /* Keeps the agent's commands in line with the page's, which start with an icon. */
 .menu-icon-space {
@@ -2533,16 +2670,174 @@ body.vscode-high-contrast .ring:not(.high) .fill {
   margin-top: 4px;
 }
 
+/* The subagent filter's menu, drawn as the model popup, 4px above its pill and with its right edge at the pill's (the
+   page sets both as it opens the menu). */
+#subMenu {
+  position: absolute;
+  z-index: 20;
+  min-width: 160px;
+  max-width: min(100%, 320px);
+  max-height: 50vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 4px 0;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+}
+#subMenu:focus {
+  outline: none;
+}
+#subMenu .menu-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--rule);
+}
+/* The box over the context ring, laid out as Claude Code Plus lays out its own: what is left, Compact now, the model
+   and the count, a bar across the window and a row per category, then the memory files. The page places it 4px above
+   the ring. */
+#ctxBox {
+  position: absolute;
+  z-index: 20;
+  width: min(352px, 100%);
+  max-height: 60vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1px solid var(--vscode-editorHoverWidget-border, var(--rule));
+  border-radius: 6px;
+  background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-editorHoverWidget-foreground, var(--vscode-editorWidget-foreground, var(--vscode-foreground)));
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+  font-size: var(--small);
+  line-height: 1.5;
+}
+.ctx-remaining, .ctx-row.free, .ctx-pct, .ctx-hint, .ctx-kinds, .ctx-cost {
+  color: var(--muted);
+}
+button.ctx-compact {
+  display: block;
+  margin-top: 4px;
+  padding: 0 8px;
+  font-size: inherit;
+  line-height: 20px;
+}
+.ctx-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  font-weight: 600;
+}
+.ctx-model, .ctx-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctx-figures, .ctx-tokens, .ctx-pct {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.ctx-bar {
+  display: flex;
+  height: 6px;
+  margin: 4px 0 8px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--line);
+}
+.ctx-seg {
+  flex: none;
+}
+.ctx-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ctx-sw {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.ctx-tokens, .ctx-pct {
+  width: 48px;
+  text-align: right;
+}
+.ctx-section {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--rule);
+}
+.ctx-section-name {
+  font-weight: 600;
+}
+.ctx-kinds, .ctx-cost {
+  margin-top: 4px;
+}
+/* The categories in the theme's chart colours, one after another in the order the agent lists them. */
+.sw-0 {
+  background: var(--vscode-charts-purple);
+}
+.sw-1 {
+  background: var(--vscode-charts-yellow);
+}
+.sw-2 {
+  background: var(--vscode-charts-orange);
+}
+.sw-3 {
+  background: var(--vscode-charts-green);
+}
+.sw-4 {
+  background: var(--vscode-charts-blue);
+}
+.sw-5 {
+  background: var(--vscode-charts-red);
+}
+
+/* A subagent's dot, coloured as the dot on its card. */
+.sub-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.sub-dot.state-running {
+  background: var(--ok);
+}
+.sub-dot.state-failed, .sub-dot.state-stopped {
+  background: var(--fail);
+}
+
 /* The agent map: a pill with a dot under the message box that opens a dialog over the whole page, with the sizes,
    frames and colours Codex Plus gives its Agent map (src/page/codex-plus-page.js there). */
 #background {
   overflow: visible;
   position: static;
 }
+/* The pill lets its dialog out, so its line clips itself: a Codex conversation's can list commands, a codex exec, a
+   wake-up and a goal. */
 #background > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
   list-style: none;
 }
@@ -2551,6 +2846,9 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 }
 #background > summary::before {
   content: '';
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: 1px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -2558,6 +2856,14 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 }
 #background[data-dot="waiting"] > summary::before {
   background: var(--vscode-charts-red, #ef4444);
+}
+/* Orange while all that is left is a wake-up that will be sent; grey for a paused one or a goal alone. */
+#background[data-dot="timer"] > summary::before {
+  background: var(--vscode-charts-orange);
+}
+#background[data-dot="idle"] > summary::before {
+  background: var(--vscode-descriptionForeground);
+  opacity: 0.4;
 }
 #background > .bg-list {
   --edge: var(--vscode-inlineChatInput-border, var(--vscode-input-border, var(--vscode-widget-border, #7f7f7f66)));
@@ -2757,6 +3063,48 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 }
 .map-dot.dot-waiting {
   background: var(--vscode-charts-red, #ef4444);
+}
+/* A wake-up that will be sent is orange; a paused one, and the goal, grey. */
+.map-dot.dot-timer {
+  background: var(--vscode-charts-orange);
+}
+.map-dot.dot-idle {
+  background: var(--vscode-descriptionForeground);
+  opacity: 0.4;
+}
+/* A card that opens on a click to show its whole text under it: a wake-up's prompt, a goal's objective. */
+.map-fold {
+  max-width: 100%;
+}
+.map-fold > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.map-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.map-more {
+  margin-left: auto;
+  padding-left: 4px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.8em;
+  line-height: 1;
+}
+.map-full {
+  box-sizing: border-box;
+  width: 300px;
+  max-width: 100%;
+  max-height: 200px;
+  overflow-y: auto;
+  margin: 4px 0 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--vscode-textCodeBlock-background);
+  font-family: var(--mono);
+  font-size: 0.92em;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .map-acts {
   display: flex;
@@ -2968,6 +3316,51 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 
 body.focus-view .focus-out {
   display: none !important;
+}
+/* A turn's line in Focus view (chat.js placeFocusLines) is drawn as the Claude Code panel draws the row of a turn's
+   folded calls: on the reply's line with a dot for how they went, the count, a chevron, and a click opens them. After
+   the count it names the latest call as its own row does, and how long it has run or took. */
+.focus-line {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  cursor: pointer;
+  user-select: none;
+}
+body:not(.focus-view) .focus-line {
+  display: none;
+}
+.focus-line:hover {
+  opacity: 0.8;
+}
+.focus-line:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+  border-radius: 6px;
+}
+.focus-count {
+  flex: none;
+  white-space: nowrap;
+}
+.focus-sep, .focus-time {
+  flex: none;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.focus-time {
+  font-size: var(--small);
+}
+/* Down while the calls are folded and up once they show, as on the panel's row. */
+.focus-line .chev::before {
+  font-family: codicon;
+  font-size: 12px;
+  vertical-align: -1px;
+  content: '\eab4';
+  color: var(--muted);
+}
+.focus-line.open .chev::before {
+  content: '\eab7';
 }
 /* Lit in the same grey as a hovered button, which is how Claude Code Plus lights its own. */
 #focusBtn[aria-pressed="true"] {
@@ -3344,4 +3737,89 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   padding: 1px 4px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+}
+
+/* ---------- what is the agent's own (media/agent-own.js), folded asides, wake-ups ---------- */
+
+/* A row of the agent's own is a tool row; one with nothing to open has no chevron and no hand. */
+.tool.other.other-bare > .tool-head {
+  cursor: default;
+}
+.tool.other.other-warn::before {
+  background: var(--vscode-editorWarning-foreground);
+}
+.tool.other.other-warn .tool-name {
+  color: var(--vscode-editorWarning-foreground);
+}
+/* Its rows are labelled TEXT and DETAIL, wider than IN and OUT. */
+.tool.other .tool-row-label {
+  width: 6ch;
+}
+.tool.other .other-md {
+  padding: 8px 12px;
+}
+.tool.other .other-md + .tool-row {
+  border-top: 1px solid var(--rule);
+}
+/* A hook's feedback or an Agent Plus notice: a grey line, as Thinking is, that opens to the text as it was sent. */
+details.reasoning.aside .aside-text {
+  margin-top: 4px;
+  font-size: 0.95em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+details.reasoning.aside > summary .label {
+  overflow-wrap: anywhere;
+}
+/* The badge on a message a scheduled wake-up sent. */
+.wake-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  font-size: var(--small);
+  line-height: 18px;
+  color: var(--muted);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+/* The explanation Codex gives with a plan update, under its list. */
+.todo-note {
+  margin-top: 4px;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A history shown while another program has the conversation (chat.js applyReadOnly): a banner above the log in the
+   theme's warning colours, with Retry at its end, and the message box dimmed, as it takes no input meanwhile. The
+   empty page's invitation to ask is left out. */
+.held-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 16px 0;
+  padding: 4px 8px;
+  color: var(--vscode-inputValidation-warningForeground, var(--vscode-foreground));
+  background: var(--vscode-inputValidation-warningBackground, var(--pill));
+  border-left: 3px solid var(--vscode-inputValidation-warningBorder, var(--vscode-editorWarning-foreground));
+  border-radius: 6px;
+}
+.held-bar > .codicon {
+  flex: none;
+  color: var(--vscode-editorWarning-foreground);
+}
+.held-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.held-retry {
+  flex: none;
+}
+body.read-only #composer {
+  opacity: 0.5;
+}
+body.read-only #welcome {
+  display: none;
 }

@@ -239,14 +239,53 @@
     }).join('\n');
   }
 
-  /* The words on the background pill for an agent map, in the order Codex Plus writes its own:
-     "2 subagents · 1 detached · 1 command · 1 opencode run". */
+  /* A Codex goal's status in Codex Plus's words: on the background pill, and on the second line of its card. */
+  const GOAL_SHORT = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
+    budgetLimited: 'goal: budget spent', complete: 'goal done' });
+  const GOAL_STATE = Object.freeze({ active: 'in progress', paused: 'paused', blocked: 'blocked', usageLimited: 'stopped at the usage limit',
+    budgetLimited: 'budget spent', complete: 'done' });
+
+  /* The words on the background pill for an agent map, in the order Codex Plus writes its own, the running work before
+     the timers and the goal: "2 subagents · 1 detached · 1 command · 1 opencode run · 1 codex exec · 1 timer · goal". */
   function mapSummary(map) {
     if (!map || map.shown !== true) return '';
     const n = (k) => (Array.isArray(map[k]) ? map[k].length : 0);
     const part = (count, one, many) => (count ? `${count} ${count === 1 ? one : many}` : '');
+    const goal = map.goal && typeof map.goal === 'object' ? GOAL_SHORT[map.goal.status] || 'goal' : '';
     return [part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
-      part(n('background'), 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs')].filter(Boolean).join(' · ');
+      part(n('background'), 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
+      part(n('wakeups'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
+  }
+
+  /* The pill's dot for an agent map: 'waiting' (red) while the conversation waits for the user, 'working' (green) while
+     any work it started runs, 'timer' (orange) while all that is left is a wake-up that will be sent, and 'idle' (grey)
+     for a paused wake-up or a goal alone. */
+  function mapDot(map) {
+    if (!map || map.shown !== true) return '';
+    if (map.me && map.me.dot === 'waiting') return 'waiting';
+    const n = (k) => (Array.isArray(map[k]) ? map[k].length : 0);
+    if (['subagents', 'detached', 'background', 'runs', 'codexExec'].some((k) => n(k))) return 'working';
+    return n('wakeups') && map.wakeups.some((w) => w && w.paused !== true) ? 'timer' : 'idle';
+  }
+
+  /* The first line of `text` that has words, trimmed. */
+  const firstLine = (text) => String(text || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
+
+  /* The parts of the second line of a goal's card: its state, then "12,345 of 50,000 tokens" or "12,345 tokens, no
+     budget". */
+  function goalMeta(goal) {
+    const g = goal && typeof goal === 'object' ? goal : {};
+    const n = (x) => Number(x || 0).toLocaleString('en-US');
+    return [GOAL_STATE[g.status] || String(g.status || 'goal'), g.tokenBudget > 0 ? `${n(g.tokensUsed)} of ${n(g.tokenBudget)} tokens` : `${n(g.tokensUsed)} tokens, no budget`];
+  }
+
+  /* The parts of the second line of a wake-up's card, with times written by `stamp(ms)`: "every 10 min", "next 14:05"
+     or that it is paused, "until 12/20 14:05". */
+  function wakeupMeta(w, stamp = (ms) => String(ms)) {
+    const x = w && typeof w === 'object' ? w : {};
+    const at = (ms) => (ms > 0 ? stamp(ms) : '');
+    return [`every ${Number(x.everyMinutes) || 0} min`, x.paused === true ? 'paused until the next turn starts' : at(x.nextMs) && `next ${at(x.nextMs)}`,
+      at(x.expiresMs) && `until ${at(x.expiresMs)}`].filter(Boolean);
   }
 
   /* `/usr/bin/sleep 287` becomes `sleep 287`. */
@@ -290,6 +329,110 @@
     if (item.subagent && (item.kind === 'tool' || ((item.kind === 'permission' || item.kind === 'question') && item.decision))) return 'hide';
     if (item.kind === 'tool' && item.child) return 'fold';
     return '';
+  }
+
+  /* The subagent an item belongs to: its own card, a call or request it made, or the parent's call that started it,
+     whose card shows its progress; '' for the conversation's own. */
+  function subagentOwner(item) {
+    if (!item) return '';
+    if (item.kind === 'subagent' && typeof item.childId === 'string') return item.childId;
+    if (item.kind === 'tool' && item.child && typeof item.child.childId === 'string') return item.child.childId;
+    if (item.subagent && typeof item.subagent.childId === 'string') return item.subagent.childId;
+    return '';
+  }
+
+  /* The subagents the items name, in the order they first appear, each { childId, title, status } with the latest
+     title and status an item gives. A title two of them share gets a number on the later ones. */
+  function subagentViews(items) {
+    const by = new Map();
+    for (const it of Array.isArray(items) ? items : []) {
+      const id = subagentOwner(it);
+      if (!id) continue;
+      /* The card that shows its progress has its status; a row it made has only its name. */
+      const card = it.kind === 'subagent' ? it : it.kind === 'tool' && it.child && it.child.childId === id ? it.child : null;
+      const named = card || it.subagent || null;
+      const was = by.get(id) || { childId: id, title: '', status: '' };
+      by.set(id, { childId: id, title: String((named && named.title) || '') || was.title, status: card && card.status ? String(card.status) : was.status });
+    }
+    const seen = new Map();
+    return [...by.values()].map((v) => {
+      const title = v.title || 'Subagent';
+      const n = (seen.get(title) || 0) + 1;
+      seen.set(title, n);
+      return { ...v, title: n > 1 ? `${title} (${n})` : title };
+    });
+  }
+
+  /* Whether `item` shows under the subagent filter `view`: 'all' shows everything; 'main' leaves out what subagentShare
+     hides; a subagent's childId shows only that subagent's rows, and the requests still waiting for the user. */
+  function subagentShown(item, view) {
+    if (!item || !view || view === 'all') return true;
+    if (view === 'main') return subagentShare(item) !== 'hide';
+    if ((item.kind === 'permission' || item.kind === 'question') && !item.decision) return true;
+    return subagentOwner(item) === view;
+  }
+
+  /* The filter as the page's saved state keeps it: `hideSubagents` true is 'main', `subagentView` names one subagent,
+     anything else is 'all'. */
+  function savedSubagentView(state) {
+    const s = state && typeof state === 'object' ? state : {};
+    if (s.hideSubagents === true) return 'main';
+    const v = s.subagentView;
+    return typeof v === 'string' && v && v !== 'main' ? v : 'all';
+  }
+
+  /* The words on the filter's pill: "All · 2" with the number of subagents, "Main", or the subagent's title. */
+  function subagentViewLabel(view, views) {
+    const list = Array.isArray(views) ? views : [];
+    if (view === 'main') return 'Main';
+    const one = view && view !== 'all' ? list.find((v) => v.childId === view) : null;
+    if (one) return one.title;
+    return list.length ? `All · ${list.length}` : 'All';
+  }
+
+  /* What the box over the context ring shows, from the page's head `h` (src/ui/view-model.js head()). The counts are the
+     head's, or where it has none those of the agent's own account (head.contextDetail):
+       remaining      the share of the context left until the agent compacts on its own when it says where, else of
+                      the whole window
+       model, figures the head line: the model, and "41.2k / 400.0k tokens (10%)"
+       bar            what fills the window by category, free space left out: { label, width (% of the window), color }
+       rows           every category, largest first: { label, tokens, pct (of the window), color (-1 for free space), free }
+       memory         the instruction files the agent read, largest first, at most MEMORY_ROWS: { path, full, tokens },
+                      `path` with a home folder written ~
+       kinds          the lines by kind of token (head.contextBreakdown), when there is no breakdown by category
+       cost           "Cost so far: …", or ''
+       compact        null when the agent offers no compact command (`compact` false), else { disabled, title }:
+                      compacting waits for the turn to end
+     `kfmt` and `pct` format a count and a share, as Agent Plus's kit (media/kit.js) does. */
+  const MEMORY_ROWS = 5;
+  const homeShort = (p) => String(p || '').replace(/^(\/Users\/[^/]+|\/home\/[^/]+|\/root|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?=[\\/]|$)/, '~');
+  function contextBox(h, { compact = false, kfmt, pct } = {}) {
+    const k = typeof kfmt === 'function' ? kfmt : (n) => String(n);
+    const share = typeof pct === 'function' ? pct : () => '';
+    const head = h && typeof h === 'object' ? h : {};
+    const d = head.contextDetail && typeof head.contextDetail === 'object' ? head.contextDetail : {};
+    const num = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
+    const cats = (Array.isArray(d.categories) ? d.categories : []).filter((c) => c && typeof c.label === 'string' && num(c.tokens));
+    const used = num(head.contextUsed) || num(d.used);
+    const window = num(head.contextWindow) || num(d.window) || cats.reduce((a, c) => a + c.tokens, 0);
+    const at = num(d.autoCompactAt);
+    const left = (of) => Math.max(0, Math.min(100, Math.round(100 - (used / of) * 100)));
+    const remaining = used && at ? `${left(at)}% of context remaining until auto-compact.`
+      : used && window ? `${left(window)}% of context remaining.` : 'Context usage shows after the first reply.';
+    const figures = used ? `${k(used)}${window ? ` / ${k(window)}` : ''} tokens${window ? ` (${Math.round((used / window) * 100)}%)` : ''}` : '';
+    const colored = cats.filter((c) => c.free !== true);
+    const bar = colored.map((c, i) => ({ label: c.label, width: window ? Math.min(100, (c.tokens / window) * 100) : 0, color: i }));
+    const rows = cats.slice().sort((a, b) => b.tokens - a.tokens).map((c) => ({ label: c.label, tokens: k(c.tokens), pct: window ? share(c.tokens, window) : '',
+      color: c.free === true ? -1 : colored.indexOf(c), free: c.free === true }));
+    const files = (Array.isArray(d.memoryFiles) ? d.memoryFiles : []).filter((f) => f && typeof f.path === 'string' && f.path && num(f.tokens));
+    const memory = files.slice().sort((a, b) => b.tokens - a.tokens).slice(0, MEMORY_ROWS).map((f) => ({ path: homeShort(f.path), full: f.path, tokens: k(f.tokens) }));
+    const kinds = !cats.length && typeof head.contextBreakdown === 'string' ? head.contextBreakdown.split('\n').filter(Boolean) : [];
+    const busy = !!head.status && head.status !== 'idle';
+    return {
+      remaining, model: head.model ? String(head.model.name || head.model.id || '') : '', figures, bar, rows, memory, kinds,
+      cost: head.costText ? `Cost so far: ${head.costText}` : '',
+      compact: compact ? { disabled: busy, title: busy ? 'Compacting waits until the turn ends' : 'Summarize the conversation now to free context' } : null,
+    };
   }
 
   /* The text on a queued message's row: the message's text, or for a message without text, what it carries. */
@@ -368,5 +511,5 @@
   }
 
   return { slashToken, filterCommands, slashItems, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
-    commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS };
+    mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox };
 }));
