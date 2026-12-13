@@ -1470,6 +1470,23 @@ function start(context, log, gate, channel, core) {
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),
       loadRestored: () => loadRestored(),
       engineSources: { dispose: () => stopEngineSources(), start: () => startEngineSources() },
+      /* The same for the OpenCode source, whose id Agent Plus's own window tests give a stand-in of OpenCode Agent Plus.
+         The pieces attached to Agent Plus when it first registered stay attached. */
+      openCodeSource: {
+        dispose: () => {
+          const r = running && running.registration;
+          if (running) running.registration = null;
+          if (r) { try { r.dispose(); } catch (_) { /* gone */ } }
+          return true;
+        },
+        start: () => {
+          if (!running || running.registration || !ownsOpenCode || !core) return !!(running && running.registration);
+          let r = null;
+          try { r = core.registerSource(link.source); } catch (e) { log(`registering again failed: ${(e && e.message) || e}`); }
+          if (r && r.accepted && r.registration) running.registration = r.registration;
+          return !!running.registration;
+        },
+      },
       chatPages: () => [...chats].map((c) => c.conversation && c.conversation.id).filter(Boolean),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
       /* Tells the session list's source that what it reads changed, as a DB change or another window would. */

@@ -141,6 +141,16 @@ test('once trust is granted it starts without a reload, and the chat tab already
   assert.deepStrictEqual(sources.map((s) => s.id).slice(3), ['claude-code', 'codex'], 'and starting registers them again');
   assert.equal(engines.start(), true, 'once');
   assert.equal(sources.length, 5);
+  /* And the OpenCode source, for Agent Plus's own tests' stand-in of OpenCode Agent Plus. */
+  const own = api.test.openCodeSource;
+  assert.equal(own.dispose(), true);
+  assert.deepStrictEqual(gone.slice(2), [sources[0].id], 'disposing gives up the OpenCode id');
+  assert.equal(own.dispose(), true);
+  assert.equal(gone.length, 3, 'twice does nothing more');
+  assert.equal(own.start(), true);
+  assert.deepStrictEqual([sources.length, sources[5]], [6, api.test.source], 'starting registers the same source again');
+  assert.equal(own.start(), true);
+  assert.equal(sources.length, 6, 'once');
 
   /* The tab that showed the Restricted Mode page now shows the chat page of its conversation. */
   /* The page is built once the conversation has opened, which takes longer while many tests run at once. */
