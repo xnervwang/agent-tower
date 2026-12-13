@@ -19,7 +19,10 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   const { registerAll, createEngineSource, AGENTS } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
 
   const tabListeners = [];
+  const installedExt = new Map();
   const vscode = {
+    Uri: { file: (fsPath) => ({ fsPath }) },
+    extensions: { getExtension: (id) => (installedExt.has(id) ? { extensionPath: installedExt.get(id) } : undefined) },
     workspace: { isTrusted: true },
     window: { tabGroups: { activeTabGroup: { activeTab: null }, onDidChangeTabs: (fn) => { tabListeners.push(fn); return { dispose() {} }; } } },
   };
@@ -89,6 +92,25 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   const claude = registered.find((s) => s.id === 'claude-code');
   eq([!!codex, !!claude, codex && codex.label, claude && claude.label, codex && codex.features.includes('sessions')], [true, true, 'Codex', 'Claude Code', true],
     'both register, as Codex and Claude Code, with a session list');
+
+  /* ── logos, from the agents' official extensions ── */
+  {
+    const fs = require('fs');
+    eq([codex.logo, claude.logo], [null, null], 'without Codex\'s or Claude Code\'s extension neither source has a logo');
+    const cxDir = tmp('engine-source-openai'), ccDir = tmp('engine-source-anthropic');
+    fs.mkdirSync(path.join(cxDir, 'resources'), { recursive: true });
+    fs.mkdirSync(path.join(ccDir, 'resources'), { recursive: true });
+    fs.writeFileSync(path.join(cxDir, 'resources', 'blossom-black.svg'), '<svg/>');
+    fs.writeFileSync(path.join(ccDir, 'resources', 'claude-logo.svg'), '<svg/>');
+    installedExt.set('openai.chatgpt', cxDir).set('anthropic.claude-code', ccDir);
+    eq(codex.logo, null, 'a logo with one of its two files missing is none');
+    fs.writeFileSync(path.join(cxDir, 'resources', 'blossom-white.svg'), '<svg/>');
+    eq([codex.logo, claude.logo], [
+      { light: { fsPath: path.join(cxDir, 'resources', 'blossom-black.svg') }, dark: { fsPath: path.join(cxDir, 'resources', 'blossom-white.svg') } },
+      { light: { fsPath: path.join(ccDir, 'resources', 'claude-logo.svg') }, dark: { fsPath: path.join(ccDir, 'resources', 'claude-logo.svg') } },
+    ], 'with both extensions installed, Codex has its black and white blossom and Claude Code its one logo for both themes');
+    installedExt.clear();
+  }
 
   /* ── the session list ── */
   {

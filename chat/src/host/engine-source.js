@@ -20,6 +20,8 @@
  *                  waiting for an approval or an answer to a form is refused
  *   messages       not offered: these pages give a Claude Code or Codex conversation no tools of their own to message
  *                  others, and only that agent's own extension can tell whether its conversation asked to
+ *   logo           the agent's mark from its official extension (Claude Code's, Codex's), as Claude Code Plus and Codex
+ *                  Plus give it; none while that extension is not installed, since Agent Plus ships neither
  *
  * registerAll(deps) returns { dispose }. deps:
  *   vscode, core            VS Code's API and Agent Plus's agentPlus interface (registerSource and the rest)
@@ -41,14 +43,17 @@ const path = require('path');
 const PROTOCOL = 1;
 const EXTENSION_ID = 'xnervwang.agent-plus';
 /* The agents these pages run besides OpenCode: the engine's id, the source id, the label, the extension whose source
-   would take the id, and the work plan plugin's data folder under its present and earlier names. */
+   would take the id, the work plan plugin's data folder under its present and earlier names, and where the logo is in
+   the agent's official extension. */
 const AGENTS = Object.freeze([
   { engine: 'claude', id: 'claude-code', label: 'Claude Code', extension: 'xnervwang.claude-code-plus',
     planDirs: ['agent-work-plan-claude-code-plus', 'agent-work-plan-claude-code-extras'],
-    home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude') },
+    home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'),
+    logo: { extension: 'anthropic.claude-code', light: 'resources/claude-logo.svg', dark: 'resources/claude-logo.svg' } },
   { engine: 'codex', id: 'codex', label: 'Codex', extension: 'xnervwang.codex-plus',
     planDirs: ['agent-work-plan-codex-plus', 'agent-work-plan-codex-extras'],
-    home: (env, home) => env.CODEX_HOME || path.join(home, '.codex') },
+    home: (env, home) => env.CODEX_HOME || path.join(home, '.codex'),
+    logo: { extension: 'openai.chatgpt', light: 'resources/blossom-black.svg', dark: 'resources/blossom-white.svg' } },
 ]);
 const ACTIONS = Object.freeze({ open: Object.freeze(['tab']), create: Object.freeze(['tab']), rename: true, delete: true, close: false, own: Object.freeze([]) });
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
@@ -148,6 +153,18 @@ function toSession(row, here) {
 }
 
 /* The source of one agent's conversations. */
+/* The agent's logo as { light, dark } file Uris, or null when its extension or either file is missing. */
+function logoOf(agent, vscode, exists) {
+  try {
+    const ext = vscode.extensions.getExtension(agent.logo.extension);
+    const dir = ext && (ext.extensionPath || (ext.extensionUri && ext.extensionUri.fsPath));
+    if (!dir) return null;
+    const light = path.join(dir, ...agent.logo.light.split('/'));
+    const dark = path.join(dir, ...agent.logo.dark.split('/'));
+    return exists(light) && exists(dark) ? { light: vscode.Uri.file(light), dark: vscode.Uri.file(dark) } : null;
+  } catch (_) { return null; }
+}
+
 function createEngineSource(agent, deps) {
   const log = (line) => { try { if (deps.log) deps.log(`${agent.label} source: ${line}`); } catch (_) { /* not logged */ } };
   const vscode = deps.vscode;
@@ -253,6 +270,7 @@ function createEngineSource(agent, deps) {
     id: agent.id,
     label: agent.label,
     extensionId: EXTENSION_ID,
+    get logo() { return logoOf(agent, vscode, exists); },
     planDir,
     planPath: (sessionId) => (typeof sessionId === 'string' && SESSION_ID.test(sessionId) ? path.join(planDir(), `${sessionId}.json`) : null),
     onDidFocus: focused.event,
@@ -356,4 +374,4 @@ function registerAll(deps) {
   };
 }
 
-module.exports = { registerAll, createEngineSource, toConversation, toSession, busyReason, within, AGENTS };
+module.exports = { registerAll, createEngineSource, logoOf, toConversation, toSession, busyReason, within, AGENTS };
