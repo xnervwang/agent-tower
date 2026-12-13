@@ -20,4 +20,5 @@
 module.exports = [
   require('./temporary'),
   require('./account'),
+  require('./goals'),
 ];
