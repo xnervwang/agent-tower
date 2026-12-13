@@ -29,9 +29,10 @@
  * (epoch ms), actions }. `status` is one of STATUSES; `actions` is what the user can do to it now: 'pause' while it is
  * active, 'resume' when the user paused it or Codex stopped it, and 'clear' always.
  *
- * Codex's thread/list does not carry goals. A listed row gets the goal last read for it, and each listing reads again,
- * in the background, the goal of each row not read within FRESH_MS or whose conversation changed since; when one comes
- * back different, the list is told to read again. Changes made through this window's app-servers, by a command, by the
+ * Codex's thread/list does not carry goals. A row listed for the first time waits for its goal to be read (the listing
+ * waits a little for such fields, src/engines/codex/index.js); after that a row gets the goal last read for it, and each
+ * listing reads again, in the background, the goal of each row not read within FRESH_MS or whose conversation changed
+ * since; when one comes back different, the list is told to read again. Changes made through this window's app-servers, by a command, by the
  * model or by Codex itself, come with their notifications. A Codex without goals is asked once.
  */
 const { EngineError } = require('../contract');
@@ -274,12 +275,19 @@ function create(api) {
       else if (method === 'thread/goal/cleared') noteAndTell(id, null);
       else if (method === 'thread/deleted') { known.delete(id); listeners.delete(id); }
     },
+    /* A row never read before waits for the listing's reads, so that its goal is on it the first time it is listed;
+       one read before is listed with what was read, and read again behind the listing when it is due. */
     sessionInfo(info, t) {
       const id = String(info.id);
       const e = known.get(id);
       const updatedAt = t && t.updatedAt !== undefined ? t.updatedAt : undefined;
-      if (isDue(e, updatedAt, Date.now(), freshMs)) { wanted.set(id, updatedAt); schedule(); }
-      return e && e.goal ? { goal: { ...e.goal, objective: cut(e.goal.objective, OBJECTIVE_LISTED) } } : {};
+      const listed = () => { const k = known.get(id); return k && k.goal ? { goal: { ...k.goal, objective: cut(k.goal.objective, OBJECTIVE_LISTED) } } : {}; };
+      if (isDue(e, updatedAt, Date.now(), freshMs)) {
+        wanted.set(id, updatedAt);
+        schedule();
+        if (!e) return chain.then(listed, listed);
+      }
+      return listed();
     },
     dispose() {
       disposed = true;

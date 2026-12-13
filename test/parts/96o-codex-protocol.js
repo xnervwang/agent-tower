@@ -6,8 +6,9 @@
 /*
  * The lists of src/engines/codex/protocol-known.js: what Codex's app-server can send that the Codex engine handles or
  * leaves alone, and the check test/codex-against-latest.js runs with them against the newest Codex. Nothing here goes to
- * the network: test/codex-protocol-0.177.4.json holds the parts of the 0.177.4 schema the lists are read from, cut down
- * to those paths, and the tool handlers its codex program has.
+ * the network: test/codex-protocol.json holds the parts of one Codex build's schema the lists are read from, cut down
+ * to those paths, and the tool handlers its codex program has; its `codex` field names the build. When the lists follow
+ * a newer build, the check writes that build's fixture with --fixture.
  */
 const fs = require('fs');
 const path = require('path');
@@ -20,7 +21,10 @@ module.exports = async ({ eq, ok, bad, note, tmp, root }) => {
   const known = require(path.join(engineDir, 'protocol-known.js'));
   const script = path.join(root, 'test', 'codex-against-latest.js');
   const latest = require(script);
-  const fixture = JSON.parse(fs.readFileSync(path.join(root, 'test', 'codex-protocol-0.177.4.json'), 'utf8'));
+  const fixtureFile = path.join(root, 'test', 'codex-protocol.json');
+  const fixtureRaw = fs.readFileSync(fixtureFile, 'utf8');
+  const fixture = JSON.parse(fixtureRaw);
+  const build = fixture.codex;
   const clone = (o) => JSON.parse(JSON.stringify(o));
   /* A folder as `codex app-server generate-json-schema` writes it, with the two files the lists are read from. */
   const schemaDir = (fx) => {
@@ -35,12 +39,19 @@ module.exports = async ({ eq, ok, bad, note, tmp, root }) => {
   /* ── the lists against the Codex they were taken from ── */
   {
     const found = foundOf(fixture);
-    eq([found.requests.length, found.notifications.length, found.items.length, found.threadStatus.length, found.activeFlags.length, found.turnStatus.length, found.tools.length],
-      [10, 88, 19, 4, 2, 4, 5], 'the 0.177.4 schema has 10 server requests, 88 notifications, 19 item types and 4, 2 and 4 statuses, and its program 5 tools that can ask');
+    const names = (list, key) => list.map((v) => v.properties[key].enum[0]).sort();
+    const n = fixture['ServerNotification.json'];
+    eq([found.requests.slice().sort(), found.notifications.slice().sort(), found.items.slice().sort(), found.threadStatus.slice().sort(), found.activeFlags.slice().sort(),
+      found.turnStatus.slice().sort()],
+    [names(fixture['ServerRequest.json'].oneOf, 'method'), names(n.oneOf, 'method'), names(n.definitions.ThreadItem.oneOf, 'type'), names(n.definitions.ThreadStatus.oneOf, 'type'),
+      n.definitions.ThreadActiveFlag.enum.slice().sort(), n.definitions.TurnStatus.enum.slice().sort()],
+    `the ${build} schema is read whole: every server request, notification, item type and status the fixture writes down`);
+    eq(found.tools.length > 0, true, `and its program has tools that can ask the user`);
+    eq(latest.fixtureText(fixture), fixtureRaw, 'the fixture in the repository is written as the check writes one, so the next build\'s differs line by line');
     const r = known.report(found);
     eq([fails(r), r.failed], [[], false], 'each of them has an entry in its list');
     for (const [key, label, list] of known.SECTIONS) {
-      eq(Object.keys(list).filter((n) => !found[key].includes(n)), [], `the ${label} list has nothing that 0.177.4 lacks`);
+      eq(Object.keys(list).filter((x) => !found[key].includes(x)), [], `the ${label} list has nothing that ${build} lacks`);
     }
     eq(notes(r).filter((t) => /not handled yet/.test(t)).length > 0, true, 'what the engine does not handle yet is named in a note on every run');
   }
@@ -194,7 +205,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root }) => {
   {
     const run = (args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', timeout: 60000 });
     const good = run(['--schema', schemaDir(fixture)]);
-    eq([good.status, /^schema in /.test(good.stdout), / question tools: /.test(good.stdout)], [0, true, true], 'run on a schema folder, it passes on 0.177.4\'s and says the tools were not read');
+    eq([good.status, /^schema in /.test(good.stdout), / question tools: /.test(good.stdout)], [0, true, true], `run on a schema folder, it passes on ${build}'s and says the tools were not read`);
+    eq(run(['--schema', schemaDir(fixture), '--fixture', path.join(tmp('fixture-no-program'), 'f.json')]).status, 2, 'it writes no fixture from a schema folder alone, which has no tools to read');
     const fx = clone(fixture);
     fx['ServerRequest.json'].oneOf.push({ properties: { method: { enum: ['item/tool/requestChoice'] } } });
     const off = run(['--schema', schemaDir(fx)]);
@@ -211,15 +223,17 @@ module.exports = async ({ eq, ok, bad, note, tmp, root }) => {
       fs.writeFileSync(prog, [`#!${process.execPath}`,
         `// ${fixture.toolHandlers.map((h) => `core/src/tools/handlers/${h}.rs`).join(' ')}`,
         'const fs = require("fs"), path = require("path"), a = process.argv.slice(2);',
-        'if (a[0] === "--version") { console.log("codex-cli 0.177.4"); process.exit(0); }',
+        `if (a[0] === "--version") { console.log("codex-cli ${build}"); process.exit(0); }`,
         `const fx = JSON.parse(fs.readFileSync(${JSON.stringify(schema)}, "utf8"));`,
         'if (!process.env.CODEX_HOME || !a.includes("--experimental")) process.exit(3);',
         'const out = a[a.indexOf("--out") + 1]; fs.mkdirSync(out, { recursive: true });',
         'for (const f of ["ServerRequest.json", "ServerNotification.json"]) fs.writeFileSync(path.join(out, f), JSON.stringify(fx[f]));',
       ].join('\n'), { mode: 0o755 });
-      const res = run(['--codex', prog]);
-      eq([res.status, /^codex 0\.177\.4 from /.test(res.stdout), /ok {4}question tools: /.test(res.stdout)], [0, true, true],
+      const written = path.join(tmp('fixture-written'), 'codex-protocol.json');
+      const res = run(['--codex', prog, '--fixture', written]);
+      eq([res.status, res.stdout.startsWith(`codex ${build} from `), /ok {4}question tools: /.test(res.stdout)], [0, true, true],
         'run on a codex program, it reads its version, its experimental schema with a CODEX_HOME of its own, and its tools');
+      eq(fs.existsSync(written) && fs.readFileSync(written, 'utf8') === fixtureRaw, true, 'and with --fixture it writes that build\'s fixture, the same as the one in the repository');
     }
   }
 };

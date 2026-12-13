@@ -12,7 +12,8 @@
  *                         answer gave, the model provider Codex's config says, how many conversations are open on it.
  *                         A channel with no app-server running says what it would start, with which CODEX_HOME
  *   the work plan plugin  for each CODEX_HOME of the channels, whether its config.toml has Codex load the plugin
- *                         (agent-work-plan@agent-plus) and which version Codex's plugin cache holds
+ *                         (agent-work-plan@agent-plus), which version Codex's plugin cache holds, and whether that copy
+ *                         is the one Agent Plus ships
  *   the other parts       the lines each part of the engine gives with status() (features.js), in their order
  *
  * Nothing is started unless opts.start is true, which starts the default channel's app-server first, so that its line
@@ -134,6 +135,15 @@ function versionOf(userAgent) {
   return m ? m[1] : '';
 }
 
+/* Whether Codex's copy of the plugin in `home` is the one Agent Plus ships (plugin.js installState, which compares the
+   version and the digest of its files), as words for the plugin's line; '' when there is no copy to compare. */
+function copyWords(home) {
+  let st;
+  try { st = require('./plugin').installState(home); } catch (_) { return ''; }
+  if (!st || !st.versions.length) return '';
+  return st.current ? '; the same as the copy Agent Plus ships' : `; NOT the copy Agent Plus ships (${st.why}: Agent Plus ships ${st.want})`;
+}
+
 /* The plugin's line for CODEX_HOME `home`. */
 function pluginLine(home) {
   const state = pluginLoadState(home, PLUGIN_ID);
@@ -149,6 +159,7 @@ function pluginLine(home) {
       ? `in Codex's plugin cache (${PLUGIN_ID}${held}), but config.toml has no [plugins."${PLUGIN_ID}"], so Codex does not load it`
       : `not installed (config.toml has no [plugins."${PLUGIN_ID}"])`;
   }
+  if (state !== 'no entry') what += copyWords(home);
   const theirs = pluginLoadState(home, CODEX_PLUS_ID);
   if (theirs === 'loaded') what += state === 'loaded' ? `; Codex Plus's ${CODEX_PLUS_ID} is loaded there as well` : `; Codex Plus's ${CODEX_PLUS_ID} is loaded there instead`;
   else if (theirs === 'not loaded' && state !== 'loaded') what += `; Codex Plus's ${CODEX_PLUS_ID} is there but not loaded`;
@@ -168,7 +179,9 @@ function linesOf(got) {
   return list.filter((l) => typeof l === 'string').flatMap((l) => l.split(/\r?\n/)).filter((l) => l.trim());
 }
 
-const shown = (arg) => (/[\s"'\\]/.test(arg) || !arg ? JSON.stringify(arg) : arg);
+/* An argument as a command line shows it: quoted only when it holds a space or a quote, and a Windows path's
+   backslashes left as they are. */
+const shown = (arg) => (!arg ? '""' : /[\s"']/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg);
 
 function create(api) {
   const { ctx } = api;
@@ -253,4 +266,4 @@ function create(api) {
   return self;
 }
 
-module.exports = { create, pluginLoadState, cachedVersions, versionOf, PLUGIN_ID };
+module.exports = { create, pluginLoadState, cachedVersions, versionOf, pluginLine, shown, PLUGIN_ID };

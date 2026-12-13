@@ -79,6 +79,10 @@ module.exports = async ({ eq, ok, bad, root }) => {
     const { b } = make({ claude: fakeEngine('claude', { runningElsewhere: async (id) => (id === 'claude-a' ? "Claude Code's panel" : '') }) });
     await rejects(b.session('claude-a', {}), (e) => e.code === 'elsewhere' && /Claude Code's panel/.test(e.message),
       'a conversation running in another program is not opened a second time');
+    let refused = null;
+    try { await b.session('claude-a', {}); } catch (e) { refused = e; }
+    eq(refused && { engine: refused.engine, retryable: refused.retryable, where: refused.where }, { engine: 'claude', retryable: true, where: "Claude Code's panel" },
+      "and the router's refusal names the engine and where it is open, and may be tried again, as an engine's own refusal does");
     eq((await b.session('claude-b', {})).id, 'claude-b', 'another one opens');
   }
 

@@ -296,6 +296,42 @@ function commandChoicesOf(p) {
   return out.length ? out : null;
 }
 
+/* The choices of a file change approval: Codex takes the same four answers for it as for a command, and lists none. */
+function fileChoicesOf() {
+  return ['accept', 'acceptForSession', 'decline', 'cancel'].map((d) => (d === 'acceptForSession'
+    ? { id: d, label: 'Yes, and allow changes to these files for the rest of the conversation', decision: 'allowSession', answer: d }
+    : choiceOf(d)));
+}
+
+/* Bounds of a countdown Codex takes from an elicitation's _meta; outside them, or without one, it waits for the user. */
+const COUNTDOWN_MS = Object.freeze({ min: 5000, max: 5 * 60 * 1000 });
+/* The prefix of a question's id that makes it Codex asking to approve an MCP tool call (mcp_tool_call.rs). */
+const MCP_APPROVAL_QUESTION = 'mcp_tool_call_approval';
+
+/*
+ * How a question request waits, as { blocking, autoResolveMs, approval }: `blocking` false for one Codex answers by
+ * itself when nobody does, an input request that is not isBlocking or an elicitation with a countdown, with the
+ * countdown in `autoResolveMs` when Codex gives it; `approval` ({ tool? }) for Codex asking to approve an MCP tool's
+ * call, which it does through a question.
+ */
+function questionWaitOf(method, p) {
+  const params = p && typeof p === 'object' ? p : {};
+  if (method === 'item/tool/requestUserInput') {
+    const asks = Array.isArray(params.questions) ? params.questions : [];
+    const ms = Number(params.autoResolutionMs);
+    const blocking = typeof params.isBlocking === 'boolean' ? params.isBlocking : !(ms > 0);
+    return { blocking, ...(!blocking && ms > 0 ? { autoResolveMs: ms } : {}),
+      ...(asks.some((q) => q && String(q.id || '').startsWith(MCP_APPROVAL_QUESTION)) ? { approval: {} } : {}) };
+  }
+  const meta = params._meta && typeof params._meta === 'object' ? params._meta : {};
+  const ms = Number(meta.autoResolutionMs);
+  const countdown = Number.isInteger(ms) && ms >= COUNTDOWN_MS.min && ms <= COUNTDOWN_MS.max && params.mode !== 'openai/userVerification';
+  const server = String(params.serverName || '');
+  const tool = String(meta.tool_name || '');
+  return { blocking: !countdown, ...(countdown ? { autoResolveMs: ms } : {}),
+    ...(meta.codex_approval_kind === 'mcp_tool_call' ? { approval: server && tool ? { tool: `mcp__${server}__${tool}` } : {} } : {}) };
+}
+
 function choiceOf(d) {
   if (d === 'accept') return { id: 'accept', label: 'Yes', decision: 'allowOnce', answer: d };
   if (d === 'acceptForSession') return { id: 'acceptForSession', label: 'Yes, and allow this for the rest of the conversation', decision: 'allowSession', answer: d };
@@ -343,4 +379,4 @@ function create() {
   };
 }
 
-module.exports = { create, createTracker, commandChoicesOf, diffFiles, words, rawReasoningOf, other };
+module.exports = { create, createTracker, commandChoicesOf, fileChoicesOf, questionWaitOf, diffFiles, words, rawReasoningOf, other };
