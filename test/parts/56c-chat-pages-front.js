@@ -66,6 +66,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(closed.results.map((r) => [r.sessionId, r.outcome]), [['C', 'done'], ['P', 'done']], 'and close answers for both');
     eq((await j.listSessions({ folders: [] })).sessions.map((s) => s.sessionId), ['P', 'C'], 'the first page of the session list has the pages\' conversations');
     eq((await j.listSessions({ cursor: 'next' })).sessions.map((s) => s.sessionId), ['P'], 'a later page is the source\'s as it is');
+    {
+      const { joined } = require(path.join(root, 'src', 'chat-pages.js'));
+      const own = [{ sessionId: 'B', title: 'from the source', kind: 'background', running: false }, { sessionId: 'O', title: 'open in the panel', kind: 'user' }];
+      const pages = [{ sessionId: 'B', kind: 'user', running: true, activity: 'working' }, { sessionId: 'O', title: 'the pages\' copy', kind: 'user' }];
+      eq(joined(own, pages, () => false), [{ sessionId: 'B', title: 'from the source', kind: 'user', running: true, activity: 'working' }, own[1]],
+        'a conversation the source takes for a background run while the pages say the user started it is the pages\' row over the source\'s');
+      eq(joined(own, pages, (id) => id === 'O')[1].title, 'the pages\' copy', 'and so is one the pages show');
+    }
     eq(j.id, 'claude-code', 'every other member is the source\'s own');
   }
 
