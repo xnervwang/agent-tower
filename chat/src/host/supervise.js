@@ -16,7 +16,8 @@
  * The window that carries a request out asks this source, through Agent Plus's confirmRequest() and madeRequest(),
  * whether the conversation made it, so that no other process on the machine can act in its name.
  *
- * This watches each conversation open in this window for those calls, as src/host/messages.js watches the messages'.
+ * This watches each conversation open here (a window's chat pages, or the conversation host through Agent Plus's
+ * src/agent-host/checks.js) for those calls, as src/host/messages.js watches the messages'.
  * A request is confirmed only by a call of its kind in that conversation's own events, made the way `via` says, whose
  * parameters, with defaults filled in, equal `text` and the other fields of `details` string for string. Besides `at`
  * and `via`, `details` holds exactly the tool's parameters; a command's are what steward-relay.py passes supervising.py
@@ -25,7 +26,7 @@
  * Each call confirms one request. A conversation not open here has no calls recorded, so its requests are refused at
  * once.
  *
- * No editor API here.
+ * No editor API here: the conversation host loads this file too.
  */
 const { relayRequests } = require('./shell-calls');
 

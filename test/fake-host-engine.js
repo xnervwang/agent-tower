@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * An engine (src/engines/contract.js) for test/parts/98-agent-host.js, whose conversations are scripted by the text
- * sent to them:
+ * An engine (src/engines/contract.js) for test/parts/98-agent-host.js, whose conversations are scripted by the last
+ * line of the text sent to them, so that a message with lines of its own before it still scripts the turn:
  *
  *   "ask"          asks for a permission and ends the turn once it is answered
  *   "stream <n>"   sends n text deltas 20 ms apart
  *   "pend"         ends with a `pending` event of one timer; "unpend" with an empty one
+ *   "call <json>"  a toolCall event of { name, input } as the JSON gives them, as an agent reports a call it makes
  *   anything else  one reply naming the text
  *
  * Every event a conversation emits goes into its record, which history() gives back when it opens again.
@@ -49,8 +50,9 @@ function createFakeEngine({ reportsPending = true } = {}) {
           emit({ type: 'turnStart', turnId, at: Date.now() });
           emit({ type: 'userMessage', text, at: Date.now() });
           if (!c.title) { c.title = text; rec.title = text; emit({ type: 'title', title: text }); }
-          const m = /^stream (\d+)$/.exec(text);
-          if (text === 'ask') {
+          const cmd = String(text).split('\n').pop();
+          const m = /^stream (\d+)$/.exec(cmd);
+          if (cmd === 'ask') {
             const requestId = `p${n}`;
             c.status = 'waiting'; c.waitingTool = 'bash'; c.waitingKind = 'permission';
             const ok = await new Promise((resolve) => { asks.set(requestId, resolve); emit({ type: 'permission', requestId, request: { kind: 'command', tool: 'bash', summary: 'ls' } }); });
@@ -58,11 +60,15 @@ function createFakeEngine({ reportsPending = true } = {}) {
             emit({ type: 'text', delta: ok ? 'allowed' : 'stopped' });
           } else if (m) {
             for (let i = 0; i < Number(m[1]); i++) { emit({ type: 'text', delta: `${i},` }); await new Promise((r) => setTimeout(r, 20)); }
-          } else if (text === 'pend') {
+          } else if (cmd === 'pend') {
             emit({ type: 'text', delta: 'waiting on a timer' });
             emit({ type: 'pending', items: [{ kind: 'timer', until: Date.now() + 3600000, label: 'wake up' }] });
-          } else if (text === 'unpend') {
+          } else if (cmd === 'unpend') {
             emit({ type: 'pending', items: [] });
+          } else if (cmd.startsWith('call ')) {
+            const call = JSON.parse(cmd.slice(5));
+            emit({ type: 'toolCall', id: `call${n}`, name: call.name, input: call.input || {}, at: Date.now() });
+            emit({ type: 'toolResult', id: `call${n}`, content: 'done', isError: false, at: Date.now() });
           } else {
             emit({ type: 'text', delta: `you said ${text}` });
           }
