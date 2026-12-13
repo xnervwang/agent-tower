@@ -101,6 +101,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **Show MCP Servers** | yes | | [Chat pages](chat.md#commands) |
 | **Show Logs** | yes | | [Chat pages](chat.md#commands) |
 | **Stop Background Conversations** | yes | | [Chat pages](chat.md#conversations-in-the-background) |
+| **Restart Background Host** | yes | | [Chat pages](chat.md#conversations-in-the-background) |
 | **Toggle Focus View** | yes, with a chat tab in front | Ctrl+Alt+F in a chat tab; the **Focus** button under the message box | [Chat pages](chat.md#commands) |
 | **Connect a Model Provider** | yes | `Connect a provider…` in a chat tab's model list | [Chat pages](chat.md#commands) |
 | **Sign In to Claude Code or Codex** | yes | | [Chat pages](chat.md#commands) |

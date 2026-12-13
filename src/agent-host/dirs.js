@@ -16,6 +16,7 @@
  *   run/<host>/leases/               one file per open conversation (leases.js)
  *   run/<host>/runners/<id>/         one runner (runner.js): its socket, key, output segments and exit record
  *   run/<host>/ssh-agent.sock        a link to the SSH agent socket of the window that connected last
+ *   run/<host>/build.json            the newest build a window claimed, which windows start (handoff.js)
  *   host/<version>-<hash>/           the copy of the scripts a host of that version runs (install.js)
  *   runner/<runner protocol>/        the runner script, which changes only with its protocol
  *   runtime/<hash>/                  a copy of the Node that runs them, when it came from VS Code's server (node.js)

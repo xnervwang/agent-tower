@@ -50,9 +50,14 @@ function hashOf(root, files) {
   return h.digest('hex').slice(0, 12);
 }
 
+/* The build of the extension at `root`: the hash its copy is named after. */
+function buildOf(root = path.join(__dirname, '..', '..')) {
+  return hashOf(root, filesOf(root));
+}
+
 /*
  * Makes the copy for the extension at `root` under `hostDir` (dirs.js host) unless it is there already. Returns
- * { dir, main }, `main` being the copy's main.js.
+ * { dir, main, build }, `main` being the copy's main.js and `build` its hash.
  */
 function install({ root = path.join(__dirname, '..', '..'), hostDir, version } = {}) {
   let v = version;
@@ -63,7 +68,7 @@ function install({ root = path.join(__dirname, '..', '..'), hostDir, version } =
   const main = path.join(dir, 'src', 'agent-host', 'main.js');
   try {
     const m = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST), 'utf8'));
-    if (m && m.hash === hash && fs.existsSync(main)) return { dir, main };
+    if (m && m.hash === hash && fs.existsSync(main)) return { dir, main, build: hash };
   } catch (_) { /* not copied yet */ }
   fs.mkdirSync(hostDir, { recursive: true, mode: 0o700 });
   const part = `${dir}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
@@ -80,7 +85,7 @@ function install({ root = path.join(__dirname, '..', '..'), hostDir, version } =
     fs.rmSync(part, { recursive: true, force: true });
     if (!fs.existsSync(main)) throw e;
   }
-  return { dir, main };
+  return { dir, main, build: hash };
 }
 
-module.exports = { install, filesOf, COPIED, MANIFEST };
+module.exports = { install, filesOf, buildOf, COPIED, MANIFEST };

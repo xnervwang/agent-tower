@@ -184,34 +184,36 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     return child;
   }
 
-  /* Stops the runners a host that is gone left behind, and removes their folders. */
+  /* Stops one runner a host that is gone left behind and removes its folder; true when one answered. */
+  async function stopLeft(name) {
+    const rd = runnerDirs(d, name);
+    const meta = readJson(rd.meta);
+    let key = '';
+    try { key = fs.readFileSync(rd.key, 'utf8').trim(); } catch (_) { key = ''; }
+    if (meta && meta.socket && key) {
+      try {
+        const conn = await connectRunner(meta.socket, key, { timeoutMs: 1500 });
+        if (!conn.ready.exit) {
+          log(`stopping the runner left by an earlier host: ${meta.command} (process ${conn.ready.pid})`);
+          conn.send({ t: 'stop', graceMs: 3000 });
+          await new Promise((r) => { conn.onMessage((m) => { if (m.t === 'exit') r(); }); conn.send({ t: 'follow', from: Number.MAX_SAFE_INTEGER }); setTimeout(r, 12000); });
+        }
+        conn.send({ t: 'release' });
+        conn.sock.end();
+        return true;
+      } catch (_) { /* gone: its folder goes below */ }
+    }
+    try { fs.rmSync(rd.dir, { recursive: true, force: true }); } catch (_) { /* in use */ }
+    return false;
+  }
+
+  /* Stops the runners a host that is gone left behind, all at once, and removes their folders; resolves how many
+     answered. */
   async function cleanup() {
     let names = [];
     try { names = fs.readdirSync(d.runners); } catch (_) { return 0; }
-    let n = 0;
-    for (const name of names) {
-      if (live.has(name)) continue;
-      const rd = runnerDirs(d, name);
-      const meta = readJson(rd.meta);
-      let key = '';
-      try { key = fs.readFileSync(rd.key, 'utf8').trim(); } catch (_) { key = ''; }
-      if (meta && meta.socket && key) {
-        try {
-          const conn = await connectRunner(meta.socket, key, { timeoutMs: 1500 });
-          if (!conn.ready.exit) {
-            log(`stopping the runner left by an earlier host: ${meta.command} (process ${conn.ready.pid})`);
-            conn.send({ t: 'stop', graceMs: 3000 });
-            await new Promise((r) => { conn.onMessage((m) => { if (m.t === 'exit') r(); }); conn.send({ t: 'follow', from: Number.MAX_SAFE_INTEGER }); setTimeout(r, 12000); });
-          }
-          conn.send({ t: 'release' });
-          conn.sock.end();
-          n += 1;
-          continue;
-        } catch (_) { /* gone: its folder goes below */ }
-      }
-      try { fs.rmSync(rd.dir, { recursive: true, force: true }); } catch (_) { /* in use */ }
-    }
-    return n;
+    const done = await Promise.all(names.filter((name) => !live.has(name)).map((name) => stopLeft(name).catch(() => false)));
+    return done.filter(Boolean).length;
   }
 
   return {
