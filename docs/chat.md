@@ -38,11 +38,11 @@ The view remembers its conversation for the workspace and reopens it when you sh
 
 ## Conversations in the background
 
-`agentPlus.chat.runInBackground` is on by default and runs OpenCode conversations in Agent Plus's own background process instead of in the VS Code window. When a chat page first needs OpenCode, Agent Plus starts its own background process on the window's extension host machine (the remote machine over Remote-SSH). Your windows share one OpenCode process per machine, including after a reload.
+`agentPlus.chat.runInBackground` is on by default and runs OpenCode and Claude Code conversations in Agent Plus's own background process instead of in the VS Code window. On Windows, Claude Code conversations still run in the window. When a chat page first needs OpenCode, Agent Plus starts its own background process on the window's extension host machine (the remote machine over Remote-SSH). Your windows share one OpenCode process per machine, including after a reload.
 
 If you reload the window, quit VS Code, or lose the Remote-SSH connection, a turn continues and permission requests and questions stay open until answered. A restored tab or a conversation you reopen from a list shows what happened while you were away. You can answer pending requests there. Closing a tab still stops its turn.
 
-After 30 minutes without a window showing it, a conversation closes if it has no running turn, open request, background command, or running subagent. It reopens from OpenCode's record. The process exits after 10 minutes with no window connected and no program running.
+After 30 minutes without a window showing it, a conversation closes if it has no running turn, open request, background command, or running subagent. It reopens from the agent's own record. The process exits after 10 minutes with no window connected and no program running.
 
 **Stop Background Conversations** shows the conversation count and names those working, waiting for you, or running background tasks. Confirm to stop the conversations and the process. The background process writes its log to `~/.agent-plus/run/<machine name>/host.log`.
 
@@ -93,7 +93,7 @@ For example, this entry in `agentPlus.chat.claude.channels` runs Claude Code on 
 | `agentPlus.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply |
 | `agentPlus.chat.focusView` | `false` | Shows only your messages and the last reply of each turn. The **Focus** button under the message box and Ctrl+Alt+F turn it on and off |
 | `agentPlus.chat.loadRestoredTabs` | `false` | After a reload, loads the conversations of the chat tabs behind the one in front too, instead of each one when you click its tab |
-| `agentPlus.chat.runInBackground` | `true` | Runs OpenCode conversations in a background process, so that they go on when the window reloads or closes: [Conversations in the background](#conversations-in-the-background) |
+| `agentPlus.chat.runInBackground` | `true` | Runs OpenCode and Claude Code conversations in a background process, so that they go on when the window reloads or closes: [Conversations in the background](#conversations-in-the-background) |
 | `agentPlus.chat.planBar` | `true` | Shows the [plan bar](plan-bar.md) above the message box |
 | `agentPlus.chat.conversationLinks` | `true` | Turns another conversation's title or session ID in a reply into a link that opens it |
 | `agentPlus.chat.supervisorBadgeLanguage` | `auto` | The language of the badge on a supervisor's message: VS Code's display language, `chinese` or `english` |

@@ -1527,3 +1527,5 @@ module.exports = async (h) => {
   await sessionsPart(h);
   await enginePart(h);
 };
+
+module.exports.fakeProgram = fakeProgram;

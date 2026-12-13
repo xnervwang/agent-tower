@@ -1,0 +1,108 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Claude Code engine in the conversation host (src/agent-host/): a host in this process with the engine and its
+ * programs in runners, and windows that reach it through remote.js, against the stand-in program of
+ * 96b-engine-claude.js. A conversation started, answered, asked for permission, read for its information box, its
+ * Account & usage and whether it runs unasked; let go, closed by the host once idle, and opened again in another
+ * window, its program resuming it.
+ */
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
+  if (process.platform === 'win32') { note('the Claude Code engine runs in the window on Windows (src/agent-host/remote.js HOST_ENGINES)'); return; }
+  const H = (f) => require(path.join(root, 'src', 'agent-host', f));
+  const { dirs } = H('dirs.js');
+  const { createHost } = H('host.js');
+  const { createRunners } = H('runners.js');
+  const remote = H('remote.js');
+  const { createBackend: createRouter } = require(path.join(root, 'src', 'engines', 'index.js'));
+  const { fakeProgram } = require('./96b-engine-claude.js');
+  const until = async (f, ms = 10000, step = 50) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
+
+  eq(remote.HOST_ENGINES.includes('claude'), true, 'outside Windows the Claude Code engine is one of those that run in the host');
+  const fake = path.join(tmp('host-claude-fake'), 'fake-claude.js');
+  fs.writeFileSync(fake, `'use strict';\n(${fakeProgram.toString()})();\n`);
+  const startsLog = path.join(tmp('host-claude-log'), 'starts.jsonl');
+  const chan = { name: 'Fake', program: process.execPath, args: [fake], env: { FAKE_CLAUDE_LOG: startsLog, FAKE_CHANNEL: 'Fake' } };
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: tmp('host-claude-config') };
+  for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k];
+  const cwd = tmp('host-claude-cwd');
+  const base = tmp('host-claude');
+  const d = dirs(base);
+  const logs = [];
+  const runners = createRunners({ d, node: process.execPath, log: (l) => logs.push(l) });
+  const host = createHost({ d, version: 't', log: (l) => logs.push(l), runners, descendants: async () => 0, idleConversationMs: 300, idleHostMs: 60000,
+    makeBackend: () => createRouter({ engines: { claude: { channels: () => [chan], env, storageDir: tmp('host-claude-store'), spawn: runners.spawn, log: () => {} } } }) });
+  eq(await host.listen(), { listening: true }, 'the host listens');
+  const window = () => remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000, engines: { claude: { channels: () => [chan], storageDir: base } } });
+  const starts = () => (fs.existsSync(startsLog) ? fs.readFileSync(startsLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => r.args) : []);
+  const parentOf = (pid) => { try { return Number((fs.readFileSync(`/proc/${pid}/status`, 'utf8').match(/^PPid:\s*(\d+)/m) || [])[1]) || 0; } catch (_) { return -1; } };
+
+  const w1 = window();
+  const w2 = window();
+  try {
+    const c = await w1.createSession(cwd, {});
+    await c.history();
+    const seen = [];
+    c.on((ev) => seen.push(ev));
+    const end = await c.send('hello');
+    await until(() => seen.some((e) => e.type === 'turnEnd'));
+    eq([c.engine, end && end.reason, seen.filter((e) => e.type === 'text').map((e) => e.delta).join('')], ['claude', 'endTurn', 'echo: hello'],
+      'a Claude Code conversation through the host: the message starts a turn and the reply streams back');
+    const pid = (starts()[0] || {}).pid;
+    const parent = process.platform === 'linux' ? parentOf(pid) : 0;
+    if (process.platform === 'linux') eq([!!pid, parent > 0 && parent !== process.pid], [true, true], "the program's parent is a runner, not the host");
+    await until(() => c.runsUnasked() === false, 3000);
+    eq(c.runsUnasked(), false, 'whether it runs unasked reaches the window: not in the default permission mode');
+    const rows = await c.info();
+    eq([rows.map((r) => r.label), /^pid \d+$/.test((rows[1] || {}).value || '')], [['Program', 'Process', 'Transcripts', 'On disk'], true],
+      "the rows of its information box come from the engine in the host, with the pid of its program in its runner");
+    eq(c.title, 'hello', 'until Claude Code names it, the conversation is named by its first message, in the window too');
+    const renamed = await w1.renameSession(c.id, 'Renamed in the host').then(() => '', (e) => e.message);
+    eq(renamed, '', 'it can be renamed while its program runs: the engine knows that program as its own');
+    const view = w1.engine('claude');
+    let heard = 0;
+    const sub = view.onDidChangeAccountInfo(() => { heard++; });
+    view.accountInfo(c.id);
+    await until(() => heard > 0 && view.accountInfo(c.id), 5000);
+    const account = JSON.stringify(view.accountInfo(c.id) || null);
+    eq([heard > 0, account.includes('Sign-in'), account.includes('Estimated cost')], [true, true, true], "the engine's part of Account & usage reaches the window, and a change is heard");
+    sub.dispose();
+
+    const n = seen.length;
+    const asked = c.send('tool: echo hi');
+    const permission = await until(() => seen.slice(n).find((e) => e.type === 'permission'));
+    if (permission) eq(c.respondPermission(permission.requestId, 'allowOnce'), true, 'a permission request comes through the host and is answered');
+    else bad('no permission request came through the host');
+    const end2 = await asked;
+    eq(end2 && end2.reason, 'endTurn', 'and the turn ends');
+
+    c.dispose();
+    const closed = await until(() => !host.records.has(`claude:${c.id}`), 5000);
+    eq(!!closed, true, 'let go by its window and with nothing pending, the host closes it after the idle time');
+    const c2 = await w2.session(c.id);
+    const h2 = await c2.history();
+    eq(Array.isArray(h2), true, 'another window opens it again after the host closed it (the stand-in keeps no transcript, so its history is empty)');
+    const seen2 = [];
+    c2.on((ev) => seen2.push(ev));
+    const end3 = await c2.send('again');
+    await until(() => seen2.some((e) => e.type === 'turnEnd'));
+    const last = starts().pop() || { args: [] };
+    eq([end3 && end3.reason, seen2.filter((e) => e.type === 'text').map((e) => e.delta).join(''), last.args[last.args.indexOf('--resume') + 1] === c.id],
+      ['endTurn', 'echo: again', true], 'and it goes on, its program resuming the conversation');
+    c2.dispose();
+  } catch (e) {
+    bad(`the Claude Code engine in the host: ${(e && e.stack) || e}; host log: ${logs.slice(-8).join(' | ').slice(0, 1500)}`);
+  } finally {
+    await w1.dispose();
+    await w2.dispose();
+    host.close({});
+    await wait(300);
+  }
+  ok('the host and its runners stopped');
+};
