@@ -921,6 +921,28 @@ function start(context, log, gate, channel, core) {
   }
   const newConversation = () => newConversationId().then((id) => !!id);
 
+  /*
+   * Open Conversation from the Command Palette: this folder's conversations of every agent, the latest first, to open
+   * in a chat tab. A conversation of another folder is listed when the window has no folder.
+   */
+  async function pickConversation() {
+    const AGENTS = { opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' };
+    const here = folder();
+    const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
+    const mine = real(here);
+    const inHere = (cwd) => !!cwd && (real(cwd) === mine || real(cwd).startsWith(mine + path.sep));
+    let rows;
+    try { rows = await backend.listSessions(); } catch (e) { fail('The conversations could not be listed', e); return false; }
+    const list = rows.filter((r) => r && r.id && !backend.isChild(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
+      .sort((a, b) => (b.lastActiveAt || 0) - (a.lastActiveAt || 0));
+    if (!list.length) { noticeTime.info(vscode, 'No conversations of this folder yet.'); return false; }
+    const when = (ms) => (ms ? new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+    const pick = await vscode.window.showQuickPick(list.map((r) => ({ label: marks.withoutMarks(r.title || '') || '(untitled)',
+      description: [AGENTS[r.engine] || AGENTS.opencode, when(r.lastActiveAt)].filter(Boolean).join(' · '), id: r.id })),
+    { title: 'Open a conversation', matchOnDescription: true, placeHolder: 'Type to filter by title or agent' });
+    return pick ? openSession(pick.id) : false;
+  }
+
   const activeTab = () => { const g = vscode.window.tabGroups.activeTabGroup; return g ? g.activeTab : undefined; };
   /* The conversation a command was run on: an id, a chat tab's URI, the chat page's own context menu (its argument
      names the webview), or the chat tab in front. */
@@ -1025,7 +1047,7 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.openConversation`, (arg) => {
       const id = typeof arg === 'string' ? arg : arg && arg.id;
-      return id ? openSession(id) : false;
+      return id ? openSession(id) : pickConversation();
     }),
     /* From a chat tab's editor title bar and its tab's context menu. */
     vscode.commands.registerCommand(`${brand.prefix}.renameConversation`, async (arg) => {

@@ -81,7 +81,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **New OpenCode Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Codex Conversation** | yes | | [Chat pages](chat.md#commands) |
-| **Open Conversation** | no | | [Chat pages](chat.md#commands) |
+| **Open Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **Rename Conversation** | no | | [Chat pages](chat.md#commands) |
 | **Fork Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **Choose Model for New Conversations** | yes | | [Chat pages](chat.md#commands) |

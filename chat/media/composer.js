@@ -284,6 +284,7 @@
   /* Bedrock's cross-Region geographies with the names OpenCode's model list uses, in the picker's order. */
   const GEOGRAPHIES = { global: 'Global', us: 'US', eu: 'EU', apac: 'APAC', jp: 'JP', au: 'AU', in: 'India', ca: 'Canada', 'us-gov': 'GovCloud' };
   const GEO_ORDER = Object.keys(GEOGRAPHIES);
+  const GEO_SUFFIX = new RegExp(`\\s*\\((?:${Object.values(GEOGRAPHIES).join('|')})\\)\\s*$`);
   /* A Bedrock id is vendor.model, so a geography prefix leaves at least two dots: `us.xai.grok-4.7` is one, while
      `deepseek.v3.2` is not. The id without the prefix calls the model in the Region OpenCode uses. */
   function modelVariant(id) {
@@ -316,7 +317,8 @@
       families: [...fams.values()].map((f) => {
         f.variants.sort((a, b) => rank(a) - rank(b));
         const plain = f.variants.find((v) => !v.geo);
-        f.name = plain ? plain.name : f.variants[0].name.replace(/\s*\([^()]*\)\s*$/, '') || f.variants[0].name;
+        /* Only a geography in parentheses goes: "Sonnet 4.6 (1M context)" is a model of its own. */
+        f.name = plain ? plain.name : f.variants[0].name.replace(GEO_SUFFIX, '') || f.variants[0].name;
         return f;
       }).sort(byName),
     })).sort((a, b) => a.label.localeCompare(b.label));

@@ -2846,7 +2846,8 @@
     lastOptions = Array.isArray(list) ? list : [];
     const byId = new Map((Array.isArray(list) ? list : []).map((o) => [o.id, o]));
     for (const [id, sel] of Object.entries(optionSels)) {
-      if (id === 'mode' && applyMode()) continue;
+      /* The permission modes of the mode pill are OpenCode's; another agent's modes are drawn as it gives them. */
+      if (id === 'mode' && AGENT === 'OpenCode' && applyMode()) continue;
       const o = byId.get(id);
       const values = o && Array.isArray(o.values) ? o.values : [];
       sel.hidden = !values.length;
@@ -2856,17 +2857,20 @@
         if (v.description) opt.title = v.description;
         return opt;
       }));
-      sel.value = o.value;
-      sel.dataset.current = o.value;
-      const shown = values.find((v) => v.value === o.value);
-      sel.title = `${o.name || id}: ${shown ? shown.name : o.value}`;
+      /* A value the list does not hold selects nothing, and a select sized to its text then has no width: take the
+         first value instead. */
+      const value = values.some((v) => v.value === o.value) ? o.value : values[0].value;
+      sel.value = value;
+      sel.dataset.current = value;
+      const shown = values.find((v) => v.value === value);
+      sel.title = `${o.name || id}: ${shown ? shown.name || shown.value : value}`;
     }
   }
 
   for (const [id, sel] of Object.entries(optionSels)) {
     sel.addEventListener('change', () => {
-      if (!sel.value || sel.value === sel.dataset.current) return;
-      if (id === 'mode' && perm.shown) api.postMessage({ type: 'setPermissionMode', mode: sel.value });
+      if (sel.value === sel.dataset.current) return;
+      if (id === 'mode' && perm.shown && AGENT === 'OpenCode') { if (sel.value) api.postMessage({ type: 'setPermissionMode', mode: sel.value }); }
       else api.postMessage({ type: 'setOption', id, value: sel.value });
     });
   }
