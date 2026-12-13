@@ -1,6 +1,6 @@
 # Token costs
 
-Some features of Claude Code Plus, Codex Plus and OpenCode Agent Plus use tokens because the work plan plugin each extension sets up for its agent adds text to your agent's context. Agent Plus's own chat pages set up the same plugin for OpenCode conversations and for Claude Code conversations when you don't have Claude Code Plus installed; they set up nothing for Codex conversations. You choose which features run in the extensions and on the chat pages with one Agent Plus setting, the token mode; nothing the extensions show in VS Code uses tokens.
+Some features of Claude Code Plus, Codex Plus and OpenCode Agent Plus use tokens because the work plan plugin each extension sets up for its agent adds text to your agent's context. Agent Plus's own chat pages set up the same plugin for OpenCode conversations, for Claude Code conversations when you don't have Claude Code Plus installed, and for Codex conversations when you don't have Codex Plus installed. You choose which features run in the extensions and on the chat pages with one Agent Plus setting, the token mode; nothing the extensions show in VS Code uses tokens.
 
 ![The list of token modes, with All features current](../images/shots/token-mode.png)
 
