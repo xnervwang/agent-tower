@@ -13,15 +13,20 @@
  * Linux lists every held lock in /proc/locks by device and inode, so the engine can name the holder before it tries to
  * open the conversation. On other systems the only sign is the app-server's refusal.
  *
- * Each Codex engine also keeps a host record, <storage folder>/hosts/<extension host pid>.json: the conversations it
- * has open, the ones it let go of lately, and whether it is stopping. Every window on the machine shares the storage
- * folder, so a lock held by Agent Plus's app-server can be told apart: one whose extension host has gone (the window
- * reloaded or closed), one whose window let the conversation go or is closing, and one whose window has it open. Off
- * Linux the records alone say which Agent Plus window has a conversation open.
+ * Each Codex engine also keeps a host record, <storage folder>/hosts/<machine>/<extension host pid>.json: the
+ * conversations it has open, the ones it let go of lately, and whether it is stopping. Every window on the machine shares
+ * the storage folder, so a lock held by Agent Plus's app-server can be told apart: one whose extension host has gone (the
+ * window reloaded or closed), one whose window let the conversation go or is closing, and one whose window has it open.
+ * Off Linux the records alone say which Agent Plus window has a conversation open.
+ *
+ * <machine> is the machine's name as the conversation host's run folder has it (src/agent-host/dirs.js hostName()).
+ * Machines that share a home folder over NFS share the storage folder too, and a process id, /proc and the lock list
+ * mean something only on the machine they come from, so each machine reads and sweeps only its own records.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { hostName } = require('../../agent-host/dirs');
 
 const LOCK_DIR = 'thread-writer-locks';
 const HOSTS_DIR = 'hosts';
@@ -133,40 +138,57 @@ function pidAlive(pid) {
 
 /* ── host records ── */
 
-const recordFile = (dir, pid) => path.join(dir, `${Number(pid)}.json`);
+/* A machine's name as a folder name: `host` as given, made safe, or this machine's. */
+const machineOf = (host) => (host ? String(host).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64) || 'localhost' : hostName());
+/* The folder of the records of machine `host` (this machine's when not given) in the records folder `dir`. */
+const recordFolder = (dir, host) => path.join(dir, machineOf(host));
+const recordFile = (dir, pid, host) => path.join(recordFolder(dir, host), `${Number(pid)}.json`);
+/* Records of the layout before machines were kept apart, <dir>/<pid>.json, are removed once not written for this long:
+   a window of a build that still writes them rewrites its record each time it opens or closes a conversation. */
+const FLAT_RECORD_MS = 86400e3;
 
-/* A record as written, or null: { pid, at, open: [thread id], closed: { thread id: when let go }, stopping }. */
+/* A record as written, or null: { pid, host, at, open: [thread id], closed: { thread id: when let go }, stopping,
+   servers }. `servers` are the pids of the app-servers the window started, null in a record of a build that did not
+   name them. */
 function tidyRecord(rec) {
   if (!rec || typeof rec !== 'object' || !Number.isInteger(rec.pid) || rec.pid <= 0) return null;
   const open = Array.isArray(rec.open) ? rec.open.filter((x) => typeof x === 'string').map((x) => x.toLowerCase()) : [];
   const closed = {};
   for (const [k, v] of Object.entries(rec.closed && typeof rec.closed === 'object' ? rec.closed : {})) if (Number.isFinite(v)) closed[k.toLowerCase()] = v;
-  return { pid: rec.pid, at: Number(rec.at) || 0, open, closed, stopping: rec.stopping === true };
+  const servers = Array.isArray(rec.servers) ? rec.servers.map(Number).filter((p) => Number.isInteger(p) && p > 0) : null;
+  return { pid: rec.pid, host: typeof rec.host === 'string' ? rec.host : '', at: Number(rec.at) || 0, open, closed, stopping: rec.stopping === true, servers };
 }
 
-function readHostRecord(dir, pid) {
+/* Machine `host`'s record of extension host `pid`, or null. One that names another machine is not that machine's,
+   wherever it lies. */
+function readHostRecord(dir, pid, { host = '' } = {}) {
   if (!dir) return null;
-  try { return tidyRecord(JSON.parse(fs.readFileSync(recordFile(dir, pid), 'utf8'))); } catch (_) { return null; }
+  let r;
+  try { r = tidyRecord(JSON.parse(fs.readFileSync(recordFile(dir, pid, host), 'utf8'))); } catch (_) { return null; }
+  return r && r.host && r.host !== machineOf(host) ? null : r;
 }
 
-function readHostRecords(dir) {
+/* Every record of machine `host`, this machine's when not given. */
+function readHostRecords(dir, { host = '' } = {}) {
   if (!dir) return [];
   let names;
-  try { names = fs.readdirSync(dir).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { return []; }
-  return names.map((n) => readHostRecord(dir, Number(n.slice(0, -5)))).filter(Boolean);
+  try { names = fs.readdirSync(recordFolder(dir, host)).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { return []; }
+  return names.map((n) => readHostRecord(dir, Number(n.slice(0, -5)), { host })).filter(Boolean);
 }
 
-/* Writes the record whole under another name and renames it into place, so that a reader never sees half of one.
-   Entries let go of more than twice LET_GO_MS ago are dropped. Returns whether it was written. */
-function writeHostRecord(dir, rec, { now = Date.now() } = {}) {
+/* Writes the record, as machine `host`'s (this machine's when not given), whole under another name and renames it into
+   place, so that a reader never sees half of one. Entries let go of more than twice LET_GO_MS ago are dropped. Returns
+   whether it was written. */
+function writeHostRecord(dir, rec, { now = Date.now(), host = '' } = {}) {
   const r = tidyRecord(rec);
   if (!dir || !r) return false;
   for (const [k, v] of Object.entries(r.closed)) if (now - v > 2 * LET_GO_MS || r.open.includes(k)) delete r.closed[k];
-  const file = recordFile(dir, r.pid);
-  const tmp = path.join(dir, `.${r.pid}.${process.pid}.${now}.tmp`);
+  const folder = recordFolder(dir, host);
+  const file = recordFile(dir, r.pid, host);
+  const tmp = path.join(folder, `.${r.pid}.${process.pid}.${now}.tmp`);
   try {
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(tmp, JSON.stringify({ ...r, at: now }));
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(tmp, JSON.stringify({ ...r, host: machineOf(host), at: now }));
     fs.renameSync(tmp, file);
     return true;
   } catch (_) {
@@ -175,8 +197,19 @@ function writeHostRecord(dir, rec, { now = Date.now() } = {}) {
   }
 }
 
-function dropHostRecord(dir, pid) {
-  try { fs.unlinkSync(recordFile(dir, pid)); } catch (_) { /* gone */ }
+function dropHostRecord(dir, pid, { host = '' } = {}) {
+  try { fs.unlinkSync(recordFile(dir, pid, host)); } catch (_) { /* gone */ }
+}
+
+/* Removes the records of the earlier layout in `dir` that have not been written for FLAT_RECORD_MS. Which machine wrote
+   one cannot be told, so none is judged by its process id. */
+function dropFlatRecords(dir, { now = Date.now() } = {}) {
+  if (!dir) return;
+  let names;
+  try { names = fs.readdirSync(dir).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { return; }
+  for (const n of names) {
+    try { if (now - fs.statSync(path.join(dir, n)).mtimeMs > FLAT_RECORD_MS) fs.unlinkSync(path.join(dir, n)); } catch (_) { /* gone */ }
+  }
 }
 
 /* Whether the window of record `rec` is letting `threadId` go: it is stopping, or it let the conversation go lately and
@@ -309,6 +342,6 @@ const isHeldError = (e) => HELD.test(String((e && e.message) || e || ''));
 
 module.exports = {
   lockHolders, holdersIn, holderKind, holderOfThread, placeOf, hostAlive, pidAlive, isUnder, isHeldError, heldLocks, keyOf, seesLocks, tilde,
-  readHostRecord, readHostRecords, writeHostRecord, dropHostRecord, lettingGo,
+  readHostRecord, readHostRecords, writeHostRecord, dropHostRecord, dropFlatRecords, recordFolder, lettingGo,
   LOCK_DIR, HOSTS_DIR, HOST_ENV, LET_GO_MS, LEAVING,
 };
