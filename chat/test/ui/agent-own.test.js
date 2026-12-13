@@ -238,3 +238,13 @@ test('the panel passes on an answer the open request offers, and no other', asyn
     assert.deepEqual(responses, [['p1', 'cancel']]);
   } finally { chat.dispose(); }
 });
+
+test("the page's style sheet closes every rule it opens, so no rule swallows the ones after it", () => {
+  const plain = CSS.replace(/\/\*[\s\S]*?\*\//g, '').replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');
+  let depth = 0;
+  for (const ch of plain) {
+    if (ch === '{') depth++;
+    else if (ch === '}') { depth--; assert.ok(depth >= 0, 'a closing brace with no rule open'); }
+  }
+  assert.equal(depth, 0);
+});

@@ -3473,6 +3473,7 @@ details.reasoning.aside > summary .label {
   color: var(--muted);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
 
 /* A history shown while another program has the conversation (chat.js applyReadOnly): a banner above the log in the
    theme's warning colours, with Retry at its end, and the message box dimmed, as it takes no input meanwhile. The
