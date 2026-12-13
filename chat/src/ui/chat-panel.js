@@ -50,9 +50,9 @@
  *              this extension's permission rules, so that the pill offers Bypass permissions instead
  *   forkFrom   copies the history before a user message into a new conversation and opens it (OpenCode 2)
  *   detached   () => [{ pid, command, startedAt }], or { detached: that, runs: [{ pid, command, startedAt, sessionId,
- *              title }] }, or a promise of either: the conversation's detached commands and `opencode run`s
- *              (src/host/detached.js), looked for when a turn starts or ends and when the agent map opens, and
- *              every DETACHED_RECHECK_MS while any of them runs
+ *              title }], codexExec: [{ pid, command, startedAt }] }, or a promise of either: the conversation's
+ *              detached commands, `opencode run`s (src/host/detached.js) and `codex exec`s, looked for when a turn
+ *              starts or ends and when the agent map opens, and every DETACHED_RECHECK_MS while any of them runs
  *   recheck    optional false when the host calls lookForDetached itself while any of them runs; the panel then
  *              sets no timer of its own
  *   onDetached (count) => void: the number of detached commands and runs found the last time
@@ -62,8 +62,15 @@
  *              with what `detached` found, make the agent map (src/host/agent-map.js), which the page gets as
  *              'agentMap' each time it changes
  *   stop       (entry) => { ok, said } or a promise of it: stops an entry of the agent map whose `stop` is 'signal'
- *              (src/host/agent-stop.js) when the page sends 'stopWork' { key }, and the page gets 'stopWork'
+ *              (src/host/agent-stop.js) or 'engine' when the page sends 'stopWork' { key }, and the page gets 'stopWork'
  *              { key, ok } back; without it no entry can be stopped
+ *   mapExtras  { engine, goal(), wakeups(), act(entry, action), onDidChange(fn) }: what the conversation's engine adds
+ *              to its agent map (src/host/codex-map.js for Codex). `engine` true makes `stop` get the work the engine
+ *              stops itself; goal() and wakeups() give the goal and wake-ups the map shows; act() does a goal's
+ *              'pause', 'resume' or 'clear', or a wake-up's 'remove', when the page sends 'mapAction' { key, action },
+ *              and the page gets 'mapAction' { key, action, ok } back, an error's message going to the user;
+ *              onDidChange(fn) calls fn('work') when the work that left the agent changed, which is looked for again,
+ *              and fn() when the goal or a wake-up did
  *   readRange  (path, startLine, endLine) => text or null: lines of a file named with @<path>#L.. in a message
  *   foldLines  () => the agentPlus.chat.foldedMessageLines setting, how many lines of a long message of the user's or a
  *              supervisor's the page shows before it folds the rest; postFold() sends it to the page as 'fold' { lines }
@@ -308,7 +315,8 @@ class ChatPanel {
     this.recheck = opts.recheck !== false;
     this.snapshot = typeof opts.snapshot === 'function' ? opts.snapshot : null;
     this.stopWork = typeof opts.stop === 'function' ? opts.stop : null;
-    this.found = { detached: [], runs: [] };
+    this.mapExtras = opts.mapExtras && typeof opts.mapExtras === 'object' ? opts.mapExtras : null;
+    this.found = { detached: [], runs: [], codexExec: [] };
     this.map = agentMap.NO_MAP;
     this.mapKey = '';
     this.readRange = typeof opts.readRange === 'function' ? opts.readRange : null;
@@ -361,6 +369,9 @@ class ChatPanel {
     }
     if (this.supervisor && typeof this.supervisor.onDidChange === 'function') {
       this.subs.push(toOff(this.supervisor.onDidChange(() => this.postSupervisors())));
+    }
+    if (this.mapExtras && typeof this.mapExtras.onDidChange === 'function') {
+      this.subs.push(toOff(this.mapExtras.onDidChange((what) => { if (what === 'work') this.lookForDetached(0); else this.postMap(); })));
     }
   }
 
@@ -512,7 +523,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (!this.ready || this.disposed) return;
     let snap;
     try { snap = this.snapshot ? this.snapshot() : {}; } catch (_) { snap = null; }
-    const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork });
+    const x = this.mapExtras;
+    const extra = (name, fallback) => { try { return x && typeof x[name] === 'function' ? x[name]() : fallback; } catch (_) { return fallback; } };
+    const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork, engine: !!(x && x.engine === true && this.stopWork),
+      goal: extra('goal', null), wakeups: extra('wakeups', []) });
     const key = JSON.stringify(map);
     if (key === this.mapKey) return;
     this.mapKey = key;
@@ -533,6 +547,17 @@ ${hl}<script src="${media('kit.js')}"></script>
       this.read('checkBackground', null);
       this.lookForDetached(0);
     });
+  }
+
+  /* A button of the goal's or a wake-up's card: `action` is one the entry offers now. */
+  actOnMap(key, action) {
+    const entry = agentMap.find(this.map, key);
+    const done = (ok) => { if (this.ready) this.post({ type: 'mapAction', key, action, ok }); };
+    const x = this.mapExtras;
+    const offered = !!entry && (entry.kind === 'goal' ? entry.actions.includes(action) : entry.kind === 'wakeup' && action === 'remove');
+    if (!offered || !x || typeof x.act !== 'function') { done(false); return; }
+    Promise.resolve().then(() => x.act(entry, action)).then(() => done(true), (err) => { this.showError(err); done(false); })
+      .then(() => this.postMap());
   }
 
   /* `now` lets the page correct for a clock that differs from the extension host's, as over Remote-SSH. */
@@ -738,9 +763,11 @@ ${hl}<script src="${media('kit.js')}"></script>
         const list = away.filter(valid).map((d) => ({ pid: Number(d.pid), command: String(d.command || ''), startedAt: Number(d.startedAt) || 0 }));
         const runs = (found && Array.isArray(found.runs) ? found.runs : []).filter(valid)
           .map((r) => ({ pid: Number(r.pid), command: String(r.command || ''), startedAt: Number(r.startedAt) || 0, sessionId: String(r.sessionId || ''), title: String(r.title || '') }));
-        this.found = { detached: list, runs };
+        const codexExec = (found && Array.isArray(found.codexExec) ? found.codexExec : []).filter(valid)
+          .map((d) => ({ pid: Number(d.pid), command: String(d.command || ''), startedAt: Number(d.startedAt) || 0 }));
+        this.found = { detached: list, runs, codexExec };
         this.postMap();
-        const count = list.length + runs.length;
+        const count = list.length + runs.length + codexExec.length;
         try { if (this.onDetached) this.onDetached(count); } catch (_) { /* nobody listening */ }
         if (count && this.recheck && !this.detachedTimer) this.lookForDetached(DETACHED_RECHECK_MS);
       }, () => {});
@@ -1098,6 +1125,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       case 'stopWork':
         this.stopEntry(String(msg.key || '').slice(0, 500));
+        break;
+      case 'mapAction':
+        this.actOnMap(String(msg.key || '').slice(0, 500), String(msg.action || '').slice(0, 40));
         break;
       case 'setPermissionMode':
         this.setPermissionMode(String(msg.mode || ''));
