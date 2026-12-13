@@ -41,10 +41,12 @@ const STOP = Object.freeze({ end_turn: 'endTurn', stop_sequence: 'endTurn', tool
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const timeOf = (msg, now) => { const t = msg && Date.parse(msg.timestamp || msg.written_at || ''); return t > 0 ? t : now(); };
 
+/* A tool's result as text; the program's <tool_use_error> wrapper around an error is left out. */
 function resultText(content) {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content.map((p) => (p && p.type === 'text' ? String(p.text || '') : p && p.type === 'image' ? '[image]' : '')).filter(Boolean).join('\n');
+  const text = typeof content === 'string' ? content : !Array.isArray(content) ? ''
+    : content.map((p) => (p && p.type === 'text' ? String(p.text || '') : p && p.type === 'image' ? '[image]' : '')).filter(Boolean).join('\n');
+  const m = /^\s*<tool_use_error>([\s\S]*)<\/tool_use_error>\s*$/.exec(text);
+  return m ? m[1] : text;
 }
 
 function userText(content) {
@@ -113,9 +115,29 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   /* The context size of the conversation's last model call; the result message's usage covers the whole turn and
      does not give it. */
   let lastContext = 0;
+  /* Each model call's usage as message_start gave it, by message, for the message_delta that may give only output. */
+  const started = new Map();
+  /* The message whose text came last, by parent, while nothing else came after it: the next message's text in the
+     same turn starts a paragraph of its own instead of running on. */
+  const lastText = new Map();
+  const textOf = (msg, key, delta) => {
+    const parent = msg.parent_tool_use_id || '';
+    const prev = lastText.get(parent);
+    lastText.set(parent, key);
+    return prev && prev !== key ? `\n\n${delta}` : delta;
+  };
+
+  /* A message_delta's usage, with the input and cache figures message_start gave where it has none of its own. */
+  const mergedUsage = (key, u) => {
+    const first = started.get(key) || {};
+    const out = { ...first };
+    for (const [k, v] of Object.entries(u || {})) if (typeof v === 'number' && (v > 0 || !(k in out))) out[k] = v;
+    return out;
+  };
 
   const begin = (out, at, unsolicited) => {
     if (turn) return;
+    lastText.clear();
     turn = { id: newTurnId(), interrupted: false };
     const ev = { type: 'turnStart', turnId: turn.id, at, modelId: state.model ? `${PROVIDER}/${state.model}` : undefined };
     if (unsolicited) ev.unsolicited = true;
@@ -133,13 +155,14 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const ev = msg.event || {};
     const key = `${msg.parent_tool_use_id || ''}:${msg.api_message_id || ''}`;
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && !msg.parent_tool_use_id && !state.model) state.model = ev.message.model;
+    if (ev.type === 'message_start' && ev.message && ev.message.usage && !msg.parent_tool_use_id) started.set(key, ev.message.usage);
     if (ev.type === 'content_block_delta' && ev.delta) {
       const d = ev.delta;
-      if (d.type === 'text_delta' && d.text) { begin(out, at, true); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: String(d.text) })); }
+      if (d.type === 'text_delta' && d.text) { begin(out, at, true); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(d.text)) })); }
       else if (d.type === 'thinking_delta' && d.thinking) { begin(out, at, true); streamed.add(key); out.push(wrap(msg, { type: 'reasoning', delta: String(d.thinking) })); }
     }
     if (ev.type === 'message_delta' && ev.usage && !msg.parent_tool_use_id) {
-      const u = usageOf(ev.usage);
+      const u = usageOf(mergedUsage(key, ev.usage));
       out.push({ type: 'usage', ...u, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}) });
     }
   };
@@ -149,10 +172,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const key = `${msg.parent_tool_use_id || ''}:${m.id || ''}`;
     for (const b of Array.isArray(m.content) ? m.content : []) {
       if (!b) continue;
-      if (b.type === 'text' && b.text && !streamed.has(key)) { begin(out, at, true); out.push(wrap(msg, { type: 'text', delta: String(b.text), at })); }
+      if (b.type === 'text' && b.text && !streamed.has(key)) { begin(out, at, true); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(b.text)), at })); }
       else if (b.type === 'thinking' && b.thinking && !streamed.has(key)) { begin(out, at, true); out.push(wrap(msg, { type: 'reasoning', delta: String(b.thinking), at })); }
       else if (b.type === 'tool_use') {
         begin(out, at, true);
+        lastText.delete(msg.parent_tool_use_id || '');
         const input = b.input && typeof b.input === 'object' ? b.input : {};
         work.call(b.id, b.name, input);
         if (AGENT_TOOLS.has(b.name)) {
@@ -272,7 +296,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   return {
     state,
     /* Sets the id of a turn the conversation began with a message, or '' when none runs. */
-    startTurn(turnId) { turn = { id: turnId, interrupted: false }; },
+    startTurn(turnId) { turn = { id: turnId, interrupted: false }; lastText.clear(); },
     /* Marks the turn as stopped from here, so that its end is reported as aborted whatever the program says. */
     interrupted() { if (turn) turn.interrupted = true; },
     get turnId() { return turn ? turn.id : ''; },
@@ -283,7 +307,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (msg.type === 'stream_event') {
         onStream(msg, out, at);
         const u = msg.event && msg.event.type === 'message_delta' && !msg.parent_tool_use_id && msg.event.usage;
-        if (u) lastContext = usageOf(u).contextUsed;
+        if (u) lastContext = usageOf(mergedUsage(`${msg.parent_tool_use_id || ''}:${msg.api_message_id || ''}`, u)).contextUsed;
         return out;
       }
       if (msg.type === 'assistant') onAssistant(msg, out, at);
