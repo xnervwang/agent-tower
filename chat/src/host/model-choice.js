@@ -95,11 +95,14 @@ function withModelChoice(inner, deps) {
       if (typeof inner.setOption !== 'function') return Promise.reject(new Error('This agent has no settings for a conversation.'));
       return Promise.resolve().then(() => inner.setOption(optionId, value));
     },
-    respond(requestId, decision) {
-      if (typeof inner.respondPermission === 'function') return inner.respondPermission(requestId, decision);
+    /* `message`, with a Deny: what the user wrote for the agent instead (src/engines/contract.js respondPermission). */
+    respond(requestId, decision, message) {
+      if (typeof inner.respondPermission === 'function') return message === undefined ? inner.respondPermission(requestId, decision) : inner.respondPermission(requestId, decision, message);
       return typeof inner.respond === 'function' ? inner.respond(requestId, decision) : false;
     },
-    respondPermission(requestId, decision) { return facade.respond(requestId, decision); },
+    respondPermission(requestId, decision, message) { return facade.respond(requestId, decision, message); },
+    runInBackground: (toolId) => (typeof inner.runInBackground === 'function' ? Promise.resolve().then(() => inner.runInBackground(toolId)) : Promise.resolve('notFound')),
+    contextUsage: (o) => (typeof inner.contextUsage === 'function' ? Promise.resolve().then(() => inner.contextUsage(o)) : Promise.resolve(null)),
     history: (opts) => (typeof inner.history === 'function' ? inner.history(opts) : []),
     reload: () => (typeof inner.reload === 'function' ? Promise.resolve().then(() => inner.reload()) : Promise.reject(new Error("This agent doesn't support reloading a conversation."))),
     checkBackground: pass('checkBackground'),

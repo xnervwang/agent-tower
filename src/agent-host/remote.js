@@ -403,11 +403,24 @@ function connectHost(options = {}) {
         return Array.isArray(rows) ? rows : [];
       },
       attachments() { return p.snap.attachments && typeof p.snap.attachments === 'object' ? p.snap.attachments : { images: false, files: true, selection: true }; },
-      respondPermission(requestId, decision) {
+      /* `message`: what the user wrote with a Deny, for the agent to read instead of the tool's result. */
+      respondPermission(requestId, decision, message) {
         if (!open.has(requestId)) return false;
         open.delete(requestId);
-        c.request('respondPermission', { key: p.key, requestId, decision }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        const words = typeof message === 'string' && message.trim() ? { message } : {};
+        c.request('respondPermission', { key: p.key, requestId, decision, ...words }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
         return true;
+      },
+      /* Moves a call running in the foreground to the background: 'moved', 'notFound', 'disabled' or 'failed'. */
+      async runInBackground(toolId) {
+        await p.live();
+        const r = await c.request('runInBackground', { key: p.key, toolId: String(toolId || '') }).catch(() => 'failed');
+        return typeof r === 'string' ? r : 'failed';
+      },
+      /* The context window's use by category from the engine's conversation, or null. */
+      async contextUsage(o) {
+        await p.live();
+        return c.request('contextUsage', { key: p.key, estimate: !!(o && o.estimate) }).catch(() => null);
       },
       respondQuestion(requestId, answer) {
         if (!open.has(requestId)) return false;

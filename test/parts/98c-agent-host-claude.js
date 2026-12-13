@@ -81,6 +81,26 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     const end2 = await asked;
     eq(end2 && end2.reason, 'endTurn', 'and the turn ends');
 
+    /* A Deny with words, a call moved to the background and the context window's use, all through the host. */
+    {
+      const m = seen.length;
+      const denied = c.send('tool: echo hi');
+      const ask = await until(() => seen.slice(m).find((e) => e.type === 'permission'));
+      if (ask) c.respondPermission(ask.requestId, 'deny', 'Use yarn test instead.');
+      const endDeny = await denied;
+      const result = seen.slice(m).find((e) => e.type === 'toolResult');
+      eq([endDeny && endDeny.reason, !!(result && /Use yarn test instead\./.test(result.content))], ['endTurn', true],
+        'a Deny with words reaches the program through the host: the agent reads them and the turn goes on');
+      const k = seen.length;
+      const fg = c.send('fg');
+      const shown = await until(() => seen.slice(k).find((e) => e.type === 'foreground'));
+      const moved = shown ? await c.runInBackground(shown.toolId) : 'no foreground event';
+      await fg;
+      eq(moved, 'moved', 'a call running in the foreground is moved to the background through the host');
+      const usage = await c.contextUsage({ estimate: true });
+      eq(!!(usage && Array.isArray(usage.categories) && usage.categories.length), true, "the context window's use by category comes through the host");
+    }
+
     c.dispose();
     const closed = await until(() => !host.records.has(`claude:${c.id}`), 5000);
     eq(!!closed, true, 'let go by its window and with nothing pending, the host closes it after the idle time');
