@@ -161,6 +161,12 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     await a.send('hello');
     eq([await noticed, engine.wakeups(A).map((x) => x.prompt)], [true, ['Look again.']], 'a wake-up set during a turn is announced when the turn ends');
 
+    /* ── a pause left from before it was set ── */
+    fs.writeFileSync(fileOf(A, '.woke'), JSON.stringify({ firedAt: clock - 3600e3, pausedAt: clock - 1800e3 }));
+    set(A, { setAt: clock - 10 * 60e3, prompt: 'Set again.' });
+    eq([engine.wakeups(A)[0].paused, engine.wakeups(A)[0].nextAt], [false, clock - 5 * 60e3],
+      'a pause written before the wake-up was set again does not hold the new one');
+
     /* ── expiry of an open conversation's ── */
     set(A, { setAt: clock - 7 * 86400e3 - 1000 });
     changes.length = 0;

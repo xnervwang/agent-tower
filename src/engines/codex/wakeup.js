@@ -82,10 +82,12 @@ function listed(dir, now, names = null) {
   return out;
 }
 
-/* When `w` was last sent and since when it is paused, 0 for either it has not been. */
-function stateOf(dir, thread) {
-  const st = readJson(path.join(dir, `${thread}${STATE}`)) || {};
-  return { firedMs: +st.firedAt || 0, pausedMs: +st.pausedAt || 0 };
+/* When wake-up `w` of folder `dir` was last sent and since when it is paused, 0 for either it has not been. The plugin's
+   clear_wakeup leaves <thread>.woke behind, so a pause from before the wake-up was set belongs to an earlier one. */
+function stateOf(dir, w) {
+  const st = readJson(path.join(dir, `${w.thread}${STATE}`)) || {};
+  const pausedMs = +st.pausedAt || 0;
+  return { firedMs: +st.firedAt || 0, pausedMs: pausedMs >= w.setMs ? pausedMs : 0 };
 }
 
 const nextOf = (w, st) => (st.pausedMs ? 0 : Math.max(w.setMs, st.firedMs) + w.everyMinutes * 60e3);
@@ -143,7 +145,7 @@ function create(api) {
   const seen = new Map();
 
   function infoOf(dir, w) {
-    const st = stateOf(dir, w.thread);
+    const st = stateOf(dir, w);
     return { sessionId: w.thread, prompt: w.prompt, everyMinutes: w.everyMinutes, setAt: w.setMs, expiresAt: w.expiresMs,
       firedAt: st.firedMs, nextAt: nextOf(w, st), paused: !!st.pausedMs, open: open.has(w.thread) };
   }
@@ -198,7 +200,7 @@ function create(api) {
     const dir = dirOfConv(c);
     const w = listed(dir, now(), [`${c.id}${SUFFIX}`])[0];
     if (!w || w.expired) return false;
-    const st = stateOf(dir, c.id);
+    const st = stateOf(dir, w);
     if (st.pausedMs || now() < nextOf(w, st)) return false;
     const r = runOf(c);
     if (r.busy || c.status !== 'idle') return false;
