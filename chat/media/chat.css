@@ -3060,3 +3060,24 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 .mode-pick.channel-pick:has(#channel[hidden]) {
   display: none;
 }
+/* A code block's copy button stays in sight, a little faint, with the block's language beside it. */
+.code .copy {
+  opacity: .55;
+}
+.code .code-lang {
+  position: absolute;
+  top: 8px;
+  right: 34px;
+  font-family: var(--mono);
+  font-size: var(--small);
+  color: var(--faint);
+  pointer-events: none;
+  user-select: none;
+}
+.msg.user .bubble code {
+  font-family: var(--mono);
+  font-size: .92em;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+}

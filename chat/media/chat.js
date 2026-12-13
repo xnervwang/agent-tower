@@ -898,6 +898,10 @@
       btn.setAttribute('aria-label', 'Copy code');
       btn.appendChild(icon('copy'));
       wrap.appendChild(btn);
+      /* The block's language, as its fence named it, beside the copy button. */
+      const code = pre.querySelector('code');
+      const lang = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
+      if (lang) wrap.appendChild(el('span', 'code-lang', lang[1]));
     }
   }
 
@@ -1615,7 +1619,9 @@
           entry.body.replaceChildren(...P.supervisorParts(item.text).map((part) => (part.own ? el('span', 'sup-own', part.text) : document.createTextNode(part.text))));
         } else {
           if (entry.sup) { entry.sup.box.remove(); entry.sup = null; }
-          entry.body.textContent = item.text;
+          /* Your words as typed, with `backticked` spans shown as code. */
+          entry.body.replaceChildren(...String(item.text || '').split(/(`[^`\n]+`)/).filter(Boolean)
+            .map((part) => (/^`[^`\n]+`$/.test(part) ? el('code', '', part.slice(1, -1)) : document.createTextNode(part))));
         }
         if (item.sender) paintSender(entry);
         else if (entry.peer) {
