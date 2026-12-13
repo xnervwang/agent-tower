@@ -1,6 +1,6 @@
 [
-  { "id": "alone", "what": "Installed with nothing that uses it: no view and no status bar entry, and one notice naming the extensions that use it, with a button to install each",
-    "steps": ["alone"], "looks": ["alone-notice", "alone-window"], "settings": [], "commands": [], "views": [] },
+  { "id": "alone", "what": "Installed with nothing else that uses it: its chat pages use it, so its views show and no notice says it is alone",
+    "steps": ["alone"], "looks": ["alone-window"], "settings": [], "commands": [], "views": [] },
   { "id": "token-mode-first", "what": "On a first install with an extension that uses it, one notice asking for a token mode, whose button opens the list of modes",
     "steps": ["first-start"], "looks": ["token-mode-first-notice"], "settings": [], "commands": [], "views": [] },
   { "id": "request-limit", "what": "VS Code's webview request limit: asked about once per VS Code build while agentPlus.webviewRequestLimit is ask, raised to 1000000 in VS Code's service-worker.js when chosen, raised without asking while the setting is raise (except on Linux), left alone while it is leave, and put back to 32 by its command",
@@ -61,7 +61,7 @@
     "settings": [], "commands": [], "views": [] },
   { "id": "plan-question-notifications", "what": "A notification quoting a question in a conversation's plan, shown once, and again only for a newer question",
     "steps": ["notify-plan-question"], "looks": ["notify-plan-question"], "settings": [], "commands": [], "views": [] },
-  { "id": "notice-time", "what": "Every notification starts with its time in brackets: HH:MM in the reader's time zone, with the month and day for another day; until a page has reported it, the time is in this machine's zone with the zone's name", "steps": ["alone", "notice-time"], "looks": ["notice-time"], "settings": [], "commands": ["agentPlus.showAttention"], "views": [] },
+  { "id": "notice-time", "what": "Every notification starts with its time in brackets: HH:MM in the reader's time zone, with the month and day for another day; until a page has reported it, the time is in this machine's zone with the zone's name", "steps": ["notice-time"], "looks": ["notice-time"], "settings": [], "commands": ["agentPlus.showAttention"], "views": [] },
   { "id": "notification-open", "what": "Open on a notification bringing its conversation to the front, and two conversations that start to wait together getting one notification each, whose Open brings that conversation to the front",
     "steps": ["notify-open", "notify-several"], "looks": ["notify-several"], "settings": [], "commands": ["agentPlus.openAttention"], "views": [] },
   { "id": "attention-count", "what": "The Conversations entry in the status bar counting the conversations that wait for the user, the one in front included but not those that stopped with a reply not read: this project's as its session list's Needs you counts them, another project's as that project's window counts them, with the project named in the hover. Show the Conversations That Need You lists both kinds to open one, under a heading that names both",

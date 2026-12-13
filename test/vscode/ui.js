@@ -165,9 +165,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   const SRC = 'const ext = vscode.extensions.getExtension("xnervwang.codex-plus"); if (!ext.isActive) await ext.activate(); const src = ext.exports;';
   const src = (body, arg) => call(`${SRC} ${body}`, arg);
   /* Agent Plus's own chat pages register their OpenCode conversations as 'opencode', the same source as the stand-in
-     of OpenCode Agent Plus's 'opencode-plus', and their Claude Code conversations as 'claude-code' while Claude Code
-     Plus is not installed. With the chat pages' test handle (run.js sets AGENT_PLUS_CHAT_TEST_CONTROL) they give those
-     sources up ('dispose') while the stand-ins are registered and take them back after ('start'); with no handle
+     of OpenCode Agent Plus's 'opencode-plus', and their Claude Code and Codex conversations as 'claude-code' and
+     'codex' while Claude Code Plus and Codex Plus are not installed. With the chat pages' test handle (run.js sets
+     AGENT_PLUS_CHAT_TEST_CONTROL) they give those sources up ('dispose') or take them back ('start'); with no handle
      nothing changes. */
   const chatSources = (what) => call('const c = vscode.extensions.getExtension("xnervwang.agent-plus").exports.chat; const t = c && c.test;'
     + ' return !!t && [t.openCodeSource, t.engineSources].every((s) => !s || s[arg]());', what);
@@ -428,35 +428,26 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     fs.writeFileSync(path.join(out, 'look.json'), JSON.stringify(entries, null, 2));
   };
 
-  /* ═══ alone: nothing uses Agent Plus ═══ */
+  /* ═══ alone: nothing else uses Agent Plus ═══ */
+  /* Its own chat pages use it, so with nothing else installed it shows its views and says nothing about being alone. */
   await open('alone', []);
   await step('alone', async () => {
-    const notice = await toastWith(ALONE, 30000);
-    check(!!notice && sameList(notice.buttons, ['Install One...']),
-      'installed with no extension that uses it, Agent Plus shows one notice naming the extensions that would, with one button that lists them', notice || await toasts());
-    const first = stampOf(notice && notice.text);
-    check(!!first && isNow(first.time) && !!first.zone, 'it starts with the time and names this machine\'s zone, since no page has reported the reader\'s zone yet', notice && notice.text);
-    const ours = await page.evaluate(() => [...document.querySelectorAll('.statusbar-item')].filter((e) => e.offsetParent && /^xnervwang\.agent-plus\./.test(e.id)).map((e) => e.id));
-    check(!ours.length, 'it shows no status bar entry', ours);
-    const bar = await page.evaluate(() => [...document.querySelectorAll('.activitybar .action-item .action-label')].map((a) => a.getAttribute('aria-label') || '')
-      .filter((t) => /^Agent Plus/.test(t)));
-    check(!bar.length, 'and no Agent Plus in the activity bar', bar);
-    const panelTabs = await page.evaluate(() => [...document.querySelectorAll('.part.panel .composite-bar .action-label')].map((a) => (a.getAttribute('aria-label') || a.innerText || '').trim()));
-    check(!panelTabs.some((t) => /^(Conversations|Answer)/.test(t)), 'and no Conversations or Answer tab in the panel', panelTabs);
-    const editorActions = await page.evaluate(() => [...document.querySelectorAll('.editor-actions .action-label')].map((a) => a.getAttribute('aria-label') || '')
-      .filter((t) => /Agent Plus|Conversation/i.test(t)));
-    check(!editorActions.length, 'and no button of its own at the top right of the editor', editorActions);
-    /* toasts: keep the notice on screen, as the next picture is of it. */
-    await look('alone-window', { toasts: true, expect: 'The whole window with only Agent Plus installed. The activity bar on the left has VS Code\'s own icons only, without the icon of Agent Plus - Conversations (a box over two boxes) or the list icon of Agent Plus. If the bottom panel is open, it has no Conversations or Answer tab; neither the status bar nor the top right of the editor shows anything of Agent Plus. A notification may show at the bottom right.' });
-    check(!!await toastWith(ALONE, 5000), 'the notice is still on screen after the whole-window picture', await toasts());
-    await look('alone-notice', { toasts: true, expect: 'A notification at the bottom right saying that Agent Plus is used by Claude Code Plus, Codex Plus and OpenCode Agent Plus, which install it themselves, and does nothing on its own, with one button, Install One..., its text not cut short. No Agent Plus icon in the activity bar on the left, and no Conversations, bell or token mode entry in the status bar.' },
-      toastLoc(ALONE));
+    check(await noToast(ALONE, 15000), 'installed with nothing else that uses it, Agent Plus says nothing about being alone, as its chat pages use it', await toasts());
+    const bar = await until(() => page.evaluate(() => {
+      const labels = [...document.querySelectorAll('.activitybar .action-item .action-label')].map((a) => a.getAttribute('aria-label') || '').filter((t) => /^Agent Plus/.test(t));
+      return labels.length >= 2 && labels;
+    }), 15000, 300);
+    check(!!bar && bar.some((t) => /^Agent Plus - Conversations/.test(t)) && bar.some((t) => /^Agent Plus(?! - )/.test(t)), 'and its two entries are in the activity bar', bar);
+    await look('alone-window', { expect: 'The whole window with only Agent Plus installed. The activity bar on the left has the icon of Agent Plus - Conversations (a box over two boxes) and the list icon of Agent Plus. No notification says that Agent Plus does nothing on its own.' });
   });
   await shut();
 
   /* ═══ main: the stand-in source ═══ */
   await open('main', [SOURCE]);
   appRoot = await call('return vscode.env.appRoot;');
+  /* The steps of this run show the stand-ins' conversations only: the chat pages' own sources would add theirs, and take
+     the ids of the stand-ins of Claude Code Plus, Codex Plus and OpenCode Agent Plus. */
+  await chatSources('dispose');
 
   await step('first-start', async () => {
     const r = await src('return src.result;');
@@ -4400,7 +4391,6 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
 
     /* Stand-ins for Claude Code's and OpenCode's extensions next to Codex, and a message in each of the nine directions
        between them. */
-    await chatSources('dispose');
     const added = await src('return src.addMessengers(arg);', {
       claude: [conv('msg-cc-1', 'Claude Code sender', 'working', 'working'), conv('msg-cc-2', 'Claude Code receiver', 'idle', 'stopped'),
         conv('msg-cc-quiet', 'Claude Code with no address', 'idle', 'stopped')],
@@ -4449,7 +4439,6 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       + 'earlier lines are scrolled out of the picture. No line in view says refused, notReceived, failed or error.' }, page.locator('#workbench\\.parts\\.panel'));
     if (!roomy3) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
     await src('return src.removeMessengers();');
-    await chatSources('start');
     await sleep(500);
     await exec('agentPlus.showStatus');
     const said = await until(() => {
@@ -4480,7 +4469,6 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await exec('agentPlus.showStatus');
     await conversations([conv('sup-cx', 'Codex conversation looked after', 'idle', 'stopped')]);
     await src('return src.configure({ canDeliver: true, outcome: { outcome: "submitted" } });');
-    await chatSources('dispose');
     const added = await src('return src.addSupervisor(arg);', [conv(SUP, 'OpenCode supervisor', 'working', 'working')]);
     check(added === true, 'a stand-in for OpenCode Agent Plus that lists supervise registers beside the Codex stand-in, which does not', added);
     const everyone = await until(async () => {
@@ -4591,7 +4579,6 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       + 'No line in view says failed or error.' }, page.locator('#workbench\\.parts\\.panel'));
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
     await src('return src.removeSupervisor();');
-    await chatSources('start');
   });
 
   /* Closing, reopening and archiving another agent's conversation (docs/protocol.md, closeConversation(),
