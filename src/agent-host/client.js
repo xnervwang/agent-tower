@@ -1,0 +1,196 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A window's connection to the conversation host (host.js, wire.js). It connects on the first request; when nothing
+ * answers on the entry it calls start() once (install.js, launch.js) and tries again for up to connectMs. Each
+ * connection goes through the challenge and hello of wire.js, then runs init(hello, direct) (the backend's configure)
+ * before any other request goes; init's own requests go through `direct`. When the connection drops, the requests
+ * waiting on it fail with code 'disconnected', and while shouldReconnect() says so it connects again every
+ * reconnectMs, starting a host again if none answers; onReconnect(hello) follows each connection after the first.
+ */
+const crypto = require('crypto');
+const net = require('net');
+const { lineReader, write, errorIn, settle, WINDOW_FRAME_MAX } = require('./wire');
+const { readSecret, proof, sameProof } = require('./files');
+const { PROTOCOLS, instanceDirs } = require('./dirs');
+
+/* What says no host is there to answer (yet). */
+const GONE = new Set(['ENOENT', 'ECONNREFUSED', 'ENOTSOCK', 'EPIPE', 'ECONNRESET', 'noSecret', 'closed', 'timedOut']);
+
+function fail(code, message) { const e = new Error(message); e.code = code; return e; }
+
+/*
+ * Connects to the entry `d.socket` and goes through the handshake. Resolves { sock, hello, take(fn) }: `take` gets
+ * every line after the hello's answer. Rejects with a code from GONE when no host answers.
+ */
+function handshake(d, { version = '', protocols = PROTOCOLS, timeoutMs = 10000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const s = net.connect(d.socket);
+    let stage = 0;
+    let settled = false;
+    let mine = '';
+    let secret = '';
+    let taker = null;
+    const early = [];
+    const t = setTimeout(() => done(fail('timedOut', 'the conversation host did not answer')), timeoutMs);
+    function done(err, v) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(t);
+      if (err) { try { s.destroy(); } catch (_) { /* gone */ } reject(err); } else resolve(v);
+    }
+    s.setEncoding('utf8');
+    s.on('error', (e) => done(e));
+    s.on('close', () => done(fail('closed', 'the conversation host closed the connection')));
+    s.on('data', lineReader((m) => {
+      if (stage === 0) {
+        if (m.method !== 'challenge' || !m.params) { done(fail('denied', 'the entry did not start with a challenge')); return; }
+        const id = String(m.params.instanceId || '');
+        secret = /^[a-f0-9]{8,64}$/.test(id) ? readSecret(instanceDirs(d, id).secret) : '';
+        if (!secret) { done(fail('noSecret', 'the conversation host left no secret to read')); return; }
+        mine = crypto.randomBytes(16).toString('hex');
+        stage = 1;
+        write(s, { id: 0, method: 'hello', params: { proof: proof(secret, m.params.nonce), nonce: mine, protocols, clientVersion: version, capabilities: [], client: { pid: process.pid } } });
+        return;
+      }
+      if (stage === 1) {
+        if (m.id !== 0) return;
+        if (m.error) { done(errorIn(m.error)); return; }
+        const h = m.result || {};
+        if (!sameProof(h.proof, proof(secret, mine))) { done(fail('denied', 'the conversation host could not prove it is the instance it named')); return; }
+        if (!settle(protocols, { min: h.protocol, max: h.protocol })) { done(fail('tooOld', `the conversation host chose protocol ${h.protocol}`)); return; }
+        stage = 2;
+        done(null, { sock: s, hello: h, take(fn) { taker = fn; for (const x of early.splice(0)) fn(x); } });
+        return;
+      }
+      if (taker) taker(m); else early.push(m);
+    }, () => s.destroy(), WINDOW_FRAME_MAX));
+  });
+}
+
+/*
+ * deps: d (dirs.js dirs()), version; start() (optional: without it a host that does not answer is an error);
+ * init(hello, direct) (optional); shouldReconnect(); log; connectMs (20 s), reconnectMs (2 s).
+ */
+function createClient(deps) {
+  const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
+  const connectMs = deps.connectMs > 0 ? deps.connectMs : 20000;
+  const reconnectMs = deps.reconnectMs > 0 ? deps.reconnectMs : 2000;
+  const notes = new Set();
+  const reconnects = new Set();
+  const drops = new Set();
+  let sock = null;
+  let ready = null;
+  let hello = null;
+  let nextId = 1;
+  const waiting = new Map();
+  let closed = false;
+  let timer = null;
+  let connections = 0;
+
+  function onMessage(m) {
+    if (m.id !== undefined && waiting.has(m.id)) {
+      const w = waiting.get(m.id);
+      waiting.delete(m.id);
+      if (m.error) w.reject(errorIn(m.error)); else w.resolve(m.result);
+      return;
+    }
+    if (typeof m.method === 'string') for (const fn of [...notes]) { try { fn(m.method, m.params || {}); } catch (e) { log(`a host notification listener failed: ${(e && e.stack) || e}`); } }
+  }
+
+  function dropped(s) {
+    if (sock !== s) return;
+    sock = null;
+    ready = null;
+    for (const [, w] of waiting) w.reject(fail('disconnected', 'the conversation host went away'));
+    waiting.clear();
+    for (const fn of [...drops]) { try { fn(); } catch (_) { /* the others still run */ } }
+    schedule();
+  }
+
+  function schedule() {
+    if (closed || timer || !(deps.shouldReconnect && deps.shouldReconnect())) return;
+    timer = setTimeout(() => {
+      timer = null;
+      if (closed || ready || !(deps.shouldReconnect && deps.shouldReconnect())) return;
+      ensure().catch((e) => { log(`reconnecting to the conversation host: ${e.message}`); schedule(); });
+    }, reconnectMs);
+    if (typeof timer.unref === 'function') timer.unref();
+  }
+
+  function direct(method, params) {
+    return new Promise((resolve, reject) => {
+      const id = nextId++;
+      waiting.set(id, { resolve, reject });
+      if (!write(sock, { id, method, params: params || {} })) { waiting.delete(id); reject(fail('disconnected', 'the conversation host went away')); }
+    });
+  }
+
+  /* Connects, starting a host when none answers; resolves the hello result once init has run. */
+  function ensure() {
+    if (closed) return Promise.reject(fail('closed', 'the connection to the conversation host was closed'));
+    if (ready) return ready;
+    ready = (async () => {
+      const until = Date.now() + connectMs;
+      let started = false;
+      let wait = 100;
+      for (;;) {
+        let got = null;
+        try {
+          got = await handshake(deps.d, { version: deps.version || '' });
+          const s = got.sock;
+          sock = s;
+          hello = got.hello;
+          s.on('close', () => dropped(s));
+          s.on('error', () => {});
+          got.take(onMessage);
+          connections += 1;
+          if (deps.init) await deps.init(hello, direct);
+          if (connections > 1) for (const fn of [...reconnects]) { try { fn(hello); } catch (e) { log(`after reconnecting: ${(e && e.stack) || e}`); } }
+          return hello;
+        } catch (e) {
+          if (got) { try { got.sock.destroy(); } catch (_) { /* gone */ } }
+          if (!GONE.has(e && e.code) || Date.now() > until) throw e;
+          if (!started && deps.start) {
+            started = true;
+            try { await deps.start(); } catch (err) { log(`starting the conversation host: ${err.message}`); }
+          } else if (!deps.start) throw e;
+          await new Promise((r) => setTimeout(r, wait));
+          wait = Math.min(1000, wait * 2);
+        }
+      }
+    })();
+    ready.catch(() => { ready = null; });
+    return ready;
+  }
+
+  return {
+    ensure,
+    get connected() { return !!sock; },
+    get hello() { return hello; },
+    request(method, params) { return ensure().then(() => direct(method, params)); },
+    /* Sends without waiting for an answer, only on a connection that is up. */
+    notify(method, params) { if (sock) write(sock, { method, params: params || {} }); },
+    onNotification(fn) { notes.add(fn); return { dispose: () => notes.delete(fn) }; },
+    onReconnect(fn) { reconnects.add(fn); return { dispose: () => reconnects.delete(fn) }; },
+    onDisconnect(fn) { drops.add(fn); return { dispose: () => drops.delete(fn) }; },
+    /* Connects again if a reconnect is due (after shouldReconnect() changed). */
+    nudge() { schedule(); },
+    close() {
+      closed = true;
+      if (timer) clearTimeout(timer);
+      timer = null;
+      const s = sock;
+      sock = null;
+      ready = null;
+      for (const [, w] of waiting) w.reject(fail('closed', 'the connection to the conversation host was closed'));
+      waiting.clear();
+      if (s) { try { s.end(); } catch (_) { /* gone */ } }
+    },
+  };
+}
+
+module.exports = { createClient, handshake, GONE };

@@ -1,0 +1,744 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The conversation host: one process per machine user that runs the engines of src/engines/, so that a conversation
+ * goes on when the window that showed it reloads or closes. Each engine program runs in a runner of its own
+ * (runner.js, runners.js), which the engines start through ctx.spawn. Windows connect on the fixed entry (dirs.js,
+ * wire.js) and see the backend of src/engines/index.js through src/agent-host/remote.js.
+ *
+ * One host runs at a time: it holds run/<host>/host.lock, a folder made with mkdir. A host that finds the lock taken
+ * goes through the handshake with the entry; when that works it leaves, and when for LOCK_WAIT_MS it does not (and the
+ * process named in the lock is gone, or LOCK_STALE_MS has passed) the lock is moved aside and taken.
+ *
+ * Each conversation the host has open is a record: its Conversation object, its events numbered in a ring (ring.js)
+ * after the history it had when it opened, the windows attached to it, and a lease (leases.js). A window attaches with
+ * the last number it saw and gets the events after it, then each new one as it comes; when those have left the ring it
+ * gets everything again, marked full.
+ *
+ * Conversations are not closed by default. One is closed (its object disposed, so the engine lets go of it) only when
+ * all four hold: its engine reports `pending` (reportsPending), the latest `pending` it sent is empty, the program that
+ * runs only this conversation has no process of its own left (conversation processId(), when the engine has one), and
+ * no window has attached for idleConversationMs. With no runner and no window for idleHostMs the host exits; stop()
+ * closes everything at once.
+ *
+ * Requests (params → result), after the handshake:
+ *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
+ *                                         one loads the engines
+ *   listSessions                          SessionInfo[] with each row's engine
+ *   createSession { cwd, opts }, open { id, cwd }
+ *                                         a record: { key, id, engine, epoch, seq, snap }
+ *   attach { key, since, epoch }          { epoch, seq, snap, full, events }: with full, every event so far as plain
+ *                                         events; otherwise [{ seq, ev }] after `since`
+ *   detach { key }
+ *   send { key, text, extra, op }         { end }: the turnEnd once the turn is over. A second send with the same `op`
+ *                                         gets the first one's answer instead of sending again
+ *   abort, setModel, preferEffort, setOption, respondPermission, respondQuestion, checkBackground { key, ... }
+ *   reload { key }                        { epoch, seq, events }: the conversation read again; other windows get reset
+ *   call { name, args }                   one of CALLS on the backend; sessionStore answers { store: [its calls] }
+ *   store { name, args }                  one call of the backend's session store
+ *   isChild { ids }                       { <id>: boolean }
+ *   program { engine }                    the program path the engine finds, or ''
+ *   ownerOf { id }                        the engine a conversation belongs to
+ *   restart { opencode }                  OpenCode starts again with these options (context.js pack)
+ *   conversations                         [{ key, id, engine, title, state, waitingFor, attached }]
+ *   stop                                  { stopped }: closes every conversation, stops the runners and exits
+ *
+ * Notifications: event { key, epoch, seq, ev, snap? }, snap { key, epoch, snap }, reset { key, epoch },
+ * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser }.
+ *
+ * `snap` is what a window reads of a conversation without waiting: { title, status, waitingTool, waitingKind,
+ * lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }.
+ *
+ * deps.modules are the parts that run in the host beside the engines (supervisors, relays and messages between
+ * conversations, to come); each is called with moduleApi() and may return { dispose }.
+ */
+const childProcess = require('child_process');
+const crypto = require('crypto');
+const fs = require('fs');
+const net = require('net');
+const path = require('path');
+const { lineReader, write, errorOut, settle, FRAME_MAX, BUFFER_MAX } = require('./wire');
+const { createRing } = require('./ring');
+const { createLeases } = require('./leases');
+const { createState } = require('./state');
+const { privateDir, writeSecret, readJson, proof, sameProof, processAlive, removeAside } = require('./files');
+const { PROTOCOLS, instanceDirs } = require('./dirs');
+const { handshake } = require('./client');
+
+const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
+const IDLE_HOST_MS = 10 * 60 * 1000;
+const HELLO_MS = 10000;
+const LOCK_WAIT_MS = 10000;
+const LOCK_STALE_MS = 30000;
+const OPS_KEPT = 100;
+const CHECK_MS = 30000;
+
+/* The backend calls a window may make through `call`. */
+const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindStage', 'rewindCommit', 'rewindClear',
+  'userMessages', 'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths',
+  'credentials', 'sessionStore']);
+/* The kinds a pending item may have (src/engines/contract.js). */
+const PENDING_KINDS = Object.freeze(['timer', 'loop', 'monitor', 'wakeUp', 'goal', 'command', 'subagent']);
+
+class HostError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'HostError';
+    this.code = code;
+  }
+}
+
+const keyOf = (engine, id) => `${engine}:${id}`;
+
+/* The well-formed items of a `pending` event. */
+function pendingItems(ev) {
+  return (Array.isArray(ev && ev.items) ? ev.items : []).filter((x) => x && PENDING_KINDS.includes(x.kind)).map((x) => {
+    const o = { kind: x.kind, label: String(x.label || '') };
+    if (Number(x.until) > 0) o.until = Number(x.until);
+    return o;
+  });
+}
+
+/* How many processes descend from `pid` (Linux and macOS, from ps); null where that cannot be told. */
+function descendants(pid) {
+  if (process.platform === 'win32' || !(pid > 0)) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    childProcess.execFile('ps', ['-A', '-o', 'pid=,ppid='], { timeout: 10000, maxBuffer: 16 * 1024 * 1024 }, (err, out) => {
+      if (err) { resolve(null); return; }
+      const kids = new Map();
+      for (const line of String(out).split('\n')) {
+        const m = /^\s*(\d+)\s+(\d+)\s*$/.exec(line);
+        if (!m) continue;
+        if (!kids.has(Number(m[2]))) kids.set(Number(m[2]), []);
+        kids.get(Number(m[2])).push(Number(m[1]));
+      }
+      let n = 0;
+      const walk = (p, depth) => { if (depth > 64) return; for (const k of kids.get(p) || []) { n += 1; walk(k, depth + 1); } };
+      walk(pid, 0);
+      resolve(n);
+    });
+  });
+}
+
+/*
+ * deps:
+ *   d                      dirs.js dirs()
+ *   makeBackend(engines)   the backend (src/engines/index.js createBackend's calls) for the first configure's engines
+ *   onConfigure(params)    hears every configure (context.js update, the window's environment)
+ *   onRestart(opencode)    optional: the packed OpenCode options of a window's restart(); returns the options for the
+ *                          backend's restart()
+ *   runners                optional: runners.js createRunners(), whose leftovers are cleaned up at the start and
+ *                          whose count keeps the host up
+ *   modules                optional: [(api) => ({ dispose }?)]
+ *   version, log, now, descendants(pid)   descendants is a test seam
+ *   idleConversationMs, idleHostMs, ringBytes
+ *   onExit()               called once, after the host has closed
+ */
+function createHost(deps) {
+  const now = deps.now || Date.now;
+  const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
+  const d = deps.d;
+  const idleConversationMs = deps.idleConversationMs > 0 ? deps.idleConversationMs : IDLE_CONVERSATION_MS;
+  const idleHostMs = deps.idleHostMs > 0 ? deps.idleHostMs : IDLE_HOST_MS;
+  const ringBytes = deps.ringBytes > 0 ? deps.ringBytes : undefined;
+  const countDescendants = deps.descendants || descendants;
+  const instanceId = crypto.randomBytes(8).toString('hex');
+  const inst = instanceDirs(d, instanceId);
+  const self = { instanceId, pid: process.pid, version: String(deps.version || ''), protocol: PROTOCOLS.max };
+  const leases = createLeases({ dir: d.leases, self, now });
+  const state = createState({ file: inst.state, self, now, log });
+  const runners = deps.runners || null;
+
+  let secret = '';
+  let backend = null;
+  let server = null;
+  let closing = null;
+  let hostTimer = null;
+  let gen = 0;
+  let metaJson = '';
+  let lockTaken = false;
+  let checkTimer = null;
+  const conns = new Set();
+  const records = new Map();
+  const opening = new Map();
+  const eventListeners = new Set();
+  let backendSub = null;
+  const moduleSubs = [];
+
+  const authed = () => [...conns].filter((c) => c.authed);
+  const send = (c, msg) => write(c.sock, msg, BUFFER_MAX);
+  const broadcast = (method, params) => { for (const c of authed()) send(c, { method, params }); };
+  const notify = (rec, method, params) => { for (const c of rec.clients) send(c, { method, params }); };
+
+  /* ---------- records ---------- */
+
+  function snapOf(rec) {
+    const c = rec.conv;
+    const read = (f, dflt) => { try { const v = f(); return v === undefined ? dflt : v; } catch (_) { return dflt; } };
+    return {
+      title: String(c.title || ''),
+      status: c.status === 'working' || c.status === 'waiting' ? c.status : 'idle',
+      waitingTool: String(c.waitingTool || ''),
+      waitingKind: c.waitingKind === 'question' || c.waitingKind === 'permission' ? c.waitingKind : '',
+      lastUserAt: Number(c.lastUserAt) || 0,
+      lastReplyAt: Number(c.lastReplyAt) || 0,
+      cwd: String(c.cwd || ''),
+      engine: rec.engine,
+      model: read(() => (typeof c.getModel === 'function' ? String(c.getModel() || '') : ''), ''),
+      options: read(() => (typeof c.options === 'function' ? c.options() : []), []),
+      commands: read(() => (typeof c.commands === 'function' ? c.commands() : []), []),
+      attachments: read(() => (typeof c.attachments === 'function' ? c.attachments() : null), null),
+    };
+  }
+  /* The snap when it changed since the last one sent, else null. */
+  function freshSnap(rec) {
+    const s = snapOf(rec);
+    const j = JSON.stringify(s);
+    if (j === rec.snapJson) return null;
+    rec.snapJson = j;
+    return s;
+  }
+  function pushSnap(rec) {
+    const s = freshSnap(rec);
+    if (s) notify(rec, 'snap', { key: rec.key, epoch: rec.epoch, snap: s });
+    noteState(rec);
+  }
+
+  /* Busy: a turn runs, a request waits, or background work or a pending timer goes on. The engine's latest `pending`
+     decides once it has sent one; before that, the background commands and subagents its events reported. */
+  function busy(rec) {
+    const st = rec.conv.status;
+    if (st === 'working' || st === 'waiting') return true;
+    if (rec.pending) return rec.pending.length > 0;
+    return rec.background.size > 0;
+  }
+  const reportsPending = (rec) => {
+    const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
+    return !!(e && e.reportsPending === true);
+  };
+  function stateOf(rec) {
+    const st = rec.conv.status;
+    if (st === 'waiting') return 'waiting';
+    if (st === 'working') return 'working';
+    return busy(rec) ? 'background' : 'stopped';
+  }
+  function noteState(rec) {
+    if (records.get(rec.key) !== rec) return;
+    const row = { engine: rec.engine, id: rec.id, state: stateOf(rec), title: String(rec.conv.title || ''), cwd: String(rec.conv.cwd || ''),
+      attached: rec.clients.size, lastActiveAt: rec.lastActiveAt };
+    if (row.state === 'waiting') row.waitingFor = { kind: rec.conv.waitingKind === 'question' ? 'question' : 'permission', tool: String(rec.conv.waitingTool || '') };
+    if (rec.pending && rec.pending.length) row.pending = rec.pending;
+    else if (rec.background.size) row.pending = [...rec.background.values()];
+    state.set(rec.key, row);
+    review(rec);
+  }
+
+  /* Whether the conditions to close `rec` hold now, apart from the time since a window last attached and the
+     processes its program left. */
+  function mayClose(rec) {
+    return !rec.clients.size && reportsPending(rec) && Array.isArray(rec.pending) && !rec.pending.length && rec.conv.status === 'idle';
+  }
+  function review(rec) {
+    const may = records.get(rec.key) === rec && mayClose(rec);
+    if (may && !rec.idleTimer) {
+      rec.idleTimer = setTimeout(async () => {
+        rec.idleTimer = null;
+        if (!mayClose(rec)) return;
+        let pid = 0;
+        try { pid = typeof rec.conv.processId === 'function' ? Number(rec.conv.processId()) || 0 : 0; } catch (_) { pid = 0; }
+        const left = pid ? await countDescendants(pid) : 0;
+        if (left !== 0 || !mayClose(rec)) {
+          if (left !== 0) log(`keeping ${rec.key}: its program has ${left === null ? 'processes that could not be counted' : `${left} process(es)`} of its own`);
+          review(rec);
+          return;
+        }
+        log(`closing ${rec.key}: nothing pending and not shown for ${Math.round(idleConversationMs / 60000)} min`);
+        closeRecord(rec);
+      }, idleConversationMs);
+      if (typeof rec.idleTimer.unref === 'function') rec.idleTimer.unref();
+    } else if (!may && rec.idleTimer) {
+      clearTimeout(rec.idleTimer);
+      rec.idleTimer = null;
+    }
+  }
+
+  function track(rec, ev) {
+    if (ev.type === 'background') {
+      const k = `command:${ev.id}`;
+      if (ev.status === 'running') rec.background.set(k, { kind: 'command', label: String(ev.title || '') });
+      else rec.background.delete(k);
+    } else if (ev.type === 'subagent') {
+      const k = `subagent:${ev.childId}`;
+      if (ev.status === 'running') { if (!rec.background.has(k) || ev.title) rec.background.set(k, { kind: 'subagent', label: String(ev.title || (rec.background.get(k) || {}).label || '') }); } else rec.background.delete(k);
+    } else if (ev.type === 'pending') rec.pending = pendingItems(ev);
+  }
+
+  function onEvent(rec, ev) {
+    if (!ev || typeof ev !== 'object' || records.get(rec.key) !== rec) return;
+    const seq = rec.ring.push(ev);
+    rec.lastActiveAt = now();
+    track(rec, ev);
+    const snap = freshSnap(rec);
+    const params = { key: rec.key, epoch: rec.epoch, seq, ev };
+    if (snap) params.snap = snap;
+    notify(rec, 'event', params);
+    noteState(rec);
+    for (const fn of [...eventListeners]) { try { fn({ key: rec.key, id: rec.id, engine: rec.engine, seq, ev }); } catch (e) { log(`a host module's listener failed: ${(e && e.message) || e}`); } }
+  }
+
+  async function makeRecord(engine, conv) {
+    const id = String(conv.id);
+    const key = keyOf(engine, id);
+    let base = [];
+    try { const h = await conv.history(); base = Array.isArray(h) ? h : []; } catch (e) { log(`history of ${key}: ${(e && e.message) || e}`); }
+    const rec = { key, id, engine, conv, epoch: `${instanceId}.${++gen}`, ring: createRing({ maxBytes: ringBytes, base }), clients: new Set(), background: new Map(),
+      pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), unsub: () => {} };
+    /* What the history says still runs counts as background work until an event says otherwise. */
+    for (const ev of base) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) track(rec, ev);
+    records.set(key, rec);
+    const off = conv.on((ev) => onEvent(rec, ev));
+    rec.unsub = typeof off === 'function' ? off : () => { if (off && typeof off.dispose === 'function') off.dispose(); };
+    freshSnap(rec);
+    noteState(rec);
+    reviewHost();
+    log(`opened ${key}`);
+    return rec;
+  }
+
+  function closeRecord(rec, { abort = false } = {}) {
+    if (records.get(rec.key) !== rec) return;
+    records.delete(rec.key);
+    if (rec.idleTimer) { clearTimeout(rec.idleTimer); rec.idleTimer = null; }
+    if (abort && busy(rec)) { try { rec.conv.abort(); } catch (_) { /* stopped already */ } }
+    try { rec.unsub(); } catch (_) { /* gone */ }
+    try { if (typeof rec.conv.dispose === 'function') rec.conv.dispose(); } catch (e) { log(`closing ${rec.key}: ${(e && e.message) || e}`); }
+    leases.release(rec.engine, rec.id);
+    state.drop(rec.key);
+    notify(rec, 'closed', { key: rec.key, epoch: rec.epoch });
+    for (const c of rec.clients) c.records.delete(rec);
+    rec.clients.clear();
+    reviewHost();
+  }
+
+  const recordOut = (rec) => ({ key: rec.key, id: rec.id, engine: rec.engine, epoch: rec.epoch, seq: rec.ring.seq, snap: snapOf(rec) });
+
+  function recordOrThrow(key) {
+    const rec = records.get(String(key || ''));
+    if (!rec) throw new HostError('notOpen', 'The conversation is not open in the conversation host.');
+    return rec;
+  }
+
+  async function lease(engine, id) {
+    const got = await leases.acquire(engine, id);
+    if (!got.ok) throw new HostError('leaseHeld', `The conversation ${id} is held by a lease this host could not take.`);
+  }
+
+  async function openRecord(id, cwd) {
+    const sid = String(id || '');
+    for (const rec of records.values()) if (rec.id === sid) return rec;
+    if (opening.has(sid)) return opening.get(sid);
+    const p = (async () => {
+      const b = backendOrThrow();
+      const engine = String(typeof b.ownerOf === 'function' ? await b.ownerOf(sid) : (b.engineOf(sid) || 'opencode'));
+      await lease(engine, sid);
+      let conv;
+      try {
+        conv = await b.session(sid, cwd ? { cwd } : {});
+      } catch (e) {
+        leases.release(engine, sid);
+        throw e;
+      }
+      return makeRecord(String(conv.engine || engine), conv);
+    })().finally(() => opening.delete(sid));
+    opening.set(sid, p);
+    return p;
+  }
+
+  async function createRecord(cwd, opts) {
+    const b = backendOrThrow();
+    const conv = await b.createSession(cwd, opts || {});
+    const engine = String(conv.engine || b.engineOf(conv.id) || 'opencode');
+    try { await lease(engine, String(conv.id)); } catch (e) { log(`the lease of new conversation ${conv.id}: ${e.message}`); }
+    return makeRecord(engine, conv);
+  }
+
+  /* ---------- the backend ---------- */
+
+  function backendOrThrow() {
+    if (!backend) throw new HostError('notConfigured', 'The conversation host has no engines yet.');
+    return backend;
+  }
+
+  function configure(params) {
+    if (deps.onConfigure) deps.onConfigure(params || {});
+    if (backend) return;
+    backend = deps.makeBackend((params && params.engines) || {});
+    if (backend && typeof backend.onDidChangeSessions === 'function') {
+      backendSub = backend.onDidChangeSessions((e) => {
+        const sid = e && e.sessionId;
+        broadcast('sessionsChanged', sid ? { sessionId: sid } : {});
+        if (sid) for (const rec of records.values()) if (rec.id === sid) pushSnap(rec);
+      });
+    }
+  }
+
+  /* What a window reads without asking: each engine's abilities, OpenCode's running program, the engines loaded. */
+  function metaOf() {
+    if (!backend) return { engines: [], caps: {}, info: null, fallback: '' };
+    const engines = typeof backend.engines === 'function' ? backend.engines() : [];
+    const caps = {};
+    for (const x of engines) {
+      const e = typeof backend.engine === 'function' ? backend.engine(x.id) : null;
+      const ask = (name, method) => { try { return !!e && (typeof e[name] === 'function' ? e[name]() === true : typeof e[method] === 'function'); } catch (_) { return false; } };
+      caps[x.id] = { canRename: ask('canRename', 'renameSession'), canFork: ask('canFork', 'forkSession'), canForkBefore: ask('canForkBefore', 'forkBefore'), canRewind: ask('canRewind', 'rewindStage') };
+    }
+    let info = null;
+    try { info = typeof backend.info === 'function' ? backend.info() : null; } catch (_) { info = null; }
+    const ids = engines.map((x) => x.id);
+    return { engines: engines.map((x) => ({ id: x.id, label: x.label, loginArgs: x.loginArgs || [] })), caps, info: info || null, fallback: ids.includes('opencode') ? 'opencode' : ids[0] || '' };
+  }
+  function pushMeta() {
+    const m = metaOf();
+    const j = JSON.stringify(m);
+    if (j === metaJson) return;
+    metaJson = j;
+    broadcast('meta', m);
+  }
+
+  /* ---------- requests ---------- */
+
+  const handlers = {
+    configure(p) { configure(p); return { ok: true }; },
+    listSessions() { return backendOrThrow().listSessions(); },
+    async createSession(p) { return recordOut(await createRecord(String((p && p.cwd) || ''), p && p.opts)); },
+    async open(p) { return recordOut(await openRecord(p && p.id, p && p.cwd)); },
+    attach(p, c) {
+      const rec = recordOrThrow(p && p.key);
+      const since = Number(p && p.since) || 0;
+      const same = p && p.epoch === rec.epoch;
+      const tail = same && since > 0 ? rec.ring.since(since) : null;
+      /* The windows already attached hear of a change first; this one gets the snap with its answer. */
+      pushSnap(rec);
+      const out = { epoch: rec.epoch, seq: rec.ring.seq, snap: snapOf(rec), full: !tail, events: tail || rec.ring.all() };
+      rec.clients.add(c);
+      c.records.add(rec);
+      noteState(rec);
+      return out;
+    },
+    detach(p, c) {
+      const rec = records.get(String((p && p.key) || ''));
+      if (rec) { rec.clients.delete(c); c.records.delete(rec); noteState(rec); }
+      return true;
+    },
+    send(p) {
+      const rec = recordOrThrow(p && p.key);
+      const op = typeof p.op === 'string' && p.op ? p.op : '';
+      if (op && rec.ops.has(op)) return rec.ops.get(op);
+      const extra = p.extra && typeof p.extra === 'object' && Object.keys(p.extra).length ? p.extra : undefined;
+      rec.lastActiveAt = now();
+      const r = Promise.resolve(extra ? rec.conv.send(String(p.text || ''), extra) : rec.conv.send(String(p.text || ''))).then((end) => ({ end: end || null }), () => ({ end: null }));
+      if (op) {
+        rec.ops.set(op, r);
+        while (rec.ops.size > OPS_KEPT) rec.ops.delete(rec.ops.keys().next().value);
+      }
+      return r;
+    },
+    abort(p) { recordOrThrow(p && p.key).conv.abort(); return true; },
+    async setModel(p) { const rec = recordOrThrow(p && p.key); await rec.conv.setModel(p.model); return true; },
+    preferEffort(p) { const rec = recordOrThrow(p && p.key); if (typeof rec.conv.preferEffort === 'function') rec.conv.preferEffort(p.value); return true; },
+    async setOption(p) {
+      const rec = recordOrThrow(p && p.key);
+      if (typeof rec.conv.setOption !== 'function') throw new HostError('unsupported', 'This agent has no settings for a conversation.');
+      await rec.conv.setOption(p.id, p.value);
+      return true;
+    },
+    /* First come, first served: false when the request is no longer open, answered from another window maybe. */
+    respondPermission(p) {
+      const rec = recordOrThrow(p && p.key);
+      const f = typeof rec.conv.respondPermission === 'function' ? rec.conv.respondPermission : rec.conv.respond;
+      return typeof f === 'function' ? f.call(rec.conv, p.requestId, p.decision) === true : false;
+    },
+    respondQuestion(p) {
+      const rec = recordOrThrow(p && p.key);
+      return typeof rec.conv.respondQuestion === 'function' ? rec.conv.respondQuestion(p.requestId, p.answer) === true : false;
+    },
+    checkBackground(p) { const rec = recordOrThrow(p && p.key); if (typeof rec.conv.checkBackground === 'function') rec.conv.checkBackground(); return true; },
+    async reload(p, c) {
+      const rec = recordOrThrow(p && p.key);
+      if (typeof rec.conv.reload !== 'function') throw new HostError('unsupported', "This agent doesn't support reloading a conversation.");
+      const events = await rec.conv.reload();
+      rec.ring = createRing({ maxBytes: ringBytes, base: Array.isArray(events) ? events : [] });
+      rec.epoch = `${instanceId}.${++gen}`;
+      for (const o of rec.clients) if (o !== c) send(o, { method: 'reset', params: { key: rec.key, epoch: rec.epoch } });
+      return { epoch: rec.epoch, seq: rec.ring.seq, events: rec.ring.all() };
+    },
+    async call(p) {
+      const name = String((p && p.name) || '');
+      if (!CALLS.includes(name)) throw new HostError('unsupported', `The conversation host has no ${name}().`);
+      const b = backendOrThrow();
+      const args = Array.isArray(p.args) ? p.args : [];
+      if (name === 'deleteSession') {
+        const id = String(args[0] || '');
+        for (const rec of [...records.values()]) if (rec.id === id) closeRecord(rec, { abort: true });
+      }
+      if (typeof b[name] !== 'function') throw new HostError('unsupported', `The agent backend has no ${name}().`);
+      const r = await b[name](...args);
+      /* A session store is a set of calls (the window tests' fake backend keeps one); `store` answers them. */
+      if (name === 'sessionStore') return r && typeof r === 'object' ? { store: Object.keys(r).filter((k) => typeof r[k] === 'function') } : null;
+      return r === undefined ? null : r;
+    },
+    async store(p) {
+      const b = backendOrThrow();
+      const s = typeof b.sessionStore === 'function' ? await b.sessionStore() : null;
+      const name = String((p && p.name) || '');
+      if (!s || typeof s[name] !== 'function') throw new HostError('unsupported', `The session store has no ${name}().`);
+      const r = await s[name](...(Array.isArray(p.args) ? p.args : []));
+      return r === undefined ? null : r;
+    },
+    isChild(p) {
+      const b = backendOrThrow();
+      const out = {};
+      for (const id of Array.isArray(p && p.ids) ? p.ids.slice(0, 500) : []) { try { out[id] = b.isChild(String(id)) === true; } catch (_) { out[id] = false; } }
+      return out;
+    },
+    async ownerOf(p) {
+      const b = backendOrThrow();
+      return String(typeof b.ownerOf === 'function' ? await b.ownerOf(String((p && p.id) || '')) : '');
+    },
+    async program(p) {
+      const list = typeof backendOrThrow().engines === 'function' ? backend.engines() : [];
+      const e = list.find((x) => x.id === (p && p.engine));
+      return e ? String((await e.program()) || '') : '';
+    },
+    async restart(p) {
+      const b = backendOrThrow();
+      const next = deps.onRestart ? deps.onRestart(p && p.opencode) : (p && p.opencode) || {};
+      if (typeof b.restart === 'function') await b.restart(next);
+      return true;
+    },
+    conversations() {
+      return [...records.values()].map((rec) => {
+        const o = { key: rec.key, id: rec.id, engine: rec.engine, title: String(rec.conv.title || ''), state: stateOf(rec), attached: rec.clients.size };
+        if (o.state === 'waiting') o.waitingFor = { kind: rec.conv.waitingKind === 'question' ? 'question' : 'permission', tool: String(rec.conv.waitingTool || '') };
+        return o;
+      });
+    },
+    stop() {
+      const n = records.size;
+      setImmediate(() => { close({ byUser: true }); });
+      return { stopped: n };
+    },
+  };
+  const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground']);
+
+  function answer(c, id, method, params) {
+    let r;
+    try { r = handlers[method](params || {}, c); } catch (e) { send(c, { id, error: errorOut(e) }); return; }
+    const after = () => {
+      if (CONVERSATION_OPS.has(method)) { const rec = records.get(String((params && params.key) || '')); if (rec) pushSnap(rec); } else pushMeta();
+    };
+    if (r && typeof r.then === 'function') r.then((result) => { after(); send(c, { id, result }); }, (e) => { after(); send(c, { id, error: errorOut(e) }); });
+    else { after(); send(c, { id, result: r }); }
+  }
+
+  function onHello(c, msg) {
+    const p = msg.params || {};
+    if (msg.method !== 'hello' || msg.id !== 0 || !sameProof(p.proof, proof(secret, c.nonce))) {
+      send(c, { id: msg.id, error: { message: 'not allowed', code: 'denied' } });
+      c.sock.destroy();
+      return;
+    }
+    const protocol = settle(PROTOCOLS, p.protocols);
+    if (!protocol) {
+      const theirs = Number(p.protocols && p.protocols.max) || 0;
+      send(c, { id: 0, error: { message: `this host speaks protocols ${PROTOCOLS.min} to ${PROTOCOLS.max}`, code: 'tooOld', side: theirs < PROTOCOLS.min ? 'window' : 'host' } });
+      c.sock.destroy();
+      return;
+    }
+    c.authed = true;
+    c.protocol = protocol;
+    c.pid = Number(p.client && p.client.pid) || 0;
+    clearTimeout(c.helloTimer);
+    if (p.clientVersion && p.clientVersion !== self.version) log(`a window of version ${p.clientVersion} connected to this host of version ${self.version}`);
+    reviewHost();
+    metaJson = JSON.stringify(metaOf());
+    send(c, { id: 0, result: { protocol, hostVersion: self.version, instanceId, proof: proof(secret, p.nonce), capabilities: [], meta: JSON.parse(metaJson) } });
+  }
+
+  function onMessage(c, msg) {
+    if (!c.authed) { onHello(c, msg); return; }
+    const { id, method, params } = msg;
+    if (closing) { if (id !== undefined) send(c, { id, error: { message: 'the conversation host is stopping', code: 'stopping' } }); return; }
+    if (typeof method !== 'string' || !Object.prototype.hasOwnProperty.call(handlers, method)) {
+      if (id !== undefined) send(c, { id, error: { message: `no such request: ${String(method).slice(0, 60)}`, code: 'unsupported' } });
+      return;
+    }
+    if (id === undefined) { try { handlers[method](params || {}, c); } catch (_) { /* a notification has no answer */ } return; }
+    answer(c, id, method, params);
+  }
+
+  function onConnection(sock) {
+    const c = { sock, authed: false, records: new Set(), pid: 0, protocol: 0, helloTimer: null, nonce: crypto.randomBytes(16).toString('hex') };
+    conns.add(c);
+    c.helloTimer = setTimeout(() => { if (!c.authed) sock.destroy(); }, HELLO_MS);
+    sock.setEncoding('utf8');
+    sock.on('data', lineReader((m) => onMessage(c, m), () => sock.destroy(), FRAME_MAX));
+    sock.on('error', () => {});
+    sock.on('close', () => {
+      clearTimeout(c.helloTimer);
+      conns.delete(c);
+      for (const rec of c.records) { rec.clients.delete(c); noteState(rec); }
+      c.records.clear();
+      reviewHost();
+    });
+    send(c, { method: 'challenge', params: { instanceId, nonce: c.nonce, protocols: PROTOCOLS, hostVersion: self.version } });
+  }
+
+  function reviewHost() {
+    const idle = !(runners && runners.count()) && !authed().length && !closing;
+    if (idle && !hostTimer && server) {
+      hostTimer = setTimeout(() => {
+        hostTimer = null;
+        if (!(runners && runners.count()) && !authed().length) { log(`exiting: no runner and no window for ${Math.round(idleHostMs / 60000)} min`); close({}); } else reviewHost();
+      }, idleHostMs);
+    } else if (!idle && hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
+  }
+
+  /* What the host's modules (supervisors and the like) may do. */
+  function moduleApi() {
+    return {
+      log,
+      conversations: () => handlers.conversations(),
+      open: async (id) => recordOut(await openRecord(id, '')),
+      send: (key, text) => handlers.send({ key, text }),
+      onEvent(fn) { eventListeners.add(fn); return { dispose: () => eventListeners.delete(fn) }; },
+      windows: () => authed().length,
+    };
+  }
+
+  /* ---------- start and stop ---------- */
+
+  /* Takes run/<host>/host.lock unless a host answers on the entry. True once it is this host's. */
+  async function takeLock() {
+    privateDir(d.run);
+    for (let i = 0; i < 5; i++) {
+      try {
+        fs.mkdirSync(d.lock, { mode: 0o700 });
+        fs.writeFileSync(path.join(d.lock, 'instance.json'), JSON.stringify({ instanceId, pid: process.pid, at: now() }), { mode: 0o600 });
+        lockTaken = true;
+        return true;
+      } catch (e) {
+        if (!e || e.code !== 'EEXIST') throw e;
+      }
+      const holder = readJson(path.join(d.lock, 'instance.json')) || {};
+      const started = now();
+      for (;;) {
+        try { const h = await handshake(d, { version: self.version, timeoutMs: 2000 }); h.sock.end(); return false; } catch (_) { /* not answering yet */ }
+        const waited = now() - started;
+        if (waited >= LOCK_WAIT_MS && (!processAlive(Number(holder.pid)) || waited >= LOCK_STALE_MS)) break;
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      log(`the lock of instance ${holder.instanceId || 'unknown'} (process ${holder.pid || 'unknown'}) is stale; taking it`);
+      removeAside(d.lock);
+    }
+    throw new Error('the single-instance lock could not be taken');
+  }
+
+  /* Resolves { listening: true } once the host listens, or { listening: false } when another host answers. */
+  async function listen() {
+    if (!(await takeLock())) return { listening: false };
+    try {
+      privateDir(d.instances);
+      secret = writeSecret(inst.secret, { log });
+      if (process.platform !== 'win32') { try { fs.unlinkSync(d.socket); } catch (_) { /* none left over */ } }
+      server = net.createServer(onConnection);
+      await new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(d.socket, () => { server.removeListener('error', reject); resolve(); });
+      });
+    } catch (e) {
+      server = null;
+      releaseLock();
+      try { fs.rmSync(inst.dir, { recursive: true, force: true }); } catch (_) { /* left */ }
+      if (e && e.code === 'EADDRINUSE') return { listening: false };
+      throw e;
+    }
+    server.on('error', (e) => log(`the entry: ${e.message}`));
+    if (process.platform !== 'win32') { try { fs.chmodSync(d.socket, 0o600); } catch (_) { /* the folder is 0700 anyway */ } }
+    state.flush();
+    log(`listening on ${d.socket} (instance ${instanceId}, protocols ${PROTOCOLS.min}-${PROTOCOLS.max}, version ${self.version}, process ${self.pid})`);
+    cleanupInstances();
+    if (runners) runners.cleanup().then((n) => { if (n) log(`stopped ${n} runner(s) an earlier host left`); reviewHost(); }, (e) => log(`cleaning up runners: ${e.message}`));
+    /* An engine may learn that a background command ended only when asked (OpenCode looks for its process): with no
+       window to ask, the host does, so that `pending` empties. */
+    checkTimer = setInterval(() => {
+      for (const rec of records.values()) {
+        if (rec.conv.status !== 'idle' || !(rec.background.size || (rec.pending && rec.pending.length))) continue;
+        try { if (typeof rec.conv.checkBackground === 'function') rec.conv.checkBackground(); } catch (_) { /* asked again next time */ }
+      }
+    }, CHECK_MS);
+    if (typeof checkTimer.unref === 'function') checkTimer.unref();
+    for (const m of deps.modules || []) { try { const s = m(moduleApi()); if (s && typeof s.dispose === 'function') moduleSubs.push(s); } catch (e) { log(`a host module did not start: ${(e && e.stack) || e}`); } }
+    reviewHost();
+    return { listening: true };
+  }
+
+  /* The folders of instances that are gone. */
+  function cleanupInstances() {
+    let names = [];
+    try { names = fs.readdirSync(d.instances); } catch (_) { return; }
+    for (const n of names) {
+      if (n === instanceId) continue;
+      const st = readJson(path.join(d.instances, n, 'state.json'));
+      if (st && processAlive(Number(st.pid))) continue;
+      try { fs.rmSync(path.join(d.instances, n), { recursive: true, force: true }); } catch (_) { /* in use */ }
+    }
+  }
+
+  function releaseLock() {
+    if (!lockTaken) return;
+    lockTaken = false;
+    const h = readJson(path.join(d.lock, 'instance.json'));
+    if (h && h.instanceId === instanceId) removeAside(d.lock);
+  }
+
+  /* Closes every conversation (stopping what runs), the runners, the entry and this instance's files, then onExit. */
+  function close({ byUser = false } = {}) {
+    if (closing) return closing;
+    closing = (async () => {
+      if (hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
+      broadcast('stopping', { byUser });
+      for (const s of moduleSubs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
+      for (const rec of [...records.values()]) closeRecord(rec, { abort: true });
+      try { if (backendSub) backendSub.dispose(); } catch (_) { /* gone */ }
+      if (backend && typeof backend.dispose === 'function') { try { await backend.dispose(); } catch (e) { log(`stopping the engines: ${(e && e.message) || e}`); } }
+      if (runners) runners.stopAll();
+      leases.releaseAll();
+      state.close();
+      for (const c of conns) { try { c.sock.end(); } catch (_) { /* gone */ } }
+      if (server) await new Promise((r) => { const t = setTimeout(r, 2000); server.close(() => { clearTimeout(t); r(); }); });
+      if (checkTimer) clearInterval(checkTimer);
+      if (process.platform !== 'win32') { try { fs.unlinkSync(d.socket); } catch (_) { /* removed with the server */ } }
+      try { fs.rmSync(inst.dir, { recursive: true, force: true }); } catch (_) { /* left for the next host */ }
+      releaseLock();
+      log('stopped');
+      if (deps.onExit) deps.onExit();
+    })();
+    return closing;
+  }
+
+  return {
+    listen,
+    close,
+    get instanceId() { return instanceId; },
+    get records() { return records; },
+    /* For the tests. */
+    busy: (key) => { const r = records.get(key); return !!r && busy(r); },
+    moduleApi,
+  };
+}
+
+module.exports = { createHost, HostError, CALLS, PENDING_KINDS, IDLE_CONVERSATION_MS, IDLE_HOST_MS, keyOf, descendants };

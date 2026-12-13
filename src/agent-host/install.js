@@ -1,0 +1,86 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Copies the host's scripts and everything they load out of the extension's folder, which VS Code removes when the
+ * extension is updated or uninstalled while a host still runs from it. The copy goes to host/<version>-<hash>/ under
+ * dirs.js's folder, with the extension's own layout, where <hash> is taken from the files: a build that keeps the
+ * version number but changes a file gets a folder of its own, and a host never runs a mix of two builds. A copy is made
+ * in a temporary folder and renamed into place, so a host never starts from a half-written one.
+ */
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+/* What the host loads, relative to the extension's root: test/parts/ checks that a copy of these alone starts. */
+const COPIED = Object.freeze([
+  'package.json',
+  'src/agent-host',
+  'src/engines',
+  'chat/src/opencode',
+  'chat/src/workplan',
+  'chat/src/shared',
+  'chat/src/paths.js',
+  'chat/src/brand.js',
+  'chat/src/notices.js',
+  'chat/src/host/source-id.js',
+]);
+const MANIFEST = 'MANIFEST.json';
+
+/* The files under `root` that COPIED names, as paths relative to it with forward slashes, sorted. */
+function filesOf(root) {
+  const out = [];
+  const walk = (rel) => {
+    const abs = path.join(root, rel);
+    let st;
+    try { st = fs.statSync(abs); } catch (_) { return; }
+    if (st.isDirectory()) {
+      for (const n of fs.readdirSync(abs).sort()) if (n !== 'node_modules' && n !== 'test') walk(`${rel}/${n}`);
+    } else if (st.isFile() && /\.(js|json)$/.test(rel)) out.push(rel);
+  };
+  for (const c of COPIED) walk(c);
+  return out.sort();
+}
+
+function hashOf(root, files) {
+  const h = crypto.createHash('sha256');
+  for (const f of files) h.update(`${f}\0`).update(fs.readFileSync(path.join(root, f))).update('\0');
+  return h.digest('hex').slice(0, 12);
+}
+
+/*
+ * Makes the copy for the extension at `root` under `hostDir` (dirs.js host) unless it is there already. Returns
+ * { dir, main }, `main` being the copy's main.js.
+ */
+function install({ root = path.join(__dirname, '..', '..'), hostDir, version } = {}) {
+  let v = version;
+  if (!v) { try { v = String(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version || '0'); } catch (_) { v = '0'; } }
+  const files = filesOf(root);
+  const hash = hashOf(root, files);
+  const dir = path.join(hostDir, `${v.replace(/[^A-Za-z0-9._-]/g, '_')}-${hash}`);
+  const main = path.join(dir, 'src', 'agent-host', 'main.js');
+  try {
+    const m = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST), 'utf8'));
+    if (m && m.hash === hash && fs.existsSync(main)) return { dir, main };
+  } catch (_) { /* not copied yet */ }
+  fs.mkdirSync(hostDir, { recursive: true, mode: 0o700 });
+  const part = `${dir}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  for (const f of files) {
+    const to = path.join(part, ...f.split('/'));
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(path.join(root, f), to);
+  }
+  fs.writeFileSync(path.join(part, MANIFEST), JSON.stringify({ version: v, hash, files }, null, 1));
+  try {
+    fs.renameSync(part, dir);
+  } catch (e) {
+    /* Another window made the same copy first. */
+    fs.rmSync(part, { recursive: true, force: true });
+    if (!fs.existsSync(main)) throw e;
+  }
+  return { dir, main };
+}
+
+module.exports = { install, filesOf, COPIED, MANIFEST };

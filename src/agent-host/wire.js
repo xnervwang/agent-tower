@@ -1,0 +1,94 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The line format between a window and the conversation host: one JSON object per line, in the shape codex app-server
+ * uses.
+ *
+ *   request        { id, method, params }
+ *   answer         { id, result } or { id, error: { message, name, code?, kind?, ... } }
+ *   notification   { method, params }            from the host: event, snap, reset, closed, sessionsChanged, meta,
+ *                                                 stopping (host.js)
+ *
+ * A connection starts with a challenge from the host and a hello from the window, and nothing else is read before:
+ *
+ *   host → { method: 'challenge', params: { instanceId, nonce, protocols: { min, max }, hostVersion } }
+ *   window → { id: 0, method: 'hello', params: { proof, nonce, protocols: { min, max }, clientVersion, capabilities,
+ *                                                client: { pid } } }
+ *   host → { id: 0, result: { protocol, hostVersion, instanceId, proof, capabilities, meta } }
+ *
+ * `proof` is HMAC-SHA256 of the other side's nonce under the secret in run/<host>/instances/<instanceId>/secret
+ * (files.js): the window shows it can read the user's files, and the host that it is the instance it says. `protocol`
+ * is the highest both speak; when they share none the answer is an error with code 'tooOld' and `side`, 'host' or
+ * 'window', saying which one is older.
+ *
+ * A host reads lines of up to FRAME_MAX bytes from a window and ends a connection whose unsent answers and events grow
+ * past BUFFER_MAX: the window connects again and catches up (host.js attach).
+ */
+
+const FRAME_MAX = 8 * 1024 * 1024;
+const BUFFER_MAX = 64 * 1024 * 1024;
+/* What a window reads in one line: an answer with a conversation's whole history can be long. */
+const WINDOW_FRAME_MAX = 512 * 1024 * 1024;
+
+/* Calls onMessage(object) for each line written to the returned function; onBad(reason) for a line that is not a JSON
+   object, or one longer than `max`, after which nothing more is read. */
+function lineReader(onMessage, onBad = () => {}, max = FRAME_MAX) {
+  let buf = '';
+  let dead = false;
+  return (chunk) => {
+    if (dead) return;
+    buf += typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+    let nl;
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl);
+      buf = buf.slice(nl + 1);
+      if (line.length > max) { dead = true; onBad('a line too long'); return; }
+      if (!line.trim()) continue;
+      let msg;
+      try { msg = JSON.parse(line); } catch (_) { dead = true; onBad('a line that is not JSON'); return; }
+      if (!msg || typeof msg !== 'object' || Array.isArray(msg)) { dead = true; onBad('a line that is not a JSON object'); return; }
+      onMessage(msg);
+      if (dead) return;
+    }
+    if (buf.length > max) { dead = true; onBad('a line too long'); }
+  };
+}
+
+/* Writes `msg` as one line; false when the socket is gone. With `limit`, a socket whose unsent bytes are past it is
+   ended instead. */
+function write(socket, msg, limit = 0) {
+  if (!socket || socket.destroyed || !socket.writable) return false;
+  if (limit > 0 && socket.writableLength > limit) { socket.destroy(); return false; }
+  try { socket.write(`${JSON.stringify(msg)}\n`); return true; } catch (_) { return false; }
+}
+
+/* An error as it crosses the line: its message and the fields the chat pages read (an EngineError's code, an
+   OpenCodeError's code and kind, notKept's engine and temporary). */
+const FIELDS = ['code', 'kind', 'engine', 'temporary', 'side'];
+function errorOut(e) {
+  const out = { message: String((e && e.message) || e || 'failed'), name: String((e && e.name) || 'Error') };
+  for (const k of FIELDS) {
+    if (e && e[k] !== undefined && (typeof e[k] === 'string' || typeof e[k] === 'number' || typeof e[k] === 'boolean')) out[k] = e[k];
+  }
+  return out;
+}
+
+/* The Error a window throws for an answer's `error`. */
+function errorIn(o) {
+  const e = new Error(String((o && o.message) || 'failed'));
+  if (o && typeof o.name === 'string') e.name = o.name;
+  for (const k of FIELDS) if (o && o[k] !== undefined) e[k] = o[k];
+  return e;
+}
+
+/* The highest version in both ranges ({ min, max }), or 0. */
+function settle(a, b) {
+  const hi = Math.min(Number(a && a.max) || 0, Number(b && b.max) || 0);
+  const lo = Math.max(Number(a && a.min) || 0, Number(b && b.min) || 0);
+  return hi >= lo && hi > 0 ? hi : 0;
+}
+
+module.exports = { lineReader, write, errorOut, errorIn, settle, FRAME_MAX, BUFFER_MAX, WINDOW_FRAME_MAX };

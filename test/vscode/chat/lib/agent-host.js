@@ -1,0 +1,125 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Conversations in the conversation host (agentPlus.chat.runInBackground, src/agent-host/), on the fake backend, which
+ * then runs in the host. The rest of the run has the setting off, so this step turns it on and reloads. A conversation
+ * stops at a permission request and the window reloads: the request is still open afterwards and answering it ends the
+ * turn. A reply that streams for several seconds is under way when the window reloads again: afterwards the page has it
+ * whole, each word once. Through both reloads one host process runs, and it holds the conversation once. Last, Stop
+ * Background Conversations asks, names the conversation, and stops the host; the setting goes back off.
+ */
+const cp = require('child_process');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const FIRST = 'Hello there, please fix the failing test';
+const WORDS = Array.from({ length: 24 }, (_, i) => `w${i + 1}`);
+const SLOW = `Slowly: ${WORDS.join(' ')}`;
+const EDITOR = '#workbench\\.parts\\.editor';
+
+/* The processes that run src/agent-host/main.js for the folder `base`: [{ pid, args }]. */
+function hostProcesses(base) {
+  let lines = [];
+  if (process.platform === 'win32') {
+    const r = cp.spawnSync('powershell', ['-NoProfile', '-Command',
+      "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*main.js*' } | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"], { encoding: 'utf8', windowsHide: true });
+    lines = String(r.stdout || '').split(/\r?\n/);
+  } else {
+    /* -ww: without a terminal ps cuts each line at 80 columns, before the folder. */
+    lines = String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8' }).stdout || '').split('\n');
+  }
+  return lines.map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && /agent-host[\\/]+main\.js/.test(m[2]) && m[2].includes(base)).map((m) => ({ pid: Number(m[1]), args: m[2] }));
+}
+
+/* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatUris, front } */
+async function run(t) {
+  const { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatUris, front } = t;
+  const { setting } = require('./window').helpers(call);
+  const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
+  const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
+  const base = path.join(home, '.agent-plus');
+  const d = dirs(base);
+  const inFront = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";');
+  const reloaded = async () => { await reload(); return until(() => ext('return !!(api && api.test);'), 60000); };
+  const pageOf = async (id) => {
+    await until(async () => ((await chatUris()) || []).includes(`agentpluschat-session:/${id}`) || null, 30000);
+    await front(`agentpluschat-session:/${id}`);
+    return frameWith(page, '#input', 30000);
+  };
+  const held = async (id) => {
+    const list = (await askHost('conversations', { d }).catch(() => null)) || [];
+    return list.filter((c) => c.id === id);
+  };
+
+  // H1. The setting on, after a reload.
+  await setting('agentPlus.chat.runInBackground', true);
+  await reloaded();
+  check(await ext('return api.test.usesHost();') === true, 'with agentPlus.chat.runInBackground on, after a reload the chat pages use the conversation host');
+
+  // H2. A conversation stops at a permission request, and the window reloads.
+  await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return vscode.commands.executeCommand("agentPlus.chat.newConversation");').catch(() => {});
+  await sleep(1500);
+  let f = await frameWith(page, '#input', 30000);
+  const id = f ? await until(async () => (await inFront()) || null, 10000) : '';
+  check(!!id, 'a new conversation opens in a chat tab', id);
+  if (!id) { await setting('agentPlus.chat.runInBackground', false); await reloaded(); return; }
+  await f.fill('#input', FIRST);
+  await f.press('#input', 'Enter');
+  check(!!await until(() => f.$('button[data-decision="allowOnce"]'), 30000), 'its turn stops at a permission request');
+  const hosts = hostProcesses(base);
+  check(hosts.length === 1, 'one conversation host runs, apart from VS Code', hosts);
+  await reloaded();
+  f = await pageOf(id);
+  const open = f ? await until(() => f.$('#log .permission:not(.settled) button[data-decision="allowOnce"]'), 30000) : null;
+  check(!!open, 'after a reload the permission request is still open on the restored page: the turn did not stop with the window');
+  const after = hostProcesses(base);
+  check(after.length === 1 && hosts.length === 1 && after[0].pid === hosts[0].pid, 'the same host process runs after the reload, and no other', { before: hosts, after });
+  const once = await held(id);
+  check(once.length === 1 && once[0].state === 'waiting' && once[0].attached === 1, 'the host holds the conversation once, waiting, shown in one window', once);
+  if (open) await open.click();
+  const answered = f ? await until(() => f.evaluate(() => document.body.dataset.status === 'idle' && !document.querySelector('#log .permission:not(.settled)') || null), 30000) : null;
+  check(!!answered, 'answering it there ends the turn');
+
+  // H3. A reply under way when the window reloads comes back whole.
+  await f.fill('#input', SLOW);
+  await f.press('#input', 'Enter');
+  check(!!await until(() => f.evaluate(() => /\bw2\b/.test(document.getElementById('log').textContent) || null), 20000), 'a reply starts streaming word by word');
+  await reloaded();
+  f = await pageOf(id);
+  /* A reply's text without the line of its time and figures above it, which ends with the model's name. */
+  const whole = f ? await until(() => f.evaluate((last) => {
+    const replies = [...document.querySelectorAll('#log .msg.reply')].map((r) => { const c = r.cloneNode(true); c.querySelectorAll('.meta').forEach((m) => m.remove()); return c.textContent; });
+    const done = document.body.dataset.status === 'idle' && replies.some((r) => r.includes(last));
+    return done ? replies.find((r) => r.includes(last)) : null;
+  }, WORDS[WORDS.length - 1]), 40000) : null;
+  /* w1 is not counted inside w10 to w19, nor w2 inside w20 to w24. */
+  const counts = whole ? WORDS.map((w) => (whole.match(new RegExp(`(?<![0-9])${w}(?![0-9])`, 'g')) || []).length) : [];
+  check(!!whole && counts.every((n) => n === 1), 'after a reload in the middle of a reply, the page has the reply whole, each word once', { counts, whole: whole && whole.slice(0, 300) });
+  const still = hostProcesses(base);
+  check(still.length === 1 && hosts.length === 1 && still[0].pid === hosts[0].pid && (await held(id)).length === 1, 'still one host process, holding the conversation once', still);
+  await page.mouse.move(2, 450);
+  await shot('ah1-after-reload', { part: EDITOR, features: ['background conversations', 'reload'],
+    expect: `The chat tab in front (tabs of earlier steps may be beside it). Its page shows "${FIRST}" with the scripted reply and its tool rows, the permission request answered (no open request box above the message box), then "${SLOW}" and a reply of the words w1 to w24, each once, in order. No error notice.` });
+
+  // H4. Stop Background Conversations asks, then stops the host. The chat tabs of earlier steps opened in the host too
+  //     when the window came back, so the count is the host's.
+  const n = ((await askHost('conversations', { d }).catch(() => null)) || []).length;
+  const dialog = () => page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; });
+  call('return vscode.commands.executeCommand("agentPlus.chat.stopBackgroundConversations");', undefined, 60000).catch(() => {});
+  const asked = await until(async () => { const x = await dialog(); return /background/.test(x) ? x : null; }, 15000);
+  check(!!asked && n > 0 && asked.includes(`Stop the ${n} conversation${n === 1 ? '' : 's'} running in the background?`), 'Stop Background Conversations asks first, naming how many conversations run', { n, asked });
+  await shot('ah2-stop-background', { features: ['background conversations', 'stop'],
+    expect: `A dialog in the middle of the window: "Stop the ${n} conversation${n === 1 ? '' : 's'} running in the background?", a line saying none of them is doing anything (or naming those that are and what each is doing), and Stop and Cancel buttons.` });
+  await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: /^Stop$/ }).first().click().catch(() => {});
+  const gone = await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
+  check(!!gone, 'after Stop the host process is gone', hostProcesses(base));
+  check(await askHost('conversations', { d }).catch(() => null) === null, 'and nothing answers on its entry');
+  await setting('agentPlus.chat.runInBackground', false);
+  await reloaded();
+  check(await ext('return api.test.usesHost();') === false, 'with the setting back off, the chat pages run their engines in the window again');
+}
+
+module.exports = { run, hostProcesses };

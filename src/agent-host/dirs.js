@@ -1,0 +1,94 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Where the conversation host (src/agent-host/host.js) and its runners keep their files. Everything is under one
+ * folder per machine user, ~/.agent-plus, or AGENT_PLUS_HOST_HOME when that is set (the tests point it into a
+ * temporary folder). What belongs to one running machine is under run/<host name>/, so that machines sharing a home
+ * folder over NFS keep apart:
+ *
+ *   run/<host>/                      0700
+ *   run/<host>/host.sock             the fixed entry every window connects to (Linux and macOS)
+ *   run/<host>/host.lock/            the single-instance lock: a folder made with mkdir, holding the instance id
+ *   run/<host>/instances/<id>/       one running host: its secret (0600), state.json and log
+ *   run/<host>/leases/               one file per open conversation (leases.js)
+ *   run/<host>/runners/<id>/         one runner (runner.js): its socket, key, output segments and exit record
+ *   run/<host>/ssh-agent.sock        a link to the SSH agent socket of the window that connected last
+ *   host/<version>-<hash>/           the copy of the scripts a host of that version runs (install.js)
+ *   runner/<runner protocol>/        the runner script, which changes only with its protocol
+ *   runtime/<hash>/                  a copy of the Node that runs them, when it came from VS Code's server (node.js)
+ *
+ * On Windows the entry is the named pipe \\.\pipe\agent-plus-<hash>-host, <hash> taken from the user and the folder
+ * above, and a runner's is \\.\pipe\agent-plus-runner-<hash>.
+ */
+const crypto = require('crypto');
+const os = require('os');
+const path = require('path');
+
+/* The protocol versions this side speaks with the other end of the entry (wire.js hello): a window and a host
+   settle on the highest both speak. */
+const PROTOCOLS = Object.freeze({ min: 1, max: 1 });
+/* The runner's protocol (runner.js), kept apart: runners outlive hosts. */
+const RUNNER_PROTOCOL = 1;
+
+/* The longest path a Unix socket can have, less a margin: 104 bytes on macOS, 108 on Linux. */
+const SOCKET_PATH_MAX = 100;
+
+function home(env = process.env) {
+  return env.AGENT_PLUS_HOST_HOME ? path.resolve(env.AGENT_PLUS_HOST_HOME) : path.join(os.homedir(), '.agent-plus');
+}
+
+function hashOf(text) {
+  return crypto.createHash('sha256').update(String(text)).digest('hex').slice(0, 16);
+}
+
+function userName() {
+  try { return os.userInfo().username; } catch (_) { return process.env.USERNAME || process.env.USER || ''; }
+}
+
+/* The machine's name as a folder name: its first label, which keeps the socket's path short. */
+function hostName() {
+  return String(os.hostname() || 'localhost').split('.')[0].replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64) || 'localhost';
+}
+
+/* A Unix socket at `p`, or one in the system's temporary folder named after it when `p` is too long. */
+function socketAt(p, name, platform = process.platform) {
+  if (platform === 'win32') return `\\\\.\\pipe\\agent-plus-${name}-${hashOf(`${userName()}\0${p}`)}`;
+  if (Buffer.byteLength(p) <= SOCKET_PATH_MAX) return p;
+  return path.join(os.tmpdir(), `agent-plus-${name}-${hashOf(`${userName()}\0${p}`)}.sock`);
+}
+
+/* Every path of the host under `base`. */
+function dirs(base = home(), platform = process.platform) {
+  const run = path.join(base, 'run', hostName());
+  return {
+    base,
+    run,
+    socket: platform === 'win32' ? `\\\\.\\pipe\\agent-plus-${hashOf(`${userName()}\0${base}`)}-host` : socketAt(path.join(run, 'host.sock'), 'host', platform),
+    lock: path.join(run, 'host.lock'),
+    instances: path.join(run, 'instances'),
+    leases: path.join(run, 'leases'),
+    runners: path.join(run, 'runners'),
+    sshAgent: path.join(run, 'ssh-agent.sock'),
+    host: path.join(base, 'host'),
+    runner: path.join(base, 'runner', String(RUNNER_PROTOCOL)),
+    runtime: path.join(base, 'runtime'),
+  };
+}
+
+/* The files of one host instance. */
+function instanceDirs(d, id) {
+  const dir = path.join(d.instances, id);
+  return { dir, secret: path.join(dir, 'secret'), state: path.join(dir, 'state.json'), log: path.join(dir, 'host.log') };
+}
+
+/* The files of one runner. */
+function runnerDirs(d, id, platform = process.platform) {
+  const dir = path.join(d.runners, id);
+  return { dir, socket: socketAt(path.join(dir, 'runner.sock'), 'runner', platform), key: path.join(dir, 'key'), exit: path.join(dir, 'exit.json'),
+    meta: path.join(dir, 'runner.json'), stderr: path.join(dir, 'stderr.log') };
+}
+
+module.exports = { PROTOCOLS, RUNNER_PROTOCOL, home, dirs, instanceDirs, runnerDirs, hashOf, hostName, socketAt, SOCKET_PATH_MAX };

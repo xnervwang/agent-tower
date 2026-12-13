@@ -1,0 +1,59 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The state.json of one host instance (run/<host>/instances/<id>/state.json): what its conversations are doing, for
+ * the windows' lists and notices, and for a supervisor or the plugin's scripts while no window shows them. Only that
+ * host writes it; it goes with the instance's folder when the host exits. A reader takes the file of the instance whose
+ * entry answers (readStates()).
+ *
+ *   { format: 1, instanceId, pid, version, protocol, startedAt, at,
+ *     conversations: { "<engine>:<id>": { engine, id, state, waitingFor?, pending?, title, cwd, attached,
+ *                                         lastActiveAt } } }
+ *
+ * `state` is 'working', 'waiting' (on a permission request or a question: waitingFor { kind, tool }), 'background'
+ * (the turn is over and background work goes on, listed in pending) or 'stopped'.
+ */
+const fs = require('fs');
+const path = require('path');
+const { readJson, writeAtomic } = require('./files');
+
+/* self: { instanceId, pid, version, protocol }. Writes are put together over `delayMs`. */
+function createState({ file, self, now = Date.now, log = () => {}, delayMs = 300 }) {
+  const rows = new Map();
+  let timer = null;
+  let closed = false;
+  const startedAt = now();
+
+  function write() {
+    timer = null;
+    if (closed) return;
+    const body = { format: 1, instanceId: self.instanceId, pid: self.pid, version: self.version, protocol: self.protocol, startedAt, at: now(),
+      conversations: Object.fromEntries(rows) };
+    try { writeAtomic(file, `${JSON.stringify(body)}\n`); } catch (e) { log(`writing ${file} failed: ${e.message}`); }
+  }
+  const soon = () => {
+    if (closed || timer) return;
+    timer = setTimeout(write, delayMs);
+    if (typeof timer.unref === 'function') timer.unref();
+  };
+
+  return {
+    /* Sets the row of conversation `key` ("<engine>:<id>"). */
+    set(key, row) { rows.set(key, row); soon(); },
+    drop(key) { if (rows.delete(key)) soon(); },
+    flush() { if (timer) clearTimeout(timer); timer = null; write(); },
+    close() { closed = true; if (timer) clearTimeout(timer); timer = null; },
+  };
+}
+
+/* The state.json of every instance under `instancesDir`, newest first. */
+function readStates(instancesDir) {
+  let names = [];
+  try { names = fs.readdirSync(instancesDir); } catch (_) { return []; }
+  return names.map((n) => readJson(path.join(instancesDir, n, 'state.json'))).filter(Boolean).sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
+}
+
+module.exports = { createState, readStates };
