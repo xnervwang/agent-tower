@@ -505,6 +505,8 @@ function createHost(deps) {
         const folder = folders.get(key);
         const saved = folder ? journal.load(folder, x.replaysTurn ? { cutAt: String(x.replaysTurn), epoch: `${instanceId}.${++gen}` } : {}) : null;
         if (folder) taken.add(folder);
+        /* Without its journal, an idle one reads its history from the engine's record. */
+        if (!saved && conv.status === 'idle' && typeof conv.reload === 'function') { try { await conv.reload(); } catch (err) { log(`reading ${key} again: ${(err && err.message) || err}`); } }
         try { await lease(eid, String(conv.id)); } catch (err) { log(`the lease of ${key}: ${err.message}`); }
         const rec = await makeRecord(eid, conv, { saved });
         /* A turn the journal shows begun that the engine does not run: its message never reached the program. */
