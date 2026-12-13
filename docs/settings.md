@@ -40,6 +40,8 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | `agentPlus.chat.codex.contextWindow` | `{}` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.codex.skillsListBudget` | `0` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.codex.disabledSkills` | `[]` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.codex.wakeUps` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
+| `agentPlus.chat.codex.detachedEndNotices` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentPlus.chat.workPlan` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.planBar` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.conversationLinks` | `true` | [Chat pages](chat.md#settings) |
@@ -54,6 +56,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | `agentPlus.chat.conversationBrief` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.tellOpenCodeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.tellClaudeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.tellCodexYourTimeZone` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 
 `agentPlus.tokenMode`, `agentPlus.skillSearch` and `agentPlus.webviewRequestLimit` are user settings; the others can also be set for a workspace.
 
