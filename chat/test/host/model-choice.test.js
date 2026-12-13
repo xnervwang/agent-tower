@@ -107,9 +107,9 @@ test('a Deny passes its words on, and moving a call to the background and the co
   const c = Object.assign(inner(), { runInBackground: async (id) => `moved ${id}`, contextUsage: async (o) => ({ estimate: !!(o && o.estimate) }) });
   c.respondPermission = function (id, d, words) { this.answered.push(words === undefined ? [id, d] : [id, d, words]); return true; };
   const f = withModelChoice(c, { needsChoice: false, choose: async () => null, tell() {} });
-  f.respondPermission('p1', 'deny', 'Use yarn test instead.');
+  f.respondPermission('p1', 'deny', { message: 'Use yarn test instead.' });
   f.respondPermission('p2', 'deny');
-  assert.deepStrictEqual(c.answered, [['p1', 'deny', 'Use yarn test instead.'], ['p2', 'deny']]);
+  assert.deepStrictEqual(c.answered, [['p1', 'deny', 'Use yarn test instead.'], ['p2', 'deny']], 'the page\'s { message } reaches the conversation as the string');
   assert.deepStrictEqual([await f.runInBackground('t1'), await f.contextUsage({ estimate: true })], ['moved t1', { estimate: true }]);
   const g = withModelChoice(inner(), { needsChoice: false, choose: async () => null, tell() {} });
   assert.deepStrictEqual([await g.runInBackground('t1'), await g.contextUsage()], ['notFound', null]);

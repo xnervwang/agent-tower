@@ -1219,7 +1219,7 @@ function start(context, log, gate, channel, core) {
   const tabRecord = createTabRecord({
     file: context.storageUri && context.storageUri.scheme === 'file' ? path.join(context.storageUri.fsPath, 'chat-tabs.json') : '',
     tabs: () => vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => ap.isChatTab(t))
-      .map((t) => ({ sessionId: ap.sessionOfUri(t.input.uri), title: ap.nameOfUri(t.input.uri), viewColumn: g.viewColumn }))),
+      .map((t) => ({ sessionId: ap.sessionOfUri(t.input.uri), title: ap.nameOfUri(t.input.uri), viewColumn: g.viewColumn, active: t.isActive }))),
     shown: (id) => sidebar.current() === id,
     elsewhere: (id) => !!locks.holder(id) && !locks.ownWindow(id),
     skip: (id) => temps.is(id),

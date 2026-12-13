@@ -1103,7 +1103,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     {
       const n = events.length;
       let request = null;
-      const off = c.on((ev) => { if (ev.type === 'permission') { request = ev.request; c.respondPermission(ev.requestId, 'deny', '  Use yarn test instead.  '); } });
+      const off = c.on((ev) => { if (ev.type === 'permission') { request = ev.request; c.respondPermission(ev.requestId, 'deny', { message: '  Use yarn test instead.  ' }); } });
       const end = await withTimeout(c.send('tool: npm test'), 20000, 'the denial with what to do instead');
       off();
       const evs = since(n);
@@ -1616,6 +1616,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     const turn7 = c7.send('pause');
     await untilTrue(() => !!startOf(c7.id), 10000);
     const pid7 = (startOf(c7.id) || {}).pid;
+    /* Let go once the program has the message: on a slow machine it may still be starting. */
+    await untilTrue(() => records().some((r) => r.pid === pid7 && r.received === 'pause'), 10000);
     c7.dispose();
     await wait(300);
     const kept7 = aliveNow(pid7);
@@ -1663,6 +1665,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     const turn8 = c8.send('pause');
     await untilTrue(() => !!startOf(c8.id), 10000);
     const p8 = startOf(c8.id) || {};
+    await untilTrue(() => records().some((r) => r.pid === p8.pid && r.received === 'pause'), 10000);
     c8.stop();
     /* Claude Code records an open conversation in its sessions folder; this process is one an earlier window left. */
     fs.mkdirSync(path.join(config, 'sessions'), { recursive: true });
