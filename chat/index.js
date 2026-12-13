@@ -560,7 +560,7 @@ function start(context, log, gate, channel, core) {
       },
       listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
-      respond: (requestId, decision) => (decision === 'deny' ? conv.respond(requestId, decision) : saveEdited().then(() => conv.respond(requestId, decision))),
+      respond: (requestId, decision, opts) => (decision === 'deny' ? conv.respond(requestId, decision, opts) : saveEdited().then(() => conv.respond(requestId, decision))),
       beforeSend: saveEdited,
       history: conv.saved ? conv.saved.records : [],
       model: conv.model || infoOf(conv.modelName),

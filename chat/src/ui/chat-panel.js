@@ -85,7 +85,9 @@
  *
  * The plan bar's fragment brings its own style element, so the page's policy lets inline styles in. A diff opened from
  * a permission card gets Allow once, Allow in this project and Deny in its editor's title bar (see answerFromDiff);
- * its right side's path is listed under the context key agentPlus.chat.openDiffs while the request is open.
+ * its right side's path is listed under the context key agentPlus.chat.openDiffs while the request is open. For an
+ * agent that takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId,
+ * 'deny', { message }) is called with them, and without the third argument for a denial with none.
  *
  * The page's inline script, allowed by its nonce, reports any of the page's scripts that did not arrive
  * ('scriptNotDelivered' { file }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js), and
@@ -116,6 +118,11 @@ const HIGHLIGHT = ['..', 'node_modules', '@highlightjs', 'cdn-assets'];
 const MAX_PATHS = 200;
 /* Agent names by engine id (src/engines/contract.js). */
 const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+/* The engines that tell the model the user's words when a request is denied with them: Claude Code's can_use_tool
+   answer carries a message. OpenCode's answer only picks one of the options it offered and Codex's is a decision
+   word, so a sentence for either would be dropped. */
+const DENY_MESSAGE_ENGINES = new Set(['claude']);
+const MAX_DENY_MESSAGE = 4000;
 /* Each agent's mark on the empty page, as Agent Plus draws it beside the agent's conversations (images/sidebar.svg and
    images/marks/), in the page's text colour. */
 const AGENT_MARKS = Object.freeze({
@@ -237,7 +244,7 @@ class ChatPanel {
    *     commands?(): object[], attachments?(): object, respondQuestion?(requestId: string, answer: object): unknown,
    *     checkBackground?(): unknown, id?: string },
    *   listModels: () => Promise<object[]>,
-   *   respond: (requestId: string, decision: string) => unknown,
+   *   respond: (requestId: string, decision: string, opts?: { message: string }) => unknown,
    *   history?: object[],
    *   model?: object,
    *   modelInfo?: (providerId: string, modelId: string) => object | null,
@@ -779,7 +786,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     const a = this.read('attachments', {});
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
       rewind: !!this.rewind, info: !!this.info, replyImages: !!this.loadImage, connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
-      detached: !!this.detached });
+      detached: !!this.detached, denyMessage: this.denyMessages() });
+  }
+
+  /* Whether the conversation's agent takes words with a denial (DENY_MESSAGE_ENGINES). */
+  denyMessages() {
+    return !!this.conversation && DENY_MESSAGE_ENGINES.has(this.conversation.engine);
   }
 
   /* Lists the models again, as is done after a provider is connected; the page then shows the new list. */
@@ -1156,7 +1168,10 @@ ${hl}<script src="${media('kit.js')}"></script>
       }
       case 'permission':
         if (PERMISSION_DECISIONS.includes(msg.decision) && msg.requestId) {
-          Promise.resolve().then(() => this.respond(String(msg.requestId), msg.decision)).catch((err) => this.showError(err));
+          const requestId = String(msg.requestId);
+          const message = msg.decision === 'deny' && this.denyMessages() && typeof msg.message === 'string' ? msg.message.trim().slice(0, MAX_DENY_MESSAGE) : '';
+          Promise.resolve().then(() => (message ? this.respond(requestId, msg.decision, { message }) : this.respond(requestId, msg.decision)))
+            .catch((err) => this.showError(err));
         }
         break;
       case 'viewDiff':

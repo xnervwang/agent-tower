@@ -91,11 +91,13 @@ function withModelChoice(inner, deps) {
       if (typeof inner.setOption !== 'function') return Promise.reject(new Error('This agent has no settings for a conversation.'));
       return Promise.resolve().then(() => inner.setOption(optionId, value));
     },
-    respond(requestId, decision) {
-      if (typeof inner.respondPermission === 'function') return inner.respondPermission(requestId, decision);
-      return typeof inner.respond === 'function' ? inner.respond(requestId, decision) : false;
+    /* `opts`, the user's words with a denial ({ message }), goes on only when it is given. */
+    respond(requestId, decision, opts) {
+      const more = opts && typeof opts === 'object' ? [opts] : [];
+      if (typeof inner.respondPermission === 'function') return inner.respondPermission(requestId, decision, ...more);
+      return typeof inner.respond === 'function' ? inner.respond(requestId, decision, ...more) : false;
     },
-    respondPermission(requestId, decision) { return facade.respond(requestId, decision); },
+    respondPermission(requestId, decision, opts) { return facade.respond(requestId, decision, opts); },
     history: () => (typeof inner.history === 'function' ? inner.history() : []),
     reload: () => (typeof inner.reload === 'function' ? Promise.resolve().then(() => inner.reload()) : Promise.reject(new Error("This agent doesn't support reloading a conversation."))),
     checkBackground: pass('checkBackground'),

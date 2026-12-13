@@ -1081,6 +1081,13 @@ body.vscode-high-contrast .exit-code {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+/* Why the agent asks, under the command's description, when it says more than that the command needs approval. */
+.perm-reason {
+  margin-top: 4px;
+  font-size: var(--small);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 .perm-detail {
   margin-top: 4px;
   padding: 0;
@@ -1147,6 +1154,25 @@ body.vscode-high-contrast .exit-code {
   min-width: 1em;
   opacity: 0.7;
   font-weight: 400;
+}
+/* The words to deny with, a text box under Deny as on Claude Code's request. */
+.perm-deny {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 6px;
+}
+.perm-deny::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+.perm-deny:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
 }
 /* Not one of the numbered answers: no frame until hovered, so only the highlighted answer looks picked. */
 .perm-actions button.diff {

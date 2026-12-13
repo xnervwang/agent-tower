@@ -485,7 +485,7 @@ function createHost(deps) {
     respondPermission(p) {
       const rec = recordOrThrow(p && p.key);
       const f = typeof rec.conv.respondPermission === 'function' ? rec.conv.respondPermission : rec.conv.respond;
-      return typeof f === 'function' ? f.call(rec.conv, p.requestId, p.decision) === true : false;
+      return typeof f === 'function' ? f.call(rec.conv, p.requestId, p.decision, ...(typeof p.message === 'string' ? [{ message: p.message }] : [])) === true : false;
     },
     respondQuestion(p) {
       const rec = recordOrThrow(p && p.key);

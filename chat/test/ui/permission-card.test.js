@@ -1,0 +1,281 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The permission card of the chat page: denying with a sentence, which the panel, the model-choice facade and the
+ * conversation host pass on to the engine's respondPermission(requestId, 'deny', { message }); the command's
+ * description under it and on its Bash row; and the allowSession button naming what it grants (allowRules,
+ * allowDirectories, allowMode on the request). The page's own logic is tested without the page (media/chat.js's
+ * ChatPage), with a look at its source where only the page can run it.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const vm = require('../../src/ui/view-model');
+const P = require('../../media/chat.js');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { withModelChoice } = require('../../src/host/model-choice');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+
+const ROOT = path.join(__dirname, '..', '..');
+const REPO = path.join(ROOT, '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
+const begin = () => vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 10 }, { type: 'userMessage', text: 'go', at: 10 }], vm.initialState(), 10);
+
+/* A panel over a conversation of `engine` whose answers are recorded with every argument the panel passed. */
+function setup(engine) {
+  const listeners = new Set();
+  const conversation = {
+    ...(engine ? { engine } : {}),
+    on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    send() {}, abort() {}, setModel: async () => {}, dispose() {},
+    attachments: () => ({ images: false, files: false, selection: false }),
+  };
+  const answers = [];
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [],
+    respond: (...args) => { answers.push(args); return true; } });
+  return { panel, chat, answers };
+}
+
+test('a Claude Code page offers the deny box, and its words reach respond() as the third argument only with a denial that has them', async () => {
+  const { panel, chat, answers } = setup('claude');
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.equal(posted(panel, 'caps').pop().denyMessage, true, 'the page shows the box');
+  panel.fromPage({ type: 'permission', requestId: 'p1', decision: 'deny', message: '  Use yarn test instead  ' });
+  panel.fromPage({ type: 'permission', requestId: 'p2', decision: 'deny' });
+  panel.fromPage({ type: 'permission', requestId: 'p3', decision: 'deny', message: '   ' });
+  panel.fromPage({ type: 'permission', requestId: 'p4', decision: 'allowOnce', message: 'ignored' });
+  panel.fromPage({ type: 'permission', requestId: 'p5', decision: 'deny', message: 42 });
+  panel.fromPage({ type: 'permission', requestId: 'p6', decision: 'deny', message: 'x'.repeat(5000) });
+  await settle();
+  assert.deepEqual(answers.slice(0, 5), [
+    ['p1', 'deny', { message: 'Use yarn test instead' }],
+    ['p2', 'deny'],
+    ['p3', 'deny'],
+    ['p4', 'allowOnce'],
+    ['p5', 'deny'],
+  ], 'trimmed; a plain denial, an empty box, words with an allowance and words that are not text call it with two arguments');
+  assert.equal(answers[5][2].message.length, 4000, 'a sentence is cut to 4000 characters');
+  chat.dispose();
+});
+
+test('an OpenCode or Codex page has no deny box, and words sent for one are not passed on', async () => {
+  for (const engine of [undefined, 'opencode', 'codex']) {
+    const { panel, chat, answers } = setup(engine);
+    panel.fromPage({ type: 'ready' });
+    await settle();
+    assert.equal(posted(panel, 'caps').pop().denyMessage, false, String(engine));
+    panel.fromPage({ type: 'permission', requestId: 'p1', decision: 'deny', message: 'Use yarn test instead' });
+    await settle();
+    assert.deepEqual(answers, [['p1', 'deny']], String(engine));
+    chat.dispose();
+  }
+});
+
+test('the model-choice facade passes the words of a denial on to the conversation, and nothing more without them', () => {
+  const calls = [];
+  const inner = { on: () => () => {}, respondPermission: (...a) => { calls.push(a); return true; } };
+  const f = withModelChoice(inner, { needsChoice: false });
+  assert.equal(f.respond('p1', 'deny', { message: 'Run it with --watch' }), true);
+  f.respond('p2', 'deny');
+  f.respondPermission('p3', 'deny', { message: 'No' });
+  f.respondPermission('p4', 'allowOnce');
+  assert.deepEqual(calls, [['p1', 'deny', { message: 'Run it with --watch' }], ['p2', 'deny'], ['p3', 'deny', { message: 'No' }], ['p4', 'allowOnce']]);
+  const older = [];
+  const g = withModelChoice({ on: () => () => {}, respond: (...a) => { older.push(a); return true; } }, { needsChoice: false });
+  g.respond('p5', 'deny', { message: 'Stop' });
+  assert.deepEqual(older, [['p5', 'deny', { message: 'Stop' }]], "a conversation with only respond() gets them too");
+});
+
+test('through the conversation host, a denial with words reaches the engine\'s respondPermission with { message }, and one without with two arguments', async () => {
+  const H = (f) => require(path.join(REPO, 'src', 'agent-host', f));
+  const { dirs } = H('dirs.js');
+  const { createHost } = H('host.js');
+  const remote = H('remote.js');
+  const { createFakeEngine } = require(path.join(REPO, 'test', 'fake-host-engine.js'));
+  const { createBackend: createRouter } = require(path.join(REPO, 'src', 'engines', 'index.js'));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'perm-card-'));
+  const d = dirs(base);
+  const fake = createFakeEngine();
+  /* The engine's conversations record every argument respondPermission gets. */
+  const got = [];
+  const recorded = (c) => {
+    if (c.recording) return c;
+    const own = c.respondPermission;
+    c.respondPermission = (...a) => { got.push(a); return own.apply(c, a); };
+    c.recording = true;
+    return c;
+  };
+  const createSession = fake.engine.createSession;
+  fake.engine.createSession = async (...a) => recorded(await createSession(...a));
+  const session = fake.engine.session;
+  fake.engine.session = async (...a) => recorded(await session(...a));
+  const host = createHost({ d, version: 't', log: () => {}, descendants: async () => 0, idleConversationMs: 60000, idleHostMs: 60000,
+    makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
+    onExit: () => {} });
+  const until = async (f, ms = 5000) => { const end = Date.now() + ms; while (!f() && Date.now() < end) await settle(20); return f(); };
+  try {
+    assert.deepEqual(await host.listen(), { listening: true });
+    const w = remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000, engines: { opencode: { channels: () => [], storageDir: base } } });
+    const c = await w.createSession(base, {});
+    await c.history();
+    const seen = [];
+    c.on((ev) => seen.push(ev));
+    const ask = async () => {
+      const before = seen.filter((e) => e.type === 'permission').length;
+      const turn = c.send('ask');
+      await until(() => seen.filter((e) => e.type === 'permission').length > before);
+      return { turn, requestId: seen.filter((e) => e.type === 'permission').pop().requestId };
+    };
+    const first = await ask();
+    assert.equal(c.respondPermission(first.requestId, 'deny', { message: 'Use yarn test instead' }), true);
+    await first.turn;
+    const second = await ask();
+    assert.equal(c.respondPermission(second.requestId, 'deny'), true);
+    await second.turn;
+    await until(() => got.length >= 2);
+    assert.deepEqual(got, [[first.requestId, 'deny', { message: 'Use yarn test instead' }], [second.requestId, 'deny']]);
+    c.dispose();
+    await w.dispose();
+  } finally {
+    await host.close();
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('the deny box: Enter denies with its words, Escape only leaves it, and its words go with any denial from the card', () => {
+  assert.equal(P.denyKey({ key: 'Enter' }), 'deny');
+  for (const e of [{ key: 'Enter', shiftKey: true }, { key: 'Enter', ctrlKey: true }, { key: 'Enter', isComposing: true }, { key: 'Enter', keyCode: 229 }, { key: 'a' }, null]) {
+    assert.equal(P.denyKey(e), '', JSON.stringify(e));
+  }
+  assert.equal(P.denyKey({ key: 'Escape' }), 'leave');
+  assert.equal(P.denyKey({ key: 'Escape', ctrlKey: true }), '');
+  assert.equal(P.denyWords('  Use yarn  '), 'Use yarn');
+  assert.equal(P.denyWords(undefined), '');
+  assert.equal(P.denyWords('y'.repeat(P.DENY_MAX + 10)).length, P.DENY_MAX);
+  assert.match(PAGE, /entry\.denyBox\.placeholder = `Tell \$\{AGENT\} what to do instead`;/);
+  assert.match(PAGE, /entry\.actions\.append\(\.\.\.entry\.decide, entry\.denyBox, entry\.diffBtn\);/, 'under Deny');
+  assert.match(PAGE, /if \(act === 'leave'\) input\.focus\(\);\n\s*else if \(entry\.item && !entry\.item\.decision && !entry\.sent\) answer\(entry, 'deny'\);/, 'Escape gives the focus back to the message box');
+  assert.match(PAGE, /e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);/, "the page's Esc, which stops the turn, does not see the box's");
+  const answer = /function answer\(entry, decision\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(answer, /const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.denyWords\(entry\.denyBox\.value\) : '';/);
+  assert.match(answer, /if \(document\.activeElement === entry\.denyBox\) entry\.denyBox\.blur\(\);/, 'so that the message box takes the focus back');
+  assert.match(answer, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\) \}\);/);
+  assert.match(PAGE, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;/, 'only where the agent passes the words on');
+  assert.match(PAGE, /denyMessage: m\.denyMessage === true \};\n\s*for \(const e of nodes\.values\(\)\) if \(e\.item && e\.item\.kind === 'permission'\) paintDeny\(e\);/, 'a card drawn before the caps came gets its box');
+  assert.match(CSS, /\.perm-deny \{[^}]*border-radius: 6px;/);
+  assert.match(CSS, /\.perm-deny \{[^}]*background: var\(--vscode-input-background\);/);
+});
+
+test("under a command the card shows the call's description, and the agent's reason only when it says more than that the command needs approval", () => {
+  const claude = { kind: 'command', tool: 'Bash', summary: 'Run the test suite', command: 'npm test', detail: 'This command requires approval', description: 'Run the test suite' };
+  assert.equal(P.requestLines(claude, false).desc, 'Run the test suite');
+  assert.equal(P.requestReason(claude), '', 'the reason Claude Code gives for any command is left out, as its panel does');
+  const piped = { ...claude, detail: "The parts of this pipe can't be checked one by one, so the command needs approval" };
+  assert.equal(P.requestLines(piped, false).desc, 'Run the test suite');
+  assert.equal(P.requestReason(piped), piped.detail, 'a reason of its own stays, on a line under the description');
+  const bare = { kind: 'command', tool: 'Bash', summary: 'This command requires approval', command: 'npm test', detail: 'This command requires approval' };
+  assert.equal(P.requestLines(bare, false).desc, 'This command requires approval', 'without a description the reason is the line');
+  assert.equal(P.requestReason(bare), '');
+  const opencode = { kind: 'command', tool: 'bash', summary: 'Run npm test', command: 'npm test', detail: 'Run the test suite', description: 'Run the test suite' };
+  assert.equal(P.requestLines(opencode, false).desc, 'Run the test suite');
+  assert.equal(P.requestReason(opencode), '', 'said once');
+  const codex = { kind: 'command', tool: 'shell', summary: 'curl x', command: 'curl x', detail: 'Needs network access' };
+  assert.equal(P.requestLines(codex, false).desc, 'Needs network access', "Codex's reason, with no description, as before");
+  assert.equal(P.requestReason({ kind: 'edit', tool: 'Edit', summary: 'Edit a.js', detail: 'why', description: 'd' }), '', 'only under a command');
+  assert.equal(P.requestLines(claude, true).desc, '', 'an answered request is one row');
+  assert.match(PAGE, /const reason = decided \? '' : P\.requestReason\(req\);\n\s*put\(entry\.reason, reason\);\n\s*entry\.reason\.hidden = !reason;/);
+  assert.match(CSS, /\.perm-reason \{[^}]*color: var\(--muted\);/);
+});
+
+test("a request takes the description of the call it asks for when it brings none, and its own when it does", () => {
+  let s = begin();
+  s = vm.reduce(s, { type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'npm test', description: 'Run the test suite' }, at: 11 }, 11);
+  s = vm.reduce(s, { type: 'permission', requestId: 'p1', toolId: 'c1', request: { kind: 'command', tool: 'Bash', summary: 'Run the test suite', command: 'npm test', detail: 'This command requires approval' } }, 12);
+  const req = s.items.find((it) => it.kind === 'permission').request;
+  assert.equal(req.description, 'Run the test suite');
+  assert.equal(req.detail, 'This command requires approval', 'the reason stays as the engine gave it');
+  let t = begin();
+  t = vm.reduce(t, { type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'npm test', description: 'Run the tests' }, at: 11 }, 11);
+  t = vm.reduce(t, { type: 'permission', requestId: 'p1', toolId: 'c1', request: { kind: 'command', tool: 'Bash', command: 'npm test', description: 'Run the unit tests' } }, 12);
+  assert.equal(t.items.find((it) => it.kind === 'permission').request.description, 'Run the unit tests');
+  let u = begin();
+  u = vm.reduce(u, { type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' }, at: 11 }, 11);
+  u = vm.reduce(u, { type: 'permission', requestId: 'p1', toolId: 'c1', request: { kind: 'command', tool: 'Bash', command: 'ls' } }, 12);
+  assert.equal('description' in u.items.find((it) => it.kind === 'permission').request, false, 'none to take');
+});
+
+test('a shell row is named by what its command does, with the command shown when it opens; other rows are as they were', () => {
+  const row = (name, input) => {
+    const s = vm.reduce(begin(), { type: 'toolCall', id: 'c1', name, input, at: 11 }, 11);
+    return s.items.find((it) => it.kind === 'tool');
+  };
+  const bash = row('Bash', { command: 'npm test', description: 'Run the test suite' });
+  assert.deepEqual([bash.summary, bash.description, P.inputText(bash.input)], ['Run the test suite', 'Run the test suite', 'npm test'], "Claude Code's Bash: the description on the row, the command in IN");
+  const oc = row('bash', { command: 'git status', description: 'Show working tree status', timeout: 1000 });
+  assert.deepEqual([oc.summary, P.inputText(oc.input)], ['Show working tree status', 'git status'], "OpenCode's bash has the same field");
+  assert.equal(row('PowerShell', { command: 'Get-ChildItem', description: 'List the files' }).summary, 'List the files');
+  const plain = row('Bash', { command: 'npm test' });
+  assert.deepEqual([plain.summary, 'description' in plain], ['npm test', false], 'a command with no description is named by the command');
+  assert.equal(row('Bash', { command: 'npm test', description: '   ' }).summary, 'npm test', 'nor with an empty one');
+  assert.equal(row('exec_command', { cmd: 'ls -la' }).summary, 'ls -la', "Codex's command, which has no description");
+  assert.equal(row('shell', { command: ['bash', '-lc', 'ls'] }).summary.includes('bash'), true, "Codex's older shell call");
+  const other = row('mcp__tracker__create', { command: 'open', description: 'A ticket body' });
+  assert.deepEqual([other.summary, 'description' in other], ['open', false], 'a tool other than a shell keeps its own summary');
+  const two = row('Bash', { command: 'make', description: 'Build it\nand more' });
+  assert.equal(two.summary, 'Build it', 'one line');
+  const sub = vm.reduceAll([
+    { type: 'turnStart', turnId: 't1', at: 1 },
+    { type: 'toolCall', id: 'a1', name: 'Agent', input: { description: 'Look around', prompt: 'Look' }, at: 2 },
+    { type: 'subagent', childId: 'ses_c', title: 'Look around', status: 'running', toolId: 'a1', event: { type: 'toolCall', id: 's1', name: 'Bash', input: { command: 'ls', description: 'List files' }, at: 3 } },
+  ], vm.initialState(), 3);
+  assert.equal(sub.items.find((it) => it.kind === 'tool').child.entries[0].summary, 'List files', "a subagent's step names its command the same way");
+});
+
+test('the allowSession button names what it grants, as Claude Code does, and keeps its own words without a grant', () => {
+  const label = (req) => P.allowLabel(req);
+  assert.deepEqual(label({ allowRules: [{ tool: 'Bash', content: 'npm test:*', destination: 'localSettings' }] }),
+    { text: 'Allow npm test * in this project (just you)', title: 'Bash(npm test:*)\nSaved for you alone in this project' });
+  assert.equal(label({ allowRules: [{ tool: 'Bash', content: 'npm run build', destination: 'projectSettings' }] }).text, 'Allow npm run build in this project (shared)');
+  assert.equal(label({ allowRules: [{ tool: 'WebFetch', destination: 'userSettings' }] }).text, 'Allow WebFetch in all projects', 'a rule on the whole tool names the tool');
+  assert.equal(label({ allowRules: [{ tool: 'Read', content: '//w/docs/**', destination: 'session' }] }).text, 'Allow //w/docs/** for this session');
+  assert.equal(label({ allowRules: [{ tool: 'Bash', content: 'git add:*', destination: 'localSettings' }, { tool: 'Bash', content: 'git commit:*', destination: 'localSettings' }] }).text,
+    'Allow git add * and git commit * in this project (just you)');
+  const three = label({ allowRules: ['a:*', 'b:*', 'c:*'].map((content) => ({ tool: 'Bash', content, destination: 'localSettings' })) });
+  assert.deepEqual(three, { text: 'Allow a * and 2 more in this project (just you)', title: 'Bash(a:*)\nBash(b:*)\nBash(c:*)\nSaved for you alone in this project' });
+  const long = label({ allowRules: [{ tool: 'Bash', content: `${'x'.repeat(80)}:*`, destination: 'localSettings' }] });
+  assert.equal(long.text, `Allow ${'x'.repeat(39)}… in this project (just you)`, 'a long rule is cut');
+  assert.equal(long.title.split('\n')[0], `Bash(${'x'.repeat(80)}:*)`, 'and the tooltip has it whole');
+  assert.equal(label({ allowRules: [{ tool: 'Bash', content: 'echo a\necho b', destination: 'localSettings' }] }).text, 'Allow echo a⏎echo b in this project (just you)', 'on one line');
+  assert.equal(label({ allowDirectories: [{ path: '/home/u/work/other/docs', destination: 'session' }] }).text, 'Allow access to …/other/docs/ for this session', 'a folder by its last two names');
+  assert.equal(label({ allowDirectories: [{ path: '/a/b', destination: 'session' }, { path: '/c', destination: 'session' }] }).text, 'Allow access to 2 folders for this session');
+  assert.equal(label({ allowRules: [{ tool: 'Read', content: '//x/**', destination: 'session' }], allowDirectories: [{ path: '/x', destination: 'session' }] }).text,
+    'Allow //x/** and access to /x/ for this session');
+  assert.deepEqual(label({ allowMode: { mode: 'acceptEdits', destination: 'session' } }),
+    { text: 'Allow all edits and deletes for this session', title: 'Switches the permission mode to Edit automatically\nNot saved: it lasts until this session ends' });
+  assert.equal(label({ allowRules: [{ tool: 'Bash', content: 'ls:*' }] }).text, 'Allow ls * from now on', 'a place it does not know');
+  for (const req of [null, {}, { allowRules: [] }, { allowRules: [null, { content: 'x' }, 'Bash'] }, { allowMode: { mode: 'plan', destination: 'session' } }, { allowDirectories: [{ path: '' }] }]) {
+    assert.equal(label(req), null, JSON.stringify(req));
+  }
+  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req\);\n\s*put\(entry\.decide\[1\], grant \? grant\.text : 'Allow in this project'\);\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
+    'drawn on the second answer, with the words it has had without a grant');
+  assert.match(PAGE, /button\('allowSession', 'Allow in this project', ''\),/);
+});
+
+test('what the request says allowSession grants comes to the page with the request', () => {
+  let s = begin();
+  const allowRules = [{ tool: 'Bash', content: 'npm test:*', destination: 'localSettings' }];
+  s = vm.reduce(s, { type: 'permission', requestId: 'p1', request: { kind: 'command', tool: 'Bash', command: 'npm test', allowRules, allowMode: { mode: 'acceptEdits', destination: 'session' } } }, 12);
+  const req = s.items.find((it) => it.kind === 'permission').request;
+  assert.deepEqual([req.allowRules, req.allowMode], [allowRules, { mode: 'acceptEdits', destination: 'session' }]);
+  assert.equal(P.allowLabel(req).text, 'Allow npm test * in this project (just you)', 'rules come before the mode');
+});

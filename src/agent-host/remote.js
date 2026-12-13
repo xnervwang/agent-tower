@@ -389,10 +389,10 @@ function connectHost(options = {}) {
       },
       commands() { return Array.isArray(p.snap.commands) ? p.snap.commands : []; },
       attachments() { return p.snap.attachments && typeof p.snap.attachments === 'object' ? p.snap.attachments : { images: false, files: true, selection: true }; },
-      respondPermission(requestId, decision) {
+      respondPermission(requestId, decision, opts) {
         if (!open.has(requestId)) return false;
         open.delete(requestId);
-        c.request('respondPermission', { key: p.key, requestId, decision }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        c.request('respondPermission', { key: p.key, requestId, decision, ...(opts && typeof opts.message === 'string' ? { message: opts.message } : {}) }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
         return true;
       },
       respondQuestion(requestId, answer) {

@@ -12,7 +12,7 @@
  * Messages in:  reset { items, head }, update { items, head }, models { models, current, error },
  *               options { options: [{ id, name, value, values: [{ value, name, description? }] }] },
  *               commands { commands: [{ name, description }] },
- *               caps { images, files, selection, rewind, info, replyImages, connect, forkFrom, detached },
+ *               caps { images, files, selection, rewind, info, replyImages, connect, forkFrom, detached, denyMessage },
  *               selection { label, context: { selection, file } }, selectionAdded { item }, files { seq, query, items },
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
@@ -20,8 +20,9 @@
  *               prefill { id, text }, draftMessage { id, text }, focus, agentMap { shown, me, background, detached, runs,
  *               subagents }, stopWork { key, ok }, view { focus, pin, toggle }, paths { results: [{ path, ok }] },
  *               supervisorBadge { mode, ui }, supervisors { keys }, note { text }; each carries the extension host's `now`.
- * Messages out: ready { tz }, send { text, images?, files?, ranges?, selections?, context? }, abort, permission, question
- *               { requestId, action, values }, viewDiff, setModel, setOption, reloadModels, connectProvider, copy,
+ * Messages out: ready { tz }, send { text, images?, files?, ranges?, selections?, context? }, abort, permission
+ *               { requestId, decision, message? }, question { requestId, action, values }, viewDiff, setModel,
+ *               setOption, reloadModels, connectProvider, copy,
  *               openLink, findFiles { query, seq }, addSelection, planBarOpen { part: 'plan' | 'answer', row? }, rewind
  *               { itemId }, forkFrom { itemId }, info, setSound { on }, image { id, src }, background, stopWork { key },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
@@ -344,11 +345,12 @@
   }
 
   /* The lines of a permission request, as Claude Code lays one out: the question naming the tool, the call on a line
-     of its own (a command in monospace), the command's description, and any other detail. An answered request is one
-     row whose title says what was asked. */
+     of its own (a command in monospace), the command's description, and any other detail. Under a command, the call's
+     own description (`description`) comes before the agent's reason for asking (`detail`), as on Claude Code's panel.
+     An answered request is one row whose title says what was asked. */
+  const text = (v) => (typeof v === 'string' ? v : '');
   function requestLines(req, decided) {
     const r = req && typeof req === 'object' ? req : {};
-    const text = (v) => (typeof v === 'string' ? v : '');
     const command = text(r.command);
     const summary = text(r.summary);
     const detail = text(r.detail);
@@ -356,8 +358,85 @@
       const shown = command || detail;
       return { label: 'Permission', tool: text(r.tool), summary, what: '', mono: false, desc: '', detail: shown && shown !== summary ? shown : '' };
     }
+    const described = text(r.description).trim();
     return { label: 'Allow', tool: `${text(r.tool) || 'this'}?`, summary: '', what: command || summary, mono: !!command,
-      desc: command && detail !== command ? detail : '', detail: !command && detail !== summary ? detail : '' };
+      desc: command ? described || (detail !== command ? detail : '') : '', detail: !command && detail !== summary ? detail : '' };
+  }
+  /* The reason Claude Code gives for asking about any command it has no rule for. Its panel leaves that out and shows
+     only the reasons that tell something, such as which part of a pipe needs approval. */
+  const ANY_COMMAND_REASON = /^This command requires approval\.?$/i;
+  /* The agent's reason for asking, on a line under a command's description, when it says something of its own; '' when
+     the request has no description (the reason is then the description line), no reason, or the generic one. */
+  function requestReason(req) {
+    const r = req && typeof req === 'object' ? req : {};
+    const described = text(r.description).trim();
+    const detail = text(r.detail).trim();
+    if (!text(r.command) || !described || !detail || detail === described || detail === text(r.command) || ANY_COMMAND_REASON.test(detail)) return '';
+    return detail;
+  }
+
+  /* Where allowSession keeps what it grants, by the `destination` of a grant (Claude Code's settings files), in the
+     words of Claude Code's panel; the tooltip says what that means. */
+  const ALLOW_PLACES = {
+    localSettings: ['in this project (just you)', 'Saved for you alone in this project'],
+    projectSettings: ['in this project (shared)', "Saved in this project's shared settings"],
+    userSettings: ['in all projects', 'Saved in your settings for every project'],
+    session: ['for this session', 'Not saved: it lasts until this session ends'],
+  };
+  const ALLOW_SHOWN = 40;
+  const oneRow = (s) => s.replace(/\r\n|[\r\n\v\f\u0085\u2028\u2029]/g, '\u23ce');
+  const cut = (s, n) => ([...s].length > n ? `${[...s].slice(0, n - 1).join('')}…` : s);
+  /* A grant's name on the button: a rule's content (a command prefix `x:*` as `x *`, as Claude Code's panel shows it),
+     or its tool for a rule on the whole tool; and the rule in full, `Tool(content)`, for the tooltip. */
+  function ruleNames(rule) {
+    const tool = oneRow(text(rule.tool));
+    const content = oneRow(text(rule.content));
+    if (!content) return { label: cut(tool, ALLOW_SHOWN), full: tool };
+    const prefix = /^(.+):\*$/.exec(content);
+    return { label: cut(prefix ? `${prefix[1]} *` : content, ALLOW_SHOWN), full: `${tool}(${content})` };
+  }
+  /* A folder by its last two names, as Claude Code's panel shows one. */
+  function folderLabel(p) {
+    const sep = /^[A-Za-z]:[\\/]|^\\\\/.test(p) ? '\\' : '/';
+    const parts = p.split(/[\\/]+/).filter(Boolean);
+    const kept = parts.slice(-2).map((x) => cut(x, 32));
+    const lead = parts.length > 2 ? `…${sep}` : p.startsWith(sep) || p.startsWith('/') ? sep : '';
+    return `${lead}${kept.join(sep)}${sep}`;
+  }
+  /* The words of the allowSession button and its tooltip, from what the request says that answer grants: `allowRules`
+     ([{ tool, content?, destination }], a rule on the whole tool without content), `allowDirectories` ([{ path,
+     destination }]) and `allowMode` ({ mode, destination }). Null when it says none of these, or only a mode other
+     than acceptEdits; the button then keeps its own words. */
+  function allowLabel(req) {
+    const r = req && typeof req === 'object' ? req : {};
+    const rules = (Array.isArray(r.allowRules) ? r.allowRules : []).filter((x) => x && typeof x === 'object' && text(x.tool));
+    const dirs = (Array.isArray(r.allowDirectories) ? r.allowDirectories : []).filter((x) => x && typeof x === 'object' && text(x.path));
+    const mode = r.allowMode && typeof r.allowMode === 'object' && r.allowMode.mode === 'acceptEdits' ? r.allowMode : null;
+    const first = rules[0] || dirs[0] || mode;
+    if (!first) return null;
+    const [where, tip] = ALLOW_PLACES[first.destination] || ['from now on', ''];
+    const named = rules.map(ruleNames);
+    const ruleWords = named.length === 1 ? named[0].label : named.length === 2 ? `${named[0].label} and ${named[1].label}`
+      : named.length ? `${named[0].label} and ${named.length - 1} more` : '';
+    const dirWords = dirs.length === 1 ? folderLabel(oneRow(dirs[0].path)) : dirs.length ? `${dirs.length} folders` : '';
+    const words = ruleWords && dirWords ? `${ruleWords} and access to ${dirWords}` : ruleWords || (dirWords ? `access to ${dirWords}` : 'all edits and deletes');
+    const title = [...named.map((n) => n.full), ...dirs.map((d) => oneRow(d.path)), ...(!rules.length && !dirs.length ? ['Switches the permission mode to Edit automatically'] : []), tip].filter(Boolean).join('\n');
+    return { text: `Allow ${words} ${where}`, title };
+  }
+
+  /* The longest sentence a denial carries. */
+  const DENY_MAX = 4000;
+  /* The words typed to deny a request with, as they are sent; '' denies with none. */
+  function denyWords(v) {
+    return String(v == null ? '' : v).trim().slice(0, DENY_MAX);
+  }
+  /* What a key in a request's deny box does: 'deny' for Enter, which denies with its words, 'leave' for Escape, which
+     only leaves the box (a second Esc then stops the turn), and '' for any other key or one typed into an IME. */
+  function denyKey(e) {
+    if (!e || e.isComposing || e.keyCode === 229) return '';
+    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) return 'deny';
+    if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) return 'leave';
+    return '';
   }
 
   /* True while `question` waits: the call is then drawn as the row Claude Code keeps in the log, its time and
@@ -577,7 +656,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, pathParts, inputText, OUT_OVER };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, pathParts, inputText, OUT_OVER };
 }));
 
 (function () {
@@ -691,7 +770,7 @@
   let endTop = -1;
 
   /* Page features the extension turned on (caps). */
-  let caps = { images: false, files: false, selection: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false };
+  let caps = { images: false, files: false, selection: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false };
   let lastModels = null;
   let composerSet = { ctrlEnter: false, attachFile: true, attachSelection: true };
   /* What the editor offers ({ selection, file }), and the keys of what the user removed from this message. */
@@ -1509,12 +1588,29 @@
           button('allowSession', 'Allow in this project', ''),
           button('deny', 'Deny', ''),
         ];
+        /* The words to deny with, under Deny, as on Claude Code's request: Deny, 3 or Enter in the box sends them with
+           the denial. Shown only for an agent that passes them on (caps.denyMessage). */
+        entry.denyBox = el('input', 'perm-deny');
+        entry.denyBox.type = 'text';
+        entry.denyBox.maxLength = P.DENY_MAX;
+        entry.denyBox.placeholder = `Tell ${AGENT} what to do instead`;
+        entry.denyBox.setAttribute('aria-label', `Tell ${AGENT} what to do instead. Enter denies the request with these words.`);
+        entry.denyBox.hidden = true;
+        entry.denyBox.addEventListener('keydown', (e) => {
+          const act = P.denyKey(e);
+          if (!act) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (act === 'leave') input.focus();
+          else if (entry.item && !entry.item.decision && !entry.sent) answer(entry, 'deny');
+        });
         entry.diffBtn = el('button', 'diff', 'View diff');
         entry.diffBtn.type = 'button';
-        entry.actions.append(...entry.decide, entry.diffBtn);
+        entry.actions.append(...entry.decide, entry.denyBox, entry.diffBtn);
         entry.hint = el('div', 'prompt-hint', 'Press 1, 2 or 3 to answer · Esc stops the turn');
         entry.result = el('div', 'perm-result');
-        entry.el.append(meta, entry.heading, entry.what, entry.desc, entry.detail, entry.path, entry.cardDiff, entry.actions, entry.hint, entry.result);
+        entry.reason = el('div', 'perm-reason');
+        entry.el.append(meta, entry.heading, entry.what, entry.desc, entry.reason, entry.detail, entry.path, entry.cardDiff, entry.actions, entry.hint, entry.result);
         break;
       }
       case 'question': {
@@ -1838,6 +1934,9 @@
         entry.what.hidden = !lines.what;
         entry.desc.textContent = lines.desc;
         entry.desc.hidden = !lines.desc;
+        const reason = decided ? '' : P.requestReason(req);
+        put(entry.reason, reason);
+        entry.reason.hidden = !reason;
         entry.detail.textContent = lines.detail;
         entry.detail.hidden = !lines.detail;
         /* The file by its name, then the folder it is in. */
@@ -1849,6 +1948,11 @@
           b.hidden = decided;
           if (!decided && !entry.sent) b.disabled = false;
         }
+        /* allowSession says what it grants when the request names it: `npm test *`, a folder, or all edits. */
+        const grant = decided ? null : P.allowLabel(req);
+        put(entry.decide[1], grant ? grant.text : 'Allow in this project');
+        entry.decide[1].title = grant ? grant.title : '';
+        paintDeny(entry);
         entry.diffBtn.hidden = !req.hasDiff;
         /* The change of the call it asks for: the whole file's when the request brought its texts. */
         const call = item.toolItem ? nodes.get(item.toolItem) : null;
@@ -2773,11 +2877,22 @@
     foldedAsks = P.foldedRequests(foldedAsks, requestId, on);
     keep({ foldedRequests: foldedAsks });
   }
+  /* A denial carries what the request's deny box holds, when the box is shown. The box gives up the focus first, so
+     that the message box can take it back. */
   function answer(entry, decision) {
     entry.sent = true;
     for (const b of entry.decide) b.disabled = true;
-    api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision });
+    const message = decision === 'deny' && !entry.denyBox.hidden ? P.denyWords(entry.denyBox.value) : '';
+    if (document.activeElement === entry.denyBox) entry.denyBox.blur();
+    entry.denyBox.disabled = true;
+    api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision, ...(message ? { message } : {}) });
     noteAsks();
+  }
+  /* The deny box of an open request, for an agent that takes words with a denial. */
+  function paintDeny(entry) {
+    const open = !!entry.item && !entry.item.decision;
+    entry.denyBox.hidden = !open || !caps.denyMessage;
+    entry.denyBox.disabled = !open || !!entry.sent;
   }
   /* As in Claude Code's panel, the message box takes the focus back 100 ms after no permission request or question is
      left waiting for an answer, answered here or elsewhere; not while the focus is in another text field, a list or
@@ -3928,7 +4043,8 @@
       if (document.activeElement === input) updateMenu();
     } else if (m.type === 'caps') {
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
-        connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true };
+        connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, denyMessage: m.denyMessage === true };
+      for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       renderAttachments();
       if (lastModels) applyModels(lastModels);
       infoBtn.hidden = !caps.info;

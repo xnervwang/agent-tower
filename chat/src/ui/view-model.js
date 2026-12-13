@@ -38,8 +38,11 @@
  * A tool item may also carry `change` (changeOf: the rows of what an edit, write or patch changes, replaced by the whole
  * file's change once a permission request brings it; a permission item carries the same, or its call's change when the
  * request brings no texts or only the strings the call already has), `todos` (todowrite's list), `file` (the file it reads or
- * writes, which the page links once the extension has found it) and `permissionItem` (the permission request it
- * waits on, while that request is open; the request's `toolItem` names the call back).
+ * writes, which the page links once the extension has found it), `description` (what a shell call says its command
+ * does, which also names its row) and `permissionItem` (the permission request it waits on, while that request is
+ * open; the request's `toolItem` names the call back). A permission item's `request` is the event's, with the call's
+ * `description` when the request brings none of its own; what answering it with allowSession grants (`allowRules`,
+ * `allowDirectories`, `allowMode`, which the page names on that button) comes through as the engine sent it.
  *
  * A message that a supervisor conversation sent for the user starts with a line naming the supervisor by its key
  * (supervisorOf, by src/shared/supervisor-line.js): a Claude Code session id, or `<sourceId>:<sessionId>` for a Codex
@@ -261,9 +264,12 @@ function oneLine(s, max = 200) {
 }
 
 /* The words after a tool's name on its card: the command, path or pattern it was called with, or the questions of
-   OpenCode's question tool. */
+   OpenCode's question tool. A shell command that says what it does (Claude Code's Bash, OpenCode's bash) is named by
+   that description, as the Claude Code panel names it; the command shows when the row opens. */
 function summarizeInput(name, input) {
   if (!input || typeof input !== 'object') return '';
+  const described = shellDescription(name, input);
+  if (described) return oneLine(described);
   if (typeof input.command === 'string') return oneLine(input.command);
   if (Array.isArray(input.questions)) {
     const asked = input.questions.map((q) => q && (q.question || q.header)).filter((q) => typeof q === 'string' && q);
@@ -291,6 +297,13 @@ function exitFailed(name, content) {
   if (!SHELLS.has(String(name || ''))) return false;
   const m = /(?:^|\n)\s*Exit code:?\s*(-?\d+)\s*$/.exec(String(content || ''));
   return !!m && Number(m[1]) !== 0;
+}
+/* The shell tools whose input may carry a `description` of the command beside it. */
+const DESCRIBED_SHELLS = new Set([...SHELLS, 'PowerShell']);
+/* What a shell call says its command does, or '' for any other call or one that says nothing. */
+function shellDescription(name, input) {
+  if (!DESCRIBED_SHELLS.has(String(name || '')) || !input || typeof input.command !== 'string') return '';
+  return typeof input.description === 'string' ? input.description.trim() : '';
 }
 
 function inputText(input) {
@@ -912,12 +925,14 @@ function reduce(s, ev, now) {
       const todos = todosOf(ev.name, ev.input);
       const file = fileOf(ev.input, change);
       const prompt = SUBAGENT_CALLS.has(ev.name) && ev.input && typeof ev.input.prompt === 'string' ? clip(ev.input.prompt) : null;
+      const described = shellDescription(ev.name, ev.input);
       const r = append(s, {
         kind: 'tool', turn: s.turn.id, at, toolId: ev.id, name: ev.name || 'tool',
         /* A patch names its files only inside its text, whose first line says nothing. */
         summary: todos ? todoSummary(todos) : change && change.kind === 'patch' && change.path ? oneLine(change.path) : summarizeInput(ev.name, ev.input), input: inputText(ev.input),
         state: 'running', result: '', doneAt: null,
         ...(change ? { change } : {}), ...(todos ? { todos } : {}), ...(file ? { file } : {}), ...(prompt != null ? { prompt } : {}),
+        ...(described ? { description: described.slice(0, 2000) } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
       });
       return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id } } };
@@ -960,9 +975,11 @@ function reduce(s, ev, now) {
         && sameRows(changeOf('edit', { oldString: typeof diff.before === 'string' ? diff.before : '', newString: diff.after }), call.change);
       const whole = texts && !ownStrings ? changeOfTexts(diff.path || req.path, diff.before, diff.after) : null;
       const change = whole || (call && call.change) || null;
+      /* What the call says it does: the request's own description, or else that of the call it asks for. */
+      const described = typeof req.description === 'string' && req.description.trim() ? req.description.trim() : (call && call.description) || '';
       const r = append(s, {
         kind: 'permission', turn: s.turn.id, at, requestId: ev.requestId,
-        request: { ...rest, hasDiff: !!(diff && typeof diff === 'object') }, decision: null,
+        request: { ...rest, hasDiff: !!(diff && typeof diff === 'object'), ...(described ? { description: described } : {}) }, decision: null,
         ...(change ? { change } : {}),
         ...(asking ? { toolItem: asking } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
