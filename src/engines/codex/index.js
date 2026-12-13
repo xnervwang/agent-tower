@@ -27,6 +27,13 @@ const ID = 'codex';
 const LABEL = 'Codex';
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LIST_LIMIT = 100;
+const LIST_PAGES = 3;
+/* The sources of the conversations a person had, as Codex names them: its terminal interface, an editor, and an
+   app-server client such as this one. `codex exec` runs and subagents' conversations are left out. */
+const LIST_SOURCES = Object.freeze(['cli', 'vscode', 'appServer']);
+const RESUME_RETRY_MS = 2000;
+/* An app-server lets go of a conversation's lock up to about a minute after it was let go. */
+const MOVE_WAIT_MS = 75000;
 const MODEL_PAGES = 5;
 
 /* The codex program Codex's VS Code extension ships under bin/<platform>/ in `extensionPath`, or ''. */
@@ -184,22 +191,59 @@ function createEngine(ctx = {}) {
     return models;
   }
 
+  /* thread/resume of `id` on handle `s`. Right after another app-server let the conversation go, Codex may still
+     hold its writer lock for a while, so a refusal for that reason is tried again for up to `waitMs`. */
+  async function resume(s, id, { cwd = '', waitMs = 0 } = {}) {
+    const end = Date.now() + waitMs;
+    for (;;) {
+      try {
+        return await s.request('thread/resume', { threadId: id, excludeTurns: true, ...(cwd ? { cwd } : {}) }, { timeoutMs: 120000 });
+      } catch (e) {
+        if (!isHeldError(e)) throw e;
+        if (Date.now() >= end) throw new EngineError('elsewhere', 'This conversation is open in another Codex process');
+        await new Promise((r) => setTimeout(r, RESUME_RETRY_MS));
+      }
+    }
+  }
+
   function wrap(s, channelName, thread, extra = {}) {
     const conv = createConversation({
-      server: s, thread, model: extra.model, effort: extra.effort, log, models: () => models,
+      server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, log, models: () => models,
       channel: channelName,
       channels: () => channelsOf().map((c) => c.name),
-      /* A conversation stays on the app-server it was opened in: Codex gives a new conversation its id when it starts
-         it, so it cannot start again elsewhere under the same id before its first message, and moving a loaded one
-         would wait for the first app-server to let go of its lock. */
-      moveTo: async () => { throw new EngineError('unsupported', 'A Codex conversation stays on the channel it started on; start a new conversation on the other channel'); },
+      /* A conversation moves between turns: this window's app-server lets it go (stopping when nothing else of its
+         channel is open), and the other channel's resumes it. Codex writes a conversation to disk with its first turn,
+         so one that has none yet cannot be resumed anywhere else. */
+      moveTo: async (name, { persisted }) => {
+        if (!persisted) throw new EngineError('unsupported', 'Codex keeps a conversation only once its first message is sent: send it first, or start a new conversation on the other channel');
+        const from = conv._server;
+        const fromName = conv._channel;
+        await from.request('thread/unsubscribe', { threadId: conv.id }).catch(() => {});
+        const others = [...open.values()].some((c) => c !== conv && c._channel === fromName);
+        if (!others) {
+          const entry = servers.get(fromName);
+          if (entry) servers.delete(fromName);
+          await from.stop();
+        }
+        const to = await server(name);
+        await resume(to, conv.id, { waitMs: others ? MOVE_WAIT_MS : 10000 });
+        log(`conversation ${conv.id} moved from channel ${fromName} to ${name}`);
+        fireSessions({ sessionId: conv.id });
+        return to;
+      },
+      /* After the app-server exited: a new one on the same channel, with the conversation resumed in it. */
+      reattach: async () => {
+        const to = await server(conv._channel);
+        await resume(to, conv.id, { waitMs: 10000 });
+        log(`conversation ${conv.id} resumed after Codex restarted`);
+        return to;
+      },
       onDispose: (tid) => {
         open.delete(tid);
-        s.request('thread/unsubscribe', { threadId: tid }).catch(() => {});
+        conv._server.request('thread/unsubscribe', { threadId: tid }).catch(() => {});
       },
     });
     conv.engine = ID;
-    conv._channel = channelName;
     open.set(conv.id, conv);
     return conv;
   }
@@ -225,9 +269,17 @@ function createEngine(ctx = {}) {
     },
     async listSessions() {
       const s = await server();
-      const r = await s.request('thread/list', { limit: LIST_LIMIT, sortKey: 'updated_at' });
+      /* Every model provider's: a conversation keeps the provider it ran on, and a channel can run another. */
+      const threads = [];
+      let cursor = null;
+      for (let i = 0; i < LIST_PAGES; i++) {
+        const r = await s.request('thread/list', { limit: LIST_LIMIT, sortKey: 'updated_at', modelProviders: [], sourceKinds: LIST_SOURCES, ...(cursor ? { cursor } : {}) });
+        threads.push(...((r && r.data) || []));
+        cursor = r && r.nextCursor;
+        if (!cursor) break;
+      }
       const channel = pick().name;
-      return ((r && r.data) || []).map(sessionInfoOf).filter(Boolean).map((info) => ({ ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel }));
+      return threads.map(sessionInfoOf).filter(Boolean).map((info) => ({ ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel }));
     },
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
     async createSession(cwd, opts = {}) {
@@ -248,14 +300,9 @@ function createEngine(ctx = {}) {
       const elsewhere = holderOf(id, s);
       if (elsewhere) throw new EngineError('elsewhere', `This conversation is open in ${elsewhere}`);
       await modelList(s).catch((e) => log(`model/list: ${e.message}`));
-      let r;
-      try {
-        r = await s.request('thread/resume', { threadId: id, ...(opts.cwd ? { cwd: opts.cwd } : {}) }, { timeoutMs: 120000 });
-      } catch (e) {
-        if (isHeldError(e)) throw new EngineError('elsewhere', 'This conversation is open in another Codex process');
-        throw e;
-      }
-      return wrap(s, channel.name, r.thread, { model: r.model, effort: r.reasoningEffort || '' });
+      /* Without its turns, which history() reads when the page asks for them. */
+      const r = await resume(s, id, { cwd: opts.cwd || '' });
+      return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '' });
     },
     async runningElsewhere(id) {
       if (open.has(id)) return '';

@@ -38,12 +38,16 @@ const readSmall = (file) => (fs.statSync(file).size > DIFF_FILE_MAX ? null : fs.
 const modelIdOf = (m) => (typeof m === 'string' ? m.replace(/^codex\//, '') : m && (m.invokeId || String(m.id || '').replace(/^codex\//, ''))) || '';
 
 /*
- * opts: server (request/notify of the app-server), thread (the Thread of thread/start or thread/resume), model and
- * effort (the response's), models() (model/list's entries), channel and channels() (the channel it runs on and every
- * channel's name), moveTo(name) (rejects when it cannot move), readFile(path), now, log.
+ * opts: server (the app-server handle), thread (the Thread of thread/start or thread/resume), existing (the thread was
+ * resumed, so Codex has it on disk), model and effort (the response's), models() (model/list's entries), channel and
+ * channels() (the channel it runs on and every channel's name), moveTo(name) (resolves with the new channel's handle,
+ * or rejects), reattach() (resolves with a new handle after the app-server exited), readFile(path), now, log.
  */
 function createConversation(opts) {
-  const { server, now = Date.now, log = () => {} } = opts;
+  const { now = Date.now, log = () => {} } = opts;
+  let server = opts.server;
+  /* Codex writes a conversation to disk with its first turn; until then no other app-server can resume it. */
+  let persisted = !!opts.existing;
   const thread = opts.thread || {};
   const id = String(thread.id);
   const listeners = new Set();
@@ -65,7 +69,7 @@ function createConversation(opts) {
   let queued = [];
   /* Turns that ended, so that a turn/start answer arriving after its own turn/completed does not mark it running. */
   const ended = new Set();
-  let replay = historyEvents(thread);
+  let replay = thread.turns && thread.turns.length ? historyEvents(thread) : null;
   let disposed = false;
 
   const emit = (ev) => {
@@ -137,11 +141,20 @@ function createConversation(opts) {
     return { promise, resolve };
   }
 
+  /* The app-server to talk to: the one this conversation was opened in, or a new one when that one exited. */
+  async function live() {
+    if (!server.exited) return server;
+    if (typeof opts.reattach !== 'function') throw new Error('Codex stopped (codex app-server exited)');
+    server = await opts.reattach();
+    return server;
+  }
+
   async function startTurn(input) {
     const params = { threadId: id, input, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(MODE_PARAMS[mode] || {}) };
     const end = waitTurnEnd();
     try {
-      const r = await server.request('turn/start', params, { timeoutMs: 120000 });
+      const r = await (await live()).request('turn/start', params, { timeoutMs: 120000 });
+      persisted = true;
       const started = r && r.turn && r.turn.id ? String(r.turn.id) : '';
       if (started && !turnId && !ended.has(started)) { turnId = started; status = 'working'; }
     } catch (e) {
@@ -160,7 +173,7 @@ function createConversation(opts) {
   }
 
   async function compact() {
-    try { await server.request('thread/compact/start', { threadId: id }); } catch (e) {
+    try { await (await live()).request('thread/compact/start', { threadId: id }); } catch (e) {
       emit({ type: 'compaction', status: 'failed', error: e.message });
     }
     return null;
@@ -177,7 +190,7 @@ function createConversation(opts) {
       try {
         const end = waitTurnEnd();
         try {
-          await server.request('turn/steer', { threadId: id, input, expectedTurnId: turnId });
+          await (await live()).request('turn/steer', { threadId: id, input, expectedTurnId: turnId });
         } catch (e) {
           waiters = waiters.filter((w) => w !== end.resolve);
           throw e;
@@ -328,7 +341,8 @@ function createConversation(opts) {
     if (optionId === 'channel') {
       if (!value || value === channel) return;
       if (typeof opts.moveTo !== 'function') throw new Error('This conversation cannot change its channel');
-      await opts.moveTo(String(value));
+      if (turnId) throw new Error('The channel can be changed between turns.');
+      server = await opts.moveTo(String(value), { persisted });
       channel = String(value);
     } else if (optionId === 'effort') effort = String(value || '');
     else if (optionId === 'mode' && MODES.some((m) => m.value === value)) mode = value;
@@ -348,7 +362,14 @@ function createConversation(opts) {
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     send,
     abort,
-    async setModel(m) { model = modelIdOf(m); emit({ type: 'options', options: options() }); },
+    async setModel(m) {
+      model = modelIdOf(m);
+      /* A level the new model does not have gives way to its default. */
+      const entry = (typeof opts.models === 'function' ? opts.models() : []).find((x) => x.id === model || x.model === model);
+      const levels = entry && Array.isArray(entry.supportedReasoningEfforts) ? entry.supportedReasoningEfforts.map((e) => String(e.reasoningEffort)) : [];
+      if (effort && levels.length && !levels.includes(effort)) effort = String(entry.defaultReasoningEffort || levels[0]);
+      emit({ type: 'options', options: options() });
+    },
     getModel: () => (model ? `codex/${model}` : ''),
     preferEffort(value) { return setOption('effort', value); },
     options,
@@ -357,9 +378,13 @@ function createConversation(opts) {
     attachments: () => ({ images: true, files: true, selection: true }),
     respondPermission,
     respondQuestion,
-    async history() { return replay.slice(); },
+    async history() {
+      if (replay) return replay.slice();
+      if (!persisted) return [];
+      return this.reload();
+    },
     async reload() {
-      const r = await server.request('thread/read', { threadId: id, includeTurns: true });
+      const r = await (await live()).request('thread/read', { threadId: id, includeTurns: true });
       replay = historyEvents(r && r.thread);
       return replay.slice();
     },
@@ -373,6 +398,8 @@ function createConversation(opts) {
     },
     /* For the engine (src/engines/codex/index.js): app-server traffic of this thread. */
     _onNotification: onNotification,
+    get _channel() { return channel; },
+    get _server() { return server; },
     _onServerRequest: onServerRequest,
   };
 }
