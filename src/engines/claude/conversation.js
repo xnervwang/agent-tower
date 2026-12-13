@@ -400,9 +400,17 @@ function createConversation(opts) {
     record();
   };
 
+  /* A process whose input was closed (stop) is not used again: the next start waits for it to exit and starts anew. */
+  let ending = null;
   conv.start = () => {
-    if (proc && !starting) return Promise.resolve();
-    if (!starting) starting = begin().finally(() => { starting = null; });
+    if (proc && !starting && proc !== ending) return Promise.resolve();
+    if (!starting) {
+      starting = (async () => {
+        const old = proc;
+        if (old && old === ending) await new Promise((resolve) => old.onExit(() => resolve()));
+        return begin();
+      })().finally(() => { starting = null; });
+    }
     return starting;
   };
 
@@ -414,7 +422,10 @@ function createConversation(opts) {
    */
   const deliver = (e) => {
     const run = async () => {
-      if (proto && !proto.closed && (current ? current.sent : [...inbox.values()].some((x) => !x.taken))) {
+      /* A program whose input was closed finishes the turn it is in and exits; the message goes to the next one. */
+      const old = proc;
+      if (old && old === ending) await new Promise((resolve) => old.onExit(() => resolve()));
+      if (proto && !proto.closed && proc !== ending && (current ? current.sent : [...inbox.values()].some((x) => !x.taken))) {
         inbox.set(e.uuid, e);
         /* When the program is gone, its exit sends the message again. */
         write(e);
@@ -590,6 +601,7 @@ function createConversation(opts) {
   conv.stop = () => {
     const child = proc;
     if (!child) return;
+    ending = child;
     child.end();
     const t = setTimeout(() => child.kill(), EXIT_WAIT_MS);
     if (t.unref) t.unref();

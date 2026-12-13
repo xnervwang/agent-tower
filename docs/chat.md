@@ -20,7 +20,9 @@ Start one with **New OpenCode Conversation**, **New Claude Code Conversation** o
 
 In the Conversations sidebar, right-click any Claude Code or Codex row and choose `Open in Agent Plus Chat` to open the conversation in a chat tab. This also works for conversations from Claude Code Plus or Codex Plus. Without the corresponding Plus extension, the sidebar still lists that agent's conversations and opens them in chat tabs.
 
-To keep two programs from running the same conversation at once, you can't open a Claude Code or Codex conversation in a chat tab while another process has it open. This includes either agent's own panel, a terminal running Claude Code, `codex exec`, or another process running the same agent. The chat tab says: `This conversation is open in <where>. Close it there to continue it here.`
+Your chat tab cannot run a Claude Code or Codex conversation while another process has it open. The conversation may be open in the agent's own panel, a terminal running the agent, `codex exec`, or another VS Code window. For Claude Code, the tab says `This conversation is open in <where>. Close it there to continue it here.`
+
+For Codex, you can read the conversation history. The message box is dimmed and does not accept input. Above the history, a banner says `Open in <where>. This tab opens it here once it is closed there.` The tab opens the conversation automatically when the other process closes it. If Agent Plus cannot tell which process has it open, the banner says only `Open in another Codex process.` In either case, you can click `Retry` in the banner to try again. For either agent, selecting the conversation again from a list or with **Open Conversation** retries it in its tab.
 
 ## Open a conversation in the sidebar
 
@@ -55,6 +57,26 @@ If the process stops unexpectedly, the next window that needs it starts another.
 Without Node.js 20 or later on `PATH`, the process uses VS Code's executable. On Windows, stop it with the command before updating VS Code.
 
 If you turn the setting off, select **Reload Window** in the notification. OpenCode then runs in the window and stops with it, as Claude Code and Codex do.
+
+## What a Codex conversation shows
+
+A Codex conversation also shows what Codex reports that has no counterpart in the other agents:
+
+| What you see | What it is |
+| --- | --- |
+| A row named after what Codex did, such as `Code review`, `Pre tool use hook blocked`, `Auto-review of …` or `Codex switched from … to …` | Something of Codex's own. Click the row to read Codex's text and details. A row that changes, such as a review that starts and then ends, stays one row |
+| `Proposed plan`, `Codex asks` | The plan Codex proposes in plan mode, and the questions in a reply. Both start open; answer a question in your next message |
+| `Changed <n> files` with its counts | What the whole turn changed. Click it to see the diff, file by file |
+| `Raw reasoning` | The model's own reasoning, when it gives one besides the summary under `Thinking`. Folded until you click it |
+| `Warning`, in the warning colour | A warning Codex gives about this conversation, shown once |
+| `Hook feedback: …` | What a hook told Codex to carry on with. Click it to read the whole text |
+| `Agent Plus notice: …` | What Agent Plus told Codex, such as that a command the conversation left running has ended |
+| `Scheduled wake-up` on a message | The message came from the wake-up the conversation set, not from you |
+| A permission request with more answers than three | Codex's own answers, in its order. `Yes, and don't ask again for commands that start with …` adds a rule to Codex's settings. Keys 1 to 9 pick an answer |
+| A todo list with a line under it | Codex's plan update; the line is its explanation |
+| A command still `Running…` after the turn | A command Codex left running; its row gets the output when the command ends |
+| The context ring | Hover over it for the window, where Codex compacts, and this conversation's tokens. Click it to compact the conversation now; it is dimmed while a turn runs. Its outline shows from 15% of the window before the compaction point |
+| The Agent map | Also lists the conversation's wake-up and goal, with Remove, Pause, Resume and Clear, and the `codex exec` runs it started |
 
 ## Choose how each program starts
 

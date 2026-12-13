@@ -171,7 +171,7 @@ test('the deny box: Enter denies with its words, Escape only leaves it, and its 
   assert.match(answer, /if \(document\.activeElement === entry\.denyBox\) entry\.denyBox\.blur\(\);/, 'so that the message box takes the focus back');
   assert.match(answer, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\) \}\);/);
   assert.match(PAGE, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;/, 'only where the agent passes the words on');
-  assert.match(PAGE, /denyMessage: m\.denyMessage === true \};\n\s*for \(const e of nodes\.values\(\)\) if \(e\.item && e\.item\.kind === 'permission'\) paintDeny\(e\);/, 'a card drawn before the caps came gets its box');
+  assert.match(PAGE, /denyMessage: m\.denyMessage === true(?:, compact: m\.compact === true)? \};\n\s*for \(const e of nodes\.values\(\)\) if \(e\.item && e\.item\.kind === 'permission'\) paintDeny\(e\);/, 'a card drawn before the caps came gets its box');
   assert.match(CSS, /\.perm-deny \{[^}]*border-radius: 6px;/);
   assert.match(CSS, /\.perm-deny \{[^}]*background: var\(--vscode-input-background\);/);
 });

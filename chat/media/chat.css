@@ -2388,6 +2388,25 @@ body.vscode-high-contrast .send-btn {
 .ring {
   cursor: pointer;
 }
+/* A ring that compacts the conversation when clicked lights like the buttons beside it; while a turn runs it is dimmed,
+   as a disabled button is. */
+.ring.compactable {
+  cursor: pointer;
+}
+.ring.compactable:hover {
+  background: var(--pill);
+}
+.ring.compactable.busy {
+  cursor: default;
+  opacity: 0.5;
+}
+.ring.compactable.busy:hover {
+  background: none;
+}
+.ring.compactable:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
 .ring svg {
   width: 16px;
   height: 16px;
@@ -2419,7 +2438,8 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 .ring-label {
   display: none;
 }
-/* An outline once 15% of the window or less is left, as Claude Code Plus draws its meter. */
+/* An outline when the context runs low: 15% of the window or less left, or less than that before the point where the
+   agent compacts (chat.js applyHead). */
 .ring.low {
   outline: 1px solid var(--vscode-editorWarning-foreground);
   outline-offset: -2px;
@@ -2810,10 +2830,14 @@ button.ctx-compact {
   overflow: visible;
   position: static;
 }
+/* The pill lets its dialog out, so its line clips itself: a Codex conversation's can list commands, a codex exec, a
+   wake-up and a goal. */
 #background > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
   list-style: none;
 }
@@ -2822,6 +2846,9 @@ button.ctx-compact {
 }
 #background > summary::before {
   content: '';
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: 1px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -2829,6 +2856,14 @@ button.ctx-compact {
 }
 #background[data-dot="waiting"] > summary::before {
   background: var(--vscode-charts-red, #ef4444);
+}
+/* Orange while all that is left is a wake-up that will be sent; grey for a paused one or a goal alone. */
+#background[data-dot="timer"] > summary::before {
+  background: var(--vscode-charts-orange);
+}
+#background[data-dot="idle"] > summary::before {
+  background: var(--vscode-descriptionForeground);
+  opacity: 0.4;
 }
 #background > .bg-list {
   --edge: var(--vscode-inlineChatInput-border, var(--vscode-input-border, var(--vscode-widget-border, #7f7f7f66)));
@@ -3028,6 +3063,48 @@ button.ctx-compact {
 }
 .map-dot.dot-waiting {
   background: var(--vscode-charts-red, #ef4444);
+}
+/* A wake-up that will be sent is orange; a paused one, and the goal, grey. */
+.map-dot.dot-timer {
+  background: var(--vscode-charts-orange);
+}
+.map-dot.dot-idle {
+  background: var(--vscode-descriptionForeground);
+  opacity: 0.4;
+}
+/* A card that opens on a click to show its whole text under it: a wake-up's prompt, a goal's objective. */
+.map-fold {
+  max-width: 100%;
+}
+.map-fold > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.map-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.map-more {
+  margin-left: auto;
+  padding-left: 4px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.8em;
+  line-height: 1;
+}
+.map-full {
+  box-sizing: border-box;
+  width: 300px;
+  max-width: 100%;
+  max-height: 200px;
+  overflow-y: auto;
+  margin: 4px 0 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--vscode-textCodeBlock-background);
+  font-family: var(--mono);
+  font-size: 0.92em;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .map-acts {
   display: flex;
@@ -3660,4 +3737,89 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   padding: 1px 4px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+}
+
+/* ---------- what is the agent's own (media/agent-own.js), folded asides, wake-ups ---------- */
+
+/* A row of the agent's own is a tool row; one with nothing to open has no chevron and no hand. */
+.tool.other.other-bare > .tool-head {
+  cursor: default;
+}
+.tool.other.other-warn::before {
+  background: var(--vscode-editorWarning-foreground);
+}
+.tool.other.other-warn .tool-name {
+  color: var(--vscode-editorWarning-foreground);
+}
+/* Its rows are labelled TEXT and DETAIL, wider than IN and OUT. */
+.tool.other .tool-row-label {
+  width: 6ch;
+}
+.tool.other .other-md {
+  padding: 8px 12px;
+}
+.tool.other .other-md + .tool-row {
+  border-top: 1px solid var(--rule);
+}
+/* A hook's feedback or an Agent Plus notice: a grey line, as Thinking is, that opens to the text as it was sent. */
+details.reasoning.aside .aside-text {
+  margin-top: 4px;
+  font-size: 0.95em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+details.reasoning.aside > summary .label {
+  overflow-wrap: anywhere;
+}
+/* The badge on a message a scheduled wake-up sent. */
+.wake-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  font-size: var(--small);
+  line-height: 18px;
+  color: var(--muted);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+/* The explanation Codex gives with a plan update, under its list. */
+.todo-note {
+  margin-top: 4px;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A history shown while another program has the conversation (chat.js applyReadOnly): a banner above the log in the
+   theme's warning colours, with Retry at its end, and the message box dimmed, as it takes no input meanwhile. The
+   empty page's invitation to ask is left out. */
+.held-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 16px 0;
+  padding: 4px 8px;
+  color: var(--vscode-inputValidation-warningForeground, var(--vscode-foreground));
+  background: var(--vscode-inputValidation-warningBackground, var(--pill));
+  border-left: 3px solid var(--vscode-inputValidation-warningBorder, var(--vscode-editorWarning-foreground));
+  border-radius: 6px;
+}
+.held-bar > .codicon {
+  flex: none;
+  color: var(--vscode-editorWarning-foreground);
+}
+.held-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.held-retry {
+  flex: none;
+}
+body.read-only #composer {
+  opacity: 0.5;
+}
+body.read-only #welcome {
+  display: none;
 }

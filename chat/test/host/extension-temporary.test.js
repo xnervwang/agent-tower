@@ -80,6 +80,7 @@ test('a temporary conversation from the create action to its deletion', async ()
   assert.match(id, /^ses_[0-9a-f]+$/, 'answered with the id, which Agent Plus registers');
   assert.strictEqual(made.results[0].outcome, 'done');
   assert.strictEqual(opened.length, 1, 'opened in a tab');
+  assert.strictEqual(fakeDb().sessions[id].temporary, true, 'the engine is told the conversation is temporary');
 
   const provider = control.state.editors['agentPlus.chat.chat'].provider;
   const panel = control.panel();

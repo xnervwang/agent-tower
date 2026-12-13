@@ -207,6 +207,8 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
       return pythonProblem;
     },
     onDidChangeNotice: noticed.event,
+    /* The row that offers Python while none was found, or null: the Claude Code and Codex plugins need it too. */
+    pythonNotice() { return pythonProblem; },
     get python() { return python; },
     dispose() { for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } } },
   };

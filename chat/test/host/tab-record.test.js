@@ -1,0 +1,80 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createTabRecord, dropped, read, LIMIT } = require('../../src/host/tab-record');
+
+const A = '3f2b6c1e-0000-4000-8000-00000000000a';
+const B = '3f2b6c1e-0000-4000-8000-00000000000b';
+const C = 'ses_c1ca27cc37cd11f3';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function setup(record, { tabs = [], shown = [], elsewhere = [], skip = [], fail = [] } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'na-tabrec-'));
+  const file = path.join(dir, 'ws', 'chat-tabs.json');
+  if (record) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof record === 'string' ? record : JSON.stringify(record)); }
+  const open = tabs.slice();
+  const listeners = new Set();
+  const opened = [];
+  const r = createTabRecord({
+    file, tabs: () => open, shown: (id) => shown.includes(id), elsewhere: (id) => elsewhere.includes(id), skip: (id) => skip.includes(id),
+    reopen: async (t) => { if (fail.includes(t.sessionId)) throw new Error('no such conversation'); opened.push(t); open.push(t); },
+    onDidChangeTabs: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
+  });
+  return { r, file, open, opened, fire: () => { for (const fn of [...listeners]) fn(); } };
+}
+const rec = (tabs) => ({ format: 1, at: 1, tabs });
+
+test('the tabs VS Code did not bring back open again, in their columns, and the record then follows the tabs', async () => {
+  const s = setup(rec([{ sessionId: A, title: 'Fix the build', viewColumn: 2 }, { sessionId: B, title: 'Docs' }]), { tabs: [{ sessionId: B, title: 'Docs', viewColumn: 1 }] });
+  assert.deepEqual(s.r.atStart.map((t) => t.sessionId), [A, B], 'the record as it was at the start');
+  assert.deepEqual(await s.r.restore(), [A]);
+  assert.deepEqual(s.opened, [{ sessionId: A, title: 'Fix the build', viewColumn: 2 }], 'only the one VS Code dropped, with its title and column');
+  assert.deepEqual(read(s.file).map((t) => t.sessionId), [B, A], 'the record is written once the tabs are back');
+  s.open.splice(0, 1);
+  s.fire();
+  await wait(700);
+  assert.deepEqual(read(s.file).map((t) => t.sessionId), [A], 'a closed tab leaves the record a moment later');
+  s.r.dispose();
+});
+
+test('a conversation shown in the sidebar, held by another window, skipped or already in a tab is not opened again', async () => {
+  const D = '3f2b6c1e-0000-4000-8000-00000000000d';
+  const s = setup(rec([{ sessionId: A }, { sessionId: B }, { sessionId: C }, { sessionId: D }, { sessionId: A }]),
+    { tabs: [{ sessionId: D, title: '' }], shown: [A], elsewhere: [B], skip: [C] });
+  assert.deepEqual(await s.r.restore(), []);
+  s.r.dispose();
+  assert.deepEqual(dropped([{ sessionId: A }, { sessionId: A }], {}).length, 1, 'each conversation once');
+  const many = Array.from({ length: LIMIT + 5 }, (_, i) => ({ sessionId: `ses_${String(i).padStart(4, '0')}` }));
+  assert.equal(dropped(many, {}).length, LIMIT, 'and no more than the limit');
+});
+
+test('nothing is written before the restore, and a record that does not read is an empty one', async () => {
+  const s = setup('{ not json', { tabs: [{ sessionId: A, title: 'x', viewColumn: 1 }] });
+  assert.deepEqual(s.r.atStart, []);
+  s.fire();
+  await wait(700);
+  assert.equal(fs.readFileSync(s.file, 'utf8'), '{ not json', 'tab changes before the restore leave the record as it was');
+  await s.r.restore();
+  assert.deepEqual(read(s.file), [{ sessionId: A, title: 'x', viewColumn: 1 }]);
+  s.r.dispose();
+  assert.deepEqual(read(''), []);
+  const other = setup(rec([{ sessionId: '../x' }, { sessionId: A, viewColumn: -1, title: 7 }]));
+  assert.deepEqual(other.r.atStart, [{ sessionId: A, title: '', viewColumn: 0 }], 'entries that are not a conversation are left out');
+  other.r.dispose();
+});
+
+test('a tab that fails to open is left, and the others still open; without a file nothing is read or written', async () => {
+  const s = setup(rec([{ sessionId: A }, { sessionId: B }]), { fail: [A] });
+  assert.deepEqual(await s.r.restore(), [B]);
+  s.r.dispose();
+  const none = createTabRecord({ file: '', tabs: () => [{ sessionId: A }], reopen: async () => { throw new Error('not asked'); } });
+  assert.deepEqual([none.atStart, await none.restore()], [[], []]);
+  none.dispose();
+});

@@ -67,6 +67,7 @@
  *   prefill(sessionId, text, deadline)   optional: Promise<{ outcome, reason? }>, putting text in the chat tab's box
  *   steward(sessionId)      optional: whether the conversation is a supervisor, for `steward: true` in its listing
  *   setModel(sessionId, args)  optional: src/host/set-model.js's setModel, for the 'setModel' feature
+ *   planNotice(engine), onDidChangePlanNotice(fn)  optional: the row above that agent's plans, or null, and its change
  *   log(line)
  * For the checks also: env, home, exists(path), switchRecord (src/switch-record.js's isLegacy).
  */
@@ -476,6 +477,9 @@ function createEngineSource(agent, deps) {
     onDidChangeConversations: conversationsChanged.event,
     onDidChangeSessions: sessionsChanged.event,
     sessionActions: actionsOf(agent),
+    /* The row above the plan, such as the offer of Python when none was found (deps.planNotice). */
+    planNotice: () => { try { return deps.planNotice ? deps.planNotice(agent.engine) || null : null; } catch (_) { return null; } },
+    onDidChangePlanNotice: (fn) => (typeof deps.onDidChangePlanNotice === 'function' ? deps.onDidChangePlanNotice(fn) : { dispose() {} }),
 
     /* A chat tab of another engine's conversation belongs to that engine's source. */
     sessionForTab(tab) {

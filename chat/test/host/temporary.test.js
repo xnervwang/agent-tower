@@ -139,6 +139,60 @@ test('the tracker: this window registers a conversation Agent Plus left unregist
   assert.ok(logged.some((l) => /did not register .* as temporary: only a new conversation/.test(l)), logged.join('\n'));
 });
 
+test('one record per source: each engine\'s conversations are marked and registered under its own source', async () => {
+  const THREAD = '0a1b2c3d-0000-4000-8000-00000000000c';
+  const listeners = new Set();
+  const core = {
+    features: ['temporary'],
+    ids: { [SOURCE]: new Set(), codex: new Set() },
+    added: [],
+    isTemporary: (sourceId, id) => !!core.ids[sourceId] && core.ids[sourceId].has(id),
+    temporaryIds: (sourceId) => Object.freeze([...(core.ids[sourceId] || [])].sort()),
+    onDidChangeTemporary(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
+    fire(sourceId) { for (const fn of [...listeners]) fn({ sourceId }); },
+    async addTemporary(sourceId, id, opts) { core.added.push([sourceId, id, opts]); core.ids[sourceId].add(id); core.fire(sourceId); return { ok: true, reason: '' }; },
+  };
+  const engines = { [ID]: 'opencode', [THREAD]: 'codex' };
+  const timers = [];
+  const all = temporary.createTemporaries({ sources: { opencode: SOURCE, codex: 'codex' }, engineOf: (id) => engines[id] || '',
+    setTimeout: (fn) => { timers.push(fn); return { unref() {} }; }, clearTimeout: () => {} });
+  let told = 0;
+  const sub = all.onDidChange(() => { told++; });
+  assert.notEqual(all.of('codex'), all.of('opencode'));
+  assert.equal(all.of('claude'), all.of('opencode'), 'an engine with no source of its own falls back to OpenCode\'s');
+  assert.equal(all.forId(THREAD), all.of('codex'));
+  assert.equal(all.forId('ses_unknown000000000001'), all.of('opencode'), 'an id whose engine is not known yet');
+  all.of('opencode').attach(core);
+  all.of('codex').attach(core);
+
+  core.ids.codex.add(THREAD);
+  const before = told;
+  core.fire('codex');
+  assert.equal(all.is(THREAD), true, 'a Codex conversation Agent Plus registered under Codex gets the hourglass');
+  assert.equal(all.of('opencode').is(THREAD), false, 'OpenCode\'s record does not have it');
+  assert.ok(told > before, 'a change of either source tells the tabs to look again');
+  delete engines[THREAD];
+  assert.equal(all.is(THREAD), true, 'is() asks every source, for a restored tab whose engine is not known yet');
+  engines[THREAD] = 'codex';
+
+  const NEW = '0a1b2c3d-0000-4000-8000-00000000000d';
+  engines[NEW] = 'codex';
+  all.of('codex').starting(NEW);
+  all.forId(NEW).answered(NEW);
+  assert.equal(all.is(NEW), true);
+  for (const fn of timers.splice(0)) fn();
+  await settle();
+  assert.deepEqual(core.added, [['codex', NEW, { by: 'source' }]], 'registered under the Codex source');
+
+  sub.dispose();
+  const n = told;
+  core.fire('codex');
+  assert.equal(told, n, 'a disposed listener hears nothing');
+  all.dispose();
+  assert.equal(listeners.size, 0, 'disposing drops every source\'s listener');
+  assert.throws(() => temporary.createTemporaries({ sources: { codex: 'codex' } }), /no source is given for opencode/);
+});
+
 /* session-source with fakes; `rec` are OpenCode's records. */
 function sessions({ core = null, records = [], here = {}, holders = {}, places = {}, active = [], tabs = [], create = async () => ID } = {}) {
   const calls = [];
