@@ -15,8 +15,8 @@
   --pill: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
   --pill-hover: color-mix(in srgb, var(--vscode-foreground) 18%, transparent);
   --ok: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
-  /* Claude Code's colours for the dot of a failed or refused call and for the frame of a call's box. */
-  --fail: #c74e39;
+  /* The dot of a failed or refused call, in the theme's colour for a failed test, and the frame of a call's box. */
+  --fail: var(--vscode-testing-iconFailed, var(--vscode-errorForeground));
   --box-edge: var(--vscode-inlineChatInput-border, var(--vscode-input-border, var(--vscode-widget-border, #7f7f7f66)));
   /* The message box and an open request grow with the panel up to this width, as the Claude Code panel's do. */
   --dock: 960px;
