@@ -1,8 +1,8 @@
 {
   "name": "skillfind",
   "repo": "https://github.com/xnervwang/skillfind",
-  "tag": "v0.1.0",
-  "commit": "742b52054162d48b80e8a35e772e7454d468c199",
+  "tag": "",
+  "commit": "2ded2f59b22481d69a541b86ea3593c00fde8d78",
   "license": "MIT",
   "files": {
     "LICENSE": "a14403e97551bde0a8631f18675f66e43b72d597e0a61883c38599545911ba85",
@@ -12,6 +12,6 @@
     "skillfind/core.py": "1ca066c06d0f0eee6bcae12aa4c54132837c317b23c729ea8d35365f8443457e",
     "skillfind/frontmatter.py": "58e86dad5dfd90eb1a64ba4031861e0b51ecb4b7aebb42d5cc601aaea512a09f",
     "skillfind/reader.py": "2925690a6d9909c820cfac01d40ea58efad0d8aa64af2ec36b8ffa8362e5d930",
-    "skillfind/store.py": "b6288dc8af2091c4a5d7174b1f12f88a5a33f89ce035ca548fda8fbccf6e1652"
+    "skillfind/store.py": "b096c1fc4f0db5663dc63b0bc26587fb165df8e5a48e20e5bc5186d0889c5b19"
   }
 }

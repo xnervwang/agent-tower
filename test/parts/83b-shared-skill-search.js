@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * The shared part of skill search. shared/vendor/skillfind/ holds skillfind as released, each file matching the sha256
- * that shared/vendor/skillfind.json records, and sync-shared.js copies vendored files byte for byte. The skill list and
- * the other files kept beside a plan have suffixes of their own, and the plugin reads skillSearch from config.json. The
- * search command, shared/plugin/hooks/skill-search.py, is run on a few made-up skills with each agent's plan_agent.py.
+ * The shared part of skill search. shared/vendor/skillfind/ holds skillfind at the commit shared/vendor/skillfind.json
+ * names, each file matching the sha256 that the record gives, and sync-shared.js copies vendored files byte for byte.
+ * The skill list and the other files kept beside a plan have suffixes of their own, and the plugin reads skillSearch
+ * from config.json. The search command, shared/plugin/hooks/skill-search.py, is run on a few made-up skills with each
+ * agent's plan_agent.py.
  */
 const cp = require('child_process');
 const crypto = require('crypto');
@@ -25,11 +26,12 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   const vendor = path.join(root, 'shared', 'vendor');
   const sync = require(path.join(root, 'shared', 'build', 'sync-shared.js'));
 
-  /* ── skillfind as released ── */
+  /* ── skillfind at its recorded commit ── */
   {
     const record = JSON.parse(fs.readFileSync(path.join(vendor, 'skillfind.json'), 'utf8'));
-    eq([record.repo, record.tag, /^[0-9a-f]{40}$/.test(record.commit || '')], ['https://github.com/xnervwang/skillfind', 'v0.1.0', true],
-      'shared/vendor/skillfind.json names the repository, the release tag and its commit');
+    /* The commit carries a fix made after v0.1.0, so it has no release tag of its own. */
+    eq([record.repo, record.tag, /^[0-9a-f]{40}$/.test(record.commit || '')], ['https://github.com/xnervwang/skillfind', '', true],
+      'shared/vendor/skillfind.json names the repository and the commit, which no release tag names');
     const found = [];
     const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) walk(path.join(d, e.name)); else found.push(path.relative(path.join(vendor, 'skillfind'), path.join(d, e.name)).split(path.sep).join('/')); } };
     walk(path.join(vendor, 'skillfind'));
