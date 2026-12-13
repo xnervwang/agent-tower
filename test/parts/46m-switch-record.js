@@ -8,7 +8,7 @@
  * file, one that does not parse, and a part it does not name read as legacy, while a state this build does not know does
  * not; a part only moves forward, and a record of a newer format is not rewritten; fields this build does not know are
  * kept; the lock keeps a second taker waiting, gives up after its wait, and is taken over once it is older than the stale
- * time; a watcher hears of a change; and the Python reader agrees with the Node one.
+ * time; a watcher hears of a change, and makes no folder for the record; and the Python reader agrees with the Node one.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -119,6 +119,21 @@ module.exports = async ({ eq, note, tmp, root }) => {
     await record.advance('supervisors', 'agent-plus', { home });
     await new Promise((r) => setTimeout(r, 300));
     eq(heard, ['migrating', 'agent-plus'], 'a watcher hears each change of the record once, and nothing after it is disposed');
+  }
+
+  {
+    const home = path.join(tmp('switch-watch-none'), 'not-yet');
+    const heard = [];
+    const w = record.watch((states) => heard.push(states.claude), { home, pollMs: 100 });
+    await new Promise((r) => setTimeout(r, 300));
+    const made = fs.existsSync(home);
+    await record.advance('claude', 'migrating', { home });
+    await new Promise((r) => setTimeout(r, 400));
+    await record.advance('claude', 'agent-plus', { home });
+    await new Promise((r) => setTimeout(r, 400));
+    w.dispose();
+    eq([made, heard], [false, ['migrating', 'agent-plus']],
+      'a watcher of a folder that is not there makes none, and hears the record once Agent Plus writes it');
   }
 
   {
