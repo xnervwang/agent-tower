@@ -36,7 +36,7 @@ function fakeProgram() {
   let model = opt('--model') || 'claude-fake-1';
   if (process.env.FAKE_CLAUDE_LOG) {
     const env = {};
-    for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'FAKE_CHANNEL']) env[k] = process.env[k] === undefined ? null : process.env[k];
+    for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'FAKE_CHANNEL', 'CLAUDE_CONFIG_DIR']) env[k] = process.env[k] === undefined ? null : process.env[k];
     fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, args, env, cwd: process.cwd() }) + '\n');
   }
 
@@ -761,6 +761,40 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     eq([end.reason, end.error && end.error.kind, /open in Claude Code's panel/.test(end.error && end.error.message), starts().length - before], ['error', 'permission', true, 0],
       'and one that was handed out before is not started either, and its turn says why');
     await e2.dispose();
+  }
+
+  {
+    const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+    const own = tmp('claude-own-config');
+    const id = '55555555-5555-4555-8555-555555555555';
+    const pdir = path.join(own, 'projects', S.projectName(cwd));
+    fs.mkdirSync(pdir, { recursive: true });
+    const at = (n) => `2026-12-02T10:00:0${n}.000Z`;
+    fs.writeFileSync(path.join(pdir, `${id}.jsonl`), [
+      JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'Kept in its own folder' }] }, uuid: 'u1', timestamp: at(1), cwd, sessionId: id }),
+      JSON.stringify({ type: 'assistant', message: { model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: 'Yes.' }] }, uuid: 'a1', timestamp: at(2), cwd, sessionId: id }),
+    ].join('\n') + '\n');
+    const mine = channel('Own');
+    mine.env.CLAUDE_CONFIG_DIR = own;
+    const e6 = createEngine({ env, storageDir, channels: () => [channel('Fake'), mine], log: () => {} });
+    const row = (await e6.listSessions()).find((r) => r.id === id);
+    eq([!!row, row && row.title, row && row.channel, await e6.owns(id)], [true, 'Kept in its own folder', 'Own', true],
+      'a conversation in the folder a channel\'s CLAUDE_CONFIG_DIR names is listed with that channel, and the engine owns it');
+    const d = await e6.session(id, {});
+    const shown = (await d.history()).filter((x) => x.type === 'userMessage').map((x) => x.text);
+    eq([d.channel(), shown, (await e6.userMessages(id)).length], ['Own', ['Kept in its own folder'], 1], 'it opens on that channel, with its history');
+    eq(await d.setOption('channel', 'Fake').then(() => 'moved', (err) => /another folder/.test(err.message)), true,
+      'and it does not move to a channel that keeps its conversations in another folder');
+    const before = starts().length;
+    const end = await withTimeout(d.send('again'), 20000, 'the conversation in its own folder');
+    const s = starts()[before] || { args: [], env: {} };
+    eq([end.reason, s.env.FAKE_CHANNEL, s.env.CLAUDE_CONFIG_DIR === own, s.args[s.args.indexOf('--resume') + 1]], ['endTurn', 'Own', true, id],
+      'its next message resumes it on that channel');
+    const busy = '66666666-6666-4666-8666-666666666666';
+    fs.mkdirSync(path.join(own, 'sessions'), { recursive: true });
+    fs.writeFileSync(path.join(own, 'sessions', `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: busy, kind: 'interactive', entrypoint: 'cli' }));
+    eq(await e6.runningElsewhere(busy), 'a terminal', 'a process that has a conversation of that folder open counts as elsewhere');
+    await e6.dispose();
   }
 
   {

@@ -33,6 +33,8 @@ const MAX_PROMPT = 200;
 const INTERRUPTED = '[Request interrupted by user';
 
 const claudeDir = (env = process.env) => env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+/* claudeDir as an absolute path, to tell whether two environments keep their conversations in the same folder. */
+const homeOf = (env) => path.resolve(claudeDir(env));
 const projectsDir = (env) => path.join(claudeDir(env), 'projects');
 const fold = (t, platform = process.platform) => (platform === 'win32' || platform === 'darwin' ? t.toLowerCase() : t);
 const parse = (l) => { try { return JSON.parse(l); } catch (_) { return null; } };
@@ -330,4 +332,4 @@ function isAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === 'EPERM'; }
 }
 
-module.exports = { SESSION_ID, claudeDir, projectsDir, projectName, projectFolders, transcriptOf, summarize, list, recentTranscripts, historyOf, userMessagesOf, shownText, appendTitle, removeTranscript, openElsewhere, isAlive };
+module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, transcriptOf, summarize, list, recentTranscripts, historyOf, userMessagesOf, shownText, appendTitle, removeTranscript, openElsewhere, isAlive };

@@ -19,6 +19,10 @@
  * answered with respondPermission(); AskUserQuestion's prompt is a `question` event answered with respondQuestion().
  * The model, the effort and the permission mode are changed in the running process and kept for the next start. A
  * change of channel stops the process, and the next message resumes the conversation on the new channel.
+ *
+ * The conversation's transcript and the processes that have it open are looked for where the program of its channel
+ * keeps them: the extension's environment with the channel's on top, so a channel that sets CLAUDE_CONFIG_DIR has a
+ * folder of its own. A conversation with a transcript does not move to a channel that keeps another folder.
  */
 const childProcess = require('child_process');
 const crypto = require('crypto');
@@ -95,7 +99,9 @@ function createConversation(opts) {
   const { ctx = {}, cwd, spawn = childProcess.spawn, now = Date.now, program = async () => '', onChange = () => {} } = opts;
   const env = ctx.env || process.env;
   const channelsOf = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
-  const elsewhere = opts.elsewhere || ((sid) => sessions.openElsewhere(sid, { env, ownPids: opts.ownPids ? opts.ownPids() : [] }));
+  const envOf = (name) => ({ ...env, ...(pick(channelsOf(), name).env || {}) });
+  const here = () => envOf(channel);
+  const elsewhere = opts.elsewhere || ((sid) => sessions.openElsewhere(sid, { env: here(), ownPids: opts.ownPids ? opts.ownPids() : [] }));
   const existing = SESSION_ID.test(String(opts.sessionId || ''));
   const id = existing ? opts.sessionId : crypto.randomUUID();
   const forkFrom = !existing && SESSION_ID.test(String(opts.forkFrom || '')) ? opts.forkFrom : '';
@@ -340,6 +346,9 @@ function createConversation(opts) {
     } else if (optionId === 'channel') {
       if (!channelsOf().some((c) => c.name === value)) throw new Error(`Unknown channel: ${value}`);
       if (current) throw new Error('The channel can be changed between turns.');
+      if (sessions.homeOf(envOf(value)) !== sessions.homeOf(here()) && (filed || transcript())) {
+        throw new Error(`The ${value} channel keeps its conversations in another folder (CLAUDE_CONFIG_DIR), without this one.`);
+      }
       if (value !== pick(channelsOf(), channel).name) { channel = value; conv.stop(); }
     } else throw new Error(`Unknown option: ${optionId}`);
     emit({ type: 'options', options: conv.options() });
@@ -373,7 +382,7 @@ function createConversation(opts) {
   };
 
   /* The transcript the conversation is in: its own, or before its first message that of the one it copies. */
-  const transcript = () => sessions.transcriptOf(id, { cwd, env }) || (forkFrom ? sessions.transcriptOf(forkFrom, { cwd, env }) : '');
+  const transcript = () => sessions.transcriptOf(id, { cwd, env: here() }) || (forkFrom ? sessions.transcriptOf(forkFrom, { cwd, env: here() }) : '');
   conv.history = () => {
     const file = transcript();
     return Promise.resolve(file ? sessions.historyOf(file) : []);
@@ -392,7 +401,7 @@ function createConversation(opts) {
     if (!t) throw new Error('A title cannot be empty.');
     if (proto && !proto.closed && filed) await proto.request('rename_session', { title: t, source: 'host', session_id: id });
     else {
-      const file = sessions.transcriptOf(id, { cwd, env });
+      const file = sessions.transcriptOf(id, { cwd, env: here() });
       if (file) { if (!sessions.appendTitle(file, id, t)) throw new Error('The title could not be written to the conversation\'s transcript.'); }
       else pendingTitle = t;
     }
@@ -421,12 +430,12 @@ function createConversation(opts) {
   conv.channel = () => pick(channelsOf(), channel).name;
 
   if (existing) {
-    const file = sessions.transcriptOf(id, { cwd, env });
+    const file = sessions.transcriptOf(id, { cwd, env: here() });
     const s = file ? sessions.summarize(file) : null;
     if (s) { conv.title = s.title; conv.lastReplyAt = s.lastReplyAt || s.lastActiveAt; conv.lastUserAt = s.lastUserAt; }
   }
   if (forkFrom) {
-    const file = sessions.transcriptOf(forkFrom, { cwd, env });
+    const file = sessions.transcriptOf(forkFrom, { cwd, env: here() });
     const s = file ? sessions.summarize(file) : null;
     if (s) conv.title = s.title;
   }

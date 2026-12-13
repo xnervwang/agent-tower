@@ -11,6 +11,10 @@
  * The list is the transcripts written last across every project folder, at most LIST_MAX, each read again only when
  * its size or modification time changed. A conversation the engine runs reports its own status and times.
  *
+ * Each channel's program keeps its conversations under the Claude Code folder its environment names (the extension's
+ * with the channel's on top: CLAUDE_CONFIG_DIR, else ~/.claude). The list, the transcripts and the processes are looked
+ * for in every such folder, and a conversation is opened on the first channel whose folder has it.
+ *
  * A conversation another process has open is not renamed, deleted or copied here; renaming one the engine runs goes
  * through its program. A copy (forkSession) is a new conversation that starts as the other one stands, through the
  * program's --fork-session, with its own id; the original is not touched.
@@ -58,6 +62,28 @@ function createEngine(ctx = {}) {
   const summaries = new Map();
   let found = null;
 
+  /* The Claude Code folders of the channels, each once: { dir, env, channels } with the names of the channels using it. */
+  const homes = () => {
+    const out = [];
+    for (const ch of channels()) {
+      const e = { ...env, ...(ch.env || {}) };
+      const dir = sessions.homeOf(e);
+      const h = out.find((x) => x.dir === dir);
+      if (h) h.channels.push(ch.name);
+      else out.push({ dir, env: e, channels: [ch.name] });
+    }
+    return out;
+  };
+  /* The transcript of an id and the folder it is in, or null. */
+  const located = (id, cwd) => {
+    for (const h of homes()) {
+      const file = sessions.transcriptOf(id, { cwd, env: h.env });
+      if (file) return { file, home: h };
+    }
+    return null;
+  };
+  const fileOf = (id, cwd) => { const l = located(id, cwd); return l ? l.file : ''; };
+
   const changed = (info) => { for (const fn of [...listeners]) { try { fn(info); } catch (_) { /* its own */ } } };
   const ownPids = () => [...open.values()].map((c) => c.pid()).filter(Boolean);
 
@@ -94,16 +120,17 @@ function createEngine(ctx = {}) {
   };
 
   const elsewhereOf = (id) => {
-    const other = sessions.openElsewhere(id, { env, ownPids: ownPids() });
+    let other = null;
+    for (const h of homes()) { other = sessions.openElsewhere(id, { env: h.env, ownPids: ownPids() }); if (other) break; }
     if (!other) return '';
     return other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel' : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
   };
   /* The conversation of an id, opened when the engine has not opened it yet. */
   const conversationOf = async (id, cwd) => {
     if (open.has(id)) return open.get(id);
-    const file = sessions.transcriptOf(id, { cwd, env });
-    const s = file ? sessions.summarize(file) : null;
-    return make(cwd || (s && s.cwd) || process.cwd(), { sessionId: id });
+    const l = located(id, cwd);
+    const s = l ? sessions.summarize(l.file) : null;
+    return make(cwd || (s && s.cwd) || process.cwd(), { sessionId: id, channel: l ? l.home.channels[0] : undefined });
   };
 
   const summary = (t) => {
@@ -120,15 +147,21 @@ function createEngine(ctx = {}) {
     label: 'Claude Code',
     loginArgs: ['auth', 'login'],
     program,
-    owns: (id) => SESSION_ID.test(String(id || '')) && (open.has(id) || !!sessions.transcriptOf(id, { env })),
+    owns: (id) => SESSION_ID.test(String(id || '')) && (open.has(id) || !!fileOf(id)),
     listSessions: async () => {
       const out = [];
       const seen = new Set();
-      for (const t of sessions.recentTranscripts({ env, limit: LIST_MAX })) {
+      const found = [];
+      for (const h of homes()) for (const t of sessions.recentTranscripts({ env: h.env, limit: LIST_MAX })) found.push({ t, h });
+      found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
+      for (const { t, h } of found.slice(0, LIST_MAX)) {
         const s = summary(t);
-        if (!s) continue;
+        if (!s || seen.has(s.id)) continue;
         seen.add(s.id);
-        out.push({ id: s.id, title: s.title, cwd: s.cwd, createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt });
+        const row = { id: s.id, title: s.title, cwd: s.cwd, createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt };
+        /* A folder only one channel uses tells which channel ran the conversation. */
+        if (h.channels.length === 1) row.channel = h.channels[0];
+        out.push(row);
       }
       for (const c of open.values()) {
         let row = out.find((r) => r.id === c.id);
@@ -164,21 +197,21 @@ function createEngine(ctx = {}) {
         c.dispose();
         open.delete(id);
       }
-      const file = sessions.transcriptOf(id, { env });
+      const file = fileOf(id);
       if (file) { sessions.removeTranscript(file); summaries.delete(file); }
       changed({});
     },
     forkSession: async (id) => {
       const where = elsewhereOf(id);
       if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; copy it there.`);
-      const file = sessions.transcriptOf(id, { env });
-      if (!file) throw new EngineError('notFound', 'This conversation has no transcript to copy yet.');
-      const s = sessions.summarize(file);
+      const l = located(id);
+      if (!l) throw new EngineError('notFound', 'This conversation has no transcript to copy yet.');
+      const s = sessions.summarize(l.file);
       const from = open.get(id);
-      return make((s && s.cwd) || (from && from.cwd) || process.cwd(), { forkFrom: id, model: from ? from.getModel() : '' });
+      return make((s && s.cwd) || (from && from.cwd) || process.cwd(), { forkFrom: id, model: from ? from.getModel() : '', channel: from ? from.channel() : l.home.channels[0] });
     },
     userMessages: async (id) => {
-      const file = sessions.transcriptOf(id, { env });
+      const file = fileOf(id);
       return file ? sessions.userMessagesOf(file) : [];
     },
     listModels: async () => {
