@@ -1,0 +1,292 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A Codex conversation's goal (thread/goal/*): an objective Codex works toward on its own. While the goal is active and
+ * the conversation is loaded and idle, Codex starts another turn by itself, with no message of the user's in it, until
+ * the model marks the goal complete or blocked, the token budget is spent or the account reaches its usage limit.
+ * Opening a conversation whose goal is active starts that work at once; making active the goal of a conversation no
+ * process has loaded starts nothing until one opens it.
+ *
+ * Codex keeps goals in a database of their own, which any app-server reads whether or not it has the conversation
+ * loaded, and changes for a conversation no other process holds. A change to one another process holds Codex refuses
+ * ("already has an active writer"); it is refused here first, with an `elsewhere` error, as renaming is. Each change
+ * goes with origin: user, which Codex asks for before it starts or stops that work for the user.
+ *
+ * The engine gets:
+ *   goalOf(id)                Promise of the conversation's Goal, read anew, or null when it has none
+ *   setGoal(id, { objective?, status?, tokenBudget? })   Promise of the Goal after the change
+ *   pauseGoal(id), resumeGoal(id)   Promise of the Goal after making it paused or active
+ *   clearGoal(id)             Promise of whether there was a goal to clear
+ * Each conversation gets goal() (its Goal as last known, null before the first read or without one), readGoal(),
+ * onGoal(fn) (fn(goal) each time the goal changes; returns a function that stops it), pauseGoal(), resumeGoal() and
+ * clearGoal(). A listed row gets a `goal` field when its conversation has one, the Goal with its objective cut to
+ * OBJECTIVE_LISTED characters.
+ *
+ * Goal: { status, objective, tokensUsed, tokenBudget (null without a budget), timeUsedSeconds, createdAt, updatedAt
+ * (epoch ms), actions }. `status` is one of STATUSES; `actions` is what the user can do to it now: 'pause' while it is
+ * active, 'resume' when the user paused it or Codex stopped it, and 'clear' always.
+ *
+ * Codex's thread/list does not carry goals. A listed row gets the goal last read for it, and each listing reads again,
+ * in the background, the goal of each row not read within FRESH_MS or whose conversation changed since; when one comes
+ * back different, the list is told to read again. Changes made through this window's app-servers, by a command, by the
+ * model or by Codex itself, come with their notifications. A Codex without goals is asked once.
+ */
+const { EngineError } = require('../contract');
+const { isHeldError } = require('./holders');
+const { secondsToMs } = require('./mapper');
+
+const STATUSES = Object.freeze(['active', 'paused', 'blocked', 'usageLimited', 'budgetLimited', 'complete']);
+/* The states Resume restarts from: the user's own pause, and the ones Codex stopped the goal in. */
+const RESUMABLE = Object.freeze(['paused', 'blocked', 'usageLimited', 'budgetLimited']);
+/* How long a listed goal read from Codex is taken as current. Another process changing it sends this window nothing. */
+const FRESH_MS = 15000;
+/* The objective a listed row carries, at most this many characters. */
+const OBJECTIVE_LISTED = 240;
+/* Goals read at once for a listing: Codex answers each from its database in well under a millisecond. */
+const READ_AT_ONCE = 50;
+/* Conversations whose goal is remembered; the oldest are forgotten first. */
+const KEPT = 5000;
+/* How an app-server without goals answers thread/goal/*: Codex's own, and the stand-in's for any method it lacks. */
+const NO_GOALS = /unknown variant `thread\/goal\/|unknown method thread\/goal\/|method not found/i;
+const NOT_FOUND = /thread not found/i;
+
+const messageOf = (e) => String((e && e.message) || e || '');
+const unsupported = () => new EngineError('unsupported', 'This Codex has no conversation goals; a newer Codex has them');
+
+function actionsOf(status) {
+  if (status === 'active') return ['pause', 'clear'];
+  if (RESUMABLE.includes(status)) return ['resume', 'clear'];
+  return ['clear'];
+}
+
+/* The engine's Goal for Codex's ThreadGoal, or null for none. */
+function goalFrom(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const status = String(raw.status || '');
+  const count = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0);
+  const budget = raw.tokenBudget === null || raw.tokenBudget === undefined || !Number.isFinite(Number(raw.tokenBudget)) ? null : Number(raw.tokenBudget);
+  return {
+    status,
+    objective: String(raw.objective || ''),
+    tokensUsed: count(raw.tokensUsed),
+    tokenBudget: budget,
+    timeUsedSeconds: count(raw.timeUsedSeconds),
+    createdAt: secondsToMs(raw.createdAt),
+    updatedAt: secondsToMs(raw.updatedAt),
+    actions: actionsOf(status),
+  };
+}
+
+/* Whether a listed conversation's goal is read again: never read, its conversation changed since (`updatedAt` is the
+   listed thread's), or read longer ago than `freshMs`. */
+function isDue(entry, updatedAt, now, freshMs) {
+  if (!entry) return true;
+  if (updatedAt !== undefined && entry.updatedAt !== updatedAt) return true;
+  return now - entry.readAt >= freshMs;
+}
+
+const cut = (text, n) => {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  return s.length > n ? `${s.slice(0, n - 1)}…` : s;
+};
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function create(api) {
+  const { ctx, log } = api;
+  const freshMs = Number.isFinite(ctx.goalFreshMs) ? ctx.goalFreshMs : FRESH_MS;
+  /* id -> { goal, readAt, updatedAt, version }: the goal last known, when, and the listed thread's updatedAt then.
+     `version` numbers the note, so that a read started before a later note does not undo it. */
+  const known = new Map();
+  /* id -> { conv, fns }: the listeners of the open conversation `conv`. */
+  const listeners = new Map();
+  /* App-server handles that answered thread/goal/* as a Codex without goals does. */
+  const noGoals = new WeakSet();
+  let wanted = new Map();
+  let changes = 0;
+  let chain = Promise.resolve();
+  let scheduled = false;
+  let disposed = false;
+
+  const versionOf = (id) => (known.has(id) ? known.get(id).version : 0);
+
+  /* Notes `goal` as `id`'s and tells its open conversation when it differs from what was known; returns whether it
+     did. A goal first known to be none is no change. */
+  function note(id, goal, updatedAt) {
+    const was = known.get(id);
+    known.delete(id);
+    known.set(id, { goal, readAt: Date.now(), updatedAt: updatedAt !== undefined ? updatedAt : was && was.updatedAt, version: ++changes });
+    while (known.size > KEPT) known.delete(known.keys().next().value);
+    if (was ? same(was.goal, goal) : !goal) return false;
+    const l = listeners.get(id);
+    if (l && api.open.get(id) !== l.conv) listeners.delete(id);
+    else if (l) for (const fn of [...l.fns]) { try { fn(goal); } catch (e) { log(`goal listener: ${e.message}`); } }
+    return true;
+  }
+  const noteAndTell = (id, goal) => { if (note(id, goal)) api.fireSessions({ sessionId: id }); };
+
+  /* `id`'s goal as app-server `s` reads it. */
+  async function read(s, id) {
+    if (noGoals.has(s)) throw unsupported();
+    try {
+      const r = await s.request('thread/goal/get', { threadId: id });
+      return goalFrom(r && r.goal);
+    } catch (e) {
+      if (NO_GOALS.test(messageOf(e))) {
+        if (!noGoals.has(s)) log('this Codex has no conversation goals (thread/goal/get)');
+        noGoals.add(s);
+        throw unsupported();
+      }
+      throw e;
+    }
+  }
+  /* Reads `id`'s goal on `s` and notes it, unless a change was noted while the read ran; resolves with the goal known
+     after it. */
+  async function readAndNote(s, id) {
+    const v = versionOf(id);
+    const goal = await read(s, id);
+    if (versionOf(id) === v) noteAndTell(id, goal);
+    const e = known.get(id);
+    return e ? e.goal : goal;
+  }
+
+  function schedule() {
+    if (scheduled || disposed) return;
+    scheduled = true;
+    chain = chain.then(() => new Promise((r) => setImmediate(r))).then(() => { scheduled = false; return readListed(); })
+      .catch((e) => log(`reading the listed goals: ${e.message}`));
+  }
+  /* Reads the goals of the listed conversations that are due, and tells the list once about those that changed. */
+  async function readListed() {
+    const due = [...wanted];
+    wanted = new Map();
+    if (!due.length || disposed) return;
+    const s = await api.server();
+    if (noGoals.has(s)) return;
+    const changed = [];
+    for (let i = 0; i < due.length && !disposed; i += READ_AT_ONCE) {
+      const got = await Promise.all(due.slice(i, i + READ_AT_ONCE).map(([id, updatedAt]) => {
+        const v = versionOf(id);
+        return read(s, id).then((goal) => ({ id, updatedAt, goal, v }), (error) => ({ id, error }));
+      }));
+      for (const x of got) {
+        if (x.error) {
+          if (x.error.code === 'unsupported') return;
+          if (!NOT_FOUND.test(messageOf(x.error))) log(`thread/goal/get ${x.id}: ${messageOf(x.error)}`);
+          continue;
+        }
+        if (versionOf(x.id) !== x.v) continue;
+        if (note(x.id, x.goal, x.updatedAt)) changed.push(x.id);
+      }
+    }
+    if (disposed || !changed.length) return;
+    api.fireSessions(changed.length === 1 ? { sessionId: changed[0] } : {});
+  }
+
+  /* The app-server a change to `id` goes to: the one its open conversation runs in, else the default channel's. */
+  const serverFor = async (id) => {
+    const conv = api.open.get(id);
+    return conv ? conv._server : api.server();
+  };
+
+  /* Sends a goal change for `id`; `done` names it for a refusal ("paused"). */
+  async function change(id, method, params, done) {
+    const s = await serverFor(id);
+    if (noGoals.has(s)) throw unsupported();
+    const where = api.holderOf(id, s);
+    if (where) throw new EngineError('elsewhere', `Not ${done}: it is open in ${where}. Change its goal there.`);
+    const body = { threadId: id, ...params, origin: 'user' };
+    try {
+      return await s.request(method, body);
+    } catch (e) {
+      if (NO_GOALS.test(messageOf(e))) { noGoals.add(s); throw unsupported(); }
+      if (!isHeldError(e)) throw e;
+      /* This window's app-server of another channel can still hold a conversation for a while after its tab closed,
+         and only that one can change it. */
+      for (const o of api.ownServers()) {
+        if (o.pid === s.pid) continue;
+        const other = await api.server(o.name).catch(() => null);
+        if (!other) continue;
+        try { return await other.request(method, body); } catch (e2) { if (!isHeldError(e2)) throw e2; }
+      }
+      throw new EngineError('elsewhere', `Not ${done}: another Codex process has this conversation open. Change its goal there.`);
+    }
+  }
+
+  async function setGoal(id, wish = {}, done = 'changed') {
+    const params = {};
+    if (wish.objective !== undefined) params.objective = String(wish.objective);
+    if (wish.status !== undefined) {
+      if (!STATUSES.includes(wish.status)) throw new EngineError('unsupported', `Codex has no goal status "${String(wish.status).slice(0, 40)}"`);
+      params.status = wish.status;
+    }
+    if (wish.tokenBudget !== undefined) {
+      if (wish.tokenBudget !== null && !(Number.isInteger(wish.tokenBudget) && wish.tokenBudget > 0)) throw new EngineError('unsupported', 'A goal\'s token budget is a whole number of tokens above 0, or null for none');
+      params.tokenBudget = wish.tokenBudget;
+    }
+    const r = await change(String(id), 'thread/goal/set', params, done);
+    const goal = goalFrom(r && r.goal);
+    noteAndTell(String(id), goal);
+    return goal;
+  }
+  const engine = {
+    async goalOf(id) { return readAndNote(await serverFor(String(id)), String(id)); },
+    setGoal: (id, wish) => setGoal(id, wish),
+    pauseGoal: (id) => setGoal(id, { status: 'paused' }, 'paused'),
+    resumeGoal: (id) => setGoal(id, { status: 'active' }, 'resumed'),
+    async clearGoal(id) {
+      const r = await change(String(id), 'thread/goal/clear', {}, 'cleared');
+      noteAndTell(String(id), null);
+      return !!(r && r.cleared);
+    },
+    /* Resolves once the goals that listings asked for have been read; for the checks. */
+    async _goalReads() {
+      let c;
+      do { c = chain; await c; } while (c !== chain || scheduled);
+    },
+  };
+
+  return {
+    engine,
+    conversation(conv) {
+      const id = conv.id;
+      readAndNote(conv._server, id).catch((e) => { if (e.code !== 'unsupported') log(`thread/goal/get ${id}: ${messageOf(e)}`); });
+      return {
+        goal() { const e = known.get(id); return e ? e.goal : null; },
+        readGoal: () => readAndNote(conv._server, id),
+        onGoal(fn) {
+          let l = listeners.get(id);
+          if (!l || l.conv !== conv) { l = { conv, fns: new Set() }; listeners.set(id, l); }
+          l.fns.add(fn);
+          return () => { l.fns.delete(fn); };
+        },
+        pauseGoal: () => engine.pauseGoal(id),
+        resumeGoal: () => engine.resumeGoal(id),
+        clearGoal: () => engine.clearGoal(id),
+      };
+    },
+    onNotification(method, p) {
+      const id = String((p && p.threadId) || '');
+      if (!id) return;
+      if (method === 'thread/goal/updated') noteAndTell(id, goalFrom(p.goal));
+      else if (method === 'thread/goal/cleared') noteAndTell(id, null);
+      else if (method === 'thread/deleted') { known.delete(id); listeners.delete(id); }
+    },
+    sessionInfo(info, t) {
+      const id = String(info.id);
+      const e = known.get(id);
+      const updatedAt = t && t.updatedAt !== undefined ? t.updatedAt : undefined;
+      if (isDue(e, updatedAt, Date.now(), freshMs)) { wanted.set(id, updatedAt); schedule(); }
+      return e && e.goal ? { goal: { ...e.goal, objective: cut(e.goal.objective, OBJECTIVE_LISTED) } } : {};
+    },
+    dispose() {
+      disposed = true;
+      wanted.clear();
+      listeners.clear();
+    },
+  };
+}
+
+module.exports = { create, goalFrom, actionsOf, isDue, STATUSES, RESUMABLE, FRESH_MS, OBJECTIVE_LISTED };

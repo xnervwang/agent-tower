@@ -1,0 +1,9 @@
+# Fills each {{name}} line of the skills of the Codex plugin Agent Plus ships (test/parts/96n-codex-plugin-files.js).
+# What Codex puts in each {{name}} line of shared/plugin/skills/skill-search/SKILL.md: each block runs from its "=== name"
+# line to the blank line before the next one.
+
+=== run
+Run it as a shell command. In PowerShell, prefix the command with `&` and a space when the note calls for it.
+
+=== load
+Open the `SKILL.md` at the path on the result's last line. Read it and follow its instructions.

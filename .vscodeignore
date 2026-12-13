@@ -13,6 +13,8 @@ images/shots/**
 shared/**
 # The chat pages' unit tests.
 chat/test/**
+# What the Codex plugin's skills are filled from; the filled skills are in chat/codex-plugin.
+chat/codex-skill-fills/**
 # vsce leaves the lock file out by itself; written here so that build/pack.sh's check reads the same.
 package-lock.json
 # The page libraries: only the files the chat pages load, the same ones build/pack.sh packs.

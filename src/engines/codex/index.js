@@ -11,7 +11,9 @@
  *
  * A conversation another process has loaded (Codex's panel, the terminal interface, `codex exec`) holds Codex's writer
  * lock, and only that process can drive it; session() refuses it with an `elsewhere` error
- * (src/engines/codex/holders.js).
+ * (src/engines/codex/holders.js), and onDidChangeSessions listeners get { sessionId, released: true } once it is let go
+ * (src/engines/codex/elsewhere.js). One whose holder is letting it go, as the app-server of this window before a
+ * reload is, opens once the lock is free.
  *
  * Codex writes a conversation down with its first turn, so one started here and never sent a message is gone once its
  * app-server stops. Such a conversation is kept in the engine's storage folder (src/engines/unsent-ids.js): its tab,
@@ -25,7 +27,7 @@ const path = require('path');
 const { startAppServer } = require('./app-server');
 const { createConversation } = require('./conversation');
 const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./mapper');
-const { lockHolders, holderKind, isUnder, isHeldError, HOST_ENV } = require('./holders');
+const { lockHolders, holderOfThread, isUnder, isHeldError, seesLocks, pidAlive, HOST_ENV, HOSTS_DIR } = require('./holders');
 const { configFor, skillsConfigOf, tidy } = require('./codex-config');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
@@ -35,13 +37,6 @@ const FEATURES = require('./features');
 const ID = 'codex';
 const LABEL = 'Codex';
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LIST_LIMIT = 100;
-const LIST_PAGES = 3;
-/* Pages of the conversations in the window's folders: at most this many hundred of them. */
-const FOLDER_PAGES = 20;
-/* The source kinds of conversations a person started: Codex's terminal interface, an editor, and an app-server client
-   such as this one. `codex exec` runs and subagents' conversations are left out. */
-const LIST_SOURCES = Object.freeze(['cli', 'vscode', 'appServer']);
 /* The source kinds of sub-agents' conversations. */
 const SUBAGENT_SOURCES = Object.freeze(['subAgent', 'subAgentReview', 'subAgentCompact', 'subAgentThreadSpawn', 'subAgentOther']);
 const RESUME_RETRY_MS = 2000;
@@ -50,6 +45,9 @@ const MOVE_WAIT_MS = 75000;
 /* How long opening a conversation waits for a lock no live process holds, such as the one the app-server of the
    window before a reload leaves for a few seconds while it exits. */
 const OPEN_WAIT_MS = 20000;
+/* How long opening a conversation waits for a holder that is letting it go (holders.js LEAVING): Codex keeps the lock
+   about a minute after another window closes the conversation. */
+const LEAVING_WAIT_MS = 75000;
 const MODEL_PAGES = 5;
 /* What the app-server answers to resuming a conversation it has no record of. */
 const NO_RECORD = /no rollout found/i;
@@ -125,7 +123,8 @@ function modelInfoOf(m) {
  * ctx (src/engines/contract.js): this engine reads log, channels() and env, and codexSettings() when given: the
  * contextWindow, skillsListBudget and disabledSkills settings (src/engines/codex/codex-config.js), applied to each
  * conversation it starts, resumes or forks. For tests also spawn, proc (the /proc folder), hostPid (in place of this
- * extension host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS).
+ * extension host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of
+ * LEAVING_WAIT_MS), alive(pid) (whether a process runs, where there is no /proc to read).
  */
 function createEngine(ctx = {}) {
   const log = (line) => { try { if (ctx.log) ctx.log(`codex: ${line}`); } catch (_) { /* not logged */ } };
@@ -160,11 +159,14 @@ function createEngine(ctx = {}) {
     return onPath(baseEnv) || bundledCodex(codexExtension(ctx.home || os.homedir())) || '';
   }
 
-  function route(method, p) {
+  /* `channel` is the name of the channel whose app-server sent it. */
+  function route(method, p, channel) {
     const threadId = String(p.threadId || (p.thread && p.thread.id) || '');
     const conv = threadId && open.get(threadId);
     if (conv) conv._onNotification(method, p);
-    each('onNotification', method, p);
+    /* Codex writes a conversation down with its first turn, so from then on it is not one that was never sent. */
+    if (method === 'turn/started' && threadId && unsent.get(threadId)) unsent.drop(threadId);
+    each('onNotification', method, p, channel);
     if (method === 'thread/started' || method === 'thread/status/changed' || method === 'thread/name/updated' || method === 'turn/completed'
       || method === 'thread/archived' || method === 'thread/deleted') fireSessions(threadId ? { sessionId: threadId } : {});
   }
@@ -189,7 +191,7 @@ function createEngine(ctx = {}) {
         clientInfo: { name: 'agent_plus', title: 'Agent Plus', version },
         log,
         spawn: ctx.spawn,
-        onNotification: route,
+        onNotification: (method, p) => route(method, p, key),
         onRequest: routeRequest,
         onExit: () => {
           if (servers.get(key) === entry) servers.delete(key);
@@ -259,7 +261,7 @@ function createEngine(ctx = {}) {
         return await s.request('thread/resume', { threadId: id, excludeTurns: true, ...(cwd ? { cwd } : {}), ...(config ? { config } : {}) }, { timeoutMs: 120000 });
       } catch (e) {
         if (!isHeldError(e)) throw e;
-        if (Date.now() >= end) throw new EngineError('elsewhere', 'This conversation is open in another Codex process');
+        if (Date.now() >= end) throw heldError(id, holderInfo(id, s));
         log(`thread/resume ${id}: its lock is still held, trying again`);
         await new Promise((r) => setTimeout(r, RESUME_RETRY_MS));
       }
@@ -327,10 +329,28 @@ function createEngine(ctx = {}) {
     return '';
   }
 
-  /* Throws an `elsewhere` error when another process has `id` loaded: `done` is what would have been done to it. */
-  function refuseHeld(id, s, done, who = 'it') {
-    const where = holderOf(id, s);
-    if (where) throw new EngineError('elsewhere', `Not ${done}: ${who} is open in ${where}. Close it there first.`);
+  /* Throws an `elsewhere` error when another process has `id` loaded: `done` is what would have been done to it. A
+     holder letting it go is refused with a word to try again, or passed when `leavingOk`. */
+  function refuseHeld(id, s, done, who = 'it', { leavingOk = false } = {}) {
+    const h = holderInfo(id, s);
+    if (!h || (h.leaving && leavingOk)) return;
+    if (h.leaving) {
+      throw Object.assign(new EngineError('elsewhere', `Not ${done}: ${who} is still held by ${h.where}, which lets go within about a minute. Try again then.`),
+        { engine: ID, retryable: true, where: h.where });
+    }
+    throw Object.assign(new EngineError('elsewhere', `Not ${done}: ${who} is open in ${h.where}. Close it there first.`), { engine: ID, where: h.where });
+  }
+  /*
+   * The `elsewhere` error for `id` held by `h` (holderInfo), or by a process this system cannot name when `h` is null.
+   * It is `retryable`: the elsewhere part (elsewhere.js) watches the conversation and tells onDidChangeSessions listeners
+   * { sessionId, released: true } once nothing else holds it.
+   */
+  function heldError(id, h) {
+    const message = !h ? `This conversation is open in another Codex process${seesLocks({ proc: ctx.proc || '/proc' }) ? '' : ', which this system cannot name'}`
+      : h.leaving ? `This conversation is still held by ${h.where}. It opens here once that lets go, within about a minute.`
+        : `This conversation is open in ${h.where}`;
+    each('held', id, h);
+    return Object.assign(new EngineError('elsewhere', message), { engine: ID, retryable: true, where: h ? h.where : '' });
   }
   /* The ids of `id`'s sub-agents and theirs, [] when Codex does not list them. */
   async function subAgentsOf(s, id) {
@@ -343,21 +363,34 @@ function createEngine(ctx = {}) {
     }
   }
 
-  /* Where another process has `id` loaded, or '' when none does or this system cannot tell before trying. This
-     window's own app-servers, on any channel, do not count. */
+  /* What other than this window's own app-servers, on any channel, holds `id` (holders.js holderOfThread): null when
+     nothing does, or when this system cannot tell before trying and no window's host record says. */
+  function holderInfo(id, s) {
+    return holderOfThread(id, { codexHome: codexHomeOf(s), proc: ctx.proc || '/proc', exclude: ownServers().map((o) => o.pid).concat(s ? [s.pid] : []),
+      hostPid, hosts: ctx.storageDir ? path.join(ctx.storageDir, HOSTS_DIR) : '', home: ctx.home || os.homedir(), alive: ctx.alive || pidAlive });
+  }
+  /* The unsent entry of `id` (unsent-ids.js), or null when it has none or Codex has kept the conversation since: an
+     entry stays until the conversation is opened again here, and the windows share them, so one whose first message
+     was sent is still there. */
+  async function stillUnsent(id, s) {
+    const kept = unsent.get(id);
+    if (!kept) return null;
+    try { await s.request('thread/read', { threadId: id, includeTurns: false }); } catch (_) { return kept; }
+    unsent.drop(id);
+    return null;
+  }
+  /* Where another process has `id` loaded, or '' when none does, when its holder is letting it go, or when this system
+     cannot tell before trying. */
   function holderOf(id, s) {
-    const held = lockHolders(id, { codexHome: codexHomeOf(s), proc: ctx.proc || '/proc', exclude: ownServers().map((o) => o.pid).concat(s ? [s.pid] : []) });
-    if (!held || !held.length) return '';
-    const kind = holderKind(held[0], { proc: ctx.proc || '/proc', hostPid });
-    return kind === 'agentPlus' ? 'Agent Plus in another window'
-      : kind === 'panel' ? 'Codex\'s panel in another editor window'
-        : kind === 'panelHere' ? 'Codex\'s panel in this window'
-          : kind === 'exec' ? '`codex exec`' : `another Codex process (pid ${held.join(', ')})`;
+    const h = holderInfo(id, s);
+    return h && !h.leaving ? h.where : '';
   }
 
   const engine = {
     id: ID,
     label: LABEL,
+    /* Each conversation sends `pending` once its turn is over (pending.js), so the conversation host may close it. */
+    reportsPending: true,
     loginArgs: ['login'],
     program,
     async owns(id) {
@@ -365,36 +398,19 @@ function createEngine(ctx = {}) {
       if (open.has(id) || unsent.get(id)) return true;
       try { const s = await server(); await s.request('thread/read', { threadId: id, includeTurns: false }); return true; } catch (_) { return false; }
     },
-    /* The newest conversations on this machine, and every one whose folder is exactly one of opts.folders: Codex
-       filters by folder only by an exact match, so a conversation in a folder below one of them is listed only among
-       the newest. */
+    /* The conversations of the window's folders opts.folders, read by the session list's part of the engine
+       (src/engines/codex/session-list.js), each with the fields the other parts add and the channel it last ran on. */
     async listSessions(opts = {}) {
       const s = await server();
-      /* An empty modelProviders lists every provider's conversations: a conversation keeps the provider it ran on, and
-         a channel can run another. */
-      const pages = async (pagesMax, extra) => {
-        const out = [];
-        let cursor = null;
-        for (let i = 0; i < pagesMax; i++) {
-          const r = await s.request('thread/list', { limit: LIST_LIMIT, sortKey: 'updated_at', modelProviders: [], sourceKinds: LIST_SOURCES, ...extra, ...(cursor ? { cursor } : {}) });
-          out.push(...((r && r.data) || []));
-          cursor = r && r.nextCursor;
-          if (!cursor) break;
-        }
-        return out;
-      };
-      const folders = [...new Set((opts && Array.isArray(opts.folders) ? opts.folders : []).map(String).filter(Boolean))];
-      const [newest, inFolders] = await Promise.all([pages(LIST_PAGES, {}), folders.length ? pages(FOLDER_PAGES, { cwd: folders }) : []]);
-      const seen = new Set();
-      const threads = newest.concat(inFolders).filter((t) => t && t.id && !seen.has(t.id) && seen.add(t.id));
+      const part = features.find((f) => f && f.listing && typeof f.listing.rows === 'function');
+      if (!part) throw new EngineError('unsupported', 'The Codex engine has no session list part');
+      const rows = await part.listing.rows(s, opts);
       const channel = pick().name;
-      for (const t of threads) noteModel(t && t.id, t && t.model);
-      return threads.map((t) => {
-        const info = sessionInfoOf(t);
-        if (!info) return null;
+      return rows.map(({ info, thread: t }) => {
+        noteModel(info.id, t && t.model);
         for (const more of each('sessionInfo', info, t)) Object.assign(info, more || {});
         return { ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel };
-      }).filter(Boolean);
+      });
     },
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
     async createSession(cwd, opts = {}) {
@@ -402,29 +418,37 @@ function createEngine(ctx = {}) {
       const s = await server(channel.name);
       await modelList(s).catch((e) => log(`model/list: ${e.message}`));
       const model = opts.model ? String(opts.model).replace(/^codex\//, '') : '';
-      /* Codex keeps an ephemeral conversation only while it is loaded: it writes no history file for it and leaves it
-         out of its lists. */
+      /* A temporary conversation is an ordinary thread (src/engines/codex/temporary.js); only the record of the ones
+         sent no message says it was started as one. */
       const def = models.find((m) => m && m.isDefault);
       const config = await openConfig(s, model || (def ? String(def.model || def.id || '') : ''));
-      const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(opts.ephemeral ? { ephemeral: true } : {}), ...(config ? { config } : {}) });
+      const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(config ? { config } : {}) });
       noteModel(r.thread && r.thread.id, r.model || model);
       const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '', policy: policyOf(r) });
-      unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.ephemeral === true });
+      unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.temporary === true });
       fireSessions({ sessionId: conv.id });
       return conv;
     },
+    /*
+     * A conversation whose holder is letting it go (the app-server of this window before a reload, or of a window that
+     * closed it) is waited for. Without a lock list to read, one no host record explains is refused at the app-server's
+     * first refusal: its holder is as likely the terminal interface as a window that went away.
+     */
     async session(id, opts = {}) {
       if (open.has(id)) return open.get(id);
       const channel = pick(ownChannelHolding(id) || opts.channel);
       const s = await server(channel.name);
-      const kept = unsent.get(id);
-      const elsewhere = kept ? '' : holderOf(id, s);
-      if (elsewhere) throw new EngineError('elsewhere', `This conversation is open in ${elsewhere}`);
+      const kept = await stillUnsent(id, s);
+      const h = kept ? null : holderInfo(id, s);
+      if (h && !h.leaving) throw heldError(id, h);
       await modelList(s).catch((e) => log(`model/list: ${e.message}`));
+      const waitMs = h ? (Number.isFinite(ctx.leavingWaitMs) ? ctx.leavingWaitMs : LEAVING_WAIT_MS)
+        : kept || seesLocks({ proc: ctx.proc || '/proc' }) ? (Number.isFinite(ctx.openWaitMs) ? ctx.openWaitMs : OPEN_WAIT_MS) : 0;
+      if (h) log(`opening ${id}: still held by ${h.where}; waiting up to ${Math.round(waitMs / 1000)} s for it to let go`);
       /* Without its turns, which history() reads when the page asks for them. */
       let r;
       try {
-        r = await resume(s, id, { cwd: opts.cwd || '', waitMs: Number.isFinite(ctx.openWaitMs) ? ctx.openWaitMs : OPEN_WAIT_MS, config: await openConfig(s, await modelOf(s, id)) });
+        r = await resume(s, id, { cwd: opts.cwd || '', waitMs, config: await openConfig(s, await modelOf(s, id)) });
       } catch (e) {
         if (!kept || !NO_RECORD.test(String((e && e.message) || ''))) throw e;
         unsent.drop(id);
@@ -435,9 +459,12 @@ function createEngine(ctx = {}) {
       return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r) });
     },
     async runningElsewhere(id) {
-      if (open.has(id) || unsent.get(id)) return '';
+      if (open.has(id) || (unsent.get(id) && await stillUnsent(id, await server()))) return '';
       const entry = servers.get(pick().name);
-      return holderOf(id, entry && entry.handle);
+      const h = holderInfo(id, entry && entry.handle);
+      if (!h || h.leaving) return '';
+      each('held', id, h);
+      return h.where;
     },
     async listModels() {
       const s = await server();
@@ -452,7 +479,8 @@ function createEngine(ctx = {}) {
     canRename: () => true,
     async renameSession(id, title) {
       const s = await server();
-      refuseHeld(id, s, 'renamed');
+      /* Codex renames a conversation another process holds; only one open elsewhere is refused. */
+      refuseHeld(id, s, 'renamed', 'it', { leavingOk: true });
       await s.request('thread/name/set', { threadId: id, name: String(title || '') });
       fireSessions({ sessionId: id });
     },
@@ -465,7 +493,12 @@ function createEngine(ctx = {}) {
       const conv = open.get(id);
       if (conv) conv.dispose();
       unsent.drop(id);
-      await s.request('thread/delete', { threadId: id });
+      try {
+        await s.request('thread/delete', { threadId: id });
+      } catch (e) {
+        if (!isHeldError(e)) throw e;
+        throw Object.assign(new EngineError('elsewhere', `Not deleted: it is open in another Codex process${seesLocks({ proc: ctx.proc || '/proc' }) ? '' : ', which this system cannot name'}. Close it there first.`), { engine: ID });
+      }
       fireSessions({});
     },
     canFork: () => true,

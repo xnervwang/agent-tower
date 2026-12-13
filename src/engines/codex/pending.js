@@ -1,0 +1,86 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What a Codex conversation still waits for once its turn is over, sent as `pending` events (src/engines/contract.js,
+ * "In the conversation host"): its wake-up (wakeup.js), an active goal, which Codex goes on working toward by itself
+ * while the conversation is loaded (goals.js), and the commands still running in Codex's background terminals. The
+ * list is sent after each turn and again whenever it changes; the host closes an idle conversation only once it is
+ * empty. Another part of the engine may add items of its own by giving pending(id), an array of PendingItems.
+ */
+
+/* How often the list is read again while a conversation is open and idle, to catch a change no event announces. */
+const CHECK_MS = 10000;
+const LABEL_MAX = 80;
+
+const firstLine = (text) => {
+  const line = String(text || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
+  return line.length > LABEL_MAX ? `${line.slice(0, LABEL_MAX - 1)}…` : line;
+};
+
+/* The commands still running in `conv`'s background terminals, [] when Codex does not say. */
+async function commandsOf(conv, log) {
+  const s = conv._server;
+  if (!s || typeof s.request !== 'function') return [];
+  try {
+    const r = await s.request('thread/backgroundTerminals/list', { threadId: conv.id });
+    return ((r && r.data) || []).map((t) => ({ kind: 'command', label: firstLine(t && t.command) || 'a command' }));
+  } catch (e) {
+    log(`thread/backgroundTerminals/list of ${conv.id}: ${e.message}`);
+    return [];
+  }
+}
+
+function create(api) {
+  const engineOf = () => Object.assign({}, ...api.features.map((f) => f.engine || {}));
+  async function itemsOf(conv) {
+    const items = [];
+    const eng = engineOf();
+    try {
+      for (const w of typeof eng.wakeups === 'function' ? eng.wakeups(conv.id) || [] : []) {
+        items.push({ kind: 'wakeUp', ...(w.nextAt > 0 ? { until: w.nextAt } : {}), label: firstLine(w.prompt) || 'a wake-up' });
+      }
+    } catch (e) { api.log(`pending wake-ups of ${conv.id}: ${e.message}`); }
+    try {
+      const g = typeof conv.goal === 'function' ? conv.goal() : null;
+      if (g && g.status === 'active') items.push({ kind: 'goal', label: firstLine(g.objective) || 'a goal' });
+    } catch (e) { api.log(`pending goal of ${conv.id}: ${e.message}`); }
+    items.push(...await commandsOf(conv, api.log));
+    for (const f of api.features) {
+      if (typeof f.pending !== 'function') continue;
+      try { for (const it of f.pending(conv.id) || []) if (it && it.kind && it.label) items.push(it); } catch (e) { api.log(`pending: ${e.message}`); }
+    }
+    return items;
+  }
+  return {
+    conversation(conv) {
+      let last = null;
+      let timer = null;
+      let busy = false;
+      const check = async () => {
+        if (typeof conv._isDisposed === 'function' && conv._isDisposed()) { clearInterval(timer); off(); return; }
+        if (busy || conv.status !== 'idle' || typeof conv._emit !== 'function') return;
+        busy = true;
+        try {
+          const items = await itemsOf(conv);
+          const key = JSON.stringify(items);
+          if (key !== last && conv.status === 'idle') { last = key; conv._emit({ type: 'pending', items }); }
+        } finally { busy = false; }
+      };
+      const off = conv.on((ev) => {
+        if (ev.type === 'turnEnd') setImmediate(() => { check().catch(() => {}); });
+        if (ev.type === 'turnStart') last = null;
+      });
+      timer = setInterval(() => { check().catch(() => {}); }, Number(api.ctx.pendingCheckMs) > 0 ? Number(api.ctx.pendingCheckMs) : CHECK_MS);
+      if (timer.unref) timer.unref();
+      return {
+        /* What it waits for now, as the next pending event would list it. */
+        pendingItems: () => itemsOf(conv),
+      };
+    },
+  };
+}
+
+module.exports = { create, CHECK_MS };

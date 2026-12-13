@@ -1,0 +1,372 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Codex engine's part of the session list's Account & usage section: accountInfo(sessionId) and
+ * onDidChangeAccountInfo(fn) of src/engines/contract.js. It gives how Codex is signed in, each rate-limit window's share
+ * used and when it resets, the tokens Codex counts for the account, and the model, tokens and context of the
+ * conversation in front.
+ *
+ * Each channel runs its own app-server, which may use another CODEX_HOME and so another account, so each channel's
+ * account is read apart: account/read, account/rateLimits/read and account/usage/read on its app-server, when
+ * accountInfo() asks for a channel that was never read or was read RELOAD_MS ago or more. accountInfo() answers at once
+ * from the last reading, and onDidChangeAccountInfo's listeners are called once a reading or a notification changes
+ * what it would answer. The part is the channel's of the conversation in front, or the default channel's without one.
+ *
+ * Between readings, account/rateLimits/updated is merged into the last reading; one that leaves out a window the
+ * reading had, account/updated, account/login/completed and a finished account/gatewayOAuth/changed have the account
+ * read again, at most once every DIRTY_MS. These notifications do not say which app-server sent them: with one running
+ * they are its channel's, and with more they are merged into none and have every channel read again.
+ *
+ * A conversation's tokens are the totals of the last thread/tokenUsage/updated Codex sent for it, which it also sends
+ * when a conversation is opened again.
+ *
+ * Codex reads the rate limits and the account's tokens only for a ChatGPT sign-in: for an API key, Amazon Bedrock or
+ * Google Cloud it answers that a Codex account is needed, and the part has no bars and no token rows of the account.
+ * Credit balances and prices are left out.
+ *
+ * api (src/engines/codex/features.js) is read for ctx (its channels(), and now() for the checks), log, server, open,
+ * ownServers and pick.
+ */
+
+const RELOAD_MS = 60e3;
+/* The least time between a reading and the next one a notification asks for. */
+const DIRTY_MS = 10e3;
+/* The conversations whose token usage is kept: those of this window's app-servers, the newest last. */
+const USAGE_KEEP = 200;
+const SIGN_IN = Object.freeze({ label: 'Sign in', command: 'agentPlus.chat.signIn', arguments: [] });
+
+const ACCOUNT_KINDS = { apiKey: 'API key', amazonBedrock: 'Amazon Bedrock', gcp: 'Google Cloud Vertex AI', chatgpt: 'ChatGPT' };
+/* account/updated names the sign-in by its auth mode, not by account type. */
+const MODE_KINDS = { apikey: 'apiKey', chatgpt: 'chatgpt', chatgptAuthTokens: 'chatgpt', bedrockApiKey: 'amazonBedrock', bedrockAccessKeys: 'amazonBedrock' };
+/* Plan names as Codex's own page shows them. Codex names any type not in this table by its parts, each capitalised
+   ("edu_plus" is "Edu Plus"); `unknown` gets no Plan line. */
+const PLAN_NAMES = { business: 'Enterprise', enterprise: 'Enterprise', enterprise_cbp_automation: 'Enterprise', enterprise_cbp_usage_based: 'Enterprise',
+  ent26: 'Enterprise', free: 'Free', free_workspace: 'Free', go: 'Go', guest: 'Free', plus: 'Plus', pro: 'Pro', promax: 'Pro', prolite: 'Pro',
+  self_serve_business_prolite: 'Business', self_serve_business_usage_based: 'Business', team: 'Business' };
+const REACHED = { rate_limit_reached: 'Reached', workspace_owner_credits_depleted: 'Workspace credits used up', workspace_member_credits_depleted: 'Workspace credits used up',
+  workspace_owner_usage_limit_reached: 'Workspace limit reached', workspace_member_usage_limit_reached: 'Workspace limit reached' };
+const ACCOUNT_NOTES = new Set(['account/rateLimits/updated', 'account/updated', 'account/login/completed', 'account/gatewayOAuth/changed']);
+
+function planName(type) {
+  const t = typeof type === 'string' ? type.trim() : '';
+  if (!t || t.toLowerCase() === 'unknown') return '';
+  return PLAN_NAMES[t.toLowerCase()] || t.split(/[_-]+/).filter(Boolean).map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+}
+
+/* The leeway Codex's own page allows when it names a window by its length: 5% or a minute for five hours and 30 days,
+   a minute for a week. */
+const NAMED = [[300, '5h', 0.05], [10080, 'Weekly', 0], [43200, 'Monthly', 0.05]];
+function windowName(mins) {
+  const m = Number(mins);
+  if (mins === null || !Number.isFinite(m) || m <= 0) return 'Limit';
+  const near = NAMED.find(([at, , share]) => Math.abs(m - at) <= Math.max(1, at * share));
+  if (near) return near[1];
+  if (m % 1440 === 0) return `${m / 1440}-day`;
+  if (m % 60 === 0) return `${m / 60}h`;
+  return `${m}m`;
+}
+function spanOf(mins) {
+  const m = Number(mins);
+  if (!Number.isFinite(m) || m <= 0) return '';
+  if (m % 1440 === 0) return m === 1440 ? 'a day' : `${m / 1440} days`;
+  if (m % 60 === 0) return m === 60 ? 'an hour' : `${m / 60} hours`;
+  return `${m} minutes`;
+}
+
+/* `into` with every value of `over` that is not null or missing; windows are replaced whole. */
+function mergeLimits(into, over) {
+  const out = { ...(into || {}) };
+  for (const [k, v] of Object.entries(over || {})) if (v !== null && v !== undefined) out[k] = v;
+  return out;
+}
+
+const hasWindow = (w) => !!(w && typeof w.usedPercent === 'number' && Number.isFinite(w.usedPercent));
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : Number.isFinite(+v) && v !== null && v !== '' ? +v : NaN);
+const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n)).replace(/\.0([KM])$/, '$1');
+const exact = (n) => Math.round(n).toLocaleString('en-US');
+const resetMs = (sec) => (Number.isFinite(num(sec)) && num(sec) > 0 ? num(sec) * 1000 : 0);
+const percent = (v) => Math.max(0, Math.min(100, Math.round(v)));
+
+function signInRows(st, links) {
+  if (!st.read) return [st.failed ? { label: 'Codex', value: 'Not available', tooltip: String(st.failed).slice(0, 300) } : { label: 'Sign-in', value: 'Reading' }];
+  const a = st.account;
+  if (!a) {
+    if (!st.requiresOpenaiAuth) return [{ label: 'Sign-in', value: 'Not needed', tooltip: 'Codex\'s model provider takes no OpenAI sign-in' }];
+    links.push({ ...SIGN_IN, arguments: [] });
+    return [{ label: 'Sign-in', value: 'Not signed in' }];
+  }
+  if (a.type === 'chatgpt') {
+    const rows = [a.email ? { label: 'Email', value: String(a.email) } : { label: 'Sign-in', value: 'ChatGPT' }];
+    const plan = planName(a.planType);
+    if (plan) rows.push({ label: 'Plan', value: plan });
+    if (a.workspaceName) rows.push({ label: 'Workspace', value: String(a.workspaceName) });
+    return rows;
+  }
+  return [{ label: 'Sign-in', value: ACCOUNT_KINDS[a.type] || 'Signed in' }];
+}
+
+function barsOf(st) {
+  const bars = [];
+  const limits = st.limits || {};
+  const add = (w, prefix) => {
+    if (!hasWindow(w)) return;
+    const used = percent(w.usedPercent);
+    const span = spanOf(w.windowDurationMins);
+    bars.push({ label: prefix ? `${prefix} ${windowName(w.windowDurationMins)}` : windowName(w.windowDurationMins), percent: used, resetsAt: resetMs(w.resetsAt),
+      tooltip: `${prefix ? `${prefix}: ` : ''}${used}% of the limit${span ? ` for ${span}` : ''} used` });
+  };
+  add(limits.primary);
+  add(limits.secondary);
+  const mainId = limits.limitId || 'codex';
+  for (const [id, snap] of Object.entries(st.byId || {})) {
+    if (id === mainId || !snap) continue;
+    const name = String(snap.limitName || id);
+    add(snap.primary, name);
+    add(snap.secondary, name);
+  }
+  const cap = limits.individualLimit;
+  if (cap && cap.limit !== 'unlimited' && Number.isFinite(num(cap.remainingPercent))) {
+    bars.push({ label: 'Spend cap', percent: percent(100 - num(cap.remainingPercent)), resetsAt: resetMs(cap.resetsAt),
+      tooltip: `${cap.used} of ${cap.limit} ${cap.unit === 'usd' ? 'USD' : 'credits'} used` });
+  }
+  return bars.slice(0, 4);
+}
+
+function limitRows(st) {
+  const rows = [];
+  const limits = st.limits || {};
+  const reached = REACHED[limits.rateLimitReachedType] || (st.allowed === false ? 'Reached' : '');
+  if (reached) rows.push({ label: 'Limit', value: reached, tooltip: 'Codex does not run turns on the included usage until the limit resets' });
+  if (limits.spendControlReached === true) rows.push({ label: 'Spend cap', value: 'Reached' });
+  return rows;
+}
+
+/* `today` is the day of Codex's daily buckets to show, as YYYY-MM-DD. */
+function tokenRows(st, today) {
+  const rows = [];
+  const usage = st.usage || {};
+  const days = Array.isArray(usage.dailyUsageBuckets) ? usage.dailyUsageBuckets : [];
+  /* A startDate may carry a time of day. */
+  const bucket = today ? days.find((d) => d && String(d.startDate || '').slice(0, 10) === today) : null;
+  if (bucket && Number.isFinite(num(bucket.tokens))) rows.push({ label: 'Tokens today', value: count(num(bucket.tokens)), tooltip: `${exact(num(bucket.tokens))} tokens Codex counted for the account on ${today}` });
+  const total = num(usage.summary && usage.summary.lifetimeTokens);
+  if (Number.isFinite(total) && total > 0) rows.push({ label: 'Tokens in all', value: count(total), tooltip: `${exact(total)} tokens Codex counted for the account` });
+  return rows;
+}
+
+/* The conversation's rows: `conv` is { title, model, effort } of the open conversation or null, `usage` its last token
+   usage { total, last, window } or null. */
+function conversationOf(conv, usage) {
+  if (!conv && !usage) return undefined;
+  const rows = [];
+  if (conv && conv.model) rows.push({ label: 'Model', value: conv.effort ? `${conv.model} · ${conv.effort}` : conv.model });
+  const t = usage && usage.total;
+  if (t) {
+    const n = (k) => (Number.isFinite(num(t[k])) ? num(t[k]) : 0);
+    rows.push({ label: 'Tokens', value: `${count(n('inputTokens'))} in · ${count(n('outputTokens'))} out`,
+      tooltip: `Cached input ${count(n('cachedInputTokens'))}, cache write ${count(n('cacheWriteInputTokens'))}, reasoning ${count(n('reasoningOutputTokens'))}; ${exact(n('totalTokens'))} in all` });
+    const used = num(usage.last && usage.last.inputTokens);
+    if (Number.isFinite(used)) {
+      const share = usage.window > 0 ? used / usage.window * 100 : NaN;
+      rows.push(Number.isFinite(share)
+        ? { label: 'Context', value: `${share > 0 && share < 1 ? '<1' : Math.round(share)}% of ${count(usage.window)}`, tooltip: `${exact(used)} of the ${exact(usage.window)} tokens of the model's context window, as of its last call` }
+        : { label: 'Context', value: count(used), tooltip: 'The tokens in the model\'s context as of its last call' });
+    }
+  } else rows.push({ label: 'Tokens', value: 'None yet' });
+  return { title: (conv && conv.title) || 'New conversation', rows };
+}
+
+/*
+ * The part, from one channel's reading: { rows, bars, links, conversation? } as docs/protocol.md has it. `state` is
+ * { read, failed, account, requiresOpenaiAuth, limits, byId, allowed, usage }: limits the rate-limit snapshot, byId
+ * the other limits' snapshots by limit id, allowed Codex's ordinaryUsageAllowed. `channel` names it when there is
+ * more than one, `conv` and `usage` are the conversation in front's (conversationOf()), and `today` the day of the
+ * token rows.
+ */
+function viewOf({ state, channel = '', conv = null, usage = null, today = '' } = {}) {
+  const st = state || {};
+  const links = [];
+  const rows = [];
+  if (channel) rows.push({ label: 'Channel', value: channel });
+  rows.push(...signInRows(st, links));
+  if (st.read) rows.push(...limitRows(st), ...tokenRows(st, today));
+  const conversation = conversationOf(conv, usage);
+  return { rows: rows.slice(0, 12), bars: st.read ? barsOf(st) : [], links: links.slice(0, 3), ...(conversation ? { conversation } : {}) };
+}
+
+function create(api) {
+  const ctx = api.ctx || {};
+  const now = typeof ctx.now === 'function' ? ctx.now : Date.now;
+  const log = (line) => { try { api.log(`account: ${line}`); } catch (_) { /* not logged */ } };
+  const states = new Map();
+  const tokens = new Map();
+  const listeners = new Set();
+  /* The last part accountInfo() gave, to tell when it would give another. */
+  let asked = null;
+  const said = new Map();
+  /* Logs a failed read once until it fails otherwise. */
+  const sayOnce = (key, text) => { if (said.get(key) !== text) { said.set(key, text); log(text); } };
+
+  const stateOf = (name) => {
+    if (!states.has(name)) states.set(name, { read: false, failed: '', account: null, requiresOpenaiAuth: false, limits: null, byId: null, allowed: null, usage: null, loadedAt: 0, loading: null, dirty: false });
+    return states.get(name);
+  };
+  const channelNames = () => {
+    try {
+      const list = typeof ctx.channels === 'function' ? ctx.channels() : [];
+      return Array.isArray(list) ? list.map((c) => c && c.name).filter(Boolean) : [];
+    } catch (_) { return []; }
+  };
+  const convOf = (id) => (id && api.open.get(id)) || null;
+  const channelOf = (id) => { const c = convOf(id); return c ? c._channel : api.pick().name; };
+  const live = () => { try { return api.ownServers(); } catch (_) { return []; } };
+  const isLive = (name) => live().some((s) => s.name === name);
+  function convInfo(c) {
+    try {
+      const effort = (c.options().find((o) => o.id === 'effort') || {}).value || '';
+      return { title: String(c.title || ''), model: String(c.getModel() || '').replace(/^codex\//, ''), effort: String(effort) };
+    } catch (_) { return { title: '', model: '', effort: '' }; }
+  }
+
+  function partOf(id) {
+    const name = channelOf(id);
+    const c = convOf(id);
+    return viewOf({ state: stateOf(name), channel: channelNames().length > 1 ? name : '', conv: c ? convInfo(c) : null, usage: (id && tokens.get(id)) || null,
+      today: new Date(now()).toISOString().slice(0, 10) });
+  }
+
+  function fire() {
+    if (!asked) return;
+    const key = JSON.stringify(partOf(asked.id));
+    if (key === asked.key) return;
+    asked.key = key;
+    for (const fn of [...listeners]) { try { fn(); } catch (e) { log(`listener: ${e.message}`); } }
+  }
+
+  /* Reads channel `name`'s account, starting its app-server when it has none running, as listing the conversations
+     does. */
+  function load(name) {
+    const st = stateOf(name);
+    if (st.loading) return st.loading;
+    st.dirty = false;
+    st.loading = (async () => {
+      let s;
+      try { s = await api.server(name); } catch (e) {
+        st.failed = e.message;
+        st.loadedAt = now();
+        sayOnce(`${name}:server`, `channel ${name}: ${e.message}`);
+        return;
+      }
+      const one = (method, params) => s.request(method, params).then((result) => ({ result }), (error) => ({ error }));
+      /* The reset credits' details are not shown, and their lookup is a request of its own. */
+      const [a, l, u] = await Promise.all([one('account/read', {}), one('account/rateLimits/read', { excludeResetCreditDetails: true }), one('account/usage/read', {})]);
+      st.loadedAt = now();
+      if (a.result) {
+        st.account = a.result.account || null;
+        st.requiresOpenaiAuth = !!a.result.requiresOpenaiAuth;
+        st.read = true;
+        st.failed = '';
+      } else {
+        if (!st.read) st.failed = a.error.message;
+        sayOnce(`${name}:account`, `channel ${name}: account/read: ${a.error.message}`);
+      }
+      const r = l.result;
+      st.limits = r && r.rateLimits ? r.rateLimits : null;
+      st.byId = r && r.rateLimitsByLimitId && typeof r.rateLimitsByLimitId === 'object' ? r.rateLimitsByLimitId : null;
+      st.allowed = r && typeof r.ordinaryUsageAllowed === 'boolean' ? r.ordinaryUsageAllowed : null;
+      if (l.error) sayOnce(`${name}:limits`, `channel ${name}: account/rateLimits/read: ${l.error.message}`);
+      st.usage = u.result || null;
+      if (u.error) sayOnce(`${name}:usage`, `channel ${name}: account/usage/read: ${u.error.message}`);
+    })().catch((e) => log(`channel ${name}: ${e.message}`)).finally(() => {
+      st.loading = null;
+      fire();
+    });
+    return st.loading;
+  }
+
+  /* Channel `name`'s reading is old: read again now when its app-server runs and it was read DIRTY_MS ago or more, else
+     by the next accountInfo() once it was. */
+  function touch(name) {
+    const st = stateOf(name);
+    st.dirty = true;
+    if (st.loadedAt && !st.loading && now() - st.loadedAt >= DIRTY_MS && isLive(name)) load(name);
+  }
+
+  /* Merges a sparse rate-limit update into reading `st`, true when it leaves out a window the reading had, which may be
+     gone from the account. */
+  function heardLimits(st, snap) {
+    const mainId = (st.limits && st.limits.limitId) || 'codex';
+    const id = snap.limitId || mainId;
+    if (id !== mainId) {
+      st.byId = { ...(st.byId || {}), [id]: mergeLimits(st.byId && st.byId[id], snap) };
+      return false;
+    }
+    const gone = ['primary', 'secondary'].some((k) => hasWindow(st.limits && st.limits[k]) && !hasWindow(snap[k]));
+    st.limits = mergeLimits(st.limits, snap);
+    return gone;
+  }
+
+  function onNotification(method, p, channel) {
+    if (method === 'thread/tokenUsage/updated') {
+      const id = String((p && p.threadId) || '');
+      const u = p && p.tokenUsage;
+      if (!id || !u || !u.total) return;
+      tokens.delete(id);
+      tokens.set(id, { total: u.total, last: u.last || null, window: num(u.modelContextWindow) > 0 ? num(u.modelContextWindow) : 0 });
+      if (tokens.size > USAGE_KEEP) tokens.delete(tokens.keys().next().value);
+      fire();
+      return;
+    }
+    if (method === 'thread/deleted') { tokens.delete(String((p && p.threadId) || '')); return; }
+    if (!ACCOUNT_NOTES.has(method) || !p) return;
+    if (method === 'account/gatewayOAuth/changed' && p.status !== 'succeeded' && p.status !== 'failed') return;
+    const running = live();
+    const name = channel && running.some((r) => r.name === channel) ? channel : running.length === 1 ? running[0].name : '';
+    const st = name ? stateOf(name) : null;
+    if (method === 'account/rateLimits/updated') {
+      if (!p.rateLimits || typeof p.rateLimits !== 'object') return;
+      if (st) {
+        if (heardLimits(st, p.rateLimits)) touch(name);
+      } else for (const n of [...states.keys()]) touch(n);
+    } else {
+      if (st && method === 'account/updated') {
+        const type = MODE_KINDS[p.authMode];
+        if (type) st.account = { ...(st.account && st.account.type === type ? st.account : {}), type, planType: p.planType || (st.account || {}).planType };
+        else if (p.authMode === null) st.account = null;
+        if (type || p.authMode === null) st.read = true;
+      }
+      /* Another sign-in may have other limits. */
+      for (const n of name ? [name] : [...states.keys()]) touch(n);
+    }
+    fire();
+  }
+
+  return {
+    engine: {
+      /* Returns at once: the last reading of the channel of conversation `sessionId`, or of the default channel when
+         it is '' or not open here, and reads it when it is old. */
+      accountInfo(sessionId = '') {
+        const id = typeof sessionId === 'string' ? sessionId : '';
+        const name = channelOf(id);
+        const st = stateOf(name);
+        const t = now();
+        if (!st.loading && (!st.loadedAt || t - st.loadedAt >= RELOAD_MS || (st.dirty && t - st.loadedAt >= DIRTY_MS))) load(name);
+        const part = partOf(id);
+        asked = { id, key: JSON.stringify(part) };
+        return part;
+      },
+      onDidChangeAccountInfo(fn) {
+        if (typeof fn !== 'function') return { dispose() {} };
+        listeners.add(fn);
+        return { dispose: () => { listeners.delete(fn); } };
+      },
+    },
+    onNotification,
+    dispose() { listeners.clear(); },
+  };
+}
+
+module.exports = { create, viewOf, windowName, planName, mergeLimits, RELOAD_MS, DIRTY_MS };
