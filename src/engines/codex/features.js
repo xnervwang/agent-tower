@@ -17,4 +17,6 @@
  * ownServers(), pick(channel), features }: open is the Map of this window's open conversations by id, and features the
  * list of the others' objects.
  */
-module.exports = [];
+module.exports = [
+  require('./wakeup'),
+];
