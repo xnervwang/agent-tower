@@ -29,7 +29,7 @@ const { createConversation } = require('./conversation');
 const { readWhole } = require('./history-read');
 const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./mapper');
 const { lockHolders, holderOfThread, isUnder, isHeldError, seesLocks, pidAlive, HOST_ENV, HOSTS_DIR } = require('./holders');
-const { configFor, skillsConfigOf, tidy } = require('./codex-config');
+const { configFor, windowFor, skillsConfigOf, tidy } = require('./codex-config');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
 const { createUnsentIds } = require('../unsent-ids');
@@ -326,6 +326,17 @@ function createEngine(ctx = {}) {
     return models;
   }
 
+  /* A model's ModelInfo with the window Codex was last seen working with for it, opened with the model_context_window
+     the contextWindow setting gives it now; 0 until a model call has reported one. */
+  function withWindow(m) {
+    const info = modelInfoOf(m);
+    const w = windows();
+    if (!w) return info;
+    const settings = tidy(typeof ctx.codexSettings === 'function' ? ctx.codexSettings() : {});
+    const id = String(m.id || m.model || '');
+    return { ...info, contextWindow: w.ofModel(id, windowFor(settings.contextWindow, id)) || 0 };
+  }
+
   /* The approval policy and sandbox an answer to thread/start or thread/resume reports. */
   const policyOf = (r) => (r && r.approvalPolicy ? { approvalPolicy: r.approvalPolicy, sandbox: r.sandbox || null } : null);
   /* The model each conversation last ran with, as the list and the requests that opened it said. */
@@ -369,9 +380,21 @@ function createEngine(ctx = {}) {
     }
   }
 
+  /* The part that keeps the window Codex works with for each conversation (page-info.js), or null. */
+  const windows = () => (features.find((f) => f && f.windows) || {}).windows || null;
+  const windowSentOf = (config) => (config && Number(config.model_context_window) > 0 ? Number(config.model_context_window) : 0);
+  /* Codex loaded `conv` on handle `s` with `config`: what it was given, and that its window is to be reported again. */
+  function loadedAgain(conv, config) {
+    conv._noteWindowSent(windowSentOf(config));
+    const w = windows();
+    if (w) w.reloaded(conv);
+  }
+
   function wrap(s, channelName, thread, extra = {}) {
     const conv = createConversation({
       server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, policy: extra.policy, log, models: () => models,
+      windowSent: windowSentOf(extra.config),
+      windowNow: () => { const w = windows(); return w ? w.now(conv) : 0; },
       channel: channelName,
       channels: () => channelsOf().map((c) => c.name),
       /* A conversation moves between turns. This window's app-server lets it go (stopping when nothing else of its
@@ -389,14 +412,18 @@ function createEngine(ctx = {}) {
           await from.stop();
         }
         const to = await server(name);
-        await resume(to, conv.id, { waitMs: others ? MOVE_WAIT_MS : 10000, config: await openConfig(to, modelIdOfConv(conv)) });
+        const config = await openConfig(to, modelIdOfConv(conv));
+        await resume(to, conv.id, { waitMs: others ? MOVE_WAIT_MS : 10000, config });
+        loadedAgain(conv, config);
         log(`conversation ${conv.id} moved from channel ${fromName} to ${name}`);
         fireSessions({ sessionId: conv.id });
         return to;
       },
       reattach: async () => {
         const to = await server(conv._channel);
-        await resume(to, conv.id, { waitMs: 10000, config: await openConfig(to, modelIdOfConv(conv)) });
+        const config = await openConfig(to, modelIdOfConv(conv));
+        await resume(to, conv.id, { waitMs: 10000, config });
+        loadedAgain(conv, config);
         log(`conversation ${conv.id} resumed after Codex restarted`);
         return to;
       },
@@ -543,7 +570,7 @@ function createEngine(ctx = {}) {
       const config = await openConfig(s, model || (def ? String(def.model || def.id || '') : ''));
       const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(config ? { config } : {}) });
       noteModel(r.thread && r.thread.id, r.model || model);
-      const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '', policy: policyOf(r) });
+      const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '', policy: policyOf(r), config });
       unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.temporary === true });
       fireSessions({ sessionId: conv.id });
       return conv;
@@ -566,7 +593,8 @@ function createEngine(ctx = {}) {
       if (h) log(`opening ${id}: still held by ${h.where}; waiting up to ${Math.round(waitMs / 1000)} s for it to let go`);
       /* Without its turns, which history() reads when the page asks for them. */
       let r;
-      const again = async () => resume(s, id, { cwd: opts.cwd || '', waitMs, config: await openConfig(s, await modelOf(s, id)) });
+      let config = null;
+      const again = async () => { config = await openConfig(s, await modelOf(s, id)); return resume(s, id, { cwd: opts.cwd || '', waitMs, config }); };
       try {
         r = await again().catch(async (e) => {
           if (!ARCHIVED.test(String((e && e.message) || ''))) throw e;
@@ -583,7 +611,7 @@ function createEngine(ctx = {}) {
       }
       unsent.drop(id);
       noteModel(id, r.model);
-      return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r) });
+      return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config });
     },
     async runningElsewhere(id) {
       if (open.has(id) || (unsent.get(id) && await stillUnsent(id, await server()))) return '';
@@ -595,13 +623,13 @@ function createEngine(ctx = {}) {
     },
     async listModels() {
       const s = await server();
-      return (await modelList(s)).map(modelInfoOf);
+      return (await modelList(s)).map(withWindow);
     },
     async defaultModel() {
       const s = await server();
       const list = await modelList(s);
       const m = list.find((x) => x.isDefault);
-      return m ? modelInfoOf(m) : null;
+      return m ? withWindow(m) : null;
     },
     canRename: () => true,
     async renameSession(id, title) {

@@ -25,12 +25,21 @@
  * turn starts, ahead of the first model call's count, or when the information box asks; a replay given before then
  * places the compaction point by the window alone.
  *
+ * The window Codex works with is the one it reports with the token count of a model call. It is set when Codex loads a
+ * conversation, from the model_context_window given then (codex-config.js) or Codex's own for the model, capped at the
+ * model's maximum, and kept while the conversation stays loaded, through a change of model. The count Codex sends as it
+ * loads a conversation, before any turn, is read back from the rollout and has the window of the conversation's last
+ * run, which may be another. So the window of a conversation is the one a model call of this load reported, else the
+ * one a model call reported for the same model opened with the same model_context_window (kept in the engine's storage
+ * folder, codex-windows.json), else not known; the information box then gives the last run's, said as such.
+ *
  * Codex's thread/read gives a turn's items but not the model, effort or token count it ran with; its rollout has them:
  * a turn_context row with the turn's id, model and effort, then a token_count row after each model call, which belongs
  * to the turn begun last. turnFiguresOf() reads them for a replay. Only a rollout Codex has not compressed is read, up
  * to MAX_BYTES, and only the lines that name one of those rows are parsed.
  */
 const fs = require('fs');
+const path = require('path');
 
 /* How the work plan plugin's text for the model begins (chat/codex-plugin/agent-work-plan/hooks/inject-work-plan.py),
    which Codex keeps in the rollout as a developer message. */
@@ -47,6 +56,8 @@ const FILES_KEPT = 8;
 /* The rows of an account part (accountInfo) that say whose account it is, joined into the box's Account row. */
 const ACCOUNT_LABELS = /^(account|sign-in|signed in|email|plan)$/i;
 const WORTH = /"(?:turn_context|task_started|token_count)"/;
+const WINDOWS_FILE = 'codex-windows.json';
+const WINDOWS_KEPT = 200;
 
 const n = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
 const num = (v) => Math.round(v).toLocaleString('en-US');
@@ -208,9 +219,56 @@ function rolloutFigures(file) {
 /* The figures of each turn of a Codex Thread (thread/read), from its rollout. */
 const turnFiguresOf = (thread) => rolloutFigures(thread && thread.path);
 
+/* The key of the window kept for `model` opened with model_context_window `sent` (0 for none given). */
+const windowKey = (model, sent) => `${String(model || '').replace(/^codex\//, '')}|${n(sent) || ''}`;
+
 function create(api) {
-  /* The newest ThreadTokenUsage each thread's app-server reported. */
+  /* The newest ThreadTokenUsage of a model call each thread's app-server reported in this load, and the one Codex sent
+     as it loaded the thread, read back from its rollout. */
   const usage = new Map();
+  const restored = new Map();
+  /* By thread id: the model it was loaded with and the window a model call of this load reported. */
+  const loads = new Map();
+  const windowsFile = api.ctx && api.ctx.storageDir ? path.join(api.ctx.storageDir, WINDOWS_FILE) : '';
+  let kept = null;
+  const keptWindows = () => {
+    if (kept) return kept;
+    kept = new Map();
+    try {
+      const d = JSON.parse(fs.readFileSync(windowsFile, 'utf8'));
+      for (const [k, v] of Object.entries(d && typeof d === 'object' && !Array.isArray(d) ? d : {})) if (n(v)) kept.set(k, n(v));
+    } catch (_) { /* none kept yet */ }
+    return kept;
+  };
+  function keepWindow(key, window) {
+    if (!n(window) || keptWindows().get(key) === n(window)) return;
+    keep(keptWindows(), key, n(window));
+    while (kept.size > WINDOWS_KEPT) kept.delete(kept.keys().next().value);
+    if (!windowsFile) return;
+    try {
+      fs.mkdirSync(path.dirname(windowsFile), { recursive: true });
+      fs.writeFileSync(windowsFile, JSON.stringify(Object.fromEntries(kept)));
+    } catch (e) { api.log(`the context windows could not be kept: ${e.message}`); }
+  }
+  const sentOf = (conv) => (conv && typeof conv._windowSent === 'number' ? conv._windowSent : 0);
+  const loadOf = (conv) => {
+    let l = loads.get(conv.id);
+    if (!l) { l = { model: String(conv.getModel() || '').replace(/^codex\//, ''), window: 0 }; keep(loads, conv.id, l); }
+    return l;
+  };
+  /* The window Codex works with for open conversation `conv`, 0 when not known (see the head of this file). */
+  function windowNow(conv) {
+    if (!conv) return 0;
+    const l = loadOf(conv);
+    return l.window || keptWindows().get(windowKey(l.model, sentOf(conv))) || 0;
+  }
+  /* Codex loaded `conv` again, as after a change of channel or a restart of its app-server, with the settings it now
+     has: the window its earlier load reported no longer holds. */
+  function reloaded(conv) {
+    loads.delete(conv.id);
+    usage.delete(conv.id);
+    loadOf(conv);
+  }
   /* config/read's limit for each app-server and folder, as a Promise. */
   const limitReads = new WeakMap();
 
@@ -241,7 +299,13 @@ function create(api) {
   }
 
   return {
+    /* For the engine (index.js): the window of an open conversation, the window kept for a model opened with a given
+       model_context_window, and a conversation Codex loaded again. */
+    windows: { now: windowNow, ofModel: (model, sent) => keptWindows().get(windowKey(model, sent)) || 0, reloaded },
     conversation(conv) {
+      loads.delete(conv.id);
+      restored.delete(conv.id);
+      loadOf(conv);
       return {
         async compact() {
           if (conv.status !== 'idle') throw new Error(BUSY);
@@ -261,13 +325,17 @@ function create(api) {
           const model = String(conv.getModel() || '').replace(/^codex\//, '');
           const effort = ((conv.options() || []).find((o) => o && o.id === 'effort') || {}).value || '';
           if (model) rows.push({ label: 'Model', value: [model, effort].filter(Boolean).join(' ') });
-          const u = usage.get(conv.id) || rolloutFigures(file).last;
-          const window = u ? n(u.modelContextWindow) : 0;
+          const live = usage.get(conv.id);
+          const u = live || restored.get(conv.id) || rolloutFigures(file).last;
+          const now = windowNow(conv);
+          const window = now || (u ? n(u.modelContextWindow) : 0);
           const inContext = u && u.last ? n(u.last.inputTokens) || n(u.last.totalTokens) : 0;
           if (u && window) {
             const used = inContext;
             const point = compactPoint(window, conv.id);
-            rows.push({ label: 'Context', value: `${num(used)} of ${num(window)} (${Math.round(100 * used / window)}%)${point ? `, compacts at ${num(point.at)}` : ''}` });
+            /* Without a window of its own load, the last run's, which Codex may have changed in loading it. */
+            const asOf = now ? '' : ', as of its last turn';
+            rows.push({ label: 'Context', value: `${num(used)} of ${num(window)} (${Math.round(100 * used / window)}%)${asOf}${point ? `, compacts at ${num(point.at)}` : ''}` });
           }
           const t = u && u.total;
           if (t && n(t.totalTokens)) {
@@ -285,11 +353,25 @@ function create(api) {
     /* Heard for every thread of the window's app-servers, also one whose count arrives as it is being opened, before
        the engine has its conversation. */
     onNotification(method, p) {
-      if (method === 'thread/tokenUsage/updated' && p && p.threadId && p.tokenUsage) keep(usage, String(p.threadId), p.tokenUsage);
+      if (method === 'thread/tokenUsage/updated' && p && p.threadId && p.tokenUsage) {
+        const id = String(p.threadId);
+        const conv = api.open && api.open.get(id);
+        /* A count while no turn of the conversation runs is the one Codex sends as it loads it. */
+        if (!conv || conv.status === 'idle') keep(restored, id, p.tokenUsage);
+        else {
+          keep(usage, id, p.tokenUsage);
+          const w = n(p.tokenUsage.modelContextWindow);
+          if (w) {
+            const l = loadOf(conv);
+            l.window = w;
+            keepWindow(windowKey(l.model, sentOf(conv)), w);
+          }
+        }
+      }
       if (method === 'turn/started' && p && p.threadId && api.open && api.open.get(String(p.threadId))) readLimit(api.open.get(String(p.threadId)));
     },
-    dispose() { usage.clear(); },
+    dispose() { usage.clear(); restored.clear(); loads.clear(); },
   };
 }
 
-module.exports = { create, COMPACT_SHARE, BUSY, compactPoint, usageDetail, turnFiguresOf, rolloutFigures, planInjections, planLine };
+module.exports = { create, COMPACT_SHARE, BUSY, WINDOWS_FILE, compactPoint, usageDetail, turnFiguresOf, rolloutFigures, planInjections, planLine };

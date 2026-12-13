@@ -130,7 +130,8 @@ function markNotices(events) {
  * resumed, so Codex has it on disk), model, effort, models() (the entries of model/list), channel and channels() (the
  * channel it runs on and every channel's name), moveTo(name, { persisted }) (resolves with the new channel's handle,
  * or rejects), reattach() (resolves with a new handle after the app-server exited), onDispose(id), readFile(path), now,
- * log.
+ * log; windowSent (the model_context_window given to Codex as it loaded the thread, 0 for none) and windowNow() (the
+ * window Codex works with for it, 0 when not known: page-info.js).
  */
 function createConversation(opts) {
   const { now = Date.now, log = () => {} } = opts;
@@ -207,6 +208,7 @@ function createConversation(opts) {
   /* Whether the app-server keeps a pick of model and effort in the conversation's own settings: false once it has
      answered that it has no thread/settings/update. */
   let settingsKept = true;
+  let windowSent = Number(opts.windowSent) > 0 ? Number(opts.windowSent) : 0;
 
   const emit = (ev) => {
     if (ev.type === 'text' || ev.type === 'toolCall') lastReplyAt = now();
@@ -615,6 +617,13 @@ function createConversation(opts) {
       return;
     }
     if (method === 'thread/status/changed' && p.status && p.status.type !== 'active' && turnId) return;
+    /* A count while no turn runs is the one Codex sends as it loads the conversation, read back from its rollout: its
+       context in use holds, its window is the last run's. The page gets the window Codex works with now, or none. */
+    if (method === 'thread/tokenUsage/updated' && !turnId && !starting && p.tokenUsage && typeof p.tokenUsage === 'object') {
+      const now = typeof opts.windowNow === 'function' ? Number(opts.windowNow()) || 0 : 0;
+      mapper.handle(method, { ...p, tokenUsage: { ...p.tokenUsage, modelContextWindow: now || null } });
+      return;
+    }
     /* Codex's own panel, or another client, changed the conversation's model or effort. */
     if (method === 'thread/settings/updated') {
       const t = p.threadSettings && typeof p.threadSettings === 'object' ? p.threadSettings : {};
@@ -738,6 +747,10 @@ function createConversation(opts) {
     /* Used by the engine (src/engines/codex/index.js) to pass in this thread's app-server messages. */
     _onNotification: onNotification,
     get _channel() { return channel; },
+    /* The model_context_window given to Codex when it last loaded the thread (0 for none), which the engine sets again
+       when it loads it on another app-server. */
+    get _windowSent() { return windowSent; },
+    _noteWindowSent: (v) => { windowSent = Number(v) > 0 ? Number(v) : 0; },
     get _server() { return server; },
     _onServerRequest: onServerRequest,
     /* The title of `threadId` when it is a sub-agent this conversation started, else undefined. */
