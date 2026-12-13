@@ -467,8 +467,9 @@ function connectHost(options = {}) {
 }
 
 /*
- * options: actions ({ name: (args) => result }, window-actions.js NAMES), log; test seams as connectHost's (dirs,
- * makeClient, version, connectMs, reconnectMs). Returns { running(), request(method, params), module(name, args),
+ * options: actions ({ name: (args) => result }, window-actions.js NAMES), shouldReconnect() (whether to connect again
+ * after a drop; by default always), log; test seams as connectHost's (dirs, makeClient, version, connectMs,
+ * reconnectMs). Returns { running(), request(method, params), module(name, args),
  * onConnect(fn), dispose() }: running() connects when it can and resolves whether a host answers; module() rejects with
  * a code of client.js GONE when none does.
  */
@@ -484,7 +485,7 @@ function connectWindow(options = {}) {
     d, version, log,
     connectMs: options.connectMs > 0 ? options.connectMs : 1,
     reconnectMs: options.reconnectMs,
-    shouldReconnect: () => !disposed,
+    shouldReconnect: () => { if (disposed) return false; try { return typeof options.shouldReconnect !== 'function' || options.shouldReconnect() !== false; } catch (_) { return false; } },
     init: async (hello, direct) => {
       if (served) await served.announce(direct);
       for (const fn of [...connects]) { try { fn(hello); } catch (e) { log(`after connecting to the conversation host: ${(e && e.message) || e}`); } }
@@ -499,6 +500,8 @@ function connectWindow(options = {}) {
     module: (name, args) => request('module', { name, args: plain(args === undefined ? null : args) }),
     onConnect(fn) { connects.add(fn); return { dispose: () => connects.delete(fn) }; },
     onDisconnect: (fn) => client.onDisconnect(fn),
+    /* Connects again now if a drop left it apart and shouldReconnect() says so. */
+    nudge: () => client.nudge(),
     dispose() { disposed = true; if (served) served.dispose(); client.close(); },
   };
 }

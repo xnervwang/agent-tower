@@ -153,19 +153,21 @@ function create({ vscode, front, service, say = () => {} }) {
     if (!svc || !me || !msg || typeof msg !== 'object') return;
     const cur = m();
     if (cur.why) return;
+    /* The service's panel calls answer at once in a window that keeps the supervisors, and as a promise when the
+       conversation host keeps them (src/supervisors/window.js). */
     if (msg.type === 'tick' && typeof msg.key === 'string') {
-      const r = svc.panel.tick(me, msg.key, msg.on === true);
-      if (r && r.outcome === 'full') vscode.window.showInformationMessage(`Not ticked: ${r.reason}.`);
-    } else if (msg.type === 'switch' && (msg.which === 'all' || msg.which === 'new')) svc.panel.setSwitch(me, msg.which, msg.on === true);
-    else if (msg.type === 'selectAll') svc.panel.selectAll(me, cur.groups.flatMap((g) => g.rows).filter((r) => !r.supervisor).map((r) => r.key));
-    else if (msg.type === 'clear') svc.panel.clear(me);
-    else if (msg.type === 'untickClosed') svc.panel.untickClosed(me);
+      const r = await svc.panel.tick(me, msg.key, msg.on === true);
+      if (r && (r.outcome === 'full' || r.outcome === 'failed')) vscode.window.showInformationMessage(`Not ticked: ${r.reason}.`);
+    } else if (msg.type === 'switch' && (msg.which === 'all' || msg.which === 'new')) await svc.panel.setSwitch(me, msg.which, msg.on === true);
+    else if (msg.type === 'selectAll') await svc.panel.selectAll(me, cur.groups.flatMap((g) => g.rows).filter((r) => !r.supervisor).map((r) => r.key));
+    else if (msg.type === 'clear') await svc.panel.clear(me);
+    else if (msg.type === 'untickClosed') await svc.panel.untickClosed(me);
     else if (msg.type === 'lead' && typeof msg.key === 'string') {
       const row = cur.groups.flatMap((g) => g.rows).find((r) => r.key === msg.key);
       const take = 'Take Over';
       const pick = await vscode.window.showWarningMessage(`Make "${cur.front.title}" the lead supervisor of "${row ? row.title : msg.key}"?`
         + (row && row.leadTitle ? ` ${row.leadTitle} hands it over first, or within 10 minutes it changes hands without a note.` : ''), { modal: true }, take);
-      if (pick === take) svc.panel.leadFromHere(me, msg.key);
+      if (pick === take) await svc.panel.leadFromHere(me, msg.key);
     }
     shown = shown === null ? null : '';
     paint();
