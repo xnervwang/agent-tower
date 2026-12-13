@@ -103,6 +103,12 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     fakeProc(31, 30, ['/usr/bin/codex']);
     eq([holderKind(11, { proc }), holderKind(20, { proc }), holderKind(31, { proc })], ['panel', 'exec', ''],
       'a holder under an editor\'s extension host is Codex\'s panel, `codex exec` is named, and the terminal interface is just another process');
+    /* This window's app-server started through a launcher: the launcher's pid is the one known, its child holds the lock. */
+    fakeProc(40, 10, ['/usr/local/bin/codex', 'app-server']);
+    fakeProc(41, 40, ['/opt/codex/bin/codex', 'app-server']);
+    fs.writeFileSync(path.join(proc, 'locks'), '1: FLOCK  ADVISORY  WRITE 41 103:02:777 0 EOF\n3: FLOCK  ADVISORY  WRITE 11 103:02:777 0 EOF\n');
+    eq([lockHolders('A', { proc, stat: () => st, exclude: [40] }), lockHolders('A', { proc, stat: () => st, exclude: [11] })], [[11], [41]],
+      'a lock held by a child of this window\'s app-server is this window\'s own; one held by another app-server still counts');
   }
 
   /* ── whole turns against the stand-in ── */
