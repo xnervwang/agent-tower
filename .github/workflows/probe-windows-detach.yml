@@ -46,6 +46,12 @@ jobs:
           $auth = 'C:\ProgramData\ssh\administrators_authorized_keys'
           Set-Content -Path $auth -Value $pub
           icacls $auth /inheritance:r /grant 'Administrators:F' /grant 'SYSTEM:F' | Out-Null
+          New-Item -ItemType Directory -Force "$env:USERPROFILE\.ssh" | Out-Null
+          Set-Content -Path "$env:USERPROFILE\.ssh\authorized_keys" -Value $pub
+          icacls "$env:USERPROFILE\.ssh\authorized_keys" /inheritance:r /grant "${env:USERNAME}:F" /grant 'SYSTEM:F' | Out-Null
+          "groups: $((whoami /groups | Select-String 'Administrators') -ne $null)"
+          Get-Content C:\ProgramData\ssh\sshd_config | Where-Object { $_ -notmatch '^\s*#' -and $_.Trim() } | ForEach-Object { "sshd_config: $_" }
+          Restart-Service sshd
           @'
           param($variant)
           $node = (Get-Content C:\probe\node.txt).Trim()
@@ -69,7 +75,8 @@ jobs:
         shell: pwsh
         timeout-minutes: 6
         run: |
-          ssh -v -i C:\probe\key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL "$env:USERNAME@localhost" "echo ssh-ok" 2>&1 | Select-String -Pattern 'ssh-ok|Authenticated|denied|UNPROTECTED|Permission|error' | ForEach-Object { "ssh: $_" }
+          ssh -v -i C:\probe\key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL "$env:USERNAME@localhost" "echo ssh-ok" 2>&1 | Select-String -Pattern 'ssh-ok|Authenticated|denied|UNPROTECTED|Permission|error|Offering|Server accepts|Authentications' | ForEach-Object { "ssh: $_" }
+          Get-WinEvent -LogName 'OpenSSH/Operational' -MaxEvents 15 -ErrorAction SilentlyContinue | ForEach-Object { "sshd log: $($_.Message)" }
           foreach ($v in 'node', 'start', 'wmi') {
             ssh -i C:\probe\key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL "$env:USERNAME@localhost" "powershell -NoProfile -File C:\probe\start.ps1 $v"
             "started $v, ssh exit $LASTEXITCODE, pid $(Get-Content C:\probe\$v.pid -ErrorAction SilentlyContinue)"
