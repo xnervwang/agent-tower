@@ -355,6 +355,11 @@ class ChatPanel {
     const nonce = crypto.randomBytes(16).toString('base64');
     /* The agent the conversation runs on, for the page's wording. */
     const agent = AGENT_NAMES[this.conversation && this.conversation.engine] || AGENT_NAMES.opencode;
+    /* The conversation's folder, and its real path where a link leads elsewhere, as programs print either. */
+    const cwd = (this.conversation && this.conversation.cwd) || '';
+    let real = '';
+    try { real = cwd ? fs.realpathSync(cwd) : ''; } catch (_) { real = ''; }
+    const folders = [...new Set([cwd, real].filter(Boolean))];
     const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const icon = (name) => `<i class="codicon codicon-${name}" aria-hidden="true"></i>`;
     /* The rail's glyphs are SVG drawn here so they look the same on every system: a bar with a triangle for the two
@@ -375,7 +380,7 @@ class ChatPanel {
 ${pageRebuild.watchScript(nonce)}
 ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 </head>
-<body data-agent="${agent}" data-cwd="${attr((this.conversation && this.conversation.cwd) || '')}">
+<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}">
 <div id="middle">
 <main id="log" aria-live="polite"></main>
 <div id="welcome" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 24 24" fill="none"><path d="M16 10V18H8V10H16Z" fill="currentColor" fill-opacity="0.35"/><path fill-rule="evenodd" clip-rule="evenodd" d="M20 22H4V2H20V22ZM16 6H8V18H16V6Z" fill="currentColor"/></svg><p>Ask ${agent} about this project, or tell it what to change.</p></div>

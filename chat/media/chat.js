@@ -610,8 +610,9 @@
   const AGENT = document.body.dataset.agent || 'OpenCode';
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
   /* The conversation's folder, which a tool row's summary leaves out of the paths under it; the hover keeps them whole. */
-  const CWD = (document.body.dataset.cwd || '').replace(/[\\/]+$/, '');
-  const inFolder = (text) => (CWD && text ? text.split(`${CWD}/`).join('').split(`${CWD}\\`).join('') : text);
+  const CWDS = (document.body.dataset.cwd || '').split('\n').map((d) => d.replace(/[\\/]+$/, '')).filter(Boolean);
+  const folderRe = CWDS.length ? new RegExp(`(^|[\\s'"(=])(?:${CWDS.map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[\\\\/]`, 'g') : null;
+  const inFolder = (text) => (folderRe && text ? text.replace(folderRe, '$1') : text);
   const BUSY_PLACEHOLDER = 'Queue another message…';
 
   const nodes = new Map();
@@ -2659,7 +2660,7 @@
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current);
-    modelSel.textContent = loading ? 'Loading models…' : current ? (known && known.name) || current : models.error ? "Couldn't list models" : 'Choose a model';
+    modelSel.textContent = loading ? 'Loading models…' : current ? (known && known.name) || current : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
   }
 

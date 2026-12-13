@@ -367,7 +367,8 @@ function start(context, log, opts = {}) {
      nothing and writes nothing down: a dependent it cannot see may only be a disabled one (see the comment on
      ALONE_KEY), and a notice is said once for good. */
   const tellIfAlone = async () => {
-    if (closing || !host.trusted()) return;
+    /* With its own chat pages (opts.chat) Agent Plus is of use on its own. */
+    if (closing || !host.trusted() || opts.chat) return;
     const told = (memento && memento.get(TOLD_KEY, {})) || {};
     const kind = dependents.notice({ dependents: rescan(), hadDependents: !!(memento && memento.get(HAD_KEY)), told });
     if (!kind) return;

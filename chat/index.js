@@ -331,7 +331,9 @@ function start(context, log, gate, channel, core) {
       /* Loads the model list too: drawing a restored reply's context share needs the model's context window. */
       await models.list().catch(() => null);
       const conv = withModelChoice(inner, {
-        needsChoice: !named() && !(Array.isArray(events) && events.length),
+        /* Claude Code and Codex start with the model their own settings give; OpenCode's own default may not be one the
+           user wants. */
+        needsChoice: (inner.engine || 'opencode') === 'opencode' && !named() && !(Array.isArray(events) && events.length),
         choose: () => models.pick(),
         tell,
       });

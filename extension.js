@@ -56,7 +56,7 @@ function activate(context) {
     require('./src/notice-time').setReaderZone(() => (context.globalState && context.globalState.get(views.ZONE_KEY, '')) || '');
     const limit = require('./src/request-limit');
     const tokenChoice = require('./src/token-choice');
-    const agentPlus = host.start(context, log, { views: views.create, limit: limit.create, tokenMode: tokenChoice.create });
+    const agentPlus = host.start(context, log, { views: views.create, limit: limit.create, tokenMode: tokenChoice.create, chat: true });
     startChat(context, agentPlus, log);
     const adopt = () => require('./src/old-settings').adopt(vscode, context).then((written) => {
       for (const [key, scope, value] of written) if (log) log.appendLine(`took over ${key} = ${value} (${scope}) from the old Claude Code extension's setting`);
