@@ -461,6 +461,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
     <button id="toBottom" type="button" title="Jump to the latest message" aria-label="Jump to the latest message" hidden>${icon('arrow-down')}</button>
     <div id="infoBox" role="dialog" hidden></div>
     <div id="subMenu" role="menu" aria-label="Whose rows to show" tabindex="-1" hidden></div>
+    <div id="ctxBox" role="dialog" aria-label="Context usage" hidden></div>
     <div id="queued"></div>
     <div id="note" hidden></div>
     <div id="menu" role="listbox" hidden></div>
@@ -472,7 +473,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
         <button id="attach" class="tool-btn" type="button" title="Add images" hidden>${icon('add')}</button>
         <input id="attachFile" type="file" accept="image/*" multiple hidden>
         <button id="slashBtn" class="tool-btn slash" type="button" title="Commands (/)" hidden><span>/</span></button>
-        <span id="ring" class="ring tool-btn"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="track" cx="8" cy="8" r="6" fill="none"></circle><circle class="fill" cx="8" cy="8" r="6" fill="none"></circle></svg></span>
+        <button id="ring" class="ring tool-btn" type="button" aria-label="Context usage" aria-haspopup="dialog" aria-expanded="false" aria-controls="ctxBox"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="track" cx="8" cy="8" r="6" fill="none"></circle><circle class="fill" cx="8" cy="8" r="6" fill="none"></circle></svg></button>
         <details id="background" class="pill" hidden><summary></summary><div class="bg-list"></div></details>
         <span class="pill model-pill"><button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…</button><select id="effort" class="option" hidden></select></span>
         <span id="ctxPill" class="pill ctx-pill" hidden><button id="addSelection" type="button" hidden></button><button id="ctxDrop" class="ctx-drop" type="button" title="Do not send this with the message" aria-label="Do not send this with the message" hidden>×</button></span>

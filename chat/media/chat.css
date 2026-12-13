@@ -2386,7 +2386,7 @@ body.vscode-high-contrast .send-btn {
 }
 
 .ring {
-  cursor: default;
+  cursor: pointer;
 }
 .ring svg {
   width: 16px;
@@ -2682,6 +2682,113 @@ body.vscode-high-contrast .menu-item.active {
   margin: 4px 0;
   background: var(--rule);
 }
+/* The box over the context ring, laid out as Claude Code Plus lays out its own: what is left, Compact now, the model
+   and the count, a bar across the window and a row per category, then the memory files. The page places it 4px above
+   the ring. */
+#ctxBox {
+  position: absolute;
+  z-index: 20;
+  width: min(352px, 100%);
+  max-height: 60vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1px solid var(--vscode-editorHoverWidget-border, var(--rule));
+  border-radius: 6px;
+  background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-editorHoverWidget-foreground, var(--vscode-editorWidget-foreground, var(--vscode-foreground)));
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+  font-size: var(--small);
+  line-height: 1.5;
+}
+.ctx-remaining, .ctx-row.free, .ctx-pct, .ctx-hint, .ctx-kinds, .ctx-cost {
+  color: var(--muted);
+}
+button.ctx-compact {
+  display: block;
+  margin-top: 4px;
+  padding: 0 8px;
+  font-size: inherit;
+  line-height: 20px;
+}
+.ctx-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  font-weight: 600;
+}
+.ctx-model, .ctx-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctx-figures, .ctx-tokens, .ctx-pct {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.ctx-bar {
+  display: flex;
+  height: 6px;
+  margin: 4px 0 8px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--line);
+}
+.ctx-seg {
+  flex: none;
+}
+.ctx-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ctx-sw {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.ctx-tokens, .ctx-pct {
+  width: 48px;
+  text-align: right;
+}
+.ctx-section {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--rule);
+}
+.ctx-section-name {
+  font-weight: 600;
+}
+.ctx-kinds, .ctx-cost {
+  margin-top: 4px;
+}
+/* The categories in the theme's chart colours, one after another in the order the agent lists them. */
+.sw-0 {
+  background: var(--vscode-charts-purple);
+}
+.sw-1 {
+  background: var(--vscode-charts-yellow);
+}
+.sw-2 {
+  background: var(--vscode-charts-orange);
+}
+.sw-3 {
+  background: var(--vscode-charts-green);
+}
+.sw-4 {
+  background: var(--vscode-charts-blue);
+}
+.sw-5 {
+  background: var(--vscode-charts-red);
+}
+
 /* A subagent's dot, coloured as the dot on its card. */
 .sub-dot {
   flex: none;

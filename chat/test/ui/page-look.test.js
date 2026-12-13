@@ -83,7 +83,8 @@ test('a quiet reply shows as written, a SendMessage sender is no link, and the r
   assert.match(PAGE, /if \(s\.sessionId\) \{ p\.name\.setAttribute\('href', '#'\); p\.name\.title = w\.tip; \}\n\s*else \{ p\.name\.removeAttribute\('href'\);/);
   assert.match(PAGE, /if \(peer\.dataset\.session\) api\.postMessage\(\{ type: 'openConversation'/, 'a click opens only a sender with a session');
   assert.match(CSS, /a\.peer-name:not\(\[href\]\) \{\n\s*color: var\(--vscode-foreground\);\n\s*cursor: default;/);
-  assert.match(PAGE, /if \(typeof h\.contextBreakdown === 'string' && h\.contextBreakdown\) ring\.title \+= `\\n\\n\$\{h\.contextBreakdown\}`;/);
+  /* The box over the ring lists them (media/composer.js contextBox, chat/test/ui/bottom-bar-cc.test.js). */
+  assert.match(PAGE, /if \(m\.kinds\.length\) \{\n\s*const kinds = el\('div', 'ctx-kinds'\);/);
 });
 
 test("an open edit request shows the call's change in the card, and names the file and then its folder", () => {

@@ -32,6 +32,16 @@
  * counts are not those of the call that left the context, such as a whole turn's): from the usage event that gave the
  * context its size.
  *
+ * The reducer also takes a `context` event, the agent's own account of what fills the context, which no type of
+ * src/engines/contract.js carries yet:
+ *   { type: 'context', used?, window?, autoCompactAt?, categories?: [{ label, tokens, free? }], memoryFiles?: [{ path, tokens }] }
+ * `used` and `window` are the agent's count of the context in use and of the window, `autoCompactAt` the count at which
+ * the agent compacts on its own, `categories` what fills the window by kind (`free: true` marks the space left) and
+ * `memoryFiles` the instruction files it read, with their sizes in tokens. Claude Code gives all of these in its answer
+ * to the get_context_usage control request. Each event replaces the one before, and head().contextDetail carries it
+ * ({ used, window, autoCompactAt, categories, memoryFiles }, zeros and empty lists for what it left out), or null. A
+ * completed compaction leaves only autoCompactAt of it, and a change of model none, since the rest no longer holds.
+ *
  * What still runs in the background goes to the page in head().background, each with the item it is drawn on:
  * subagents not done yet, and shell commands the agent moved to the background (`background` events).
  *
@@ -122,6 +132,7 @@ function initialState() {
     loose: null,
     usage: null,
     earlier: null,
+    contextDetail: null,
   };
 }
 
@@ -242,6 +253,24 @@ function breakdownText(u, used) {
   }
   if (u.output) lines.push(`Output: ${tokens(u.output)}`);
   return lines.join('\n');
+}
+
+/* head().contextDetail from a `context` event: positive counts only, at most CONTEXT_ROWS categories and memory files. */
+const CONTEXT_ROWS = 40;
+function contextDetailOf(ev) {
+  const n = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? Math.round(v) : 0);
+  const categories = (Array.isArray(ev.categories) ? ev.categories : [])
+    .filter((c) => c && typeof c.label === 'string' && c.label.trim() && n(c.tokens)).slice(0, CONTEXT_ROWS)
+    .map((c) => ({ label: oneLine(c.label, 80), tokens: n(c.tokens), ...(c.free === true ? { free: true } : {}) }));
+  const memoryFiles = (Array.isArray(ev.memoryFiles) ? ev.memoryFiles : [])
+    .filter((f) => f && typeof f.path === 'string' && f.path && n(f.tokens)).slice(0, CONTEXT_ROWS)
+    .map((f) => ({ path: f.path, tokens: n(f.tokens) }));
+  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, memoryFiles };
+  return d.used || d.window || d.autoCompactAt || categories.length || memoryFiles.length ? d : null;
+}
+/* What still holds of the agent's account once the context changed under it: the point where it compacts. */
+function keptDetail(d) {
+  return d && d.autoCompactAt ? { used: 0, window: 0, autoCompactAt: d.autoCompactAt, categories: [], memoryFiles: [] } : null;
 }
 
 function contextPct(used, window) {
@@ -1045,8 +1074,11 @@ function reduce(s, ev, now) {
         const r = append(s, { kind: 'compaction', turn: s.turn ? s.turn.id : null, ...patch });
         s = { ...r.s, compaction: r.id };
       }
-      return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at };
+      return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}) };
     }
+
+    case 'context':
+      return { ...s, contextDetail: contextDetailOf(ev) };
 
     case 'subagent':
       return onSubagent(s, ev, at);
@@ -1137,7 +1169,8 @@ function reduce(s, ev, now) {
       /* A running turn on this model gets its context window too, which OpenCode learns from the model's first call. */
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
         ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow } : s.turn;
-      return { ...s, model, turn };
+      const moved = s.model && s.model.id !== m.id;
+      return { ...s, model, turn, ...(moved ? { contextDetail: null } : {}) };
     }
 
     case 'ui.queued': {
@@ -1274,6 +1307,7 @@ function head(s) {
     contextPct: s.contextUsed > 0 ? contextPct(s.contextUsed, window) : null,
     contextText: s.contextUsed ? `${fmtTokens(s.contextUsed)}${window ? ` of ${fmtTokens(window)}` : ''} tokens` : '',
     contextBreakdown: breakdownText(s.usage, s.contextUsed),
+    contextDetail: s.contextDetail || null,
     costUsd: s.costKnown ? s.costUsd : null,
     costText: s.costKnown ? fmtCost(s.costUsd) : '',
     queued: s.queued,

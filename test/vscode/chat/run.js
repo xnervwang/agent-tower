@@ -890,12 +890,23 @@ async function main() {
         const unmuted = await until(async () => (await ext('return api.test.sound();')) === true, 5000);
         await chat.hover('#input');
         check(infoClosed && muted && unmuted, 'Esc closes the box; the footer button mutes the chimes and turns them back on, kept by the extension', { infoClosed, muted, unmuted });
-        await chat.evaluate(() => window.postMessage({ type: 'update', items: [], head: { status: 'idle', title: 'Renamed in the fake run', contextPct: 90, contextText: '28.8k of 32.0k tokens', queued: [], background: [] } }, '*'));
+        await chat.evaluate(() => window.postMessage({ type: 'update', items: [], head: { status: 'idle', title: 'Renamed in the fake run', contextPct: 90, contextUsed: 28800, contextWindow: 32000, contextText: '28.8k of 32.0k tokens', queued: [], background: [] } }, '*'));
         const low = await until(() => chat.evaluate(() => document.getElementById('ring').classList.contains('low')), 5000);
         check(low, 'with 10% of the context left the ring is outlined');
         await shot('04y2-ring-low', { features: ['context ring outline'],
           expect: 'In the row of buttons under the message box, the context ring nine-tenths full, drawn in the warning colour with a thin circle of the same colour around it; further right a music-note button before the send button.',
           part: '#workbench\\.parts\\.editor' });
+        /* Hovered, the ring opens its box: what is left of the window and the count; Esc closes it. */
+        await chat.hover('#ring');
+        const ringBox = await until(() => chat.evaluate(() => { const b = document.getElementById('ctxBox'); return b && !b.hidden ? b.innerText : null; }), 5000);
+        await shot('04y3-ring-box', { features: ['context ring box'],
+          expect: 'Above the left end of the message box, its left edge at the ring, a framed box: "10% of context remaining." in grey, then a bold line ending in "28.8k / 32.0k tokens (90%)"; no rows of categories under it.',
+          part: '#workbench\\.parts\\.editor' });
+        await chat.press('#ring', 'Escape');
+        const ringBoxClosed = await until(() => chat.evaluate(() => document.getElementById('ctxBox').hidden), 5000);
+        check(!!ringBox && /10% of context remaining\./.test(ringBox) && /28\.8k \/ 32\.0k tokens \(90%\)/.test(ringBox) && ringBoxClosed,
+          'hovered, the ring opens a box with what is left of the window and the count; Esc closes it', { ringBox, ringBoxClosed });
+        await chat.hover('#input');
         /* The arc's round caps reach past each end of its dash. When the ring is nearly full, the dash is short enough
            that the caps leave a gap; with nothing used there is no arc at all. */
         const ringAt = async (pct, text) => {

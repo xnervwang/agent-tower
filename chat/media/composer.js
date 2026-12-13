@@ -351,6 +351,51 @@
     return list.length ? `All · ${list.length}` : 'All';
   }
 
+  /* What the box over the context ring shows, from the page's head `h` (src/ui/view-model.js head()). The counts are the
+     head's, or where it has none those of the agent's own account (head.contextDetail):
+       remaining      the share of the context left until the agent compacts on its own when it says where, else of
+                      the whole window
+       model, figures the head line: the model, and "41.2k / 400.0k tokens (10%)"
+       bar            what fills the window by category, free space left out: { label, width (% of the window), color }
+       rows           every category, largest first: { label, tokens, pct (of the window), color (-1 for free space), free }
+       memory         the instruction files the agent read, largest first, at most MEMORY_ROWS: { path, full, tokens },
+                      `path` with a home folder written ~
+       kinds          the lines by kind of token (head.contextBreakdown), when there is no breakdown by category
+       cost           "Cost so far: …", or ''
+       compact        null when the agent offers no compact command (`compact` false), else { disabled, title }:
+                      compacting waits for the turn to end
+     `kfmt` and `pct` format a count and a share, as Agent Plus's kit (media/kit.js) does. */
+  const MEMORY_ROWS = 5;
+  const homeShort = (p) => String(p || '').replace(/^(\/Users\/[^/]+|\/home\/[^/]+|\/root|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?=[\\/]|$)/, '~');
+  function contextBox(h, { compact = false, kfmt, pct } = {}) {
+    const k = typeof kfmt === 'function' ? kfmt : (n) => String(n);
+    const share = typeof pct === 'function' ? pct : () => '';
+    const head = h && typeof h === 'object' ? h : {};
+    const d = head.contextDetail && typeof head.contextDetail === 'object' ? head.contextDetail : {};
+    const num = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
+    const cats = (Array.isArray(d.categories) ? d.categories : []).filter((c) => c && typeof c.label === 'string' && num(c.tokens));
+    const used = num(head.contextUsed) || num(d.used);
+    const window = num(head.contextWindow) || num(d.window) || cats.reduce((a, c) => a + c.tokens, 0);
+    const at = num(d.autoCompactAt);
+    const left = (of) => Math.max(0, Math.min(100, Math.round(100 - (used / of) * 100)));
+    const remaining = used && at ? `${left(at)}% of context remaining until auto-compact.`
+      : used && window ? `${left(window)}% of context remaining.` : 'Context usage shows after the first reply.';
+    const figures = used ? `${k(used)}${window ? ` / ${k(window)}` : ''} tokens${window ? ` (${Math.round((used / window) * 100)}%)` : ''}` : '';
+    const colored = cats.filter((c) => c.free !== true);
+    const bar = colored.map((c, i) => ({ label: c.label, width: window ? Math.min(100, (c.tokens / window) * 100) : 0, color: i }));
+    const rows = cats.slice().sort((a, b) => b.tokens - a.tokens).map((c) => ({ label: c.label, tokens: k(c.tokens), pct: window ? share(c.tokens, window) : '',
+      color: c.free === true ? -1 : colored.indexOf(c), free: c.free === true }));
+    const files = (Array.isArray(d.memoryFiles) ? d.memoryFiles : []).filter((f) => f && typeof f.path === 'string' && f.path && num(f.tokens));
+    const memory = files.slice().sort((a, b) => b.tokens - a.tokens).slice(0, MEMORY_ROWS).map((f) => ({ path: homeShort(f.path), full: f.path, tokens: k(f.tokens) }));
+    const kinds = !cats.length && typeof head.contextBreakdown === 'string' ? head.contextBreakdown.split('\n').filter(Boolean) : [];
+    const busy = !!head.status && head.status !== 'idle';
+    return {
+      remaining, model: head.model ? String(head.model.name || head.model.id || '') : '', figures, bar, rows, memory, kinds,
+      cost: head.costText ? `Cost so far: ${head.costText}` : '',
+      compact: compact ? { disabled: busy, title: busy ? 'Compacting waits until the turn ends' : 'Summarize the conversation now to free context' } : null,
+    };
+  }
+
   /* The text on a queued message's row: the message's text, or for a message without text, what it carries. */
   function queuedText(q) {
     const text = String((q && q.text) || '').trim();
@@ -427,5 +472,5 @@
   }
 
   return { slashToken, filterCommands, slashItems, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
-    commandTitle, outlineRows, subagentShare, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS };
+    commandTitle, outlineRows, subagentShare, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS };
 }));

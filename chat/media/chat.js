@@ -61,6 +61,9 @@
  * subagents did and folds their progress; a subagent's entry shows only that subagent's rows. A request that still
  * waits for the user stays under every choice. The menu lists each subagent the log has, finished ones too, for as long
  * as the log has it. Whether the list is open and what the filter shows live in the page's state.
+ * The ring under the message box fills with the share of the context window in use. Hovered or focused, it opens a box
+ * with what is left until the agent compacts on its own and what fills the context, and a Compact now button where the
+ * agent has a compact command.
  *
  * Code blocks that name a language are coloured by highlight.js with the theme's colours; one without a language stays
  * plain, as guessing goes wrong on logs and output. A reply that is streaming is drawn again at a pace its drawing cost
@@ -2853,7 +2856,7 @@
   document.addEventListener('mousedown', (e) => {
     if (!subMenu.hidden && !subMenu.contains(e.target) && !subBtn.contains(e.target)) closeSubMenu(false);
   });
-  window.addEventListener('resize', () => closeSubMenu(false));
+  window.addEventListener('resize', () => { closeSubMenu(false); if (!ctxBox.hidden) placeCtxBox(); });
   outlineList.addEventListener('click', (e) => {
     const row = e.target.closest('.outline-row');
     if (row) jumpTo(nodes.get(row.dataset.item));
@@ -2937,12 +2940,9 @@
     ring.classList.toggle('low', C.ringLow(pct));
     ring.classList.toggle('empty', pct == null);
     ringLabel.textContent = pct == null ? '' : `${pct}%`;
-    const costLine = h.costText ? `\nCost so far: ${h.costText}` : '';
-    ring.title = pct != null
-      ? `${pct}% of the context window used (${h.contextText})${costLine}`
-      : `${h.contextText || 'Context usage shows after the first reply'}${costLine}`;
-    /* The context in use by kind of token, when the agent's counts say. */
-    if (typeof h.contextBreakdown === 'string' && h.contextBreakdown) ring.title += `\n\n${h.contextBreakdown}`;
+    /* What the box over the ring says, read out for the ring itself; the box has the rest. */
+    ring.setAttribute('aria-label', pct != null ? `${pct}% of the context window used. Context usage` : 'Context usage');
+    if (!ctxBox.hidden) { fillCtxBox(); placeCtxBox(); }
 
     if (h.model && modelSel.dataset.current !== h.model.id) {
       modelSel.dataset.current = h.model.id;
@@ -3223,6 +3223,142 @@
     setTimeout(() => entry.el.classList.remove('flash'), 1200);
   });
 
+  /* ---------- the box over the context ring ---------- */
+
+  /* As on the Claude Code panel, the ring shows a box while the pointer is on it or the keyboard's focus reaches it:
+     how much of the context is left until the agent compacts on its own, the model and the count, and, when the agent
+     gives them (head.contextDetail), what fills the window by category and the instruction files it read, then the
+     counts by kind of token and the cost so far. A click on the ring keeps the box open until a click elsewhere, Esc
+     or another click on the ring. Compact now sends /compact, as the slash menu would, and shows only when the agent
+     lists that command. A click on the ring does not compact by itself: compacting cannot be undone, and the ring is a
+     small button between the / button and the model pill, easy to hit on the way to either. */
+  const ctxBox = $('ctxBox');
+  /* The swatch colours, one theme chart colour each (chat.css .sw-0 to .sw-5). */
+  const SWATCHES = 6;
+  let ctxPinned = false;
+  let ctxTimer = 0;
+  /* Set while Esc in the box gives the focus back to the ring, which would open the box again. */
+  let ctxRefocus = false;
+  const agentHas = (name) => commands.some((c) => c && c.name === name);
+  function fillCtxBox() {
+    const m = C.contextBox(head, { compact: agentHas('compact'), kfmt: KIT && KIT.kfmt, pct: KIT && KIT.pct });
+    const out = [el('div', 'ctx-remaining', m.remaining)];
+    if (m.compact) {
+      const b = el('button', 'secondary ctx-compact', 'Compact now');
+      b.type = 'button';
+      b.disabled = m.compact.disabled;
+      b.title = m.compact.title;
+      out.push(b);
+    }
+    if (m.figures) {
+      const top = el('div', 'ctx-head');
+      top.append(el('span', 'ctx-model', m.model), el('span', 'ctx-figures', m.figures));
+      out.push(top);
+    }
+    if (m.bar.length) {
+      const bar = el('div', 'ctx-bar');
+      bar.setAttribute('aria-hidden', 'true');
+      bar.append(...m.bar.map((x) => {
+        const seg = el('span', `ctx-seg sw-${x.color % SWATCHES}`);
+        seg.style.width = `${x.width}%`;
+        seg.title = x.label;
+        return seg;
+      }));
+      out.push(bar);
+    }
+    const row = (cls, sw, name, tokens, pct, title) => {
+      const r = el('div', `ctx-row${cls ? ` ${cls}` : ''}`);
+      r.append(el('span', sw >= 0 ? `ctx-sw sw-${sw % SWATCHES}` : 'ctx-sw'), el('span', 'ctx-name', name), el('span', 'ctx-tokens', tokens), el('span', 'ctx-pct', pct));
+      r.title = title || name;
+      return r;
+    };
+    for (const r of m.rows) out.push(row(r.free ? 'free' : '', r.color, r.label, r.tokens, r.pct));
+    if (m.memory.length) {
+      const sec = el('div', 'ctx-section');
+      sec.append(el('span', 'ctx-section-name', 'Memory files'));
+      if (agentHas('memory')) sec.append(el('span', 'ctx-hint', '/memory'));
+      out.push(sec);
+      /* A file in the conversation's folder is named from there, as in the tool rows. */
+      for (const f of m.memory) {
+        const near = inFolder(f.full);
+        out.push(row('file', -1, near !== f.full ? near : f.path, f.tokens, '', f.full));
+      }
+    }
+    if (m.kinds.length) {
+      const kinds = el('div', 'ctx-kinds');
+      kinds.append(...m.kinds.map((t) => el('div', 'ctx-kind', t)));
+      out.push(kinds);
+    }
+    if (m.cost) out.push(el('div', 'ctx-cost', m.cost));
+    ctxBox.replaceChildren(...out);
+  }
+  /* 4px above the ring, from the ring's left edge, inside the dock. */
+  function placeCtxBox() {
+    const d = dock.getBoundingClientRect(), r = ring.getBoundingClientRect();
+    ctxBox.style.bottom = `${Math.round(d.bottom - r.top + 4)}px`;
+    ctxBox.style.left = `${Math.round(Math.max(0, Math.min(r.left - d.left, d.width - ctxBox.offsetWidth)))}px`;
+  }
+  function openCtxBox(pin) {
+    clearTimeout(ctxTimer);
+    if (pin) ctxPinned = true;
+    fillCtxBox();
+    ctxBox.hidden = false;
+    ring.setAttribute('aria-expanded', 'true');
+    placeCtxBox();
+  }
+  function closeCtxBox() {
+    clearTimeout(ctxTimer);
+    ctxPinned = false;
+    if (ctxBox.hidden) return;
+    ctxBox.hidden = true;
+    ring.setAttribute('aria-expanded', 'false');
+  }
+  /* Leaving the ring or the box closes it a moment later, so that the pointer can cross the gap between them; not while
+     a click keeps it open, the pointer is back on either, or the keyboard's focus is on the ring or in the box. */
+  function leaveCtxBox() {
+    clearTimeout(ctxTimer);
+    ctxTimer = setTimeout(() => {
+      ctxTimer = 0;
+      const a = document.activeElement;
+      if (ctxPinned || ring.matches(':hover') || ctxBox.matches(':hover') || ctxBox.contains(a) || (a === ring && ring.matches(':focus-visible'))) return;
+      closeCtxBox();
+    }, 200);
+  }
+  ring.addEventListener('mouseenter', () => openCtxBox(false));
+  ring.addEventListener('mouseleave', leaveCtxBox);
+  ring.addEventListener('focus', () => { if (!ctxRefocus && ring.matches(':focus-visible')) openCtxBox(false); });
+  ring.addEventListener('blur', leaveCtxBox);
+  ctxBox.addEventListener('mouseenter', () => clearTimeout(ctxTimer));
+  ctxBox.addEventListener('mouseleave', leaveCtxBox);
+  ctxBox.addEventListener('focusout', leaveCtxBox);
+  /* A click keeps the box open, or closes one it kept open. From the keyboard it also takes the focus to Compact now. */
+  ring.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!ctxBox.hidden && ctxPinned) { closeCtxBox(); return; }
+    openCtxBox(true);
+    const b = ctxBox.querySelector('.ctx-compact');
+    if (b && !b.disabled && e.detail === 0) b.focus();
+  });
+  ring.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !ctxBox.hidden) { e.preventDefault(); e.stopPropagation(); closeCtxBox(); }
+  });
+  ctxBox.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeCtxBox();
+    ctxRefocus = true;
+    try { ring.focus(); } finally { ctxRefocus = false; }
+  });
+  ctxBox.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const b = e.target.closest('.ctx-compact');
+    if (!b || b.disabled) return;
+    closeCtxBox();
+    api.postMessage({ type: 'send', text: '/compact' });
+    stick = true;
+  });
+
   /* ---------- the info box ---------- */
 
   function closeInfo() { infoBox.hidden = true; infoBox.replaceChildren(); }
@@ -3262,6 +3398,7 @@
   });
   document.addEventListener('click', (e) => {
     if (!infoBox.hidden) closeInfo();
+    if (!ctxBox.hidden && !ctxBox.contains(e.target) && !ring.contains(e.target)) closeCtxBox();
     if (bgEl.open && !bgEl.contains(e.target)) bgEl.open = false;
     /* The list of your messages closes on a click anywhere else, as a popup does. */
     if (outlineOpen && !outlineEl.contains(e.target) && !navBtn.contains(e.target)) closeOutline();
@@ -3322,8 +3459,8 @@
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
     if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
-      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle' });
-      if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); }
+      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle' });
+      if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); closeCtxBox(); }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
       else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
       else if (act === 'abort') { e.preventDefault(); stopTurn(); }
@@ -4472,6 +4609,7 @@
     } else if (m.type === 'commands') {
       commands = Array.isArray(m.commands) ? m.commands : [];
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];
+      if (!ctxBox.hidden) fillCtxBox();
       historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
       placeholder();
       if (document.activeElement === input) updateMenu();

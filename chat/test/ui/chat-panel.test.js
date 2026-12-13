@@ -227,7 +227,7 @@ test('beforeSend runs before the message is sent, and an error in it does not st
 test('the ring is 16 by 16 with unfilled circles before chat.css applies', () => {
   const { panel, chat } = setup();
   try {
-    const ring = /<span id="ring"[^>]*>([\s\S]*?)<\/span>/.exec(panel.webview.html)[1];
+    const ring = /<button id="ring"[^>]*>([\s\S]*?)<\/button>/.exec(panel.webview.html)[1];
     assert.match(ring, /<svg [^>]*width="16" height="16"/);
     const circles = ring.match(/<circle [^>]*>/g);
     assert.equal(circles.length, 2);

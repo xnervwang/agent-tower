@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * The bottom bar's subagent filter as the Claude Code panel has it (All, Main, one entry per subagent): which rows each
- * choice shows, the entries the menu lists, the words on its pill, how the page's saved state maps to a choice, and
- * how the page wires the menu.
+ * The bottom bar as the Claude Code panel has it. The subagent filter (All, Main, one entry per subagent): which rows
+ * each choice shows, the entries the menu lists, the words on its pill, how the page's saved state maps to a choice,
+ * and how the page wires the menu. The box over the context ring: the agent's account of its context (`context`
+ * events) in the head, what the box shows with and without it, when it offers Compact now, and how the page opens it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,6 +18,7 @@ const C = require('../../media/composer.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const kit = require('../../media/kit.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -157,4 +159,154 @@ test("the filter's pill opens a menu like the model popup: All, Main, a line, th
   assert.match(PAGE, /closeSubMenu\(true\);\n\s*setSubView\(r\.dataset\.view\);/);
   /* A row the agent map points to that the filter hides shows again under All. */
   assert.match(PAGE, /if \(\(subView === 'main' && entry\.share\) \|\| !C\.subagentShown\(entry\.item, subView\)\) setSubView\('all'\);/);
+});
+
+/* ---------- the box over the context ring ---------- */
+
+/* What Claude Code's get_context_usage answer gives, as the engine passes it on. */
+const CONTEXT = {
+  type: 'context', used: 41200, window: 400000, autoCompactAt: 367000,
+  categories: [{ label: 'Free space', tokens: 325800, free: true }, { label: 'Autocompact buffer', tokens: 33000 }, { label: 'Messages', tokens: 14500 },
+    { label: 'System prompt', tokens: 13200 }, { label: 'Skills', tokens: 9900 }, { label: 'Memory files', tokens: 3600 }],
+  memoryFiles: [{ path: '/home/someone/.claude/CLAUDE.md', tokens: 1200 }, { path: '/w/CLAUDE.md', tokens: 2400 }],
+};
+const BOX = { kfmt: kit.kfmt, pct: kit.pct };
+const model = { type: 'ui.model', model: { id: 'claude/claude-opus-5-5', name: 'claude-opus-5-5', contextWindow: 400000 } };
+const used = { type: 'usage', input: 2, cacheRead: 30000, cacheWrite: 11200, output: 20, contextUsed: 41222, costUsd: 0.3 };
+
+test("a context event puts the agent's account of its context in the head, and a later one replaces it", () => {
+  let s = vm.reduceAll([model, used], vm.initialState(), 1);
+  assert.equal(vm.head(s).contextDetail, null, 'none before the agent gives one');
+  s = vm.reduce(s, CONTEXT, 2);
+  assert.deepEqual(vm.head(s).contextDetail, {
+    used: 41200, window: 400000, autoCompactAt: 367000,
+    categories: CONTEXT.categories, memoryFiles: CONTEXT.memoryFiles,
+  });
+  s = vm.reduce(s, { type: 'context', autoCompactAt: 160000.4, categories: [{ label: 'Messages', tokens: 10 }, { label: '', tokens: 5 }, { label: 'Zero', tokens: 0 }, null, { label: 'Neg', tokens: -3 }],
+    memoryFiles: [{ path: 'CLAUDE.md', tokens: 'x' }, { path: '/a/AGENTS.md', tokens: 7 }] }, 3);
+  assert.deepEqual(vm.head(s).contextDetail, { used: 0, window: 0, autoCompactAt: 160000, categories: [{ label: 'Messages', tokens: 10 }], memoryFiles: [{ path: '/a/AGENTS.md', tokens: 7 }] },
+    'counts that are not positive numbers and rows without a name are left out');
+  assert.equal(vm.head(vm.reduce(s, { type: 'context' }, 4)).contextDetail, null, 'an empty account says nothing');
+});
+
+test('a completed compaction leaves only the point where the agent compacts, and a change of model nothing', () => {
+  let s = vm.reduceAll([model, used, CONTEXT], vm.initialState(), 1);
+  s = vm.reduce(s, { type: 'compaction', status: 'running' }, 2);
+  assert.equal(vm.head(s).contextDetail.categories.length, 6, 'while it runs the account stands');
+  s = vm.reduce(s, { type: 'compaction', status: 'completed', summary: 'x' }, 3);
+  assert.deepEqual(vm.head(s).contextDetail, { used: 0, window: 0, autoCompactAt: 367000, categories: [], memoryFiles: [] });
+  s = vm.reduceAll([CONTEXT, { type: 'ui.model', model: { id: 'claude/claude-opus-5-5', name: 'claude-opus-5-5', contextWindow: 400000 } }], s, 4);
+  assert.equal(vm.head(s).contextDetail.categories.length, 6, 'the same model again changes nothing');
+  s = vm.reduce(s, { type: 'ui.model', model: { id: 'claude/claude-sonnet-5', name: 'claude-sonnet-5', contextWindow: 200000 } }, 5);
+  assert.equal(vm.head(s).contextDetail, null);
+});
+
+test('with the breakdown the box says what is left until auto-compact and lists the categories and memory files as the panel does', () => {
+  const s = vm.reduceAll([model, used, CONTEXT], vm.initialState(), 1);
+  const m = C.contextBox({ ...vm.head(s), status: 'idle' }, { ...BOX, compact: true });
+  assert.equal(m.remaining, '89% of context remaining until auto-compact.');
+  assert.equal(m.model, 'claude-opus-5-5');
+  assert.equal(m.figures, '41.2k / 400.0k tokens (10%)');
+  assert.deepEqual(m.rows.map((r) => [r.label, r.tokens, r.pct, r.color, r.free]), [
+    ['Free space', '325.8k', '81.5%', -1, true],
+    ['Autocompact buffer', '33.0k', '8.3%', 0, false],
+    ['Messages', '14.5k', '3.6%', 1, false],
+    ['System prompt', '13.2k', '3.3%', 2, false],
+    ['Skills', '9.9k', '2.5%', 3, false],
+    ['Memory files', '3.6k', '0.9%', 4, false],
+  ], 'largest first, free space without a colour');
+  assert.deepEqual(m.bar.map((b) => [b.label, b.color]), [['Autocompact buffer', 0], ['Messages', 1], ['System prompt', 2], ['Skills', 3], ['Memory files', 4]], 'the bar leaves free space out');
+  assert.equal(Math.round(m.bar[0].width * 100) / 100, 8.25);
+  assert.deepEqual(m.memory, [{ path: '/w/CLAUDE.md', full: '/w/CLAUDE.md', tokens: '2.4k' }, { path: '~/.claude/CLAUDE.md', full: '/home/someone/.claude/CLAUDE.md', tokens: '1.2k' }]);
+  assert.deepEqual(m.kinds, [], 'the counts by kind of token give way to the categories');
+  assert.equal(m.cost, 'Cost so far: $0.30');
+  assert.deepEqual(m.compact, { disabled: false, title: 'Summarize the conversation now to free context' });
+  /* At most five memory files, the largest. */
+  const many = Array.from({ length: 7 }, (_, i) => ({ path: `/w/f${i}.md`, tokens: (i + 1) * 100 }));
+  assert.deepEqual(C.contextBox({ contextUsed: 10, contextWindow: 100, contextDetail: { memoryFiles: many } }, BOX).memory.map((f) => f.path), ['/w/f6.md', '/w/f5.md', '/w/f4.md', '/w/f3.md', '/w/f2.md']);
+});
+
+test('without the breakdown the box shows the count of the window, the counts by kind of token and the cost', () => {
+  const s = vm.reduceAll([model, used], vm.initialState(), 1);
+  const m = C.contextBox(vm.head(s), { ...BOX, compact: true });
+  assert.equal(m.remaining, '90% of context remaining.', 'of the whole window when the agent does not say where it compacts');
+  assert.equal(m.figures, '41.2k / 400.0k tokens (10%)');
+  assert.deepEqual([m.bar, m.rows, m.memory], [[], [], []]);
+  assert.deepEqual(m.kinds, ['Input: 2 tokens', 'Cache read: 30,000 tokens', 'Cache write: 11,200 tokens', 'Output: 20 tokens']);
+  /* Before the first reply. */
+  const none = C.contextBox(vm.head(vm.reduce(vm.initialState(), model, 1)), BOX);
+  assert.equal(none.remaining, 'Context usage shows after the first reply.');
+  assert.equal(none.figures, '');
+  assert.equal(none.cost, '');
+  /* No window known: the count alone. */
+  assert.equal(C.contextBox({ contextUsed: 1500 }, BOX).figures, '1.5k tokens');
+  /* The agent's own count stands in for one the usage events did not give. */
+  const own = C.contextBox({ contextUsed: 0, contextWindow: 0, contextDetail: { used: 41200, window: 400000, autoCompactAt: 367000 } }, BOX);
+  assert.equal(own.figures, '41.2k / 400.0k tokens (10%)');
+  assert.equal(own.remaining, '89% of context remaining until auto-compact.');
+  assert.deepEqual(C.contextBox(null, BOX).rows, []);
+});
+
+test('Compact now is offered only where the agent has a compact command, and waits while a turn runs', () => {
+  const h = { status: 'idle', contextUsed: 100, contextWindow: 1000 };
+  assert.equal(C.contextBox(h, BOX).compact, null, 'no compact command');
+  assert.equal(C.contextBox(h, { ...BOX, compact: false }).compact, null);
+  assert.deepEqual(C.contextBox({ ...h, status: 'working' }, { ...BOX, compact: true }).compact, { disabled: true, title: 'Compacting waits until the turn ends' });
+  assert.deepEqual(C.contextBox({ ...h, status: 'waiting' }, { ...BOX, compact: true }).compact.disabled, true);
+  /* The page asks the agent's command list, and compacts as the slash menu would. */
+  assert.match(PAGE, /const agentHas = \(name\) => commands\.some\(\(c\) => c && c\.name === name\);/);
+  assert.match(PAGE, /C\.contextBox\(head, \{ compact: agentHas\('compact'\), kfmt: KIT && KIT\.kfmt, pct: KIT && KIT\.pct \}\)/);
+  assert.match(PAGE, /closeCtxBox\(\);\n\s*api\.postMessage\(\{ type: 'send', text: '\/compact' \}\);/);
+  assert.match(PAGE, /if \(!ctxBox\.hidden\) fillCtxBox\(\);/, 'a box that is open follows a new command list');
+});
+
+test('the ring opens the box on hover and keyboard focus, keeps it open on a click, closes it on leaving and on Esc, and never compacts by itself', () => {
+  const vscode = createFakeVscode();
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation: createFakeConversation({ turns: [] }), listModels: async () => [], respond: () => {} });
+  try {
+    assert.match(panel.webview.html, /<button id="ring" class="ring tool-btn" type="button" aria-label="Context usage" aria-haspopup="dialog" aria-expanded="false" aria-controls="ctxBox">/);
+    assert.match(panel.webview.html, /<div id="ctxBox" role="dialog" aria-label="Context usage" hidden><\/div>/);
+  } finally { chat.dispose(); }
+  assert.match(PAGE, /ring\.addEventListener\('mouseenter', \(\) => openCtxBox\(false\)\);\n\s*ring\.addEventListener\('mouseleave', leaveCtxBox\);/);
+  assert.match(PAGE, /ring\.addEventListener\('focus', \(\) => \{ if \(!ctxRefocus && ring\.matches\(':focus-visible'\)\) openCtxBox\(false\); \}\);/);
+  assert.match(PAGE, /ctxBox\.addEventListener\('mouseleave', leaveCtxBox\);\n\s*ctxBox\.addEventListener\('focusout', leaveCtxBox\);/);
+  assert.match(PAGE, /if \(ctxPinned \|\| ring\.matches\(':hover'\) \|\| ctxBox\.matches\(':hover'\) \|\| ctxBox\.contains\(a\)/);
+  /* A click pins the box, or closes the one it pinned; only Compact now in the box compacts. */
+  const click = /ring\.addEventListener\('click', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(PAGE)[1];
+  assert.match(click, /openCtxBox\(true\);/);
+  assert.doesNotMatch(click, /\/compact|postMessage|\.click\(\)/);
+  assert.match(click, /if \(b && !b\.disabled && e\.detail === 0\) b\.focus\(\);/, 'from the keyboard the focus goes to Compact now');
+  assert.match(PAGE, /box: !infoBox\.hidden \|\| bgEl\.open \|\| !subMenu\.hidden \|\| !ctxBox\.hidden/, 'Esc closes it before it stops a turn');
+  assert.match(PAGE, /if \(!ctxBox\.hidden && !ctxBox\.contains\(e\.target\) && !ring\.contains\(e\.target\)\) closeCtxBox\(\);/);
+  assert.doesNotMatch(PAGE, /ring\.title =/, 'no native tooltip under the box');
+  assert.match(PAGE, /ring\.setAttribute\('aria-label', pct != null \? `\$\{pct\}% of the context window used\. Context usage` : 'Context usage'\);/);
+  assert.match(PAGE, /if \(!ctxBox\.hidden\) \{ fillCtxBox\(\); placeCtxBox\(\); \}/, 'an open box follows each new head');
+});
+
+test("the box's look takes every colour from the theme", () => {
+  const block = (sel) => {
+    const i = CSS.indexOf(`${sel} {`);
+    assert.ok(i >= 0, sel);
+    return CSS.slice(i, CSS.indexOf('}', i) + 1);
+  };
+  for (const sel of ['#ctxBox', '.ctx-bar', '.ctx-sw', '#subMenu', '.menu-sep', '.sub-dot']) assert.doesNotMatch(block(sel), /#[0-9a-f]{3,8}\b|rgba?\(/i, sel);
+  for (let i = 0; i < 6; i++) assert.match(block(`.sw-${i}`), /background: var\(--vscode-charts-(purple|yellow|orange|green|blue|red)\);/);
+  assert.match(block('#ctxBox'), /border-radius: 6px;/);
+  assert.match(block('#ctxBox'), /padding: 8px 12px;/);
+});
+
+test("a context event from the conversation reaches the page's head", async () => {
+  const vscode = createFakeVscode();
+  const panel = createFakePanel();
+  const conversation = createFakeConversation({ turns: [] });
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {} });
+  try {
+    panel.fromPage({ type: 'ready' });
+    await new Promise((r) => setTimeout(r, 20));
+    conversation.emit(CONTEXT);
+    await new Promise((r) => setTimeout(r, 60));
+    const heads = panel.posted.filter((m) => (m.type === 'update' || m.type === 'reset') && m.head).map((m) => m.head);
+    assert.equal(heads.pop().contextDetail.autoCompactAt, 367000);
+  } finally { chat.dispose(); }
 });
