@@ -95,6 +95,8 @@ function connectHost(options = {}) {
   const sessionListeners = new Set();
   const resetListeners = new Set();
   const proxies = new Map();
+  /* Listeners of the engines' remoteEvents, by "<engine>:<name>". */
+  const engineEvents = new Map();
   let stoppedByUser = false;
   let disposed = false;
   const build = options.build !== undefined ? String(options.build || '') : windowBuild();
@@ -211,7 +213,12 @@ function connectHost(options = {}) {
 
   function onNote(c, method, params) {
     if (method === 'meta') { meta = params; return; }
-    if (method === 'sessionsChanged') { fireSessions(params && params.sessionId ? { sessionId: params.sessionId } : {}); return; }
+    if (method === 'sessionsChanged') { fireSessions(params && params.sessionId ? { sessionId: params.sessionId, ...(params.released === true ? { released: true } : {}) } : {}); return; }
+    if (method === 'engineEvent') {
+      const set = engineEvents.get(`${String((params && params.engine) || '')}:${String((params && params.name) || '')}`);
+      for (const fn of set ? [...set] : []) { try { fn(...(Array.isArray(params.args) ? params.args : [])); } catch (_) { /* the others still run */ } }
+      return;
+    }
     if (method === 'stopping') {
       leaving = true;
       if (params && params.byUser && !handingOver) stoppedByUser = true;
@@ -424,6 +431,16 @@ function connectHost(options = {}) {
         p.attached = false;
       },
     };
+    /* What the engine's conversation gives besides the calls above, as its snap names them: each call goes to the
+       host, and each field is read from the latest snap. */
+    for (const name of Array.isArray(p.snap.calls) ? p.snap.calls : []) {
+      if (typeof name !== 'string' || name in conv) continue;
+      conv[name] = async (...args) => { await p.live(); return c.request('convCall', { key: p.key, name, args: plain(args) }); };
+    }
+    for (const name of Object.keys(p.snap.fields && typeof p.snap.fields === 'object' ? p.snap.fields : {})) {
+      if (name in conv) continue;
+      conv[name] = () => { const f = p.snap.fields || {}; return f[name] === undefined ? null : f[name]; };
+    }
     p.conv = conv;
     proxies.set(p.key, p);
     owner.set(p.id, p.engine);
@@ -567,7 +584,27 @@ function connectHost(options = {}) {
       dispose: async () => {},
     };
     for (const name of CALLS) if (!(name in view)) view[name] = backend[name];
-    return view;
+    view.canTemporary = () => caps().canTemporary === true;
+    /* The engine's own further calls and events (its remoteCalls and remoteEvents, which the host's meta lists): a call
+       goes to the host, and a listener hears the host's engineEvent. */
+    const remote = (k) => {
+      if (typeof k !== 'string') return undefined;
+      const cp = caps();
+      if (Array.isArray(cp.remoteCalls) && cp.remoteCalls.includes(k)) return (...args) => request('engineCall', { engine: eid, name: k, args: plain(args) });
+      if (Array.isArray(cp.remoteEvents) && cp.remoteEvents.includes(k)) {
+        return (fn) => {
+          const key = `${eid}:${k}`;
+          if (!engineEvents.has(key)) engineEvents.set(key, new Set());
+          engineEvents.get(key).add(fn);
+          return { dispose: () => { const set = engineEvents.get(key); if (set) set.delete(fn); } };
+        };
+      }
+      return undefined;
+    };
+    return new Proxy(view, {
+      get: (t, k) => (k in t ? t[k] : remote(k)),
+      has: (t, k) => k in t || remote(k) !== undefined,
+    });
   };
   return backend;
 }
