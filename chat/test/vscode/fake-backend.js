@@ -41,6 +41,7 @@ const MODELS = [
 ];
 
 const DEMO = process.env.AGENT_PLUS_CHAT_FAKE_DEMO === '1';
+const SLOW_MS = 400;
 const COMMANDS = [
   { name: 'compact', description: 'Summarize the conversation to make room in the context window' },
   { name: 'init', description: 'Write an AGENTS.md for this project' },
@@ -585,6 +586,25 @@ function createOpenCode() {
     c.send = (text, extra) => {
       const demo = /^Demo: ([\w-]+)/.exec(String(text));
       if (demo && DEMOS[demo[1]]) c.script(DEMOS[demo[1]]());
+      /* "Slowly: <words>" streams them a word every SLOW_MS, for a window test that reloads in the middle of a reply. */
+      const slow = /^Slowly: ([\s\S]+)$/.exec(String(text));
+      if (slow) {
+        const turnId = `slow-${++said}`;
+        const words = slow[1].trim().split(/\s+/);
+        c.status = 'working';
+        c.emit({ type: 'turnStart', turnId });
+        c.emit({ type: 'userMessage', text: String(text), messageId: messageId() });
+        return new Promise((resolve) => {
+          let i = 0;
+          const next = () => {
+            if (i < words.length) { c.emit({ type: 'text', delta: `${i ? ' ' : ''}${words[i++]}` }); setTimeout(next, SLOW_MS); return; }
+            const end = { type: 'turnEnd', turnId, reason: 'endTurn', at: Date.now() };
+            c.emit(end);
+            resolve(end);
+          };
+          setTimeout(next, SLOW_MS);
+        });
+      }
       const m = /^Say: ([\s\S]+)$/.exec(String(text));
       if (!m) {
         /* The answer goes with the message, so that messages queued behind a turn each get their own. */

@@ -55,6 +55,7 @@ const { createSessionManager } = require('./src/host/session-manager');
 const { createUnsent } = require('./src/host/unsent');
 const { chatColumn } = require('./src/host/chat-group');
 const { createBackend } = require('./src/host/backend');
+const background = require('./src/host/background');
 const { createChannels, pick: pickChannel, launchOf } = require('../src/engines/channels');
 const { engineOfModel } = require('../src/engines/index');
 const { createModels, visibleModels } = require('./src/host/models');
@@ -232,7 +233,17 @@ function start(context, log, gate, channel, core) {
     return { log: (line) => log(`${label}: ${line}`), channels: ch.channels, onDidChangeChannels: ch.onDidChangeChannels,
       storageDir: path.join(context.globalStorageUri.fsPath, id), env: process.env };
   };
+  /* agentPlus.chat.runInBackground, read once: the engines run in the conversation host (src/agent-host/), and a
+     conversation goes on when this window reloads or closes. Changing it takes effect at the next reload. */
+  const inHost = vscode.workspace.getConfiguration(brand.prefix).get('runInBackground', true) !== false;
+  if (inHost) log('conversations run in the background conversation host');
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (!e.affectsConfiguration(`${brand.prefix}.runInBackground`)) return;
+    ask('Reload the window to change where conversations run.', 'Reload Window')
+      .then((pick) => { if (pick === 'Reload Window') vscode.commands.executeCommand('workbench.action.reloadWindow'); });
+  }));
   backend = createBackend({
+    host: inHost,
     options: () => ({
       log,
       engines: {
@@ -430,6 +441,15 @@ function start(context, log, gate, channel, core) {
   writeZone(timeZone);
 
   const chats = new Set();
+  /* The conversation host gave a conversation's events anew (it restarted, or reloaded it for another window): its
+     pages draw it again from them. */
+  subs.push(backend.onDidReset(({ id, events }) => {
+    const shown = historyFor(events);
+    const e = manager.get(id);
+    if (e) e.conversation.saved = shown;
+    for (const c of chats) if (!c.disposed && c.conversation && c.conversation.id === id) c.replaceHistory(shown.events);
+    log(`${id} was drawn again from the conversation host's events`);
+  }));
   let soundOn = memo ? memo.get(SOUND_KEY, true) !== false : true;
   const sound = {
     on: () => soundOn,
@@ -1175,6 +1195,11 @@ function start(context, log, gate, channel, core) {
     }),
     vscode.commands.registerCommand(`${brand.prefix}.showMcpServers`, () => showMcp()),
     vscode.commands.registerCommand(`${brand.prefix}.showLogs`, () => { channel.show(true); return true; }),
+    vscode.commands.registerCommand(`${brand.prefix}.stopBackgroundConversations`, () => background.stopBackground({
+      confirm: (text, detail) => { told.push(String(text)); if (told.length > 50) told.shift();
+        return Promise.resolve(vscode.window.showWarningMessage(text, { modal: true, detail }, background.STOP)).then((pick) => pick === background.STOP, () => false); },
+      tell, log, askHost: (method) => require('../src/agent-host/remote').askHost(method, { log }),
+    })),
     vscode.commands.registerCommand(`${brand.prefix}.toggleFocusView`, () => Promise.resolve(view.setFocus(!view.focus())).then(() => view.focus())),
     vscode.commands.registerCommand(`${brand.prefix}.connectProvider`, () => connectProvider()),
     vscode.commands.registerCommand(`${brand.prefix}.signIn`, () => signIn()),
@@ -1588,7 +1613,7 @@ function start(context, log, gate, channel, core) {
       temporary: (id) => ({ supported: temps.supported(), marked: temps.is(id), registered: temps.registered(id) }),
       told: () => told.slice(), sound: () => soundOn, links: () => links.list(), infoRows: (id) => infoRows(id), mcp: () => showMcp(), chats: () => chats.size,
       zoneFile: () => path.join(workplan.planDir(), 'client-time-zone.json'), plan: () => ({ values: plan.values(), python: plan.python, notice: plan.planNotice(), dir: workplan.planDir(), launch: plan.launch(settings.options()).env }),
-      backendInfo: () => backend.info(), downloadOffered: () => fetcher.offered,
+      backendInfo: () => backend.info(), usesHost: () => backend.usesHost, downloadOffered: () => fetcher.offered,
       /* For tests: the program the sign-in terminal runs in place of the OpenCode found ('' to run that one), and how many
          times the sign-in ran. */
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),
@@ -1627,13 +1652,14 @@ function start(context, log, gate, channel, core) {
   return undefined;
 }
 
-/* Running turns are stopped: a window going away should not leave a turn waiting for an answer nobody can give. VS Code
-   waits for the promise, so OpenCode's process is gone with the window. */
+/* Without the conversation host, running turns are stopped: a window going away should not leave a turn waiting for an
+   answer nobody can give. VS Code waits for the promise, so OpenCode's process is gone with the window. */
 function deactivate() {
   if (!running) return undefined;
   const { manager, backend, registration } = running;
   running = null;
-  try { manager.disposeAll({ abort: true }); } catch (_) { /* the window is going anyway */ }
+  /* In the conversation host they go on, and the next window shows them again. */
+  try { manager.disposeAll({ abort: !backend.usesHost }); } catch (_) { /* the window is going anyway */ }
   try { if (registration) registration.dispose(); } catch (_) { /* Agent Plus is going too */ }
   return backend.dispose();
 }

@@ -203,6 +203,8 @@ function bedrockHelp(major) {
  *   exportWaitMs   overrides EXPORT_WAIT_MS
  *   ownQuietMs, ownAfterTextMs   override OWN_QUIET_MS and OWN_AFTER_TEXT_MS
  *   stopWaitMs     overrides STOP_WAIT_MS
+ *   spawn          what starts `opencode acp`, in place of child_process.spawn (the conversation host's runners)
+ *   baseEnv()      the environment OpenCode starts from, in place of the extension host's own
  *   findOpenCode, startAcp, execFile, isAlive(pid)   test seams
  */
 function createOpenCode(opts = {}) {
@@ -219,6 +221,8 @@ function createOpenCode(opts = {}) {
   const start = opts.startAcp || server.startAcp;
   const execFile = opts.execFile || childProcess.execFile;
   const isAlive = opts.isAlive || processAlive;
+  /* The environment OpenCode and its subcommands start from: the extension host's, or what opts.baseEnv() gives. */
+  const baseEnv = () => (typeof opts.baseEnv === 'function' && opts.baseEnv()) || process.env;
   const exportWaitMs = opts.exportWaitMs > 0 ? opts.exportWaitMs : EXPORT_WAIT_MS;
   /* The session capabilities OpenCode last said it has, kept when its process stops. */
   let knownSessionCaps = null;
@@ -350,7 +354,7 @@ function createOpenCode(opts = {}) {
     if (lookingUp) return lookingUp;
     lookingUp = new Promise((resolve) => {
       const args = server.subcommandArgs(p.found.version, ['api', 'session.list', '--param', `limit=${LOOKUP_ROWS}`]);
-      execFile(p.found.path, args, { timeout: 30000, maxBuffer: 32 * 1024 * 1024, env: server.subcommandEnv(settings.env), windowsHide: true }, (err, stdout) => {
+      execFile(p.found.path, args, { timeout: 30000, maxBuffer: 32 * 1024 * 1024, env: server.subcommandEnv(settings.env, baseEnv()), windowsHide: true }, (err, stdout) => {
         const found = [];
         if (err) log(`looking up the subagent sessions failed: ${String(err.message).slice(0, 300)}`);
         else {
@@ -469,7 +473,7 @@ function createOpenCode(opts = {}) {
     if (proc && !proc.conn.closed) return proc.ready;
     let found;
     try {
-      found = find({ configured: settings.binaryPath, env: { ...process.env, ...settings.env } });
+      found = find({ configured: settings.binaryPath, env: { ...baseEnv(), ...settings.env } });
     } catch (e) {
       return Promise.reject(e);
     }
@@ -483,7 +487,8 @@ function createOpenCode(opts = {}) {
       log(`building the extra OpenCode config failed: ${e.message}`);
     }
     if (settings.disabledProviders.length) config = { ...(config && typeof config === 'object' ? config : {}), disabled_providers: settings.disabledProviders };
-    const started = start({ bin: found.path, version: found.version, env: settings.env, permissions: settings.permissions, config, cwd: fs.existsSync(root) ? root : undefined });
+    const started = start({ bin: found.path, version: found.version, env: settings.env, permissions: settings.permissions, config, cwd: fs.existsSync(root) ? root : undefined,
+      baseEnv: baseEnv(), spawn: opts.spawn });
     const conn = createConnection(started.child, { log, onRequest, onNotification, onExit: (info) => onExit(g, info) });
     const p = { gen: g, conn, child: started.child, stderrTail: started.stderrTail, found, info: null, ready: null };
     p.ready = conn.request('initialize', {
@@ -531,13 +536,13 @@ function createOpenCode(opts = {}) {
   /* ---------- subcommands ---------- */
 
   /* The OpenCode in use, or the one that would start; throws like findOpenCode. */
-  const foundNow = () => (proc && proc.found ? proc.found : find({ configured: settings.binaryPath, env: { ...process.env, ...settings.env } }));
+  const foundNow = () => (proc && proc.found ? proc.found : find({ configured: settings.binaryPath, env: { ...baseEnv(), ...settings.env } }));
 
   /* Runs `opencode <args>` (subcommandArgs adds --standalone on 2.x); resolves { stdout, stderr }, or rejects with an
      OpenCodeError of `code` carrying OpenCode's error message. */
   function runSub(found, args, code, { timeout = 30000, maxBuffer = 8 * 1024 * 1024 } = {}) {
     return new Promise((resolve, reject) => {
-      execFile(found.path, server.subcommandArgs(found.version, args), { timeout, maxBuffer, env: server.subcommandEnv(settings.env), windowsHide: true }, (err, stdout, stderr) => {
+      execFile(found.path, server.subcommandArgs(found.version, args), { timeout, maxBuffer, env: server.subcommandEnv(settings.env, baseEnv()), windowsHide: true }, (err, stdout, stderr) => {
         if (!err) { resolve({ stdout: String(stdout || ''), stderr: String(stderr || '') }); return; }
         let why = '';
         try { const v = JSON.parse(String(stdout)); if (v && typeof v.message === 'string') why = v.message; } catch (_) { /* not JSON */ }
@@ -630,11 +635,27 @@ function createOpenCode(opts = {}) {
     let optionsKey = '[]';
 
     function emit(evs) {
+      let moved = false;
       for (const ev of evs) {
         if (ev.type === 'title') h.title = ev.title;
         if (ev.type === 'usage' && m.contextWindow) noteContextWindow(h.model, m.contextWindow);
+        if (ev.type === 'background' || ev.type === 'subagent') moved = true;
         for (const fn of [...subs]) { try { fn(ev); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } }
       }
+      if (moved) notePending();
+    }
+    /* What the conversation still waits for once its turn is over (src/engines/contract.js `pending`): its commands
+       in the background and its subagents that run, sent again whenever that list changes. */
+    let pendingKey = '';
+    function notePending() {
+      const items = [];
+      for (const b of h.background.values()) if (b.status === 'running') items.push({ kind: 'command', label: String(b.title || '') });
+      for (const c of children.values()) if (c.status === 'running') items.push({ kind: 'subagent', label: String(c.title || '') });
+      const key = JSON.stringify(items);
+      if (key === pendingKey) return;
+      pendingKey = key;
+      const ev = { type: 'pending', items };
+      for (const fn of [...subs]) { try { fn(ev); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } }
     }
     function setStatus(status, tool, kind) {
       const waitingTool = status === 'waiting' ? (tool || h.waitingTool) : '';
@@ -1350,7 +1371,7 @@ function createOpenCode(opts = {}) {
   const api = {
     /* Which opencode would run and its version line (1 or 2), without starting it. Throws like findOpenCode. */
     detect() {
-      const found = find({ configured: settings.binaryPath, env: { ...process.env, ...settings.env } });
+      const found = find({ configured: settings.binaryPath, env: { ...baseEnv(), ...settings.env } });
       return { path: found.path, version: found.version, line: (found.version && found.version.major) || 1 };
     },
 
@@ -1438,7 +1459,7 @@ function createOpenCode(opts = {}) {
     /* Whether this OpenCode can rename conversations (2.x); false when none is found. */
     canRename() {
       try {
-        const found = proc && proc.found ? proc.found : find({ configured: settings.binaryPath, env: { ...process.env, ...settings.env } });
+        const found = proc && proc.found ? proc.found : find({ configured: settings.binaryPath, env: { ...baseEnv(), ...settings.env } });
         return !!(found.version && found.version.major >= 2);
       } catch (_) { return false; }
     },
@@ -1449,11 +1470,11 @@ function createOpenCode(opts = {}) {
       const t = String(title == null ? '' : title).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
       if (!SESSION_ID.test(String(id || ''))) throw new server.OpenCodeError('badRequest', `Not a conversation id: ${String(id).slice(0, 80)}`);
       if (!t) throw new server.OpenCodeError('badRequest', 'A title cannot be empty.');
-      const found = proc && proc.found ? proc.found : find({ configured: settings.binaryPath, env: { ...process.env, ...settings.env } });
+      const found = proc && proc.found ? proc.found : find({ configured: settings.binaryPath, env: { ...baseEnv(), ...settings.env } });
       if (!found.version || found.version.major < 2) throw new server.OpenCodeError('unsupported', 'Renaming a conversation needs OpenCode 2.');
       const args = server.subcommandArgs(found.version, ['api', 'session.update', '--param', `sessionID=${id}`, '-d', JSON.stringify({ title: t })]);
       await new Promise((resolve, reject) => {
-        execFile(found.path, args, { timeout: 30000, env: server.subcommandEnv(settings.env), windowsHide: true }, (err, stdout, stderr) => {
+        execFile(found.path, args, { timeout: 30000, env: server.subcommandEnv(settings.env, baseEnv()), windowsHide: true }, (err, stdout, stderr) => {
           if (!err) { resolve(); return; }
           let why = '';
           try { const v = JSON.parse(String(stdout)); if (v && typeof v.message === 'string') why = v.message; } catch (_) { /* not JSON */ }
@@ -1610,7 +1631,7 @@ function createOpenCode(opts = {}) {
         await p.conn.request('session/delete', { sessionId: id });
       } else {
         await new Promise((resolve, reject) => {
-          execFile(p.found.path, server.subcommandArgs(p.found.version, ['session', 'delete', id]), { timeout: 60000, env: server.subcommandEnv(settings.env), windowsHide: true },
+          execFile(p.found.path, server.subcommandArgs(p.found.version, ['session', 'delete', id]), { timeout: 60000, env: server.subcommandEnv(settings.env, baseEnv()), windowsHide: true },
             (err, stdout, stderr) => (err ? reject(new server.OpenCodeError('deleteFailed', `opencode session delete failed: ${String(stderr || err.message).trim().slice(0, 300)}`)) : resolve()));
         });
       }
@@ -1691,4 +1712,7 @@ function createOpenCode(opts = {}) {
   return api;
 }
 
-module.exports = { createOpenCode, modelValue, bedrockHelp, fileBlocks, parseCredentials, parsePaths, processAlive, OpenCodeError: server.OpenCodeError };
+/* Each conversation sends `pending` (src/engines/contract.js) with its background commands and subagents. */
+const REPORTS_PENDING = true;
+
+module.exports = { createOpenCode, REPORTS_PENDING, modelValue, bedrockHelp, fileBlocks, parseCredentials, parsePaths, processAlive, OpenCodeError: server.OpenCodeError };
