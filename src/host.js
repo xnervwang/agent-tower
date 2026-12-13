@@ -283,7 +283,9 @@ function start(context, log, opts = {}) {
       const dirs = registry.list().map((e) => ({ sourceId: e.id, planDir: sources.planDirOf(e.source) }));
       shown = { at: Date.now(), keys: sessionWindows.elsewhere(dirs, { self: -1 }) };
     }
-    return shown.keys.has(JSON.stringify([String(sourceId), String(sessionId)]));
+    /* The window entries name a conversation with the id its source registered, which a source's answer about a
+       supervisor may give as OpenCode's other id. */
+    return shown.keys.has(JSON.stringify([String(local(sourceId)), String(sessionId)]));
   };
   const stewardsOf = (a, b) => {
     const q = stewardQuery(a, b);

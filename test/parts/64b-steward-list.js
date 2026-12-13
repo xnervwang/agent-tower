@@ -249,4 +249,19 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       "open for each supervisor, this window's entry counting like any other");
     b.close();
   }
+
+  /* ── open for an OpenCode supervisor that a source names with OpenCode's other id ── */
+  {
+    const fs = require('fs'), path = require('path');
+    const b = boot(root, tmp, { views: false });
+    const plans = tmp('steward-open-other-id');
+    fs.mkdirSync(path.join(plans, 'windows'), { recursive: true });
+    b.api.registerSource({ protocol: 1, id: 'opencode', label: 'OpenCode', listConversations: () => [], planDir: () => plans });
+    const cc = keeper('claude-code', () => [S('ses_lead', 'OpenCode lead', 'opencode-plus')]);
+    b.api.registerSource(cc.source);
+    fs.writeFileSync(path.join(plans, 'windows', `${process.pid}.json`), JSON.stringify({ at: Date.now(), name: 'w', sessions: ['ses_lead'] }));
+    eq(b.api.stewardsOf('opencode', 'ses_B').map((s) => [s.sourceId, s.sessionId, s.open]), [['opencode-plus', 'ses_lead', true]],
+      'a supervisor a source names with OpenCode\'s other id counts as open when the window entries of the source registered under the new one show it');
+    b.close();
+  }
 };
