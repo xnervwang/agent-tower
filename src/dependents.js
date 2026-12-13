@@ -17,9 +17,10 @@
 const SELF = 'xnervwang.agent-plus';
 /*
  * The extensions known to use this one, offered when it is installed alone. `name` is the name each one goes by in the
- * marketplace and in the Extensions view. These are the only place the names are written, so a marketplace name
- * changing is one line here.
+ * marketplace and in the Extensions view, and SELF_NAME is this extension's. These are the only place the names are
+ * written, so a marketplace name changing is one line here.
  */
+const SELF_NAME = 'Agent Plus';
 const KNOWN = [
   { id: 'xnervwang.claude-code-plus', name: 'Claude Code Plus' },
   { id: 'xnervwang.codex-plus', name: 'Codex Plus' },
@@ -64,4 +65,4 @@ function notice({ dependents, hadDependents, told }) {
   return told && told[kind] ? '' : kind;
 }
 
-module.exports = { SELF, KNOWN, nameList, dependentsOf, notice };
+module.exports = { SELF, SELF_NAME, KNOWN, nameList, dependentsOf, notice };

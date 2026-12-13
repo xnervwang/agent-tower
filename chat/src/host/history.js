@@ -8,6 +8,9 @@
  * view model whole (src/ui/view-model.js fromRecords); AgentEvents are replayed into it one by one, and an event
  * without a time takes the previous event's, so a reply from history is not shown with the time it was replayed. Bare
  * messages (contracts.js Message, optionally with `at`) are turned into message records.
+ *
+ * A long transcript's replay holds its latest turns and begins with an earlierHistory event; withEarlier() puts the
+ * turns before it in front of such events, for the chat page's Load earlier messages.
  */
 function historyFor(history) {
   const records = [], events = [];
@@ -28,4 +31,46 @@ function historyFor(history) {
   return { records, events };
 }
 
-module.exports = { historyFor };
+/* The `before` of the earlierHistory event that `events` begin with (contract.js: the replay of a long transcript's
+   latest turns), or null. */
+function earlierOf(events) {
+  const first = Array.isArray(events) ? events[0] : null;
+  return first && first.type === 'earlierHistory' && Number.isInteger(first.before) && first.before >= 0 ? first.before : null;
+}
+
+const TOKENS = ['input', 'output', 'cacheRead', 'cacheWrite', 'contextUsed'];
+/* A usage event with a cost and no tokens: the cost of the turns a replay leaves out, which the replay of the latest
+   turns gives right after its earlierHistory event. */
+const leftOut = (ev) => !!ev && ev.type === 'usage' && typeof ev.costUsd === 'number' && ev.costUsd > 0 && TOKENS.every((k) => !ev[k]);
+
+/*
+ * The events `had` (which begin with an earlierHistory event) with `older`, the turns before that point as
+ * history({ before }) gives them, in front; null when `had` does not begin with one. The result begins with `older`'s
+ * own earlierHistory event when it has one, since only the first counts. The cost of the turns `had` left out goes
+ * first, less what `older`'s turns cost, so the conversation's cost is counted once and each turn's figures count the
+ * cost before it.
+ */
+function withEarlier(older, had) {
+  if (earlierOf(had) === null) return null;
+  const list = (Array.isArray(older) ? older : []).filter((e) => e && typeof e.type === 'string');
+  const head = earlierOf(list) !== null ? list.slice(0, 1) : [];
+  const turns = head.length ? list.slice(1) : list;
+  let rest = had.slice(1);
+  if (leftOut(rest[0])) {
+    const shown = turns.reduce((n, e) => n + (e.type === 'usage' && typeof e.costUsd === 'number' && isFinite(e.costUsd) ? e.costUsd : 0), 0);
+    const left = Math.round((rest[0].costUsd - shown) * 1e6) / 1e6;
+    if (left > 0) head.push({ ...rest[0], costUsd: left });
+    rest = rest.slice(1);
+  }
+  return head.concat(turns, rest);
+}
+
+/* `saved` ({ records, events }, historyFor's) with the turns `older` put before its events, when they still begin at
+   the earlierHistory event `before` that `older` was read for; otherwise `saved` as it is. */
+function keepEarlier(saved, older, before) {
+  if (!saved || earlierOf(saved.events) !== before) return saved;
+  const events = withEarlier(older, saved.events);
+  return events ? { ...saved, events } : saved;
+}
+
+module.exports = { historyFor, earlierOf, withEarlier, keepEarlier };

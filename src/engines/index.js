@@ -81,11 +81,16 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     return e[name](id, ...args);
   }
 
+  /* The last listing failure logged for each engine and kind of list: the same failure again, such as a program that is
+     not installed, is not logged on every refresh. */
+  const failedLast = new Map();
   async function gather(name, what, ...args) {
     const lists = await Promise.all([...loaded].map(([eid, e]) => Promise.resolve().then(() => e[name](...args)).then(
-      (l) => [eid, Array.isArray(l) ? l : []],
+      (l) => { failedLast.delete(`${eid}\0${name}`); return [eid, Array.isArray(l) ? l : []]; },
       (err) => {
-        log(`listing ${labelOf(eid)} ${what} failed: ${(err && err.message) || err}`);
+        const line = `listing ${labelOf(eid)} ${what} failed: ${(err && err.message) || err}`;
+        if (failedLast.get(`${eid}\0${name}`) !== line) log(line);
+        failedLast.set(`${eid}\0${name}`, line);
         try { if (onListError) onListError(eid, err); } catch (_) { /* still listed */ }
         return [eid, []];
       })));
@@ -109,8 +114,8 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
   };
 
   return {
-    /* `opts` goes to each engine as it is: { folders } names the folders whose conversations the caller wants. */
-    listSessions: async (opts) => {
+    /* `opts.folders`: the window's folders, for an engine that lists by folder (Claude Code's). */
+    listSessions: async (opts = {}) => {
       const out = [];
       for (const [eid, l] of await gather('listSessions', 'conversations', opts)) {
         for (const s of l) {

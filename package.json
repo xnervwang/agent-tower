@@ -184,6 +184,18 @@
         "category": "Agent Plus"
       },
       {
+        "command": "agentPlus.chat.newConversationInSidebar",
+        "title": "New Conversation in the Sidebar",
+        "category": "Agent Plus",
+        "icon": "$(add)"
+      },
+      {
+        "command": "agentPlus.chat.closeSidebarConversation",
+        "title": "Close the Sidebar's Conversation",
+        "category": "Agent Plus",
+        "icon": "$(close)"
+      },
+      {
         "command": "agentPlus.chat.openConversation",
         "title": "Open Conversation",
         "category": "Agent Plus"
@@ -199,6 +211,21 @@
         "title": "Fork Conversation",
         "category": "Agent Plus",
         "icon": "$(repo-forked)"
+      },
+      {
+        "command": "agentPlus.chat.pauseGoal",
+        "title": "Pause Goal",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlus.chat.resumeGoal",
+        "title": "Resume Goal",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlus.chat.clearGoal",
+        "title": "Clear Goal",
+        "category": "Agent Plus"
       },
       {
         "command": "agentPlus.chat.chooseModel",
@@ -324,6 +351,12 @@
           "id": "agentPlus",
           "title": "Agent Plus",
           "icon": "images/sidebar.svg"
+        },
+        {
+          "id": "agentPlusChat",
+          "title": "Agent Plus Chat",
+          "icon": "images/sidebar.svg",
+          "when": "agentPlus.chat.noSecondarySidebar"
         }
       ],
       "panel": [
@@ -336,6 +369,14 @@
           "id": "agentPlusSupervisor",
           "title": "Supervisor",
           "icon": "images/supervisor.svg"
+        }
+      ],
+      "secondarySidebar": [
+        {
+          "id": "agentPlusChatSecondary",
+          "title": "Agent Plus Chat",
+          "icon": "images/sidebar.svg",
+          "when": "!agentPlus.chat.noSecondarySidebar"
         }
       ]
     },
@@ -374,6 +415,22 @@
           "id": "agentPlus.sessions",
           "name": "Agent Plus - Conversations",
           "when": "!agentPlus.alone"
+        }
+      ],
+      "agentPlusChat": [
+        {
+          "type": "webview",
+          "id": "agentPlus.chat.sidebar",
+          "name": "Agent Plus Chat",
+          "when": "agentPlus.chat.noSecondarySidebar"
+        }
+      ],
+      "agentPlusChatSecondary": [
+        {
+          "type": "webview",
+          "id": "agentPlus.chat.sidebarSecondary",
+          "name": "Agent Plus Chat",
+          "when": "!agentPlus.chat.noSecondarySidebar"
         }
       ]
     },
@@ -428,6 +485,16 @@
           "command": "agentPlus.findConversation",
           "when": "view == agentPlus.sessions",
           "group": "2_closed@1"
+        },
+        {
+          "command": "agentPlus.chat.newConversationInSidebar",
+          "when": "(view == agentPlus.chat.sidebar || view == agentPlus.chat.sidebarSecondary) && isWorkspaceTrusted",
+          "group": "navigation@0"
+        },
+        {
+          "command": "agentPlus.chat.closeSidebarConversation",
+          "when": "(view == agentPlus.chat.sidebar || view == agentPlus.chat.sidebarSecondary) && agentPlus.chat.sidebarShows",
+          "group": "navigation@1"
         }
       ],
       "view/item/context": [
@@ -521,6 +588,18 @@
           "when": "activeCustomEditorId == agentPlus.chat.chat && agentPlus.chat.canFork && isWorkspaceTrusted"
         },
         {
+          "command": "agentPlus.chat.pauseGoal",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.resumeGoal",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.clearGoal",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+        },
+        {
           "command": "agentPlus.chat.diffAllowOnce",
           "when": "false"
         },
@@ -535,6 +614,14 @@
         {
           "command": "agentPlus.chat.newConversation",
           "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.newConversationInSidebar",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.closeSidebarConversation",
+          "when": "agentPlus.chat.sidebarShows && isWorkspaceTrusted"
         },
         {
           "command": "agentPlus.chat.chooseModel",
@@ -1062,7 +1149,12 @@
           "default": 8,
           "minimum": 2,
           "maximum": 50,
-          "markdownDescription": "For messages you send or a supervisor sends for you, the chat page shows up to this many lines and folds the rest behind Show more. The same limit applies to the copy pinned at the top of the chat. Changes take effect at once."
+          "markdownDescription": "For messages you send or a supervisor sends for you, the chat page shows up to this many lines and folds the rest behind Show more. The copy pinned at the top of the chat shows two lines, and its arrow opens it to up to this many. Changes take effect at once."
+        },
+        "agentPlus.chat.userMessageColor": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Text colour of **your own messages** in the chat page, as a CSS colour such as `#90EE90`, `lightgreen` or `rgb(144,238,144)`, or a theme colour such as `var(--vscode-charts-green)`. Leave empty to keep the page's own colour. Messages a supervisor or another conversation sends keep theirs. Changes take effect at once."
         },
         "agentPlus.chat.focusView": {
           "type": "boolean",
@@ -1070,10 +1162,15 @@
           "scope": "application",
           "markdownDescription": "Focus view: show only your messages and the last reply of each turn, hiding tool calls, thinking, subagents and the work in progress. Requests waiting for you still show. Toggle it with the Focus button under the message box or Ctrl+Alt+F in a chat tab."
         },
+        "agentPlus.takeOverFromPlusExtensions": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "When on, Agent Plus takes the Claude Code work plan and the supervisors over from Claude Code Plus once Claude Code Plus's plugin is gone: it records the switch in `~/.agent-plus/switch.json`, registers its own work plan plugin with Claude Code and moves the supervisors' table. When off (the default), Agent Plus changes none of these."
+        },
         "agentPlus.chat.runInBackground": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When on (the default), OpenCode conversations run in an Agent Plus background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, OpenCode runs in the window and stops with it. Changes take effect when you reload the window; use **Agent Plus: Stop Background Conversations** to stop the background conversations and their process."
+          "markdownDescription": "When on (the default), OpenCode and Claude Code conversations run in an Agent Plus background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. On Windows, Claude Code conversations still run in the window. When off, both run in the window and stop with it. Changes take effect when you reload the window; use **Agent Plus: Stop Background Conversations** to stop the background conversations and their process."
         },
         "agentPlus.chat.loadRestoredTabs": {
           "type": "boolean",
@@ -1090,7 +1187,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Have the model keep a short summary and status of each conversation in its plan, shown by Agent Plus when the conversation is clicked. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Have the model keep a short summary and status of each Claude Code conversation, and of each conversation on OpenCode 2, in its plan, shown by Agent Plus when the conversation is clicked. Used only while `#agentPlus.tokenMode#` is Custom."
         },
         "agentPlus.chat.tellOpenCodeYourTimeZone": {
           "type": "boolean",

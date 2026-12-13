@@ -22,13 +22,27 @@ In the Conversations sidebar, right-click any Claude Code or Codex row and choos
 
 To keep two programs from running the same conversation at once, you can't open a Claude Code or Codex conversation in a chat tab while another process has it open. This includes either agent's own panel, a terminal running Claude Code, `codex exec`, or another process running the same agent. The chat tab says: `This conversation is open in <where>. Close it there to continue it here.`
 
+## Open a conversation in the sidebar
+
+The Agent Plus Chat view shows one OpenCode, Claude Code or Codex conversation at a time, using the same chat page as a chat tab. In VS Code 1.106 and later, you'll find the view in the secondary side bar; in earlier versions, it has its own activity bar container named Agent Plus Chat. The view's title bar shows the conversation's title after the view's name.
+
+- To start a conversation from the [Conversations sidebar](conversations.md), click `New in sidebar` on the New bar.
+- To open an existing conversation, right-click its row in the Conversations sidebar and select `Open in Sidebar`.
+- Run **New Conversation in the Sidebar** or click the `+` button in the Agent Plus Chat title bar. Both start a conversation with the same agent as **New Conversation** (see [Start a conversation](#start-a-conversation)).
+
+Opening a different conversation in the view closes the previous one just as closing its chat tab would, stopping any turn it was running. A conversation has only one page per window: if it's already open in a tab, that tab comes to the front; if it's open in the sidebar, opening it again brings it to the front there, including when you use **Open Conversation** or follow a link in a reply. If another VS Code window has the conversation open, the view offers to take it over, just as a chat tab does.
+
+To close the conversation, click the close button in the view's title bar or run **Close the Sidebar's Conversation**; the conversation stops in this window and stays in the Conversations sidebar. The empty view says "No conversation in the sidebar." and has a `New Conversation` button.
+
+The view remembers its conversation for the workspace and reopens it when you show the view after a reload. Hiding the view stops its conversation; showing it again reopens the conversation.
+
 ## Conversations in the background
 
-`agentPlus.chat.runInBackground` is on by default and runs OpenCode conversations in Agent Plus's own background process instead of in the VS Code window. When a chat page first needs OpenCode, Agent Plus starts its own background process on the window's extension host machine (the remote machine over Remote-SSH). Your windows share one OpenCode process per machine, including after a reload.
+`agentPlus.chat.runInBackground` is on by default and runs OpenCode and Claude Code conversations in Agent Plus's own background process instead of in the VS Code window. On Windows, Claude Code conversations still run in the window. When a chat page first needs OpenCode, Agent Plus starts its own background process on the window's extension host machine (the remote machine over Remote-SSH). Your windows share one OpenCode process per machine, including after a reload.
 
 If you reload the window, quit VS Code, or lose the Remote-SSH connection, a turn continues and permission requests and questions stay open until answered. A restored tab or a conversation you reopen from a list shows what happened while you were away. You can answer pending requests there. Closing a tab still stops its turn.
 
-After 30 minutes without a window showing it, a conversation closes if it has no running turn, open request, background command, or running subagent. It reopens from OpenCode's record. The process exits after 10 minutes with no window connected and no program running.
+After 30 minutes without a window showing it, a conversation closes if it has no running turn, open request, background command, or running subagent. It reopens from the agent's own record. The process exits after 10 minutes with no window connected and no program running.
 
 **Stop Background Conversations** shows the conversation count and names those working, waiting for you, or running background tasks. Confirm to stop the conversations and the process. The background process writes its log to `~/.agent-plus/run/<machine name>/host.log`.
 
@@ -80,8 +94,9 @@ For example, this entry in `agentPlus.chat.claude.channels` runs Claude Code on 
 | `agentPlus.chat.foldedMessageLines` | `8` | How many lines of your messages, and of those a [supervisor](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md) sends for you, show before the rest folds behind **Show more** |
 | `agentPlus.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply |
 | `agentPlus.chat.focusView` | `false` | Shows only your messages and the last reply of each turn. The **Focus** button under the message box and Ctrl+Alt+F turn it on and off |
+| `agentPlus.chat.userMessageColor` | empty | Colours the words of your own messages: a CSS colour such as `#4fc1ff`, or a theme colour such as `var(--vscode-textLink-foreground)`. Empty keeps the theme's text colour |
 | `agentPlus.chat.loadRestoredTabs` | `false` | After a reload, loads the conversations of the chat tabs behind the one in front too, instead of each one when you click its tab |
-| `agentPlus.chat.runInBackground` | `true` | Runs OpenCode conversations in a background process, so that they go on when the window reloads or closes: [Conversations in the background](#conversations-in-the-background) |
+| `agentPlus.chat.runInBackground` | `true` | Runs OpenCode and Claude Code conversations in a background process, so that they go on when the window reloads or closes: [Conversations in the background](#conversations-in-the-background) |
 | `agentPlus.chat.planBar` | `true` | Shows the [plan bar](plan-bar.md) above the message box |
 | `agentPlus.chat.conversationLinks` | `true` | Turns another conversation's title or session ID in a reply into a link that opens it |
 | `agentPlus.chat.supervisorBadgeLanguage` | `auto` | The language of the badge on a supervisor's message: VS Code's display language, `chinese` or `english` |
@@ -104,9 +119,14 @@ In the Command Palette, you see `Agent Plus: ` before each command title, as in 
 | --- | --- |
 | **New Conversation** (also the button with the OpenCode mark in an editor's title bar) | Starts a conversation with the agent [Start a conversation](#start-a-conversation) describes |
 | **New OpenCode Conversation**, **New Claude Code Conversation**, **New Codex Conversation** | Starts a conversation with that agent |
+| **New Conversation in the Sidebar** (also the plus button in the title bar of the Agent Plus Chat view) | Starts a conversation in the [sidebar](#open-a-conversation-in-the-sidebar) with the agent [Start a conversation](#start-a-conversation) describes |
+| **Close the Sidebar's Conversation** (also the close button in the title bar of the Agent Plus Chat view) | Closes the conversation the sidebar shows |
 | **Open Conversation** | [Open a conversation](#open-a-conversation) |
 | **Rename Conversation** | Renames the conversation of the active chat tab |
 | **Fork Conversation** | Starts a copy of the conversation of the active chat tab |
+| **Pause Goal** | Pauses the goal of the Codex conversation in the active chat tab, or of the row it is chosen on |
+| **Resume Goal** | Lets Codex work toward that goal again |
+| **Clear Goal** | Removes that goal |
 | **Choose Model for New Conversations** | Sets `agentPlus.chat.model` from the models of every agent |
 | **Connect a Model Provider** | Runs OpenCode's sign-in, `opencode auth login`, in a terminal |
 | **Sign In to Claude Code or Codex** | [Sign in](#sign-in) |

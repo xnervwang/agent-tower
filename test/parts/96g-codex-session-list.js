@@ -1,0 +1,200 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Codex engine's rows of the session list (src/engines/codex/session-list.js, sessionInfoOf in mapper.js): sub-agents
+ * under the conversation that started them, `codex exec` runs and approval reviews as background runs, conversations in
+ * another worktree of the folder's repository and under a link to it, when the last reply landed and Codex's own unread
+ * mark, read marks written back to Codex, the one-time import of Codex's archive, sections and pins, and a rename that a
+ * listing already under way does not undo. Against the stand-in app-server with test/fake-codex/session-list.js.
+ */
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async ({ eq, bad, tmp, root, wait }) => {
+  const dir = path.join(root, 'src', 'engines', 'codex');
+  const mapper = require(path.join(dir, 'mapper.js'));
+  const { createEngine } = require(path.join(dir, 'index.js'));
+  const fake = path.join(root, 'test', 'fake-codex-app-server.js');
+  const extra = path.join(root, 'test', 'fake-codex', 'session-list.js');
+
+  /* ── one thread's row ── */
+  {
+    const base = { cwd: '/w', createdAt: 1797000000, updatedAt: 1797000100, recencyAt: 1797000090, status: { type: 'notLoaded' }, preview: 'Look into it', name: null };
+    const spawned = mapper.sessionInfoOf({ ...base, id: 's1', agentNickname: 'Hubble', parentThreadId: null,
+      source: { subAgent: { thread_spawn: { parent_thread_id: 'p1', depth: 1, agent_nickname: 'Hubble', agent_role: null } } } });
+    const exec = mapper.sessionInfoOf({ ...base, id: 'e1', source: 'exec' });
+    const review = mapper.sessionInfoOf({ ...base, id: 'g1', source: { subAgent: { other: 'guardian' } } });
+    const user = mapper.sessionInfoOf({ ...base, id: 'u1', source: 'vscode', name: 'Parser fix', gitInfo: { branch: 'main', sha: null, originUrl: null } });
+    eq([spawned.kind, spawned.parentId, spawned.title, exec.kind, review.kind, review.parentId, user.kind, user.branch, user.lastUserAt],
+      ['subagent', 'p1', 'Hubble', 'background', 'background', undefined, 'user', 'main', 1797000090000],
+      'a spawned sub-agent is listed by its nickname under its parent, `codex exec` and an approval review are background runs, a person\'s conversation carries the branch Codex recorded and its last turn\'s start as the user\'s last message');
+    const direct = mapper.sessionInfoOf({ ...base, id: 's2', parentThreadId: 'p2', agentNickname: '', source: { subAgent: { thread_spawn: { parent_thread_id: 'p9', depth: 1 } } } });
+    eq([direct.parentId, direct.title], ['p2', 'Look into it'], 'Codex\'s own parentThreadId wins, and a sub-agent without a nickname keeps its title');
+  }
+
+  /* ── a project: its repository, another worktree of it, a link to it, and a folder outside ── */
+  const top = tmp('codex-session-list');
+  const proj = path.join(top, 'proj');
+  const side = path.join(top, 'proj-side');
+  const link = path.join(top, 'proj-link');
+  const other = path.join(top, 'other');
+  fs.mkdirSync(path.join(proj, '.git', 'worktrees', 'side'), { recursive: true });
+  fs.writeFileSync(path.join(proj, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+  fs.mkdirSync(side, { recursive: true });
+  fs.writeFileSync(path.join(side, '.git'), `gitdir: ${path.join(proj, '.git', 'worktrees', 'side')}\n`);
+  fs.writeFileSync(path.join(proj, '.git', 'worktrees', 'side', 'gitdir'), `${path.join(side, '.git')}\n`);
+  fs.writeFileSync(path.join(proj, '.git', 'worktrees', 'side', 'commondir'), '../..\n');
+  fs.mkdirSync(other, { recursive: true });
+  let linked = true;
+  try { fs.symlinkSync(proj, link, 'dir'); } catch (_) { linked = false; }
+
+  const PINNED = '01984de2-8f74-7c91-a3b2-5c5e937cf318';
+  const id = (n) => `01a2eeee-0000-7000-8000-${String(n).padStart(12, '0')}`;
+  const U1 = id(1), SA = id(2), EX = id(3), GU = id(4), AR = id(5), PN = id(6), GR = id(7), WT = id(8), LK = id(9), UN = id(10), OUT = id(11);
+  const t = (n, cwd, more = {}) => ({ id: n, sessionId: n, preview: `Thread ${n.slice(-2)}`, name: null, cwd, createdAt: 1797000000, updatedAt: 1797000100 + Number(n.slice(-2)),
+    recencyAt: 1797000090, status: { type: 'notLoaded' }, source: 'vscode', modelProvider: 'test', model: 'gpt-test', ...more });
+  const turn = (start, end) => ({ id: `turn-${start}`, status: end ? 'completed' : 'inProgress', startedAt: start, completedAt: end || null, items: [] });
+  const fixture = {
+    threads: [
+      t(U1, proj, { name: 'Main work', updatedAt: 1797000300, recencyAt: 1797000290 }),
+      t(SA, proj, { agentNickname: 'Hubble', source: { subAgent: { thread_spawn: { parent_thread_id: U1, depth: 1, agent_nickname: 'Hubble' } } } }),
+      t(EX, proj, { source: 'exec', parentByFolder: U1 }),
+      t(GU, proj, { source: { subAgent: { other: 'guardian' } }, parentByFolder: U1 }),
+      t(AR, proj, { archived: true }),
+      t(PN, proj, { section: { id: PINNED, name: 'Pinned', appearance: null } }),
+      t(GR, proj, { section: { id: 'sec-1', name: 'Parser work', appearance: null } }),
+      t(WT, side, { gitInfo: { branch: 'side-branch', sha: null, originUrl: null } }),
+      ...(linked ? [t(LK, link)] : []),
+      t(UN, proj),
+      t(OUT, other),
+    ],
+    readStates: { [U1]: { firstUnread: { type: 'turn', turnId: 'turn-1797000290' }, revision: 'r-u1' }, [UN]: { firstUnread: { type: 'threadStart' }, revision: 'r-un' } },
+    turns: {},
+    sections: [{ id: PINNED, name: 'Pinned', appearance: null }, { id: 'sec-1', name: 'Parser work', appearance: null }],
+  };
+  for (const th of fixture.threads) fixture.turns[th.id] = [turn(th.updatedAt - 10, th.updatedAt)];
+  fixture.turns[U1] = [turn(1797000290, 1797000300), turn(1797000200, 1797000210)];
+  const file = path.join(top, 'threads.json');
+  /* Written whole and then put in place, since the fake app-server may be reading it. */
+  const save = (d) => { fs.writeFileSync(`${file}.new`, JSON.stringify(d)); fs.renameSync(`${file}.new`, file); };
+  const load = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+  save(fixture);
+  const logFile = path.join(top, 'requests.jsonl');
+  const home = path.join(top, 'codex-home');
+  fs.mkdirSync(home, { recursive: true });
+  const requests = () => { try { return fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
+  const env = { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_THREADS: file, FAKE_CODEX_LOG: logFile, CODEX_HOME: home };
+  const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: { ...process.env, CODEX_HOME: home }, hostPid: 1 });
+  const step = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name}: ${(e && e.stack) || e}`); } };
+  const byId = (rows) => new Map(rows.map((r) => [r.id, r]));
+  try {
+    let rows = [];
+    await step('listing', async () => {
+      rows = await engine.listSessions({ folders: [proj] });
+      const m = byId(rows);
+      const r = (x) => m.get(x) || {};
+      eq([r(SA).kind, r(SA).parentId, r(SA).title, r(EX).kind, r(EX).parentId, r(GU).kind, r(GU).parentId, r(U1).kind, m.has(AR)],
+        ['subagent', U1, 'Hubble', 'background', U1, 'background', U1, 'user', true],
+        'the folder\'s sub-agents, `codex exec` runs, approval reviews and the conversations Codex archived are listed with the rest, each run under the conversation Codex names for it, though only its listing by folder names it');
+      eq([r(WT).worktree, r(WT).branch, r(U1).worktree, r(WT).cwd],
+        ['proj-side', 'side-branch', undefined, side],
+        'a conversation in another worktree of the folder\'s repository is listed with that worktree\'s name; one in the folder itself has none');
+      if (linked) eq(r(LK).cwd, proj, 'a conversation Codex recorded under a link to the folder is listed under the folder\'s real path');
+      eq([r(U1).lastReplyAt, r(U1).lastUserAt, r(U1).lastActiveAt, r(UN).unseen, r(U1).unseen],
+        [1797000300000, 1797000290000, 1797000300000, true, undefined],
+        'a row carries when its last turn ended and when it started; Codex\'s explicit unread mark makes it unseen, a receipt Codex opened by itself at a turn\'s end does not');
+      const lists = requests().filter((q) => q.method === 'thread/list');
+      const real = fs.realpathSync(side);
+      eq([lists.some((q) => q.params.cwd && [].concat(q.params.cwd).includes(real)), lists.some((q) => q.params.archived === true),
+        lists.some((q) => (q.params.sourceKinds || []).includes('exec') && (q.params.sourceKinds || []).includes('subAgentThreadSpawn'))],
+      [true, true, true], 'Codex is asked for the other worktree\'s folder, for its archived conversations, and for background runs and sub-agents');
+      const read = requests().filter((q) => q.method === 'thread/turns/list').map((q) => q.params.threadId);
+      eq([read.includes(U1), read.includes(SA), read.includes(EX), read.includes(GU), read.includes(OUT)], [true, true, true, false, false],
+        'when the last reply landed is read for the project\'s conversations, sub-agents and exec runs, not for approval reviews or conversations outside the window\'s folders');
+    });
+
+    await step('a turn that ended elsewhere', async () => {
+      const before = requests().filter((q) => q.method === 'thread/turns/list').length;
+      await engine.listSessions({ folders: [proj] });
+      const again = requests().filter((q) => q.method === 'thread/turns/list').length;
+      const d = load();
+      const u = d.threads.find((x) => x.id === U1);
+      u.updatedAt = 1797000500; u.recencyAt = 1797000450;
+      d.turns[U1].unshift(turn(1797000450, 1797000500));
+      save(d);
+      const rows2 = byId(await engine.listSessions({ folders: [proj] }));
+      const read = requests().filter((q) => q.method === 'thread/turns/list').slice(again).map((q) => q.params.threadId);
+      eq([again - before, read, rows2.get(U1).lastReplyAt, rows2.get(U1).lastActiveAt], [0, [U1], 1797000500000, 1797000500000],
+        'an unchanged conversation is not read again; one whose turn ended in another process is, and its row has the new reply\'s time');
+    });
+
+    await step('a turn still running elsewhere', async () => {
+      const d = load();
+      const u = d.threads.find((x) => x.id === U1);
+      u.updatedAt = 1797000600; u.recencyAt = 1797000590;
+      d.turns[U1].unshift(turn(1797000590, 0));
+      save(d);
+      const r = byId(await engine.listSessions({ folders: [proj] })).get(U1);
+      eq([r.lastReplyAt, r.lastUserAt], [1797000500000, 1797000590000], 'while a turn runs elsewhere, the last reply is still the one before it');
+    });
+
+    await step('read marks', async () => {
+      if (typeof engine.markSeen !== 'function') { bad('the engine has no markSeen()'); return; }
+      const seen = await engine.markSeen([UN], true);
+      const unread = await engine.markSeen([U1], false);
+      const rows2 = byId(await engine.listSessions({ folders: [proj] }));
+      const ups = requests().filter((q) => q.method === 'thread/readState/update');
+      eq([seen.map((x) => x.outcome), unread.map((x) => x.outcome), ups.map((q) => [q.params.threadId, q.params.operation.type, q.params.expectedRevision]),
+        rows2.get(UN).unseen, rows2.get(U1).unseen],
+      [['done'], ['done'], [[UN, 'read', 'r-un'], [U1, 'unread', 'r-u1']], undefined, true],
+      'a conversation the list saw is marked read in Codex, one the user marked unread is marked unread there, each with the revision listed, and the rows follow');
+      const d = load();
+      d.readStates[U1].revision = 'r-elsewhere';
+      save(d);
+      const retried = await engine.markSeen([U1], true);
+      const after = requests().filter((q) => q.method === 'thread/readState/update').slice(ups.length);
+      eq([retried.map((x) => x.outcome), after.length, after[0] && after[0].params.expectedRevision !== 'r-elsewhere', after[1] && after[1].params.expectedRevision,
+        load().readStates[U1].firstUnread],
+      [['done'], 2, true, 'r-elsewhere', null],
+      'when another process changed the receipt since the listing, Codex refuses the old revision, and the mark is written again with the one it has now');
+      const none = await engine.markSeen(['01a2eeee-0000-7000-8000-00000000ffff'], true);
+      eq(none.map((x) => x.outcome), ['skipped'], 'a conversation Codex keeps no receipt for is left alone');
+    });
+
+    await step('import', async () => {
+      if (typeof engine.importSessions !== 'function') { bad('the engine has no importSessions()'); return; }
+      const got = await engine.importSessions({ folders: [proj] });
+      eq(got, { archived: [{ sessionId: AR, at: 0 }], groups: [{ name: 'Parser work', sessionIds: [GR] }], pinned: [PN], colors: {} },
+        'the import has the folder\'s conversations Codex archived, its sections as groups and its Pinned section as pins, and nothing from outside the folders');
+      const d = load();
+      d.failList = true;
+      save(d);
+      eq(await engine.importSessions({ folders: [proj] }), null, 'when Codex cannot list them, the import answers null, to be asked again');
+      delete d.failList;
+      save(d);
+    });
+
+    await step('a rename while a listing runs', async () => {
+      const d = load();
+      d.holdList = true;
+      save(d);
+      const count = () => requests().filter((q) => q.method === 'thread/list').length;
+      const before = count();
+      const listing = engine.listSessions({ folders: [proj] });
+      for (let i = 0; i < 500 && count() === before; i++) await wait(10);
+      await engine.renameSession(GR, 'Renamed here');
+      const r = byId(await listing).get(GR);
+      const d2 = load();
+      delete d2.holdList;
+      save(d2);
+      const next = byId(await engine.listSessions({ folders: [proj] })).get(GR);
+      eq([r && r.title, next && next.title], ['Renamed here', 'Renamed here'],
+        'a listing Codex read before a rename made here does not put the old title back, and the next one has it from Codex');
+    });
+  } finally {
+    await engine.dispose();
+  }
+};

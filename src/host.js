@@ -27,6 +27,7 @@ const INSTALL_ONE = 'Install One...';
 const confirmRequest = require('./confirm-request');
 const setModel = require('./set-model');
 const updateNotice = require('./update-notice');
+const { withChatPages } = require('./chat-pages');
 
 const FAMILY = 'agent-plus';
 /*
@@ -353,7 +354,7 @@ function start(context, log, opts = {}) {
      earlier version left it. */
   let choice = null;
   if (typeof opts.tokenMode === 'function') {
-    try { choice = opts.tokenMode(host, { home: opts.home }); } catch (e) { say(`the token mode could not start: ${(e && e.stack) || e}`); choice = null; }
+    try { choice = opts.tokenMode(host, { home: opts.home, chat: !!opts.chat }); } catch (e) { say(`the token mode could not start: ${(e && e.stack) || e}`); choice = null; }
   }
 
   /* ── Whether anything uses this extension ── */
@@ -499,7 +500,9 @@ function start(context, log, opts = {}) {
   const register = (source) => {
     const fail = (code, reason) => ({ accepted: false, code, reason, registration: null });
     if (closing) return fail(sources.REFUSED.closing, 'the window is closing');
-    const reserved = registry.reserve(source, sources.idOf(source));
+    /* The core reads the source together with the part Agent Plus's chat pages offer under its id (src/chat-pages.js). */
+    const sid = sources.idOf(source);
+    const reserved = registry.reserve(withChatPages(source, () => chatPagesOf(sid), chatChanges.event, sid), sid);
     if (!reserved.ok) {
       if (reserved.code === sources.REFUSED.coreTooOld || reserved.code === sources.REFUSED.sourceTooOld) {
         const id = sources.extensionOf(source);
@@ -555,6 +558,7 @@ function start(context, log, opts = {}) {
    * user's, bringing its tab to the front, and closing it. chatPages() hands that part to the extension.
    */
   const chatHandles = new Map();
+  const chatChanges = sources.emitter();
   const offerChat = (sourceId, handle) => {
     const id = typeof sourceId === 'string' ? sourceId.trim() : '';
     if (!id || !handle || typeof handle !== 'object') return Object.freeze({ dispose() {} });
@@ -567,9 +571,25 @@ function start(context, log, opts = {}) {
       close: (sessionId, opts) => Promise.resolve().then(() => handle.close(String(sessionId || ''), { confirmed: !!(opts && opts.confirmed === true) }))
         .then((r) => Object.freeze(Object.assign({ outcome: 'notReceived', reason: '' }, r)), (e) => Object.freeze({ outcome: 'uncertain', reason: String((e && e.message) || e) })),
       onDidChange: typeof handle.onDidChange === 'function' ? handle.onDidChange : () => ({ dispose() {} }),
+      /* For the source registered under this id, which the core reads with this part (src/chat-pages.js). */
+      sessionForTab: (tab) => { try { return typeof handle.sessionForTab === 'function' ? handle.sessionForTab(tab) : null; } catch (_) { return null; } },
+      isFocused: (sessionId) => { try { return typeof handle.isFocused === 'function' && handle.isFocused(String(sessionId || '')) === true; } catch (_) { return false; } },
+      shownIn: (sessionId) => { try { return typeof handle.shownIn === 'function' ? String(handle.shownIn(String(sessionId || '')) || '') : ''; } catch (_) { return ''; } },
+      canDeliver: (sessionId) => { try { return !closing && typeof handle.canDeliver === 'function' && handle.canDeliver(String(sessionId || '')) === true; } catch (_) { return false; } },
+      conversations: () => { try { const l = typeof handle.conversations === 'function' ? handle.conversations() : []; return Array.isArray(l) ? l : []; } catch (_) { return []; } },
+      sessionRows: (args) => { try { const l = typeof handle.sessionRows === 'function' ? handle.sessionRows(args || {}) : []; return Array.isArray(l) ? l : []; } catch (_) { return []; } },
+      onDidFocus: typeof handle.onDidFocus === 'function' ? handle.onDidFocus : () => ({ dispose() {} }),
     });
     chatHandles.set(id, part);
-    return Object.freeze({ dispose: () => { if (chatHandles.get(id) === part) chatHandles.delete(id); } });
+    let heard = null;
+    try { heard = part.onDidChange(() => chatChanges.fire({ sourceId: id })); } catch (_) { heard = null; }
+    chatChanges.fire({ sourceId: id });
+    return Object.freeze({ dispose: () => {
+      if (chatHandles.get(id) !== part) return;
+      chatHandles.delete(id);
+      try { if (heard) heard.dispose(); } catch (_) { /* gone */ }
+      chatChanges.fire({ sourceId: id });
+    } });
   };
   const chatPagesOf = (sourceId) => {
     if (typeof sourceId !== 'string' || !sourceId) return null;

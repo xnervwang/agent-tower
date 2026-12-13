@@ -24,6 +24,7 @@ const attention = require('../attention');
 const { sharedHome } = require('../files');
 const keys = require('./keys');
 const migrate = require('./migrate');
+const takeOver = require('../take-over');
 const service = require('./service');
 const windowEntries = require('../../chat/src/shared/window-entries');
 
@@ -175,12 +176,16 @@ function create(deps) {
   };
 
   const step = async () => {
-    if (closed || !host.trusted()) return;
+    /* The table moves only once the user turned the take-over on (src/take-over.js). */
+    if (closed || !host.trusted() || !takeOver.allowed(vscode)) return;
     let state = 'legacy';
     try { state = await mover.step(); } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
     if (state !== 'legacy' && state !== 'migrating') start();
   };
   stepTimer = setInterval(step, STEP_MS);
+  if (vscode.workspace && typeof vscode.workspace.onDidChangeConfiguration === 'function') {
+    try { subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (takeOver.affects(e)) step(); })); } catch (_) { /* the timer steps */ }
+  }
   step();
   if (record && typeof record.watch === 'function') { try { subs.push(record.watch(() => step())); } catch (_) { /* the timer steps */ } }
   if (deps.view !== false) {

@@ -112,8 +112,9 @@ test('the caches of coloured code and of images drop their oldest entries when t
 });
 
 test("a closed tool row gets its input and output once it is opened; a subagent's call shows them while closed", () => {
-  assert.match(PAGE, /if \(item\.state === 'error' && \(!prev \|\| prev\.state !== 'error'\)\) setOpen\(entry, true\);[\s\S]{0,200}if \(entry\.open \|\| prompt != null\) \{\n\s*setText\(entry, 'inShown', entry\.inPre, prompt != null \? prompt : shownInput\(entry, item\.input\)\);\n\s*setText\(entry, 'outShown', entry\.outPre, result\);/,
+  assert.match(PAGE, /if \(item\.state === 'error' && \(!prev \|\| prev\.state !== 'error'\)\) setOpen\(entry, true\);[\s\S]{0,200}if \(entry\.open \|\| prompt != null\) \{\n\s*setText\(entry, 'inShown', entry\.inPre, prompt != null \? prompt : shownInput\(entry, item\.input\)\);\n\s*showOutput\(entry, result\);/,
     'after a failed call has opened its row');
+  assert.match(PAGE, /function showOutput\(entry, result\) \{[\s\S]*?setText\(entry, 'outShown', entry\.outPre, fold \? fold\.head : result\);/, 'the output goes in whole or folded');
   assert.match(PAGE, /if \(entry && entry\.head === toolHead && !entry\.el\.classList\.contains\('asking'\)\) \{ setOpen\(entry, !entry\.open\); fill\(entry, entry\.item\); \}/, 'opening a row draws it again');
   assert.match(CSS, /\.tool\.open > \.tool-body \{/, 'a closed row hides its body');
 });
@@ -130,7 +131,7 @@ test('a page drawn again from scratch folds its long messages after one layout, 
 test('a conversation drawn again from scratch is scrolled to its end once, then the rows above are added one slice per frame', () => {
   const reset = /if \(m\.type === 'reset'\) \{([\s\S]*?)\} else if \(m\.type === 'update'\)/.exec(PAGE)[1];
   assert.equal((reset.match(/scrollEnd\(\)/g) || []).length, 1, 'one scroll while the message is handled');
-  assert.match(reset, /stick = true;\n\s*showStaged\(performance\.now\(\) \+ SLICE_MS\);\n\s*scrollEnd\(\);\n\s*$/, 'after the first slice');
+  assert.match(reset, /stick = true;\n\s*showStaged\(performance\.now\(\) \+ SLICE_MS\);\n\s*scrollEnd\(\);\n\s*\}\n\s*$/, 'after the first slice');
   assert.match(reset, /log\.replaceChildren\(\);\n\s*staged\.replaceChildren\(\);/);
   assert.match(PAGE, /if \(item\.kind !== 'figures'\) \(resetting \? staged : log\)\.appendChild\(entry\.el\);/, 'the rows are kept in staged, outside the page');
   assert.match(PAGE, /if \(!entry\.row\.parentElement\) \(resetting \? staged : log\)\.appendChild\(entry\.row\);/, 'and so are the rows of figures');
@@ -153,7 +154,7 @@ test('a conversation drawn again from scratch is scrolled to its end once, then 
   assert.match(CSS, /\.msg\.user \{[^}]*margin: 18px /);
   assert.match(PAGE, /\$\('railTop'\)\.addEventListener\('click', \(\) => \{ showStaged\(\); log\.scrollTop = 0; \}\);/);
   const onScroll = /log\.addEventListener\('scroll', \(\) => \{\n\s*if \(stick && log\.scrollTop === endTop\) return;([\s\S]*?)\n  \}\);/.exec(PAGE)[1];
-  assert.match(onScroll, /if \(log\.scrollTop === 0 && staged\.lastChild\) \{ showStaged\(\); log\.scrollTop = 0; \}/,
+  assert.match(onScroll, /if \(log\.scrollTop === 0 && staged\.lastChild && !held\) \{ showStaged\(\); log\.scrollTop = 0; \}/,
     'a log scrolled to its top while rows are staged shows them all and stays at the first message');
 });
 
@@ -465,7 +466,8 @@ test('a long message of yours or a supervisor\'s folds at agentPlus.chat.foldedM
   assert.equal(P.folds(157, 19.5, 8), false, 'and a pixel more, for rounding');
   assert.equal(P.folds(175.5, 19.5, 8), true, 'nine lines fold');
   assert.equal(P.folds(58.5, 19.5, 2), true, 'three lines fold at two');
-  assert.match(CSS, /\.pinned-text \{[^}]*-webkit-line-clamp: var\(--fold-lines, 8\)/, 'the pinned copy shows as many lines as a folded message');
+  assert.match(CSS, /\.pinned-text \{[^}]*-webkit-line-clamp: 2;/, 'the pinned copy shows two lines');
+  assert.match(CSS, /#pinned\.open \.pinned-text \{\s*-webkit-line-clamp: var\(--fold-lines, 8\);/, 'and opened, as many as a folded message');
   assert.match(PAGE, /m\.type === 'fold'\) \{\s*setFold\(m\.lines\)/);
   const ext = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(ext, /affectsConfiguration\(`\$\{brand\.prefix\}\.foldedMessageLines`\)\) for \(const c of chats\) c\.postFold\(\)/);
@@ -671,4 +673,28 @@ test('an answered question shows only the picked choices until Show all options'
   assert.match(PAGE, /entry\.allBtn\.hidden = !unpicked;/, 'the button shows only when a choice is hidden');
   assert.match(PAGE, /entry\.allOptions \? 'Show only the answer' : 'Show all options'/);
   assert.match(PAGE, /\$\{decided && entry\.allOptions \? ' q-all' : ''\}/, 'redrawing the card keeps what was shown');
+});
+
+test("a permission request carries the change its card can show: the whole file's when it brings one, else its call's own", () => {
+  const ask = (call, request) => {
+    let s = vm.reduce(vm.initialState(), { type: 'turnStart', turnId: 't1' }, 1);
+    s = vm.reduce(s, { type: 'toolCall', id: 'c1', ...call }, 2);
+    s = vm.reduce(s, { type: 'permission', requestId: 'p1', toolId: 'c1', request }, 3);
+    return { call: s.items[0], perm: s.items[1] };
+  };
+  const file = (mid) => `${'x\n'.repeat(5)}${mid}\n${'y\n'.repeat(5)}`;
+  const whole = ask({ name: 'edit', input: { filePath: '/w/s.js', oldString: 'old', newString: 'new' } },
+    { kind: 'edit', tool: 'edit', path: '/w/s.js', diff: { path: '/w/s.js', before: file('old'), after: file('new') } });
+  assert.equal(whole.perm.change, whole.call.change, 'the same whole-file change as the row');
+  assert.ok(whole.perm.change.rows.some((r) => r.o === 6), 'with line numbers');
+  const own = ask({ name: 'Edit', input: { file_path: '/w/s.js', old_string: 'a - b', new_string: 'a + b' } },
+    { kind: 'edit', tool: 'Edit', path: '/w/s.js', diff: { path: '/w/s.js', before: 'a - b', after: 'a + b' } });
+  assert.deepEqual(own.call.change.rows, [{ k: '-', t: 'a - b' }, { k: '+', t: 'a + b' }], 'the strings the call was given keep the row unnumbered');
+  assert.equal(own.perm.change, own.call.change);
+  assert.equal(own.perm.request.hasDiff, true, 'and its View diff');
+  const write = ask({ name: 'Write', input: { file_path: '/w/n.txt', content: 'one\ntwo\n' } }, { kind: 'write', tool: 'Write', path: '/w/n.txt' });
+  assert.deepEqual([write.perm.change.kind, write.perm.change.rows, write.perm.request.hasDiff], ['write', [{ k: '+', t: 'one' }, { k: '+', t: 'two' }], false],
+    'without texts, the call\'s own change and no View diff');
+  const shell = ask({ name: 'Bash', input: { command: 'ls' } }, { kind: 'command', tool: 'Bash', command: 'ls' });
+  assert.equal('change' in shell.perm, false);
 });

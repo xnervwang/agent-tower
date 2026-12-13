@@ -10,7 +10,7 @@ Look for "Supervisor" in its own container in VS Code's bottom panel, beside "Pr
 
 A machine-wide switch record identifies the extension that keeps your supervisors. While Claude Code Plus keeps them, you use [Claude Code Plus's Supervisor panel](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md); the Agent Plus panel does not appear.
 
-Agent Plus takes over the supervisors once it has taken over Claude Code's work plan plugin from Claude Code Plus. It moves the list of who manages whom and the supervisor records from Claude Code Plus's plugin data folder into `~/.agent-work-plan/supervisors/`. If the move stops partway through, Agent Plus runs it again with the same result. Until the takeover, Agent Plus copies the list and records aside every 10 minutes because Claude Code deletes a plugin's data folder when you uninstall the plugin.
+With `agentPlus.takeOverFromPlusExtensions` on, Agent Plus takes over the supervisors once it has taken over Claude Code's work plan plugin from Claude Code Plus; with it off (the default), Agent Plus leaves them with Claude Code Plus. It moves the list of who manages whom and the supervisor records from Claude Code Plus's plugin data folder into `~/.agent-work-plan/supervisors/`. If the move stops partway through, Agent Plus runs it again with the same result. Until the takeover, and while the setting is on, Agent Plus copies the list and records aside every 10 minutes because Claude Code deletes a plugin's data folder when you uninstall the plugin.
 
 ## Make a conversation a supervisor
 

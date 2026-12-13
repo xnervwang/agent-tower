@@ -31,7 +31,7 @@ if (a[1] === 'disable' || a[1] === 'enable') { const s = rd(path.join(c, 'settin
   return file;
 }
 
-function make({ config: cfg = {}, legacy = 'gone', find = PY } = {}) {
+function make({ config: cfg = { 'agentPlus.takeOverFromPlusExtensions': true }, legacy = 'gone', find = PY } = {}) {
   const home = tmp(), config = tmp(), bin = tmp(), storage = tmp();
   if (legacy === 'registered') {
     fs.mkdirSync(path.join(config, 'plugins'), { recursive: true });
@@ -44,6 +44,17 @@ function make({ config: cfg = {}, legacy = 'gone', find = PY } = {}) {
   const calls = () => (fs.existsSync(path.join(bin, 'calls')) ? fs.readFileSync(path.join(bin, 'calls'), 'utf8').trim().split('\n') : []);
   return { home, config, storage, vscode, control, plan, calls };
 }
+
+test('with agentPlus.takeOverFromPlusExtensions off, a pass writes nothing, also once the plugin is gone or the record says agent-plus', async () => {
+  const t = make({ config: {} });
+  await t.plan.start();
+  const after = [fs.existsSync(path.join(t.home, 'switch.json')), t.calls(), fs.existsSync(cw.planDir(t.config)), fs.existsSync(cw.precopyDir(t.home))];
+  fs.writeFileSync(path.join(t.home, 'switch.json'), JSON.stringify({ format: 1, parts: { claude: { state: 'agent-plus', since: 1, by: 'host' } } }));
+  await t.plan.sync();
+  assert.deepEqual([...after, t.calls(), fs.existsSync(cw.planDir(t.config)), t.plan.writeZone('America/Los_Angeles')],
+    [false, [], false, false, [], false, false]);
+  t.plan.dispose();
+});
 
 test('while Claude Code Plus\'s plugin is registered, a pass only copies its plans aside and writes nothing for the hooks', async () => {
   const t = make({ legacy: 'registered' });

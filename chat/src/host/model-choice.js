@@ -91,20 +91,28 @@ function withModelChoice(inner, deps) {
       if (typeof inner.setOption !== 'function') return Promise.reject(new Error('This agent has no settings for a conversation.'));
       return Promise.resolve().then(() => inner.setOption(optionId, value));
     },
-    respond(requestId, decision) {
-      if (typeof inner.respondPermission === 'function') return inner.respondPermission(requestId, decision);
-      return typeof inner.respond === 'function' ? inner.respond(requestId, decision) : false;
+    /* `opts`, the user's words with a denial ({ message }), goes on only when it is given. */
+    respond(requestId, decision, opts) {
+      const more = opts && typeof opts === 'object' ? [opts] : [];
+      if (typeof inner.respondPermission === 'function') return inner.respondPermission(requestId, decision, ...more);
+      return typeof inner.respond === 'function' ? inner.respond(requestId, decision, ...more) : false;
     },
-    respondPermission(requestId, decision) { return facade.respond(requestId, decision); },
-    history: () => (typeof inner.history === 'function' ? inner.history() : []),
+    respondPermission(requestId, decision, opts) { return facade.respond(requestId, decision, opts); },
+    /* With { before }, the turns before an earlierHistory event's place. */
+    history: (...a) => (typeof inner.history === 'function' ? inner.history(...a) : []),
     reload: () => (typeof inner.reload === 'function' ? Promise.resolve().then(() => inner.reload()) : Promise.reject(new Error("This agent doesn't support reloading a conversation."))),
     checkBackground: pass('checkBackground'),
+    /* Whether the engine's conversation runs tools unasked (src/engines/contract.js); undefined when it cannot say. */
+    runsUnasked: () => (typeof inner.runsUnasked === 'function' ? inner.runsUnasked() : undefined),
     dispose() {
       unsubscribe();
       listeners.clear();
       if (typeof inner.dispose === 'function') inner.dispose();
     },
   };
+  /* What only some engines' conversations offer (src/engines/contract.js): the information box's own rows, and
+     compacting the conversation now. Absent when the engine's conversation has none. */
+  for (const name of ['info', 'compact']) if (typeof inner[name] === 'function') facade[name] = (...a) => inner[name](...a);
   return facade;
 }
 

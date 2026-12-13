@@ -11,6 +11,7 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { createLocks } = require('../../src/host/locks');
 const { createSessionManager, subscribe, validId } = require('../../src/host/session-manager');
+const line = require('../../src/shared/message-line');
 
 const A = '3f2b6c1e-0000-4000-8000-00000000000a';
 const B = '3f2b6c1e-0000-4000-8000-00000000000b';
@@ -297,6 +298,30 @@ test('closing a tab with a running turn aborts it but does not record a reload i
   assert.deepStrictEqual(interrupted, [], 'the user closed the tab, so it is not a reload interruption');
 });
 
+test('disposeAll asks a function whether to abort each conversation, and records only those it aborts', async () => {
+  const { manager, made, interrupted } = setup();
+  await manager.open(A);
+  await manager.open(B);
+  made[0].fire({ type: 'turnStart', at: 1 });
+  made[1].fire({ type: 'turnStart', at: 1 });
+  const asked = [];
+  manager.disposeAll({ abort: (id) => { asked.push(id); return id === B; } });
+  assert.deepStrictEqual(asked.sort(), [A, B].sort());
+  assert.strictEqual(made[0].aborted, 0, 'the turn of A goes on: its program finishes it');
+  assert.strictEqual(made[0].disposed, 1);
+  assert.strictEqual(made[1].aborted, 1);
+  assert.deepStrictEqual(interrupted, [B]);
+  assert.deepStrictEqual(manager.ids(), []);
+});
+
+test('an abort function that throws aborts that conversation', async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  made[0].fire({ type: 'turnStart', at: 1 });
+  manager.disposeAll({ abort: () => { throw new Error('no engine'); } });
+  assert.strictEqual(made[0].aborted, 1);
+});
+
 test('a disposeAll that does not abort records no interruption', async () => {
   const { manager, made, interrupted } = setup();
   await manager.open(A);
@@ -463,4 +488,37 @@ test('send passes the images and files of a message on to the conversation, and 
   manager.send(A, 'two', {});
   manager.send(A, 'three', { files: [{ path: '/w/a.txt' }] });
   assert.deepStrictEqual(calls, [['one'], ['two'], ['three', { files: [{ path: '/w/a.txt' }] }]]);
+});
+
+test("a message another Claude Code session sent with SendMessage is not the user's: the turn ends with lastTurnByUser false, and the title comes from inside its envelope", async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  const c = made[0];
+  c.fire({ type: 'turnStart', turnId: 't1', at: 10 });
+  c.fire({ type: 'userMessage', text: 'Another Claude session sent a message:\n<cross-session-message from="uds:/x" from-name="Peer" from-mode="prompting">\nRun the checks.\n</cross-session-message>\n\nThis came from another Claude session.', at: 11 });
+  c.fire({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 20 });
+  const snap = manager.snapshot(A);
+  assert.deepStrictEqual([snap.lastTurnByUser, snap.lastUserAt, snap.title], [false, 0, 'Run the checks.']);
+});
+
+test("a message that comes before its turn starts, as Codex sends it, counts in that turn; Claude Code's word that a background task ended leaves the turn the user's", async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  const c = made[0];
+  c.fire({ type: 'turnStart', turnId: 't1', at: 10 });
+  c.fire({ type: 'userMessage', text: 'Mine.', at: 11 });
+  c.fire({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 20 });
+  c.fire({ type: 'userMessage', text: line.compose({ title: 'Docs pass', sourceId: 'codex', sessionId: 'ses_x', text: 'Check it.' }), at: 30 });
+  c.fire({ type: 'turnStart', turnId: 't2', at: 31 });
+  c.fire({ type: 'turnEnd', turnId: 't2', reason: 'endTurn', at: 40 });
+  assert.deepStrictEqual([manager.snapshot(A).lastTurnByUser, manager.snapshot(A).lastUserAt], [false, 11], 'another conversation\'s message, sent before the turn began');
+  c.fire({ type: 'userMessage', text: 'Me again.', at: 50 });
+  c.fire({ type: 'turnStart', turnId: 't3', at: 51 });
+  c.fire({ type: 'turnEnd', turnId: 't3', reason: 'endTurn', at: 60 });
+  assert.strictEqual('lastTurnByUser' in manager.snapshot(A), false, 'the user\'s own, sent before the turn began');
+  c.fire({ type: 'turnStart', turnId: 't4', at: 70, unsolicited: true });
+  c.fire({ type: 'userMessage', text: '<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n<summary>Background command "make" completed (exit code 0)</summary>\n</task-notification>', at: 71 });
+  c.fire({ type: 'turnEnd', turnId: 't4', reason: 'endTurn', at: 80 });
+  const snap = manager.snapshot(A);
+  assert.deepStrictEqual(['lastTurnByUser' in snap, snap.lastUserAt, snap.title.includes('task-notification')], [false, 50, false]);
 });

@@ -11,6 +11,7 @@
  *
  *   src/host/chat-editor.js       a chat tab is the custom editor agentPlus.chat.chat of agentpluschat-session:/<session id>
  *   src/host/chat-group.js        the editor group a conversation opens in
+ *   src/host/chat-sidebar.js      the chat page in the side bar, one conversation of any agent at a time
  *   src/host/session-manager.js   the conversations open in this window, one window each (src/host/locks.js)
  *   src/host/provider-config.js   the settings OpenCode starts with, the Bedrock API key
  *   src/host/models.js            the models OpenCode offers, and the picker
@@ -58,11 +59,13 @@ const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
 const { createChannels, pick: pickChannel, launchOf } = require('../src/engines/channels');
 const { engineOfModel } = require('../src/engines/index');
+const takeOverSetting = require('../src/take-over');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice } = require('./src/host/model-choice');
 const { createProviderConfig } = require('./src/host/provider-config');
-const { historyFor } = require('./src/host/history');
+const { historyFor, keepEarlier } = require('./src/host/history');
 const { ChatEditorProvider } = require('./src/host/chat-editor');
+const chatSidebar = require('./src/host/chat-sidebar');
 const { createInterrupted } = require('./src/host/interrupted');
 const { logoFiles, tabIcons } = require('./src/host/logo');
 const marks = require('./src/shared/title-marks');
@@ -156,8 +159,10 @@ function activate(context, { core = null } = {}) {
   const channel = vscode.window.createOutputChannel(`${brand.displayName} Chat`, { log: true });
   const log = (line) => channel.info(String(line));
   context.subscriptions.push(channel);
-  const gate = createTrustGate({ vscode, viewType: ap.VIEW_TYPE, commands: COMMANDS, log });
+  const gate = createTrustGate({ vscode, viewType: ap.VIEW_TYPE, views: chatSidebar.VIEWS, commands: COMMANDS, log });
   context.subscriptions.push(gate);
+  /* Where VS Code has no secondary side bar, the sidebar's view is in an activity bar container of its own. */
+  if (!chatSidebar.hasSecondary(vscode.version)) Promise.resolve(vscode.commands.executeCommand('setContext', chatSidebar.NO_SECONDARY, true)).catch(() => {});
   /* The window tests' handle; its other members come with start(). */
   const api = process.env.AGENT_PLUS_CHAT_TEST_CONTROL ? { test: { restricted: () => !gate.started, waitingTabs: () => gate.waiting() } } : undefined;
   gate.whenTrusted(() => {
@@ -425,12 +430,13 @@ function start(context, log, gate, channel, core) {
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
   /* For OpenCode's plugin, for Claude Code's (claudePlan) and for Codex's in its plan folder while these pages keep its
-     source and its home folder exists (Codex Plus writes its own otherwise). */
+     source and its home folder exists (Codex Plus writes its own otherwise). Codex's plan folder is written only with
+     the take-over on (src/take-over.js), as Claude Code's is. */
   const writeZone = (zone) => {
     if (!zone || vscode.workspace.isTrusted === false) return;
     const dirs = [workplan.planDir()];
     for (const a of engineAgents.AGENTS) {
-      if (a.engine === 'claude') continue;
+      if (a.engine === 'claude' || !takeOverSetting.allowed(vscode)) continue;
       try { if (!vscode.extensions.getExtension(a.extension) && fs.existsSync(a.home(process.env, require('os').homedir()))) dirs.push(engineAgents.planDirFor(a)); } catch (_) { /* left out */ }
     }
     for (const dir of dirs) {
@@ -460,14 +466,21 @@ function start(context, log, gate, channel, core) {
     },
   };
 
-  /* Focus view and the pinned prompt (agentPlus.chat.focusView, .pinPrompt) go to every chat page as they change. */
+  /* Focus view, the pinned prompt and the colour of your own messages (agentPlus.chat.focusView, .pinPrompt,
+     .userMessageColor) go to every chat page as they change; a value set for the colour that is none gets a warning. */
   const view = {
     focus: () => vscode.workspace.getConfiguration(brand.prefix).get('focusView', false) === true,
     pin: () => vscode.workspace.getConfiguration(brand.prefix).get('pinPrompt', true) !== false,
     setFocus: (on) => vscode.workspace.getConfiguration(brand.prefix).update('focusView', on === true, vscode.ConfigurationTarget.Global),
+    userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
   };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
+    const color = e.affectsConfiguration(`${brand.prefix}.userMessageColor`);
+    if (color || e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
+    const typed = color ? String(view.userColor() || '').trim() : '';
+    if (typed && !require('./src/ui/chat-panel').ownColor(typed)) {
+      noticeTime.warning(vscode, `"${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); your messages keep their colour.`);
+    }
   }));
 
   const links = createConversationLinks({
@@ -519,8 +532,9 @@ function start(context, log, gate, channel, core) {
   };
 
   /* Shared by the chat tabs. A tab lists files only while @ is being typed, and follows the selection only while it is
-     open. */
-  const files = createFileSearch({ vscode });
+     open. The @ list puts first the file editor the selection tracker saw last, which is the one in front while the chat
+     tab has the focus. */
+  const files = createFileSearch({ vscode, current: () => selection.lastEditor() });
   const selection = createSelectionTracker({ vscode });
   subs.push(selection);
 
@@ -537,7 +551,8 @@ function start(context, log, gate, channel, core) {
       /* Slash commands the host runs for this tab. */
       pageCommands: () => {
         const engine = conv.engine || 'opencode';
-        const list = [{ name: 'new', description: `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' }];
+        const list = [{ name: 'new', description: `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
+          { name: 'history', description: 'Open another conversation of this folder', icon: 'history' }];
         if (backend.canRename(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
         if (backend.canFork(entry.id)) list.push({ name: 'fork', description: 'Copy this conversation into a new one', icon: 'repo-forked' });
         if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
@@ -545,6 +560,8 @@ function start(context, log, gate, channel, core) {
       },
       runPageCommand: (name) => {
         if (name === 'new') return newConversationId({ engine: conv.engine || 'opencode' });
+        /* The Command Palette's Open Conversation: this folder's conversations of every agent, filtered as you type. */
+        if (name === 'history') return pickConversation();
         if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id);
         if (name === 'fork') return vscode.commands.executeCommand(`${brand.prefix}.forkConversation`, entry.id);
         if (name === 'mcp') return showMcp();
@@ -552,9 +569,11 @@ function start(context, log, gate, channel, core) {
       },
       listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
-      respond: (requestId, decision) => (decision === 'deny' ? conv.respond(requestId, decision) : saveEdited().then(() => conv.respond(requestId, decision))),
+      respond: (requestId, decision, opts) => (decision === 'deny' ? conv.respond(requestId, decision, opts) : saveEdited().then(() => conv.respond(requestId, decision))),
       beforeSend: saveEdited,
       history: conv.saved ? conv.saved.records : [],
+      /* Earlier turns a tab loaded are kept, for the conversation's tabs opened later in this window. */
+      onEarlier: (older, before) => { conv.saved = keepEarlier(conv.saved, older, before); },
       model: conv.model || infoOf(conv.modelName),
       modelInfo: (providerId, modelId) => models.cached(providerId ? `${providerId}/${modelId}` : modelId) || models.cached(modelId),
       findFiles: (vscode.workspace.workspaceFolders || []).some((f) => f.uri.scheme === 'file') ? (query) => files.search(query) : undefined,
@@ -619,7 +638,7 @@ function start(context, log, gate, channel, core) {
     if (draft) { drafts.delete(entry.id); chat.compose({ draft }); }
     /* Another page of this conversation has the turns this window ran since it opened, which conv.saved lacks. */
     const twin = [...chats].find((c) => c !== chat && !c.disposed && c.conversation === conv);
-    if (twin) chat.adopt(twin.state);
+    if (twin) chat.adopt(twin.state, twin.events);
     else for (const ev of (conv.saved && conv.saved.events) || []) chat.dispatch(ev);
     /* Shows the model a turn runs on (turnStart.modelId) and, after the model's first call, the context window
        OpenCode has learned for it. */
@@ -923,12 +942,13 @@ function start(context, log, gate, channel, core) {
     tell('This conversation was taken over by another VS Code window.');
   });
 
-  /* Brings the conversation's tab in this window to the front, or opens a new one. Returns false when another window
-     has it open and does not let go. */
-  async function openSession(id) {
+  /* Brings the conversation's tab or the sidebar showing it in this window to the front, or opens it in a new tab or,
+     with `where` 'sidebar', in the sidebar. Returns false when another window has it open and does not let go. */
+  async function openSession(id, where = 'tab') {
     const panel = manager.panelOf(id);
     if (panel) { panel.reveal(panel.viewColumn); return true; }
     if (locks.holder(id) && !(await takeOver(id))) return false;
+    if (where === 'sidebar') return sidebar.open(id);
     /* A tab restored after a reload and not shown since has no page yet, and its resource may carry an older title:
        that tab is brought to the front rather than a second one opened beside it. */
     const tab = chatTabs(id)[0];
@@ -1006,20 +1026,21 @@ function start(context, log, gate, channel, core) {
    */
   function replaceNotKept(id, e) {
     const tabs = chatTabs(id);
-    if (!tabs.length) return;
+    const inSidebar = sidebar.current() === id;
+    if (!tabs.length && !inSidebar) return;
     log(`${id} was never kept by ${e.engine || 'its program'}; starting a new conversation in its place`);
     setTimeout(async () => {
       try {
-        const next = await newConversationId({ engine: e.engine || '', temporary: e.temporary === true });
+        const next = await newConversationId({ engine: e.engine || '', temporary: e.temporary === true, where: inSidebar && !tabs.length ? 'sidebar' : 'tab' });
         if (next) for (const t of chatTabs(id)) await vscode.window.tabGroups.close(t, true);
       } catch (err) { log(`replacing ${id} failed: ${(err && err.message) || err}`); }
     }, 0);
   }
 
-  /* Starts a conversation and opens its tab; resolves with its id, or '' when either failed. A temporary one's id is
-     returned even if its tab did not open: Agent Plus registers it and later deletes it like any closed temporary
-     conversation. */
-  async function newConversationId({ temporary: temp = false, engine: asked = '' } = {}) {
+  /* Starts a conversation and opens its tab, or with `where` 'sidebar' shows it in the sidebar; resolves with its id, or
+     '' when either failed. A temporary one's id is returned even if its tab did not open: Agent Plus registers it and
+     later deletes it like any closed temporary conversation. */
+  async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab' } = {}) {
     let s;
     const model = named();
     const setting = String(vscode.workspace.getConfiguration(brand.prefix).get('engine') || 'opencode');
@@ -1028,14 +1049,21 @@ function start(context, log, gate, channel, core) {
     const engine = asked || setting;
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
-    try { s = await backend.createSession(folder(), opts); } catch (e) { usedEngine(engine, e); fail('A new conversation could not be started', e); return ''; }
+    /* The tab opens once the agent has made the conversation, which in a window's first one waits for the agent's
+       program to start; the status bar says so meanwhile. */
+    const making = backend.createSession(folder(), opts);
+    if (typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation) {
+      Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Starting a new ${AGENTS[engine] || AGENTS.opencode} conversation` },
+        () => making.catch(() => null))).catch(() => {});
+    }
+    try { s = await making; } catch (e) { usedEngine(engine, e); fail('A new conversation could not be started', e); return ''; }
     usedEngine(engine);
     if (!s || !s.id) { fail('A new conversation could not be started', 'OpenCode returned no session'); return ''; }
     noteVersion();
     titleRecords.noteCreated(s.id);
     made.set(s.id, s);
     if (temp) temps.starting(s.id);
-    return (await openSession(s.id)) || temp ? s.id : '';
+    return (await openSession(s.id, where)) || temp ? s.id : '';
   }
   const newConversation = () => newConversationId().then((id) => !!id);
 
@@ -1131,6 +1159,20 @@ function start(context, log, gate, channel, core) {
     log,
   });
   gate.useEditor(editor);
+  /* The chat page in the side bar opens its conversations through the same editor. */
+  const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id),
+    memo: context.workspaceState, start: () => newConversationId({ where: 'sidebar' }), log });
+  subs.push(sidebar);
+  gate.useView(sidebar.provider);
+  const shownIn = (id) => (sidebar.current() === id ? 'sidebar' : 'tab');
+  /* Closes the conversation's chat tabs, and the sidebar's when it shows the conversation. */
+  const closeShown = async (id) => {
+    const tabs = chatTabs(id);
+    /* `true` keeps the focus where the user has it, for example in a supervisor's message box. */
+    const closed = tabs.length ? (await vscode.window.tabGroups.close(tabs, true)) !== false : true;
+    if (sidebar.current() === id) sidebar.close();
+    return closed;
+  };
 
   /* Deleting a session also removes its plan files and scratch folder, since Agent Plus only reads the plans folder and
      nothing else clears them. */
@@ -1166,6 +1208,8 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex' }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar' }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),
     vscode.commands.registerCommand(`${brand.prefix}.openConversation`, (arg) => {
       const id = typeof arg === 'string' ? arg : arg && arg.id;
       return id ? openSession(id) : pickConversation();
@@ -1193,6 +1237,14 @@ function start(context, log, gate, channel, core) {
       log(`forked ${id} as ${f.id}`);
       return openSession(f.id);
     }),
+    /* Pause, Resume and Clear Goal: the Codex conversation named, or the one of the chat tab in front
+       (engine-source.js changeGoal). Codex refusing says why in its own words. */
+    ...['pause', 'resume', 'clear'].map((act) => vscode.commands.registerCommand(`${brand.prefix}.${act}Goal`, async (arg) => {
+      const r = await engineAgents.changeGoal(backend, conversationOf(arg), act);
+      if (r.outcome === 'failed') fail(`Codex could not ${act} the goal`, new Error(r.reason));
+      else if (r.outcome !== 'done') tell(r.reason);
+      return r.outcome === 'done';
+    })),
     vscode.commands.registerCommand(`${brand.prefix}.showMcpServers`, () => showMcp()),
     vscode.commands.registerCommand(`${brand.prefix}.showLogs`, () => { channel.show(true); return true; }),
     vscode.commands.registerCommand(`${brand.prefix}.stopBackgroundConversations`, () => background.stopBackground({
@@ -1292,19 +1344,21 @@ function start(context, log, gate, channel, core) {
   }
 
   /* On OpenCode 2 the rows are the roots among the records the session list read last, with the titles and the new
-     conversations this window has; OpenCode 1 lists them over ACP. */
+     conversations this window has; OpenCode 1 lists them over ACP. Only OpenCode's: they are listed under the OpenCode
+     source, and Agent Plus lists the Claude Code and Codex ones under theirs. */
+  const openCodeOnly = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r && (r.engine || backend.engineOf(r.id) || 'opencode') === 'opencode');
   async function linkRows() {
     const found = await backend.detect().catch(() => null);
-    if (!found || !(found.line >= 2)) return backend.listSessions();
+    if (!found || !(found.line >= 2)) return openCodeOnly(await backend.listSessions());
     let records;
     try { records = await sessionIndex.all(); } catch (e) {
       log(`reading OpenCode's records for the conversation links failed: ${(e && e.message) || e}`);
-      return backend.listSessions();
+      return openCodeOnly(await backend.listSessions());
     }
     const rows = records.filter((r) => !r.parentId).map((r) => ({ id: r.id, title: titleOf(r.id) || r.title, cwd: r.cwd, lastActiveAt: r.lastActiveAt }));
     const listed = new Set(rows.map((r) => r.id));
     for (const s of manager.list()) {
-      if (listed.has(s.sessionId) || backend.isChild(s.sessionId)) continue;
+      if (listed.has(s.sessionId) || backend.isChild(s.sessionId) || (backend.engineOf(s.sessionId) || 'opencode') !== 'opencode') continue;
       rows.push({ id: s.sessionId, title: s.named ? s.title : '', cwd: s.cwd || '', lastActiveAt: s.lastActiveAt || 0 });
     }
     return rows.sort((a, b) => b.lastActiveAt - a.lastActiveAt).slice(0, LINK_ROWS);
@@ -1363,8 +1417,8 @@ function start(context, log, gate, channel, core) {
     otherWindows: () => windows.readAll(),
     steward: (id) => crowns.has(id),
     onPoll: () => crowns.check(),
-    open: (id) => openSession(id),
-    create: (where, opts) => newConversationId(opts),
+    open: (id, where) => openSession(id, where),
+    create: (where, opts) => newConversationId({ ...opts, where }),
     canRename: () => backend.canRename(),
     rename: (id, title) => renameConversation(id, title),
     records: titleRecords,
@@ -1379,9 +1433,8 @@ function start(context, log, gate, channel, core) {
       forget: (id) => { drafts.delete(id); made.delete(id); titles.delete(id); folders.delete(id); autoEdit.set(id, false); unwatched.forget(id); nudge(); },
       log,
     }),
-    tabbed: (id) => chatTabs(id).length > 0,
-    /* `true` keeps the focus where the user has it, for example in a supervisor's message box. */
-    closeTabs: async (id) => (await vscode.window.tabGroups.close(chatTabs(id), true)) !== false,
+    tabbed: (id) => chatTabs(id).length > 0 || sidebar.current() === id,
+    closeTabs: (id) => closeShown(id),
     canFork: () => backend.canFork(),
     fork: async (id) => { const f = await backend.forkSession(id); titleRecords.noteCreated(f.id); folders.set(f.id, f.cwd); log(`forked ${id} as ${f.id}`); return openSession(f.id); },
     markViewed: (id, idle) => sessionIndex.view(id, idle),
@@ -1428,6 +1481,7 @@ function start(context, log, gate, channel, core) {
     },
     reveal: async (id) => { const p = manager.panelOf(id); if (!p) return false; p.reveal(p.viewColumn); return true; },
     openHere: (id) => openSession(id),
+    shownIn,
     prefill: (id, text, deadline) => prefill(id, text, deadline),
     trusted: () => vscode.workspace.isTrusted,
     hidden: (id) => backend.isChild(id),
@@ -1575,9 +1629,9 @@ function start(context, log, gate, channel, core) {
   const startEngineSources = () => {
     if (!core || engineSources) return !!engineSources;
     try {
-      engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, open: (id) => openSession(id),
-        closeTabs: async (id) => { for (const t of chatTabs(id)) await vscode.window.tabGroups.close(t, true); },
-        create: (engine) => newConversationId({ engine }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
+      engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, open: (id, where) => openSession(id, where),
+        closeTabs: (id) => closeShown(id), shownIn,
+        create: (engine, where) => newConversationId({ engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
         installed: (extensionId) => !!vscode.extensions.getExtension(extensionId),
         messages: {
@@ -1642,6 +1696,7 @@ function start(context, log, gate, channel, core) {
         },
       },
       chatPages: () => [...chats].map((c) => c.conversation && c.conversation.id).filter(Boolean),
+      sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId }),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
       /* Tells the session list's source that what it reads changed, as a DB change or another window would. */
       sessionsChanged: () => { sessionSource.changed(); return true; },
@@ -1657,14 +1712,18 @@ function start(context, log, gate, channel, core) {
   return undefined;
 }
 
-/* Without the conversation host, running turns are stopped: a window going away should not leave a turn waiting for an
-   answer nobody can give. VS Code waits for the promise, so OpenCode's process is gone with the window. */
+/* Without the conversation host, running OpenCode and Codex turns are stopped: their program goes with the window, so a
+   turn would end half done or wait for an answer nobody can give. VS Code waits for the promise, so OpenCode's process
+   is gone with the window. A Claude Code turn is not stopped: closing the conversation ends the claude program's input,
+   and the program finishes the turn it is in before it exits (src/engines/claude/conversation.js stop()), as it does
+   when Claude Code's own panel goes with a window. */
 function deactivate() {
   if (!running) return undefined;
   const { manager, backend, registration } = running;
   running = null;
   /* In the conversation host they go on, and the next window shows them again. */
-  try { manager.disposeAll({ abort: !backend.usesHost }); } catch (_) { /* the window is going anyway */ }
+  const abort = backend.usesHost ? false : (id) => { try { return backend.engineOf(id) !== 'claude'; } catch (_) { return true; } };
+  try { manager.disposeAll({ abort }); } catch (_) { /* the window is going anyway */ }
   try { if (registration) registration.dispose(); } catch (_) { /* Agent Plus is going too */ }
   return backend.dispose();
 }

@@ -88,3 +88,11 @@ test('the rest passes through', async () => {
   assert.strictEqual(c.disposed, 1);
   assert.strictEqual(c.count(), 0, 'unsubscribed from the session');
 });
+
+test("the information box rows and whether it runs unasked come from the agent's conversation, and are empty or unknown without them", async () => {
+  const c = Object.assign(inner(), { info: async () => [{ label: 'Process', value: 'pid 7' }], runsUnasked: () => false });
+  const f = withModelChoice(c, { needsChoice: false, choose: async () => null, tell() {} });
+  assert.deepStrictEqual([await f.info(), f.runsUnasked()], [[{ label: 'Process', value: 'pid 7' }], false]);
+  const g = withModelChoice(inner(), { needsChoice: false, choose: async () => null, tell() {} });
+  assert.deepStrictEqual([typeof g.info, g.runsUnasked()], ['undefined', undefined]);
+});

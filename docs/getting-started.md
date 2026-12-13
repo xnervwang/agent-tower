@@ -1,6 +1,6 @@
 # Getting started
 
-Agent Plus gives you a work plan, conversation lists and notifications in Claude Code Plus, Codex Plus and OpenCode Agent Plus. You can run OpenCode, Claude Code and Codex conversations in Agent Plus's own [chat pages](chat.md), which open as editor tabs.
+Agent Plus gives you a work plan, conversation lists and notifications in Claude Code Plus, Codex Plus and OpenCode Agent Plus. You can run OpenCode, Claude Code and Codex conversations in Agent Plus's own [chat pages](chat.md), which open as editor tabs or in the sidebar.
 
 ## What you need
 

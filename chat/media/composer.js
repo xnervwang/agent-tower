@@ -85,6 +85,25 @@
     return out;
   }
 
+  /* Where the picked files are named in `text`, for the marks drawn under them: [{ start, end }] in order, not
+     overlapping, for each token (as filesInText finds them) that starts the text or follows a space. */
+  function mentionRanges(text, files) {
+    const t = String(text || '');
+    const out = [];
+    for (const f of Array.isArray(files) ? files : []) {
+      if (!f || !f.rel) continue;
+      const token = f.token || `@${f.rel}`;
+      for (let i = t.indexOf(token); i >= 0; i = t.indexOf(token, i + 1)) {
+        const after = t.charAt(i + token.length);
+        if ((i === 0 || /\s/.test(t.charAt(i - 1))) && (after === '' || /[\s.,;:!?)]/.test(after))) out.push({ start: i, end: i + token.length });
+      }
+    }
+    out.sort((a, b) => a.start - b.start || b.end - a.end);
+    const kept = [];
+    for (const r of out) if (!kept.length || r.start >= kept[kept.length - 1].end) kept.push(r);
+    return kept;
+  }
+
   /* Puts the tokens of `refs` into `text` at `caret` (the end when it is not a number), each set off by spaces;
      returns the new text and caret. */
   function insertRefs(text, caret, refs) {
@@ -177,11 +196,12 @@
     return m ? { mediaType: m[1], data: m[2], bytes: Math.floor(m[2].length * 3 / 4) } : null;
   }
 
-  /* What Esc does: close the open box, else close the list, else stop a running turn. Null when there is nothing
-     to do. */
-  function escapeAction({ box = false, menu = false, status = 'idle' } = {}) {
+  /* What Esc does: close the open box, else close the list, else close the list of your messages, else stop a
+     running turn. Null when there is nothing to do. */
+  function escapeAction({ box = false, menu = false, outline = false, status = 'idle' } = {}) {
     if (box) return 'closeBox';
     if (menu) return 'closeMenu';
+    if (outline) return 'closeOutline';
     return status && status !== 'idle' ? 'abort' : null;
   }
 
@@ -234,9 +254,11 @@
 
   const COMPACTION_WORDS = { running: 'Compacting…', completed: 'Compacted', failed: 'Compacting failed', cancelled: 'Compacting cancelled' };
   const OUTLINE_CHARS = 80;
-  /* The outline beside the log: the user's messages, numbered, and the points where the conversation was compacted, in
-     the order of `items` ({ id, kind, text, at, status, hidden }). */
-  function outlineRows(items) {
+  /* The outline beside the log: the user's messages, numbered, the points where the conversation was compacted, and the
+     replies bookmarked (ids in `bookmarks`, a Set or an array), in the order of `items` ({ id, kind, text, at, status,
+     hidden }). A bookmark's label is the first line of its reply that has words. */
+  function outlineRows(items, bookmarks) {
+    const marks = bookmarks instanceof Set ? bookmarks : new Set(Array.isArray(bookmarks) ? bookmarks : []);
     const out = [];
     let n = 0;
     for (const it of Array.isArray(items) ? items : []) {
@@ -251,6 +273,9 @@
           label: words.length > OUTLINE_CHARS ? `${words.slice(0, OUTLINE_CHARS - 1)}…` : words || '(no text)' });
       } else if (it.kind === 'compaction') {
         out.push({ id: it.id, kind: 'compaction', at: it.at || 0, label: COMPACTION_WORDS[it.status] || 'Compacted' });
+      } else if (it.kind === 'text' && marks.has(it.id)) {
+        const line = String(it.text || '').split('\n').map((l) => l.replace(/^[#>*\-\s`]+/, '').replace(/\s+/g, ' ').trim()).find(Boolean) || '';
+        out.push({ id: it.id, kind: 'bookmark', at: it.at || 0, label: line.length > OUTLINE_CHARS ? `${line.slice(0, OUTLINE_CHARS - 1)}…` : line || '(bookmarked reply)' });
       }
     }
     return out;
@@ -265,6 +290,110 @@
     if (item.subagent && (item.kind === 'tool' || ((item.kind === 'permission' || item.kind === 'question') && item.decision))) return 'hide';
     if (item.kind === 'tool' && item.child) return 'fold';
     return '';
+  }
+
+  /* The subagent an item belongs to: its own card, a call or request it made, or the parent's call that started it,
+     whose card shows its progress; '' for the conversation's own. */
+  function subagentOwner(item) {
+    if (!item) return '';
+    if (item.kind === 'subagent' && typeof item.childId === 'string') return item.childId;
+    if (item.kind === 'tool' && item.child && typeof item.child.childId === 'string') return item.child.childId;
+    if (item.subagent && typeof item.subagent.childId === 'string') return item.subagent.childId;
+    return '';
+  }
+
+  /* The subagents the items name, in the order they first appear, each { childId, title, status } with the latest
+     title and status an item gives. A title two of them share gets a number on the later ones. */
+  function subagentViews(items) {
+    const by = new Map();
+    for (const it of Array.isArray(items) ? items : []) {
+      const id = subagentOwner(it);
+      if (!id) continue;
+      /* The card that shows its progress has its status; a row it made has only its name. */
+      const card = it.kind === 'subagent' ? it : it.kind === 'tool' && it.child && it.child.childId === id ? it.child : null;
+      const named = card || it.subagent || null;
+      const was = by.get(id) || { childId: id, title: '', status: '' };
+      by.set(id, { childId: id, title: String((named && named.title) || '') || was.title, status: card && card.status ? String(card.status) : was.status });
+    }
+    const seen = new Map();
+    return [...by.values()].map((v) => {
+      const title = v.title || 'Subagent';
+      const n = (seen.get(title) || 0) + 1;
+      seen.set(title, n);
+      return { ...v, title: n > 1 ? `${title} (${n})` : title };
+    });
+  }
+
+  /* Whether `item` shows under the subagent filter `view`: 'all' shows everything; 'main' leaves out what subagentShare
+     hides; a subagent's childId shows only that subagent's rows, and the requests still waiting for the user. */
+  function subagentShown(item, view) {
+    if (!item || !view || view === 'all') return true;
+    if (view === 'main') return subagentShare(item) !== 'hide';
+    if ((item.kind === 'permission' || item.kind === 'question') && !item.decision) return true;
+    return subagentOwner(item) === view;
+  }
+
+  /* The filter as the page's saved state keeps it: `hideSubagents` true is 'main', `subagentView` names one subagent,
+     anything else is 'all'. */
+  function savedSubagentView(state) {
+    const s = state && typeof state === 'object' ? state : {};
+    if (s.hideSubagents === true) return 'main';
+    const v = s.subagentView;
+    return typeof v === 'string' && v && v !== 'main' ? v : 'all';
+  }
+
+  /* The words on the filter's pill: "All · 2" with the number of subagents, "Main", or the subagent's title. */
+  function subagentViewLabel(view, views) {
+    const list = Array.isArray(views) ? views : [];
+    if (view === 'main') return 'Main';
+    const one = view && view !== 'all' ? list.find((v) => v.childId === view) : null;
+    if (one) return one.title;
+    return list.length ? `All · ${list.length}` : 'All';
+  }
+
+  /* What the box over the context ring shows, from the page's head `h` (src/ui/view-model.js head()). The counts are the
+     head's, or where it has none those of the agent's own account (head.contextDetail):
+       remaining      the share of the context left until the agent compacts on its own when it says where, else of
+                      the whole window
+       model, figures the head line: the model, and "41.2k / 400.0k tokens (10%)"
+       bar            what fills the window by category, free space left out: { label, width (% of the window), color }
+       rows           every category, largest first: { label, tokens, pct (of the window), color (-1 for free space), free }
+       memory         the instruction files the agent read, largest first, at most MEMORY_ROWS: { path, full, tokens },
+                      `path` with a home folder written ~
+       kinds          the lines by kind of token (head.contextBreakdown), when there is no breakdown by category
+       cost           "Cost so far: …", or ''
+       compact        null when the agent offers no compact command (`compact` false), else { disabled, title }:
+                      compacting waits for the turn to end
+     `kfmt` and `pct` format a count and a share, as Agent Plus's kit (media/kit.js) does. */
+  const MEMORY_ROWS = 5;
+  const homeShort = (p) => String(p || '').replace(/^(\/Users\/[^/]+|\/home\/[^/]+|\/root|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?=[\\/]|$)/, '~');
+  function contextBox(h, { compact = false, kfmt, pct } = {}) {
+    const k = typeof kfmt === 'function' ? kfmt : (n) => String(n);
+    const share = typeof pct === 'function' ? pct : () => '';
+    const head = h && typeof h === 'object' ? h : {};
+    const d = head.contextDetail && typeof head.contextDetail === 'object' ? head.contextDetail : {};
+    const num = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
+    const cats = (Array.isArray(d.categories) ? d.categories : []).filter((c) => c && typeof c.label === 'string' && num(c.tokens));
+    const used = num(head.contextUsed) || num(d.used);
+    const window = num(head.contextWindow) || num(d.window) || cats.reduce((a, c) => a + c.tokens, 0);
+    const at = num(d.autoCompactAt);
+    const left = (of) => Math.max(0, Math.min(100, Math.round(100 - (used / of) * 100)));
+    const remaining = used && at ? `${left(at)}% of context remaining until auto-compact.`
+      : used && window ? `${left(window)}% of context remaining.` : 'Context usage shows after the first reply.';
+    const figures = used ? `${k(used)}${window ? ` / ${k(window)}` : ''} tokens${window ? ` (${Math.round((used / window) * 100)}%)` : ''}` : '';
+    const colored = cats.filter((c) => c.free !== true);
+    const bar = colored.map((c, i) => ({ label: c.label, width: window ? Math.min(100, (c.tokens / window) * 100) : 0, color: i }));
+    const rows = cats.slice().sort((a, b) => b.tokens - a.tokens).map((c) => ({ label: c.label, tokens: k(c.tokens), pct: window ? share(c.tokens, window) : '',
+      color: c.free === true ? -1 : colored.indexOf(c), free: c.free === true }));
+    const files = (Array.isArray(d.memoryFiles) ? d.memoryFiles : []).filter((f) => f && typeof f.path === 'string' && f.path && num(f.tokens));
+    const memory = files.slice().sort((a, b) => b.tokens - a.tokens).slice(0, MEMORY_ROWS).map((f) => ({ path: homeShort(f.path), full: f.path, tokens: k(f.tokens) }));
+    const kinds = !cats.length && typeof head.contextBreakdown === 'string' ? head.contextBreakdown.split('\n').filter(Boolean) : [];
+    const busy = !!head.status && head.status !== 'idle';
+    return {
+      remaining, model: head.model ? String(head.model.name || head.model.id || '') : '', figures, bar, rows, memory, kinds,
+      cost: head.costText ? `Cost so far: ${head.costText}` : '',
+      compact: compact ? { disabled: busy, title: busy ? 'Compacting waits until the turn ends' : 'Summarize the conversation now to free context' } : null,
+    };
   }
 
   /* The text on a queued message's row: the message's text, or for a message without text, what it carries. */
@@ -343,5 +472,5 @@
   }
 
   return { slashToken, filterCommands, slashItems, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
-    commandTitle, outlineRows, subagentShare, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS };
+    commandTitle, outlineRows, subagentShare, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS };
 }));

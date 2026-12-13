@@ -1,0 +1,210 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Conversations open in another process (src/engines/codex/holders.js), the Codex engine's part kept in a file of its
+ * own (src/engines/codex/features.js):
+ *
+ *   host record        this window's record in <storage folder>/hosts: the conversations open here, the ones closed
+ *                      here in the last minutes, and `stopping` once the engine is disposed, so that another window
+ *                      can tell this one is letting a conversation go rather than keeping it open. Written each time a
+ *                      conversation opens or closes here; records of extension hosts that have gone are removed.
+ *   held(id, holder)   called by the engine when it does not open `id` because another process holds it. The id is
+ *                      watched, and once nothing else holds it, onDidChangeSessions gets { sessionId: id, released:
+ *                      true }, for a tab showing it to open it now. Watched every 2 seconds for the first 2 minutes,
+ *                      then every 15, for at most 8 hours. Without a lock list (off Linux) only a holder a host record
+ *                      names can be followed: the id is released once that window has let it go for the minute Codex
+ *                      keeps the lock.
+ *   listed rows        each listed conversation another process holds gets `elsewhere`, one place: { kind, label,
+ *                      detail, running } (docs/protocol.md Session). A holder letting go is left out. While the list has
+ *                      been read in the last 10 minutes, the holders of its conversations are read again every 15
+ *                      seconds and onDidChangeSessions gets { sessionId } for each whose place changed.
+ *   describeDeletion(ids, { planDir })   engine method, Promise of [{ sessionId, what }]: what deleting each removes,
+ *                      for the confirmation: Codex's record of it and of its sub-agents, with their size on disk, its
+ *                      work plan and wake-up in `planDir` when the caller, which removes those, gives it, and a word
+ *                      when it or a sub-agent is open elsewhere and so cannot be deleted now.
+ *
+ * ctx, besides what the engine reads: watchMs (in place of the 2-second watch), listScanMs (in place of 15 seconds).
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const H = require('./holders');
+
+const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const WATCH_FAST_MS = 2000;
+const FAST_FOR_MS = 120000;
+const WATCH_SLOW_MS = 15000;
+const WATCH_FOR_MS = 8 * 3600 * 1000;
+/* The lock list read for one listing serves every row of it. */
+const SNAPSHOT_MS = 1000;
+const LIST_SCAN_MS = 15000;
+const LIST_IDLE_MS = 10 * 60 * 1000;
+
+/* A no-break space before the unit: VS Code's confirmation wraps its detail at spaces. */
+const sizeText = (bytes) => (bytes < 1024 ? `${bytes}\u00a0B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 102.4) / 10}\u00a0KB` : `${Math.round(bytes / 104857.6) / 10}\u00a0MB`);
+
+function create(api) {
+  const { ctx, log } = api;
+  const proc = ctx.proc || '/proc';
+  const hostPid = Number(ctx.hostPid) || process.pid;
+  const hosts = ctx.storageDir ? path.join(ctx.storageDir, H.HOSTS_DIR) : '';
+  const sees = () => { try { return fs.existsSync(path.join(proc, 'locks')); } catch (_) { return false; } };
+  const alive = (pid) => (sees() ? H.hostAlive(pid, { proc }) : (ctx.alive || H.pidAlive)(pid));
+  const optsFor = (s, extra = {}) => ({ codexHome: api.codexHomeOf(s || (api.ownServers()[0] || null)), proc, hostPid, hosts, home: ctx.home,
+    alive: ctx.alive || H.pidAlive, exclude: api.ownServers().map((o) => o.pid).concat(s && s.pid ? [s.pid] : []), ...extra });
+  let stopped = false;
+
+  /* ── this window's host record ── */
+  const openHere = new Set();
+  const closedHere = {};
+  let stopping = false;
+  const writeRecord = () => {
+    if (!hosts) return;
+    if (!H.writeHostRecord(hosts, { pid: hostPid, open: [...openHere], closed: closedHere, stopping })) log(`the host record in ${hosts} could not be written`);
+  };
+  for (const rec of H.readHostRecords(hosts)) if (rec.pid !== hostPid && !alive(rec.pid)) H.dropHostRecord(hosts, rec.pid);
+  if (hosts && H.readHostRecord(hosts, hostPid)) writeRecord();
+
+  /* ── watching conversations held elsewhere ── */
+  const watched = new Map();
+  let watchTimer = null;
+  const watchAgain = () => {
+    if (watchTimer || !watched.size || stopped) return;
+    const fast = [...watched.values()].some((w) => Date.now() - w.since < FAST_FOR_MS);
+    const ms = Number.isFinite(ctx.watchMs) ? ctx.watchMs : fast ? WATCH_FAST_MS : WATCH_SLOW_MS;
+    watchTimer = setTimeout(() => { watchTimer = null; watchTick().catch((e) => log(`watching held conversations: ${e.message}`)).then(watchAgain); }, ms);
+    if (watchTimer.unref) watchTimer.unref();
+  };
+  async function watchTick() {
+    let text = null;
+    try { text = await fs.promises.readFile(path.join(proc, 'locks'), 'utf8'); } catch (_) { text = null; }
+    for (const [id, w] of [...watched]) {
+      if (api.open.has(id)) { watched.delete(id); continue; }
+      if (Date.now() - w.since > WATCH_FOR_MS) { watched.delete(id); log(`stopped watching ${id}: still held elsewhere after ${WATCH_FOR_MS / 3600000} hours`); continue; }
+      const h = H.holderOfThread(id, optsFor(null, text === null ? {} : { text, locks: H.heldLocks(text) }));
+      if (h) { w.known = true; continue; }
+      watched.delete(id);
+      /* Without a lock list, a holder no record named stays unknown, and its letting go cannot be seen. */
+      if (text === null && !w.known) { log(`${id}: its holder cannot be followed on this system`); continue; }
+      log(`${id} is no longer held elsewhere: it can be opened here`);
+      api.fireSessions({ sessionId: id, released: true });
+    }
+  }
+
+  /* ── listed rows ── */
+  let snap = null;
+  /* The lock list and the lock files now, read once for a listing: the list is read only while some lock file exists. */
+  function snapshot() {
+    if (snap && Date.now() - snap.at < SNAPSHOT_MS) return snap;
+    const opts = optsFor(null);
+    let files = new Set();
+    try { files = new Set(fs.readdirSync(path.join(opts.codexHome || process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), H.LOCK_DIR)).map((n) => n.replace(/\.lock$/i, '').toLowerCase())); } catch (_) { files = new Set(); }
+    let text = null;
+    if (sees()) { try { text = files.size ? fs.readFileSync(path.join(proc, 'locks'), 'utf8') : ''; } catch (_) { text = null; } }
+    snap = { at: Date.now(), files, text, opts: text === null ? opts : { ...opts, text, locks: H.heldLocks(text) } };
+    return snap;
+  }
+  const placeNow = (id, sn) => {
+    if (sn.text !== null && !sn.files.has(String(id).toLowerCase())) return null;
+    const h = H.holderOfThread(id, sn.opts);
+    return h && !h.leaving ? h.place : null;
+  };
+  const listed = new Map();
+  let listedAt = 0;
+  let scanTimer = null;
+  const scanAgain = () => {
+    if (scanTimer || stopped || Date.now() - listedAt > LIST_IDLE_MS) return;
+    scanTimer = setTimeout(() => {
+      scanTimer = null;
+      snap = null;
+      const sn = snapshot();
+      for (const [id, was] of listed) {
+        const p = placeNow(id, sn);
+        const now = p ? p.label : '';
+        if (now === was) continue;
+        listed.set(id, now);
+        api.fireSessions({ sessionId: id });
+      }
+      scanAgain();
+    }, Number.isFinite(ctx.listScanMs) ? ctx.listScanMs : LIST_SCAN_MS);
+    if (scanTimer.unref) scanTimer.unref();
+  };
+
+  return {
+    conversation(conv) {
+      const id = String(conv.id || '').toLowerCase();
+      openHere.add(id);
+      delete closedHere[id];
+      writeRecord();
+      watched.delete(conv.id);
+      /* The record has to say the conversation is let go before Codex is asked to let it go. */
+      const close = conv.dispose;
+      if (typeof close === 'function') {
+        conv.dispose = function dispose(...args) {
+          if (openHere.delete(id)) { closedHere[id] = Date.now(); writeRecord(); }
+          return close.apply(conv, args);
+        };
+      }
+      return {};
+    },
+    held(id, holder) {
+      if (!THREAD_ID.test(String(id || '')) || stopped) return;
+      if (!watched.has(id)) watched.set(id, { since: Date.now(), known: !!holder });
+      watchAgain();
+    },
+    sessionInfo(info, t) {
+      listedAt = Date.now();
+      const id = String((t && t.id) || '');
+      if (!THREAD_ID.test(id)) return {};
+      const p = api.open.has(id) ? null : placeNow(id, snapshot());
+      listed.set(id, p ? p.label : '');
+      scanAgain();
+      return p ? { elsewhere: [p] } : {};
+    },
+    engine: {
+      async describeDeletion(ids, { planDir = '' } = {}) {
+        const s = await api.server();
+        const out = [];
+        for (const id of (Array.isArray(ids) ? ids : []).map(String).filter((x) => THREAD_ID.test(x))) {
+          const subs = await api.subAgentsOf(s, id);
+          let bytes = 0;
+          for (const x of [id, ...subs]) {
+            const r = await s.request('thread/read', { threadId: x, includeTurns: false }).catch(() => null);
+            const file = r && r.thread && r.thread.path;
+            if (file) { try { bytes += fs.statSync(file).size; } catch (_) { /* not on disk */ } }
+          }
+          let what = subs.length ? `Codex's record of it and of its ${subs.length} sub-agent conversation${subs.length === 1 ? '' : 's'}` : 'Codex\'s record of it';
+          const side = [];
+          if (planDir && fs.existsSync(path.join(planDir, `${id}.json`))) side.push('its work plan');
+          if (planDir && fs.existsSync(path.join(planDir, `${id}.wakeup`))) side.push('its wake-up');
+          if (side.length) what += `, ${side.join(', ')}`;
+          what += ` (${sizeText(bytes)})`;
+          for (const x of [id, ...subs]) {
+            const h = H.holderOfThread(x, optsFor(s));
+            if (!h) continue;
+            const who = x === id ? 'it' : 'a sub-agent';
+            what += h.leaving ? `; ${who} is still held by ${h.where}, so it cannot be deleted for about a minute`
+              : `; ${who} is open in ${h.where}, so it is not deleted until it is closed there`;
+            break;
+          }
+          out.push({ sessionId: id, what });
+        }
+        return out;
+      },
+    },
+    dispose() {
+      stopped = true;
+      stopping = true;
+      writeRecord();
+      if (watchTimer) clearTimeout(watchTimer);
+      if (scanTimer) clearTimeout(scanTimer);
+      watchTimer = scanTimer = null;
+      watched.clear();
+    },
+  };
+}
+
+module.exports = { create, sizeText };

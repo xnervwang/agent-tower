@@ -111,7 +111,7 @@ async function machine(t, { bypass = false } = {}) {
   const registry = { get: (id) => sources[id] || null, entry: (id) => (sources[id] ? { id, source: sources[id] } : null) };
   let rows = [];
   const index = async () => {
-    const own = (await oc.source.listConversations()).map((c) => ({ sourceId: 'opencode-plus', label: 'Agent Plus', open: true, ...c }));
+    const own = (await oc.source.listConversations()).map((c) => ({ sourceId: 'opencode-plus', label: 'OpenCode', open: true, ...c }));
     rows = [...own, { sourceId: 'claude-code', sessionId: CC, title: 'Release work', label: 'Claude Code Plus', open: true, running: true, lastActiveAt: 1, lastUserAt: 0 },
       { sourceId: 'codex', sessionId: CX, title: 'Docs pass', label: 'Codex Plus', open: true, running: true, lastActiveAt: 1, lastUserAt: 0 }];
   };
@@ -207,7 +207,7 @@ test('a request that names an OpenCode conversation as its sender but was not ma
   const m = await machine(t);
   const got = await m.sendFromThere(KEYS.a, KEYS.cc, 'Push the tag.');
   assert.equal(got.outcome, 'refused');
-  assert.match(got.reason, /^Agent Plus found no record that this conversation asked to send this message/);
+  assert.match(got.reason, /^OpenCode found no record that this conversation asked to send this message/);
   assert.deepEqual(m.cc.got, []);
 });
 

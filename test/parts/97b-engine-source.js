@@ -54,6 +54,8 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     deleteSession: async (id) => { calls.push(['delete', id]); },
   };
   const panels = new Map();
+  /* The conversation the chat pages' sidebar shows. */
+  let inSidebar = '';
   const snaps = new Map();
   const managerFired = [];
   const manager = {
@@ -66,8 +68,9 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   };
   const deps = {
     vscode, core, backend, manager,
-    open: async (id) => { calls.push(['open', id]); return true; },
-    create: async (engine) => { calls.push(['create', engine]); return engine === 'codex' ? CX : ''; },
+    open: async (id, where) => { calls.push(where === 'sidebar' ? ['open', id, where] : ['open', id]); return true; },
+    create: async (engine, where) => { calls.push(where === 'sidebar' ? ['create', engine, where] : ['create', engine]); return engine === 'codex' ? CX : ''; },
+    shownIn: (id) => (id === inSidebar ? 'sidebar' : 'tab'),
     isChatTab: (tab) => !!tab && tab.kind === 'chat',
     sessionOfUri: (uri) => (uri && uri.id) || '',
     folders: () => ['/w'],
@@ -110,6 +113,23 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       { outcome: 'refused', reason: 'it is waiting for an answer', busy: 'waiting for an answer' }, []],
     'while it waits for an approval a message is not sent and says it waits, and its tab is not closed');
     eq([await cc.reveal(CC), revealed], [true, [1]], 'its tab is brought to the front');
+    /* What the core joins to Claude Code Plus's source (src/chat-pages.js). */
+    vscode.window.tabGroups.activeTabGroup.activeTab = chatTab(CC);
+    eq([cc.sessionForTab(chatTab(CC)), cc.sessionForTab(chatTab(CX)), cc.sessionForTab(chatTab('3f2b6c1e-0000-4000-8000-0000000000ee')), cc.sessionForTab({ kind: 'file' })],
+      [CC, null, '', null], 'it claims a chat tab of its own conversation, not another engine\'s, and answers \'\' while a tab\'s engine is not known yet');
+    eq([cc.isFocused(CC), cc.shownIn(CC), cc.canDeliver(CC)], [true, 'tab', true], 'its chat tab in front is its conversation in front');
+    eq(cc.conversations().map((c) => [c.sessionId, c.activity]), [[CC, 'waiting']], 'it lists the conversation its chat tab shows, in the protocol\'s shape');
+    eq([cc.sessionRows({ folders: ['/w'] }).map((r) => [r.sessionId, r.running]), cc.sessionRows({ folders: ['/elsewhere'] })], [[[CC, true]], []],
+      'and gives its session-list row, within the folders asked about');
+    const fronts = [];
+    vscode.window.tabGroups.activeTabGroup.activeTab = null;
+    for (const fn of tabListeners) fn();
+    const sub = cc.onDidFocus((e) => fronts.push(e.sessionId));
+    vscode.window.tabGroups.activeTabGroup.activeTab = chatTab(CC);
+    for (const fn of managerFired) fn({ sessionId: CC });
+    eq(fronts, [CC], 'a change of the conversation with its chat tab in front reports it in front');
+    sub.dispose();
+    vscode.window.tabGroups.activeTabGroup.activeTab = null;
     eq([await cc.close(CC, { confirmed: true }), closed], [{ outcome: 'submitted', reason: '' }, [CC]], 'confirmed, the tab is closed');
     one.dispose();
     eq([offered.size, registered.length], [0, 0], 'disposing takes the offer and the source back');
@@ -295,6 +315,10 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq(codex.isFocused(CX), false, 'another tab in front puts it behind');
     panels.set(CX, { viewColumn: 1, reveal: () => calls.push(['reveal', CX]) });
     eq([await codex.reveal(CX), codex.shows(CX), await codex.reveal(CX_OTHER)], [true, true, false], 'reveal brings up a conversation shown in this window');
+    eq([codex.features.includes('shownIn'), codex.shownIn(CX), codex.shownIn(CX_OTHER)], [true, 'tab', ''], 'shownIn says a tab for a conversation shown here, nothing for one that is not');
+    inSidebar = CX;
+    eq(codex.shownIn(CX), 'sidebar', 'and the sidebar for the one the sidebar shows');
+    inSidebar = '';
   }
 
   /* ── actions and answers ── */
@@ -304,6 +328,12 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq([r.results, calls], [[{ sessionId: CX_OTHER, outcome: 'done', reason: '' }], [['open', CX_OTHER]]], 'the open action shows it in a chat tab in this window');
     eq((await codex.runSessionAction('create', [], { where: 'tab' })).results, [{ sessionId: CX, outcome: 'done', reason: '' }], 'create starts a Codex conversation and answers with its id');
     eq((await claude.runSessionAction('create', [], { where: 'tab' })).results[0], { sessionId: '', outcome: 'done', reason: '' }, 'Claude Code\'s create answers done with an empty id when the new id is not known yet');
+    eq([codex.sessionActions.open, codex.sessionActions.create, claude.sessionActions.open, claude.sessionActions.create], [['tab', 'sidebar'], ['tab', 'sidebar'], ['tab', 'sidebar'], ['tab', 'sidebar']],
+      'both open and start conversations in a tab or in the sidebar');
+    calls.length = 0;
+    await codex.runSessionAction('open', [CX_OTHER], { where: 'sidebar' });
+    await claude.runSessionAction('create', [], { where: 'sidebar' });
+    eq(calls, [['open', CX_OTHER, 'sidebar'], ['create', 'claude', 'sidebar']], 'with where sidebar the conversation opens or starts in the sidebar');
     await codex.runSessionAction('rename', [CX], { title: '  Parser   fix ', by: 'user' });
     eq(calls.filter((c) => c[0] === 'rename'), [['rename', CX, 'Parser fix']], 'rename gives the backend the title with its spaces tidied');
     const del = await codex.runSessionAction('delete', [CX, CX_OTHER], {});

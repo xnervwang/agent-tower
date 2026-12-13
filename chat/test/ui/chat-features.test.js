@@ -352,10 +352,10 @@ test('the message box takes the focus back once nothing waits for an answer, and
   assert.match(note, /if \(!was \|\| asksWaiting\) return;/, 'only when the count falls to none');
   assert.match(note, /setTimeout\(\(\) => \{[\s\S]*?if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*\}, 100\);/,
     'a moment later, and not out of another text field, an open list or box, or a page without the focus');
-  assert.match(PAGE, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision \}\);\n\s*noteAsks\(\);/, 'a click or a number key');
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\) \}\);\n\s*noteAsks\(\);/, 'a click or a number key');
   assert.match(PAGE, /action: accepting \? 'accept' : 'cancel', values \}\);\n\s*entry\.sent = true;\n\s*noteAsks\(\);/, 'Submit or Cancel of a question');
   assert.match(PAGE, /entry\.cancel\.disabled = false;\n\s*entry\.sent = false;\n\s*\}\n\s*noteAsks\(\);/, 'a question sent back with errors waits again');
-  assert.match(PAGE, /if \(m\.head\) applyHead\(m\.head\);\n\s*noteAsks\(\);\n\s*stick = true;/, 'a page drawn again from scratch');
+  assert.match(PAGE, /if \(m\.head\) applyHead\(m\.head\);\n\s*noteAsks\(\);\n\s*const at = reading/, 'a page drawn again from scratch');
   assert.match(PAGE, /if \(\(m\.items \|\| \[\]\)\.some\(\(it\) => it && \(it\.kind === 'permission' \|\| it\.kind === 'question'\)\)\) noteAsks\(\);/, 'an update that brings a request or question, such as one answered elsewhere');
 });
 
@@ -378,7 +378,7 @@ test('the page gets the commands and what a message may carry; files and selecti
   await settle();
   assert.deepEqual(posted(panel, 'commands')[0].commands.map((c) => c.name), ['compact', 'review']);
   assert.deepEqual(posted(panel, 'caps').pop(), { type: 'caps', images: true, files: false, selection: false, rewind: false, info: false, replyImages: false,
-    connect: false, forkFrom: false, detached: false, now: posted(panel, 'caps').pop().now });
+    connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false, now: posted(panel, 'caps').pop().now });
   conv.fire({ type: 'commands', commands: [{ name: 'init', description: '' }] });
   assert.deepEqual(posted(panel, 'commands').pop().commands, [{ name: 'init', description: '' }]);
   assert.equal(chat.state.items.length, 0, 'a commands event draws nothing in the log');
@@ -707,4 +707,33 @@ test("a subagent's steps that an event does not touch stay the same objects, and
   assert.deepEqual(P.keptSteps(was, { dropped: 1, entries: [{ ...was.entries[1] }, { kind: 'text', text: 'new' }] }), [1, -1], 'a step that fell off the front moves the rest up');
   assert.deepEqual(P.keptSteps(null, { entries: done }), [-1, -1]);
   assert.deepEqual(P.keptSteps(was, { dropped: 0, entries: [{ kind: 'reasoning', text: was.entries[0].text }] }), [-1], 'another kind is another step');
+});
+
+test('with nothing typed after @, the file in front comes first, then the other open files, then the project; open files outside the list are offered too', async () => {
+  const file = (p) => Uri.file(p);
+  const editorOf = (p) => ({ document: { uri: file(p) } });
+  const listed = ['/w/README.md', '/w/src/a.js', '/w/src/b.js', '/w/src/c.js', '/w/z/deep/long-name.js'];
+  let front = editorOf('/w/src/c.js');
+  const vscode = {
+    Uri: { file },
+    window: {
+      activeTextEditor: undefined,
+      visibleTextEditors: [editorOf('/w/src/c.js'), editorOf('/w/src/b.js')],
+      tabGroups: { all: [{ tabs: [{ input: { uri: file('/w/src/a.js') } }, { input: { uri: file('/w/src/b.js') } }, { input: { uri: file('/elsewhere/notes.txt') } },
+        { input: { uri: Uri.from({ scheme: 'untitled', path: 'Untitled-1' }) } }] }] },
+    },
+    workspace: {
+      getConfiguration: () => ({ get: () => ({}) }),
+      findFiles: async () => listed.map(file),
+      asRelativePath: (u) => (u.path.startsWith('/w/') ? u.path.slice(3) : u.path),
+    },
+  };
+  const search = createFileSearch({ vscode, current: () => front });
+  assert.deepEqual((await search.search('')).map((f) => f.rel), ['src/c.js', 'src/b.js', 'src/a.js', '/elsewhere/notes.txt', 'README.md', 'z/deep/long-name.js'],
+    'the chat tab has the focus, so the file in front is the one the selection tracker saw last');
+  front = null;
+  vscode.window.activeTextEditor = editorOf('/w/src/a.js');
+  assert.deepEqual((await search.search('')).slice(0, 3).map((f) => f.rel), ['src/a.js', 'src/c.js', 'src/b.js'], 'without it, the active editor');
+  assert.deepEqual((await search.search('notes')).map((f) => f.path), ['/elsewhere/notes.txt'], 'an open file outside the project matches as any other');
+  assert.deepEqual((await search.search('.js')).slice(0, 2).map((f) => f.rel), ['src/a.js', 'src/c.js'], 'open files lead each tier of a query too');
 });

@@ -13,7 +13,16 @@
  * input only the assistant message has.
  *
  * A subagent's messages carry the id of the tool call that started it in parent_tool_use_id; they become `subagent`
- * events of that call, titled by the call's description.
+ * events of that call, titled by the call's description. A subagent the program runs in the background answers its
+ * call at once; it stays running until its task's notification, whose summary (its report) the `done` event carries.
+ *
+ * What the conversation leaves running or scheduled (background.js) becomes `background` events, for commands and
+ * monitors in the background and for `claude --bg` sessions, and `pending` events, the whole list of what it still
+ * waits for (src/engines/contract.js PendingItem), sent when the list changes; pendingNow() gives the list as it stands,
+ * for the conversation to send once its program has started, and later lists are sent as they differ from it. A
+ * scheduled prompt that fires shows as a command_lifecycle message with a
+ * wakeup_source, which the conversation passes on here as well. check() reads the records of `claude --bg` sessions again (`jobs`, background.js
+ * createJobs()); without `jobs` they are not followed.
  *
  * Every turn ends with a result message, which carries the stop reason, the whole session's cost so far and the
  * figures of each model. The program also begins turns on its own, when a background task it waited for has finished;
@@ -22,6 +31,8 @@
  * `notice` is an extra event for a warning the program showed the user (a model the organization does not allow, and
  * the model it used instead); the conversation logs it and does not pass it to the chat page.
  */
+const { createWork, durableJobs } = require('./background');
+
 const PROVIDER = 'claude';
 const AGENT_TOOLS = new Set(['Task', 'Agent']);
 const INTERRUPTED = '[Request interrupted by user';
@@ -30,10 +41,12 @@ const STOP = Object.freeze({ end_turn: 'endTurn', stop_sequence: 'endTurn', tool
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const timeOf = (msg, now) => { const t = msg && Date.parse(msg.timestamp || msg.written_at || ''); return t > 0 ? t : now(); };
 
+/* A tool's result as text; the program's <tool_use_error> wrapper around an error is left out. */
 function resultText(content) {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content.map((p) => (p && p.type === 'text' ? String(p.text || '') : p && p.type === 'image' ? '[image]' : '')).filter(Boolean).join('\n');
+  const text = typeof content === 'string' ? content : !Array.isArray(content) ? ''
+    : content.map((p) => (p && p.type === 'text' ? String(p.text || '') : p && p.type === 'image' ? '[image]' : '')).filter(Boolean).join('\n');
+  const m = /^\s*<tool_use_error>([\s\S]*)<\/tool_use_error>\s*$/.exec(text);
+  return m ? m[1] : text;
 }
 
 function userText(content) {
@@ -87,19 +100,44 @@ function permissionOf(req) {
 
 /*
  * One mapper per conversation. `now` stamps the events of a message that has no timestamp. `newTurnId()` names a turn
- * the program began.
+ * the program began. `jobs` follows the `claude --bg` sessions the conversation starts (background.js createJobs()),
+ * and `durable(cwd, sessionId)` gives the durable prompts the program takes up again as it starts.
  */
-function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toString(36)}` } = {}) {
-  const state = { sessionId: '', model: '', permissionMode: '', tools: [], contextWindow: 0, costSoFar: null };
+function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toString(36)}`, jobs = null, durable = durableJobs } = {}) {
+  const state = { sessionId: '', model: '', permissionMode: '', tools: [], contextWindow: 0, costSoFar: null, cwd: '' };
+  const work = createWork({ now, jobs });
+  /* The last pending list sent, as JSON; null before the first. */
+  let pendingKey = null;
+  let seeded = false;
   let turn = null;
   const streamed = new Set();
   const subagents = new Map();
   /* The context size of the conversation's last model call; the result message's usage covers the whole turn and
      does not give it. */
   let lastContext = 0;
+  /* Each model call's usage as message_start gave it, by message, for the message_delta that may give only output. */
+  const started = new Map();
+  /* The message whose text came last, by parent, while nothing else came after it: the next message's text in the
+     same turn starts a paragraph of its own instead of running on. */
+  const lastText = new Map();
+  const textOf = (msg, key, delta) => {
+    const parent = msg.parent_tool_use_id || '';
+    const prev = lastText.get(parent);
+    lastText.set(parent, key);
+    return prev && prev !== key ? `\n\n${delta}` : delta;
+  };
+
+  /* A message_delta's usage, with the input and cache figures message_start gave where it has none of its own. */
+  const mergedUsage = (key, u) => {
+    const first = started.get(key) || {};
+    const out = { ...first };
+    for (const [k, v] of Object.entries(u || {})) if (typeof v === 'number' && (v > 0 || !(k in out))) out[k] = v;
+    return out;
+  };
 
   const begin = (out, at, unsolicited) => {
     if (turn) return;
+    lastText.clear();
     turn = { id: newTurnId(), interrupted: false };
     const ev = { type: 'turnStart', turnId: turn.id, at, modelId: state.model ? `${PROVIDER}/${state.model}` : undefined };
     if (unsolicited) ev.unsolicited = true;
@@ -117,13 +155,14 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const ev = msg.event || {};
     const key = `${msg.parent_tool_use_id || ''}:${msg.api_message_id || ''}`;
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && !msg.parent_tool_use_id && !state.model) state.model = ev.message.model;
+    if (ev.type === 'message_start' && ev.message && ev.message.usage && !msg.parent_tool_use_id) started.set(key, ev.message.usage);
     if (ev.type === 'content_block_delta' && ev.delta) {
       const d = ev.delta;
-      if (d.type === 'text_delta' && d.text) { begin(out, at, true); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: String(d.text) })); }
+      if (d.type === 'text_delta' && d.text) { begin(out, at, true); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(d.text)) })); }
       else if (d.type === 'thinking_delta' && d.thinking) { begin(out, at, true); streamed.add(key); out.push(wrap(msg, { type: 'reasoning', delta: String(d.thinking) })); }
     }
     if (ev.type === 'message_delta' && ev.usage && !msg.parent_tool_use_id) {
-      const u = usageOf(ev.usage);
+      const u = usageOf(mergedUsage(key, ev.usage));
       out.push({ type: 'usage', ...u, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}) });
     }
   };
@@ -133,11 +172,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const key = `${msg.parent_tool_use_id || ''}:${m.id || ''}`;
     for (const b of Array.isArray(m.content) ? m.content : []) {
       if (!b) continue;
-      if (b.type === 'text' && b.text && !streamed.has(key)) { begin(out, at, true); out.push(wrap(msg, { type: 'text', delta: String(b.text), at })); }
+      if (b.type === 'text' && b.text && !streamed.has(key)) { begin(out, at, true); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(b.text)), at })); }
       else if (b.type === 'thinking' && b.thinking && !streamed.has(key)) { begin(out, at, true); out.push(wrap(msg, { type: 'reasoning', delta: String(b.thinking), at })); }
       else if (b.type === 'tool_use') {
         begin(out, at, true);
+        lastText.delete(msg.parent_tool_use_id || '');
         const input = b.input && typeof b.input === 'object' ? b.input : {};
+        work.call(b.id, b.name, input);
         if (AGENT_TOOLS.has(b.name)) {
           const title = String(input.description || input.subagent_type || 'Subagent');
           subagents.set(b.id, { title });
@@ -160,16 +201,45 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       return;
     }
     if (!Array.isArray(content)) return;
-    for (const b of content) {
-      if (!b || b.type !== 'tool_result') continue;
+    const results = content.filter((b) => b && b.type === 'tool_result');
+    /* tool_use_result is the program's own account of the call, given for a message that answers one call. */
+    const meta = results.length === 1 && msg.tool_use_result && typeof msg.tool_use_result === 'object' ? msg.tool_use_result : null;
+    for (const b of results) {
       const id = String(b.tool_use_id || '');
       const ev = { type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at };
       if (subagents.has(id) && !msg.parent_tool_use_id) {
         out.push(ev);
-        out.push({ type: 'subagent', childId: id, title: subagents.get(id).title, status: b.is_error === true ? 'failed' : 'done', toolId: id });
-        subagents.delete(id);
+        const async = !!meta && (meta.isAsync === true || meta.status === 'async_launched');
+        if (b.is_error !== true && (async || work.isBackground(id))) subagents.get(id).background = true;
+        else {
+          out.push({ type: 'subagent', childId: id, title: subagents.get(id).title, status: b.is_error === true ? 'failed' : 'done', toolId: id });
+          subagents.delete(id);
+        }
       } else out.push(wrap(msg, ev));
+      take(work.result(id, { meta, text: ev.content, isError: ev.isError }), out);
     }
+  };
+
+  /* The events of background.js, with a subagent's end as a `subagent` event of the call that started it. */
+  const take = (evs, out) => {
+    for (const ev of evs) {
+      if (ev.type !== 'subagentEnd') { out.push(ev); continue; }
+      const sub = subagents.get(ev.toolId);
+      const done = { type: 'subagent', childId: ev.toolId, title: (sub && sub.title) || ev.title || 'Subagent', status: ev.status, toolId: ev.toolId };
+      if (ev.summary) done.summary = ev.summary;
+      if (ev.status === 'failed' && ev.summary) done.error = ev.summary;
+      subagents.delete(ev.toolId);
+      out.push(done);
+    }
+  };
+
+  /* A `pending` event when the list differs from the one sent last; an empty one is not sent before any other. */
+  const notePending = (out) => {
+    const items = work.pending();
+    const key = JSON.stringify(items);
+    if (key === pendingKey || (pendingKey === null && !items.length)) return;
+    pendingKey = key;
+    out.push({ type: 'pending', items });
   };
 
   const onResult = (msg, out, at) => {
@@ -200,6 +270,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (typeof msg.model === 'string') state.model = msg.model;
       if (typeof msg.permissionMode === 'string') state.permissionMode = msg.permissionMode;
       if (Array.isArray(msg.tools)) state.tools = msg.tools.slice();
+      if (typeof msg.cwd === 'string') state.cwd = msg.cwd;
+      if (!seeded && state.cwd && state.sessionId && typeof durable === 'function') {
+        seeded = true;
+        try { work.scheduled(durable(state.cwd, state.sessionId)); } catch (_) { /* none read */ }
+      }
+    } else if (s === 'task_started' || s === 'task_updated' || s === 'task_notification' || s === 'background_tasks_changed') {
+      take(work.system(msg), out);
     } else if (s === 'commands_changed' && Array.isArray(msg.commands)) {
       out.push({ type: 'commands', commands: commandsOf(msg.commands) });
     } else if (s === 'status' && msg.status === 'compacting') {
@@ -219,7 +296,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   return {
     state,
     /* Sets the id of a turn the conversation began with a message, or '' when none runs. */
-    startTurn(turnId) { turn = { id: turnId, interrupted: false }; },
+    startTurn(turnId) { turn = { id: turnId, interrupted: false }; lastText.clear(); },
     /* Marks the turn as stopped from here, so that its end is reported as aborted whatever the program says. */
     interrupted() { if (turn) turn.interrupted = true; },
     get turnId() { return turn ? turn.id : ''; },
@@ -230,12 +307,40 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (msg.type === 'stream_event') {
         onStream(msg, out, at);
         const u = msg.event && msg.event.type === 'message_delta' && !msg.parent_tool_use_id && msg.event.usage;
-        if (u) lastContext = usageOf(u).contextUsed;
-      } else if (msg.type === 'assistant') onAssistant(msg, out, at);
+        if (u) lastContext = usageOf(mergedUsage(`${msg.parent_tool_use_id || ''}:${msg.api_message_id || ''}`, u)).contextUsed;
+        return out;
+      }
+      if (msg.type === 'assistant') onAssistant(msg, out, at);
       else if (msg.type === 'user') onUser(msg, out, at);
       else if (msg.type === 'result') onResult(msg, out, at);
       else if (msg.type === 'system') onSystem(msg, out, at);
+      else if (msg.type === 'command_lifecycle' && msg.state === 'started' && typeof msg.wakeup_source === 'string') work.fired(msg.wakeup_source);
+      notePending(out);
       return out;
+    },
+    /* Reads the records of the `claude --bg` sessions again and works out when scheduled prompts are due; the events of
+       what changed. */
+    check() {
+      const out = [];
+      take(work.check(), out);
+      notePending(out);
+      return out;
+    },
+    /* Whether check() can still learn something from the records of `claude --bg` sessions. */
+    watching: () => work.watching(),
+    /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones. */
+    processEnded() {
+      const out = [];
+      take(work.ended(), out);
+      for (const [id, sub] of [...subagents]) if (sub.background) { out.push({ type: 'subagent', childId: id, title: sub.title, status: 'stopped', toolId: id }); subagents.delete(id); }
+      notePending(out);
+      return out;
+    },
+    /* What the conversation waits for now, as a `pending` event, taken as sent. */
+    pendingNow() {
+      const items = work.pending();
+      pendingKey = JSON.stringify(items);
+      return { type: 'pending', items };
     },
   };
 }

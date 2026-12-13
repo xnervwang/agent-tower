@@ -64,6 +64,9 @@ function pack(contexts) {
     if (id === 'opencode' && typeof ctx.opencode === 'function') {
       try { out[id].opencode = packOpenCode(ctx.opencode()); } catch (_) { out[id].opencode = null; }
     }
+    if (id === 'codex' && typeof ctx.codexSettings === 'function') {
+      try { out[id].codexSettings = ctx.codexSettings() || null; } catch (_) { out[id].codexSettings = null; }
+    }
   }
   return out;
 }
@@ -146,8 +149,11 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
         packed = {};
         for (const id of Object.keys(LABELS)) if (next[id]) packed[id] = { channels: next[id].channels || [], storageDir: String(next[id].storageDir || '') };
         if (next.opencode) openCode = next.opencode.opencode || null;
+        if (next.codex && packed.codex) packed.codex.codexSettings = next.codex.codexSettings || null;
         return [];
       }
+      /* The Codex settings of the latest configure apply from the next conversation Codex opens. */
+      if (next.codex && packed.codex) packed.codex.codexSettings = next.codex.codexSettings || null;
       const moved = [];
       for (const id of Object.keys(packed)) {
         if (!next[id] || same(next[id].channels || [], packed[id].channels)) continue;
@@ -175,6 +181,7 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
         };
         if (typeof spawn === 'function') out[id].spawn = spawn;
         if (id === 'opencode') out[id].opencode = () => unpackOpenCode(openCode, { log: (l) => log(`OpenCode: ${l}`), scratchDir });
+        if (id === 'codex') out[id].codexSettings = () => (packed.codex && packed.codex.codexSettings) || {};
       }
       return out;
     },

@@ -34,6 +34,11 @@ process.env.AGENT_WORK_PLAN_HOME = path.join(scratch, 'shared-home');
 delete process.env.AGENT_PLUS_OPENCODE_ID;
 process.env.HOME = process.env.USERPROFILE = path.join(scratch, 'home');
 fs.mkdirSync(process.env.HOME, { recursive: true });
+/* Folders derived from the home folder follow it, and what the real home folder holds of Agent Plus's is compared at
+   the end. */
+const realHome = require('./lib/real-home');
+realHome.isolate();
+const realBefore = realHome.snapshot();
 let n = 0;
 /** A fresh empty directory for one check, removed with the rest when the suite ends. */
 const tmp = (name = 'd') => { const d = path.join(scratch, `${++n}-${name}`); fs.mkdirSync(d, { recursive: true }); return d; };
@@ -62,6 +67,12 @@ const only = process.argv[2] || '';
     } catch (e) {
       bad(`${f} threw: ${e && e.stack || e}`);
     }
+  }
+  if (!only) {
+    console.log('\n── the real home folder');
+    const touched = realHome.changed(realBefore);
+    if (touched) bad(`the run changed the real home folder: ${touched}`);
+    else ok('the run left ~/.agent-plus and Claude Code\'s plugin entries in the real home folder as they were');
   }
   try { fs.rmSync(scratch, { recursive: true, force: true }); } catch (_) { /* left for the OS */ }
   console.log(`\n${passed} passed, ${failures} failed, ${skipped} could not run here`);

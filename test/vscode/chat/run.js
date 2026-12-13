@@ -50,9 +50,10 @@
  * the call is confirmed; resumeConversation() then reopens the idle one with a message, and the conversation replies
  * (lib/conversation-actions.js). Agent Plus's setModel() moves a conversation to another model and effort: its picker
  * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). Last, the
- * Command Palette's commands no other step runs (lib/palette.js), and Deny and Allow in This Project in a diff's title
- * bar (lib/diff-answers.js). test/vscode/chat/ui-features.json lists what the steps cover, with each setting and
- * command of the chat pages, and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
+ * Command Palette's commands no other step runs (lib/palette.js), Deny and Allow in This Project in a diff's title
+ * bar (lib/diff-answers.js), and a conversation in the chat page in the side bar (lib/sidebar.js).
+ * test/vscode/chat/ui-features.json lists what the steps cover, with each setting, command and view of the chat pages,
+ * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
  * offers, and its tab offers Fork but not Rename. The plugin writes what it does to <out>/plugin.jsonl
  * (AGENT_PLUS_CHAT_PLAN_LOG). After its own steps, the fake run also goes through the OpenCode 2 steps: with
@@ -368,9 +369,18 @@ async function main() {
     await item.locator('.codicon-notifications-clear').first().dispatchEvent('click').catch(() => {});
     agentHostCleared++;
   };
+  /* A first install asks for a token mode a few seconds after the start (src/token-choice.js in Agent Plus), since the
+     chat pages put the work plan plugin in their agents. No step answers it, and it would sit over the chat pages in the
+     pictures, so it is closed with its own button, which leaves the mode at its default. */
+  const ASK_TOKEN = 'Some features add text to the agent\'s context and use tokens.';
+  const clearTokenAsk = async () => {
+    const item = page.locator('.notification-list-item').filter({ hasText: ASK_TOKEN }).first();
+    if (!await item.isVisible().catch(() => false)) return;
+    await item.locator('.codicon-notifications-clear').first().dispatchEvent('click').catch(() => {});
+  };
   const agentHostWatch = (async () => {
     while (agentHostWatching) {
-      try { await clearAgentHostNotice(); } catch (_) { /* the window is reloading */ }
+      try { await clearAgentHostNotice(); await clearTokenAsk(); } catch (_) { /* the window is reloading */ }
       /* Unreferenced, so that a run that fails before closeWindow() stops this loop still exits. */
       await new Promise((resolve) => setTimeout(resolve, 500).unref());
     }
@@ -565,17 +575,29 @@ async function main() {
       "the rail's buttons scroll to the first message, to the end, and back to the message before, which flashes", { atTop, atEnd, prev });
     return o;
   };
-  /* Which subagent items the page draws, and the state of the Subagents button. */
+  /* Which subagent items the page draws, and the state of the subagent filter's pill ('pressed' while it filters). */
   const subagentView = (f) => f.evaluate(() => {
     const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && !!e.getClientRects().length;
     const b = document.getElementById('subBtn');
-    return { button: !b.hidden, text: b.textContent, pressed: b.getAttribute('aria-pressed'),
+    return { button: !b.hidden, text: b.textContent, pressed: b.classList.contains('filtered') ? 'true' : 'false',
+      entries: [...document.querySelectorAll('#subMenu .menu-item')].map((r) => r.dataset.view),
       cards: [...document.querySelectorAll('#log .tool.subagent')].map(shown),
       folded: [...document.querySelectorAll('#log .tool.sub-fold')].map((t) => ({ card: shown(t), child: shown(t.querySelector('.child')) })),
       /* An allowed request has no row of its own (chat/media/chat.js), so only what the filter hides counts. */
       hidden: [...document.querySelectorAll('#log .sub-hide')].filter((e) => !e.hidden).map(shown),
       waiting: [...document.querySelectorAll('#log .permission:not(.settled), #log .question:not(.settled)')].filter((e) => e.querySelector('.from-sub:not([hidden])')).map(shown) };
   });
+  /* Opens the filter's menu from its pill and picks `view` ('all', 'main' or a subagent's childId); returns the menu's
+     entries as it showed them. */
+  const pickSubView = async (f, view) => {
+    await f.click('#subBtn');
+    const entries = await until(() => f.evaluate(() => {
+      const m = document.getElementById('subMenu');
+      return m && !m.hidden ? [...m.querySelectorAll('.menu-item')].map((r) => ({ view: r.dataset.view, text: r.textContent, current: r.classList.contains('current') })) : null;
+    }), 5000);
+    await f.click(`#subMenu .menu-item[data-view="${view}"]`);
+    return entries;
+  };
   if (RESTRICTED) {
     try {
       await w.hostUp();
@@ -868,12 +890,23 @@ async function main() {
         const unmuted = await until(async () => (await ext('return api.test.sound();')) === true, 5000);
         await chat.hover('#input');
         check(infoClosed && muted && unmuted, 'Esc closes the box; the footer button mutes the chimes and turns them back on, kept by the extension', { infoClosed, muted, unmuted });
-        await chat.evaluate(() => window.postMessage({ type: 'update', items: [], head: { status: 'idle', title: 'Renamed in the fake run', contextPct: 90, contextText: '28.8k of 32.0k tokens', queued: [], background: [] } }, '*'));
+        await chat.evaluate(() => window.postMessage({ type: 'update', items: [], head: { status: 'idle', title: 'Renamed in the fake run', contextPct: 90, contextUsed: 28800, contextWindow: 32000, contextText: '28.8k of 32.0k tokens', queued: [], background: [] } }, '*'));
         const low = await until(() => chat.evaluate(() => document.getElementById('ring').classList.contains('low')), 5000);
         check(low, 'with 10% of the context left the ring is outlined');
         await shot('04y2-ring-low', { features: ['context ring outline'],
           expect: 'In the row of buttons under the message box, the context ring nine-tenths full, drawn in the warning colour with a thin circle of the same colour around it; further right a music-note button before the send button.',
           part: '#workbench\\.parts\\.editor' });
+        /* Hovered, the ring opens its box: what is left of the window and the count; Esc closes it. */
+        await chat.hover('#ring');
+        const ringBox = await until(() => chat.evaluate(() => { const b = document.getElementById('ctxBox'); return b && !b.hidden ? b.innerText : null; }), 5000);
+        await shot('04y3-ring-box', { features: ['context ring box'],
+          expect: 'Above the left end of the message box, its left edge at the ring, a framed box: "10% of context remaining." in grey, then a bold line ending in "28.8k / 32.0k tokens (90%)"; no rows of categories under it.',
+          part: '#workbench\\.parts\\.editor' });
+        await chat.press('#ring', 'Escape');
+        const ringBoxClosed = await until(() => chat.evaluate(() => document.getElementById('ctxBox').hidden), 5000);
+        check(!!ringBox && /10% of context remaining\./.test(ringBox) && /28\.8k \/ 32\.0k tokens \(90%\)/.test(ringBox) && ringBoxClosed,
+          'hovered, the ring opens a box with what is left of the window and the count; Esc closes it', { ringBox, ringBoxClosed });
+        await chat.hover('#input');
         /* The arc's round caps reach past each end of its dash. When the ring is nearly full, the dash is short enough
            that the caps leave a gap; with nothing used there is no arc at all. */
         const ringAt = async (pct, text) => {
@@ -916,7 +949,7 @@ async function main() {
         await chat.press('#input', 'Enter');
         const linked = await until(async () => { const l = await convLinks(chat); return l.filter((x) => x.session === forkId).length >= 2 ? l : null; }, 20000);
         const own = await ownSource();
-        check(!!linked && linked.every((x) => x.session === forkId && x.source === own) && linked.some((x) => /Agent Plus conversation ses_/.test(x.tip)),
+        check(!!linked && linked.every((x) => x.session === forkId && x.source === own) && linked.some((x) => /OpenCode conversation ses_/.test(x.tip)),
           "a reply naming another conversation by its title and by its id links both, not the page's own id, and a link's hover names the conversation", { linked: linked || await convLinks(chat) });
         await shot('04v-conversation-links', { features: ['links to other conversations'],
           expect: 'The last reply reads "The copy is 「Renamed in the fake run (fork)」, session ses_… ; this one is ses_…." where the fork\'s title inside the corner brackets and the first session id are links (link colour, dotted underline) and the second id, this conversation\'s own, is plain text. The outline of your messages is closed: nothing covers the top right of the log.',
@@ -951,7 +984,7 @@ async function main() {
             { id: 'zz5', kind: 'subagent', at: now, childId: 'ses_childfake11111111111111', title: 'Second helper', status: 'running', entries: [], dropped: 0, last: 'Reading notes.txt' },
           ] }, '*');
         }, SUB);
-        const subShown = await until(async () => { const v = await subagentView(chat); return v.button && v.text === 'Subagents' ? v : null; }, 5000);
+        const subShown = await until(async () => { const v = await subagentView(chat); return v.button && v.text === 'All · 2' ? v : null; }, 5000);
         /* A place in the middle of the whole log, to come back to once the subagents show again. */
         const placeBefore = await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = Math.floor((l.scrollHeight - l.clientHeight) / 2); return { top: l.scrollTop, room: l.scrollHeight - l.clientHeight }; });
         /* Scrolled away from the end, the subagent's open request stays right above the message box, over the rows the
@@ -962,22 +995,34 @@ async function main() {
           return p ? { gap: Math.round(form.top - p.getBoundingClientRect().bottom), end: Math.round(l.scrollHeight - l.scrollTop - l.clientHeight) } : null;
         });
         check(!!stuck && stuck.gap >= 0 && stuck.gap <= 60, 'scrolled away from the end, the open request stays right above the message box', stuck);
-        await chat.click('#subBtn');
+        const menuRows = await pickSubView(chat, 'main');
         const subHidden = await until(async () => { const v = await subagentView(chat); return v.pressed === 'true' ? v : null; }, 5000);
         check(!quiet.button && !!subShown && subShown.folded.every((x) => x.card && x.child) && subShown.hidden.every(Boolean)
-          && !!subHidden && subHidden.text === 'Subagents hidden (4)' && subHidden.folded.length === 1 && subHidden.folded.every((x) => x.card && !x.child)
+          && !!menuRows && menuRows.map((r) => r.view).join() === `all,main,${SUB.childId},ses_childfake11111111111111` && menuRows[0].current
+          && menuRows[2].text === 'Look around' && menuRows[3].text === 'Second helper'
+          && !!subHidden && subHidden.text === 'Main' && subHidden.folded.length === 1 && subHidden.folded.every((x) => x.card && !x.child)
           && subHidden.hidden.length === 2 && subHidden.hidden.every((x) => !x) && subHidden.waiting.length === 1 && subHidden.waiting.every(Boolean),
-        "the Subagents button shows only once a subagent did something; pressed, it hides the subagents' boxes, calls and answered requests, folds the call that started each subagent, and leaves a subagent's request that still waits",
-          { quiet, subShown, subHidden });
+        "the subagent filter shows only once a subagent did something; its menu lists All, Main and each subagent; Main hides the subagents' boxes, calls and answered requests, folds the call that started each subagent, and leaves a subagent's request that still waits",
+          { quiet, subShown, menuRows, subHidden });
         await chat.evaluate(() => { const t = document.querySelector('#log [data-id="zz1"]'), l = document.getElementById('log'); if (t) l.scrollTop += t.getBoundingClientRect().top - l.getBoundingClientRect().top - 8; });
         await shot('04t-subagents-hidden', { features: ['subagent filter'],
-          expect: 'In the row of buttons under the message box a pressed pill "Subagents hidden (4)". In the log, a task row "Look around the repository" with no Subagent box under it, then, right above the message box, the open permission box for "rm -rf build" tagged "#from subagent Look around" with its numbered Allow once, Allow in this project and Deny rows; no bash row and no "Second helper" box. The conversation\'s own edit_file row stays.',
+          expect: 'In the row of buttons under the message box a lit pill "Main". In the log, a task row "Look around the repository" with no Subagent box under it, then, right above the message box, the open permission box for "rm -rf build" tagged "#from subagent Look around" with its numbered Allow once, Allow in this project and Deny rows; no bash row and no "Second helper" box. The conversation\'s own edit_file row stays.',
           part: '#workbench\\.parts\\.editor' });
+        /* One subagent's entry: only that subagent's card, and the other one's request that still waits. */
+        await pickSubView(chat, 'ses_childfake11111111111111');
+        const subOne = await until(() => chat.evaluate(() => {
+          const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && !!e.getClientRects().length;
+          const b = document.getElementById('subBtn');
+          if (b.textContent !== 'Second helper') return null;
+          return { ids: [...document.querySelectorAll('#log [data-id]')].filter(shown).map((e) => e.dataset.id), users: [...document.querySelectorAll('#log .msg.user')].filter(shown).length };
+        }), 5000);
+        check(!!subOne && subOne.ids.includes('zz5') && subOne.ids.includes('zz4') && !subOne.ids.includes('zz1') && !subOne.ids.includes('zz2') && subOne.users === 0,
+          "a subagent's entry shows only that subagent's card and the requests still waiting; the pill names it", subOne);
         /* Read elsewhere while they are hidden: the top of the log. */
         await chat.evaluate(() => { document.getElementById('log').scrollTop = 0; });
-        await chat.click('#subBtn');
+        await pickSubView(chat, 'all');
         const subBack = await until(async () => { const v = await subagentView(chat); return v.pressed === 'false' && v.hidden.every(Boolean) && v.folded.every((x) => x.child) ? v : null; }, 5000);
-        check(!!subBack, 'pressed again, everything the subagents did shows again', subBack || await subagentView(chat));
+        check(!!subBack, 'under All, everything the subagents did shows again', subBack || await subagentView(chat));
         const placeAfter = await chat.evaluate(() => document.getElementById('log').scrollTop);
         check(placeBefore.room > 40 && Math.abs(placeAfter - placeBefore.top) <= 2,
           'and the log is back where it was in the whole log before the subagents were hidden, though it was scrolled to the top meanwhile', { placeBefore, placeAfter });
@@ -1166,9 +1211,9 @@ async function main() {
             part: '#workbench\\.parts\\.editor' });
           // 3z3. On OpenCode 1 the outline and the Subagents button behave as on OpenCode 2.
           await outlineStep(chat, () => shot('04z3-v1-outline', { features: ['conversation outline'], part: '#workbench\\.parts\\.editor',
-            expect: 'The chat page of OpenCode 1.19.6 with the framed list of its user messages open over the top right, each with its time, and its date only for another day; the middle button of the rail on the right edge is pressed; no "Subagents" pill under the message box.' }));
+            expect: 'The chat page of OpenCode 1.19.6 with the framed list of its user messages open over the top right, each with its time, and its date only for another day; the middle button of the rail on the right edge is pressed; no subagent filter pill ("All · n") under the message box.' }));
           const v1Subs = await subagentView(chat);
-          check(!v1Subs.button, 'with no subagent in the conversation there is no Subagents button', v1Subs);
+          check(!v1Subs.button, 'with no subagent in the conversation there is no subagent filter', v1Subs);
         }
 
         if (line >= 2) {
@@ -1316,11 +1361,11 @@ async function main() {
 
             // 3f2. The subagent filter: only this conversation's own output, the subagent's progress folded away.
             const subOn = await subagentView(chat);
-            await chat.click('#subBtn').catch(() => {});
+            await pickSubView(chat, 'main').catch(() => {});
             const subOff = await until(async () => { const v = await subagentView(chat); return v.pressed === 'true' ? v : null; }, 5000);
-            check(subOn.button && subOn.folded.length + subOn.cards.length > 0 && !!subOff && /^Subagents hidden \(\d+\)$/.test(subOff.text)
+            check(subOn.button && subOn.folded.length + subOn.cards.length > 0 && !!subOff && subOff.text === 'Main'
               && subOff.folded.every((x) => x.card && !x.child) && subOff.cards.every((x) => !x) && subOff.hidden.every((x) => !x),
-            "the Subagents button hides what the subagent did and folds the row of the call that started it, which stays", { subOn, subOff });
+            "the filter's Main hides what the subagent did and folds the row of the call that started it, which stays", { subOn, subOff });
             const hiddenLines = await chat.evaluate(() => {
               const px = (v) => parseFloat(v) || 0;
               const runs = [];
@@ -1354,11 +1399,11 @@ async function main() {
               "below a folded subagent call's box the next reply's dot is 50.5px down and another row's 34.5px, as below an open call's box", foldGaps);
             await chat.evaluate(() => { const t = document.querySelector('#log .tool.sub-fold') || document.querySelector('#log .tool'), l = document.getElementById('log'); if (t) l.scrollTop += t.getBoundingClientRect().top - l.getBoundingClientRect().top - 8; });
             await shot('04f3-subagents-hidden', { features: ['subagent filter'],
-              expect: 'Under the message box a pressed pill "Subagents hidden (n)". The log scrolled up toward the subagent\'s task row, as far as it goes: the row keeps its framed IN and OUT box, with no times, "Finished" line or steps under it; the subagent\'s shell row and its permission row are gone; the parent\'s own messages, replies and notice are there.',
+              expect: 'Under the message box a lit pill "Main". The log scrolled up toward the subagent\'s task row, as far as it goes: the row keeps its framed IN and OUT box, with no times, "Finished" line or steps under it; the subagent\'s shell row and its permission row are gone; the parent\'s own messages, replies and notice are there.',
               part: '#workbench\\.parts\\.editor' });
-            await chat.click('#subBtn').catch(() => {});
+            await pickSubView(chat, 'all').catch(() => {});
             const subAgain = await until(async () => { const v = await subagentView(chat); return v.pressed === 'false' && v.folded.every((x) => x.child) && v.hidden.every(Boolean) ? v : null; }, 5000);
-            check(!!subAgain, 'pressed again, what the subagent did shows again', subAgain || await subagentView(chat));
+            check(!!subAgain, 'under All, what the subagent did shows again', subAgain || await subagentView(chat));
             await chat.evaluate(() => { const log = document.getElementById('log'); log.scrollTop = log.scrollHeight; });
           }
         }
@@ -2902,6 +2947,7 @@ async function main() {
     if (!real && step('palette')) await require('./lib/palette').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('diff-answers')) await require('./lib/diff-answers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
+    if (!real && step('sidebar')) await require('./lib/sidebar').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
