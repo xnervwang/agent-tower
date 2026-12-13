@@ -114,12 +114,14 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   /* ── whole turns against the stand-in ── */
   const log = path.join(tmp('codex-fake'), 'requests.jsonl');
   const held = '01a2eeee-0000-7000-8000-000000000009';
+  const releasing = '01a2eeee-0000-7000-8000-00000000000a';
   const lines = [];
   const engine = createEngine({
     log: (l) => lines.push(l),
-    channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, FAKE_CODEX_HELD: held } }],
+    channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, FAKE_CODEX_HELD: held, FAKE_CODEX_RELEASING: releasing } }],
     env: process.env,
     version: '9.9.9',
+    openWaitMs: 3000,
   });
   const requests = () => fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   try {
@@ -213,6 +215,10 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     let refused = null;
     try { await engine.session(held, {}); } catch (e) { refused = e; }
     eq(refused && [refused.code, /another Codex process/.test(refused.message)], ['elsewhere', true], 'a conversation another process holds is refused as elsewhere, not opened twice');
+    const back = await engine.session(releasing, {}).catch((e) => e);
+    eq([back && back.id, requests().filter((r) => r.method === 'thread/resume' && r.params.threadId === releasing).length], [releasing, 2],
+      'one whose lock is let go a moment later, as by the app-server of the window before a reload, opens on the next try');
+    back.dispose();
 
     eq(await engine.runningElsewhere(held), '', 'without a lock held on this machine nothing is named as running elsewhere');
 

@@ -41,6 +41,9 @@ const LIST_SOURCES = Object.freeze(['cli', 'vscode', 'appServer']);
 const RESUME_RETRY_MS = 2000;
 /* An app-server lets go of a conversation's lock up to about a minute after it was let go. */
 const MOVE_WAIT_MS = 75000;
+/* How long opening a conversation waits for a lock no live process holds, as the app-server of the window before a
+   reload leaves for a few seconds while it exits. */
+const OPEN_WAIT_MS = 20000;
 const MODEL_PAGES = 5;
 /* What the app-server answers to resuming a conversation it has no record of. */
 const NO_RECORD = /no rollout found/i;
@@ -115,7 +118,7 @@ function modelInfoOf(m) {
 
 /*
  * ctx: log, channels(), onDidChangeChannels(fn), storageDir, env (src/engines/contract.js); for tests also spawn,
- * proc (the /proc folder), home, version.
+ * proc (the /proc folder), home, version, openWaitMs (in place of OPEN_WAIT_MS).
  */
 function createEngine(ctx = {}) {
   const log = (line) => { try { if (ctx.log) ctx.log(`codex: ${line}`); } catch (_) { /* not logged */ } };
@@ -211,6 +214,7 @@ function createEngine(ctx = {}) {
       } catch (e) {
         if (!isHeldError(e)) throw e;
         if (Date.now() >= end) throw new EngineError('elsewhere', 'This conversation is open in another Codex process');
+        log(`thread/resume ${id}: its lock is still held, trying again`);
         await new Promise((r) => setTimeout(r, RESUME_RETRY_MS));
       }
     }
@@ -315,7 +319,7 @@ function createEngine(ctx = {}) {
       /* Without its turns, which history() reads when the page asks for them. */
       let r;
       try {
-        r = await resume(s, id, { cwd: opts.cwd || '' });
+        r = await resume(s, id, { cwd: opts.cwd || '', waitMs: Number.isFinite(ctx.openWaitMs) ? ctx.openWaitMs : OPEN_WAIT_MS });
       } catch (e) {
         if (!kept || !NO_RECORD.test(String((e && e.message) || ''))) throw e;
         unsent.drop(id);

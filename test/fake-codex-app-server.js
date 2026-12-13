@@ -15,13 +15,16 @@
  *   "fail"      fails with a context window error
  *   "edit <f>"  asks to change line 2 of file <f> and reports the change as applied or declined
  *   otherwise   replies with text, runs one command and reports usage
- * FAKE_CODEX_HELD names a thread whose resume fails as when another process holds it. FAKE_CODEX_UNKEPT names threads,
+ * FAKE_CODEX_HELD names a thread whose resume fails as when another process holds it, FAKE_CODEX_RELEASING one whose
+ * first resume fails that way and the next succeeds, as a lock an exiting process lets go. FAKE_CODEX_UNKEPT names threads,
  * separated by commas, that Codex has no record of, as one started by an earlier app-server and sent no message.
  */
 const fs = require('fs');
 
 const logFile = process.env.FAKE_CODEX_LOG || '';
 const held = process.env.FAKE_CODEX_HELD || '';
+const releasing = process.env.FAKE_CODEX_RELEASING || '';
+let released = false;
 const unkept = new Set((process.env.FAKE_CODEX_UNKEPT || '').split(',').filter(Boolean));
 let nextServerId = 1000;
 const waitingAnswers = new Map();
@@ -108,6 +111,10 @@ function handle(msg) {
     case 'thread/start': { const t = thread(uuid(), params.cwd || '/w'); threads.set(t.id, t); return reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium' }); }
     case 'thread/resume': {
       if (params.threadId === held) return fail(`failed to acquire thread writer lock: thread ${held} already has an active writer`);
+      if (params.threadId === releasing && !released) {
+        released = true;
+        return fail(`failed to acquire thread writer lock: thread ${releasing} already has an active writer`);
+      }
       if (unkept.has(params.threadId)) return fail(`no rollout found for thread id ${params.threadId}`);
       const t = thread(params.threadId, '/w', [{ id: 't0', status: 'completed', startedAt: 1797000000, completedAt: 1797000050, error: null,
         items: [{ type: 'userMessage', id: 'u0', content: [{ type: 'text', text: 'Earlier question', text_elements: [] }] }, { type: 'agentMessage', id: 'a0', text: 'Earlier answer' }] }]);
