@@ -7,16 +7,20 @@
  * Conversations open in another process (src/engines/codex/holders.js), the Codex engine's part kept in a file of its
  * own (src/engines/codex/features.js):
  *
- *   host record        this window's record in <storage folder>/hosts: the conversations open here, the ones closed
- *                      here in the last minutes, and `stopping` once the engine is disposed, so that another window
- *                      can tell this one is letting a conversation go rather than keeping it open. Written each time a
- *                      conversation opens or closes here; records of extension hosts that have gone are removed.
+ *   host record        this window's record in <storage folder>/hosts/<machine>: the conversations open here, the
+ *                      ones closed here in the last minutes, and `stopping` once the engine is disposed, so that
+ *                      another window can tell this one is letting a conversation go rather than keeping it open.
+ *                      Written each time a conversation opens or closes here; records of this machine's extension
+ *                      hosts that have gone are removed. Another machine's are left alone: machines that share a home
+ *                      folder share the storage folder, and its process ids mean nothing here (holders.js).
  *   held(id, holder)   called by the engine when it does not open `id` because another process holds it. The id is
  *                      watched, and once nothing else holds it, onDidChangeSessions gets { sessionId: id, released:
  *                      true }, for a tab showing it to open it now. Watched every 2 seconds for the first 2 minutes,
- *                      then every 15, for at most 8 hours. Without a lock list (off Linux) only a holder a host record
- *                      names can be followed: the id is released once that window has let it go for the minute Codex
- *                      keeps the lock.
+ *                      then every 15, for at most 8 hours. Only a holder that was named can be followed: one in this
+ *                      machine's lock list, or, without a lock list (off Linux), one a host record names, released
+ *                      once that window has let it go for the minute Codex keeps the lock. A holder no lock list here
+ *                      shows while Codex refuses the conversation runs where this machine cannot see, as on another
+ *                      machine sharing CODEX_HOME, and its letting go cannot be seen either.
  *   listed rows        each listed conversation another process holds gets `elsewhere`, one place: { kind, label,
  *                      detail, running } (docs/protocol.md Session). A holder letting go is left out. While the list has
  *                      been read in the last 10 minutes, the holders of its conversations are read again every 15
@@ -66,6 +70,7 @@ function create(api) {
     if (!H.writeHostRecord(hosts, { pid: hostPid, open: [...openHere], closed: closedHere, stopping })) log(`the host record in ${hosts} could not be written`);
   };
   for (const rec of H.readHostRecords(hosts)) if (rec.pid !== hostPid && !alive(rec.pid)) H.dropHostRecord(hosts, rec.pid);
+  H.dropFlatRecords(hosts);
   if (hosts && H.readHostRecord(hosts, hostPid)) writeRecord();
 
   /* ── watching conversations held elsewhere ── */
@@ -87,8 +92,13 @@ function create(api) {
       const h = H.holderOfThread(id, optsFor(null, text === null ? {} : { text, locks: H.heldLocks(text) }));
       if (h) { w.known = true; continue; }
       watched.delete(id);
-      /* Without a lock list, a holder no record named stays unknown, and its letting go cannot be seen. */
-      if (text === null && !w.known) { log(`${id}: its holder cannot be followed on this system`); continue; }
+      /* A holder that was never named stays unknown, and its letting go cannot be seen: without a lock list, one no
+         record names; with one, a holder it does not list, which Codex's refusal showed is there. */
+      if (!w.known) {
+        log(text === null ? `${id}: its holder cannot be followed on this system`
+          : `${id}: no process in this machine's lock list holds it, as when another machine sharing its Codex home has it open, so its holder cannot be followed from here`);
+        continue;
+      }
       log(`${id} is no longer held elsewhere: it can be opened here`);
       api.fireSessions({ sessionId: id, released: true });
     }

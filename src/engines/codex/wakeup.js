@@ -19,6 +19,13 @@
  * that turn is over. Only conversations open in this window are woken: Codex's writer lock lets one process at a time
  * load a conversation, so no other window sends the same wake-up, and one nobody has open is not started for it.
  *
+ * Machines that share a home folder share the data folder. Codex's writer lock is a flock(), which Linux's NFS client
+ * passes to the server unless the mount keeps locks local (`nolock`, `local_lock=flock` or `all`); with such a mount two
+ * machines can have the same conversation open. So a send is claimed first: <thread>.waking, a folder made with mkdir (atomic on NFS too), holding
+ * owner.json { pid, host, at }; the one that makes it reads <thread>.woke again, sends only if the wake-up is still due,
+ * writes firedAt and removes the claim. A machine that finds the claim there leaves the send to its holder; a claim older
+ * than CLAIM_STALE_MS, left by a machine that went away mid-send, is moved aside and taken.
+ *
  * When the user stops a turn (turn/completed with the status interrupted), the conversation's wake-up pauses until a
  * turn starts again, and the send waiting for that turn's end is dropped. One past its expiry is deleted, and so is a
  * deleted conversation's (thread/deleted). While ctx.codexSettings() gives wakeUps: false (the token mode, or its
@@ -39,13 +46,18 @@
  *
  * ctx.wakeupTiming, for tests: { now, tickMs, settleMs }, read each time; a tickMs of 0 starts no timer.
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { hostName } = require('../../agent-host/dirs');
 
 const PLAN_FOLDER = 'agent-work-plan-agent-plus';
 const SUFFIX = '.wakeup';
 const STATE = '.woke';
+const CLAIM = '.waking';
+/* A claim is held for as long as it takes to read and write one small file. */
+const CLAIM_STALE_MS = 60e3;
 /* The first line of every message a wake-up sends, as Codex Plus wrote it, so that a conversation it woke reads the same. */
 const PREFIX = '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything '
   + 'waiting for one.]\n';
@@ -59,8 +71,9 @@ function readJson(file) {
   try { const v = JSON.parse(fs.readFileSync(file, 'utf8')); return v && typeof v === 'object' ? v : null; } catch (_) { return null; }
 }
 
+/* The temporary name carries the machine as well as the process: two machines sharing the folder can have one id. */
 function writeJson(file, value) {
-  const tmp = `${file}.${process.pid}.tmp`;
+  const tmp = `${file}.${hostName()}.${process.pid}.tmp`;
   try { fs.writeFileSync(tmp, JSON.stringify(value)); fs.renameSync(tmp, file); } catch (_) { try { fs.unlinkSync(tmp); } catch (e) { /* gone */ } }
 }
 
@@ -91,6 +104,29 @@ function stateOf(dir, w) {
 }
 
 const nextOf = (w, st) => (st.pausedMs ? 0 : Math.max(w.setMs, st.firedMs) + w.everyMinutes * 60e3);
+
+/* Claims the send of wake-up `thread` in folder `dir`: a function that gives the claim up, or null when another window,
+   here or on another machine, holds it. */
+function claim(dir, thread) {
+  const at = path.join(dir, `${thread}${CLAIM}`);
+  for (let tries = 0; tries < 2; tries++) {
+    try {
+      fs.mkdirSync(at);
+      try { fs.writeFileSync(path.join(at, 'owner.json'), JSON.stringify({ pid: process.pid, host: hostName(), at: Date.now() })); } catch (_) { /* held by age alone */ }
+      return () => { try { fs.rmSync(at, { recursive: true, force: true }); } catch (_) { /* taken over */ } };
+    } catch (e) {
+      if (!e || e.code !== 'EEXIST') return null;
+    }
+    let stale = false;
+    try { stale = Date.now() - fs.statSync(at).mtimeMs > CLAIM_STALE_MS; } catch (_) { continue; }
+    if (!stale) return null;
+    /* Moved aside first, so that of two windows taking it over only one does. */
+    const aside = `${at}.stale-${crypto.randomBytes(4).toString('hex')}`;
+    try { fs.renameSync(at, aside); } catch (_) { return null; }
+    fs.rmSync(aside, { recursive: true, force: true });
+  }
+  return null;
+}
 
 function wakeupMessage(text) {
   const t = String(text == null ? '' : text).replace(/\r\n/g, '\n');
@@ -206,9 +242,16 @@ function create(api) {
     if (r.busy || c.status !== 'idle') return false;
     const left = r.endMs + settleMs() - now();
     if (left > 0) { later(c, left); return false; }
+    const release = claim(dir, c.id);
+    if (!release) return false;
+    try {
+      /* Read again under the claim: another machine with the conversation open may have sent it meanwhile. */
+      const again = stateOf(dir, w);
+      if (again.pausedMs || now() < nextOf(w, again)) return false;
+      writeJson(path.join(dir, `${c.id}${STATE}`), { firedAt: now() });
+    } finally { release(); }
     drop(r);
     r.busy = true;
-    writeJson(path.join(dir, `${c.id}${STATE}`), { firedAt: now() });
     Promise.resolve(c.send(PREFIX + w.prompt)).then((end) => {
       if (end && end.reason === 'error') log(`wake-up for ${c.id}: ${(end.error && end.error.message) || 'not sent'}`);
     }, (e) => log(`wake-up for ${c.id}: ${e.message}`));
@@ -220,6 +263,7 @@ function create(api) {
     for (const d of dirs()) {
       try { fs.unlinkSync(path.join(d, `${id}${SUFFIX}`)); had = true; } catch (_) { /* none here */ }
       try { fs.unlinkSync(path.join(d, `${id}${STATE}`)); } catch (_) { /* none here */ }
+      try { fs.rmSync(path.join(d, `${id}${CLAIM}`), { recursive: true, force: true }); } catch (_) { /* none here */ }
     }
     return had;
   }
@@ -322,4 +366,4 @@ function create(api) {
   };
 }
 
-module.exports = { create, wakeupMessage, listed, PREFIX, PLAN_FOLDER, SUFFIX, STATE, TICK_MS, SETTLE_MS };
+module.exports = { create, wakeupMessage, listed, PREFIX, PLAN_FOLDER, SUFFIX, STATE, CLAIM, CLAIM_STALE_MS, TICK_MS, SETTLE_MS };
