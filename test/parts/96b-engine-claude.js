@@ -1077,7 +1077,40 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   }
 }
 
+/* link.js reports a process's exit once its output and error output have been read, so what the program said last is
+   in hand: an exit that comes before the last of its error output waits for it, and a pipe held open past the exit
+   waits only DRAIN_MS. */
+async function linkPart({ eq }) {
+  const { EventEmitter } = require('events');
+  const { PassThrough } = require('stream');
+  const { startLink, DRAIN_MS } = require(path.join(__dirname, '..', '..', 'src', 'engines', 'claude', 'link.js'));
+  const fake = () => {
+    const c = new EventEmitter();
+    c.stdin = new PassThrough(); c.stdout = new PassThrough(); c.stderr = new PassThrough(); c.pid = 4242; c.kill = () => {};
+    return c;
+  };
+  let child = fake();
+  const link = startLink({ command: 'claude', args: [], env: {} }, { spawn: () => child });
+  const seen = [];
+  link.onErrorOutput((t) => seen.push(`stderr:${t}`));
+  link.output.on('data', () => {});
+  const exited = new Promise((r) => link.onExit((code) => { seen.push(`exit:${code}`); r(); }));
+  child.emit('exit', 1, null);
+  child.stderr.end('Not logged in');
+  child.stdout.end();
+  await exited;
+  let late = 0;
+  child = fake();
+  const held = startLink({ command: 'claude', args: [], env: {} }, { spawn: () => child });
+  held.output.on('data', () => {});
+  const t0 = Date.now();
+  await new Promise((r) => { held.onExit(() => { late = Date.now() - t0; r(); }); child.emit('exit', 0, null); });
+  eq([seen, late >= DRAIN_MS - 50 && late < DRAIN_MS + 1000], [['stderr:Not logged in', 'exit:1'], true],
+    'an exit is reported after the error output the program wrote before its pipes closed, and at most a moment after the exit when a pipe stays open');
+}
+
 module.exports = async (h) => {
+  await linkPart(h);
   await launchPart(h);
   await protocolPart(h);
   await mapperPart(h);
