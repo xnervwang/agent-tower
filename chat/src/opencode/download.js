@@ -77,7 +77,7 @@ function abortError() {
  * from the bytes as they arrive. `signal` cancels it, `onProgress(bytes)` is called after each chunk, and `get` stands in
  * for https.get.
  */
-function fetchFile(url, file, { signal, onProgress, userAgent = 'agent-plus-chat', get } = {}, hops = 5) {
+function fetchFile(url, file, { signal, onProgress, userAgent = 'agent-plus', get } = {}, hops = 5) {
   const getter = get || require('https').get;
   const { pipeline } = require('stream');
   return new Promise((resolve, reject) => {
@@ -156,7 +156,7 @@ const runs = (p, platform) => {
  *   fetch, unpack, isAlive     fetchFile, extract and the process check, replaceable in tests
  */
 async function download({ root = paths.root(), platform = process.platform, arch = process.arch, musl, signal, onProgress, onStep,
-  userAgent = 'agent-plus-chat', fetch = fetchFile, unpack = extract, isAlive = processAlive } = {}) {
+  userAgent = 'agent-plus', fetch = fetchFile, unpack = extract, isAlive = processAlive } = {}) {
   const a = asset(platform, arch, musl);
   if (!a) return { ok: false, said: `OpenCode ${VERSION} is not published for ${platform} ${arch}.` };
   const target = home(root);

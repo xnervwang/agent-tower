@@ -41,7 +41,6 @@
  *   src/host/agent-stop.js        the agent map's Stop button for those processes (Linux)
  *   src/host/messages.js          whether a conversation open here made the request to message another one
  *   src/host/unsent.js            messages a window kept when it closed, sent once the conversation opens again
- *   src/host/update-notice.js     telling the window that a later version of the extension is installed
  *
  * AGENT_PLUS_CHAT_TEST_BACKEND, an absolute path to a module shaped like src/opencode/index.js, stands in for OpenCode in
  * the window tests; AGENT_PLUS_CHAT_TEST_CONTROL makes activate() return a few internals for them.
@@ -96,7 +95,6 @@ const { createTrustGate } = require('./src/host/trust-gate');
 const { createOpenCodeDownload } = require('./src/host/opencode-download');
 const { createProviderLogin, loginOutcome } = require('./src/host/provider-login');
 const noticeTime = require('./src/shared/notice-time');
-const updateNotice = require('./src/host/update-notice');
 /* src/opencode/ is loaded only once OpenCode is needed (Restricted Mode loads none of it). */
 const loginLaunch = (o) => require('./src/opencode/login').loginLaunch(o);
 const mentions = require('./src/host/mentions');

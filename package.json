@@ -164,8 +164,8 @@
         "command": "agentPlus.chat.newConversationInEditor",
         "title": "Agent Plus: New Conversation",
         "icon": {
-          "light": "images/editor-title-light.svg",
-          "dark": "images/editor-title-dark.svg"
+          "light": "chat/images/editor-title-light.svg",
+          "dark": "chat/images/editor-title-dark.svg"
         }
       },
       {

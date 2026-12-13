@@ -130,7 +130,8 @@ test('once trust is granted it starts without a reload, and the chat tab already
   assert.strictEqual(sources[0], api.test.source);
 
   /* The tab that showed the Restricted Mode page now shows the chat page of its conversation. */
-  await settle(200);
+  /* The page is built once the conversation has opened, which takes longer while many tests run at once. */
+  for (let i = 0; i < 50 && !/media\/chat\.js/.test(panel.webview.html); i++) await settle(100);
   assert.strictEqual(api.test.waitingTabs(), 0);
   assert.match(panel.webview.html, /media\/chat\.js/, 'the chat page is in the tab');
   assert.strictEqual(panel.webview.options.enableScripts, true);
