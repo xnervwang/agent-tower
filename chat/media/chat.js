@@ -2934,7 +2934,8 @@
     const dot = C.mapDot(m) || 'working';
     bgEl.dataset.dot = dot;
     bgSum.textContent = C.mapSummary(m);
-    bgSum.title = PILL_TITLE[dot];
+    /* The whole line too, which a narrow pill cuts short. */
+    bgSum.title = `${bgSum.textContent}\n${PILL_TITLE[dot]}`;
     const was = bgList.querySelector('.map-body');
     const scrolled = was ? was.scrollTop : 0;
     const focused = bgList.contains(document.activeElement);

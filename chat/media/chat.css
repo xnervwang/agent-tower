@@ -2559,10 +2559,14 @@ body.vscode-high-contrast .ring:not(.high) .fill {
   overflow: visible;
   position: static;
 }
+/* The pill lets its dialog out, so its line clips itself: a Codex conversation's can list commands, a codex exec, a
+   wake-up and a goal. */
 #background > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
   list-style: none;
 }
@@ -2571,6 +2575,9 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 }
 #background > summary::before {
   content: '';
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: 1px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
