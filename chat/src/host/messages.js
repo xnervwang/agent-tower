@@ -14,13 +14,14 @@
  *   Claude Code  message.py send --to <key> with the message in a here-document, run from its Bash tool
  *                (src/host/shell-calls.js reads the command back)
  *
- * This watches each conversation open in this window for those calls, as src/host/retitle.js watches set_title's, and
+ * This watches each conversation open here for those calls, as src/host/retitle.js watches set_title's, and
  * confirms a request to send only when that conversation's own events hold a call with the same `to` and the same
  * text, made around the time the request was written, and made the way the request says (`via` 'tool' or 'command').
  * A subagent's calls are not the conversation's: the engines report them inside `subagent` events, which are not read.
- * Each call confirms one request.
+ * Each call confirms one request. "Here" is a window's chat pages, or the conversation host, which feeds it the events
+ * of the conversations it runs (Agent Plus's src/agent-host/checks.js).
  *
- * No editor API here.
+ * No editor API here: the conversation host loads this file too.
  */
 const { messageSends } = require('./shell-calls');
 

@@ -44,13 +44,21 @@ If no window shows the current lead when you confirm, the supervisor in front ta
 
 ## Ask a supervisor to act
 
-You can ask a supervisor to pass on a message; rename, close, open or resume a conversation; take or hand over the lead; change a conversation's model; or change its own list. The VS Code window that shows the supervisor carries out the request. It first asks the supervisor's own agent extension to confirm that the request came from the supervisor conversation itself.
+You can ask a supervisor to pass on a message; rename, close, open or resume a conversation; take or hand over the lead; change a conversation's model; or change its own list. The VS Code window that shows the supervisor carries out the request unless the background process carries it out instead, as described in [Supervisors in the background](#supervisors-in-the-background). It first asks the supervisor's own agent extension to confirm that the request came from the supervisor conversation itself.
 
 For a change to the supervisor's own list, a model change or a rename you asked for, you must have typed in the supervisor conversation in the 30 minutes before the request. When the supervisor passes on your message, the receiving conversation gets it as a message from you, with a first line naming the supervisor.
 
+## Supervisors in the background
+
+`agentPlus.chat.runInBackground` is on by default. Only OpenCode conversations run in the background process. Claude Code and Codex run in the VS Code window. With the setting on and only OpenCode conversations on this machine, the background process handles supervisors' requests, sends notices and passes messages. Even with all windows closed, a supervisor woken by a timer can pass messages to conversations it leads. It gets notices whether or not a window shows it.
+
+A VS Code window asks the background process to take over. It checks when its conversation list changes and every 30 seconds. It asks for control back if you turn the setting off or another agent's conversation appears. Only one side handles requests at a time. If the background process stops, windows take over. Windows keep the Supervisor panel and pass your ticks and switches to the background process.
+
+A supervisor can start a conversation in the background process in any folder on this machine. A connected window closes tabs, shows resumed or new conversations whose folder is its first folder, and marks new conversations as temporary. Without one, plan row drafts and archives are not carried out. If the recipient awaits approval or an answer, the message is not delivered and the supervisor is told why.
+
 ## See when a conversation needs attention
 
-Your supervisor receives notices only while it is open in a VS Code window. Each notice says it is not a message from you. The supervisor gets at most one notice per minute, with the changes from that interval. It receives a notice when:
+Your supervisor receives notices only while it is open in a VS Code window unless the background process runs it, in which case it receives notices whether or not a window shows it. Each notice says it is not a message from you. The supervisor gets at most one notice per minute, with the changes from that interval. It receives a notice when:
 
 - A conversation it leads starts waiting for you. The notice says what it needs, such as approval to run a tool.
 - A work plan in a conversation it leads has a question for you that the supervisor has not heard about, or drops a question it has heard about. A question given to one supervisor is not given to another.
@@ -62,7 +70,7 @@ Your supervisor receives notices only while it is open in a VS Code window. Each
 
 To move conversations from one supervisor to another, you must untick them in one supervisor's panel and tick them in the other's, because Agent Plus cannot move them at a supervisor's request. While Agent Plus keeps the supervisors, a supervisor cannot suggest a draft answer or archive conversations.
 
-A supervisor can open a new conversation only in the VS Code window that shows the supervisor, and only if that window's first folder is the folder requested. Agent Plus carries out a supervisor's requests only while the supervisor is open in a VS Code window.
+When VS Code windows carry out requests, a supervisor can open a new conversation only in the VS Code window that shows the supervisor, and only if that window's first folder is the folder requested. In that case Agent Plus carries out requests only while the supervisor is open in a VS Code window; for requests that the background process carries out, see [Supervisors in the background](#supervisors-in-the-background).
 
 ## See also
 

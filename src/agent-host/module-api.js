@@ -1,0 +1,276 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What the conversation host gives the modules that run in it (host.js deps.modules), beyond conversations(), open(),
+ * send(), onEvent(), windows() and log():
+ *
+ *   sessions()             the session table of src/supervisors/service.js: [{ key, sourceId, sessionId, engine, label,
+ *                          title, cwd, activity, running, waitingFor, lastUserAt, lastActiveAt, plan, open, shown,
+ *                          supervises }]. `key` as src/supervisors/keys.js makes it, OpenCode's with the source id in
+ *                          use (src/source-ids.js). The conversations the host has open come first, `open` and
+ *                          `running`: a message reaches them whether or not a window shows them (`shown`). The others
+ *                          come from the engines' lists as stopped; that list is read again in the background once it
+ *                          is LIST_MS old, so a call never waits.
+ *   hostKeyOf(sourceId, sessionId), sessionKeyOf(hostKey)
+ *                          a conversation's key in the host (`<engine>:<id>`) and in the session table
+ *   record(hostKey)        { key, id, engine, title, cwd, status, waitingKind, waitingTool, lastUserAt, state, attached },
+ *                          or null when the host does not have it open
+ *   create(cwd, opts)      a new conversation, open in the host: { key, id, engine, epoch, seq, snap }
+ *   deliver(hostKey, text) hands `text` to the conversation as the user's next message without waiting for the turn:
+ *                          { outcome: 'submitted' }, or 'notReceived' when the host does not have it open or it waits
+ *                          for an approval or an answer (`waiting` true). A message from another conversation
+ *                          (chat/src/shared/message-line.js) to one that runs tools without asking goes into its
+ *                          message box in a window that shows it, for the user to send (`drafted`)
+ *   setModel(hostKey, { model, effort })
+ *                          the result shape of src/set-model.js resultOf(); for a conversation the host does not have
+ *                          open, the choice is kept for when it opens (the backend's keepSupervisorChoice)
+ *   rename(hostKey, title) { outcome: 'done' } or 'refused' with a reason
+ *   close(hostKey, { abort }) the host lets go of it, stopping what runs when `abort`
+ *   events(hostKey, since) { epoch, seq, full, events }: [{ seq, ev }] after `since` while the ring has them, else every
+ *                          event so far as plain events, with `full`; null when the host does not have it open
+ *   windowAction(name, args, { key })
+ *                          what only a window can do (window-actions.js), asked first of the windows attached to
+ *                          conversation `key`
+ *   handle(name, fn)       answers the windows' request `module { name, args }` with fn(args, { pid }); { dispose }
+ *
+ * No editor API here.
+ */
+const path = require('path');
+const sourceIds = require('../source-ids');
+
+const LIST_MS = 15000;
+const ENGINE_OF_SOURCE = Object.freeze({ 'claude-code': 'claude', codex: 'codex' });
+const SOURCE_OF_ENGINE = Object.freeze({ claude: 'claude-code', codex: 'codex' });
+const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+
+const sourceIdOf = (engine) => (engine === 'opencode' ? sourceIds.opencodeId() : SOURCE_OF_ENGINE[engine] || '');
+const engineOfSource = (sourceId) => (sourceIds.isOpencode(sourceId) ? 'opencode' : ENGINE_OF_SOURCE[sourceId] || '');
+
+/* The plan file of conversation `id` of `engine`, as the chat pages find it, or ''. */
+function planOf(engine, id) {
+  try {
+    if (engine === 'opencode') return require('../../chat/src/workplan').planPath(id) || '';
+    const es = require('../../chat/src/host/engine-source');
+    const agent = es.AGENTS.find((a) => a.engine === engine);
+    return agent ? path.join(es.planDirFor(agent), `${id}.json`) : '';
+  } catch (_) { return ''; }
+}
+
+/* Why a conversation does not take a message now: it waits for an approval or an answer; '' when it takes one. */
+function waitingWhy(conv) {
+  if (!conv || conv.status !== 'waiting') return '';
+  if (conv.waitingKind === 'question') return 'it is waiting for the user to answer a question';
+  const tool = String(conv.waitingTool || '').slice(0, 80);
+  return tool ? `it is waiting for the user to approve ${tool}` : 'it is waiting for the user to approve a tool';
+}
+
+/*
+ * inner (host.js): records (Map of host key to record), open(id, cwd), create(cwd, opts), close(rec, opts), backend(),
+ * stateOf(rec), recordOut(rec), send(key, text) (the host's send request), actions (window-actions.js),
+ * runsUnasked(engine) (null when that cannot be told), now(), log(line).
+ */
+function createModuleApi(inner) {
+  const log = (line) => { try { inner.log(line); } catch (_) { /* not logged */ } };
+  const now = inner.now || Date.now;
+  const requests = new Map();
+  let listed = [];
+  let listedAt = 0;
+  let listing = null;
+
+  const keyOf = (rec) => {
+    const keys = require('../supervisors/keys');
+    return keys.keyOf(sourceIdOf(rec.engine), rec.id);
+  };
+  const hostKeyOf = (sourceId, sessionId) => {
+    const e = engineOfSource(sourceId);
+    return e && sessionId ? `${e}:${sessionId}` : '';
+  };
+  const sessionKeyOf = (hostKey) => {
+    const s = String(hostKey || '');
+    const i = s.indexOf(':');
+    if (i < 0) return '';
+    const keys = require('../supervisors/keys');
+    return keys.keyOf(sourceIdOf(s.slice(0, i)), s.slice(i + 1));
+  };
+
+  function relist() {
+    if (listing) return listing;
+    const b = inner.backend();
+    if (!b || typeof b.listSessions !== 'function') return Promise.resolve();
+    listing = Promise.resolve().then(() => b.listSessions()).then((rows) => {
+      listed = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.id === 'string' && r.id);
+      listedAt = now();
+    }, (e) => { listedAt = now(); log(`the session list for the host's modules: ${(e && e.message) || e}`); }).finally(() => { listing = null; });
+    return listing;
+  }
+
+  function waitingFor(conv) {
+    if (!conv || conv.status !== 'waiting') return null;
+    if (conv.waitingKind === 'question') return { kind: 'question' };
+    const tool = String(conv.waitingTool || '').slice(0, 80);
+    return tool ? { kind: 'permission', tool } : { kind: 'permission' };
+  }
+
+  function sessions() {
+    if (now() - listedAt >= LIST_MS) relist();
+    const b = inner.backend();
+    const child = (id) => { try { return !!b && typeof b.isChild === 'function' && b.isChild(id) === true; } catch (_) { return false; } };
+    const out = [];
+    const seen = new Set();
+    for (const rec of inner.records.values()) {
+      const key = keyOf(rec);
+      if (!key || child(rec.id)) continue;
+      seen.add(rec.id);
+      const c = rec.conv;
+      out.push({ key, sourceId: sourceIdOf(rec.engine), sessionId: rec.id, engine: rec.engine, label: LABELS[rec.engine] || rec.engine,
+        title: String(c.title || ''), cwd: String(c.cwd || ''), activity: inner.stateOf(rec), running: true, waitingFor: waitingFor(c),
+        lastUserAt: Number(c.lastUserAt) || 0, lastActiveAt: Number(rec.lastActiveAt) || 0, plan: planOf(rec.engine, rec.id),
+        open: true, shown: rec.clients.size > 0, supervises: true });
+    }
+    for (const r of listed) {
+      if (seen.has(r.id) || child(r.id)) continue;
+      const engine = String(r.engine || (b && typeof b.engineOf === 'function' ? b.engineOf(r.id) : '') || 'opencode');
+      const key = require('../supervisors/keys').keyOf(sourceIdOf(engine), r.id);
+      if (!key) continue;
+      out.push({ key, sourceId: sourceIdOf(engine), sessionId: r.id, engine, label: LABELS[engine] || engine, title: String(r.title || ''),
+        cwd: String(r.cwd || ''), activity: 'stopped', running: false, waitingFor: null, lastUserAt: Number(r.lastUserAt) || 0,
+        lastActiveAt: Number(r.lastActiveAt) || 0, plan: planOf(engine, r.id), open: false, shown: false, supervises: true });
+    }
+    return out;
+  }
+
+  function record(hostKey) {
+    const rec = inner.records.get(String(hostKey || ''));
+    if (!rec) return null;
+    const c = rec.conv;
+    return { key: rec.key, id: rec.id, engine: rec.engine, title: String(c.title || ''), cwd: String(c.cwd || ''), status: c.status === 'working' || c.status === 'waiting' ? c.status : 'idle',
+      waitingKind: String(c.waitingKind || ''), waitingTool: String(c.waitingTool || ''), lastUserAt: Number(c.lastUserAt) || 0, state: inner.stateOf(rec), attached: rec.clients.size };
+  }
+
+  const shownBy = (rec) => (c) => !!rec && rec.clients.has(c);
+  const windowAction = (name, args, { key } = {}) => inner.actions.run(name, args, { prefer: shownBy(inner.records.get(String(key || ''))) });
+
+  /* Whether conversation `rec` runs tools without asking: its own answer, else its engine's; true when unknown. */
+  function unasked(rec) {
+    let v = null;
+    try { if (typeof rec.conv.runsUnasked === 'function') v = rec.conv.runsUnasked(); } catch (_) { v = null; }
+    if (v === null || v === undefined) { try { v = inner.runsUnasked ? inner.runsUnasked(rec.engine) : null; } catch (_) { v = null; } }
+    return v !== false;
+  }
+
+  async function deliver(hostKey, text) {
+    const rec = inner.records.get(String(hostKey || ''));
+    if (!rec) return { outcome: 'notReceived', reason: 'it is not running in the conversation host' };
+    const why = waitingWhy(rec.conv);
+    if (why) return { outcome: 'notReceived', reason: why, waiting: true };
+    const body = String(text || '');
+    let message = false;
+    try { message = require('../../chat/src/shared/message-line').isMessage(body); } catch (_) { message = false; }
+    if (message && unasked(rec)) {
+      const r = await windowAction('deliver', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, text: body }, { key: rec.key });
+      if (r.outcome === 'noWindow') return { outcome: 'notReceived', reason: 'it runs tools without asking, so a message from another conversation waits in its message box for the user, and no VS Code window shows it' };
+      return r;
+    }
+    try {
+      Promise.resolve(inner.send(rec.key, body)).catch(() => {});
+    } catch (e) {
+      return { outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) };
+    }
+    return { outcome: 'submitted', reason: '' };
+  }
+
+  const effortOf = (conv) => {
+    try { const o = (typeof conv.options === 'function' ? conv.options() : []).find((x) => x && x.id === 'effort'); return o ? String(o.value || '') : ''; } catch (_) { return ''; }
+  };
+
+  async function setModel(hostKey, { model = '', effort = '' } = {}) {
+    const out = (outcome, reason, extra = {}) => Object.assign({ outcome, reason, model: '', effort: '', label: '', from: { model: '', effort: '' } }, extra);
+    const want = String(model || '').trim(), level = String(effort || '').trim();
+    const key = String(hostKey || '');
+    const rec = inner.records.get(key);
+    const b = inner.backend();
+    if (!rec) {
+      const id = key.slice(key.indexOf(':') + 1);
+      if (!b || typeof b.keepSupervisorChoice !== 'function') return out('refused', 'it is not running in the conversation host');
+      const kept = await Promise.resolve(b.keepSupervisorChoice(id, { model: want, effort: level })).catch(() => false);
+      return kept ? out('kept', 'it is not running; it takes the choice when it next opens', { model: want, effort: level }) : out('refused', 'it is not running, and the choice could not be kept');
+    }
+    const conv = rec.conv;
+    const from = { model: typeof conv.getModel === 'function' ? String(conv.getModel() || '') : '', effort: effortOf(conv) };
+    let label = '';
+    if (want) {
+      let list = [];
+      try { list = b && typeof b.listModels === 'function' ? await b.listModels() : []; } catch (_) { list = []; }
+      const mine = (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string' && require('../engines/index').engineOfModel(m) === rec.engine);
+      const found = mine.find((m) => m.id === want) || mine.find((m) => m.invokeId === want || m.id.endsWith(`/${want}`)) || mine.find((m) => String(m.name || '').toLowerCase() === want.toLowerCase());
+      if (!found) return out('refused', `${LABELS[rec.engine] || rec.engine} has no model named "${want}"`, { from });
+      try { await conv.setModel(found); } catch (e) { return out('failed', String((e && e.message) || e).slice(0, 200), { from }); }
+      label = String(found.name || found.id);
+    }
+    if (level) {
+      const opt = (() => { try { return (typeof conv.options === 'function' ? conv.options() : []).find((x) => x && x.id === 'effort'); } catch (_) { return null; } })();
+      if (opt && typeof conv.setOption === 'function') {
+        const v = (opt.values || []).find((x) => x && (x.value === level || String(x.name || '').toLowerCase() === level.toLowerCase()));
+        if (!v) return out('refused', `the model has no effort "${level}"`, { from });
+        try { await conv.setOption('effort', v.value); } catch (e) { return out('failed', String((e && e.message) || e).slice(0, 200), { from }); }
+      } else if (typeof conv.preferEffort === 'function') conv.preferEffort(level);
+      else return out('refused', 'the model has no effort levels', { from });
+    }
+    return out('submitted', '', { model: typeof conv.getModel === 'function' ? String(conv.getModel() || '') : want, effort: effortOf(conv) || level, label, from });
+  }
+
+  async function rename(hostKey, title) {
+    const key = String(hostKey || '');
+    const id = key.slice(key.indexOf(':') + 1);
+    const b = inner.backend();
+    const t = String(title || '').replace(/\s+/g, ' ').trim();
+    if (!t) return { outcome: 'refused', reason: 'the title is empty' };
+    if (!b || typeof b.renameSession !== 'function') return { outcome: 'refused', reason: 'its agent cannot rename a conversation' };
+    try { await b.renameSession(id, t); } catch (e) { return { outcome: 'refused', reason: String((e && e.message) || e).slice(0, 200) }; }
+    return { outcome: 'done', reason: '' };
+  }
+
+  function events(hostKey, since = 0) {
+    const rec = inner.records.get(String(hostKey || ''));
+    if (!rec) return null;
+    const n = Number(since) || 0;
+    const tail = n > 0 ? rec.ring.since(n) : null;
+    return { epoch: rec.epoch, seq: rec.ring.seq, full: !tail, events: tail || rec.ring.all() };
+  }
+
+  const api = {
+    sessions,
+    hostKeyOf,
+    sessionKeyOf,
+    sourceIdOf,
+    engineOfSource,
+    record,
+    create: async (cwd, opts) => inner.recordOut(await inner.create(String(cwd || ''), opts || {})),
+    deliver,
+    setModel,
+    rename,
+    close: (hostKey, opts = {}) => { const rec = inner.records.get(String(hostKey || '')); if (rec) inner.close(rec, { abort: opts.abort === true }); return !!rec; },
+    events,
+    windowAction,
+    relist,
+    handle(name, fn) {
+      const n = String(name || '');
+      requests.set(n, fn);
+      return { dispose: () => { if (requests.get(n) === fn) requests.delete(n); } };
+    },
+  };
+
+  /* The windows' request `module { name, args }`. */
+  function call(p, c) {
+    const fn = requests.get(String((p && p.name) || ''));
+    if (!fn) { const e = new Error(`no host module answers ${String((p && p.name) || '').slice(0, 60)}`); e.code = 'unsupported'; throw e; }
+    return fn(p.args === undefined ? null : p.args, { pid: (c && c.pid) || 0 });
+  }
+
+  return { api, call };
+}
+
+module.exports = { createModuleApi, sourceIdOf, engineOfSource, planOf, waitingWhy, LIST_MS };

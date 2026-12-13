@@ -1,0 +1,180 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The supervisors in the conversation host (src/agent-host/modules.js, host-supervisors.js), with the fake engine of
+ * test/fake-host-engine.js in a host started in this process and a stand-in switch record. With no window connected: a
+ * supervisor's request confirmed by its own call and carried out, a notice when the conversation it leads waits, a
+ * message held back while it waits, a rename. Then a window booted on the fake VS Code beside the host: it asks the
+ * host to take over, its panel's tick goes to the host, a request and a message are carried out by the host alone;
+ * with agentPlus.chat.runInBackground turned off the window asks the host to hand back, and the next ones are carried
+ * out by the window alone.
+ */
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { boot } = require('../boot');
+
+module.exports = async ({ eq, tmp, root, wait }) => {
+  const H = (f) => require(path.join(root, 'src', 'agent-host', f));
+  const { dirs } = H('dirs.js');
+  const { createHost } = H('host.js');
+  const remote = H('remote.js');
+  const modules = H('modules.js');
+  const owner = H('owner.js');
+  const messages = require(path.join(root, 'src', 'messages.js'));
+  const sourceIds = require(path.join(root, 'src', 'source-ids.js'));
+  const { createFakeEngine } = require(path.join(root, 'test', 'fake-host-engine.js'));
+  const { createBackend: createRouter } = require(path.join(root, 'src', 'engines', 'index.js'));
+  const until = async (f, ms = 8000, step = 25) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
+  const record = (state) => ({ read: () => state, isLegacy: () => state === 'legacy', watch: () => ({ dispose() {} }),
+    withLock: async (fn) => fn({ read: () => state, advance: () => ({ ok: true }) }) });
+
+  /* A host with the modules, configured by a chat window that is then closed. */
+  async function hostWith(base, shared) {
+    const d = dirs(base);
+    const fake = createFakeEngine();
+    const out = { d, fake, api: null, mods: null };
+    const make = modules.create({ engines: ['opencode'], record: record('agent-plus'), shared, confirmMs: 3000, pollMs: 50, passMs: 150, stepMs: 60000,
+      claimLaterMs: 0, verifyMs: 4000, messagePollMs: 100, log: () => {} });
+    out.host = createHost({ d, version: 't', log: () => {}, descendants: async () => 0, idleHostMs: 60000, actionMs: 1000,
+      makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
+      modules: [(a) => { out.api = a; out.mods = make(a); return out.mods; }], runsUnasked: () => false });
+    await out.host.listen();
+    const chat = remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000, engines: { opencode: { channels: () => [], storageDir: base } } });
+    await chat.listSessions();
+    await chat.dispose();
+    await until(() => out.api.windows() === 0);
+    return out;
+  }
+  const userTexts = (api, id) => (api.events(`opencode:${id}`, 0) || { events: [] }).events.filter((e) => e.type === 'userMessage').map((e) => e.text);
+  const relayCall = (to, text, action = 'send') => `call ${JSON.stringify({ name: 'supervise_relay', input: { to, text, action, asked: false } })}`;
+  const writeRelay = (dir, { asker, to, text, action = 'send', term }) => {
+    const id = crypto.randomUUID();
+    fs.writeFileSync(path.join(dir, 'relay', `${id}.v4.json`), JSON.stringify({ id, action, to, text, at: Date.now(), seq: 1, steward: asker, term, caller: asker, via: 'tool',
+      call: { tool: 'supervise_relay', text, to, action, asked: false } }));
+    return id;
+  };
+  const resultOf = async (dir, id, ms = 10000) => {
+    const f = path.join(dir, 'relay', `${id}.result.json`);
+    await until(() => fs.existsSync(f), ms);
+    try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; }
+  };
+  const sid = sourceIds.opencodeId();
+
+  /* ── No window: the host carries the supervisors' requests out ── */
+  {
+    const base = tmp('host-sup');
+    const shared = tmp('shared-sup');
+    const h = await hostWith(base, shared);
+    const S = (await h.api.create(base, {})).id, C = (await h.api.create(base, {})).id;
+    const kS = `${sid}:${S}`, kC = `${sid}:${C}`;
+    const link = remote.connectWindow({ dirs: h.d, version: 't', reconnectMs: 100 });
+    eq(await link.module('modules.state', null), { running: false, engines: ['opencode'] }, 'the host carries nothing out until a window asks');
+    eq(await link.module('modules.run', { on: true }), { running: true }, 'a window asks it to take over');
+    const held = owner.holder(owner.fileOf(shared));
+    eq(!!held && held.pid === process.pid, true, 'and it holds the record, which names its process');
+    await until(() => h.mods.supervisors.service());
+    const svc = h.mods.supervisors.service();
+    eq(svc && svc.dir, path.join(shared, 'supervisors'), "it runs the supervisors over the shared folder's table");
+    const t = await link.module('supervisors.panel', { op: 'tick', args: [kS, kC, true] });
+    eq([t && t.outcome, svc.state().table[kS].manages], ['ticked', [kC]], "a panel's tick, asked of the host, makes the conversation a supervisor of the other");
+    link.dispose();
+    await until(() => h.api.windows() === 0);
+    eq(h.api.windows(), 0, 'no window is connected now');
+
+    await h.api.send(`opencode:${S}`, relayCall(kC, 'Check the build.\nask'));
+    const term = svc.state().leads[kC] ? svc.state().leads[kC].term : 0;
+    const r1 = await resultOf(svc.dir, writeRelay(svc.dir, { asker: kS, to: kC, text: 'Check the build.\nask', term }));
+    eq(r1 && r1.outcome, 'submitted', "the supervisor's request, confirmed by its own call, is carried out with no window");
+    eq(userTexts(h.api, C).some((x) => x.includes('Check the build.')), true, 'and the conversation it leads gets the message');
+    await until(() => (h.api.record(`opencode:${C}`) || {}).status === 'waiting');
+    const told = await until(() => userTexts(h.api, S).find((x) => /^Supervisor notice from Agent Plus/.test(x) && /wait/i.test(x)), 12000);
+    eq(!!told, true, 'the supervisor is told, with no window, that the conversation it leads waits for the user');
+
+    await h.api.send(`opencode:${S}`, relayCall(kC, 'And then this.'));
+    const r2 = await resultOf(svc.dir, writeRelay(svc.dir, { asker: kS, to: kC, text: 'And then this.', term }));
+    eq([r2 && r2.outcome, /waiting/.test((r2 && r2.reason) || '')], ['notReceived', true], 'a message is held back while the conversation waits for an approval, saying so');
+    for (const ev of h.api.events(`opencode:${C}`, 0).events) if (ev.type === 'permission') h.host.records.get(`opencode:${C}`).conv.respondPermission(ev.requestId, 'allowOnce');
+    await until(() => (h.api.record(`opencode:${C}`) || {}).status === 'idle');
+
+    await h.api.send(`opencode:${S}`, relayCall(kC, 'Build check', 'rename'));
+    const r3 = await resultOf(svc.dir, writeRelay(svc.dir, { asker: kS, to: kC, text: 'Build check', action: 'rename', term }));
+    eq([r3 && r3.outcome, h.fake.records.get(C).title], ['submitted', 'Build check'], 'a rename is carried out through the engine');
+
+    const r4 = await resultOf(svc.dir, writeRelay(svc.dir, { asker: kS, to: kC, text: 'Never asked for.', term }));
+    eq(r4 && r4.outcome, 'refused', 'a request the supervisor made no call for is refused');
+
+    await h.host.close({});
+    eq(owner.holder(owner.fileOf(shared)), null, 'a host that closes hands everything back');
+  }
+
+  /* ── A window and the host, one carrying the requests out at a time ── */
+  {
+    const base = tmp('host-switch');
+    const shared = tmp('shared-switch');
+    const had = process.env.AGENT_PLUS_HOST_HOME;
+    process.env.AGENT_PLUS_HOST_HOME = base;
+    const h = await hostWith(base, shared);
+    const S = (await h.api.create(base, {})).id, C = (await h.api.create(base, {})).id;
+    const kS = `${sid}:${S}`, kC = `${sid}:${C}`;
+    let views = null;
+    const b = boot(root, tmp, { home: shared, config: { 'agentPlus.notifications.enabled': false, 'agentPlus.chat.runInBackground': true },
+      views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
+      viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10, switchRecord: record('agent-plus'), messageClaimLaterMs: 0 } });
+    await until(() => views && views._parts.supervisors());
+    await views._parts.supervisors().step();
+    eq(h.mods.running(), false, 'a window that knows of no conversation yet does not ask the host to take over');
+    const asked = [];
+    const delivered = [];
+    const conv = (sessionId, title) => ({ sessionId, title, cwd: base, lastActiveAt: 1000, running: true, state: 'idle', activity: 'stopped' });
+    b.api.registerSource({ protocol: 1, id: sid, label: 'OpenCode', features: ['supervise', 'messages', 'shows'],
+      listConversations: async () => [conv(S, 'Supervisor'), conv(C, 'Worker')], shows: () => true, canDeliver: () => true,
+      messaging: { generic: true, channels: [] },
+      deliverAnswer: async (sessionId, text) => { delivered.push([sessionId, text]); return { outcome: 'submitted' }; },
+      madeRequest: (...a) => { asked.push(a); return true; } });
+    const listen = b.api.onDidChangeAllConversations(() => {});
+    await until(() => views && views._parts.supervisors().service() && views._parts.supervisors().service().sessions().length === 2);
+    const sup = views._parts.supervisors();
+    await sup.step();
+    await until(() => sup.hostKeeps());
+    eq([sup.hostKeeps(), h.mods.running()], [true, true], 'with runInBackground on and every conversation of an agent that runs in the host, the window asks the host to take over');
+    const wsvc = sup.service();
+    const f = views._parts.focus;
+    f.sourceId = sid; f.sessionId = S;
+    await until(() => h.mods.supervisors.service());
+    await sup.view().act({ type: 'tick', key: kC, on: true });
+    eq(wsvc.state().table[kS] && wsvc.state().table[kS].manages, [kC], "the panel's tick goes to the host, which writes the table the window shows");
+
+    await h.api.send(`opencode:${S}`, relayCall(kC, 'Host, carry this.'));
+    const hsvc = h.mods.supervisors.service();
+    const term = hsvc.state().leads[kC] ? hsvc.state().leads[kC].term : 0;
+    const id1 = writeRelay(hsvc.dir, { asker: kS, to: kC, text: 'Host, carry this.', term });
+    await wsvc.take();
+    const r1 = await resultOf(hsvc.dir, id1);
+    eq([r1 && r1.outcome, asked.length, delivered.length, userTexts(h.api, C).filter((x) => x.includes('Host, carry this.')).length], ['submitted', 0, 0, 1],
+      'while the host keeps them, it alone carries a request out: the window neither confirms nor delivers it');
+    await h.api.send(`opencode:${S}`, `call ${JSON.stringify({ name: 'message_conversation', input: { to: kC, text: 'A note between us.' } })}`);
+    const m1 = messages.writeRequest(shared, { kind: 'send', from: { sourceId: sid, sessionId: S }, to: kC, text: 'A note between us.', via: 'tool' });
+    await until(() => fs.existsSync(path.join(shared, 'messages', `${m1}.result.json`)));
+    const mr1 = JSON.parse(fs.readFileSync(path.join(shared, 'messages', `${m1}.result.json`), 'utf8'));
+    eq([mr1.outcome, asked.filter((a) => a[1] === 'send').length, delivered.length], ['submitted', 0, 0], 'and a message between conversations as well');
+
+    b.control.state.config['agentPlus.chat.runInBackground'] = false;
+    await sup.step();
+    await until(() => !sup.hostKeeps() && !h.mods.running());
+    eq([sup.hostKeeps(), h.mods.running(), owner.holder(owner.fileOf(shared))], [false, false, null], 'with runInBackground off the window asks the host to hand back, and it does');
+    const id2 = writeRelay(hsvc.dir, { asker: kS, to: kC, text: 'Window, carry this.', term: wsvc.state().leads[kC] ? wsvc.state().leads[kC].term : 0 });
+    await wsvc.take();
+    const r2 = await resultOf(hsvc.dir, id2);
+    eq([r2 && r2.outcome, asked.length, delivered.filter(([s2]) => s2 === C).length, userTexts(h.api, C).filter((x) => x.includes('Window, carry this.')).length], ['submitted', 1, 1, 0],
+      'then the window alone carries the next one out, through its own source');
+
+    listen.dispose();
+    b.close();
+    await h.host.close({});
+    if (had === undefined) delete process.env.AGENT_PLUS_HOST_HOME; else process.env.AGENT_PLUS_HOST_HOME = had;
+  }
+};

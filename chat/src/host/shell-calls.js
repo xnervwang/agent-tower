@@ -16,7 +16,7 @@
  * nothing, since the script got something else. Text the script read from a pipe instead of a here-document cannot be
  * computed, and is then found by the command containing it, as Claude Code Plus does.
  *
- * No editor API here.
+ * No editor API here: the conversation host loads this file too.
  */
 
 /* Operators that end a simple command. */

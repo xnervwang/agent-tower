@@ -57,16 +57,21 @@
  *   engineCall { engine, name, args }    one of the engine's remoteCalls (src/engines/contract.js), awaited
  *   convCall { key, name, args }         one of the conversation's remoteCalls, awaited; its snap is sent after
  *
+ *   windowActions { names }               the window actions (window-actions.js) this window takes
+ *   windowResult { id, result }           a window's answer to the windowAction `id`
+ *   module { name, args }                 what a host module answers for `name` (module-api.js handle())
+ *
  * Notifications: event { key, epoch, seq, ev, snap? }, snap { key, epoch, snap }, reset { key, epoch },
  * engineEvent { engine, name, args } when one of an engine's remoteEvents fires,
  * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser, handoff },
- * accountChanged { engine } when that engine's onDidChangeAccountInfo fires.
+ * accountChanged { engine } when that engine's onDidChangeAccountInfo fires, windowAction { id, name, args }.
  *
  * `snap` is what a window reads of a conversation without waiting: { title, status, waitingTool, waitingKind,
  * lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }.
  *
- * deps.modules are the parts that run in the host beside the engines (supervisors, relays and messages between
- * conversations, to come); each is called with moduleApi() and may return { dispose }.
+ * deps.modules are the parts that run in the host beside the engines (the supervisors and the messages between
+ * conversations, modules.js); each is called with moduleApi() and may return { dispose }. What moduleApi() gives
+ * beyond the calls below is in module-api.js.
  */
 const childProcess = require('child_process');
 const crypto = require('crypto');
@@ -81,6 +86,8 @@ const { privateDir, writeSecret, readJson, proof, sameProof, processAlive, remov
 const { PROTOCOLS, instanceDirs } = require('./dirs');
 const { handshake } = require('./client');
 const { createHandoff, newer, readClaim } = require('./handoff');
+const { createModuleApi } = require('./module-api');
+const { createWindowActions } = require('./window-actions');
 
 const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
 const IDLE_HOST_MS = 10 * 60 * 1000;
@@ -149,6 +156,8 @@ function descendants(pid) {
  *   runners                optional: runners.js createRunners(), whose leftovers are cleaned up at the start and
  *                          whose count keeps the host up
  *   modules                optional: [(api) => ({ dispose }?)]
+ *   runsUnasked(engine)    optional: whether that engine's conversations run tools without asking, or null
+ *   actionMs               optional: how long a window has to answer a windowAction
  *   version, log, now, descendants(pid)   descendants is a test seam
  *   build                  the build this host runs (handoff.js), '' when not run from a copy
  *   capabilities           what the hello answer names (test seam; by default ['yield'])
@@ -199,6 +208,8 @@ function createHost(deps) {
     quiet: () => !closing && !inflight && !opening.size && ![...records.values()].some((r) => stateOf(r) !== 'stopped'),
     leave: () => { setImmediate(() => { close({ handoff: true }); }); },
   });
+  const actions = createWindowActions({ send: (c, msg) => send(c, msg), conns: () => authed(), actionMs: deps.actionMs, log: (l) => log(l) });
+  let moduleParts = null;
 
   const authed = () => [...conns].filter((c) => c.authed);
   const send = (c, msg) => write(c.sock, msg, BUFFER_MAX);
@@ -635,6 +646,9 @@ function createHost(deps) {
       if (!newer({ build: o.build, loadedAt: o.loadedAt }, { hostBuild: self.build, hostBuildAt: buildAt })) return { yielding: false, refused: 'notNewer' };
       return { yielding: handoff.want({ build: o.build, loadedAt: o.loadedAt }) };
     },
+    windowActions(p, c) { c.actions = (Array.isArray(p && p.names) ? p.names : []).filter((x) => typeof x === 'string').slice(0, 50); return true; },
+    windowResult(p, c) { return actions.answer(c, p || {}); },
+    module(p, c) { return parts().call(p || {}, c); },
   };
   const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground']);
 
@@ -705,6 +719,7 @@ function createHost(deps) {
     sock.on('close', () => {
       clearTimeout(c.helloTimer);
       conns.delete(c);
+      actions.dropped(c);
       for (const rec of c.records) { rec.clients.delete(c); noteState(rec); }
       c.records.clear();
       reviewHost();
@@ -722,16 +737,24 @@ function createHost(deps) {
     } else if (!idle && hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
   }
 
+  function parts() {
+    if (!moduleParts) {
+      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, recordOut,
+        send: (key, text) => handlers.send({ key, text }), actions, runsUnasked: deps.runsUnasked, now, log });
+    }
+    return moduleParts;
+  }
+
   /* What the host's modules (supervisors and the like) may do. */
   function moduleApi() {
-    return {
+    return Object.assign({}, parts().api, {
       log,
       conversations: () => handlers.conversations(),
       open: async (id) => recordOut(await openRecord(id, '')),
       send: (key, text) => handlers.send({ key, text }),
       onEvent(fn) { eventListeners.add(fn); return { dispose: () => eventListeners.delete(fn) }; },
       windows: () => authed().length,
-    };
+    });
   }
 
   /* ---------- start and stop ---------- */

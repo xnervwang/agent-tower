@@ -16,6 +16,9 @@
  *
  * Once it listens, the host removes the copies of older versions (install.js) and of other Nodes (node.js) that it
  * does not run from: being the only host, nothing else runs from them.
+ *
+ * Beside the engines it runs the host's modules (modules.js): the supervisors and the messages between conversations,
+ * carried out here while a window asks it to.
  */
 const fs = require('fs');
 const path = require('path');
@@ -90,6 +93,14 @@ function main(argv = process.argv.slice(2)) {
     },
     onConfigure: (params) => { contexts.update(params); },
     onRestart: (o) => contexts.setOpenCode(o),
+    modules: [require('./modules').create({ engines: require('./remote').HOST_ENGINES, log })],
+    /* Whether OpenCode's conversations run tools without asking, from the options the windows gave it. */
+    runsUnasked: (engine) => {
+      if (engine !== 'opencode') return null;
+      const c = contexts.contexts().opencode;
+      const o = c && typeof c.opencode === 'function' ? c.opencode() : null;
+      return o ? !require('../../chat/src/opencode/server').asksFirst({ permissions: o.permissions !== false, env: o.env || {} }) : null;
+    },
     onExit: () => { setTimeout(() => process.exit(0), 50); },
   });
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { log(`${sig}: stopping`); host.close({}); });
