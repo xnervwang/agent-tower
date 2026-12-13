@@ -53,7 +53,8 @@ jobs:
           Get-Content C:\ProgramData\ssh\sshd_config | Where-Object { $_ -notmatch '^\s*#' -and $_.Trim() } | ForEach-Object { "sshd_config: $_" }
           # The runner's own account has no password, and sshd's logon for it fails after the key is accepted; a local
           # account of its own with a password logs on.
-          $pw = [guid]::NewGuid().ToString() + 'Aa1!'
+          # At most 14 characters, or net user asks whether to go on.
+          $pw = 'Aa1!' + (Get-Random -Maximum 999999999).ToString().PadLeft(9, '0')
           net user probeuser $pw /add | Out-Null
           net localgroup Administrators probeuser /add | Out-Null
           Restart-Service sshd
