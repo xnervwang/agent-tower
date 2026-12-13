@@ -26,6 +26,22 @@ function refusing(error) {
   });
 }
 
+/*
+ * The chat pages (chat/index.js) start after the core, with their own folder as the extension's: their page, images and
+ * plugin are under chat/. A failure there leaves the core running.
+ */
+function startChat(context, agentPlus, log) {
+  try {
+    const chatContext = Object.create(context, {
+      extensionPath: { value: require('path').join(context.extensionPath, 'chat') },
+      extensionUri: { value: vscode.Uri.joinPath(context.extensionUri, 'chat') },
+    });
+    require('./chat').activate(chatContext, { core: agentPlus });
+  } catch (e) {
+    if (log) log.appendLine(`the chat pages could not start: ${(e && e.stack) || e}`);
+  }
+}
+
 function activate(context) {
   let log = null;
   try {
@@ -41,6 +57,7 @@ function activate(context) {
     const limit = require('./src/request-limit');
     const tokenChoice = require('./src/token-choice');
     const agentPlus = host.start(context, log, { views: views.create, limit: limit.create, tokenMode: tokenChoice.create });
+    startChat(context, agentPlus, log);
     const adopt = () => require('./src/old-settings').adopt(vscode, context).then((written) => {
       for (const [key, scope, value] of written) if (log) log.appendLine(`took over ${key} = ${value} (${scope}) from the old Claude Code extension's setting`);
     }, (e) => { if (log) log.appendLine(`taking over old settings: ${(e && e.message) || e}`); });
@@ -55,6 +72,8 @@ function activate(context) {
   }
 }
 
-function deactivate() {}
+function deactivate() {
+  try { return require('./chat').deactivate(); } catch (_) { return undefined; }
+}
 
 module.exports = { activate, deactivate, refusing };

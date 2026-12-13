@@ -96,6 +96,14 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     return lists;
   }
 
+  /* Calls OpenCode's `name`; without OpenCode, or without that call, gives `otherwise`, or rejects when there is none. */
+  function ocCall(name, otherwise, ...args) {
+    const e = loaded.get('opencode');
+    if (e && typeof e[name] === 'function') return e[name](...args);
+    if (arguments.length > 1) return otherwise;
+    throw new EngineError('notFound', 'OpenCode is not available here');
+  }
+
   const cap = (id, name, method) => {
     const eid = id ? owner.get(id) || fallback : fallback;
     const e = loaded.get(eid);
@@ -144,6 +152,11 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     rewindCommit: (id) => routed(id, 'rewindCommit'),
     rewindClear: (id) => routed(id, 'rewindClear'),
     userMessages: (id) => routed(id, 'userMessages'),
+    /* A supervisor's model and effort for a conversation no window has open; false where its engine cannot keep one. */
+    keepSupervisorChoice: async (id, choice) => {
+      const e = loaded.get(await whose(id));
+      return !!e && typeof e.keepSupervisorChoice === 'function' && (await e.keepSupervisorChoice(id, choice)) === true;
+    },
     /* Without an id these answer for OpenCode (or the only engine); with one, for that conversation's engine. */
     canRename: (id) => cap(id, 'canRename', 'renameSession'),
     canFork: (id) => cap(id, 'canFork', 'forkSession'),
@@ -158,6 +171,19 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
       const e = loaded.get(fallback);
       return e && typeof e.defaultModel === 'function' ? e.defaultModel() : null;
     },
+    /* What only OpenCode has: its Amazon Bedrock status, finding and restarting it, the running one, its MCP servers,
+       folders and credentials. Without OpenCode, the lookups answer null and the rest reject. */
+    bedrockStatus: () => ocCall('bedrockStatus', null),
+    detect: () => ocCall('detect'),
+    restart: (next) => ocCall('restart', undefined, next),
+    info: () => ocCall('info', null),
+    mcpList: () => ocCall('mcpList'),
+    dataPaths: () => ocCall('dataPaths'),
+    credentials: () => ocCall('credentials', null),
+    sessionStore: () => ocCall('sessionStore', null),
+    /* OpenCode's models listed anew (after a sign-in, say), with the other engines' as they are. */
+    refreshModels: async () => (await Promise.all([...loaded].map(([eid, e]) => Promise.resolve().then(() => (eid === 'opencode' && typeof e.refreshModels === 'function' ? e.refreshModels() : e.listModels()))
+      .then((l) => (Array.isArray(l) ? l : []), (err) => { log(`listing ${labelOf(eid)} models failed: ${(err && err.message) || err}`); return []; })))).flat(),
     /* The engine id of a conversation the router has seen, or '' */
     engineOf: (id) => owner.get(id) || '',
     /* An engine's own object, for what only it has (OpenCode's status, restart, MCP list), or null */

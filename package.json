@@ -30,11 +30,21 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "In Restricted Mode the views are read only: answers are not sent and nothing is written to disk."
+      "description": "In Restricted Mode the views are read only: answers are not sent and nothing is written to disk.",
+      "restrictedConfigurations": [
+        "agentPlusChat.opencode.path",
+        "agentPlusChat.opencode.askPermissions",
+        "agentPlusChat.bedrock.profile",
+        "agentPlusChat.bedrock.region",
+        "agentPlusChat.opencode.environment",
+        "agentPlusChat.claude.channels",
+        "agentPlusChat.codex.channels"
+      ]
     }
   },
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onCustomEditor:agentPlusChat.chat"
   ],
   "main": "./extension.js",
   "agentPlus": {
@@ -144,6 +154,154 @@
       {
         "command": "agentPlus.newTemporaryConversation",
         "title": "Agent Plus: New Temporary Conversation"
+      },
+      {
+        "command": "agentPlusChat.newConversation",
+        "title": "New Conversation",
+        "category": "Agent Plus",
+        "icon": "$(add)"
+      },
+      {
+        "command": "agentPlusChat.newConversationInEditor",
+        "title": "Agent Plus: New Conversation",
+        "icon": {
+          "light": "images/editor-title-light.svg",
+          "dark": "images/editor-title-dark.svg"
+        }
+      },
+      {
+        "command": "agentPlusChat.newOpenCodeConversation",
+        "title": "New OpenCode Conversation",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.newClaudeConversation",
+        "title": "New Claude Code Conversation",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.newCodexConversation",
+        "title": "New Codex Conversation",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.openConversation",
+        "title": "Open Conversation",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.renameConversation",
+        "title": "Rename Conversation",
+        "category": "Agent Plus",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "agentPlusChat.forkConversation",
+        "title": "Fork Conversation",
+        "category": "Agent Plus",
+        "icon": "$(repo-forked)"
+      },
+      {
+        "command": "agentPlusChat.chooseModel",
+        "title": "Choose Model for New Conversations",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.testConnection",
+        "title": "Test OpenCode Connection",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.downloadOpenCode",
+        "title": "Download OpenCode 2.4.1",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.setBedrockApiKey",
+        "title": "Set Amazon Bedrock API Key",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.clearBedrockApiKey",
+        "title": "Clear Amazon Bedrock API Key",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.downloadPython",
+        "title": "Download Python for Work Plans",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.findPython",
+        "title": "Look for Python Again for Work Plans",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.showMcpServers",
+        "title": "Show MCP Servers",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.showLogs",
+        "title": "Show Logs",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.toggleFocusView",
+        "title": "Toggle Focus View",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.connectProvider",
+        "title": "Connect a Model Provider",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.signIn",
+        "title": "Sign In to Claude Code or Codex",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.focusInput",
+        "title": "Focus the Message Box",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.blurInput",
+        "title": "Back to the Editor",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.insertAtMention",
+        "title": "Insert @-Mention Reference",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.addToConversation",
+        "title": "Add to Conversation",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.fixWithOpenCode",
+        "title": "Fix with Agent Plus"
+      },
+      {
+        "command": "agentPlusChat.diffAllowOnce",
+        "title": "Allow Once",
+        "category": "Agent Plus",
+        "icon": "$(check)"
+      },
+      {
+        "command": "agentPlusChat.diffAllowInProject",
+        "title": "Allow in This Project",
+        "category": "Agent Plus",
+        "icon": "$(check-all)"
+      },
+      {
+        "command": "agentPlusChat.diffDeny",
+        "title": "Deny",
+        "category": "Agent Plus",
+        "icon": "$(close)"
       }
     ],
     "viewsContainers": {
@@ -323,6 +481,183 @@
         {
           "command": "agentPlus.writeAboutRow",
           "when": "false"
+        },
+        {
+          "command": "agentPlusChat.newConversationInEditor",
+          "when": "false"
+        },
+        {
+          "command": "agentPlusChat.openConversation",
+          "when": "false"
+        },
+        {
+          "command": "agentPlusChat.renameConversation",
+          "when": "false"
+        },
+        {
+          "command": "agentPlusChat.forkConversation",
+          "when": "activeCustomEditorId == agentPlusChat.chat && agentPlusChat.canFork && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.diffAllowOnce",
+          "when": "false"
+        },
+        {
+          "command": "agentPlusChat.diffAllowInProject",
+          "when": "false"
+        },
+        {
+          "command": "agentPlusChat.diffDeny",
+          "when": "false"
+        },
+        {
+          "command": "agentPlusChat.newConversation",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.chooseModel",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.testConnection",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.downloadOpenCode",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.setBedrockApiKey",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.clearBedrockApiKey",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.downloadPython",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.findPython",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.showMcpServers",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.showLogs",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.toggleFocusView",
+          "when": "activeCustomEditorId == 'agentPlusChat.chat' && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.connectProvider",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.focusInput",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.blurInput",
+          "when": "false"
+        },
+        {
+          "command": "agentPlusChat.insertAtMention",
+          "when": "editorIsOpen && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.addToConversation",
+          "when": "false"
+        },
+        {
+          "command": "agentPlusChat.fixWithOpenCode",
+          "when": "false"
+        },
+        {
+          "command": "agentPlusChat.newOpenCodeConversation",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.newClaudeConversation",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.newCodexConversation",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlusChat.signIn",
+          "when": "isWorkspaceTrusted"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "agentPlusChat.renameConversation",
+          "when": "resourceScheme == agentpluschat-session && agentPlusChat.canRename",
+          "group": "1_agentPlusChat@1"
+        },
+        {
+          "command": "agentPlusChat.forkConversation",
+          "when": "resourceScheme == agentpluschat-session && agentPlusChat.canFork",
+          "group": "1_agentPlusChat@2"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "agentPlusChat.diffAllowOnce",
+          "when": "resourceScheme =~ /^agentpluschat-diff$/i && resourcePath in agentPlusChat.openDiffs",
+          "group": "navigation@1"
+        },
+        {
+          "command": "agentPlusChat.diffAllowInProject",
+          "when": "resourceScheme =~ /^agentpluschat-diff$/i && resourcePath in agentPlusChat.openDiffs",
+          "group": "navigation@2"
+        },
+        {
+          "command": "agentPlusChat.diffDeny",
+          "when": "resourceScheme =~ /^agentpluschat-diff$/i && resourcePath in agentPlusChat.openDiffs",
+          "group": "navigation@3"
+        },
+        {
+          "command": "agentPlusChat.renameConversation",
+          "when": "activeCustomEditorId == agentPlusChat.chat && agentPlusChat.canRename",
+          "group": "1_agentPlusChat@1"
+        },
+        {
+          "command": "agentPlusChat.forkConversation",
+          "when": "activeCustomEditorId == agentPlusChat.chat && agentPlusChat.canFork",
+          "group": "1_agentPlusChat@2"
+        },
+        {
+          "command": "agentPlusChat.newConversationInEditor",
+          "when": "isWorkspaceTrusted",
+          "group": "navigation"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "agentPlusChat.forkConversation",
+          "when": "webviewId == 'agentPlusChat.chat' && agentPlusChat.canFork",
+          "group": "1_agentPlusChat@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "agentPlusChat.addToConversation",
+          "when": "isWorkspaceTrusted && (resourceScheme == file || resourceScheme == vscode-remote)",
+          "group": "5_chat@3"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "agentPlusChat.addToConversation",
+          "when": "isWorkspaceTrusted && !explorerResourceIsFolder && !explorerResourceIsRoot && (resourceScheme == file || resourceScheme == vscode-remote)",
+          "group": "5_chat@3"
         }
       ]
     },
@@ -454,6 +789,253 @@
           "minimum": 1,
           "maximum": 100,
           "markdownDescription": "How many messages two conversations can send each other in a row before the next one is refused; messages through Agent Plus and through Claude Code's `SendMessage` both count. The count starts again once you write in either conversation."
+        },
+        "agentPlusChat.model": {
+          "type": "string",
+          "default": "",
+          "description": "Model for new conversations, as provider/model, such as amazon-bedrock/us.xai.grok-4.7. Existing conversations keep their models when you change this setting. If you leave it empty, the extension asks you to choose a model when you send your first message."
+        },
+        "agentPlusChat.openCodeModels": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "show",
+            "hide"
+          ],
+          "enumDescriptions": [
+            "List them while no other provider is connected.",
+            "Always list them.",
+            "Leave them out, and turn off OpenCode's own provider."
+          ],
+          "default": "auto",
+          "description": "Whether the model lists of chat tabs and of Choose Model for New Conversations include OpenCode's own free models, which run on opencode.ai. When auto or hide leaves them out, a chat tab still lists the free model its conversation uses, and with auto the command still lists the one in agentPlusChat.model."
+        },
+        "agentPlusChat.autosave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Save edited files before a message is sent or a request is allowed, so that OpenCode works with the text you see in the editor."
+        },
+        "agentPlusChat.attachOpenFile": {
+          "type": "boolean",
+          "default": true,
+          "description": "Send a reference to the file open in the editor with your messages, and show it in the message box. When off, only the lines you select in the file are sent automatically, if the Attach Selection setting is on."
+        },
+        "agentPlusChat.attachSelection": {
+          "type": "boolean",
+          "default": true,
+          "description": "Send your editor selection with each message; the message box shows it. When off, click the pill under the input box or press Alt+K to add it."
+        },
+        "agentPlusChat.useCtrlEnterToSend": {
+          "type": "boolean",
+          "default": false,
+          "description": "Send with Ctrl+Enter (Cmd+Enter on macOS) and use Enter for a new line."
+        },
+        "agentPlusChat.showFixActions": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show \"Fix with Agent Plus\" among the quick fixes where the editor reports an error or a warning."
+        },
+        "agentPlusChat.opencode.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Path to the opencode executable. If it is empty, Agent Plus looks on PATH and in the folders OpenCode's installers use."
+        },
+        "agentPlusChat.opencode.askPermissions": {
+          "type": "boolean",
+          "default": true,
+          "scope": "machine",
+          "description": "Ask before OpenCode edits files, runs commands, fetches web pages or reads or writes files outside the project. This replaces the edit, bash (shell on OpenCode 2), webfetch and external_directory rules of your own OpenCode configuration; turn it off to keep those."
+        },
+        "agentPlusChat.opencode.environment": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "scope": "machine",
+          "markdownDescription": "Environment variables for the OpenCode process the extension starts, such as `{ \"OPENAI_BASE_URL\": \"https://…\" }`. The Bedrock settings below take precedence over the same names. A change restarts OpenCode."
+        },
+        "agentPlusChat.todoList": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Turn on OpenCode 2's experimental todo list tool (todowrite) by adding `todo` to `OPENCODE_FLAGS`; the model's todo list then shows in the conversation. A change restarts OpenCode."
+        },
+        "agentPlusChat.bedrock.profile": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "AWS profile for Amazon Bedrock, passed to OpenCode as AWS_PROFILE. Leave it empty to use OpenCode's own configuration and your AWS configuration."
+        },
+        "agentPlusChat.bedrock.region": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "AWS Region for Amazon Bedrock, passed to OpenCode as AWS_REGION. Leave it empty to use OpenCode's own configuration and your AWS configuration."
+        },
+        "agentPlusChat.engine": {
+          "type": "string",
+          "enum": [
+            "opencode",
+            "claude",
+            "codex"
+          ],
+          "enumDescriptions": [
+            "OpenCode, with the models of the providers it has connected.",
+            "Claude Code: the claude program and its own harness.",
+            "Codex: codex app-server and its own harness."
+          ],
+          "default": "opencode",
+          "markdownDescription": "The agent of new conversations when `#agentPlusChat.model#` does not name a Claude Code or Codex model. **New OpenCode Conversation**, **New Claude Code Conversation** and **New Codex Conversation** start that one whatever this says."
+        },
+        "agentPlusChat.claude.channels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The name the chat page shows for this channel."
+              },
+              "program": {
+                "type": "string",
+                "description": "The program to start. Leave it empty for the one on PATH or in the program's own VS Code extension."
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Arguments put before the extension's own."
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Environment variables for the program."
+              }
+            }
+          },
+          "default": [
+            {
+              "name": "Claude Code"
+            }
+          ],
+          "scope": "machine",
+          "markdownDescription": "Ways to start Claude Code for a conversation, the first for new ones: the program, arguments put before the extension's own, and environment variables, such as `{ \"name\": \"Bedrock\", \"env\": { \"CLAUDE_CODE_USE_BEDROCK\": \"1\", \"AWS_PROFILE\": \"my-profile\", \"AWS_REGION\": \"us-east-1\" } }`. A conversation's channel can be changed under its message box. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
+        },
+        "agentPlusChat.codex.channels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The name the chat page shows for this channel."
+              },
+              "program": {
+                "type": "string",
+                "description": "The program to start. Leave it empty for the one on PATH or in the program's own VS Code extension."
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Arguments put before the extension's own."
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Environment variables for the program."
+              }
+            }
+          },
+          "default": [
+            {
+              "name": "Codex"
+            }
+          ],
+          "scope": "machine",
+          "markdownDescription": "Ways to start Codex for a conversation, the first for new ones: the program, arguments put before the extension's own, and environment variables, such as `{ \"name\": \"Work\", \"program\": \"/path/to/codex\", \"args\": [\"--profile\", \"work\"] }`. A conversation's channel can be changed under its message box. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
+        },
+        "agentPlusChat.workPlan": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Keep a work plan in each conversation on OpenCode 2: the plan goes with every message, and the model gets tools to change it. Used only while `#agentPlus.tokenMode#` is Custom."
+        },
+        "agentPlusChat.planBar": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the conversation's work plan from Agent Plus in a bar above the input box. Click the bar to open the Work plan view."
+        },
+        "agentPlusChat.conversationLinks": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Turn another conversation's title or session ID in a reply into a link that opens that conversation. With Agent Plus, conversations of its other agents are linked too."
+        },
+        "agentPlusChat.supervisorBadgeLanguage": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "chinese",
+            "english"
+          ],
+          "enumDescriptions": [
+            "VS Code's display language.",
+            "Chinese.",
+            "English."
+          ],
+          "default": "auto",
+          "markdownDescription": "The language of the badge on a supervisor's message. The supervisor's title is never translated."
+        },
+        "agentPlusChat.foldedMessageLines": {
+          "type": "integer",
+          "default": 8,
+          "minimum": 2,
+          "maximum": 50,
+          "markdownDescription": "For messages you send or a supervisor sends for you, the chat page shows up to this many lines and folds the rest behind Show more. The same limit applies to the copy pinned at the top of the chat. Changes take effect at once."
+        },
+        "agentPlusChat.focusView": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Focus view: show only your messages and the last reply of each turn, hiding tool calls, thinking, subagents and the work in progress. Requests waiting for you still show. Toggle it with the Focus button under the message box or Ctrl+Alt+F in a chat tab."
+        },
+        "agentPlusChat.loadRestoredTabs": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "After a reload, or when the window opens, load the OpenCode conversations in background tabs too, instead of each one when you first click its tab. Each tab comes to the front for a moment, then the tab you had in front comes back. Off, a background tab still loads when its conversation has messages queued from before the reload."
+        },
+        "agentPlusChat.pinPrompt": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Keep your message pinned at the top of the conversation while you scroll through the reply to it. Click it to go back to the message."
+        },
+        "agentPlusChat.conversationBrief": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Have the model keep a short summary and status of each conversation in its plan, shown by Agent Plus when the conversation is clicked. Used only while `#agentPlus.tokenMode#` is Custom."
+        },
+        "agentPlusChat.tellOpenCodeYourTimeZone": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Tell the model your time zone when it differs from that of the machine OpenCode runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentPlus.tokenMode#` is Custom."
         }
       }
     },
@@ -463,7 +1045,53 @@
         "key": "ctrl+shift+t",
         "mac": "cmd+shift+t",
         "when": "agentPlus.lastClosedWasConversation"
+      },
+      {
+        "command": "agentPlusChat.newConversation",
+        "key": "cmd+shift+escape",
+        "mac": "cmd+shift+escape",
+        "when": "activeCustomEditorId == 'agentPlusChat.chat'"
+      },
+      {
+        "command": "agentPlusChat.toggleFocusView",
+        "key": "ctrl+alt+f",
+        "when": "activeCustomEditorId == 'agentPlusChat.chat'"
+      },
+      {
+        "command": "agentPlusChat.focusInput",
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "when": "isWorkspaceTrusted && editorTextFocus && !agentPlusChat.otherChatLast"
+      },
+      {
+        "command": "agentPlusChat.blurInput",
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentPlusChat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentPlusChat.insertAtMention",
+        "key": "alt+k",
+        "mac": "alt+k",
+        "when": "isWorkspaceTrusted && editorTextFocus && !agentPlusChat.otherChatLast"
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "agentPlusChat.chat",
+        "displayName": "Agent Plus Conversation",
+        "selector": [
+          {
+            "filenamePattern": "*.agentpluschat-chat"
+          }
+        ],
+        "priority": "option"
       }
     ]
+  },
+  "dependencies": {
+    "@highlightjs/cdn-assets": "11.12.0",
+    "@vscode/codicons": "0.0.45",
+    "markdown-it": "15.0.3"
   }
 }
