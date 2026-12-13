@@ -13,8 +13,9 @@
 const sources = require('./sources');
 const messages = require('./messages');
 
-/* The request kinds, named after the supervisor tools that make them. */
-const KINDS = Object.freeze(['relay', 'manage', 'take-lead', 'hand-over', 'model']);
+/* The request kinds: the five named after the supervisor tools that make them, and the four only a Claude Code
+   supervisor's steward-relay.py makes, named after its action. */
+const KINDS = Object.freeze(['relay', 'manage', 'take-lead', 'hand-over', 'model', 'close', 'open', 'resume', 'handoff']);
 const MAX_TEXT = 20000;
 const MAX_REASON = 200;
 

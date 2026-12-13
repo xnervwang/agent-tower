@@ -549,8 +549,29 @@ function claudeDataDir() {
   return path.join(data, moved ? name : earlier);
 }
 
+/*
+ * The folder of the supervisors' table: supervisors/ in Agent Plus's shared folder once the machine's switch record,
+ * <home>/.agent-plus/switch.json, no longer has the part supervisors legacy (hooks/claude_data.py supervisors()), else
+ * Claude Code Plus's data folder. The plugin runs inside OpenCode as one folder and cannot load Agent Plus's
+ * src/switch-record.js, so it reads the record by that module's rule: legacy when the file is missing, does not parse,
+ * does not name the part or gives it the state legacy. AGENT_PLUS_SUPERVISORS names the folder outright, for tests.
+ */
+function supervisorsLegacy() {
+  let d = null;
+  try { d = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.agent-plus', 'switch.json'), 'utf8')); } catch (_) { return true; }
+  const parts = d && typeof d === 'object' && d.parts && typeof d.parts === 'object' ? d.parts : {};
+  const e = parts.supervisors;
+  return e === null || e === undefined || (!!e && typeof e === 'object' && e.state === 'legacy');
+}
+function supervisorsDir() {
+  const given = process.env.AGENT_PLUS_SUPERVISORS || '';
+  if (given && path.isAbsolute(given)) return given;
+  if (!supervisorsLegacy()) return path.join(process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan'), 'supervisors');
+  return claudeDataDir();
+}
+
 function stewardTable() {
-  const dir = claudeDataDir();
+  const dir = supervisorsDir();
   if (!dir) return null;
   try { return JSON.parse(fs.readFileSync(path.join(dir, 'stewards.json'), 'utf8')); } catch (_) { return null; }
 }

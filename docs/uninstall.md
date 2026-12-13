@@ -25,6 +25,8 @@ Then uninstall Agent Plus in the **Extensions** view.
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
 | `~/.agent-plus-chat/` | The chat pages' files: the OpenCode work plan plugin and its plans, OpenCode's model list and conversation records, and the locks and window records that keep a conversation open in one window |
 | `~/.agent-plus/` | The machine's switch record, `switch.json`, which says which parts of the Plus extensions' work Agent Plus has taken over; and the background conversation process: copies of its scripts and of Node, its log, and while it runs its socket and state. Stop the process first with **Stop Background Conversations** |
+| `~/.agent-work-plan/supervisors/` | Once Agent Plus keeps the [supervisors](supervisor.md): who manages whom, their requests in flight and what each supervisor was told |
+| `~/.agent-plus/migrate/supervisors/` | The copy of Claude Code Plus's supervisors that Agent Plus keeps until it takes them over |
 | VS Code's `service-worker.js` | The raised request limit, until the next VS Code update or until you put it back |
 | Your settings | The `agentPlus.*` entries in your settings.json |
 

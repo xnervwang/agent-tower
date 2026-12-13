@@ -14,8 +14,9 @@
  * codex:<thread id>, and a Claude Code one's its bare session id. Tables older than version 5 are not read: they
  * come from builds that wrote no keys of other agents.
  *
- * Nothing here watches the file. Claude Code Plus can move the table's folder, so check() finds it each time
- * (src/host/claude-data.js), and reads the table again only when its path, size, modification time or inode changed; a
+ * Nothing here watches the file. Claude Code Plus can move the table's folder, and Agent Plus keeps the table in a folder
+ * of its own while Claude Code Plus is not installed, so check() finds it each time (src/host/claude-data.js
+ * supervisors()), and reads the table again only when its path, size, modification time or inode changed; a
  * file that does not parse, such as one caught while it is being replaced, leaves the supervisors as they were and is
  * read again at the next check. The extension checks at the session list's poll, when Agent Plus says the supervisors
  * may have changed, and every half minute when it rewrites its window entry.
@@ -30,7 +31,7 @@ const FIRST_VERSION = 5;
 
 /* The table's path; null when the rule's names cannot be read. */
 function tablePath(env = process.env) {
-  const dir = claudeData.folder(env);
+  const dir = claudeData.supervisors(env);
   return dir ? path.join(dir, FILE) : null;
 }
 

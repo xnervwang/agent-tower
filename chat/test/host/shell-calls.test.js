@@ -58,9 +58,21 @@ test('steward-relay.py: the request each form writes through supervising.py', ()
   assert.deepEqual(r(`${RELAY} --model ${CC} sonnet --said-at 1760000000000 /data/dir`), [{ kind: 'model', text: '', fields: { key: CC, model: 'sonnet', effort: '' } }]);
 });
 
+test('steward-relay.py: close, open, resume and handoff, which the script writes itself', () => {
+  const r = (cmd) => relayRequests(cmd);
+  assert.deepEqual(r(`${RELAY} --close ${CX}`), [{ kind: 'close', text: '', fields: { to: CX, confirmed: false } }]);
+  assert.deepEqual(r(`${RELAY} --close --confirmed ${CC} /data/dir`), [{ kind: 'close', text: '', fields: { to: CC, confirmed: true } }]);
+  assert.deepEqual(r(`${RELAY} --open /work/app --temp <<'EOF'\nLook at the logs.\nEOF`), [{ kind: 'open', text: 'Look at the logs.', fields: { folder: '/work/app', temp: true } }]);
+  assert.deepEqual(r(`${RELAY} --resume ${CX}`), [{ kind: 'resume', text: '', fields: { to: CX } }], 'a resume without a message');
+  assert.deepEqual(r(`${RELAY} --resume ${CX} <<'EOF'\nCarry on.\nEOF`), [{ kind: 'resume', text: 'Carry on.', fields: { to: CX } }]);
+  assert.deepEqual(r(`${RELAY} --handoff <<'EOF'\nThis belongs to the docs.\nEOF`), [{ kind: 'handoff', text: 'This belongs to the docs.', fields: {} }]);
+  assert.deepEqual(r(`${RELAY} --open relative <<'EOF'\nx\nEOF`), [], 'a folder that is not absolute');
+  assert.deepEqual(r(`${RELAY} --confirmed ${CX} <<'EOF'\nx\nEOF`), [], '--confirmed without --close');
+});
+
 test('steward-relay.py: forms that write no such request, or that the script refuses', () => {
   for (const args of [
-    ['--close', CX], ['--close', '--confirmed', CX], ['--resume', CX], ['--archive', CX], ['--open', '/w'], ['--handoff'],
+    ['--archive', CX], ['--handoff', CX],
     ['--windows'], ['--draft', CX, '2'], ['--suggest-title', CX], ['--transfer', CC, CX],
     ['--model', CX, 'sonnet'], ['--rename', '--take', CX], ['--all', 'maybe'], ['--ask', CX], [CX, '--said-at', 'x'],
     [CX, '/a', '/b'],
@@ -134,6 +146,12 @@ test('a Claude Code supervisor\'s steward-relay.py commands confirm the requests
   assert.equal(await ask('model', '', { key: CX, model: 'gpt-5', effort: 'high' }), true);
   t.conv.call('Bash', { command: `${RELAY} --close ${CX}` });
   assert.equal(await ask('relay', '', { to: CX, action: 'send', asked: false }), false, '--close is not a relay');
+  assert.equal(await ask('close', '', { to: CX, confirmed: true }), false, 'a close without --confirmed is not a confirmed one');
+  assert.equal(await ask('close', '', { to: CX, confirmed: false }), true, 'a close');
+  t.conv.call('Bash', { command: `${RELAY} --handoff <<'EOF'\nThis belongs to the docs.\nEOF\n${RELAY} --open /work/app <<'EOF'\nLook at the logs.\nEOF` });
+  assert.equal(await ask('handoff', 'This belongs to the docs.', {}), true, 'a handoff');
+  assert.equal(await ask('open', 'Look at the logs.', { folder: '/work/app', temp: false }), true, 'an open');
+  assert.equal(await t.checks.madeRequest(CC, 'resume', '', { to: CX, at: t.clock.at, via: 'tool' }), false, 'a resume is never a tool\'s');
 });
 
 test('a Codex supervisor\'s requests come from the work plan server\'s supervise tools', async () => {

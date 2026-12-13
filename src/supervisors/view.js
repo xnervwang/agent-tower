@@ -1,0 +1,194 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Supervisor panel, in VS Code's bottom panel, while Agent Plus keeps the supervisors. It is about the conversation
+ * in front (the one the Work plan view shows), of any agent: it lists the other conversations open in a VS Code window
+ * on this machine, one group per agent, and the ticked rows are what the conversation in front manages. It shows what
+ * the supervisors service has (src/supervisors/service.js) and hands it what the user does: a tick, the two switches,
+ * Select all and Clear, unticking the conversations no window shows, and making the conversation in front the lead of
+ * one it observes. Everything it draws comes from model(), which the tests read too.
+ *
+ * A conversation can be a supervisor when its source gives it the supervisor's tools (`supervises` in the core's list);
+ * one that a supervisor manages cannot until every supervisor that manages it unticks it.
+ */
+const crypto = require('crypto');
+const keys = require('./keys');
+const leads = require('./leads');
+const table = require('./table');
+const titleMarks = require('../title-marks');
+
+const VIEW = 'agentPlus.supervisor';
+const MAX_ROWS = 500;
+
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
+const DOT = { working: 'working', background: 'background', waiting: 'waiting' };
+
+/*
+ * What the panel shows for the conversation `front` ({ sourceId, sessionId } or null), from the service `svc`:
+ *   { front: { key, title } | null, why: '' | 'none' | 'cannot' | 'managed', managers: [title], all, newer, groups:
+ *     [{ label, rows: [{ key, title, dot, ticked, role, leadTitle, supervisor, others }] }], count, closed, full }
+ */
+function model(svc, front) {
+  const out = { front: null, why: 'none', managers: [], all: false, newer: false, groups: [], count: 0, closed: 0, full: false };
+  if (!svc || !front || !front.sourceId || !front.sessionId) return out;
+  const key = keys.keyOf(front.sourceId, front.sessionId);
+  if (!key) return out;
+  const list = svc.sessions();
+  const me = list.find((c) => c.key === key);
+  out.front = { key, title: plain((me && me.title) || svc.titleOf(key)) || key };
+  const st = svc.state(), t = st.table;
+  const mine = t[key];
+  const managers = table.stewardsOf(t, key);
+  if (!mine && managers.length) { out.why = 'managed'; out.managers = managers.map((s) => plain(svc.titleOf(s)) || s); return out; }
+  if (!mine && !(me && me.supervises)) { out.why = 'cannot'; return out; }
+  out.why = '';
+  out.all = !!(mine && mine.all);
+  out.newer = !!(mine && mine.newSince);
+  out.count = mine ? mine.manages.length : 0;
+  const open = new Set(list.filter((c) => c.open).map((c) => c.key));
+  out.closed = mine ? mine.manages.filter((k) => !open.has(k)).length : 0;
+  out.full = !!(mine && table.fullReason(mine)) && !svc.roomOf(key).length;
+  const groups = new Map();
+  for (const c of list.filter((x) => x.open && x.key !== key).slice(0, MAX_ROWS)) {
+    const ticked = !!mine && table.manages(t, key, c.key);
+    const role = ticked ? leads.roleOf(t, st.leads, key, c.key) || (out.all ? (leads.leadNow(t, st.leads, c.key, table.stewardsOf(t, c.key)) === key ? 'lead' : 'observer') : '') : '';
+    const lead = leads.leadNow(t, st.leads, c.key, table.stewardsOf(t, c.key));
+    const others = table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => plain(svc.titleOf(s)) || s);
+    const row = { key: c.key, title: plain(c.title) || c.sessionId, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
+      leadTitle: lead && lead !== key ? plain(svc.titleOf(lead)) || lead : '', others };
+    const label = c.label || keys.labelOf(c.key) || c.sourceId;
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(row);
+  }
+  for (const [label, rows] of groups) {
+    rows.sort((a, b) => (b.ticked - a.ticked) || a.title.localeCompare(b.title));
+    out.groups.push({ label, rows });
+  }
+  return out;
+}
+
+/* The panel's body for `m`, a model(). */
+function body(m) {
+  if (m.why === 'none') return '<p class="note">Bring a conversation to the front to choose the conversations it manages as their supervisor.</p>';
+  const head = `<h2>Supervisor: ${esc(m.front.title)}</h2>`;
+  if (m.why === 'cannot') return `${head}<p class="note">This conversation cannot be a supervisor: its extension does not give it the supervisor's tools.</p>`;
+  if (m.why === 'managed') {
+    return `${head}<p class="note">${esc(m.managers.join(', '))} ${m.managers.length === 1 ? 'manages' : 'manage'} this conversation, so it cannot be a supervisor `
+      + 'until every supervisor that manages it unticks it in its own Supervisor panel.</p>';
+  }
+  const sw = (which, on, label) => `<label class="switch"><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}> ${esc(label)}</label>`;
+  const lines = [head, '<div class="bar">', sw('all', m.all, 'All, including new ones'), sw('new', m.newer, 'New conversations'),
+    `<button data-act="selectAll"${m.all ? ' disabled' : ''}>Select all</button>`, `<button data-act="clear"${m.all ? ' disabled' : ''}>Clear</button>`, '</div>',
+    `<p class="count">Manages ${m.count}${m.closed ? `, ${m.closed} not open` : ''}${m.closed ? ' <button data-act="untickClosed">Untick those not open</button>' : ''}</p>`];
+  if (m.full) lines.push('<p class="note">This supervisor\'s list is full, and every conversation on it is in use or joined it in the last hour; untick one to add another.</p>');
+  if (!m.groups.length) lines.push('<p class="note">No other conversation is open in a VS Code window.</p>');
+  for (const g of m.groups) {
+    lines.push(`<h3>${esc(g.label)}</h3><ul>`);
+    for (const r of g.rows) {
+      const disabled = m.all || r.supervisor;
+      const role = r.role === 'lead' ? '<span class="role">Lead</span>' : r.role === 'observer'
+        ? `<span class="role" title="${esc(r.leadTitle ? `${r.leadTitle} leads it` : 'No supervisor leads it')}">Observer</span>` : '';
+      const take = r.role === 'observer' ? ` <button data-lead="${esc(r.key)}">Lead it from here</button>` : '';
+      const eye = r.others.length ? ` <span class="eye" title="${esc(`Also managed by ${r.others.join(', ')}`)}">👁 ${r.others.length}</span>` : '';
+      lines.push(`<li><label><input type="checkbox" data-key="${esc(r.key)}"${r.ticked ? ' checked' : ''}${disabled ? ' disabled' : ''}>`
+        + ` <span class="dot ${r.dot}"></span>${role} <span class="title">${esc(r.title)}</span>${r.supervisor ? ' <span class="dim">a supervisor</span>' : ''}</label>${take}${eye}</li>`);
+    }
+    lines.push('</ul>');
+  }
+  return lines.join('\n');
+}
+
+const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:0 8px}
+h2{font-size:1.05em;margin:.5em 0 .3em}h3{font-size:.95em;margin:.5em 0 .1em;opacity:.8}p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:.4em;padding:1px 0}.bar{display:flex;flex-wrap:wrap;gap:.8em;align-items:center}
+.note,.count,.dim,.eye{opacity:.75}.role{font-size:.85em;border:1px solid var(--vscode-panel-border,#8884);border-radius:3px;padding:0 4px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%}.dot.working{background:var(--vscode-charts-green,#3c3)}
+.dot.background{border:2px solid var(--vscode-charts-green,#3c3);width:5px;height:5px}.dot.waiting{background:var(--vscode-charts-red,#c33)}
+button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:1px 8px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}`;
+
+function shell(content, nonce, cspSource) {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
+<style>${STYLE}</style></head><body><div id="body">${content}</div>
+<script nonce="${nonce}">
+const vscode = acquireVsCodeApi();
+window.addEventListener('message', (e) => { if (e.data && e.data.type === 'body') document.getElementById('body').innerHTML = e.data.html; });
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.dataset.key) vscode.postMessage({ type: 'tick', key: t.dataset.key, on: t.checked });
+  else if (t.dataset.switch) vscode.postMessage({ type: 'switch', which: t.dataset.switch, on: t.checked });
+});
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.lead) vscode.postMessage({ type: 'lead', key: t.dataset.lead });
+  else if (t.dataset.act) vscode.postMessage({ type: t.dataset.act });
+});
+</script></body></html>`;
+}
+
+/* deps: vscode, host, front() -> { sourceId, sessionId }, service() -> the supervisors service or null, say(line). */
+function create({ vscode, front, service, say = () => {} }) {
+  let view = null, shown = null;
+  const m = () => model(service(), front());
+  const paint = () => {
+    if (!view || !view.visible) return;
+    const html = body(m());
+    if (shown === null) {
+      view.webview.html = shell(html, crypto.randomBytes(16).toString('hex'), view.webview.cspSource);
+      shown = html;
+    } else if (html !== shown) {
+      shown = html;
+      view.webview.postMessage({ type: 'body', html });
+    }
+  };
+  const act = async (msg) => {
+    const svc = service(), f = front();
+    const me = f ? keys.keyOf(f.sourceId, f.sessionId) : '';
+    if (!svc || !me || !msg || typeof msg !== 'object') return;
+    const cur = m();
+    if (cur.why) return;
+    if (msg.type === 'tick' && typeof msg.key === 'string') {
+      const r = svc.panel.tick(me, msg.key, msg.on === true);
+      if (r && r.outcome === 'full') vscode.window.showInformationMessage(`Not ticked: ${r.reason}.`);
+    } else if (msg.type === 'switch' && (msg.which === 'all' || msg.which === 'new')) svc.panel.setSwitch(me, msg.which, msg.on === true);
+    else if (msg.type === 'selectAll') svc.panel.selectAll(me, cur.groups.flatMap((g) => g.rows).filter((r) => !r.supervisor).map((r) => r.key));
+    else if (msg.type === 'clear') svc.panel.clear(me);
+    else if (msg.type === 'untickClosed') svc.panel.untickClosed(me);
+    else if (msg.type === 'lead' && typeof msg.key === 'string') {
+      const row = cur.groups.flatMap((g) => g.rows).find((r) => r.key === msg.key);
+      const take = 'Take Over';
+      const pick = await vscode.window.showWarningMessage(`Make "${cur.front.title}" the lead supervisor of "${row ? row.title : msg.key}"?`
+        + (row && row.leadTitle ? ` ${row.leadTitle} hands it over first, or within 10 minutes it changes hands without a note.` : ''), { modal: true }, take);
+      if (pick === take) svc.panel.leadFromHere(me, msg.key);
+    }
+    shown = shown === null ? null : '';
+    paint();
+  };
+  const provider = {
+    resolveWebviewView(v) {
+      view = v;
+      shown = null;
+      v.webview.options = { enableScripts: true };
+      v.webview.onDidReceiveMessage((msg) => { act(msg).catch((e) => say(`supervisor panel: ${(e && e.message) || e}`)); });
+      v.onDidChangeVisibility(() => { shown = null; paint(); });
+      v.onDidDispose(() => { view = null; });
+      paint();
+    },
+  };
+  let reg = null;
+  try { reg = vscode.window.registerWebviewViewProvider(VIEW, provider, { webviewOptions: { retainContextWhenHidden: false } }); } catch (e) { say(`supervisor panel: ${(e && e.message) || e}`); }
+  let tabs = null;
+  try { tabs = vscode.window.tabGroups.onDidChangeTabs(() => paint()); } catch (_) { tabs = null; }
+  return {
+    paint, model: m, act,
+    dispose() { if (reg) reg.dispose(); if (tabs) tabs.dispose(); view = null; },
+  };
+}
+
+module.exports = { create, model, body, VIEW };

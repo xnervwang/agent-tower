@@ -10,9 +10,9 @@ or effort a conversation uses (request_model). steward-relay.py runs them for a 
 as `via`; Codex Plus's MCP tools and OpenCode Agent Plus's plugin tools call them with "tool" and the caller's key,
 "codex:<thread>" or "opencode:<session id>".
 
-Each writes one request, <id>.v4.json in the relay folder of Claude Code Plus's plugin data directory
-(steward_table.claude_data_dir()), which a Claude Code Plus window takes by renaming it and answers with
-<id>.result.json. The request has the fields steward-relay.py writes, plus three: `caller`, the caller's key, the same
+Each writes one request, <id>.v4.json in the relay folder beside the supervisors' table (steward_table.supervisors_dir():
+Claude Code Plus's plugin data directory, or Agent Plus's supervisors folder while Claude Code Plus is not installed),
+which a window of the extension keeping the table takes by renaming it and answers with <id>.result.json. The request has the fields steward-relay.py writes, plus three: `caller`, the caller's key, the same
 as `steward`; `via`; and `call`, the tool's or the command's parameters with their defaults filled in, which the window
 passes to Agent Plus's confirmRequest() for a caller that is not a Claude Code conversation.
 
@@ -85,6 +85,11 @@ UNTAKEN_SUPERVISOR = "no VS Code window showing this supervisor conversation too
 UNTAKEN_ELSEWHERE = ("no VS Code window took the request within %s. A supervisor outside Claude Code acts "
                      "through Claude Code Plus, so it needs that extension installed on this machine and open in a "
                      "VS Code window.")
+# While Agent Plus keeps the supervisors' table, the window that shows the supervisor takes its requests, whatever agent
+# it is.
+UNTAKEN_AGENT_PLUS = ("no VS Code window showing this supervisor conversation took the request within %s. Agent Plus "
+                      "carries out a supervisor's requests in the window that shows it, so the supervisor has to be open "
+                      "in a VS Code window.")
 UNCLEAR = "a window took the request but gave no answer in time."
 UNCLEAR_TOOL = "a VS Code window took the request but gave no answer within %s."
 
@@ -92,7 +97,9 @@ windows = steward_table.open_windows
 
 
 def shows(w, sid):
-    return sid in [str(s).lower() for s in listed(w.get("sessions"))]
+    """Whether window entry `w` shows conversation `sid`. Another agent's session id keeps its case, and a window can
+    write it in either; letter case is ignored on both sides."""
+    return str(sid).lower() in [str(s).lower() for s in listed(w.get("sessions"))]
 
 
 def title(table, key):
@@ -170,18 +177,19 @@ def hand_over_check(table, me, key, via="command"):
     return "Only %s, the lead handing \"%s\" over, can %s." % (steward_table.name_of(table, lead), title(table, key), how)
 
 
-def plan_of(data, table, key):
-    """The plan file of conversation `key`, beside which its title records are kept: in `data` for a Claude Code
-    conversation, where the supervisors' table recorded it for another agent's, or "" when the table has none."""
-    if steward_table.is_other(key):
-        return next((t["paths"][key] for t in table.values() if t["paths"].get(key)), "")
-    return os.path.join(data, key + ".json")
+def plan_of(plans, table, key):
+    """The plan file of conversation `key`, beside which its title records are kept: where the supervisors' table
+    recorded it, else in `plans`, the folder of Claude Code's plans, for a Claude Code conversation; "" when the table
+    has none for another agent's (steward_table.plan_path())."""
+    return steward_table.plan_path(table, key, plans)
 
 
-def titling_plan(data, caller):
-    """Where supervisor `caller`'s titling record is kept: beside a plan named after it in `data`, through file_name()
-    for another agent's supervisor."""
-    return steward_table.kept_path(data, caller, TITLING_SUFFIX)[:-len(TITLING_SUFFIX)] + ".json"
+def titling_plan(local, data, caller):
+    """Where supervisor `caller`'s titling record is kept: beside a plan named after it, in the folder of Claude Code's
+    plans for a Claude Code supervisor (local["plans"]) and in `data`, the folder of the supervisors' table, through
+    file_name() for another agent's."""
+    where = data if steward_table.is_other(caller) else local.get("plans") or data
+    return steward_table.kept_path(where, caller, TITLING_SUFFIX)[:-len(TITLING_SUFFIX)] + ".json"
 
 
 def title_refusal(plan, key, text, asked, via="command"):
@@ -320,7 +328,9 @@ def _send(data, request, local, me, wait, claimed_wait, showing=""):
         return got
     tool = _tool(local.get("via"))
     if how == "untaken":
-        if steward_table.is_other(me):
+        if claude_data.kept_by_agent_plus():
+            reason = UNTAKEN_AGENT_PLUS % _seconds(wait)
+        elif steward_table.is_other(me):
             reason = UNTAKEN_ELSEWHERE % _seconds(wait)
         elif showing:
             reason = UNTAKEN_SHOWING + (old_build(data, showing) or ("" if tool else UNTAKEN_RESUME))
@@ -331,11 +341,13 @@ def _send(data, request, local, me, wait, claimed_wait, showing=""):
 
 
 def _start(kind, caller, via, data):
-    """(the caller's key, the result's "local", the data directory), the key "" when `caller` names no conversation."""
+    """(the caller's key, the result's "local", the folder of the supervisors' table), the key "" when `caller` names no
+    conversation. `data` is the plugin data folder a Claude Code caller was given; local["plans"] is the folder of
+    Claude Code's plans."""
     me = steward_table.managed_id(caller) if isinstance(caller, str) else ""
     local = {"kind": kind, "via": via if via in ("command", "tool") else "tool", "caller": me, "key": "", "name": "",
-             "notes": []}
-    return me, local, claude_data.followed(data) if data else steward_table.claude_data_dir()
+             "notes": [], "plans": steward_table.claude_plans(data)}
+    return me, local, steward_table.supervisors_dir(data)
 
 
 def _request(action, key, text, me, via, call, **more):
@@ -397,9 +409,9 @@ def request_relay(caller, to, text, action="send", asked=False, via="tool", data
     why = not_lead(table, me, key, local["via"])
     if why:
         return _refused(local, "lead", why)
-    mine = titling_plan(data, me)
+    mine = titling_plan(local, data, me)
     if action == "rename":
-        why = title_refusal(plan_of(data, table, key), key, body, asked, local["via"])
+        why = title_refusal(plan_of(local["plans"], table, key), key, body, asked, local["via"])
         if why:
             return _refused(local, "title", why)
         soon = "" if asked else soon_note(mine)
@@ -566,7 +578,7 @@ def request_model(caller, key, model="", effort="", via="tool", data=None, wait=
     why = not_lead(table, me, k, local["via"])
     if why:
         return _refused(local, "lead", why)
-    plan = plan_of(data, table, k)
+    plan = plan_of(local["plans"], table, k)
     rec = read_model(plan) if plan else None
     if rec:
         local["was"] = {"model": rec["model"], "effort": rec["effort"], "label": rec["label"]}
