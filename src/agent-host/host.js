@@ -60,6 +60,7 @@
  *   info { key }                          the conversation's info() rows for its information box, or null
  *   runInBackground { key, toolId }       moves a call running in the foreground to the background ('moved', 'notFound', ...)
  *   contextUsage { key, estimate }        the context window's use by category, or null
+ *   stopBackground { key, id }            { ok, said }: stops one item of what the conversation left running
  *   accountInfo { engine, sessionId }     the engine's accountInfo(sessionId) (its part of Account & usage), or null
  *   stop                                  { stopped }: closes every conversation, stops the runners and exits
  *   yield { build, loadedAt } or { now }  { yielding }: hands the host over to a newer build once it is quiet, or
@@ -268,6 +269,8 @@ function createHost(deps) {
         ? { fields: Object.fromEntries(c.remoteFields.filter((n) => typeof c[n] === 'function').map((n) => [n, read(() => c[n](), null)])) } : {}),
       /* runsUnasked() where the engine's conversation has it: true, false or null; left out where it has none. */
       ...(typeof c.runsUnasked === 'function' ? { unasked: read(() => { const v = c.runsUnasked(); return v === true || v === false ? v : null; }, null) } : {}),
+      /* Whether the engine's conversation can stop what it left running (stopBackground()). */
+      ...(typeof c.stopBackground === 'function' ? { stops: true } : {}),
     };
   }
   /* The snap when it changed since the last one sent, else null. */
@@ -676,6 +679,12 @@ function createHost(deps) {
       const rec = recordOrThrow(p && p.key);
       return typeof rec.conv.contextUsage === 'function' ? rec.conv.contextUsage({ estimate: p.estimate === true }) : null;
     },
+    async stopBackground(p) {
+      const rec = recordOrThrow(p && p.key);
+      if (typeof rec.conv.stopBackground !== 'function') return { ok: false, said: 'This agent cannot stop it from here.' };
+      const r = await rec.conv.stopBackground(String((p && p.id) || ''));
+      return { ok: !!(r && r.ok === true), said: String((r && r.said) || '') };
+    },
     respondQuestion(p) {
       const rec = recordOrThrow(p && p.key);
       return typeof rec.conv.respondQuestion === 'function' ? rec.conv.respondQuestion(p.requestId, p.answer) === true : false;
@@ -780,7 +789,7 @@ function createHost(deps) {
     windowResult(p, c) { return actions.answer(c, p || {}); },
     module(p, c) { return parts().call(p || {}, c); },
   };
-  const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground', 'runInBackground']);
+  const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground', 'runInBackground', 'stopBackground']);
 
   function answer(c, id, method, params) {
     if (!leftDone && !UNGATED.has(method)) {

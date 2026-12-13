@@ -35,7 +35,8 @@
  * (get_settings): a turn names them in its turnStart when none was chosen here, and the effort option's Default says
  * the level. A turn that has to start the program therefore begins once the program has answered, or after
  * ANNOUNCE_WAIT_MS, whichever comes first. runInBackground() moves a call running in the foreground to the background,
- * and contextUsage() says what fills the context window.
+ * contextUsage() says what fills the context window, and stopBackground() stops what the conversation left running
+ * (stop.js).
  *
  * The transcript and the processes that have the conversation open are looked for in its channel's Claude Code folder
  * (the extension's environment with the channel's on top), so a channel that sets CLAUDE_CONFIG_DIR has a folder of
@@ -47,11 +48,12 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
-const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND } = require('./launch');
+const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionPrograms } = require('./launch');
 const { createProtocol } = require('./protocol');
 const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, PROVIDER } = require('./mapper');
 const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
+const { stopWork } = require('./stop');
 const sessions = require('./sessions');
 
 const INIT_TIMEOUT_MS = 60000;
@@ -705,6 +707,27 @@ function createConversation(opts) {
   };
   conv.reload = conv.history;
   conv.checkBackground = () => { checkJobs(); watchJobs(); };
+  /*
+   * Stops one item of what the conversation left running (stop.js): a command or a monitor in the background (the id of
+   * its `background` event), a subagent in the background (its `subagent` events' childId) or a `claude --bg` session
+   * (its job id). Promise of { ok, said }, `said` a sentence for the user when nothing was stopped. A session's end is
+   * read from its record at once, so that its `background` event follows.
+   */
+  conv.stopBackground = async (itemId) => {
+    let own = pick(channelsOf(), channel).program || '';
+    if (!own) { try { own = await program(); } catch (_) { own = ''; } }
+    const r = await stopWork(String(itemId || ''), {
+      find: (k) => mapper.stoppable(k),
+      request: (subtype, fields, o) => (proto && !proto.closed ? proto.request(subtype, fields, o)
+        : Promise.reject(Object.assign(new Error('Claude Code is not running.'), { code: 'closed' }))),
+      home: sessions.homeOf(here()),
+      env: here(),
+      programs: [own, ...extensionPrograms()],
+      log: (line) => { try { if (ctx.log) ctx.log(`Claude Code: stopping ${itemId}: ${line}`); } catch (_) { /* not logged */ } },
+    });
+    checkJobs();
+    return r;
+  };
 
   /*
    * Ends the process: its input closes, and it is killed if it has not exited after EXIT_WAIT_MS. The timer does not

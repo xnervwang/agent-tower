@@ -52,6 +52,8 @@ function fakeProgram() {
   let effortLevel = opt('--effort') || '';
   /* The command a `fg` turn runs in the foreground, until it ends or background_tasks moves it. */
   let foreground = null;
+  /* The commands an `fgkeep` turn left running in the background, by task id: their call's id. stop_task ends one. */
+  const kept = new Map();
   if (process.env.FAKE_CLAUDE_LOG) {
     const env = {};
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'FAKE_CHANNEL', 'CLAUDE_CONFIG_DIR']) env[k] = process.env[k] === undefined ? null : process.env[k];
@@ -155,7 +157,7 @@ function fakeProgram() {
       call(next, 'end_turn');
       return result();
     }
-    if (text === 'fg') {
+    if (text === 'fg' || text === 'fgkeep') {
       const toolId = id('toolu'), taskId = id('task');
       out({ type: 'assistant', message: { model, id: msgId, role: 'assistant', content: [{ type: 'tool_use', id: toolId, name: 'Bash', input: { command: 'make all', description: 'Build everything' } }] }, parent_tool_use_id: null, ...base() });
       call(msgId, 'tool_use');
@@ -175,7 +177,8 @@ function fakeProgram() {
       streamText(next, 0, moved ? 'it goes on in the background' : 'it finished');
       call(next, 'end_turn');
       result();
-      if (moved) {
+      if (moved && text === 'fgkeep') kept.set(taskId, toolId);
+      else if (moved) {
         setTimeout(() => {
           out({ type: 'system', subtype: 'task_notification', task_id: taskId, tool_use_id: toolId, status: 'completed', summary: 'Background command "Build everything" completed (exit code 0)', output_file: '', ...base() });
           out({ type: 'system', subtype: 'background_tasks_changed', tasks: [], ...base() });
@@ -269,6 +272,16 @@ function fakeProgram() {
       if (process.env.FAKE_NO_BACKGROUND) fail('Background tasks are disabled in this session.');
       else if (foreground && foreground.toolId === req.tool_use_id) { const f = foreground; foreground = null; ok({ backgrounded: true }); f.resolve(); }
       else ok({ backgrounded: false });
+    } else if (req.subtype === 'stop_task') {
+      /* As Claude Code does: the task's end comes before the answer, and an id it does not know is answered all the same. */
+      const toolId = kept.get(req.task_id);
+      if (toolId !== undefined) {
+        kept.delete(req.task_id);
+        out({ type: 'system', subtype: 'task_updated', task_id: req.task_id, patch: { status: 'killed' }, ...base() });
+        out({ type: 'system', subtype: 'task_notification', task_id: req.task_id, tool_use_id: toolId, status: 'stopped', summary: 'Background command "Build everything" was stopped', output_file: '', ...base() });
+        out({ type: 'system', subtype: 'background_tasks_changed', tasks: [], ...base() });
+      }
+      ok({});
     } else if (req.subtype === 'get_context_usage') {
       /* An estimate (detail: summary) counts the files itself; the full answer asks the model, which counts them apart. */
       const estimate = req.detail === 'summary';
@@ -1112,6 +1125,21 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
         'a call running in the foreground is named by a foreground event, runInBackground() moves it, its result says so at once and the turn goes on');
       eq(evs.filter((e) => e.type === 'background').map((e) => e.status), ['running', 'done'], 'the command shows as background work until it ends');
       eq([await c.runInBackground(call.id), await c.runInBackground('')], ['notFound', 'notFound'], 'a call that no longer runs in the foreground, or none, is not found');
+    }
+
+    /* What the conversation left running stops from here, as with Claude Code's own Stop. */
+    {
+      const n = events.length;
+      const off = c.on((ev) => { if (ev.type === 'foreground') c.runInBackground(ev.toolId); });
+      await withTimeout(c.send('fgkeep'), 20000, 'the command left running');
+      off();
+      const bg = since(n).find((e) => e.type === 'background') || {};
+      const stopped = await withTimeout(c.stopBackground(bg.id), 10000, 'stopping it');
+      const again = await c.stopBackground(bg.id);
+      const unknown = await c.stopBackground('nope');
+      eq([bg.status, stopped, since(n).filter((e) => e.type === 'background').map((e) => e.status), again.ok, !!again.said, unknown.ok],
+        ['running', { ok: true, said: '' }, ['running', 'done'], false, true, false],
+        'stopBackground() stops a command the conversation left running in the background, which then shows as done; once it has ended, or for an id it never gave, it says so and stops nothing');
     }
 
     /* What fills the context window, as Claude Code's own context usage box shows it. */

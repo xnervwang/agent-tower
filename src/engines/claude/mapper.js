@@ -407,6 +407,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     },
     /* Whether check() can still learn something from the records of `claude --bg` sessions. */
     watching: () => work.watching(),
+    /* What stopping item `id` stops: background.js stoppable(), for stop.js. */
+    stoppable: (id) => work.stoppable(id),
     /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones. */
     processEnded() {
       const out = [];

@@ -224,7 +224,8 @@
  *                    enums, arrays of enums, numbers, integers or booleans. A question from a replay comes settled:
  *                    `settled` says how, and an accepted one carries the `answer` content.
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
- *                    'running' until the process exits, then 'done'.
+ *                    'running' until the process exits, then 'done'. `kind` is 'shell' for a command; Claude Code's
+ *                    are also 'monitor', 'agent' and 'session' (a `claude --bg` session, its `id` the job id).
  *   foreground       Claude Code: tool call `toolId`, a command or a subagent, has run in the foreground for a few
  *                    seconds; until its toolResult the conversation's runInBackground(toolId) can move it to the
  *                    background. `toolId` may name a subagent's call.
@@ -256,7 +257,7 @@
  *   { type: 'commands', commands: Array<{ name: string, description: string }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string } |
  *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent } |
- *   { type: 'background', id: string, kind: 'shell', title: string, status: 'running' | 'done', pid?: number, at: number } |
+ *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number } |
  *   { type: 'foreground', toolId: string, at: number } |
  *   { type: 'pending', items: PendingItem[] } |
  *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', at: number }
@@ -317,6 +318,10 @@
  *                    agents: [{ name, tokens }] }. `autoCompactAt` is the token count at which the agent compacts, 0
  *                    when it does not; 'deferred' categories are not loaded and not counted. With { estimate: true }
  *                    the program counts without asking the model, sooner and less exactly.
+ *   stopBackground   optional: stops one item of what the conversation left running after its turn, named by the id its
+ *                    events gave it: a `background` event's id, or a `subagent` event's childId. Promise of { ok, said },
+ *                    `said` a sentence for the user when nothing was stopped. Claude Code's stops its commands,
+ *                    monitors, subagents and `claude --bg` sessions; Codex's the commands it left running.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
  *   waitingKind: '' | 'permission' | 'question',
@@ -339,6 +344,7 @@
  *   runsUnasked?(): boolean | null,
  *   runInBackground?(toolId: string): Promise<'moved' | 'notFound' | 'disabled' | 'failed'>,
  *   contextUsage?(opts?: { estimate?: boolean }): Promise<object | null>,
+ *   stopBackground?(id: string): Promise<{ ok: boolean, said: string }>,
  *   dispose(): void
  * }} Conversation
  */

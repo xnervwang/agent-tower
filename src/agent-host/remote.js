@@ -445,6 +445,13 @@ function connectHost(options = {}) {
         await p.live();
         return c.request('contextUsage', { key: p.key, estimate: !!(o && o.estimate) }).catch(() => null);
       },
+      /* Stops one item of what the conversation left running, where its engine's conversation can (the snap's `stops`):
+         { ok, said }. */
+      ...(p.snap.stops ? { async stopBackground(id) {
+        await p.live();
+        const r = await c.request('stopBackground', { key: p.key, id: String(id || '') }).catch((e) => ({ ok: false, said: (e && e.message) || 'It could not be stopped.' }));
+        return { ok: !!(r && r.ok === true), said: String((r && r.said) || '') };
+      } } : {}),
       respondQuestion(requestId, answer) {
         if (!open.has(requestId)) return false;
         open.delete(requestId);
