@@ -368,9 +368,18 @@ async function main() {
     await item.locator('.codicon-notifications-clear').first().dispatchEvent('click').catch(() => {});
     agentHostCleared++;
   };
+  /* A first install asks for a token mode a few seconds after the start (src/token-choice.js in Agent Plus), since the
+     chat pages put the work plan plugin in their agents. No step answers it, and it would sit over the chat pages in the
+     pictures, so it is closed with its own button, which leaves the mode at its default. */
+  const ASK_TOKEN = 'Some features add text to the agent\'s context and use tokens.';
+  const clearTokenAsk = async () => {
+    const item = page.locator('.notification-list-item').filter({ hasText: ASK_TOKEN }).first();
+    if (!await item.isVisible().catch(() => false)) return;
+    await item.locator('.codicon-notifications-clear').first().dispatchEvent('click').catch(() => {});
+  };
   const agentHostWatch = (async () => {
     while (agentHostWatching) {
-      try { await clearAgentHostNotice(); } catch (_) { /* the window is reloading */ }
+      try { await clearAgentHostNotice(); await clearTokenAsk(); } catch (_) { /* the window is reloading */ }
       /* Unreferenced, so that a run that fails before closeWindow() stops this loop still exits. */
       await new Promise((resolve) => setTimeout(resolve, 500).unref());
     }
