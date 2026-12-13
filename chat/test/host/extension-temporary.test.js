@@ -21,6 +21,8 @@ process.env.AGENT_PLUS_CHAT_HOME = HOME;
 process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
+/* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
+test.after(() => extension.deactivate());
 
 const SOURCE = 'opencode-plus';
 const HOURGLASS = '⏳';
@@ -41,7 +43,6 @@ const core = {
   async addTemporary(sourceId, id, opts) { core.added.push([sourceId, id, opts]); core.ids.add(id); core.tell(); return { ok: true, reason: '' }; },
   tell() { for (const fn of [...listeners]) fn({ sourceId: SOURCE }); },
 };
-control.state.extensions.set('xnervwang.agent-plus', { isActive: true, exports: { agentPlus: core } });
 
 const context = {
   subscriptions: [],
@@ -64,7 +65,7 @@ const until = async (fn, ms = 10000) => {
 const fakeDb = () => JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.json'), 'utf8'));
 
 test('a temporary conversation from the create action to its deletion', async () => {
-  const api = extension.activate(context);
+  const api = extension.activate(context, { core });
   await api.test.registered;
   assert.strictEqual(api.test.agentPlus.accepted, true);
   const source = core.sources[0];

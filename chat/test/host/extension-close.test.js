@@ -23,6 +23,8 @@ process.env.AGENT_PLUS_CHAT_HOME = HOME;
 process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
+/* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
+test.after(() => extension.deactivate());
 
 const core = {
   version: '1.20.0',
@@ -30,7 +32,6 @@ const core = {
   sources: [],
   registerSource(s) { core.sources.push(s); return { accepted: true, code: '', reason: '', registration: { dispose() {} } }; },
 };
-control.state.extensions.set('xnervwang.agent-plus', { isActive: true, exports: { agentPlus: core } });
 
 /* Closes tabs as VS Code does. */
 const panelOf = new Map();
@@ -65,7 +66,7 @@ const fakeDb = () => JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.js
 
 test('the close action closes the chat tab of a conversation shown here', async () => {
   control.state.config['agentPlus.chat.model'] = 'fake/fake-small';
-  const api = extension.activate(context);
+  const api = extension.activate(context, { core });
   await api.test.registered;
   assert.strictEqual(api.test.agentPlus.accepted, true);
   const source = core.sources[0];

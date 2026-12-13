@@ -578,10 +578,11 @@ test('while a reply streams, the code block it is still writing stays plain unti
   assert.equal(P.openFence('inline ```code``` here'), false);
   assert.equal(P.openFence('    ```\nindented code'), false, 'four spaces make an indented block, not a fence');
   assert.equal(P.openFence('``` a`b\nnot a fence'), false, 'a backtick fence has no backtick after its mark');
-  const HLJS = path.join(ROOT, 'node_modules', '@highlightjs', 'cdn-assets', 'highlight.min.js');
+  /* The page's libraries are in Agent Plus's node_modules, beside chat/. */
+  const HLJS = path.join(ROOT, '..', 'node_modules', '@highlightjs', 'cdn-assets', 'highlight.min.js');
   if (fs.existsSync(HLJS)) {
     const hljs = require(HLJS);
-    const md = require(path.join(ROOT, 'node_modules', 'markdown-it'))({ html: false, highlight: (s, l) => P.highlightCode(hljs, s, l) });
+    const md = require(path.join(ROOT, '..', 'node_modules', 'markdown-it'))({ html: false, highlight: (s, l) => P.highlightCode(hljs, s, l) });
     const open = '```js\nlet a = 1;\n```\n\n```js\nlet b = 2;';
     const streaming = P.markdownHtml(md, open, true);
     assert.equal((streaming.match(/hljs-keyword/g) || []).length, 1, 'the closed block is coloured, the open one is not');

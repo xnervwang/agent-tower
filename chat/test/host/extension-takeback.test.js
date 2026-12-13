@@ -23,6 +23,8 @@ process.env.AGENT_PLUS_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext
 process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
+/* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
+test.after(() => extension.deactivate());
 const { createLocks } = require('../../src/host/locks');
 
 const store = new Map();

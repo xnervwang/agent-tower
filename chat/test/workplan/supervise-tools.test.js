@@ -199,7 +199,7 @@ test('supervise_list and supervise_peek run the shared Python, and supervise_lis
   const seenFile = path.join(env.data, `opencode-plus__${SUP}.steward-seen`);
   fs.rmSync(seenFile, { force: true });
   const list = (await f.tool('supervise_list').execute({}, ctx)).content;
-  assert.match(list, /^You are the supervisor of 3 conversations the user picked for you in the Supervisor panel \(1 Claude Code, 1 Codex Plus, 1 Agent Plus\)/);
+  assert.match(list, /^You are the supervisor of 3 conversations the user picked for you in the Supervisor panel \(1 Claude Code, 1 Agent Plus, 1 Codex Plus\)/, 'Claude Code first, then the other agents by name');
   assert.match(list, /supervise_relay/);
   for (const line of [`- "Docs pass" (${OC}, Agent Plus): lead;`, `- "Port the parser" (${CX}, Codex Plus): lead;`, `- "Release work" (${CC}): observer (lead: "Release lead");`]) {
     assert.ok(list.includes(line), line);

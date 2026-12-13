@@ -15,8 +15,7 @@
  * when the caller is not a Claude Code conversation (a Claude Code caller's transcript check is taken as passed), and
  * delivers the message with deliver().
  *
- * The core comes from an Agent Plus checkout, AGENT_WORK_PLAN_DIR or vscode-agent-plus beside this repository as
- * build/sync-shared.js finds it, and these tests are skipped without one, or without Python 3.
+ * The core is the Agent Plus these pages are part of (the folder above chat/). The tests are skipped without Python 3.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -39,11 +38,10 @@ const supervisorLine = require('../../src/shared/supervisor-line');
 const vm = require('../../src/ui/view-model');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CORE = process.env.AGENT_WORK_PLAN_DIR || path.join(ROOT, '..', 'vscode-agent-plus');
-const CONFIRM_FILE = path.join(CORE, 'src', 'confirm-request.js');
-const confirm = fs.existsSync(CONFIRM_FILE) ? require(CONFIRM_FILE) : null;
+const CORE = path.join(ROOT, '..');
+const confirm = require(path.join(CORE, 'src', 'confirm-request.js'));
 const python = PYTHONS.find(([cmd, ...pre]) => cp.spawnSync(cmd, [...pre, '-c', 'import sys; assert sys.version_info >= (3, 7)'], { windowsHide: true }).status === 0) || null;
-const SKIP = (!confirm && `no Agent Plus checkout with src/confirm-request.js at ${CORE}`) || (!python && 'no Python 3.7 or later');
+const SKIP = !python && 'no Python 3.7 or later';
 const HOOKS = path.join(ROOT, 'opencode-plugin', 'agent-work-plan', 'hooks');
 
 /* The supervisors, and the conversations they look after. */

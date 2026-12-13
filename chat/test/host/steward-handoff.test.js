@@ -22,6 +22,8 @@ process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fa
 process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
 const { createStewards, handoffText, readLead, STALE_MS, ORPHAN_MS } = require('../../src/host/steward');
 const workplan = require('../../src/workplan');
+/* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
+test.after(() => require('../../index').deactivate());
 /* Windows keeps no owner, group and other bits: the mode a file is written with only sets its read-only flag, so it
    reads back 0o666. The folders these files live in belong to the user. */
 const POSIX_MODES = process.platform !== 'win32';
@@ -411,13 +413,12 @@ test('through extension.js: the steward file of an open conversation follows Age
   const core = fakeCore();
   const sources = [];
   core.registerSource = (src) => { sources.push(src); return { accepted: true, code: '', reason: '', registration: { dispose() {} } }; };
-  control.state.extensions.set('xnervwang.agent-plus', { isActive: true, exports: { agentPlus: core } });
   const extension = require('../../index');
   const context = {
     subscriptions: [], secrets: control.secrets, extensionPath: ROOT, extensionUri: vscode.Uri.file(ROOT),
     globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_PLUS_CHAT_HOME, 'storage')), extension: { packageJSON: { version: '0.0.1' } },
   };
-  const api = extension.activate(context);
+  const api = extension.activate(context, { core });
   await api.test.registered;
   assert.strictEqual(api.test.agentPlus.accepted, true);
   assert.strictEqual(core.listeners.size, 1, 'it listens to onDidChangeStewards');

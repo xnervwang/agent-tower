@@ -54,9 +54,9 @@ test('sets the webview up with the extension\'s scripts and one inline script wi
     assert.equal(options.enableScripts, true);
     assert.equal(options.retainContextWhenHidden, undefined);
     const roots = options.localResourceRoots.map((u) => u.path);
-    /* Uri.joinPath uses '/' on every system. */
-    assert.deepEqual(roots, [path.posix.join(ROOT, 'media'), path.posix.join(ROOT, 'node_modules/markdown-it/dist/browser'),
-      path.posix.join(ROOT, 'node_modules/@vscode/codicons/dist'), path.posix.join(ROOT, 'node_modules/@highlightjs/cdn-assets')]);
+    /* Uri.joinPath uses '/' on every system. The libraries are in Agent Plus's node_modules, beside chat/. */
+    assert.deepEqual(roots, [path.posix.join(ROOT, 'media'), path.posix.join(ROOT, '..', 'node_modules/markdown-it/dist/browser'),
+      path.posix.join(ROOT, '..', 'node_modules/@vscode/codicons/dist'), path.posix.join(ROOT, '..', 'node_modules/@highlightjs/cdn-assets')]);
     assert.match(html, /codicons\/dist\/codicon\.css">\n<link rel="stylesheet" href="[^"]*media\/chat\.css/, 'the icon font loads before the page style');
     /* Drawn before chat.css applies, an svg without its own size fills the page and a shape without its own fill is black. */
     const svgs = html.match(/<svg[^>]*>/g) || [];

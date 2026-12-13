@@ -24,18 +24,19 @@ const extension = require('../../index');
 const gate = require('../../src/host/trust-gate');
 
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
-const COMMANDS = PKG.contributes.commands.map((c) => c.command);
+/* The chat pages' commands; the rest in Agent Plus's package.json are Agent Plus's own. */
+const COMMANDS = PKG.contributes.commands.map((c) => c.command).filter((c) => c.startsWith('agentPlus.chat.'));
 const KEYS = ['agentPlus.chat.opencode.path', 'agentPlus.chat.opencode.askPermissions', 'agentPlus.chat.bedrock.profile', 'agentPlus.chat.bedrock.region',
-  'agentPlus.chat.opencode.environment'];
+  'agentPlus.chat.opencode.environment', 'agentPlus.chat.claude.channels', 'agentPlus.chat.codex.channels'];
 const SESSION = 'ses_00000000000000restricted';
 const loaded = (part) => Object.keys(require.cache).some((k) => k.includes(part));
 const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); }, keys: () => [...m.keys()] });
 
-/* Agent Plus, recording the sources registered with it. */
+/* Agent Plus's agentPlus interface, handed to activate() as Agent Plus does, recording the sources registered with it. */
 const sources = [];
-control.state.extensions.set('xnervwang.agent-plus', { isActive: true, exports: { agentPlus: { version: '1.4.0',
-  registerSource: (s) => { sources.push(s); return { accepted: true, code: '', reason: '', registration: { dispose() {} } }; } } } });
+const core = { version: '1.4.0',
+  registerSource: (s) => { sources.push(s); return { accepted: true, code: '', reason: '', registration: { dispose() {} } }; } };
 const context = {
   subscriptions: [],
   secrets: control.secrets,
@@ -50,9 +51,11 @@ const chatUri = (id) => vscode.Uri.from({ scheme: 'agentpluschat-session', path:
 
 let api;
 let panel;
+/* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
+test.after(() => extension.deactivate());
 
 test('in Restricted Mode nothing starts: no OpenCode, no conversation, no file, no Agent Plus source', async () => {
-  api = extension.activate(context);
+  api = extension.activate(context, { core });
   assert.strictEqual(api.test.restricted(), true);
   assert.strictEqual(api.test.registered, undefined, 'nothing of start() ran');
   await settle();
@@ -150,7 +153,7 @@ test('once trust is granted it starts without a reload, and the chat tab already
   extension.deactivate();
 });
 
-test('package.json: the settings that decide how OpenCode is started are read from user or remote machine settings only', () => {
+test('package.json: the settings that decide how an agent is started are read from user or remote machine settings only', () => {
   const props = PKG.contributes.configuration.properties;
   for (const k of KEYS) assert.strictEqual(props[k].scope, 'machine', k);
   for (const [k, v] of Object.entries(props)) if (!KEYS.includes(k)) assert.notStrictEqual(v.scope, 'machine', `${k} keeps its scope`);
@@ -158,7 +161,6 @@ test('package.json: the settings that decide how OpenCode is started are read fr
   const ut = PKG.capabilities.untrustedWorkspaces;
   assert.strictEqual(ut.supported, 'limited');
   assert.deepStrictEqual(ut.restrictedConfigurations, KEYS);
-  assert.strictEqual(ut.description, 'In Restricted Mode, this extension does nothing. It starts when the workspace is trusted.');
 });
 
 test('package.json: the commands are hidden in Restricted Mode', () => {

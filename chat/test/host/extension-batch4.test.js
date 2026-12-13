@@ -36,6 +36,8 @@ const context = {
   extension: { packageJSON: { version: '0.0.1' } },
 };
 const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));
+/* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
+test.after(() => extension.deactivate());
 
 test('through extension.js: a chat page\'s links to other conversations, and deleting a closed conversation from the list', async () => {
   const api = extension.activate(context);
@@ -84,18 +86,20 @@ test('through extension.js: a chat page\'s links to other conversations, and del
   extension.deactivate();
 });
 
-test('package.json: no list of its own (no view, no view menus, no commands only it used), and the links setting', () => {
+test('package.json: the chat pages add no list of their own (no view, no view menus, no commands only it used), and the links setting', () => {
+  /* The views in Agent Plus's package.json are Agent Plus's own; none of them, and no menu entry of a view, is the chat pages'. */
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   const c = pkg.contributes;
-  assert.strictEqual(c.viewsContainers, undefined);
-  assert.strictEqual(c.views, undefined);
-  assert.strictEqual(c.viewsWelcome, undefined);
-  assert.strictEqual(c.menus['view/title'], undefined);
-  assert.strictEqual(c.menus['view/item/context'], undefined);
+  const chat = (id) => typeof id === 'string' && id.startsWith('agentPlus.chat.');
+  assert.deepStrictEqual(Object.values(c.viewsContainers || {}).flat().map((v) => v.id).filter(chat), []);
+  assert.deepStrictEqual(Object.values(c.views || {}).flat().map((v) => v.id).filter(chat), []);
+  assert.deepStrictEqual((c.viewsWelcome || []).map((w) => w.view).filter(chat), []);
+  assert.deepStrictEqual((c.menus['view/title'] || []).map((m) => m.command).filter(chat), []);
+  assert.deepStrictEqual((c.menus['view/item/context'] || []).map((m) => m.command).filter(chat), []);
   for (const id of ['agentPlus.chat.findConversation', 'agentPlus.chat.clearRecentlyClosed', 'agentPlus.chat.deleteConversation']) {
     assert.ok(!c.commands.some((x) => x.command === id), id);
     assert.ok(!JSON.stringify(c.menus).includes(id), `${id} in no menu`);
   }
-  assert.ok(!pkg.activationEvents.some((e) => e.startsWith('onView:')));
+  assert.ok(!pkg.activationEvents.some((e) => e.startsWith('onView:agentPlus.chat.')));
   assert.strictEqual(c.configuration.properties['agentPlus.chat.conversationLinks'].default, true);
 });

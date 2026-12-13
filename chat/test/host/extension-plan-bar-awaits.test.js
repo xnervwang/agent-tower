@@ -22,6 +22,8 @@ process.env.CLAUDE_CONFIG_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-ext-a
 process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
+/* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
+test.after(() => extension.deactivate());
 
 const CLAUDE_ID = '3f2b6c1e-0000-4000-8000-00000000000b';
 const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); }, keys: () => [...m.keys()] });
@@ -44,7 +46,6 @@ const core = {
   planSummary: (sourceId, sessionId) => (sourceId === 'opencode-plus' && sessionId ? summaryFor() : null),
   onDidChangePlanSummary(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
 };
-control.state.extensions.set('xnervwang.agent-plus', { isActive: true, exports: { agentPlus: core } });
 
 const context = {
   subscriptions: [],
@@ -66,7 +67,7 @@ const until = async (fn, ms = 10000) => {
 };
 
 test('the page is sent what each waiting row waits for, and clicking it runs Agent Plus\'s command', async () => {
-  const api = extension.activate(context);
+  const api = extension.activate(context, { core });
   await api.test.registered;
   assert.strictEqual(api.test.agentPlus.accepted, true);
   const source = core.sources[0];
