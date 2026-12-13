@@ -1,0 +1,165 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Agent Plus sources of the chat pages' Claude Code and Codex conversations (chat/src/host/engine-source.js):
+ * which register, what their session list and conversations hold, the tabs they claim, focus, the session actions and
+ * answers, against stand-ins for VS Code, Agent Plus, the backend and the session manager.
+ */
+const path = require('path');
+
+const CX = '01a20000-0000-7000-8000-00000000c0d1';
+const CX_OTHER = '01a20000-0000-7000-8000-00000000c0d2';
+const CC = 'c1a0d000-1111-4222-8333-444455556666';
+const OC = 'ses_5f2c8a1b9dQ';
+
+module.exports = async ({ eq, ok, bad, root, tmp }) => {
+  const { registerAll, createEngineSource, AGENTS } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
+
+  const tabListeners = [];
+  const vscode = {
+    workspace: { isTrusted: true },
+    window: { tabGroups: { activeTabGroup: { activeTab: null }, onDidChangeTabs: (fn) => { tabListeners.push(fn); return { dispose() {} }; } } },
+  };
+  const chatTab = (id) => ({ kind: 'chat', input: { uri: { id } } });
+  const registered = [];
+  const core = {
+    registerSource: (s) => {
+      if (registered.some((x) => x.id === s.id)) return { accepted: false, code: 'duplicate', reason: 'taken' };
+      registered.push(s);
+      return { accepted: true, code: '', reason: '', registration: { dispose: () => { registered.splice(registered.indexOf(s), 1); } } };
+    },
+  };
+  const engines = { [CX]: 'codex', [CX_OTHER]: 'codex', [CC]: 'claude', [OC]: 'opencode' };
+  const calls = [];
+  let rows = [
+    { id: CX, engine: 'codex', title: 'Fix the parser', cwd: '/w/app', createdAt: 100, lastActiveAt: 500, status: 'idle', lastUserAt: 0, lastReplyAt: 0 },
+    { id: CX_OTHER, engine: 'codex', title: 'Elsewhere', cwd: '/other', createdAt: 100, lastActiveAt: 400, status: 'idle' },
+    { id: CC, engine: 'claude', title: 'Night desk', cwd: '/w', createdAt: 50, lastActiveAt: 300, status: 'working' },
+    { id: OC, engine: 'opencode', title: 'Docs', cwd: '/w', createdAt: 10, lastActiveAt: 200, status: 'idle' },
+  ];
+  const sessionsFired = [];
+  const backend = {
+    listSessions: async () => rows,
+    onDidChangeSessions: (fn) => { sessionsFired.push(fn); return { dispose() {} }; },
+    engineOf: (id) => engines[id] || '',
+    renameSession: async (id, title) => { calls.push(['rename', id, title]); },
+    deleteSession: async (id) => { calls.push(['delete', id]); },
+  };
+  const panels = new Map();
+  const snaps = new Map();
+  const managerFired = [];
+  const manager = {
+    has: (id) => snaps.has(id),
+    snapshot: (id) => (snaps.has(id) ? { ...snaps.get(id) } : null),
+    list: () => [...snaps.values()].map((s) => ({ ...s })),
+    panelOf: (id) => panels.get(id) || null,
+    send: (id, text) => calls.push(['send', id, text]),
+    onDidChange: (fn) => { managerFired.push(fn); return { dispose() {} }; },
+  };
+  const deps = {
+    vscode, core, backend, manager,
+    open: async (id) => { calls.push(['open', id]); return true; },
+    create: async (engine) => { calls.push(['create', engine]); return engine === 'codex' ? CX : ''; },
+    isChatTab: (tab) => !!tab && tab.kind === 'chat',
+    sessionOfUri: (uri) => (uri && uri.id) || '',
+    folders: () => ['/w'],
+    installed: () => false,
+    log: () => {},
+    env: {},
+    home: tmp('engine-source-home'),
+  };
+
+  /* ── which sources register ── */
+  {
+    const one = registerAll({ ...deps, installed: (x) => x === 'xnervwang.codex-plus' });
+    eq(registered.map((s) => s.id), ['claude-code'], 'with Codex Plus installed only the Claude Code source registers, so that the id stays Codex Plus\'s');
+    one.dispose();
+    eq(registered.length, 0, 'disposing takes the sources away again');
+    const none = registerAll({ ...deps, installed: () => true });
+    eq(registered.length, 0, 'with both agents\' own extensions installed neither registers');
+    none.dispose();
+    eq(registerAll({ ...deps, core: null }) && registered.length, 0, 'without Agent Plus nothing registers and nothing throws');
+  }
+
+  const all = registerAll(deps);
+  const codex = registered.find((s) => s.id === 'codex');
+  const claude = registered.find((s) => s.id === 'claude-code');
+  eq([!!codex, !!claude, codex && codex.label, claude && claude.label, codex && codex.features.includes('sessions')], [true, true, 'Codex', 'Claude Code', true],
+    'both register, as Codex and Claude Code, with a session list');
+
+  /* ── the session list ── */
+  {
+    const listed = await codex.listSessions({ folders: ['/w'], cursor: null, limit: 500 });
+    eq([listed.cursor, listed.sessions.map((s) => [s.sessionId, s.title, s.activity, s.running])], [null, [[CX, 'Fix the parser', 'stopped', false]]],
+      'Codex\'s list has its conversations in the window\'s folders only, one page, the stopped ones not running');
+    const cc = await claude.listSessions({ folders: ['/w'] });
+    eq(cc.sessions.map((s) => [s.sessionId, s.activity]), [[CC, 'working']], 'Claude Code\'s has its own, and one another process runs shows as working');
+    snaps.set(CX, { sessionId: CX, title: 'Fix the parser', named: false, cwd: '/w/app', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'shell' }, unseen: false, lastActiveAt: 900, lastUserAt: 800, lastReplyAt: 850, running: true });
+    const here = (await codex.listSessions({ folders: ['/w'] })).sessions[0];
+    eq([here.activity, here.waitingFor, here.lastActiveAt, here.lastUserAt, here.running], ['waiting', { kind: 'permission', tool: 'shell' }, 900, 800, true],
+      'a conversation open here carries this window\'s state: waiting for approval of a tool, with its times');
+    snaps.set('01a20000-0000-7000-8000-00000000c0d3', { sessionId: '01a20000-0000-7000-8000-00000000c0d3', title: 'New conversation', named: false, cwd: '/w', activity: 'stopped', lastActiveAt: 950, running: true });
+    engines['01a20000-0000-7000-8000-00000000c0d3'] = 'codex';
+    eq((await codex.listSessions({ folders: ['/w'] })).sessions.map((s) => s.sessionId).sort(), [CX, '01a20000-0000-7000-8000-00000000c0d3'].sort(),
+      'a new conversation open here is listed before the engine\'s own list has it');
+    snaps.delete('01a20000-0000-7000-8000-00000000c0d3');
+    let fired = 0;
+    const d = codex.onDidChangeSessions(() => fired++);
+    for (const fn of sessionsFired) fn({ sessionId: CX });
+    for (const fn of sessionsFired) fn({ sessionId: OC });
+    eq(fired, 1, 'the list changes when one of its conversations does, not for another engine\'s');
+    d.dispose();
+    eq([codex.planPath(CX), claude.planDir().endsWith(path.join('.claude', 'plugins', 'data', 'agent-work-plan-claude-code-plus'))],
+      [path.join(deps.home, '.codex', 'plugins', 'data', 'agent-work-plan-codex-plus', `${CX}.json`), true], 'plans are read from that agent\'s work plan plugin folder');
+  }
+
+  /* ── conversations, tabs and focus ── */
+  {
+    eq((await codex.listConversations()).map((c) => [c.sessionId, c.state, c.activity, c.waitingFor]), [[CX, 'prompt', 'waiting', { kind: 'permission', tool: 'shell' }]],
+      'the Conversations view gets the Codex conversation open here, waiting');
+    eq(await claude.listConversations(), [], 'and Claude Code\'s source has none open');
+    eq([codex.sessionForTab(chatTab(CX)), codex.sessionForTab(chatTab(CC)), claude.sessionForTab(chatTab(CC)), codex.sessionForTab(chatTab(OC)), codex.sessionForTab({ kind: 'text' })],
+      [CX, null, CC, null, null], 'each source claims the chat tabs of its own conversations only');
+    const seen = [];
+    codex.onDidFocus((e) => seen.push(e.sessionId));
+    vscode.window.tabGroups.activeTabGroup.activeTab = chatTab(CX);
+    for (const fn of tabListeners) fn();
+    for (const fn of tabListeners) fn();
+    eq([seen, codex.isFocused(CX), claude.isFocused(CX)], [[CX], true, false], 'bringing its tab to the front reports the conversation once, and it is in front');
+    vscode.window.tabGroups.activeTabGroup.activeTab = { kind: 'text' };
+    for (const fn of tabListeners) fn();
+    eq(codex.isFocused(CX), false, 'another tab in front puts it behind');
+    panels.set(CX, { viewColumn: 1, reveal: () => calls.push(['reveal', CX]) });
+    eq([await codex.reveal(CX), codex.shows(CX), await codex.reveal(CX_OTHER)], [true, true, false], 'a conversation shown here is revealed; one not shown is left to other windows');
+  }
+
+  /* ── actions and answers ── */
+  {
+    calls.length = 0;
+    const r = await codex.runSessionAction('open', [CX_OTHER], { where: 'tab' });
+    eq([r.results, calls], [[{ sessionId: CX_OTHER, outcome: 'done', reason: '' }], [['open', CX_OTHER]]], 'open opens it in a chat tab here');
+    eq((await codex.runSessionAction('create', [], { where: 'tab' })).results, [{ sessionId: CX, outcome: 'done', reason: '' }], 'create starts a Codex conversation and names it');
+    eq((await claude.runSessionAction('create', [], { where: 'tab' })).results[0], { sessionId: '', outcome: 'done', reason: '' }, 'without the new id yet create answers done with no id');
+    await codex.runSessionAction('rename', [CX], { title: '  Parser   fix ', by: 'user' });
+    eq(calls.filter((c) => c[0] === 'rename'), [['rename', CX, 'Parser fix']], 'rename gives the backend the title with its spaces tidied');
+    const del = await codex.runSessionAction('delete', [CX, CX_OTHER], {});
+    eq([del.results.map((x) => x.outcome), calls.filter((c) => c[0] === 'delete')], [['refused', 'done'], [['delete', CX_OTHER]]],
+      'delete refuses a conversation open here and deletes one that is not');
+    eq((await codex.runSessionAction('open', [CC], {})).results[0].outcome, 'refused', 'a conversation of another engine is not opened through this source');
+    eq(await codex.deliverAnswer(CX, 'Go on', {}), { outcome: 'notReceived', reason: 'shell is waiting for approval in its window' }, 'an answer to a conversation waiting for an approval is refused');
+    snaps.set(CX, { ...snaps.get(CX), activity: 'stopped', waitingFor: undefined });
+    eq([await codex.deliverAnswer(CX, 'Go on', {}), calls.filter((c) => c[0] === 'send').pop(), codex.canDeliver(CX), codex.canDeliver(CX_OTHER)],
+      [{ outcome: 'submitted' }, ['send', CX, 'Go on'], true, false], 'and once it stops waiting the answer is sent as a message; one not open here cannot take one');
+    vscode.workspace.isTrusted = false;
+    eq((await codex.runSessionAction('open', [CX], {})).results[0].outcome, 'refused', 'in Restricted Mode no action runs');
+    vscode.workspace.isTrusted = true;
+  }
+
+  all.dispose();
+  eq(registered.length, 0, 'disposing registerAll\'s result removes both sources');
+  ok(AGENTS.every((a) => a.planDirs.length === 2) ? 'each agent\'s plan folder is looked for under its present name and its earlier one' : 'MISSING');
+  if (typeof createEngineSource !== 'function') bad('createEngineSource is not exported');
+};
