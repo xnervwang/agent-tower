@@ -735,7 +735,14 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       eq([c.getModel(), c.options().map((o) => o.id)], ['claude/claude-fake-2', ['mode']], 'a model is changed in the running program, and a model without effort levels gets no effort option');
       const refused = await c.setModel('restricted').then(() => '', (e) => e.message);
       eq([refused.includes('restricted by your organization'), c.getModel()], [true, 'claude/claude-fake-2'], 'when the program refuses a model, the one in use stays and the error says why');
+      const fromInit = c.runsUnasked();
+      await c.setOption('mode', 'bypassPermissions');
+      const bypass = c.runsUnasked();
+      await c.setOption('mode', 'plan');
+      const plan = c.runsUnasked();
       await c.setOption('mode', 'acceptEdits');
+      eq([fromInit, bypass, plan, c.runsUnasked()], [false, true, null, false],
+        'runsUnasked() follows the permission mode: the init message\'s default asks, bypassPermissions does not, plan may lead into it, acceptEdits asks');
       const err = await c.setOption('effort', 'huge').then(() => '', (e) => e.message);
       eq([c.options().find((o) => o.id === 'mode').value, err], ['acceptEdits', 'Unknown effort: huge'], 'the permission mode changes, and an unknown effort is refused');
       await c.setModel('claude/default');

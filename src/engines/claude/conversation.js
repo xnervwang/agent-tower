@@ -124,6 +124,8 @@ function createConversation(opts) {
   let model = modelName(opts.model || '');
   let effort = EFFORTS.includes(opts.effort) ? opts.effort : '';
   let mode = MODES.includes(opts.permissionMode) ? opts.permissionMode : '';
+  /* The permission mode the program's init message gives, for runsUnasked() while none was asked for here. */
+  let initMode = '';
   let channel = (opts.channel && channelsOf().some((c) => c.name === opts.channel)) ? opts.channel : '';
   let filed = existing && opts.unsent !== true;
   let proc = null, proto = null, starting = null, info = null, commands = [];
@@ -315,6 +317,7 @@ function createConversation(opts) {
         onMessage: (msg) => {
           if (msg.type === 'system' && msg.subtype === 'init') {
             filed = true;
+            if (typeof msg.permissionMode === 'string') initMode = msg.permissionMode;
             if (pendingTitle) { const t = pendingTitle; pendingTitle = ''; proto.request('rename_session', { title: t, source: 'host', session_id: id }).catch(() => {}); }
           }
           /* The program says when it starts on a message it was sent; that one is in the turn from then on. */
@@ -445,6 +448,17 @@ function createConversation(opts) {
     }
     out.push({ id: 'mode', name: 'Permission mode', value: mode || 'default', values: MODES.map((m) => ({ value: m, name: MODE_NAMES[m] })) });
     return out;
+  };
+
+  /*
+   * Whether the program runs tools without asking (contract.js): true in bypassPermissions; null in plan mode, which can
+   * lead into bypassing once the plan is accepted where the program's settings allow that, and null before the mode is
+   * known; false in the other modes.
+   */
+  conv.runsUnasked = () => {
+    const m = mode || initMode;
+    if (!m || m === 'plan') return null;
+    return m === 'bypassPermissions';
   };
 
   conv.setOption = async (optionId, value) => {
