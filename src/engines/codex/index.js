@@ -26,6 +26,7 @@ const { startAppServer } = require('./app-server');
 const { createConversation } = require('./conversation');
 const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./mapper');
 const { lockHolders, holderKind, isUnder, isHeldError, HOST_ENV } = require('./holders');
+const { configFor, skillsConfigOf, tidy } = require('./codex-config');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
 const { createUnsentIds } = require('../unsent-ids');
@@ -116,8 +117,10 @@ function modelInfoOf(m) {
 }
 
 /*
- * ctx (src/engines/contract.js): this engine reads log, channels() and env; for tests also spawn, proc (the /proc
- * folder), hostPid (in place of this extension host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS).
+ * ctx (src/engines/contract.js): this engine reads log, channels() and env, and codexSettings() when given: the
+ * contextWindow, skillsListBudget and disabledSkills settings (src/engines/codex/codex-config.js), applied to each
+ * conversation it starts, resumes or forks. For tests also spawn, proc (the /proc folder), hostPid (in place of this
+ * extension host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS).
  */
 function createEngine(ctx = {}) {
   const log = (line) => { try { if (ctx.log) ctx.log(`codex: ${line}`); } catch (_) { /* not logged */ } };
@@ -204,13 +207,38 @@ function createEngine(ctx = {}) {
     return models;
   }
 
+  /* The model each conversation last ran with, as the list and the requests that opened it said. */
+  const threadModels = new Map();
+  const noteModel = (id, model) => { if (id && model) threadModels.set(String(id), String(model).replace(/^codex\//, '')); };
+  const modelIdOfConv = (c) => String((c && typeof c.getModel === 'function' && c.getModel()) || '').replace(/^codex\//, '');
+  /* The model `id` runs with: as last seen, else as Codex records it; '' when neither says. */
+  async function modelOf(s, id) {
+    if (threadModels.has(id)) return threadModels.get(id);
+    try {
+      const r = await s.request('thread/read', { threadId: id, includeTurns: false });
+      noteModel(id, r && r.thread && r.thread.model);
+    } catch (_) { /* not known */ }
+    return threadModels.get(id) || '';
+  }
+  /* The `config` for a request that opens a conversation of `model` on handle `s` (codex-config.js), or null.
+     config.toml's skills.config list is read once for each app-server, and only when some skill is turned off. */
+  async function openConfig(s, model) {
+    const settings = tidy(typeof ctx.codexSettings === 'function' ? ctx.codexSettings() : {});
+    let userSkills = [];
+    if (settings.disabledSkills.length) {
+      if (!s._userSkills) s._userSkills = s.request('config/read', {}).then(skillsConfigOf, (e) => { log(`config/read: ${e.message}`); return []; });
+      userSkills = await s._userSkills;
+    }
+    return configFor(settings, model, userSkills);
+  }
+
   /* thread/resume of `id` on handle `s`. Codex may hold a conversation's writer lock for a while after another
      app-server let it go. */
-  async function resume(s, id, { cwd = '', waitMs = 0 } = {}) {
+  async function resume(s, id, { cwd = '', waitMs = 0, config = null } = {}) {
     const end = Date.now() + waitMs;
     for (;;) {
       try {
-        return await s.request('thread/resume', { threadId: id, excludeTurns: true, ...(cwd ? { cwd } : {}) }, { timeoutMs: 120000 });
+        return await s.request('thread/resume', { threadId: id, excludeTurns: true, ...(cwd ? { cwd } : {}), ...(config ? { config } : {}) }, { timeoutMs: 120000 });
       } catch (e) {
         if (!isHeldError(e)) throw e;
         if (Date.now() >= end) throw new EngineError('elsewhere', 'This conversation is open in another Codex process');
@@ -240,14 +268,14 @@ function createEngine(ctx = {}) {
           await from.stop();
         }
         const to = await server(name);
-        await resume(to, conv.id, { waitMs: others ? MOVE_WAIT_MS : 10000 });
+        await resume(to, conv.id, { waitMs: others ? MOVE_WAIT_MS : 10000, config: await openConfig(to, modelIdOfConv(conv)) });
         log(`conversation ${conv.id} moved from channel ${fromName} to ${name}`);
         fireSessions({ sessionId: conv.id });
         return to;
       },
       reattach: async () => {
         const to = await server(conv._channel);
-        await resume(to, conv.id, { waitMs: 10000 });
+        await resume(to, conv.id, { waitMs: 10000, config: await openConfig(to, modelIdOfConv(conv)) });
         log(`conversation ${conv.id} resumed after Codex restarted`);
         return to;
       },
@@ -313,6 +341,7 @@ function createEngine(ctx = {}) {
         if (!cursor) break;
       }
       const channel = pick().name;
+      for (const t of threads) noteModel(t && t.id, t && t.model);
       return threads.map(sessionInfoOf).filter(Boolean).map((info) => ({ ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel }));
     },
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
@@ -323,7 +352,10 @@ function createEngine(ctx = {}) {
       const model = opts.model ? String(opts.model).replace(/^codex\//, '') : '';
       /* Codex keeps an ephemeral conversation only while it is loaded: it writes no history file for it and leaves it
          out of its lists. */
-      const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(opts.ephemeral ? { ephemeral: true } : {}) });
+      const def = models.find((m) => m && m.isDefault);
+      const config = await openConfig(s, model || (def ? String(def.model || def.id || '') : ''));
+      const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(opts.ephemeral ? { ephemeral: true } : {}), ...(config ? { config } : {}) });
+      noteModel(r.thread && r.thread.id, r.model || model);
       const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '' });
       unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.ephemeral === true });
       fireSessions({ sessionId: conv.id });
@@ -340,13 +372,14 @@ function createEngine(ctx = {}) {
       /* Without its turns, which history() reads when the page asks for them. */
       let r;
       try {
-        r = await resume(s, id, { cwd: opts.cwd || '', waitMs: Number.isFinite(ctx.openWaitMs) ? ctx.openWaitMs : OPEN_WAIT_MS });
+        r = await resume(s, id, { cwd: opts.cwd || '', waitMs: Number.isFinite(ctx.openWaitMs) ? ctx.openWaitMs : OPEN_WAIT_MS, config: await openConfig(s, await modelOf(s, id)) });
       } catch (e) {
         if (!kept || !NO_RECORD.test(String((e && e.message) || ''))) throw e;
         unsent.drop(id);
         throw Object.assign(new EngineError('notKept', 'Codex keeps a conversation only once its first message is sent, and this one had none'), { engine: ID, temporary: kept.temporary });
       }
       unsent.drop(id);
+      noteModel(id, r.model);
       return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '' });
     },
     async runningElsewhere(id) {
@@ -381,7 +414,9 @@ function createEngine(ctx = {}) {
     canFork: () => true,
     async forkSession(id) {
       const s = await server();
-      const r = await s.request('thread/fork', { threadId: id });
+      const config = await openConfig(s, await modelOf(s, id));
+      const r = await s.request('thread/fork', { threadId: id, ...(config ? { config } : {}) });
+      noteModel(r.thread && r.thread.id, r.model || threadModels.get(id));
       fireSessions({});
       return { id: String(r.thread.id), cwd: String(r.thread.cwd || '') };
     },

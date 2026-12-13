@@ -37,6 +37,9 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | `agentPlus.chat.engine` | `opencode` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.claude.channels` | `[{"name": "Claude Code"}]` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.codex.channels` | `[{"name": "Codex"}]` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.codex.contextWindow` | `{}` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.codex.skillsListBudget` | `0` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.codex.disabledSkills` | `[]` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.workPlan` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.planBar` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.conversationLinks` | `true` | [Chat pages](chat.md#settings) |

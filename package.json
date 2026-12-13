@@ -969,6 +969,32 @@
           "scope": "machine",
           "markdownDescription": "Ways to start Codex. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Work\", \"program\": \"/path/to/codex\", \"args\": [\"--profile\", \"work\"] }`. New conversations use the first, and you can change a conversation's channel under its message box. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
         },
+        "agentPlus.chat.codex.contextWindow": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "scope": "application",
+          "markdownDescription": "A context window for each model you list, which Codex uses instead of its default. Name the model as it appears in Codex's `config.toml` or the model menu under the message box (`gpt-6.1-sol` also matches Amazon Bedrock's `openai.gpt-6.1-sol`) and give the window in tokens, as `1.05M`, `512K` or a plain number.\n\nFor OpenAI's GPT-5.5, GPT-5.6, GPT-6, GPT-6.1 and GPT-6.2 models, the window is the one [OpenAI publishes](https://developers.openai.com/api/docs/models), up to 1.05M. It includes up to 128K of output, which this setting subtracts before passing the value to Codex. Codex then caps the input at its model list's maximum, 872K for GPT-6.2 Sol and 272K for GPT-5.5. For any other model the value goes to Codex's `model_context_window` as written, in input tokens.\n\nChanges apply to conversations started or opened afterwards; a conversation Codex has already loaded keeps its window until it is opened again. The value goes with the request that starts, opens or forks each conversation, and Codex's `config.toml` is not changed."
+        },
+        "agentPlus.chat.codex.skillsListBudget": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 10000,
+          "scope": "application",
+          "markdownDescription": "Tokens Codex may spend on its list of skills each turn, given to Codex as `skills.max_context_tokens` for each conversation started or opened here. 0 leaves Codex's own setting, by default 2% of the model's context window, which with a hundred or more skills installed cuts each description to about 50 characters; 10,000, the most Codex takes, gives each about 195. Codex's `config.toml` is not changed."
+        },
+        "agentPlus.chat.codex.disabledSkills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "application",
+          "markdownDescription": "Skills Codex is to leave out of its list, and not run even when named with `$name`, in conversations started or opened here. Name a plugin's skill with its plugin in front, as `Plugin-name:skill-name`; the skill's own name alone does not match it. Codex's `config.toml` is not changed."
+        },
         "agentPlus.chat.workPlan": {
           "type": "boolean",
           "default": true,
