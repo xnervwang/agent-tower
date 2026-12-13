@@ -12,6 +12,9 @@
  *   onNotification(m, p, ch)  each notification from any of this window's app-servers, after the open conversation
  *                             it is for has had it; ch is the name of the channel whose app-server sent it
  *   sessionInfo(info, t)      fields added to the row a listed conversation gets, from Codex's thread `t`
+ *   status()                  lines for Show Status: a string, an array of strings, or a Promise of either, each line
+ *                             starting with what it is about ("Codex wake-ups: ..."); the engine's statusRows()
+ *                             (src/engines/codex/status.js) puts them after its own
  *   dispose()                 when the engine is disposed
  * `api` is { ctx, log, server(channel), open, fireSessions(ev), holderOf(id, s), subAgentsOf(s, id), codexHomeOf(s),
  * ownServers(), pick(channel), features }: open is the Map of this window's open conversations by id, and features the
@@ -23,4 +26,5 @@ module.exports = [
   require('./goals'),
   require('./wakeup'),
   require('./page-info'),
+  require('./status'),
 ];
