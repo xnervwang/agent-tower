@@ -51,6 +51,11 @@ jobs:
           icacls "$env:USERPROFILE\.ssh\authorized_keys" /inheritance:r /grant "${env:USERNAME}:F" /grant 'SYSTEM:F' | Out-Null
           "groups: $((whoami /groups | Select-String 'Administrators') -ne $null)"
           Get-Content C:\ProgramData\ssh\sshd_config | Where-Object { $_ -notmatch '^\s*#' -and $_.Trim() } | ForEach-Object { "sshd_config: $_" }
+          # The runner's own account has no password, and sshd's logon for it fails after the key is accepted; a local
+          # account of its own with a password logs on.
+          $pw = [guid]::NewGuid().ToString() + 'Aa1!'
+          net user probeuser $pw /add | Out-Null
+          net localgroup Administrators probeuser /add | Out-Null
           Restart-Service sshd
           @'
           param($variant)
@@ -75,10 +80,10 @@ jobs:
         shell: pwsh
         timeout-minutes: 6
         run: |
-          ssh -v -i C:\probe\key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL "$env:USERNAME@localhost" "echo ssh-ok" 2>&1 | Select-String -Pattern 'ssh-ok|Authenticated|denied|UNPROTECTED|Permission|error|Offering|Server accepts|Authentications' | ForEach-Object { "ssh: $_" }
+          ssh -v -i C:\probe\key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL "probeuser@localhost" "echo ssh-ok" 2>&1 | Select-String -Pattern 'ssh-ok|Authenticated|denied|UNPROTECTED|Permission|error|Offering|Server accepts|Authentications' | ForEach-Object { "ssh: $_" }
           Get-WinEvent -LogName 'OpenSSH/Operational' -MaxEvents 15 -ErrorAction SilentlyContinue | ForEach-Object { "sshd log: $($_.Message)" }
           foreach ($v in 'node', 'start', 'wmi') {
-            ssh -i C:\probe\key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL "$env:USERNAME@localhost" "powershell -NoProfile -File C:\probe\start.ps1 $v"
+            ssh -i C:\probe\key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL "probeuser@localhost" "powershell -NoProfile -File C:\probe\start.ps1 $v"
             "started $v, ssh exit $LASTEXITCODE, pid $(Get-Content C:\probe\$v.pid -ErrorAction SilentlyContinue)"
           }
 
