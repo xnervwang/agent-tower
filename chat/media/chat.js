@@ -1687,7 +1687,7 @@
       entry.peer = { box, pre, name, post };
     }
     const lang = supLang();
-    const w = P.senderWords(lang, s.title, supervises(s));
+    const w = P.senderWords(lang, senderTitle(s), supervises(s));
     const p = entry.peer;
     p.box.lang = lang === 'zh' ? 'zh-CN' : 'en';
     p.pre.textContent = w.pre;
@@ -1700,6 +1700,8 @@
     else { p.name.removeAttribute('href'); p.name.title = 'Sent from another Claude Code session with SendMessage'; }
     markSender(entry.el, s);
   }
+  /* A sender's title; a message Claude Code's SendMessage brought may name none. */
+  const senderTitle = (s) => (s && String(s.title || '').trim()) || (s && !s.sessionId ? 'another Claude Code session' : '');
   function paintSenders() {
     for (const entry of nodes.values()) if (entry.item && entry.item.sender) paintSender(entry);
     if (head) paintQueued(head);
@@ -2172,6 +2174,17 @@
   };
   focusBtn.append(foldGlyph(true), foldGlyph(false));
   infoBtn.after(focusBtn);
+  /* The conversations of this folder, from the host's /history, as the Claude Code panel has a history button; shown
+     while the host offers that command. */
+  const historyBtn = el('button', 'tool-btn');
+  historyBtn.id = 'historyBtn';
+  historyBtn.type = 'button';
+  historyBtn.hidden = true;
+  historyBtn.title = 'Open another conversation of this folder';
+  historyBtn.setAttribute('aria-label', historyBtn.title);
+  historyBtn.append(icon('history'));
+  infoBtn.before(historyBtn);
+  historyBtn.addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'history' }));
   function paintFocus() {
     document.body.classList.toggle('focus-view', view.focus);
     focusBtn.hidden = !view.toggle;
@@ -2392,7 +2405,7 @@
         from.title = w.full;
         row.append(from);
       } else if (q.sender) {
-        const w = P.senderWords(supLang(), q.sender.title, supervises(q.sender));
+        const w = P.senderWords(supLang(), senderTitle(q.sender), supervises(q.sender));
         const from = el('span', 'chip-from', w.name);
         from.title = w.full;
         row.append(from);
@@ -3910,6 +3923,7 @@
     } else if (m.type === 'commands') {
       commands = Array.isArray(m.commands) ? m.commands : [];
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];
+      historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
       placeholder();
       if (document.activeElement === input) updateMenu();
     } else if (m.type === 'caps') {

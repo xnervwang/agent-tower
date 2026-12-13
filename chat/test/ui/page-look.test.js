@@ -148,3 +148,10 @@ test("the empty page shows the conversation's own agent's mark", () => {
   assert.match(mark(page('opencode')), /M20 22H4V2H20V22Z/);
   assert.equal(mark(page('nobody')), mark(page('opencode')), 'an unknown agent gets OpenCode\'s, as its name');
 });
+
+test('a history button by the info button runs the host\'s /history, shown while the host offers it; a SendMessage sender without a name still reads well', () => {
+  assert.match(PAGE, /historyBtn\.addEventListener\('click', \(\) => api\.postMessage\(\{ type: 'pageCommand', name: 'history' \}\)\);/);
+  assert.match(PAGE, /historyBtn\.hidden = !hostCommands\.some\(\(c\) => c\.name === 'history'\);/);
+  assert.match(PAGE, /\|\| \(s && !s\.sessionId \? 'another Claude Code session' : ''\);/);
+  assert.equal(P.senderWords('en', 'another Claude Code session', false).full, 'Message from another Claude Code session');
+});
