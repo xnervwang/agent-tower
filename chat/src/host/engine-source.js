@@ -18,8 +18,10 @@
  *                  badge with Pause, Resume and Clear Goal among the row's actions (changeGoal())
  *   read marks     Codex's: the list's read and unread marks are written back to it (noteSeen), and its archive,
  *                  sections and pins are imported once (importSessions)
- *   deletion       what deleting a Codex conversation removes, for the confirmation (describeDeletion); one the engine
- *                  refuses because another process holds it is refused rather than failed
+ *   deletion       what deleting a Codex conversation removes, for the confirmation (describeDeletion), its work plan
+ *                  and wake-up in the plan folder among them; once Codex has deleted it, those files go too (src/workplan
+ *                  removeThreadPlan). One the engine refuses because another process holds it is refused rather than
+ *                  failed
  *   tabs           a chat tab's resource names its conversation (deps.sessionOfUri); shownIn() names the sidebar for
  *                  the conversation the sidebar shows
  *   focus          reported when a chat tab of one of these conversations comes to the front
@@ -76,6 +78,7 @@ const os = require('os');
 const path = require('path');
 const { isMessage } = require('../shared/message-line');
 const switchRecord = require('../shared/switch-record');
+const { removeThreadPlan } = require('../workplan');
 
 const PROTOCOL = 1;
 const EXTENSION_ID = 'xnervwang.agent-plus';
@@ -416,6 +419,13 @@ function createEngineSource(agent, deps) {
           if (e && e.code === 'elsewhere') return { sessionId: id, outcome: 'refused', reason: String(e.message || 'it is open in another process').slice(0, 300) };
           throw e;
         }
+        /* Its plan, wake-up and the other files beside them, which the confirmation listed: nothing else clears them. */
+        if (agent.engine === 'codex') {
+          try {
+            const gone = removeThreadPlan(id, planDir());
+            if (gone.length) log(`deleted the plan files of ${id}: ${gone.join(', ')}`);
+          } catch (e) { log(`could not delete the plan files of ${id}: ${(e && e.message) || e}`); }
+        }
         return { sessionId: id, outcome: 'done', reason: '' };
       }
       /* Agent Plus's closeConversation() sends this only for a conversation that is not busy, or once confirmed. */
@@ -592,13 +602,13 @@ function createEngineSource(agent, deps) {
       const folders = args && Array.isArray(args.folders) ? args.folders : (deps.folders ? deps.folders() : []);
       return Promise.resolve().then(() => e.importSessions({ folders })).catch(() => null);
     };
-    /* Deleting here leaves the conversation's plan and wake-up files, so the engine is not given the plan folder and
-       does not say it removes them. */
+    /* The engine is given the plan folder, so that it lists the conversation's plan and wake-up there, which the delete
+       action removes. */
     source.describeDeletion = (sessionIds) => {
       const e = engine();
       const ids = (Array.isArray(sessionIds) ? sessionIds : []).map(String).filter(mine);
       if (!e || typeof e.describeDeletion !== 'function' || !ids.length) return Promise.resolve([]);
-      return Promise.resolve().then(() => e.describeDeletion(ids, {})).then((r) => (Array.isArray(r) ? r : []), (err) => {
+      return Promise.resolve().then(() => e.describeDeletion(ids, { planDir: planDir() })).then((r) => (Array.isArray(r) ? r : []), (err) => {
         log(`what deleting removes: ${(err && err.message) || err}`);
         return [];
       });
