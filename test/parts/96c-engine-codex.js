@@ -18,6 +18,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const { createRpc } = require(path.join(dir, 'rpc.js'));
   const mapper = require(path.join(dir, 'mapper.js'));
   const { heldLocks, lockHolders, holderKind, isHeldError, HOST_ENV } = require(path.join(dir, 'holders.js'));
+  const { createConversation } = require(path.join(dir, 'conversation.js'));
   const { createEngine, modelInfoOf } = require(path.join(dir, 'index.js'));
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
 
@@ -119,6 +120,23 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq([holderKind(51, { proc, hostPid: 10 }), holderKind(51, { proc, hostPid: 50 }), holderKind(52, { proc, hostPid: 50 }), holderKind(53, { proc, hostPid: 10 }), holderKind(53, { proc, hostPid: 50 })],
       ['agentPlus', 'agentPlusHere', 'agentPlus', 'panel', 'panelHere'],
       'a holder Agent Plus started in another window is Agent Plus, not Codex\'s panel; one under an extension host without that mark is Codex\'s panel, in this window or another');
+  }
+
+  /* ── what a conversation answers to the app-server's requests ── */
+  {
+    const tid = '01a2cccc-0000-7000-8000-000000000001';
+    const stub = createConversation({ server: { request: async () => ({}), pid: 1 }, thread: { id: tid, cwd: '/w' }, channel: 'Test', channels: () => ['Test'] });
+    const command = stub._onServerRequest('execCommandApproval', { conversationId: tid, callId: 'x1', command: ['ls'], cwd: '/w', parsedCmd: [] }, 5);
+    stub.respondPermission('5', 'deny');
+    const patch = stub._onServerRequest('applyPatchApproval', { conversationId: tid, callId: 'x2', fileChanges: { '/w/a.txt': { type: 'add', content: 'a' } } }, 6);
+    stub.respondPermission('6', 'cancel');
+    const allowed = stub._onServerRequest('execCommandApproval', { conversationId: tid, callId: 'x3', command: ['ls'], cwd: '/w', parsedCmd: [] }, 7);
+    stub.respondPermission('7', 'allowSession');
+    eq([await command, await patch, await allowed], [{ decision: { denied: { rejection: 'The user denied this request.' } } }, { decision: 'abort' }, { decision: 'approved_for_session' }],
+      'a denied approval of Codex\'s first protocol is its denied object with the text the model is told; stopping is abort, and an approval for the session is approved_for_session');
+    const unknown = await stub._onServerRequest('item/tool/call', { threadId: tid, turnId: 't', callId: 'x4', tool: 'lookup', arguments: {} }, 8).then(() => 'answered', (e) => e);
+    eq(unknown && [unknown.code, unknown.message], [-32601, 'Method not found: item/tool/call'], 'a request the conversation does not know, such as a dynamic tool\'s call, is answered with method not found rather than a null result');
+    stub.dispose();
   }
 
   /* ── whole turns against the stand-in ── */

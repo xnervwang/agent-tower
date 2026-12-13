@@ -29,8 +29,11 @@ const MODE_PARAMS = {
 };
 const COMMANDS = Object.freeze([{ name: 'compact', description: 'Summarize the conversation to free context' }]);
 const DECISION = { allowOnce: 'accept', allowSession: 'acceptForSession', deny: 'decline' };
-/* Codex's first protocol, which some builds still use for a few approvals. */
-const LEGACY_DECISION = { allowOnce: 'approved', allowSession: 'approved_for_session', deny: 'denied' };
+/* Codex's first protocol, which some builds still use for a few approvals. Its denial is an object carrying the text
+   the model is told; a bare 'denied' is not one of its decisions. */
+const LEGACY_DENIED = Object.freeze({ denied: Object.freeze({ rejection: 'The user denied this request.' }) });
+const LEGACY_DECISION = { allowOnce: 'approved', allowSession: 'approved_for_session', deny: LEGACY_DENIED };
+const METHOD_NOT_FOUND = -32601;
 
 const DIFF_FILE_MAX = 2 * 1024 * 1024;
 const readSmall = (file) => (fs.statSync(file).size > DIFF_FILE_MAX ? null : fs.readFileSync(file, 'utf8'));
@@ -210,9 +213,11 @@ function createConversation(opts) {
     server.request('turn/interrupt', { threadId: id, turnId }).catch((e) => log(`codex turn/interrupt: ${e.message}`));
   }
 
+  /* A request this conversation does not know, such as a dynamic tool's call, is answered with JSON-RPC's
+     method-not-found error: Codex cannot read a null result as any of its replies. */
   function onServerRequest(method, p, requestId) {
     const key = String(requestId);
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const add = (entry, ev) => {
         pending.set(key, { ...entry, resolve });
         refreshWaiting();
@@ -225,7 +230,7 @@ function createConversation(opts) {
         const request = network
           ? { kind: 'other', tool: 'shell', summary: 'Allow network access', detail: [p.reason, command].filter(Boolean).join('\n') }
           : { kind: 'command', tool: 'shell', summary: command || 'Run a command', command, ...(p.reason ? { detail: String(p.reason) } : {}) };
-        add({ kind: 'permission', tool: 'shell', answerFor: (d) => (legacy ? { decision: d === 'cancel' ? 'abort' : LEGACY_DECISION[d] || 'denied' } : { decision: d === 'cancel' ? 'cancel' : DECISION[d] || 'decline' }) },
+        add({ kind: 'permission', tool: 'shell', answerFor: (d) => (legacy ? { decision: d === 'cancel' ? 'abort' : LEGACY_DECISION[d] || LEGACY_DENIED } : { decision: d === 'cancel' ? 'cancel' : DECISION[d] || 'decline' }) },
           { type: 'permission', requestId: key, request, ...(p.itemId || p.callId ? { toolId: String(p.itemId || p.callId) } : {}) });
         return;
       }
@@ -236,7 +241,7 @@ function createConversation(opts) {
         const diff = !legacy && item && item.changes && item.changes.length === 1 ? diffOfChange(item.changes[0], readFile) : null;
         const request = { kind: 'edit', tool: 'apply_patch', summary: paths.length ? `Edit ${paths.join(', ')}` : 'Edit files', ...(paths[0] ? { path: paths[0] } : {}),
           ...(p.reason ? { detail: String(p.reason) } : {}), ...(diff ? { diff } : {}) };
-        add({ kind: 'permission', tool: 'apply_patch', answerFor: (d) => (legacy ? { decision: d === 'cancel' ? 'abort' : LEGACY_DECISION[d] || 'denied' } : { decision: d === 'cancel' ? 'cancel' : DECISION[d] || 'decline' }) },
+        add({ kind: 'permission', tool: 'apply_patch', answerFor: (d) => (legacy ? { decision: d === 'cancel' ? 'abort' : LEGACY_DECISION[d] || LEGACY_DENIED } : { decision: d === 'cancel' ? 'cancel' : DECISION[d] || 'decline' }) },
           { type: 'permission', requestId: key, request, ...(p.itemId || p.callId ? { toolId: String(p.itemId || p.callId) } : {}) });
         return;
       }
@@ -278,7 +283,7 @@ function createConversation(opts) {
           { type: 'question', requestId: key, message, schema });
         return;
       }
-      resolve(undefined);
+      reject({ code: METHOD_NOT_FOUND, message: `Method not found: ${method}` });
     });
   }
 
