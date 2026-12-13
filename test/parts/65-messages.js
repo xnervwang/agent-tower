@@ -171,6 +171,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     ['notReceived', 'it is waiting for approval of bash in its window', 1, 1], 'for a message the receiver did not take, the answer gives its reason and the count is given back');
   answer = { outcome: 'drafted' };
   eq((await send('ses-a', 'opencode-plus:ses_B1', 'Drafted.')).outcome, 'drafted', 'a drafted outcome from the receiver comes back as it is');
+  answer = { outcome: 'submitted' };
+  const other = await send('ses-a', 'opencode:ses_B1', 'By the new id.');
+  eq([other && other.outcome, other && other.to, other && /have sent each other 2 messages in a row/.test(other.reason)], ['refused', 'opencode-plus:ses_B1', true],
+    'a key with OpenCode\'s other id names the conversation of the source registered under the earlier one: the answer names it by the registered id, and the messages in a row count as the same pair\'s');
 
   const liar = await send('liar', 'opencode-plus:ses_B1');
   eq([liar && liar.outcome, liar && /found no record that this conversation asked/.test(liar.reason)], ['refused', true],

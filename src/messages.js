@@ -264,8 +264,12 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
     try { fs.unlinkSync(file(dir, key, '.claimed')); } catch (_) { /* already gone */ }
   };
   const find = (list, sourceId, sessionId) => list.find((c) => c.sourceId === sourceId && c.sessionId === sessionId) || null;
-  const party = (list, sourceId, sessionId) => {
-    const source = registry.get(sourceId);
+  /* A key may name an OpenCode conversation with the other of its two ids (src/source-ids.js): the party carries the id
+     its source registered here. */
+  const party = (list, given, sessionId) => {
+    const entry = registry.entry(given);
+    const sourceId = entry ? entry.id : given;
+    const source = entry ? entry.source : null;
     const known = find(list, sourceId, sessionId);
     return { sourceId, sessionId, source, label: (source && sources.labelOf(source)) || (known && known.label) || sourceId,
       title: line.cleanTitle(known && known.title, sessionId), lastUserAt: (known && known.lastUserAt) || 0, known };
@@ -277,7 +281,7 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
     const from = party(list, r.from.sourceId, r.from.sessionId);
     const target = parseKey(r.to);
     if (!target) return refused('give the conversation to send to as <source id>:<session id>, the key the list gives');
-    if (target.sourceId === from.sourceId && target.sessionId === from.sessionId) return refused('a conversation cannot send a message to itself');
+    if (party(list, target.sourceId, target.sessionId).sourceId === from.sourceId && target.sessionId === from.sessionId) return refused('a conversation cannot send a message to itself');
     const text = r.text;
     if (!text.trim()) return refused('the message is empty');
     if (text.length > MAX_TEXT) return refused(`the message is ${text.length} characters long; at most ${MAX_TEXT} fit`);
