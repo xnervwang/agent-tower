@@ -249,7 +249,7 @@ async function main() {
   const shots = path.join(OUT, 'shots');
   fs.mkdirSync(shots, { recursive: true });
   const p = { exts: path.join(root, 'exts'), user: path.join(root, 'user'), folder: path.join(root, 'ws'), control: path.join(root, 'ctl'),
-    home: path.join(root, 'home'), agentHome: path.join(root, 'agent-home') };
+    home: path.join(root, 'home'), agentHome: path.join(root, 'agent-home'), codexHome: path.join(root, 'codex-home') };
   for (const d of Object.values(p)) fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(p.folder, 'README.md'), '# Demo project\n');
   fs.writeFileSync(path.join(p.folder, 'notes.txt'), 'Some notes.\n');
@@ -291,8 +291,10 @@ async function main() {
     if (STEWARD_RUN && line < 2) throw new Error('--steward needs OpenCode 2: the handoff is a tool of the work plan plugin');
   }
   const planLog = path.join(OUT, 'plugin.jsonl');
+  /* CODEX_HOME is the run's own in both backends, the real one keeping the real home included: a codex on PATH, and
+     Codex's work plan plugin the window may install, then see only this run's folder. */
   const env = cleanEnv(real ? '' : p.home, {
-    AGENT_PLUS_CHAT_HOME: p.agentHome, AGENT_PLUS_CHAT_TEST_CONTROL: '1', ...xdgEnv, ...(FONTS ? { FONTCONFIG_FILE: path.resolve(FONTS) } : {}),
+    AGENT_PLUS_CHAT_HOME: p.agentHome, AGENT_PLUS_CHAT_TEST_CONTROL: '1', CODEX_HOME: p.codexHome, ...xdgEnv, ...(FONTS ? { FONTCONFIG_FILE: path.resolve(FONTS) } : {}),
     ...(real ? { AGENT_PLUS_CHAT_PLAN_LOG: planLog } : {}),
     ...(real ? {} : { AGENT_PLUS_CHAT_TEST_BACKEND: path.join(ROOT, 'chat', 'test', 'vscode', 'fake-backend.js') }),
     /* What OpenCode 2 offers (modes, efforts, commands, attachments, rewinding), for the steps the fake run shares with

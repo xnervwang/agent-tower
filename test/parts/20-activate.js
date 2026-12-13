@@ -15,7 +15,7 @@ const { boot, CODEX, CLAUDE } = require('../boot');
 
 const source = (over = {}) => Object.assign({ protocol: 1, id: 'codex', label: 'Codex', extensionId: 'xnervwang.codex-plus' }, over);
 
-module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
+module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   /* extension.js itself, with a host that throws. */
   {
     const { vscode } = fake.create();

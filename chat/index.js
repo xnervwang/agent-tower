@@ -267,6 +267,10 @@ function start(context, log, gate, channel, core) {
       },
     }),
   });
+  /* Show Status asks this backend's engines for their own lines (src/host.js, src/engine-status.js). */
+  if (core && typeof core.offerStatus === 'function') {
+    try { subs.push(core.offerStatus({ engine: (id) => backend.engine(id), started: () => backend.started })); } catch (e) { log(`Show Status: ${(e && e.message) || e}`); }
+  }
   /* The Rename and Fork context keys follow the conversation of the chat tab in front: whether its engine can rename or
      fork it (OpenCode says so once it has started). With no chat tab in front they say what OpenCode can do. The
      commands check the conversation they are given again, since a tab's context menu can be opened on a tab behind. */

@@ -39,6 +39,9 @@
  *                 not be removed; null when none applies
  *   config.json   from the token mode (plugin.js settingsValues); in Custom, agentPlus.chat.workPlan,
  *                 agentPlus.chat.conversationBrief and agentPlus.chat.tellCodexYourTimeZone decide
+ *   a notice      once in the window for each of the switches only Codex conversations have (OWN_SWITCHES) changed
+ *                 outside Custom, with Switch to Custom (tokenMode.warnOutsideCustom). The work plan's and the brief's,
+ *                 which every agent of the chat pages shares, are src/host/work-plan.js's to tell about.
  */
 const fs = require('fs');
 const path = require('path');
@@ -50,11 +53,13 @@ const tokenMode = require('../shared/token-mode');
 const runtime = require('../shared/python-runtime');
 const pythonOffer = require('../shared/python-offer');
 const noticeTime = require('../shared/notice-time');
+const codexSettings = require('./codex-settings');
 const { DOWNLOAD, RETRY } = require('./work-plan');
 
 const PART = 'codex';
 const KEYS = Object.freeze({ workPlan: 'agentPlus.chat.workPlan', conversationBrief: 'agentPlus.chat.conversationBrief',
   timeZone: 'agentPlus.chat.tellCodexYourTimeZone' });
+const OWN_SWITCHES = Object.freeze([KEYS.timeZone, codexSettings.KEYS.wakeUps, codexSettings.KEYS.detachedEndNotices]);
 const COMMANDS = Object.freeze({ install: `${brand.prefix}.installCodexWorkPlanPlugin`, stop: `${brand.prefix}.stopLoadingCodexWorkPlanPlugin`,
   trust: `${brand.prefix}.trustCodexWorkPlanHooks` });
 /* True while the commands above can act: the take-over is on and the codex part is Agent Plus's (package.json). */
@@ -546,6 +551,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       if (!writable()) return;
       run(async (en) => { if (mode) await followMode(en); await writeSettingsIn(en); }).catch((err) => say(msgOf(err))).finally(note);
     }),
+    tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { who: brand.displayName, log }),
   );
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));
 
@@ -594,4 +600,4 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   };
 }
 
-module.exports = { createCodexWorkPlan, localOpener, codexProgram, KEYS, COMMANDS, CONTEXT, EVERY_MS };
+module.exports = { createCodexWorkPlan, localOpener, codexProgram, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT, EVERY_MS };

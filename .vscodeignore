@@ -16,6 +16,8 @@ shared/**
 chat/test/**
 # What the Codex plugin's skills are filled from; the filled skills are in chat/codex-plugin.
 chat/codex-skill-fills/**
+# What Codex's app-server can send, as the Codex engine knows it: only the checks against a new Codex release read it.
+src/engines/codex/protocol-known.js
 # vsce leaves the lock file out by itself; written here so that build/pack.sh's check reads the same.
 package-lock.json
 # The page libraries: only the files the chat pages load, the same ones build/pack.sh packs.

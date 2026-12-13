@@ -17,8 +17,10 @@ const CODEX_KEYS = ['codexPlus.workPlan', 'codexPlus.tellCodexYourTimeZone', 'co
 const CLAUDE_KEYS = ['claudeCodePlus.workPlan', 'claudeCodePlus.tellClaudeYourTimeZone', 'claudeCodePlus.conversationBrief',
   'claudeCodePlus.detachedEndNotices'];
 const OPENCODE_KEYS = ['opencodeAgentPlus.workPlan', 'opencodeAgentPlus.tellOpenCodeYourTimeZone', 'opencodeAgentPlus.conversationBrief'];
-/* The same three of Agent Plus's own chat pages. */
-const CHAT_KEYS = ['agentPlus.chat.workPlan', 'agentPlus.chat.tellOpenCodeYourTimeZone', 'agentPlus.chat.tellClaudeYourTimeZone', 'agentPlus.chat.conversationBrief'];
+/* Those of Agent Plus's own chat pages: a time-zone setting for each agent, and wake-ups and detached-command notices for
+   Codex conversations. */
+const CHAT_KEYS = ['agentPlus.chat.workPlan', 'agentPlus.chat.tellOpenCodeYourTimeZone', 'agentPlus.chat.tellClaudeYourTimeZone',
+  'agentPlus.chat.tellCodexYourTimeZone', 'agentPlus.chat.conversationBrief', 'agentPlus.chat.codex.wakeUps', 'agentPlus.chat.codex.detachedEndNotices'];
 
 /* A stand-in VS Code holding only settings, for the pure functions. */
 function settings(config = {}) {
@@ -50,7 +52,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(!!table && tm.MODES.every((m) => table.includes(`| ${m.label} |`)), true,
       'the token chapter has a table of what each feature adds, with a column for each of the four modes');
     /* Skill search follows Agent Plus's own setting in every mode but Interface, so its row names that setting instead. */
-    const named = [...table.matchAll(/`(\w+Plus(?:\.chat)?\.\w+)`/g)].map((m) => m[1]).filter((k) => !k.startsWith('agentPlus.') || k.startsWith('agentPlus.chat.'));
+    const named = [...table.matchAll(/`(\w+Plus(?:\.\w+)+)`/g)].map((m) => m[1]).filter((k) => !k.startsWith('agentPlus.') || k.startsWith('agentPlus.chat.'));
     eq(named.sort(), tm.SWITCHES.map((sw) => sw.key).sort(), 'whose Custom column names each extension\'s setting for each feature, once');
     const skillRow = table.split('\n').find((l) => l.startsWith('| [Skill search](skill-search.md) |')) || '';
     eq(skillRow.split('|').slice(-5, -1).map((c) => c.trim()), ['Off', '`agentPlus.skillSearch`', '`agentPlus.skillSearch`', '`agentPlus.skillSearch`'],
@@ -94,12 +96,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     };
     /* Claude Code Plus's features are the first three of Codex Plus's and the last one. */
     const claudeWant = (w) => [...w.slice(0, 3), w[w.length - 1]];
+    /* The chat pages have Codex Plus's five, with a time-zone setting for each of the three agents. */
+    const chatWant = (w) => [w[0], w[1], w[1], w[1], w[2], w[3], w[4]];
     for (const mode of ['interface', 'essential', 'all']) {
       const { vscode } = settings({ 'agentPlus.tokenMode': mode,
-        ...Object.fromEntries([...CODEX_KEYS, ...OPENCODE_KEYS].map((k) => [k, mode === 'all' ? false : true])) });
+        ...Object.fromEntries([...CODEX_KEYS, ...OPENCODE_KEYS, ...CHAT_KEYS].map((k) => [k, mode === 'all' ? false : true])) });
       eq(CODEX_KEYS.map((k) => tm.effective(vscode, k)), want[mode], `${mode}: the five Codex Plus features run as the table says, whatever their own settings are`);
       eq(CLAUDE_KEYS.map((k) => tm.effective(vscode, k)), claudeWant(want[mode]), `${mode}: and Claude Code Plus's four`);
       eq(OPENCODE_KEYS.map((k) => tm.effective(vscode, k)), want[mode].slice(0, 3), `${mode}: and OpenCode Agent Plus's three, the work plan, the time-zone note and the brief`);
+      eq(CHAT_KEYS.map((k) => tm.effective(vscode, k)), chatWant(want[mode]), `${mode}: and the chat pages' seven`);
     }
     const custom = { 'codexPlus.workPlan': false, 'codexPlus.tellCodexYourTimeZone': true, 'codexPlus.wakeUps': false, 'claudeCodePlus.conversationBrief': false,
       'opencodeAgentPlus.conversationBrief': false };
@@ -117,10 +122,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'nothing set is All features, and so is a value no mode has');
     eq(MODES.map((m) => tm.unloadsPlugin(m)), [true, false, false, false], 'only Interface features takes the work plan plugin out of the agent');
     eq(tm.SWITCHES.map((s) => s.key).sort(), [...CLAUDE_KEYS, ...CODEX_KEYS, ...OPENCODE_KEYS, ...CHAT_KEYS].sort(),
-      'the settings an earlier install is checked for are the twelve of the three extensions and the three of the chat pages');
+      'the settings an earlier install is checked for are the twelve of the three extensions and the seven of the chat pages');
     eq(tm.SWITCHES.filter((s) => s.extension === 'xnervwang.opencode-agent-plus').map((s) => s.feature), ['workPlan', 'timeZone', 'conversationBrief'],
       'OpenCode Agent Plus has only the work plan, the time-zone note and the brief: no wake-ups or detached-command notices');
     eq(tm.SWITCHES.every((s) => s.default === true), true, 'each of them on by default');
+    const chatSwitches = tm.SWITCHES.filter((s) => s.extension === 'xnervwang.agent-plus');
+    eq([...new Set(chatSwitches.map((s) => s.feature))], tm.FEATURES.map((f) => f.id), 'the chat pages have a setting for every feature');
+    eq(chatSwitches.map((s) => { const p = pkg.contributes.configuration.properties[s.key] || {};
+      return [s.key, p.type, p.default, p.scope, String(p.markdownDescription || '').endsWith(` ${tm.ONLY_IN_CUSTOM}`)]; }),
+    CHAT_KEYS.map((k) => [k, 'boolean', true, 'application', true]),
+    'and each is a boolean application setting in package.json, on by default, whose description ends saying it is used only in Custom');
   }
 
   /* ── The notice for a setting changed outside Custom ── */
@@ -417,8 +428,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   };
   const tipOf = (w) => (w.control.state.status.find((s) => s.id === 'agentPlus.tokenMode') || {}).tooltip || '';
   const CHAT_QUERY = `@id:${CHAT_KEYS.join(',')}`;
-  const CHAT_ON = 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, image note, supervisor note, skill search (auto)';
-  const NO_CODEX = 'Agent Plus adds none of these to Codex conversations.';
+  const CHAT_ON = 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto)';
+  const NO_CODEX = 'Agent Plus\'s work plan plugin is not in Codex conversations.';
+  const IN_CODEX = 'Token mode in Codex conversations: ';
   {
     const a = host({ chat: true, extensions: [], switchHome: record(), answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
     let placeholder = '';
@@ -429,7 +441,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'with the chat pages and nothing that uses this extension, a first install asks for a mode, naming Agent Plus');
     eq(placeholder, 'What Agent Plus may add to the agent\'s context', 'the list it opens says Agent Plus adds to the context');
     eq(a.control.state.commands.filter((c) => c[0] === 'workbench.action.openSettings'), [['workbench.action.openSettings', CHAT_QUERY]],
-      'and Custom opens the Settings editor on the four settings of the chat pages alone');
+      'and Custom opens the Settings editor on the seven settings of the chat pages alone');
     a.close();
     const both = host({ chat: true, extensions: [CLAUDE()], switchHome: record() });
     await wait(20);
@@ -445,7 +457,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const item = a.control.state.status.find((s) => s.id === 'agentPlus.tokenMode');
     eq([item.shown, item.tooltip.split('\n')], [true, ['Token mode: All features', CHAT_ON, NO_CODEX,
       'What the extensions show in VS Code costs no tokens.', 'Click to choose another mode.']],
-    'with the chat pages alone, the hover lists only their features, with no wake-ups or detached-command notices, and says Agent Plus adds none of them to Codex conversations');
+    'with the chat pages alone, the hover lists their features, wake-ups and detached-command notices among them, and says Agent Plus\'s work plan plugin is not in Codex conversations');
     const lines = {};
     for (const mode of MODES) {
       a.control.state.config['agentPlus.tokenMode'] = mode;
@@ -453,20 +465,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       lines[mode] = item.tooltip.split('\n').slice(1, -2);
     }
     eq(lines, {
-      interface: ['Adds to the agent\'s context: nothing', 'Left out: work plan, time-zone note, conversation brief, image note, supervisor note, skill search'],
-      essential: ['Adds to the agent\'s context: work plan, time-zone note, image note, supervisor note, skill search (auto)', 'Left out: conversation brief', NO_CODEX],
+      interface: ['Adds to the agent\'s context: nothing', 'Left out: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search'],
+      essential: ['Adds to the agent\'s context: work plan, time-zone note, image note, supervisor note, skill search (auto)', 'Left out: conversation brief, wake-ups, notices when a detached command stops', NO_CODEX],
       all: [CHAT_ON, NO_CODEX],
       custom: [CHAT_ON, NO_CODEX],
     }, 'the Codex line follows the other lines in every mode that adds something, and Interface features, which adds nothing, has none');
     a.control.state.config['agentPlus.chat.tellClaudeYourTimeZone'] = false;
     a.control.changeConfig(['agentPlus.chat.tellClaudeYourTimeZone']);
-    eq(item.tooltip.split('\n').slice(1, 3), ['Adds to the agent\'s context: work plan, time-zone note (Agent Plus for OpenCode), conversation brief, image note, supervisor note, skill search (auto)',
-      'Left out: time-zone note (Agent Plus for Claude Code)'], 'in Custom, the chat pages\' two time-zone settings, when they differ, are named by agent');
+    eq(item.tooltip.split('\n').slice(1, 3), ['Adds to the agent\'s context: work plan, time-zone note (Agent Plus for OpenCode, Agent Plus for Codex), conversation brief, wake-ups, '
+      + 'notices when a detached command stops, image note, supervisor note, skill search (auto)',
+    'Left out: time-zone note (Agent Plus for Claude Code)'], 'in Custom, the chat pages\' time-zone settings, when they differ, are named by agent');
     a.control.state.config['agentPlus.tokenMode'] = 'all';
     a.control.changeConfig(['agentPlus.tokenMode']);
     const lines2 = await a.control.state.handlers['agentPlus.showStatus']();
-    eq(lines2.filter((l) => l.startsWith('Token mode:')), [`Token mode: All features (agentPlus.tokenMode); ${CHAT_ON.replace('Adds', 'adds')}; Agent Plus adds none of these to Codex conversations`],
-      'Show Status says it too');
+    eq(lines2.filter((l) => l.startsWith('Token mode')), [`Token mode: All features (agentPlus.tokenMode); ${CHAT_ON.replace('Adds', 'adds')}`,
+      `${IN_CODEX}no work plan plugin, as the switch record's codex part leaves it to Codex Plus, which is not installed here; notices when a detached command stops on`],
+    'Show Status says it too, on a line of its own for Codex conversations that names who has their plugin');
     a.close();
   }
   {
@@ -487,13 +501,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const claude = host({ chat: true, extensions: [CLAUDE()], memento: earlier(), switchHome: record() });
     await wait(20);
     eq(tipOf(claude).split('\n'), ['Token mode: All features',
-      'Adds to the agent\'s context: work plan, time-zone note, conversation brief, notices when a detached command stops, image note, supervisor note, skill search (auto)',
+      'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto)',
       NO_CODEX, 'What the extensions show in VS Code costs no tokens.', 'Click to choose another mode.'],
     'with Claude Code Plus and the chat pages, the hover lists the features of both, and Codex is still left out');
     claude.close();
     const legacyOnly = host({ extensions: [CLAUDE()], memento: earlier(), switchHome: record() });
     await wait(20);
-    eq(tipOf(legacyOnly).includes('adds none of these'), false, 'without the chat pages there is no such line');
+    eq(tipOf(legacyOnly).includes('work plan plugin is not in'), false, 'without the chat pages there is no such line');
     legacyOnly.close();
     const home = record();
     const watched = host({ chat: true, extensions: [], memento: earlier(), switchHome: home });
@@ -504,6 +518,62 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([before, tipOf(watched).includes(NO_CODEX)], [true, false], 'and the hover is drawn again when the switch record changes');
     watched.close();
   }
+  /* Show Status's line for Codex conversations, by whose work plan plugin Codex has. */
+  {
+    const codexOf = async (w) => (await w.control.state.handlers['agentPlus.showStatus']()).filter((l) => l.startsWith(IN_CODEX));
+    const reset = (w, config) => {
+      for (const k of Object.keys(w.control.state.config)) if (/^(agentPlus\.(tokenMode|chat\.)|codexPlus\.)/.test(k)) delete w.control.state.config[k];
+      Object.assign(w.control.state.config, config);
+      w.control.changeConfig(Object.keys(config).concat('agentPlus.tokenMode'));
+    };
+    const ALL_ON = 'work plan on, time-zone note on, conversation brief on, wake-ups on, notices when a detached command stops on';
+    const ours = host({ chat: true, extensions: [], memento: earlier(), switchHome: record({ codex: 'agent-plus' }) });
+    await wait(20);
+    const said = {};
+    for (const [name, config] of Object.entries({
+      all: {},
+      essential: { 'agentPlus.tokenMode': 'essential' },
+      interface: { 'agentPlus.tokenMode': 'interface' },
+      custom: { 'agentPlus.tokenMode': 'custom', 'agentPlus.chat.workPlan': false, 'agentPlus.chat.tellCodexYourTimeZone': false,
+        'agentPlus.chat.codex.wakeUps': false, 'agentPlus.chat.tellClaudeYourTimeZone': true },
+      customCodexPlus: { 'agentPlus.tokenMode': 'custom', 'codexPlus.workPlan': false, 'codexPlus.wakeUps': false },
+    })) {
+      reset(ours, config);
+      said[name] = await codexOf(ours);
+    }
+    const mine = `${IN_CODEX}their work plan plugin is Agent Plus's (the switch record's codex part is agent-plus); `;
+    eq(said, {
+      all: [mine + ALL_ON],
+      essential: [`${mine}work plan on, time-zone note on, conversation brief off, wake-ups off, notices when a detached command stops off`],
+      interface: [`${mine}work plan off, time-zone note off, conversation brief off, wake-ups off, notices when a detached command stops off`],
+      custom: [`${mine}work plan off, time-zone note off, conversation brief on, wake-ups off, notices when a detached command stops on`],
+      customCodexPlus: [mine + ALL_ON],
+    }, 'with the codex part Agent Plus\'s, the line says so and follows the mode, and in Custom the chat pages\' own Codex settings, not Codex Plus\'s');
+    ours.close();
+    const moving = host({ chat: true, extensions: [], memento: earlier(), switchHome: record({ codex: 'migrating' }) });
+    await wait(20);
+    eq(await codexOf(moving), [`${IN_CODEX}their work plan plugin is Agent Plus's (the switch record's codex part is migrating); ${ALL_ON}`],
+      'and while the part is migrating to Agent Plus it is Agent Plus\'s already');
+    moving.close();
+    const restricted = host({ chat: true, trusted: false, extensions: [], memento: earlier(), switchHome: record({ codex: 'agent-plus' }) });
+    await wait(20);
+    eq(await codexOf(restricted), [`${mine}work plan on, time-zone note on, conversation brief on, wake-ups off, notices when a detached command stops off`],
+      'in Restricted Mode the engine sends neither wake-ups nor notices, which start a turn nobody asked for');
+    restricted.close();
+    const theirs = host({ chat: true, extensions: [CODEX()], memento: earlier(), switchHome: record() });
+    await wait(20);
+    reset(theirs, { 'agentPlus.tokenMode': 'custom', 'codexPlus.conversationBrief': false, 'agentPlus.chat.workPlan': false });
+    const lines = await theirs.control.state.handlers['agentPlus.showStatus']();
+    eq(lines.filter((l) => l.startsWith(IN_CODEX)), [`${IN_CODEX}their work plan plugin is Codex Plus's (the switch record's codex part is legacy), whose settings give `
+      + 'work plan on, time-zone note on, conversation brief off; wake-ups off, as Agent Plus sends only those set through its own plugin; notices when a detached command stops on'],
+    'with the part legacy and Codex Plus installed, Codex Plus\'s settings decide what its plugin adds, and Agent Plus sends no wake-ups');
+    eq(lines.filter((l) => l.startsWith('Token mode:')).length, 1, 'beside the line for the extensions\' switches together');
+    theirs.close();
+    const plain = host({ extensions: [CODEX()], memento: earlier(), switchHome: record() });
+    await wait(20);
+    eq(await codexOf(plain), [], 'without the chat pages there is no line for Codex conversations');
+    plain.close();
+  }
   {
     const self = 'xnervwang.agent-plus';
     const legacy = () => 'legacy';
@@ -512,7 +582,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     [['Codex'], [], [], []], 'Codex is left out only while neither Codex Plus nor the switch record gives it the plugin');
     eq(choice.AGENTS.map((g) => [g.name, g.whileLegacy]), [['OpenCode', true], ['Claude Code', null], ['Codex', false]],
       'OpenCode always gets it from the chat pages, and Claude Code with its part legacy and no Claude Code Plus is not judged');
-    eq(choice.tipLines('all', ['work plan'], [], ['Claude Code', 'Codex'])[2], 'Agent Plus adds none of these to Claude Code and Codex conversations.',
+    eq(choice.tipLines('all', ['work plan'], [], ['Claude Code', 'Codex'])[2], 'Agent Plus\'s work plan plugin is not in Claude Code and Codex conversations.',
       'two agents left out are named in one line');
   }
 

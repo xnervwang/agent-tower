@@ -22,6 +22,7 @@ const COPIES = Object.freeze([
   ['chat/src/shared/python-runtime.js', 'shared/host/python-runtime.js'],
   ['chat/src/shared/python-offer.js', 'shared/host/python-offer.js'],
   ['chat/src/shared/load-tabs.js', 'shared/host/load-tabs.js'],
+  ['chat/src/shared/installed-copies.js', 'shared/host/installed-copies.js'],
   ['chat/src/shared/token-mode.js', 'src/token-mode.js'],
   ['chat/src/shared/notice-time.js', 'src/notice-time.js'],
   ['chat/opencode-plugin/agent-work-plan/hooks/plan_path.py', 'shared/plugin/hooks/plan_path.py'],
