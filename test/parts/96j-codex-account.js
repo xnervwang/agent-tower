@@ -1,0 +1,258 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Codex engine's part of Account & usage (src/engines/codex/account.js): the sign-in, the rate-limit windows and the
+ * tokens Codex reports for each channel's account, and the figures of the conversation in front, against the stand-in
+ * app-server with test/fake-codex/account.js answering the account methods. The engine's clock is the checks' own, so
+ * that "a minute later" is a step of it rather than a wait.
+ */
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async ({ eq, tmp, root }) => {
+  const dir = path.join(root, 'src', 'engines', 'codex');
+  const account = require(path.join(dir, 'account.js'));
+  const { createEngine } = require(path.join(dir, 'index.js'));
+  const fake = path.join(root, 'test', 'fake-codex-app-server.js');
+  const extra = path.join(root, 'test', 'fake-codex', 'account.js');
+
+  const rowsOf = (v) => ((v && v.rows) || []).map((r) => `${r.label}: ${r.value}`);
+  const barsOf = (v) => ((v && v.bars) || []).map((b) => `${b.label} ${b.percent}% ${b.resetsAt}`);
+  const linksOf = (v) => ((v && v.links) || []).map((l) => `${l.label} -> ${l.command}`);
+  const reads = (log, method) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+    .filter((r) => r.method === method).length;
+  /* The next onDidChangeAccountInfo, or 'no change' when none comes in 15 seconds, which fails the check that waits. */
+  const next = (engine) => new Promise((resolve) => {
+    let d = null;
+    const timer = setTimeout(() => { if (d) d.dispose(); resolve('no change'); }, 15000);
+    d = engine.onDidChangeAccountInfo(() => { clearTimeout(timer); d.dispose(); resolve('changed'); });
+  });
+
+  /* A day in UTC, and a ChatGPT account with two windows of the main limit, a second limit and token use. */
+  const T0 = Date.UTC(2026, 11, 13, 12, 0, 0);
+  const main = { limitId: 'codex', limitName: null, planType: 'pro', rateLimitReachedType: null, credits: null,
+    primary: { usedPercent: 42, windowDurationMins: 300, resetsAt: 1797200000 }, secondary: { usedPercent: 7, windowDurationMins: 10080, resetsAt: 1797700000 } };
+  const spark = { limitId: 'codex_spark', limitName: 'Spark', primary: { usedPercent: 3, windowDurationMins: 300, resetsAt: 1797201000 }, secondary: null };
+  const chatgpt = {
+    account: { account: { type: 'chatgpt', email: 'someone@example.com', planType: 'pro', workspaceName: null }, requiresOpenaiAuth: true, userId: 'user-1' },
+    rateLimits: { rateLimits: main, rateLimitsByLimitId: { codex: main, codex_spark: spark }, ordinaryUsageAllowed: true },
+    usage: { summary: { lifetimeTokens: 52340000 }, dailyUsageBuckets: [{ startDate: '2026-12-12', tokens: 900 }, { startDate: '2026-12-13', tokens: 123456 }] },
+  };
+
+  /* ── the figures, from a reading ── */
+  {
+    eq(['300', 290, 10080, 43200, 2880, 120, 45, 0, null].map(account.windowName), ['5h', '5h', 'Weekly', 'Monthly', '2-day', '2h', '45m', 'Limit', 'Limit'],
+      'a window is named by its length as Codex names it, with Codex\'s leeway for five hours, a week and a month');
+    eq(['pro', 'team', 'edu_plus', 'unknown', '', null].map(account.planName), ['Pro', 'Business', 'Edu Plus', '', '', ''],
+      'a plan is named as Codex names it, an unlisted one by its capitalised parts, and an unknown one not at all');
+    eq(account.mergeLimits({ planType: 'pro', primary: { usedPercent: 1 }, secondary: { usedPercent: 2 } }, { planType: null, primary: { usedPercent: 5 }, secondary: null }),
+      { planType: 'pro', primary: { usedPercent: 5 }, secondary: { usedPercent: 2 } },
+      'a sparse update replaces the windows it gives and leaves what it gives as null');
+
+    const view = (st, more = {}) => account.viewOf({ state: { read: true, ...st }, today: '2026-12-13', ...more });
+    eq([rowsOf(account.viewOf({ state: { read: false } })), rowsOf(account.viewOf({ state: { read: false, failed: 'codex was not found' } }))],
+      [['Sign-in: Reading'], ['Codex: Not available']], 'before the first reading the part says it is reading, or that Codex could not be asked');
+    const signedOut = view({ account: null, requiresOpenaiAuth: true });
+    eq([rowsOf(signedOut), linksOf(signedOut), rowsOf(view({ account: null, requiresOpenaiAuth: false })), linksOf(view({ account: null, requiresOpenaiAuth: false }))],
+      [['Sign-in: Not signed in'], ['Sign in -> agentPlus.chat.signIn'], ['Sign-in: Not needed'], []],
+      'no account is "Not signed in" with a Sign in link when Codex needs an OpenAI sign-in, and "Not needed" without a link when its provider does not');
+    eq(['apiKey', 'amazonBedrock', 'gcp', 'somethingNew'].map((type) => rowsOf(view({ account: { type } }))),
+      [['Sign-in: API key'], ['Sign-in: Amazon Bedrock'], ['Sign-in: Google Cloud Vertex AI'], ['Sign-in: Signed in']],
+      'an API key, Amazon Bedrock, Google Cloud and a sign-in of a kind not known here each have their Sign-in line');
+    eq([rowsOf(view({ account: { type: 'chatgpt', email: null, planType: 'unknown', workspaceName: 'Research' } })),
+      rowsOf(view({ account: { type: 'chatgpt', email: 'a@example.com', planType: 'plus' } }))],
+    [['Sign-in: ChatGPT', 'Workspace: Research'], ['Email: a@example.com', 'Plan: Plus']],
+    'a ChatGPT sign-in shows its email, or ChatGPT without one, its plan when known and its workspace when it has one');
+    const full = view({ account: chatgpt.account.account, limits: main, byId: chatgpt.rateLimits.rateLimitsByLimitId, allowed: true, usage: chatgpt.usage });
+    eq([rowsOf(full), barsOf(full)],
+      [['Email: someone@example.com', 'Plan: Pro', 'Tokens today: 123.5K', 'Tokens in all: 52.3M'],
+        ['5h 42% 1797200000000', 'Weekly 7% 1797700000000', 'Spark 5h 3% 1797201000000']],
+      'each window of the main limit is a bar with its share used and when it resets, another limit\'s windows follow under its name, and Codex\'s count of today\'s tokens and all of them are rows');
+    eq([rowsOf(view({ account: { type: 'apiKey' }, limits: { ...main, rateLimitReachedType: 'rate_limit_reached' } })),
+      rowsOf(view({ account: { type: 'apiKey' }, limits: main, allowed: false })),
+      rowsOf(view({ account: { type: 'apiKey' }, limits: { ...main, rateLimitReachedType: 'workspace_member_credits_depleted', spendControlReached: true } }))],
+    [['Sign-in: API key', 'Limit: Reached'], ['Sign-in: API key', 'Limit: Reached'], ['Sign-in: API key', 'Limit: Workspace credits used up', 'Spend cap: Reached']],
+    'a limit Codex reports as reached, or included usage it does not allow now, and a spend cap reached are rows');
+    const capped = view({ account: { type: 'apiKey' }, limits: { limitId: 'codex', individualLimit: { limit: '50', used: '40', remainingPercent: 20, resetsAt: 1797300000, unit: 'usd' } } });
+    eq([barsOf(capped), capped.bars[0].tooltip, barsOf(view({ account: { type: 'apiKey' }, limits: { limitId: 'codex', individualLimit: { limit: 'unlimited', used: '3', remainingPercent: 100, resetsAt: 0 } } }))],
+      [['Spend cap 80% 1797300000000'], '40 of 50 USD used', []], 'a spend cap is a bar of its share used, and an unlimited one is none');
+    const withConv = view({ account: { type: 'apiKey' } }, { channel: 'Work', conv: { title: 'Fix it', model: 'gpt-x', effort: 'high' },
+      usage: { total: { inputTokens: 21526, outputTokens: 4, cachedInputTokens: 0, cacheWriteInputTokens: 21524, reasoningOutputTokens: 0, totalTokens: 21530 },
+        last: { inputTokens: 21526 }, window: 828400 } });
+    eq([rowsOf(withConv), withConv.conversation.title, rowsOf(withConv.conversation)],
+      [['Channel: Work', 'Sign-in: API key'], 'Fix it', ['Model: gpt-x · high', 'Tokens: 21.5K in · 4 out', 'Context: 3% of 828.4K']],
+      'with more than one channel the part names the one it read, and the conversation in front has its model and effort, its tokens in all and the share of its context window in use');
+    eq(rowsOf(view({ account: { type: 'apiKey' } }, { conv: { title: '', model: '', effort: '' }, usage: null }).conversation), ['Tokens: None yet'],
+      'a conversation that has had no turn has no tokens yet');
+  }
+
+  /* ── one channel: reading, caching, notifications ── */
+  {
+    let clock = T0;
+    const log = path.join(tmp('codex-account-log'), 'log.jsonl');
+    const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
+      env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log, FAKE_CODEX_ACCOUNT_STATE: JSON.stringify(chatgpt) } }], env: process.env, now: () => clock });
+    /* The part once the reading in flight is in: at once when it already is, else at the change it makes, which the
+       check after it then looks at. Nothing else runs between accountInfo() and taking the next change, so the change
+       cannot be missed. */
+    const settledTo = async (id, done) => {
+      const v = engine.accountInfo(id);
+      if (done(v)) return v;
+      await next(engine);
+      return engine.accountInfo(id);
+    };
+    try {
+      let changed = next(engine);
+      const first = engine.accountInfo('');
+      eq([rowsOf(first), barsOf(first), first.links, typeof first.then], [['Sign-in: Reading'], [], [], 'undefined'],
+        'accountInfo() answers at once, before Codex has: it is reading');
+      eq(await changed, 'changed', 'and tells its listeners once the reading is in');
+      const read = engine.accountInfo('');
+      eq([rowsOf(read), barsOf(read)],
+        [['Email: someone@example.com', 'Plan: Pro', 'Tokens today: 123.5K', 'Tokens in all: 52.3M'], ['5h 42% 1797200000000', 'Weekly 7% 1797700000000', 'Spark 5h 3% 1797201000000']],
+        'then it has the sign-in, the windows and the tokens of the account');
+      clock = T0 + 1000;
+      engine.accountInfo('');
+      eq(['account/read', 'account/rateLimits/read', 'account/usage/read'].map((m) => reads(log, m)), [1, 1, 1], 'asked again soon after, it does not read again');
+
+      /* Codex's notifications come from the conversation's app-server, the only one running. */
+      const c = await engine.createSession('/w');
+      const notify = (method, params) => c._server.request('fake/notify', { method, params });
+      let calls = 0;
+      const d = engine.onDidChangeAccountInfo(() => { calls++; });
+      d.dispose();
+      changed = next(engine);
+      await notify('account/rateLimits/updated', { rateLimits: { limitId: 'codex', limitName: null, planType: null, rateLimitReachedType: null, credits: null,
+        primary: { usedPercent: 50, windowDurationMins: 300, resetsAt: 1797200000 }, secondary: { usedPercent: 7, windowDurationMins: 10080, resetsAt: 1797700000 } } });
+      eq([await changed, barsOf(engine.accountInfo('')), rowsOf(engine.accountInfo('')).slice(0, 2), calls],
+        ['changed', ['5h 50% 1797200000000', 'Weekly 7% 1797700000000', 'Spark 5h 3% 1797201000000'], ['Email: someone@example.com', 'Plan: Pro'], 0],
+        'a rate-limit update is merged into the reading at once, its nulls leaving what the reading had, and a listener that was disposed is not called');
+      await notify('account/rateLimits/updated', { rateLimits: { limitId: 'codex_spark', limitName: 'Spark', primary: { usedPercent: 9, windowDurationMins: 300, resetsAt: 1797201000 }, secondary: null } });
+      eq(barsOf(engine.accountInfo('')), ['5h 50% 1797200000000', 'Weekly 7% 1797700000000', 'Spark 5h 9% 1797201000000'],
+        'an update of another limit goes to that limit\'s windows');
+      eq(reads(log, 'account/rateLimits/read'), 1, 'neither reads the limits again');
+
+      /* An update that leaves out a window the reading had: the window may be gone, so the limits are read again, at
+         once when the last reading is old enough, and otherwise by the next accountInfo() once it is. */
+      await c._server.request('fake/account', { rateLimits: { rateLimits: { ...main, primary: { usedPercent: 51, windowDurationMins: 300, resetsAt: 1797200000 }, secondary: null },
+        rateLimitsByLimitId: { codex_spark: spark }, ordinaryUsageAllowed: true } });
+      await notify('account/rateLimits/updated', { rateLimits: { limitId: 'codex', primary: { usedPercent: 51, windowDurationMins: 300, resetsAt: 1797200000 }, secondary: null } });
+      engine.accountInfo('');
+      eq(reads(log, 'account/rateLimits/read'), 1, 'a window left out soon after a reading does not read again yet, nor does accountInfo() before the shorter wait has passed');
+      clock = T0 + account.DIRTY_MS;
+      const gone = await settledTo('', (v) => barsOf(v).length === 2);
+      eq([reads(log, 'account/rateLimits/read'), barsOf(gone)], [2, ['5h 51% 1797200000000', 'Spark 5h 3% 1797201000000']],
+        'after it, accountInfo() reads the limits again, and the window that is gone has no bar');
+
+      /* Without anything to read again, a reading lasts a minute. */
+      const at = clock;
+      await c._server.request('fake/account', { usage: { ...chatgpt.usage, dailyUsageBuckets: [{ startDate: '2026-12-13', tokens: 200000 }] } });
+      clock = at + account.RELOAD_MS - 1;
+      engine.accountInfo('');
+      eq(reads(log, 'account/usage/read'), 2, 'within a minute of a reading, nothing is read again');
+      clock = at + account.RELOAD_MS;
+      const later = await settledTo('', (v) => rowsOf(v).includes('Tokens today: 200K'));
+      eq([reads(log, 'account/usage/read'), rowsOf(later)[2]], [3, 'Tokens today: 200K'], 'a minute after it, accountInfo() reads the account again');
+
+      /* Signing out in this app-server: the account is gone at once, and read again. */
+      clock += account.DIRTY_MS;
+      await c._server.request('fake/account', { account: { account: null, requiresOpenaiAuth: true }, rateLimits: { error: 'codex account authentication required to read rate limits' },
+        usage: { error: 'codex account authentication required to read token usage' } });
+      changed = next(engine);
+      await notify('account/updated', { authMode: null, planType: null });
+      eq(await changed, 'changed', 'account/updated tells the listeners');
+      const out = engine.accountInfo('');
+      eq([rowsOf(out)[0], linksOf(out)], ['Sign-in: Not signed in', ['Sign in -> agentPlus.chat.signIn']],
+        'account/updated without a sign-in shows it signed out at once, with the Sign in link');
+      const after = await settledTo('', (v) => barsOf(v).length === 0);
+      eq([reads(log, 'account/read'), rowsOf(after), barsOf(after)], [4, ['Sign-in: Not signed in'], []],
+        'and reads the account again, which has no limits and no tokens now');
+
+      /* The conversation in front: its model and effort, then the tokens of its turn. */
+      const before = engine.accountInfo(c.id);
+      eq([before.conversation.title, rowsOf(before.conversation)], ['Fix the parser', ['Model: gpt-test · medium', 'Tokens: None yet']],
+        'the conversation in front has its title, model and effort, and no tokens before its first turn');
+      await c.send('hello');
+      eq(rowsOf(engine.accountInfo(c.id).conversation), ['Model: gpt-test · medium', 'Tokens: 120 in · 30 out', 'Context: <1% of 400K'],
+        'after it, its tokens in all and its share of the context window come from Codex\'s token usage of the conversation');
+      eq(engine.accountInfo('').conversation, undefined, 'with no conversation of Codex in front there is no conversation part');
+      c.dispose();
+    } finally { await engine.dispose(); }
+  }
+
+  /* ── Amazon Bedrock: no Codex account for limits or tokens ── */
+  {
+    let clock = T0;
+    const log = path.join(tmp('codex-account-bedrock'), 'log.jsonl');
+    const state = { account: { account: { type: 'amazonBedrock', usesCodexManagedCredentials: false }, requiresOpenaiAuth: false, userId: null } };
+    const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
+      env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log, FAKE_CODEX_ACCOUNT_STATE: JSON.stringify(state) } }], env: process.env, now: () => clock });
+    try {
+      const changed = next(engine);
+      engine.accountInfo('');
+      await changed;
+      const v = engine.accountInfo('');
+      eq([rowsOf(v), barsOf(v), linksOf(v)], [['Sign-in: Amazon Bedrock'], [], []],
+        'an Amazon Bedrock sign-in has its Sign-in line and nothing more, as Codex reads no limits or tokens for it');
+      const c = await engine.createSession('/w');
+      /* What Codex sends after each turn on Amazon Bedrock. */
+      await c._server.request('fake/notify', { method: 'account/rateLimits/updated', params: { rateLimits: { limitId: 'codex', limitName: null, normalModelSlug: null,
+        primary: null, secondary: null, credits: null, individualLimit: null, spendControlReached: null, planType: null, rateLimitReachedType: null } } });
+      clock += account.DIRTY_MS;
+      const w = engine.accountInfo('');
+      eq([rowsOf(w), barsOf(w), reads(log, 'account/rateLimits/read')], [['Sign-in: Amazon Bedrock'], [], 1],
+        'the empty rate-limit update Codex sends after a turn adds no bar and does not read the limits again');
+      c.dispose();
+    } finally { await engine.dispose(); }
+  }
+
+  /* ── two channels, each its own account ── */
+  {
+    let clock = T0;
+    const logs = { One: path.join(tmp('codex-account-one'), 'log.jsonl'), Two: path.join(tmp('codex-account-two'), 'log.jsonl') };
+    const states = { One: { account: { account: { type: 'apiKey' }, requiresOpenaiAuth: true } }, Two: chatgpt };
+    const engine = createEngine({ channels: () => ['One', 'Two'].map((name) => ({ name, program: process.execPath, args: [fake],
+      env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: logs[name], FAKE_CODEX_ACCOUNT_STATE: JSON.stringify(states[name]) } })), env: process.env, now: () => clock });
+    try {
+      let changed = next(engine);
+      engine.accountInfo('');
+      await changed;
+      eq(rowsOf(engine.accountInfo('')), ['Channel: One', 'Sign-in: API key'], 'with no conversation in front, the part is the default channel\'s, and names it');
+      const c1 = await engine.createSession('/w', { channel: 'One' });
+      const c2 = await engine.createSession('/w', { channel: 'Two' });
+      changed = next(engine);
+      engine.accountInfo(c2.id);
+      await changed;
+      const two = engine.accountInfo(c2.id);
+      eq([rowsOf(two), barsOf(two).length, reads(logs.One, 'account/read'), reads(logs.Two, 'account/read')],
+        [['Channel: Two', 'Email: someone@example.com', 'Plan: Pro', 'Tokens today: 123.5K', 'Tokens in all: 52.3M'], 3, 1, 1],
+        'with a conversation of another channel in front, the part is that channel\'s account, read from its own app-server');
+      /* Both app-servers run, and a notification does not say whose it is. */
+      await c1._server.request('fake/account', { account: { account: { type: 'amazonBedrock' }, requiresOpenaiAuth: false } });
+      await c2._server.request('fake/account', { rateLimits: { ...chatgpt.rateLimits, rateLimits: { ...main, primary: { usedPercent: 60, windowDurationMins: 300, resetsAt: 1797200000 } } } });
+      clock += account.DIRTY_MS;
+      changed = next(engine);
+      await c2._server.request('fake/notify', { method: 'account/rateLimits/updated', params: { rateLimits: { limitId: 'codex', primary: { usedPercent: 99, windowDurationMins: 300, resetsAt: 1797200000 } } } });
+      eq(await changed, 'changed', 'a rate-limit update with two app-servers running changes the part');
+      eq(barsOf(engine.accountInfo(c2.id))[0], '5h 60% 1797200000000',
+        'but is merged into no channel\'s reading: the channel in front is read again instead');
+      let one = engine.accountInfo('');
+      if (rowsOf(one)[1] !== 'Sign-in: Amazon Bedrock') { await next(engine); one = engine.accountInfo(''); }
+      eq(rowsOf(one), ['Channel: One', 'Sign-in: Amazon Bedrock'], 'and so is every other channel whose app-server runs');
+      c1.dispose(); c2.dispose();
+    } finally { await engine.dispose(); }
+  }
+
+  /* ── Codex cannot be started ── */
+  {
+    const engine = createEngine({ channels: () => [{ name: 'Test', program: path.join(tmp('codex-account-none'), 'no-such-codex'), args: [], env: {} }], env: process.env, now: () => T0 });
+    try {
+      const changed = next(engine);
+      engine.accountInfo('');
+      eq([await changed, rowsOf(engine.accountInfo(''))], ['changed', ['Codex: Not available']], 'when Codex cannot be started, the part says so');
+    } finally { await engine.dispose(); }
+  }
+};
