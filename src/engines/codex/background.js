@@ -463,6 +463,12 @@ function create(api) {
         },
       };
     },
+    /* For pending.js: the detached commands and `codex exec`s of conversation `id`, as the last reading found them, so
+       that the host keeps the conversation open to tell it when they end. */
+    pending(id) {
+      const l = listed(String(id).toLowerCase());
+      return [...l.detached, ...l.codexExec].map((e) => ({ kind: 'command', label: String(e.command || '').split('\n')[0].slice(0, 80) || 'a command' }));
+    },
     /* Show Status: what this window's Codex conversations left running, the detached commands as the last reading
        found them (scanLeftRunning() reads again). */
     status() {
