@@ -72,6 +72,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         'and the Codex settings mode says what they are');
       await conv.setOption('mode', 'full-access');
       eq(conv.policy(), { approvalPolicy: 'never', sandbox: { type: 'dangerFullAccess' } }, 'a mode of its own gives its own policy and sandbox');
+      eq(conv.remoteFields.includes('policy'), true, 'and a window reads it through the conversation host, as it reads runsUnasked');
       conv.dispose();
     });
 

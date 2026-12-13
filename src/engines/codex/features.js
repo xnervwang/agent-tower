@@ -11,7 +11,8 @@
  *                             that name
  *   onNotification(m, p, ch)  each notification from any of this window's app-servers, after the open conversation
  *                             it is for has had it; ch is the name of the channel whose app-server sent it
- *   sessionInfo(info, t)      fields added to the row a listed conversation gets, from Codex's thread `t`
+ *   sessionInfo(info, t)      fields added to the row a listed conversation gets, from Codex's thread `t`, or a Promise
+ *                             of them for a row whose fields it reads first; the listing waits for those a little
  *   status()                  lines for Show Status: a string, an array of strings, or a Promise of either, each line
  *                             starting with what it is about ("Codex wake-ups: ..."); the engine's statusRows()
  *                             (src/engines/codex/status.js) puts them after its own
