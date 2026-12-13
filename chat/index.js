@@ -628,7 +628,7 @@ function start(context, log, gate, channel, core) {
     /* Another page of this conversation has the turns this window ran since it opened, which conv.saved lacks. */
     const twin = [...chats].find((c) => c !== chat && !c.disposed && c.conversation === conv);
     if (twin) chat.adopt(twin.state);
-    else for (const ev of (conv.saved && conv.saved.events) || []) chat.dispatch(ev);
+    else chat.replay((conv.saved && conv.saved.events) || [], conv.model || infoOf(conv.modelName));
     /* Shows the model a turn runs on (turnStart.modelId) and, after the model's first call, the context window
        OpenCode has learned for it. */
     const follow = (name) => {

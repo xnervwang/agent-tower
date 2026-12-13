@@ -206,6 +206,9 @@ function subscribe(conversation, listener) {
 
 const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\r\n]/.test(p) ? p : '');
 
+/* Whether the view `state` shows another model than `model`, as after a replay whose last turn ran on an earlier one. */
+const otherModel = (state, model) => !!(model && model.id && (!state.model || state.model.id !== model.id));
+
 /* The regular file `ref` names: an absolute path as it is, a relative one inside one of `roots` without leaving it. '' when
    there is none. */
 async function findFile(ref, roots) {
@@ -545,6 +548,14 @@ ${hl}<script src="${media('kit.js')}"></script>
     Promise.resolve(this.panel.webview.postMessage({ ...msg, now: this.now() })).catch(() => {});
   }
 
+  /* Draws a conversation's saved events, as when its tab opens. A replayed turn names the model it ran on, which need
+     not be the one the conversation uses now (`model`, a ModelInfo); the head and the model list then show `model`. */
+  replay(events, model) {
+    if (this.disposed) return;
+    for (const ev of Array.isArray(events) ? events : []) this.dispatch(ev);
+    if (otherModel(this.state, model)) this.dispatch({ type: 'ui.model', model });
+  }
+
   /* Shows the view of another page of the same conversation. The pages can share the state because a view's state is
      replaced, never changed in place. */
   adopt(state) {
@@ -560,6 +571,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     let state = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: this.state.engine });
     if (model) state = vm.reduce(state, { type: 'ui.model', model });
     state = vm.reduceAll(Array.isArray(events) ? events : [], state, this.now());
+    if (otherModel(state, model)) state = vm.reduce(state, { type: 'ui.model', model });
     this.state = state;
     forgetDiffs(this);
     if (this.ready) this.sendReset();

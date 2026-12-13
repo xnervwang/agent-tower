@@ -174,3 +174,34 @@ test("an agent's refusal to compact shows under the box; a conversation without 
   assert.deepEqual(posted(plain.panel, 'note'), []);
   plain.chat.dispose();
 });
+
+test('a reopened conversation shows the model it uses now, not the one its last replayed turn ran on, and so does one drawn again', async () => {
+  const NOW = { id: 'codex/gpt-5.5', name: 'gpt-5.5', contextWindow: 828400 };
+  const turn = (id, modelId, at) => [{ type: 'turnStart', turnId: id, at, modelId, effort: 'high' }, { type: 'text', delta: 'ok' },
+    { type: 'turnEnd', turnId: id, reason: 'endTurn', at: at + 5 }];
+  const saved = [...turn('t1', 'codex/gpt-5.4', T0), ...turn('t2', 'codex/gpt-5.4', T0 + 10)];
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: conversation(), listModels: async () => [NOW],
+    respond() {}, model: NOW });
+  chat.replay(saved, NOW);
+  assert.equal(chat.state.model.id, 'codex/gpt-5.5', 'the head');
+  assert.equal(chat.state.model.contextWindow, 828400);
+  assert.equal(chat.state.items.filter((it) => it.kind === 'figures').length, 2, 'the replayed turns are drawn');
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.equal(posted(panel, 'models').pop().current, 'codex/gpt-5.5', 'the model list');
+  assert.equal(posted(panel, 'reset').pop().head.model.id, 'codex/gpt-5.5');
+
+  chat.replaceHistory(saved);
+  assert.equal(chat.state.model.id, 'codex/gpt-5.5', 'drawn again from the events the host gives anew');
+
+  const same = new ChatPanel({ vscode: createFakeVscode(), panel: createFakePanel(), extensionUri: Uri.file(ROOT), conversation: conversation(),
+    listModels: async () => [], respond() {}, model: NOW });
+  same.replay([...turn('t1', 'codex/gpt-5.5', T0), { type: 'usage', input: 10, output: 1, contextUsed: 10, contextWindow: 828400 }], { id: 'codex/gpt-5.5', contextWindow: 0 });
+  assert.equal(same.state.model.contextWindow, 828400, 'the same model is left as the replay drew it');
+  const none = new ChatPanel({ vscode: createFakeVscode(), panel: createFakePanel(), extensionUri: Uri.file(ROOT), conversation: conversation(),
+    listModels: async () => [], respond() {} });
+  none.replay(turn('t1', 'codex/gpt-5.4', T0), undefined);
+  assert.equal(none.state.model.id, 'codex/gpt-5.4', 'without a model of its own the replayed one stays');
+  chat.dispose(); same.dispose(); none.dispose();
+});
