@@ -81,6 +81,10 @@ jobs:
           })().catch(e => { console.error(e); process.exit(1); });
           EOF
 
+      # The chat pages' libraries (markdown-it, highlight.js, the codicons), which the package and its checks read.
+      - name: Install the page libraries
+        run: npm ci --ignore-scripts
+
       # The checks build/pack.sh runs before it packs.
       - name: node test/check.js
         run: node test/check.js
