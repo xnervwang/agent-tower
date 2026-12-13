@@ -8,7 +8,7 @@ If you let Agent Plus raise [VS Code's request limit](request-limit.md), put it 
 
 Run [**Agent Plus: Put Back VS Code's Request Limit**](request-limit.md#put-the-limit-back) from the **Command Palette**. The command stays there after you uninstall the extensions that use Agent Plus.
 
-Agent Plus has no uninstall script. In a remote window, an uninstall script would run on the remote machine where the extension is installed, but the limit is in VS Code on your own computer. By the time VS Code turns off an extension, the extension has already lost its connection to the window.
+Agent Plus's uninstall script cannot do this. In a remote window, the script runs on the remote machine where the extension is installed, but the limit is in VS Code on your own computer. By the time VS Code turns off an extension, the extension has already lost its connection to the window.
 
 ## Uninstall it
 
@@ -27,6 +27,7 @@ Then uninstall Agent Plus in the **Extensions** view.
 | `~/.agent-plus/` | The machine's switch record, `switch.json`, which says which parts of the Plus extensions' work Agent Plus has taken over; and the background conversation process: copies of its scripts and of Node, its log, and while it runs its socket and state. Stop the process first with **Stop Background Conversations** |
 | `~/.agent-work-plan/supervisors/` | Once Agent Plus keeps the [supervisors](supervisor.md): who manages whom, their requests in flight and what each supervisor was told |
 | `~/.agent-plus/migrate/supervisors/` | The copy of Claude Code Plus's supervisors that Agent Plus keeps until it takes them over |
+| `~/.agent-plus/backup/plans-<time>/codex/` | The plans of Agent Plus's work plan plugin for Codex, copied there when the plugin is removed from Codex as the last copy of Agent Plus on the machine is uninstalled |
 | VS Code's `service-worker.js` | The raised request limit, until the next VS Code update or until you put it back |
 | Your settings | The `agentPlus.*` entries in your settings.json |
 

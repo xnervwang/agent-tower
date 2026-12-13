@@ -46,6 +46,9 @@
     "onStartupFinished"
   ],
   "main": "./extension.js",
+  "scripts": {
+    "vscode:uninstall": "node ./src/uninstall.js"
+  },
   "agentPlus": {
     "protocol": 1,
     "accepts": [
