@@ -3206,16 +3206,19 @@
   const SUBS_NOTE = 'The subagents this conversation runs. Click one to show it in the conversation.';
   const WORK_NOTE = AGENT === 'Codex' ? 'Work this conversation started that is still running after its turn: commands Codex still runs '
     + 'after their turn, commands that left Codex, and codex exec runs. A card\'s hover text is its command line, up to its first 300 characters.'
+    : AGENT === 'Claude Code' ? 'Work this conversation started that is still running after its turn: its background commands, Monitors, '
+    + 'background subagents and claude --bg sessions, and commands that left Claude Code. A card\'s hover text is its command line, up to its first 300 characters.'
     : 'Work this conversation started that is still running after its turn: commands OpenCode moved to the '
     + 'background, commands that left OpenCode, and opencode runs. A card\'s hover text is its command line, up to its first 300 characters.';
   const STOP_TIP = 'Sends SIGTERM to it and to what it started, then SIGKILL to any still running 3 seconds later.';
-  const ENGINE_STOP_TIP = 'Asks Codex to stop it.';
+  const ENGINE_STOP_TIP = AGENT === 'Claude Code' ? 'Asks Claude Code to stop it.' : 'Asks Codex to stop it.';
   const NO_STOP = {
     subagent: 'OpenCode cannot stop one subagent on its own; stopping the turn stops its subagents.',
     proc: 'Stopping it needs /proc, to check that the process is this conversation\'s, and this system has none.',
     pid: 'OpenCode did not say which process runs it.',
   };
   const CODEX_NO_STOP = { subagent: 'A Codex subagent cannot be stopped from here.', pid: 'This Codex cannot stop it from here.' };
+  const CLAUDE_NO_STOP = { subagent: 'This subagent cannot be stopped from here.', pid: 'This cannot be stopped from here.' };
   const WAKE_NOTE = 'Sent when the conversation is idle. Click one to read its prompt.';
   const GOAL_NOTE = 'Codex starts another turn each time the conversation is idle, until the goal is done. Click it to read the goal.';
   const ACT_WORDS = { pause: 'Pause', resume: 'Resume', clear: 'Clear', remove: 'Remove' };
@@ -3294,7 +3297,7 @@
     const b = el('button', 'map-act map-stop', 'Stop');
     b.type = 'button';
     b.dataset.key = e.key;
-    const words = AGENT === 'Codex' ? { ...NO_STOP, ...CODEX_NO_STOP } : NO_STOP;
+    const words = AGENT === 'Codex' ? { ...NO_STOP, ...CODEX_NO_STOP } : AGENT === 'Claude Code' ? { ...NO_STOP, ...CLAUDE_NO_STOP } : NO_STOP;
     const why = e.stop ? '' : e.kind === 'subagent' ? words.subagent : e.pid ? words.proc : words.pid;
     if (why) {
       b.setAttribute('aria-disabled', 'true');
@@ -3303,7 +3306,7 @@
     } else if (stopping.has(e.key)) {
       b.disabled = true;
       b.title = 'Stopping…';
-    } else b.title = e.stop === 'engine' && e.kind === 'command' ? ENGINE_STOP_TIP : STOP_TIP;
+    } else b.title = e.stop === 'engine' && (e.kind === 'command' || e.kind === 'subagent') ? ENGINE_STOP_TIP : STOP_TIP;
     const acts = el('div', 'map-acts');
     acts.append(b);
     w.append(c, acts);

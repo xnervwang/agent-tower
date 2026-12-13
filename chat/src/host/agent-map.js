@@ -38,6 +38,9 @@ const STOP_BY_KIND = Object.freeze({ command: 'signal', detached: 'signal', run:
 /* What a conversation whose engine stops its own work (Codex) can stop: a command Codex still runs after its turn, by
    its id (Codex gives no pid), and one that left Codex or a `codex exec`, by pid. */
 const ENGINE_STOPS = Object.freeze({ command: 'id', detached: 'pid', codexExec: 'pid' });
+/* What a conversation with stopBackground() stops itself by id (Claude Code: its background commands, Monitors, background
+   subagents and claude --bg sessions, and its subagents); the rest of its map is stopped by signal where it can be. */
+const BACKGROUND_STOPS = Object.freeze({ command: 'id', subagent: 'id' });
 const GOAL_ACTIONS = Object.freeze(['pause', 'resume', 'clear']);
 const MAX_COMMAND = 300;
 const MAX_NAME = 200;
@@ -52,12 +55,15 @@ const str = (v, max) => (typeof v === 'string' ? v : v == null ? '' : String(v))
 const order = (a, b) => a.startMs - b.startMs || a.pid - b.pid || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /* How an entry of `kind` with process `pid` can be stopped: 'signal', 'engine' or ''. Without `signals` (no /proc to
-   tell this conversation's processes from the others) nothing is by signal; with `engine` the conversation's engine
-   stops what it can, and nothing is by signal. */
+   tell this conversation's processes from the others) nothing is by signal; with `engine` true the conversation's engine
+   stops what it can (ENGINE_STOPS), and nothing is by signal; with `engine` a table such as BACKGROUND_STOPS the engine
+   stops the kinds it names, and the others are by signal. */
 function stopOf(kind, pid, signals = true, engine = false) {
-  if (engine === true) {
-    const by = ENGINE_STOPS[kind];
-    return by === 'id' || (by === 'pid' && num(pid) > 0) ? 'engine' : '';
+  const table = engine === true ? ENGINE_STOPS : engine && typeof engine === 'object' ? engine : null;
+  if (table) {
+    const by = table[kind];
+    if (by === 'id' || (by === 'pid' && num(pid) > 0)) return 'engine';
+    if (engine === true) return '';
   }
   return signals === true && num(pid) > 0 && STOP_BY_KIND[kind] === 'signal' ? 'signal' : '';
 }
@@ -102,7 +108,8 @@ function wakeupsOf(list) {
  * when its plan asks a question that makes its dot red (src/host/plan-asks.js); `found` the last
  * scan, { detached: [{ pid, command, startedAt }], runs: [{ pid, command, startedAt, sessionId, title }],
  * codexExec: [{ pid, command, startedAt }] }, or the detached list alone. `signals` is whether processes can be stopped
- * by signal on this system; `engine` whether the conversation's engine stops its work instead (src/host/codex-map.js).
+ * by signal on this system; `engine` true when the conversation's engine stops its work instead (src/host/codex-map.js),
+ * or the table of the kinds it stops itself (BACKGROUND_STOPS).
  * `goal` is the conversation's Goal or null, `wakeups` its WakeUps. NO_MAP when there is no conversation or nothing of
  * it runs, is set or has a goal.
  */
@@ -143,4 +150,4 @@ function find(map, key) {
   return null;
 }
 
-module.exports = { mapOf, NO_MAP, stopOf, find, STOP_BY_KIND, ENGINE_STOPS, GOAL_ACTIONS, TYPE };
+module.exports = { mapOf, NO_MAP, stopOf, find, STOP_BY_KIND, ENGINE_STOPS, BACKGROUND_STOPS, GOAL_ACTIONS, TYPE };

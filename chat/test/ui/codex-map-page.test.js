@@ -78,9 +78,11 @@ test('the page draws the wake-up and goal sections only from their fields, with 
 });
 
 test('Codex gets its own words for the work it stops, and OpenCode keeps its own', () => {
-  assert.match(PAGE, /const ENGINE_STOP_TIP = 'Asks Codex to stop it\.';/);
-  assert.match(PAGE, /e\.stop === 'engine' && e\.kind === 'command' \? ENGINE_STOP_TIP : STOP_TIP/);
-  assert.match(PAGE, /const words = AGENT === 'Codex' \? \{ \.\.\.NO_STOP, \.\.\.CODEX_NO_STOP \} : NO_STOP;/);
+  assert.match(PAGE, /const ENGINE_STOP_TIP = AGENT === 'Claude Code' \? 'Asks Claude Code to stop it\.' : 'Asks Codex to stop it\.';/);
+  assert.match(PAGE, /e\.stop === 'engine' && \(e\.kind === 'command' \|\| e\.kind === 'subagent'\) \? ENGINE_STOP_TIP : STOP_TIP/);
+  assert.match(PAGE, /const words = AGENT === 'Codex' \? \{ \.\.\.NO_STOP, \.\.\.CODEX_NO_STOP \} : AGENT === 'Claude Code' \? \{ \.\.\.NO_STOP, \.\.\.CLAUDE_NO_STOP \} : NO_STOP;/,
+    'Claude Code gets words of its own, with none of OpenCode\'s');
+  assert.match(PAGE, /AGENT === 'Claude Code' \? 'Work this conversation started that is still running after its turn: its background commands, Monitors, '/);
   assert.match(PAGE, /subagent: 'OpenCode cannot stop one subagent on its own; stopping the turn stops its subagents\.'/);
   assert.match(PAGE, /commands OpenCode moved to the '\n\s+\+ 'background, commands that left OpenCode, and opencode runs\./);
 });

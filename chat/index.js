@@ -637,7 +637,10 @@ function start(context, log, gate, channel, core) {
       onDetached: (count) => { manager.setDetached(entry.id, count); if (!codex) scanner.noted(entry.id, count); },
       onHeld: (on) => manager.setHeld(entry.id, on),
       snapshot: () => { const s = manager.snapshot(entry.id); return s && planAsks.asks(s) ? { ...s, asks: true } : s; },
-      stop: codex ? codex.stop && ((work) => stopCodexWork(entry.id, codex, work)) : detaching.supported() ? (work) => stopWork(entry.id, work) : undefined,
+      stop: codex ? codex.stop && ((work) => stopCodexWork(entry.id, codex, work))
+        : (work) => (work.stop === 'engine' ? stopEngineWork(entry.id, conv, work) : detaching.supported() ? stopWork(entry.id, work)
+          : { ok: false, said: 'This cannot be stopped from here.' }),
+      signals: !codex && detaching.supported(),
       mapExtras: codex ? codex.mapExtras : undefined,
       readRange: (file, from, to) => {
         const doc = (vscode.workspace.textDocuments || []).find((d) => d.uri.scheme === 'file' && d.uri.fsPath === file);
@@ -1461,6 +1464,15 @@ function start(context, log, gate, channel, core) {
   async function stopCodexWork(id, codex, work) {
     const r = await codex.stop(work);
     log(`stop ${work.kind} ${work.pid || work.id} of ${id}: ${r.ok ? 'stopped' : r.said}`);
+    return r;
+  }
+
+  /* What the conversation's engine stops itself (src/engines/contract.js stopBackground): `work.id` is the id of the
+     background event, or the subagent event's childId. */
+  async function stopEngineWork(id, conv, work) {
+    if (!conv || typeof conv.stopBackground !== 'function') return { ok: false, said: 'This cannot be stopped from here.' };
+    const r = await conv.stopBackground(work.id);
+    log(`stop ${work.kind} ${work.id} of ${id}: ${r && r.ok ? 'stopped' : (r && r.said) || 'not stopped'}`);
     return r;
   }
 

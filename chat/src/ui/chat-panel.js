@@ -66,7 +66,10 @@
  *              'agentMap' each time it changes
  *   stop       (entry) => { ok, said } or a promise of it: stops an entry of the agent map whose `stop` is 'signal'
  *              (src/host/agent-stop.js) or 'engine' when the page sends 'stopWork' { key }, and the page gets 'stopWork'
- *              { key, ok } back; without it no entry can be stopped
+ *              { key, ok } back; without it no entry can be stopped. An entry is 'engine' for a Codex conversation
+ *              (mapExtras.engine) and, for one whose conversation has stopBackground(), its commands and subagents
+ *   signals    optional boolean: whether `stop` can stop processes by signal on this system; without it, whether `stop`
+ *              is given
  *   mapExtras  { engine, goal(), wakeups(), act(entry, action), onDidChange(fn) }: what the conversation's engine adds
  *              to its agent map (src/host/codex-map.js for Codex). `engine` true makes `stop` get the work the engine
  *              stops itself; goal() and wakeups() give the goal and wake-ups the map shows; act() does a goal's
@@ -355,6 +358,7 @@ class ChatPanel {
     this.recheck = opts.recheck !== false;
     this.snapshot = typeof opts.snapshot === 'function' ? opts.snapshot : null;
     this.stopWork = typeof opts.stop === 'function' ? opts.stop : null;
+    this.signals = typeof opts.signals === 'boolean' ? opts.signals : !!this.stopWork;
     this.mapExtras = opts.mapExtras && typeof opts.mapExtras === 'object' ? opts.mapExtras : null;
     this.found = { detached: [], runs: [], codexExec: [] };
     this.map = agentMap.NO_MAP;
@@ -647,7 +651,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     try { snap = this.snapshot ? this.snapshot() : {}; } catch (_) { snap = null; }
     const x = this.mapExtras;
     const extra = (name, fallback) => { try { return x && typeof x[name] === 'function' ? x[name]() : fallback; } catch (_) { return fallback; } };
-    const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork, engine: !!(x && x.engine === true && this.stopWork),
+    const own = this.conversation && typeof this.conversation.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : false;
+    const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
+    const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
       goal: extra('goal', null), wakeups: extra('wakeups', []) });
     const key = JSON.stringify(map);
     if (key === this.mapKey) return;

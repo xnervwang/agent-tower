@@ -6,7 +6,7 @@
 /* The agent map's model (src/host/agent-map.js), built from the session manager's snapshot and the last /proc scan. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { mapOf, NO_MAP, stopOf, find, STOP_BY_KIND, ENGINE_STOPS, GOAL_ACTIONS, TYPE } = require('../../src/host/agent-map');
+const { mapOf, NO_MAP, stopOf, find, STOP_BY_KIND, ENGINE_STOPS, BACKGROUND_STOPS, GOAL_ACTIONS, TYPE } = require('../../src/host/agent-map');
 
 const T0 = 1795590000000;
 const snap = (extra = {}) => ({ sessionId: 'ses_a', title: 'Fix the build', activity: 'background', background: [], detached: 0, ...extra });
@@ -161,6 +161,20 @@ test('a conversation whose engine stops its own work: a command still running af
     { kind: 'subagent', id: THREAD, title: 'Look', since: T0 }] }), { detached: [{ pid: 777, command: 'setsid sleep 20', startedAt: T0 }] }, { engine: true });
   assert.deepEqual([...m.background, ...m.detached, ...m.subagents].map((e) => [e.key, e.stop]),
     [['command:0:item_7', 'engine'], ['detached:777:', 'engine'], [`subagent:0:${THREAD}`, '']]);
+});
+
+test('a conversation with stopBackground stops its background commands and subagents by id, and the rest of its map is by signal', () => {
+  assert.deepEqual(BACKGROUND_STOPS, { command: 'id', subagent: 'id' });
+  assert.equal(stopOf('command', 0, false, BACKGROUND_STOPS), 'engine', 'Claude Code gives no pid for a background command');
+  assert.equal(stopOf('subagent', 0, false, BACKGROUND_STOPS), 'engine');
+  assert.equal(stopOf('detached', 777, true, BACKGROUND_STOPS), 'signal', 'one that left the agent is still stopped by signal');
+  assert.equal(stopOf('detached', 777, false, BACKGROUND_STOPS), '', 'and not at all without signals');
+  assert.equal(stopOf('run', 800, true, BACKGROUND_STOPS), 'signal');
+  const m = mapOf(snap({ background: [{ kind: 'command', id: 'bash_3', title: 'npm run watch', pid: 0, since: 1000 },
+    { kind: 'subagent', id: 'agent_9', title: 'Look for the tests', since: 1000 }] }), { detached: [{ pid: 777, command: 'setsid sleep 20', startedAt: 1000 }] },
+  { signals: true, engine: BACKGROUND_STOPS });
+  assert.deepEqual([...m.background, ...m.detached, ...m.subagents].map((e) => [e.key, e.stop]),
+    [['command:0:bash_3', 'engine'], ['detached:777:', 'signal'], ['subagent:0:agent_9', 'engine']]);
 });
 
 test('find() looks up a codex exec, a wake-up and the goal too', () => {
