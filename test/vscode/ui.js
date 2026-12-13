@@ -429,7 +429,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   };
 
   /* ═══ alone: nothing else uses Agent Plus ═══ */
-  /* Its own chat pages use it, so with nothing else installed it shows its views and says nothing about being alone. */
+  /* Its own chat pages use it, so with nothing else installed it shows its views and says nothing about being alone.
+     The request limit is left alone here: the window would ask about it, and the main run's first-start step is where
+     that question is checked, once per VS Code build. */
+  writeSettings({ 'agentPlus.webviewRequestLimit': 'leave' });
   await open('alone', []);
   await step('alone', async () => {
     check(await noToast(ALONE, 15000), 'installed with nothing else that uses it, Agent Plus says nothing about being alone, as its chat pages use it', await toasts());
@@ -443,6 +446,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await shut();
 
   /* ═══ main: the stand-in source ═══ */
+  writeSettings({ 'agentPlus.webviewRequestLimit': undefined });
   await open('main', [SOURCE]);
   appRoot = await call('return vscode.env.appRoot;');
   /* The steps of this run show the stand-ins' conversations only: the chat pages' own sources would add theirs, and take
