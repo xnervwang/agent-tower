@@ -498,8 +498,9 @@ function start(context, log, gate, channel, core) {
   };
 
   /* Shared by the chat tabs. A tab lists files only while @ is being typed, and follows the selection only while it is
-     open. */
-  const files = createFileSearch({ vscode });
+     open. The @ list puts first the file editor the selection tracker saw last, which is the one in front while the chat
+     tab has the focus. */
+  const files = createFileSearch({ vscode, current: () => selection.lastEditor() });
   const selection = createSelectionTracker({ vscode });
   subs.push(selection);
 

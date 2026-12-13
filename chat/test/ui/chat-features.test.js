@@ -708,3 +708,32 @@ test("a subagent's steps that an event does not touch stay the same objects, and
   assert.deepEqual(P.keptSteps(null, { entries: done }), [-1, -1]);
   assert.deepEqual(P.keptSteps(was, { dropped: 0, entries: [{ kind: 'reasoning', text: was.entries[0].text }] }), [-1], 'another kind is another step');
 });
+
+test('with nothing typed after @, the file in front comes first, then the other open files, then the project; open files outside the list are offered too', async () => {
+  const file = (p) => Uri.file(p);
+  const editorOf = (p) => ({ document: { uri: file(p) } });
+  const listed = ['/w/README.md', '/w/src/a.js', '/w/src/b.js', '/w/src/c.js', '/w/z/deep/long-name.js'];
+  let front = editorOf('/w/src/c.js');
+  const vscode = {
+    Uri: { file },
+    window: {
+      activeTextEditor: undefined,
+      visibleTextEditors: [editorOf('/w/src/c.js'), editorOf('/w/src/b.js')],
+      tabGroups: { all: [{ tabs: [{ input: { uri: file('/w/src/a.js') } }, { input: { uri: file('/w/src/b.js') } }, { input: { uri: file('/elsewhere/notes.txt') } },
+        { input: { uri: Uri.from({ scheme: 'untitled', path: 'Untitled-1' }) } }] }] },
+    },
+    workspace: {
+      getConfiguration: () => ({ get: () => ({}) }),
+      findFiles: async () => listed.map(file),
+      asRelativePath: (u) => (u.path.startsWith('/w/') ? u.path.slice(3) : u.path),
+    },
+  };
+  const search = createFileSearch({ vscode, current: () => front });
+  assert.deepEqual((await search.search('')).map((f) => f.rel), ['src/c.js', 'src/b.js', 'src/a.js', '/elsewhere/notes.txt', 'README.md', 'z/deep/long-name.js'],
+    'the chat tab has the focus, so the file in front is the one the selection tracker saw last');
+  front = null;
+  vscode.window.activeTextEditor = editorOf('/w/src/a.js');
+  assert.deepEqual((await search.search('')).slice(0, 3).map((f) => f.rel), ['src/a.js', 'src/c.js', 'src/b.js'], 'without it, the active editor');
+  assert.deepEqual((await search.search('notes')).map((f) => f.path), ['/elsewhere/notes.txt'], 'an open file outside the project matches as any other');
+  assert.deepEqual((await search.search('.js')).slice(0, 2).map((f) => f.rel), ['src/a.js', 'src/c.js'], 'open files lead each tier of a query too');
+});
