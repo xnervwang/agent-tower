@@ -918,7 +918,9 @@ function create(host, opts = {}) {
    */
   const summaryBus = host.planSummaries || { wanted: () => false, fire() {} };
   const summaries = new Map();
-  const summaryKey = (sourceId, sessionId) => keyOf(sourceId) + '/' + keyOf(sessionId);
+  /* A source's stewardsOf() answer may name an OpenCode conversation with the other of its two ids (src/source-ids.js);
+     the key is the one registered here. */
+  const summaryKey = (sourceId, sessionId) => { const e = registry.entry(sourceId); return keyOf(e ? e.id : sourceId) + '/' + keyOf(sessionId); };
   const keyOf = (v) => sources.keyPart(v);
   const stewardsFor = (sourceId, sessionId) => {
     try { return typeof host.stewardsOf === 'function' ? host.stewardsOf(sourceId, sessionId) : []; } catch (e) { say('supervisors: ' + ((e && e.message) || e)); return []; }
