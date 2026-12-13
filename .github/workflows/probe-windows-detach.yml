@@ -1,0 +1,83 @@
+name: Probe Windows detach
+
+# Whether a process a Node program starts detached outlives the program that started it on Windows: from a workflow
+# step, and from an SSH session that then disconnects (as VS Code's Remote SSH does). Three ways of starting it are
+# tried in the SSH session: Node's detached spawn, PowerShell's Start-Process, and WMI's Win32_Process.Create.
+
+on:
+  push:
+    branches: [probe/windows-detach]
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Start a detached process from a step
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\probe | Out-Null
+          (Get-Command node).Source | Set-Content C:\probe\node.txt
+          node -e "const c=require('child_process').spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{detached:true,stdio:'ignore',windowsHide:true});c.unref();require('fs').writeFileSync('C:/probe/step.pid',String(c.pid))"
+          Get-Content C:\probe\step.pid
+
+      - name: Is the step's process still there after its step ended
+        shell: pwsh
+        run: |
+          Start-Sleep -Seconds 5
+          $id = [int](Get-Content C:\probe\step.pid)
+          $p = Get-Process -Id $id -ErrorAction SilentlyContinue
+          "step: alive=$([bool]$p)"
+
+      - name: Set up sshd with a key for this user
+        shell: pwsh
+        run: |
+          $cap = Get-WindowsCapability -Online -Name OpenSSH.Server* | Select-Object -First 1
+          if ($cap.State -ne 'Installed') { Add-WindowsCapability -Online -Name $cap.Name | Out-Null }
+          Start-Service sshd
+          ssh-keygen -q -t ed25519 -N '""' -f C:\probe\key
+          $pub = Get-Content C:\probe\key.pub
+          $auth = 'C:\ProgramData\ssh\administrators_authorized_keys'
+          Set-Content -Path $auth -Value $pub
+          icacls $auth /inheritance:r /grant 'Administrators:F' /grant 'SYSTEM:F' | Out-Null
+          @'
+          param($variant)
+          $node = (Get-Content C:\probe\node.txt).Trim()
+          $keep = 'setInterval(()=>{},1000)'
+          switch ($variant) {
+            'node' {
+              & $node -e "const c=require('child_process').spawn(process.execPath,['-e','$keep'],{detached:true,stdio:'ignore',windowsHide:true});c.unref();require('fs').writeFileSync('C:/probe/node.pid',String(c.pid))"
+            }
+            'start' {
+              $p = Start-Process -FilePath $node -ArgumentList '-e', $keep -WindowStyle Hidden -PassThru
+              Set-Content C:\probe\start.pid $p.Id
+            }
+            'wmi' {
+              $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"$node`" -e $keep" }
+              Set-Content C:\probe\wmi.pid $r.ProcessId
+            }
+          }
+          '@ | Set-Content C:\probe\start.ps1
+
+      - name: Start each kind from an SSH session, then disconnect
+        shell: pwsh
+        run: |
+          foreach ($v in 'node', 'start', 'wmi') {
+            ssh -i C:\probe\key -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL "$env:USERNAME@localhost" "powershell -NoProfile -File C:\probe\start.ps1 $v"
+            "started $v, ssh exit $LASTEXITCODE, pid $(Get-Content C:\probe\$v.pid -ErrorAction SilentlyContinue)"
+          }
+
+      - name: Which are still there after the SSH sessions ended
+        shell: pwsh
+        run: |
+          Start-Sleep -Seconds 20
+          foreach ($v in 'node', 'start', 'wmi') {
+            $raw = Get-Content C:\probe\$v.pid -ErrorAction SilentlyContinue
+            $p = if ($raw) { Get-Process -Id ([int]$raw) -ErrorAction SilentlyContinue } else { $null }
+            "${v}: pid=$raw alive=$([bool]$p)"
+          }
