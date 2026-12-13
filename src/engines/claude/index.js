@@ -58,6 +58,7 @@ const { createProcesses } = require('./processes');
 const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
 const { createChoices } = require('./choices');
+const retention = require('./retention');
 
 const LIST_MAX = 200;
 const MODELS_FILE = 'claude-models.json';
@@ -396,6 +397,22 @@ function createEngine(ctx = {}) {
     },
     defaultModel: async () => null,
     accountInfo: (sessionId) => account.accountInfo(sessionId),
+    /*
+     * Gives the transcripts of `ids` a later modification time before Claude Code's cleanup reaches them
+     * (retention.js), in every Claude Code folder the channels use. `folders` are the folders a claude process may be
+     * started in, whose project and local settings may shorten the retention. Resolves to the pass's counts.
+     */
+    keepFromCleanup: async (ids, { folders = [], marginDays } = {}) => {
+      const mine = sent.all();
+      const entries = [];
+      for (const id of new Set(ids)) {
+        if (!SESSION_ID.test(String(id || ''))) continue;
+        for (const h of homes()) entries.push({ id, configDir: h.dir });
+      }
+      const r = await retention.keep({ entries, folders, margin: marginDays, ours: (id) => open.has(id) || mine.has(id) });
+      if (r.moved || r.errors) log(`${r.moved} file(s) given a later modification time to stay ahead of the transcript cleanup, ${r.errors} error(s)`);
+      return r;
+    },
     onDidChangeAccountInfo: (fn) => account.onDidChangeAccountInfo(fn),
     dispose: async () => {
       for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }
