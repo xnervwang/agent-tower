@@ -1760,9 +1760,13 @@ function start(context, log, gate, channel, core) {
   /* While these pages register the Claude Code source themselves, the Claude Code conversations the session list keeps
      are kept from Claude Code's transcript cleanup too, as Claude Code Plus does for its own source
      (src/host/claude-keep.js). */
-  if (core && !vscode.extensions.getExtension('xnervwang.claude-code-plus')) {
+  let claudePlusInstalled = false;
+  try { claudePlusInstalled = !!vscode.extensions.getExtension('xnervwang.claude-code-plus'); } catch (_) { claudePlusInstalled = false; }
+  if (core && !claudePlusInstalled) {
     subs.push(require('./src/host/claude-keep').createClaudeKeep({ core, engine: () => backend.engine('claude'),
       folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
+      listSessions: async (folders) => ((await backend.listSessions({ folders })) || []).filter((r) => r && r.engine === 'claude'),
+      marginDays: () => vscode.workspace.getConfiguration('agentPlus.sessions').get('claudeCleanupMarginDays'),
       trusted: () => vscode.workspace.isTrusted !== false, log }));
   }
 

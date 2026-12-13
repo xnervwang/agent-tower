@@ -426,11 +426,13 @@ function connectHost(options = {}) {
         return Array.isArray(rows) ? rows : [];
       },
       attachments() { return p.snap.attachments && typeof p.snap.attachments === 'object' ? p.snap.attachments : { images: false, files: true, selection: true }; },
-      /* `message`: what the user wrote with a Deny, for the agent to read instead of the tool's result. */
+      /* `message`: what the user wrote with a Deny, for the agent to read instead of the tool's result; a string, or
+         { message } as the page hands it over. */
       respondPermission(requestId, decision, message) {
         if (!open.has(requestId)) return false;
         open.delete(requestId);
-        const words = typeof message === 'string' && message.trim() ? { message } : {};
+        const said = message && typeof message === 'object' ? message.message : message;
+        const words = typeof said === 'string' && said.trim() ? { message: said } : {};
         c.request('respondPermission', { key: p.key, requestId, decision, ...words }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
         return true;
       },

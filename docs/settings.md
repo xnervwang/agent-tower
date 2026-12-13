@@ -17,6 +17,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | `agentPlus.sessions.archiveAfterDays` | `14` | [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) |
 | `agentPlus.sessions.deleteArchived` | `true` | [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) |
 | `agentPlus.sessions.deleteAfterDays` | `90` | [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) |
+| `agentPlus.sessions.claudeCleanupMarginDays` | `14` | [Archive and delete conversations](archive-and-delete.md#claude-codes-own-cleanup-of-old-conversations) |
 | `agentPlus.sessions.recentlyClosed` | `10` | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
 | `agentPlus.sessions.hideBackground` | `true` | [Organize conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) |
 | `agentPlus.temporaryConversations.deleteAfterMinutes` | `10` | [Temporary conversations](temporary-conversations.md#after-you-close-it) |

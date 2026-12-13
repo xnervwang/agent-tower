@@ -18,8 +18,12 @@
  * deps:
  *   core       the Agent Plus core: features, sessionDeletionDue(sourceId), onDidChangeSessionDeletionDue,
  *              temporaryIds(sourceId)
- *   engine()   the Claude engine, or null while it is not loaded; its keepFromCleanup(ids, { folders })
- *   folders()  the folders a claude process may start in, whose settings may shorten the retention
+ *   engine()   the Claude engine, or null while it is not loaded; its keepFromCleanup(ids, { folders, marginDays })
+ *   folders()  the window's folders, where a claude process may start and whose settings may shorten the retention
+ *   listSessions(folders)  optional: Promise of the conversation rows of those folders, [{ id, cwd }]; the folders the
+ *              conversations to keep were started in are passed on too, since their project and local settings may
+ *              shorten the retention as well
+ *   marginDays()  optional: the agentPlus.sessions.claudeCleanupMarginDays setting, or undefined for the engine's own
  *   trusted()  optional: false in an untrusted workspace
  *   log(line)  optional
  */
@@ -57,8 +61,15 @@ function createClaudeKeep(deps, { sourceId = SOURCE, everyMs = EVERY_MS, firstMs
     if (!ids.length) return null;
     running = (async () => {
       try {
-        const folders = typeof deps.folders === 'function' ? deps.folders() : [];
-        return await engine.keepFromCleanup(ids, { folders });
+        const own = typeof deps.folders === 'function' ? (deps.folders() || []).filter((d) => typeof d === 'string' && d) : [];
+        const wanted = new Set(ids);
+        let rows = [];
+        try { rows = typeof deps.listSessions === 'function' ? await deps.listSessions(own) : []; } catch (_) { rows = []; }
+        const started = (Array.isArray(rows) ? rows : []).filter((r) => r && wanted.has(String(r.id || r.sessionId || '')) && typeof r.cwd === 'string' && r.cwd).map((r) => r.cwd);
+        const margin = typeof deps.marginDays === 'function' ? deps.marginDays() : undefined;
+        const r = await engine.keepFromCleanup(ids, { folders: [...new Set([...own, ...started])], ...(Number.isFinite(margin) && margin >= 1 ? { marginDays: margin } : {}) });
+        if (r && (r.moved || r.errors)) log(`Claude Code conversations kept from its transcript cleanup: ${r.moved || 0} file(s) given a later modification time, ${r.errors || 0} error(s)`);
+        return r;
       } catch (e) {
         log(`keeping the Claude Code conversations from the transcript cleanup failed: ${(e && e.message) || e}`);
         return null;

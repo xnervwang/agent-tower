@@ -34,7 +34,8 @@ function setup(over = {}) {
   };
   const engine = { keepFromCleanup: async (ids, opts) => { asked.push([ids, opts]); return { moved: 1, errors: 0 }; } };
   const t = timers();
-  const keep = createClaudeKeep({ core, engine: () => (over.noEngine ? null : engine), folders: () => ['/w'], trusted: () => over.trusted !== false },
+  const keep = createClaudeKeep({ core, engine: () => (over.noEngine ? null : engine), folders: () => ['/w'], trusted: () => over.trusted !== false,
+    listSessions: async () => [{ sessionId: A, cwd: '/w/app' }, { id: C, cwd: '/elsewhere' }], marginDays: () => over.margin },
     { setTimer: t.set, clearTimer: t.clear, now: () => NOW });
   return { keep, asked, t, listeners };
 }
@@ -42,7 +43,14 @@ function setup(over = {}) {
 test('a pass keeps the conversations the list will not delete, less the temporary ones and those it deletes by now', async () => {
   const { keep, asked } = setup();
   assert.deepEqual(await keep.pass(), { moved: 1, errors: 0 });
-  assert.deepEqual(asked, [[[A], { folders: ['/w'] }]]);
+  assert.deepEqual(asked, [[[A], { folders: ['/w', '/w/app'] }]], 'with the window\'s folders and the one the kept conversation started in');
+  keep.dispose();
+});
+
+test('the margin setting goes on to the engine when it is a number of days', async () => {
+  const { keep, asked } = setup({ margin: 7 });
+  await keep.pass();
+  assert.deepEqual(asked[0][1], { folders: ['/w', '/w/app'], marginDays: 7 });
   keep.dispose();
 });
 

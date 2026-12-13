@@ -908,6 +908,12 @@
           "maximum": 3650,
           "markdownDescription": "Days until an archived conversation is deleted while `#agentPlus.sessions.deleteArchived#` is on, counted from when it was archived or from its last message, whichever is later."
         },
+        "agentPlus.sessions.claudeCleanupMarginDays": {
+          "type": "number",
+          "default": 14,
+          "minimum": 1,
+          "markdownDescription": "Days before Claude Code's own cleanup of old conversations (its `cleanupPeriodDays` setting, 30 days by default) at which Agent Plus gives the transcripts of the Claude Code conversations the **Conversations** list keeps a later modification time, so that the cleanup leaves them. At most half of `cleanupPeriodDays` is used."
+        },
         "agentPlus.sessions.recentlyClosed": {
           "type": "number",
           "default": 10,
