@@ -19,6 +19,10 @@
  *                 (src/host/work-plan.js); in Custom, agentPlus.chat.workPlan, agentPlus.chat.conversationBrief and
  *                 agentPlus.chat.tellClaudeYourTimeZone decide.
  *
+ * Python is looked for at activation, and again on each pass while none has been found: on a machine without one the
+ * plugin is staged with no hooks and no skills, and once the user has fetched Python (src/host/work-plan.js offers it)
+ * the next pass stages it with them.
+ *
  * takeOver() is what the take-over command runs. In Restricted Mode nothing runs until the workspace is trusted.
  */
 const plan = require('../claude-workplan');
@@ -86,6 +90,11 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     log(`Claude Code work plan: ${what}: ${r && r.ok === false ? `${r.step || 'failed'}: ${r.said || r.error || ''}` : (r && (r.said || r.state)) || 'done'}`);
   };
 
+  async function locate() {
+    try { python = await find(undefined, runtime.pythons(storage)); } catch (e) { log(`looking for Python failed: ${e.message}`); }
+    log(python ? `Claude Code work plan Python: ${python.executable} (${python.version})` : 'Claude Code work plan Python: none found');
+  }
+
   async function followMode() {
     const r = await plan.followTokenMode({ unload: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)), claude: program(), env, config });
     if (r !== 'left') log(`Claude Code work plan: the token mode is ${tokenMode.labelOf(tokenMode.modeNow(vscode))}: ${r}`);
@@ -97,6 +106,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     if (!trusted()) return Promise.resolve(null);
     if (running) return running;
     running = (async () => {
+      if (!python) await locate();
       const was = state();
       if (was === 'legacy') {
         const n = plan.precopy({ config, home });
@@ -122,7 +132,6 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   async function start() {
     if (started || !trusted()) return;
     started = true;
-    try { python = await find(undefined, runtime.pythons(storage)); } catch (e) { log(`looking for Python failed: ${e.message}`); }
     await sync();
     timer = setInterval(() => { sync(); }, EVERY_MS);
     if (timer.unref) timer.unref();
