@@ -77,15 +77,13 @@ test('the page loads highlight.js before its own script, and colours its classes
   const packed = PACKED.filter((f) => f.startsWith('node_modules/@highlightjs/'));
   assert.ok(packed.includes('node_modules/@highlightjs/cdn-assets/highlight.min.js'), 'the browser build is packed');
   assert.deepEqual(packed.filter((f) => !/^node_modules\/@highlightjs\/cdn-assets\/(package\.json|LICENSE|highlight\.min\.js)$/.test(f)), [],
-    'and nothing else of the package but its package.json and its licence');
+    'plus only its package.json and LICENSE');
   assert.equal(PKG.dependencies['@highlightjs/cdn-assets'], '11.12.0');
   const notices = fs.readFileSync(path.join(ROOT, '..', 'ThirdPartyNotices.txt'), 'utf8');
   assert.match(notices, /highlight\.js 11\.12\.0[\s\S]*BSD 3-Clause/);
 });
 
-/* The page libraries' licence texts are kept in chat/licenses, which the package carries with the rest of chat/, and
-   ThirdPartyNotices.txt names each of them. */
-test('the licence of each page library is packed in chat/licenses, and ThirdPartyNotices.txt names each file there', () => {
+test('chat/licenses holds a licence for each page library, and ThirdPartyNotices.txt names every one', () => {
   const notices = fs.readFileSync(path.join(ROOT, '..', 'ThirdPartyNotices.txt'), 'utf8');
   const dir = path.join(ROOT, 'licenses');
   const files = fs.readdirSync(dir).sort();
@@ -93,7 +91,7 @@ test('the licence of each page library is packed in chat/licenses, and ThirdPart
     'mdurl.txt', 'punycode.txt', 'uc.micro.txt']);
   assert.deepEqual(files.filter((f) => !notices.includes(f)), [], 'the notices name every licence file');
   const named = [...notices.matchAll(/chat\/licenses\/([\w.-]+\.txt)/g)].map((m) => m[1]);
-  assert.deepEqual(named.filter((f) => !files.includes(f)), [], 'and every one they name with its path is there');
+  assert.deepEqual(named.filter((f) => !files.includes(f)), [], 'and every chat/licenses/ file they name exists');
   assert.ok(/\bchat\b/.test(fs.readFileSync(path.join(ROOT, '..', 'build', 'pack.sh'), 'utf8')), 'build/pack.sh packs chat/');
 });
 
@@ -666,9 +664,9 @@ test('files dropped from the Explorer or an editor tab become @ references in th
   chat.dispose();
 });
 
-test('an answered question keeps only the choices picked, and Show all options brings back the others', () => {
+test('an answered question shows only the picked choices until Show all options', () => {
   assert.match(CSS, /\.question\.settled:not\(\.q-all\) \.q-option:has\(input:not\(:checked\):not\(\[data-bool\]\)\) \{\s*display: none;/,
-    'the choices not picked are hidden, but not a yes-or-no answered no');
+    'unpicked choices are hidden; a yes-or-no checkbox left unticked stays');
   assert.match(PAGE, /entry\.allBtn = el\('button', 'q-show-all'\);/);
   assert.match(PAGE, /entry\.allBtn\.hidden = !unpicked;/, 'the button shows only when a choice is hidden');
   assert.match(PAGE, /entry\.allOptions \? 'Show only the answer' : 'Show all options'/);

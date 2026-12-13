@@ -492,7 +492,7 @@ test('a backend with its own records (the window tests\' fake) is read instead o
   assert.equal(calls.length + requests.length, 0);
 });
 
-test('a session started in a folder opened by a symbolic link is listed for the real folder Agent Plus asks with', async (t) => {
+test('a session started in a folder opened through a symbolic link is listed when Agent Plus asks with the real path', async (t) => {
   const os = require('os');
   const fsx = require('fs');
   const base = fsx.realpathSync(fsx.mkdtempSync(path.join(os.tmpdir(), 'oc-real-')));
@@ -503,7 +503,7 @@ test('a session started in a folder opened by a symbolic link is listed for the 
     row('ses_gone', path.join(base, 'missing', 'p'), { created: 1 })], cursor: { next: null } }];
   const { index } = setup(t, { pages });
   const got = await index.list({ folders: [path.join(base, 'real', 'p')] });
-  assert.deepEqual(got.map((r) => r.id), ['ses_link', 'ses_real'], 'by the real path of its folder, and a folder that is gone is not');
+  assert.deepEqual(got.map((r) => r.id), ['ses_link', 'ses_real'], 'listed by the real path of its folder; a session whose folder is gone is not');
   assert.equal(got[0].cwd, path.join(base, 'link', 'p'), 'the record keeps the path OpenCode has');
-  assert.deepEqual((await index.list({ folders: [path.join(base, 'link', 'p')] })).map((r) => r.id), ['ses_link'], 'asked by the link, as before');
+  assert.deepEqual((await index.list({ folders: [path.join(base, 'link', 'p')] })).map((r) => r.id), ['ses_link'], 'asking with the link path lists only the session started there');
 });

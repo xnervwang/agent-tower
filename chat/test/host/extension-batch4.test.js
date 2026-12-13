@@ -86,8 +86,7 @@ test('through extension.js: a chat page\'s links to other conversations, and del
   extension.deactivate();
 });
 
-test('package.json: the chat pages add no list of their own (no view, no view menus, no commands only it used), and the links setting', () => {
-  /* The views in Agent Plus's package.json are Agent Plus's own; none of them, and no menu entry of a view, is the chat pages'. */
+test('package.json: no view, view menu or list command of the chat pages, and conversation links on by default', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   const c = pkg.contributes;
   const chat = (id) => typeof id === 'string' && id.startsWith('agentPlus.chat.');

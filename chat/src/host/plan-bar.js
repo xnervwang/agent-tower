@@ -23,8 +23,7 @@ const ROW_NUMBER = /^[1-9][0-9]{0,5}(?:\.[1-9][0-9]{0,5}){0,7}$/;
 const SOURCE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 /* `run(command, arg)` is vscode.commands.executeCommand, passed in so the tests need no editor. */
-/* `sourceOf(sessionId)` names the Agent Plus source whose plan a conversation has: Claude Code's and Codex's
-   conversations keep theirs under those agents' sources, OpenCode's under this extension's. */
+/* `sourceOf(sessionId)` gives the id of the Agent Plus source that holds a conversation's plan. */
 function createPlanBar({ on, run, log = () => {}, sourceOf = () => ownId.current() }) {
   const srcOf = (sessionId) => { try { return sourceOf(sessionId) || ownId.current(); } catch (_) { return ownId.current(); } };
   let core = null, sub = null, closed = false;

@@ -5,34 +5,35 @@
 'use strict';
 /*
  * Agent Plus sources (docs/protocol.md) for the Claude Code and Codex conversations these chat pages run, registered
- * as 'claude-code' and 'codex' when no extension of that agent registers one itself (Claude Code Plus, Codex Plus):
- * two sources under one id would be refused, and that agent's own extension knows its conversations better.
+ * as 'claude-code' and 'codex' while that agent's own extension (Claude Code Plus, Codex Plus) is not installed: that
+ * extension registers a source under the same id, Agent Plus refuses a second one, and it knows its conversations
+ * better.
  *
- *   conversations  the ones of this engine open in this window (deps.manager), as the OpenCode source gives its own
- *   session list   the engine's conversations (backend.listSessions(), rows whose `engine` is this one) in the
- *                  window's folders, with the state of those open here; open, create, rename and delete
- *   tabs           a chat tab's resource names its conversation (deps.sessionOfUri); a tab is this source's when the
- *                  backend says its conversation is this engine's
- *   focus          reported when the active tab becomes a chat tab of this engine's conversation
- *   plans          the work plan plugin's folder of that agent (Claude Code's configuration folder, Codex's
- *                  CODEX_HOME), under its present name or, while only that one exists, its earlier one
- *   answers        sent as a user message to a conversation open in this window, as the OpenCode source does; one
- *                  waiting for an approval or an answer to a form is refused
- *   messages       not offered: these pages give a Claude Code or Codex conversation no tools of their own to message
- *                  others, and only that agent's own extension can tell whether its conversation asked to
- *   logo           the agent's mark from its official extension (Claude Code's, Codex's), as Claude Code Plus and Codex
- *                  Plus give it; none while that extension is not installed, since Agent Plus ships neither
+ *   conversations  the ones of this engine open in this window (deps.manager)
+ *   session list   this engine's rows of backend.listSessions() in the window's folders, with the state of those
+ *                  open here; open, create, rename and delete
+ *   tabs           a chat tab's resource names its conversation (deps.sessionOfUri)
+ *   focus          reported when a chat tab of one of these conversations comes to the front
+ *   plans          the work plan plugin's data folder in that agent's home (Claude Code's configuration folder,
+ *                  Codex's CODEX_HOME); the plugin's earlier folder name is used when only that folder exists
+ *   answers        sent as a user message to a conversation open in this window; one waiting for an approval or an
+ *                  answer to a form is refused
+ *   messages       not offered: these pages give the conversation no tool for sending one, and only the agent's own
+ *                  extension can tell whether its conversation asked to send a message
+ *   logo           the mark in the agent's official extension; none while that extension is not installed, since
+ *                  Agent Plus ships neither
  *
  * registerAll(deps) returns { dispose }. deps:
  *   vscode, core            VS Code's API and Agent Plus's agentPlus interface (registerSource and the rest)
  *   backend                 src/host/backend.js: listSessions(), onDidChangeSessions(fn),
- *                           engineOf(id), renameSession(id, title), deleteSession(id), canRename(id), engines()
- *   manager                 src/host/session-manager.js: has(id), snapshot(id), list(), panelOf(id), onDidChange
+ *                           engineOf(id), renameSession(id, title), deleteSession(id)
+ *   manager                 src/host/session-manager.js: has(id), snapshot(id), list(), send(id, text), panelOf(id),
+ *                           onDidChange
  *   open(id)                Promise<boolean>: opens the conversation in a chat tab of this window
  *   create(engine)          Promise of the new conversation's id, or ''
  *   isChatTab(tab), sessionOfUri(uri)   src/host/agentplus-source.js
  *   folders()               the window's folders as paths
- *   installed(extensionId)  whether that extension is installed
+ *   installed(extensionId)
  *   log(line)
  * For the checks also: env, home, exists(path).
  */
@@ -42,9 +43,7 @@ const path = require('path');
 
 const PROTOCOL = 1;
 const EXTENSION_ID = 'xnervwang.agent-plus';
-/* The agents these pages run besides OpenCode: the engine's id, the source id, the label, the extension whose source
-   would take the id, the work plan plugin's data folder under its present and earlier names, and where the logo is in
-   the agent's official extension. */
+/* The agents these pages run besides OpenCode. */
 const AGENTS = Object.freeze([
   { engine: 'claude', id: 'claude-code', label: 'Claude Code', extension: 'xnervwang.claude-code-plus',
     planDirs: ['agent-work-plan-claude-code-plus', 'agent-work-plan-claude-code-extras'],
@@ -73,7 +72,7 @@ function emitter() {
   };
 }
 
-/* Whether `dir` is `folder` or below it, with Windows paths compared without case. */
+/* Whether `dir` is `folder` or below it; case-insensitive on Windows. */
 function within(dir, folder, platform = process.platform) {
   if (!dir || !folder) return false;
   const P = platform === 'win32' ? path.win32 : path.posix;
@@ -86,8 +85,7 @@ function within(dir, folder, platform = process.platform) {
   return !!f && (d === f || d.startsWith(f + sep));
 }
 
-/* What Agent Plus reads of a conversation open here: `state` for its builds that read only that, `activity`, and a
-   wait's reason. */
+/* Older Agent Plus versions read only `state`. */
 function toConversation(s) {
   const activity = ['working', 'waiting', 'background'].includes(s.activity) ? s.activity : 'stopped';
   const out = {
@@ -121,7 +119,6 @@ function busyReason(s) {
   return tool ? `${tool} is waiting for approval in its window` : 'a tool is waiting for approval in its window';
 }
 
-/* A row of backend.listSessions() as a Session of the session list, with the state of the conversation open here. */
 function toSession(row, here) {
   const out = {
     sessionId: String(row.id),
@@ -152,7 +149,6 @@ function toSession(row, here) {
   return out;
 }
 
-/* The source of one agent's conversations. */
 /* The agent's logo as { light, dark } file Uris, or null when its extension or either file is missing. */
 function logoOf(agent, vscode, exists) {
   try {
@@ -184,8 +180,7 @@ function createEngineSource(agent, deps) {
     try { return tab && deps.isChatTab(tab) ? deps.sessionOfUri(tab.input.uri) || '' : null; } catch (_) { return null; }
   };
 
-  /* The plan folder: the present name when it exists, else the earlier one when only that exists, else the present
-     one, which the core watches once it appears. */
+  /* With neither folder there yet, the present one: the core watches for it to appear. */
   const planDir = () => {
     const root = path.join(agent.home(env, home), 'plugins', 'data');
     const found = agent.planDirs.map((n) => path.join(root, n)).find(exists);
@@ -211,7 +206,7 @@ function createEngineSource(agent, deps) {
     const folders = Array.isArray(args.folders) && args.folders.length ? args.folders : (deps.folders ? deps.folders() : []);
     const rows = await deps.backend.listSessions();
     const sessions = (Array.isArray(rows) ? rows : [])
-      /* A row's engine is the one the backend learned with the list; the rows it hands on may leave `engine` out. */
+      /* A row may come without `engine`; backend.engineOf() has it from the listing. */
       .filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine)
       .filter((r) => !folders.length || folders.some((f) => within(r.cwd, f)))
       .map((r) => toSession(r, snapshotOf(r.id)));
@@ -278,7 +273,7 @@ function createEngineSource(agent, deps) {
     onDidChangeSessions: sessionsChanged.event,
     sessionActions: ACTIONS,
 
-    /* This source's own conversations only: a chat tab of another engine's is another source's. */
+    /* A chat tab of another engine's conversation belongs to that engine's source. */
     sessionForTab(tab) {
       const id = tabSession(tab);
       if (id === null) return null;
@@ -316,7 +311,6 @@ function createEngineSource(agent, deps) {
       sessionsChanged.fire();
     }));
   }
-  /* Focus: the active tab becoming a chat tab of one of this source's conversations. */
   let front = '';
   const refocus = () => {
     const id = tabSession(activeTab());

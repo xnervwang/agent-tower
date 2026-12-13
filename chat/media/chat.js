@@ -609,7 +609,7 @@
   /* The agent's name, which the host writes on the page's body. */
   const AGENT = document.body.dataset.agent || 'OpenCode';
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
-  /* The conversation's folder, which a tool row's summary leaves out of the paths under it; the hover keeps them whole. */
+  /* Tool and permission rows show paths under the conversation's folder relative to it; the hover shows them in full. */
   const CWDS = (document.body.dataset.cwd || '').split('\n').map((d) => d.replace(/[\\/]+$/, '')).filter(Boolean);
   const folderRe = CWDS.length ? new RegExp(`(^|[\\s'"(=])(?:${CWDS.map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[\\\\/]`, 'g') : null;
   const inFolder = (text) => (folderRe && text ? text.replace(folderRe, '$1') : text);
@@ -898,7 +898,6 @@
       btn.setAttribute('aria-label', 'Copy code');
       btn.appendChild(icon('copy'));
       wrap.appendChild(btn);
-      /* The block's language, as its fence named it, beside the copy button. */
       const code = pre.querySelector('code');
       const lang = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
       if (lang) wrap.appendChild(el('span', 'code-lang', lang[1]));
@@ -1467,7 +1466,7 @@
         entry.hint = el('div', 'prompt-hint', 'Esc stops the turn');
         /* How it ended goes under the title and above the form, as on Claude Code's Question row. */
         entry.result = el('div', 'perm-result');
-        /* Once answered, the form keeps only the choices picked; this shows the others again. */
+        /* Show all options, on an answered form. */
         entry.allBtn = el('button', 'q-show-all');
         entry.allBtn.type = 'button';
         entry.allBtn.hidden = true;
@@ -1629,7 +1628,6 @@
           entry.body.replaceChildren(...P.supervisorParts(item.text).map((part) => (part.own ? el('span', 'sup-own', part.text) : document.createTextNode(part.text))));
         } else {
           if (entry.sup) { entry.sup.box.remove(); entry.sup = null; }
-          /* Your words as typed, with `backticked` spans shown as code. */
           entry.body.replaceChildren(...String(item.text || '').split(/(`[^`\n]+`)/).filter(Boolean)
             .map((part) => (/^`[^`\n]+`$/.test(part) ? el('code', '', part.slice(1, -1)) : document.createTextNode(part))));
         }
@@ -1682,7 +1680,6 @@
         entry.todoBox.hidden = !todos;
         /* A list is read at once, so its row starts open. */
         if (todos && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
-        /* So is a change to a file, once its diff is known: the diff is what one looks for. */
         if (change && !entry.shownOnce && item.state !== 'running') { entry.shownOnce = true; setOpen(entry, true); }
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos;
         entry.outBox.hidden = !result || (!!todos && item.state !== 'error');
@@ -1742,7 +1739,7 @@
         entry.result.textContent = decided ? DECISION_WORDS[item.decision] || item.decision : '';
         entry.result.className = `perm-result decision-${item.decision || 'none'}`;
         entry.el.className = `permission${decided ? ` settled tl decision-${item.decision}` : ''}${folded ? ' folded' : ''}`;
-        /* A request you allowed leaves no row of its own: the tool's row that follows shows what ran. A denied one stays. */
+        /* An allowed request leaves no row of its own: the tool's row that follows shows what ran. A denied one stays. */
         entry.el.hidden = decided && (item.decision === 'allowOnce' || item.decision === 'allowSession');
         break;
       }
@@ -2211,7 +2208,6 @@
     sendBtn.classList.toggle('empty', !typed);
   }
 
-  /* An empty page's list of the folder's latest other conversations; a click opens one. */
   function paintRecent(items) {
     const box = $('recent');
     if (!box) return;
@@ -2229,7 +2225,6 @@
     }
   }
 
-  /* The messages waiting behind the running turn, as last drawn. */
   let queuedNow = [];
   function paintQueued(h) {
     queuedNow = h.queued || [];
@@ -2891,7 +2886,6 @@
     lastOptions = Array.isArray(list) ? list : [];
     const byId = new Map((Array.isArray(list) ? list : []).map((o) => [o.id, o]));
     for (const [id, sel] of Object.entries(optionSels)) {
-      /* The permission modes of the mode pill are OpenCode's; another agent's modes are drawn as it gives them. */
       if (id === 'mode' && AGENT === 'OpenCode' && applyMode()) continue;
       const o = byId.get(id);
       const values = o && Array.isArray(o.values) ? o.values : [];
@@ -2902,8 +2896,8 @@
         if (v.description) opt.title = v.description;
         return opt;
       }));
-      /* A value the list does not hold selects nothing, and a select sized to its text then has no width: take the
-         first value instead. */
+      /* Setting a value the list does not hold leaves the select empty, and a select sized to its text then has no
+         width: take the first value instead. */
       const value = values.some((v) => v.value === o.value) ? o.value : values[0].value;
       sel.value = value;
       sel.dataset.current = value;
@@ -3114,7 +3108,8 @@
   }
 
   /* The slash commands this page runs itself. The host names the ones it carries out (the `page` list of the
-     'commands' message); the others press a button of this page, and are listed while that button shows. */
+     'commands' message); each of the others clicks one of this page's buttons, and is listed while that button
+     shows and is enabled. */
   let hostCommands = [];
   function pageCommands() {
     const list = hostCommands.map((c) => ({ name: c.name, description: c.description, icon: c.icon,
@@ -3133,7 +3128,7 @@
   function renderMenu() {
     if (!menu) { closeMenu(); return; }
     const rows = [];
-    /* Two groups when both have rows: what this page does, then what goes to the agent. */
+    /* With both kinds in the menu, page commands go under 'This page', then the agent's under its name. */
     const grouped = menu.kind === 'slash' && menu.items.some((it) => it.page) && menu.items.some((it) => !it.page);
     menu.items.forEach((it, i) => {
       if (grouped && (i === 0 || it.page !== menu.items[i - 1].page)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
@@ -3328,8 +3323,8 @@
     submit();
   });
   /*
-   * Stops the turn. OpenCode drops the messages queued behind it, so your own queued words go back into the message
-   * box, before what you were typing, rather than being lost; Claude Code and Codex keep theirs.
+   * Stops the turn. OpenCode drops the messages queued behind it, so the user's own queued messages go back into the
+   * message box, before the text already there; Claude Code and Codex keep theirs.
    */
   function stopTurn() {
     const mine = AGENT === 'OpenCode' ? queuedNow.filter((q) => !q.supervisor && !q.sender && String(q.text || '').trim()).map((q) => String(q.text).trim()) : [];
@@ -3472,7 +3467,7 @@
   /* scrollEnd's own scroll event comes a frame later, maybe after a message added rows and before scheduleEnd scrolls
      to them, when atBottom can be false. A log still at endTop has not moved since scrollEnd, so it keeps following
      its end. */
-  /* Away from the end of a long log, a round button above the message box goes back to it. */
+  /* Jump to the latest message: shown when scrolled away from the end of a long log. */
   const toBottom = $('toBottom');
   const paintToBottom = () => { if (toBottom) toBottom.hidden = atBottom() || log.scrollHeight <= log.clientHeight * 1.5; };
   if (toBottom) toBottom.addEventListener('click', () => { scrollEnd(); stick = true; paintToBottom(); });

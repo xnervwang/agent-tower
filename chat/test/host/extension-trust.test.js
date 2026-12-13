@@ -24,7 +24,7 @@ const extension = require('../../index');
 const gate = require('../../src/host/trust-gate');
 
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
-/* The chat pages' commands; the rest in Agent Plus's package.json are Agent Plus's own. */
+/* package.json also holds Agent Plus's own commands. */
 const COMMANDS = PKG.contributes.commands.map((c) => c.command).filter((c) => c.startsWith('agentPlus.chat.'));
 const KEYS = ['agentPlus.chat.opencode.path', 'agentPlus.chat.opencode.askPermissions', 'agentPlus.chat.bedrock.profile', 'agentPlus.chat.bedrock.region',
   'agentPlus.chat.opencode.environment', 'agentPlus.chat.claude.channels', 'agentPlus.chat.codex.channels'];
@@ -33,7 +33,7 @@ const loaded = (part) => Object.keys(require.cache).some((k) => k.includes(part)
 const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); }, keys: () => [...m.keys()] });
 
-/* Agent Plus's agentPlus interface, handed to activate() as Agent Plus does, recording the sources registered with it. */
+/* A stand-in for Agent Plus's agentPlus interface that records the sources registered with it. */
 const sources = [];
 const core = { version: '1.4.0',
   registerSource: (s) => { sources.push(s); return { accepted: true, code: '', reason: '', registration: { dispose() {} } }; } };
@@ -127,7 +127,7 @@ test('once trust is granted it starts without a reload, and the chat tab already
   assert.ok(fs.existsSync(path.join(HOME, 'opencode-plugin', 'agent-work-plan', 'index.js')), 'the work plan plugin is copied now');
   await api.test.registered;
   assert.deepStrictEqual(sources.map((s) => s.id).slice(1), ['claude-code', 'codex'],
-    'registered with Agent Plus now: the OpenCode conversations, and Claude Code\'s and Codex\'s, whose own extensions are not installed');
+    'Agent Plus now has the OpenCode source, then the Claude Code and Codex ones');
   assert.strictEqual(sources[0], api.test.source);
 
   /* The tab that showed the Restricted Mode page now shows the chat page of its conversation. */

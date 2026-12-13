@@ -35,8 +35,6 @@
       .sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, limit).map((x) => x[2]);
   }
 
-  /* The slash menu for a query: the page's own commands that match, marked `page`, then the agent's. A page command
-     is left out when the agent has a command of the same name, so typing that name reaches the agent as before. */
   function slashItems(agent, page, query) {
     const named = (list) => (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name);
     const taken = new Set(named(agent).map((c) => c.name.toLowerCase()));
@@ -326,7 +324,7 @@
       families: [...fams.values()].map((f) => {
         f.variants.sort((a, b) => rank(a) - rank(b));
         const plain = f.variants.find((v) => !v.geo);
-        /* Only a geography in parentheses goes: "Sonnet 4.6 (1M context)" is a model of its own. */
+        /* Only a parenthesized geography is dropped: "Sonnet 4.6 (1M context)" is a model of its own. */
         f.name = plain ? plain.name : f.variants[0].name.replace(GEO_SUFFIX, '') || f.variants[0].name;
         return f;
       }).sort(byName),
