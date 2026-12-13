@@ -1490,8 +1490,10 @@ function create(host, opts = {}) {
     /* A row of the Conversations view opens through openAnywhere, so a conversation in another window comes to the front
        there. */
     openConversation: async (target) => {
-      if (!target || !target.sessionId || !registry.get(target.sourceId)) return;
-      await openAnywhere({ sourceId: target.sourceId, sessionId: target.sessionId,
+      const entry = target && target.sessionId ? registry.entry(target.sourceId) : null;
+      if (!entry) return;
+      /* A link may name OpenCode's source with the other of its ids (src/source-ids.js). */
+      await openAnywhere({ sourceId: entry.id, sessionId: target.sessionId,
         title: typeof target.title === 'string' ? target.title : '', cwd: typeof target.cwd === 'string' ? target.cwd : '' });
     },
     openAttention: async (sourceId, sessionId) => {

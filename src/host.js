@@ -136,9 +136,16 @@ function start(context, log, opts = {}) {
     if (Array.isArray(disposables)) disposables.push(sub);
     return sub;
   };
+  /* A source id as this window's registry has it: a caller may name OpenCode's source with the other of its two ids
+     (src/source-ids.js), and the views compare ids as registered. */
+  const local = (id) => { const e = typeof id === 'string' ? registry.entry(id) : null; return e ? e.id : id; };
+  const localTarget = (t) => {
+    const id = t && typeof t === 'object' ? sources.get(t, 'sourceId') : undefined;
+    return typeof id === 'string' && local(id) !== id ? Object.assign({}, t, { sourceId: local(id) }) : t;
+  };
   const summaryOf = (a, b) => {
     const one = a && typeof a === 'object';
-    const sourceId = one ? sources.get(a, 'sourceId') : a, sessionId = one ? sources.get(a, 'sessionId') : b;
+    const sourceId = local(one ? sources.get(a, 'sourceId') : a), sessionId = one ? sources.get(a, 'sessionId') : b;
     try { return views && typeof views.planSummary === 'function' ? views.planSummary(sourceId, sessionId) : null; } catch (e) { say(`plan summary: ${(e && e.message) || e}`); return null; }
   };
 
@@ -150,7 +157,7 @@ function start(context, log, opts = {}) {
     if (!host.trusted()) return no('Agent Plus sends nothing in Restricted Mode');
     try {
       if (!views || typeof views.deliver !== 'function') return no('nothing in this window uses Agent Plus');
-      return Promise.resolve(views.deliver(target)).catch((e) => Object.freeze({ outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) }));
+      return Promise.resolve(views.deliver(localTarget(target))).catch((e) => Object.freeze({ outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) }));
     } catch (e) { return no(String((e && e.message) || e).slice(0, 200)); }
   };
   /* answerDraft({ sourceId, sessionId, row, text, from }) resolves to a frozen { outcome, reason } and never rejects
@@ -161,7 +168,7 @@ function start(context, log, opts = {}) {
     if (!host.trusted()) return no('Agent Plus takes no answers in Restricted Mode');
     try {
       if (!views || typeof views.answerDraft !== 'function') return no('nothing in this window uses Agent Plus');
-      return Promise.resolve(views.answerDraft(target)).catch((e) => Object.freeze({ outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) }));
+      return Promise.resolve(views.answerDraft(localTarget(target))).catch((e) => Object.freeze({ outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) }));
     } catch (e) { return no(String((e && e.message) || e).slice(0, 200)); }
   };
   /* closeConversation({ sourceId, sessionId, confirmed }) and resumeConversation({ sourceId, sessionId, text, title, cwd })
@@ -172,7 +179,7 @@ function start(context, log, opts = {}) {
     if (!host.trusted()) return Promise.resolve(none(`Agent Plus ${{ closeConversation: 'closes', setModel: 'changes' }[name] || 'opens'} nothing in Restricted Mode`));
     try {
       if (!views || typeof views[name] !== 'function') return Promise.resolve(none('nothing in this window uses Agent Plus'));
-      return Promise.resolve(views[name](target)).catch((e) => none(String((e && e.message) || e).slice(0, 200), 'failed'));
+      return Promise.resolve(views[name](localTarget(target))).catch((e) => none(String((e && e.message) || e).slice(0, 200), 'failed'));
     } catch (e) { return Promise.resolve(none(String((e && e.message) || e).slice(0, 200), 'failed')); }
   };
   const closeTo = (target) => viewsDo('closeConversation', target, (reason, outcome = 'refused') => Object.freeze({ outcome, reason }));
@@ -231,7 +238,7 @@ function start(context, log, opts = {}) {
   /* Null in Restricted Mode, where deliver() could not hand anything to a steward either. */
   const stewardQuery = (a, b) => {
     const one = a && typeof a === 'object';
-    const sourceId = one ? sources.get(a, 'sourceId') : a, sessionId = one ? sources.get(a, 'sessionId') : b;
+    const sourceId = local(one ? sources.get(a, 'sourceId') : a), sessionId = one ? sources.get(a, 'sessionId') : b;
     return host.trusted() && sources.usableId(sourceId) && sources.usableId(sessionId) ? { sourceId, sessionId } : null;
   };
   /* Merges the sources' lists in registration order. A steward that several sources list appears once, with the title
@@ -536,7 +543,7 @@ function start(context, log, opts = {}) {
        window that shows it (src/set-model.js). */
     setModel: modelTo,
     /* With 'confirmRequest' (src/confirm-request.js). */
-    confirmRequest: (sourceId, sessionId, kind, text, details) => confirm(sourceId, sessionId, kind, text, details),
+    confirmRequest: (sourceId, sessionId, kind, text, details) => confirm(local(sourceId), sessionId, kind, text, details),
     /* With 'planPathOf'. */
     planPathOf,
     /* With 'stewards': the steward of that conversation, its lead when a source marks one, as a frozen
@@ -559,17 +566,17 @@ function start(context, log, opts = {}) {
     },
     /* With 'sessionList': session id -> when the list deletes that conversation of `sourceId`, or null. */
     sessionDeletionDue(sourceId) {
-      try { return views && views.sessionList ? views.sessionList.deletionDue(String(sourceId)) : Object.freeze({}); } catch (_) { return Object.freeze({}); }
+      try { return views && views.sessionList ? views.sessionList.deletionDue(String(local(sourceId))) : Object.freeze({}); } catch (_) { return Object.freeze({}); }
     },
     /* With 'sessionList': vscode.Event<{ sourceId }>. */
     onDidChangeSessionDeletionDue: listenDeletionDue,
     /* With 'temporary' (docs/protocol.md, Temporary conversations). */
     isTemporary(sourceId, sessionId) {
-      try { return !closing && !!views && !!views.sessionList && views.sessionList.isTemporary(String(sourceId), String(sessionId)) === true; } catch (_) { return false; }
+      try { return !closing && !!views && !!views.sessionList && views.sessionList.isTemporary(String(local(sourceId)), String(sessionId)) === true; } catch (_) { return false; }
     },
     /* With 'temporary': the temporary session ids of `sourceId`, a frozen array. */
     temporaryIds(sourceId) {
-      try { return views && views.sessionList ? views.sessionList.temporaryIds(String(sourceId)) : Object.freeze([]); } catch (_) { return Object.freeze([]); }
+      try { return views && views.sessionList ? views.sessionList.temporaryIds(String(local(sourceId))) : Object.freeze([]); } catch (_) { return Object.freeze([]); }
     },
     /* With 'temporary': vscode.Event<{ sourceId }>. */
     onDidChangeTemporary: listenTemporary,
@@ -577,12 +584,12 @@ function start(context, log, opts = {}) {
     async addTemporary(sourceId, sessionId, opts) {
       const by = opts && opts.by === 'supervisor' ? 'supervisor' : 'source';
       if (closing || !views || !views.sessionList) return Object.freeze({ ok: false, reason: 'this window has no session list' });
-      try { const r = views.sessionList.addTemporary(String(sourceId || ''), String(sessionId || ''), { by }); return Object.freeze({ ok: r.ok === true, reason: String(r.reason || '') }); }
+      try { const r = views.sessionList.addTemporary(String(local(sourceId) || ''), String(sessionId || ''), { by }); return Object.freeze({ ok: r.ok === true, reason: String(r.reason || '') }); }
       catch (e) { return Object.freeze({ ok: false, reason: String((e && e.message) || e) }); }
     },
     /* With 'archive' (docs/protocol.md). */
     async archive(arg) {
-      const sourceId = arg && typeof arg.sourceId === 'string' ? arg.sourceId.trim() : '';
+      const sourceId = arg && typeof arg.sourceId === 'string' ? local(arg.sourceId.trim()) : '';
       const ids = [...new Set((arg && Array.isArray(arg.sessionIds) ? arg.sessionIds : []).filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()))].slice(0, ARCHIVE_MAX);
       const all = (outcome, reason) => Object.freeze(ids.map((sessionId) => Object.freeze({ sessionId, outcome, reason })));
       if (!sourceId) return all('refused', 'no source was named');
@@ -595,7 +602,7 @@ function start(context, log, opts = {}) {
        Never rejects. */
     async rename(arg) {
       const text = (k) => (arg && typeof arg[k] === 'string' ? arg[k].trim() : '');
-      const sourceId = text('sourceId'), sessionId = text('sessionId');
+      const sourceId = local(text('sourceId')), sessionId = text('sessionId');
       const title = text('title').replace(/\s+/g, ' ');
       const given = arg ? arg.by : undefined;
       const answer = (outcome, reason) => Object.freeze({ sessionId, outcome, reason });
