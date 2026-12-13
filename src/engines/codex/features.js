@@ -21,4 +21,5 @@ module.exports = [
   require('./temporary'),
   require('./account'),
   require('./goals'),
+  require('./wakeup'),
 ];
