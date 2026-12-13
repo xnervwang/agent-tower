@@ -157,7 +157,7 @@ test('the page links conversations as it renders a reply, opens one through the 
   assert.match(PAGE, /KIT\.mentionIndex\(list, /, "the kit is given every conversation of the list, OpenCode's included");
   assert.match(PAGE, /closest\('a\.conv-link'\)[\s\S]{0,200}type: 'openConversation', sourceId/);
   assert.match(PAGE, /keep\(\{ outline: outlineOpen \}\)/);
-  assert.match(PAGE, /keep\(\{ hideSubagents: hideSubs \}\)/);
+  assert.match(PAGE, /keep\(\{ hideSubagents: v === 'main', subagentView: v \}\)/);
   const css = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
   assert.match(css, /body\.hide-subagents \.sub-hide \{\s*display: none;/);
   assert.match(css, /body\.hide-subagents \.sub-fold \.child \{\s*display: none;/);
@@ -200,7 +200,7 @@ test('the page gets the conversations it may link to when it loads and when they
   const { panel, chat } = setup({ links });
   /* The rail and the list of the user's messages sit over the log's right edge, hidden until there are messages. */
   assert.match(panel.webview.html, /<div id="middle">\n<main id="log"[^>]*><\/main>\n<div id="welcome"[^>]*>[\s\S]*?<\/div>\n<div id="rail" hidden>[\s\S]*?<\/div>\n<nav id="outline"[^>]*hidden>/);
-  assert.match(panel.webview.html, /<button id="subBtn" class="pill toggle"[^>]*hidden>Subagents<\/button>/);
+  assert.match(panel.webview.html, /<button id="subBtn" class="pill"[^>]*hidden>All<\/button>/);
   assert.match(panel.webview.html, /<button id="navBtn" class="rail-btn toggle"[^>]*hidden>/);
   for (const id of ['railTop', 'railPrev', 'railNext', 'railBottom']) assert.match(panel.webview.html, new RegExp(`<button id="${id}" class="rail-btn" type="button" title="[^"]+">`));
   links.fire();

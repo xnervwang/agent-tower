@@ -460,6 +460,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
   <div id="dock">
     <button id="toBottom" type="button" title="Jump to the latest message" aria-label="Jump to the latest message" hidden>${icon('arrow-down')}</button>
     <div id="infoBox" role="dialog" hidden></div>
+    <div id="subMenu" role="menu" aria-label="Whose rows to show" tabindex="-1" hidden></div>
     <div id="queued"></div>
     <div id="note" hidden></div>
     <div id="menu" role="listbox" hidden></div>
@@ -478,7 +479,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
         <span class="spacer"></span>
         <button id="infoBtn" class="tool-btn" type="button" title="About this conversation" hidden>&#8505;</button>
         <button id="sound" class="tool-btn" type="button" hidden></button>
-        <button id="subBtn" class="pill toggle" type="button" aria-pressed="false" hidden>Subagents</button>
+        <button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>All</button>
         <label class="mode-pick channel-pick" title="Channel: how the agent's program is started">${icon('plug')}<select id="channel" class="option" hidden></select></label><span class="send-group"><label class="mode-pick">${icon('robot')}<select id="mode" class="option" hidden></select></label>
         <button id="stop" class="send-btn" type="button" title="Stop (Esc)" aria-label="Stop" hidden><span class="stop-mark" aria-hidden="true"></span></button>
         <button id="send" class="send-btn empty" type="submit" title="Send (Enter)" aria-label="Send">${icon('arrow-up')}</button></span>

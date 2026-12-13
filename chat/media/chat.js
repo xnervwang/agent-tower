@@ -57,8 +57,10 @@
  * coloured bar and a label naming the sender, whose title opens that conversation.
  * The rail on the right edge moves between the user's messages, and its middle button opens a list of them and of the
  * compaction points; a click scrolls to one. The , and . keys move as its arrows do, while the focus is in no text
- * field. The Subagents button hides what subagents did and folds their progress, but a subagent's request that still
- * waits for the user stays. Both choices live in the page's state.
+ * field. The subagent filter's pill opens a menu, as the Claude Code panel's does: All shows everything; Main hides what
+ * subagents did and folds their progress; a subagent's entry shows only that subagent's rows. A request that still
+ * waits for the user stays under every choice. The menu lists each subagent the log has, finished ones too, for as long
+ * as the log has it. Whether the list is open and what the filter shows live in the page's state.
  *
  * Code blocks that name a language are coloured by highlight.js with the theme's colours; one without a language stays
  * plain, as guessing goes wrong on logs and output. A reply that is streaming is drawn again at a pace its drawing cost
@@ -809,6 +811,7 @@
   const soundBtn = $('sound');
   const navBtn = $('navBtn');
   const subBtn = $('subBtn');
+  const subMenu = $('subMenu');
   const rail = $('rail');
   const outlineEl = $('outline');
   const outlineList = outlineEl.querySelector('.outline-list');
@@ -906,10 +909,13 @@
   let colorBy = new Map();
   /* The supervisors of this conversation, as lower-case `<sourceId>:<sessionId>` keys ('supervisors'). */
   let supKeys = new Set();
-  /* The list of the user's messages and the subagent filter, as the user last left them in this page. */
+  /* The list of the user's messages and the subagent filter, as the user last left them in this page. The filter is
+     'all', 'main' or a subagent's childId (C.savedSubagentView), kept as `hideSubagents` for Main and `subagentView`. */
   const kept = api.getState() || {};
   let outlineOpen = kept.outline === true;
-  let hideSubs = kept.hideSubagents === true;
+  let subView = C.savedSubagentView(kept);
+  /* Whether the page has drawn a reset since it loaded, so a subagent the saved filter names can be looked for. */
+  let drawnOnce = false;
   /* Ids of the folded permission requests; the page's saved state keeps them across a reload. */
   let foldedAsks = P.foldedRequests(kept.foldedRequests, '', false);
   let sideFrame = 0;
@@ -1180,6 +1186,7 @@
   function markLines() {
     const b = document.body.classList;
     const shown = (n) => !n.hidden && !(b.contains('hide-subagents') && n.classList.contains('sub-hide'))
+      && !(b.contains('one-subagent') && n.classList.contains('sub-out'))
       && !(b.contains('focus-view') && n.classList.contains('focus-out'));
     const next = (n, v) => {
       if (v) { if (n.dataset.next !== v) n.dataset.next = v; } else if (n.dataset.next !== undefined) delete n.dataset.next;
@@ -2198,6 +2205,7 @@
     entry.share = share;
     entry.el.classList.toggle('sub-hide', share === 'hide');
     entry.el.classList.toggle('sub-fold', share === 'fold');
+    markSubOut(entry);
     /* A row that grows can still move where a turn ends under the pinned prompt. */
     if (side) scheduleSide();
     else if (view.pin) schedulePin();
@@ -2427,12 +2435,7 @@
     document.body.classList.toggle('outline-open', !outlineEl.hidden);
     /* The list is filled only while it is open. */
     if (outlineOpen) fillOutline(rows);
-    const subs = entries.filter((e) => e.share).length;
-    subBtn.hidden = !subs;
-    subBtn.textContent = hideSubs ? `Subagents hidden (${subs})` : 'Subagents';
-    subBtn.setAttribute('aria-pressed', hideSubs ? 'true' : 'false');
-    subBtn.title = hideSubs ? 'Show what the subagents did' : 'Hide what the subagents did';
-    document.body.classList.toggle('hide-subagents', hideSubs);
+    paintSubFilter(entries);
     /* The rows are marked only while Focus view is on, and cleared once when it goes off. */
     if (view.focus || focusMarked) {
       const out = view.focus ? P.focusHidden(entries.map((e) => e.item)) : null;
@@ -2694,7 +2697,9 @@
      first message goes to one of them: the last of your messages that is still staged. */
   function stepTo(dir) {
     const top = log.getBoundingClientRect().top;
-    const users = [...nodes.values()].filter((e) => e.item && e.item.kind === 'user' && !e.el.hidden && !staged.contains(e.el));
+    /* A subagent's entry in the filter hides your messages too (sub-out). */
+    const users = [...nodes.values()].filter((e) => !e.el.classList.contains('sub-out'))
+      .filter((e) => e.item && e.item.kind === 'user' && !e.el.hidden && !staged.contains(e.el));
     const off = (e) => e.el.getBoundingClientRect().top - top - 8;
     const target = dir < 0 ? users.filter((e) => off(e) < -4).pop() || lastStagedUser() || users[0] : users.find((e) => off(e) > 4);
     if (target) jumpTo(target);
@@ -2703,7 +2708,7 @@
   function lastStagedUser() {
     for (let row = staged.lastChild; row; row = row.previousElementSibling) {
       const e = nodes.get(row.dataset.id);
-      if (e && e.item && e.item.kind === 'user' && !e.el.hidden) return e;
+      if (e && e.item && e.item.kind === 'user' && !e.el.hidden && !e.el.classList.contains('sub-out')) return e;
     }
     return null;
   }
@@ -2719,18 +2724,136 @@
   $('railPrev').addEventListener('click', () => stepTo(-1));
   $('railNext').addEventListener('click', () => stepTo(1));
   outlineFilter.addEventListener('input', () => renderSide());
-  /* Hiding what the subagents did shortens the log, so the place in the whole log is kept and gone back to when they
-     show again, at its new end if the log was at its end. */
+  /* The subagent filter. Its pill shows once the log has a subagent and names what it shows; its menu has All, Main
+     and one entry per subagent with the dot of its card. The rows a subagent's entry leaves out carry sub-out, set as
+     each row is drawn and on every row when the choice changes; Main goes by the rows' sub-hide and sub-fold. */
+  let subViews = [];
+  let subOut = false;
+  let subIndex = 0;
+  function markSubOut(e) {
+    if (!e.item) return;
+    const out = subView !== 'all' && subView !== 'main' && !C.subagentShown(e.item, subView);
+    if (out !== e.el.classList.contains('sub-out')) e.el.classList.toggle('sub-out', out);
+  }
+  function paintSubFilter(entries) {
+    subViews = C.subagentViews(entries.map((e) => e.item).filter(Boolean));
+    /* A subagent the log no longer has, after a rewind or a reload, leaves the filter at All. */
+    if (drawnOnce && subView !== 'all' && subView !== 'main' && !subViews.some((v) => v.childId === subView)) {
+      subView = 'all';
+      keep({ hideSubagents: false, subagentView: 'all' });
+    }
+    const one = subView !== 'all' && subView !== 'main';
+    subBtn.hidden = !subViews.length;
+    if (subBtn.hidden) closeSubMenu(false);
+    const label = C.subagentViewLabel(subView, subViews);
+    if (subBtn.textContent !== label) subBtn.textContent = label;
+    subBtn.classList.toggle('filtered', subView !== 'all');
+    subBtn.title = subView === 'all' ? "Whose rows to show: the conversation's own, or one subagent's"
+      : subView === 'main' ? "Showing the conversation's own rows; what the subagents did is hidden"
+        : `Showing only what the subagent "${label}" did`;
+    document.body.classList.toggle('hide-subagents', subView === 'main');
+    document.body.classList.toggle('one-subagent', one);
+    /* Every row is marked while a subagent's entry is chosen, and cleared once when the choice goes back. */
+    if (one || subOut) for (const e of entries) markSubOut(e);
+    subOut = one;
+    if (!subMenu.hidden) renderSubMenu();
+  }
+  function renderSubMenu() {
+    const row = (value, name, dot) => {
+      const r = el('div', `menu-item sub-view${value === subView ? ' current' : ''}`);
+      r.setAttribute('role', 'menuitemradio');
+      r.setAttribute('aria-checked', value === subView ? 'true' : 'false');
+      r.dataset.view = value;
+      if (dot !== undefined) r.append(el('span', `sub-dot${dot ? ` state-${dot}` : ''}`));
+      r.append(el('span', 'menu-name', name));
+      if (value === subView) r.append(icon('check'));
+      return r;
+    };
+    const rows = [row('all', 'All'), row('main', 'Main')];
+    if (subViews.length) rows.push(el('div', 'menu-sep'));
+    for (const v of subViews) {
+      const r = row(v.childId, v.title, v.status);
+      r.title = `${v.title}${v.status ? ` · ${CHILD_STATE_WORDS[v.status] || v.status}` : ''}`;
+      rows.push(r);
+    }
+    subMenu.replaceChildren(...rows);
+    markSubRow();
+  }
+  const subRows = () => [...subMenu.querySelectorAll('.menu-item')];
+  function markSubRow() {
+    const rows = subRows();
+    subIndex = Math.max(0, Math.min(subIndex, rows.length - 1));
+    rows.forEach((r, i) => r.classList.toggle('active', i === subIndex));
+  }
+  function openSubMenu() {
+    closeMenu();
+    closeModels(false);
+    subMenu.hidden = false;
+    subBtn.setAttribute('aria-expanded', 'true');
+    /* A subagent's dot follows its card, which may have ended since the list was last made. */
+    subViews = C.subagentViews(ordered.map((e) => e.item).filter(Boolean));
+    renderSubMenu();
+    subIndex = Math.max(0, subRows().findIndex((r) => r.dataset.view === subView));
+    markSubRow();
+    /* Above the pill, its right edge at the pill's, inside the dock. */
+    const d = dock.getBoundingClientRect(), b = subBtn.getBoundingClientRect();
+    subMenu.style.right = `${Math.max(0, Math.round(d.right - b.right))}px`;
+    subMenu.style.bottom = `${Math.round(d.bottom - b.top + 4)}px`;
+  }
+  function closeSubMenu(refocus) {
+    if (subMenu.hidden) return;
+    subMenu.hidden = true;
+    subBtn.setAttribute('aria-expanded', 'false');
+    if (refocus) subBtn.focus();
+  }
+  /* Filtering shortens the log, so the place in the whole log is kept and gone back to when All shows everything
+     again, at its new end if the log was at its end. */
   let wholeAt = null;
-  subBtn.addEventListener('click', () => {
-    if (!hideSubs) wholeAt = { top: log.scrollTop, end: stick };
-    hideSubs = !hideSubs; keep({ hideSubagents: hideSubs }); renderSide();
-    if (hideSubs || !wholeAt) return;
+  function setSubView(v) {
+    if (v === subView) return;
+    if (subView === 'all') wholeAt = { top: log.scrollTop, end: stick };
+    subView = v;
+    keep({ hideSubagents: v === 'main', subagentView: v });
+    renderSide();
+    if (v !== 'all' || !wholeAt) return;
     const at = wholeAt;
     wholeAt = null;
     if (at.end) { scrollEnd(); stick = true; } else log.scrollTop = at.top;
     schedulePin();
+  }
+  subBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (subMenu.hidden) openSubMenu(); else closeSubMenu(false);
   });
+  subBtn.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (subMenu.hidden) openSubMenu(); subMenu.focus(); }
+  });
+  subMenu.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const r = e.target.closest('.menu-item');
+    if (!r) return;
+    closeSubMenu(true);
+    setSubView(r.dataset.view);
+  });
+  subMenu.addEventListener('keydown', (e) => {
+    const rows = subRows();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (rows.length) { subIndex = (subIndex + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length; markSubRow(); }
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const r = rows[subIndex];
+      closeSubMenu(true);
+      if (r) setSubView(r.dataset.view);
+    } else if (e.key === 'Escape' || e.key === 'Tab') {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); }
+      closeSubMenu(e.key === 'Escape');
+    }
+  });
+  document.addEventListener('mousedown', (e) => {
+    if (!subMenu.hidden && !subMenu.contains(e.target) && !subBtn.contains(e.target)) closeSubMenu(false);
+  });
+  window.addEventListener('resize', () => closeSubMenu(false));
   outlineList.addEventListener('click', (e) => {
     const row = e.target.closest('.outline-row');
     if (row) jumpTo(nodes.get(row.dataset.item));
@@ -3091,7 +3214,8 @@
     const row = e.target.closest('.map-card');
     const entry = row && row.dataset.item ? nodes.get(row.dataset.item) : null;
     if (!entry) return;
-    if (hideSubs && entry.share) { hideSubs = false; keep({ hideSubagents: false }); renderSide(); }
+    /* A row the filter hides, or a call whose progress Main folds away, shows again under All. */
+    if ((subView === 'main' && entry.share) || !C.subagentShown(entry.item, subView)) setSubView('all');
     bgEl.open = false;
     scrollLogTo(entry.el, true);
     if (entry.childC && entry.childC.details) entry.childC.details.open = true;
@@ -3198,8 +3322,8 @@
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
     if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
-      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle' });
-      if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; }
+      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle' });
+      if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
       else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
       else if (act === 'abort') { e.preventDefault(); stopTurn(); }
@@ -4243,6 +4367,7 @@
       scheduleSide();
       resetting = true;
       try { for (const item of m.items || []) upsert(item); } finally { resetting = false; }
+      drawnOnce = true;
       if (m.head) applyHead(m.head);
       noteAsks();
       const at = reading && nodes.get(P.shiftedId(reading.id, shift));
