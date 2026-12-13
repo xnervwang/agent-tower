@@ -522,6 +522,7 @@ ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('context-ring.js')}"></script>
 <script src="${media('plan-bar.js')}"></script>
 <script src="${media('agent-own.js')}"></script>
+<script src="${media('asks.js')}"></script>
 <script src="${media('chat.js')}"></script>
 </body>
 </html>`;
@@ -1128,7 +1129,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     const requestId = String(msg.requestId || '');
     const item = [...this.state.items].reverse().find((it) => it.kind === 'question' && it.requestId === requestId);
     if (!item || item.decision || typeof this.conversation.respondQuestion !== 'function') return;
-    let answer = { action: 'cancel' };
+    /* Decline says no to what the question asks, as Deny on a question that asks to approve a tool's call; cancel lets
+       the question go unanswered. */
+    let answer = { action: msg.action === 'decline' ? 'decline' : 'cancel' };
     if (msg.action === 'accept') {
       const { content, errors } = vm.formContent(item.fields, msg.values);
       if (errors.length) { this.post({ type: 'questionErrors', requestId, errors }); return; }
@@ -1245,6 +1248,16 @@ ${hl}<script src="${media('kit.js')}"></script>
         Promise.resolve().then(() => this.info()).then(
           (rows) => this.post({ type: 'info', rows: (Array.isArray(rows) ? rows : []).filter((r) => r && r.label).map((r) => ({ label: String(r.label), value: String(r.value == null ? '' : r.value) })) }),
           (err) => this.post({ type: 'info', rows: [], error: (err && err.message) || String(err) }));
+        break;
+      /* The work plan's line of the information box, for the box over the context ring. */
+      case 'meterInfo':
+        if (!this.info) break;
+        Promise.resolve().then(() => this.info()).then(
+          (rows) => {
+            const row = (Array.isArray(rows) ? rows : []).find((r) => r && r.label === 'Work plan');
+            this.post({ type: 'meterInfo', plan: row && row.value != null ? String(row.value).slice(0, 400) : '' });
+          },
+          () => this.post({ type: 'meterInfo', plan: '' }));
         break;
       case 'setSound':
         if (this.sound) Promise.resolve().then(() => this.sound.set(msg.on === true)).catch(() => {});

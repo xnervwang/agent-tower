@@ -183,10 +183,15 @@ function createSessionManager(deps) {
       case 'permission':
         e.asking.set(ev.requestId, { tool: (ev.request && ev.request.tool) || '', kind: 'permission' });
         e.state = 'waiting'; e.waitingTool = (ev.request && ev.request.tool) || ''; e.waitingKind = 'permission'; break;
-      case 'question':
-        if (ev.settled) break;
-        e.asking.set(ev.requestId, { tool: 'question', kind: 'question' });
-        e.state = 'waiting'; e.waitingTool = 'question'; e.waitingKind = 'question'; break;
+      /* A question the agent answers by itself when nobody does (`blocking` false) leaves the conversation working; one
+         that asks to approve a tool's call (`approval`) waits as a permission request for that tool. */
+      case 'question': {
+        if (ev.settled || ev.blocking === false) break;
+        const approval = ev.approval && typeof ev.approval === 'object';
+        const tool = approval ? String(ev.approval.tool || 'mcp') : 'question';
+        e.asking.set(ev.requestId, { tool, kind: approval ? 'permission' : 'question' });
+        e.state = 'waiting'; e.waitingTool = tool; e.waitingKind = approval ? 'permission' : 'question'; break;
+      }
       case 'permissionSettled':
       case 'questionSettled':
         e.asking.delete(ev.requestId);

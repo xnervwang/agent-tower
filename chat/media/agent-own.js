@@ -9,7 +9,10 @@
  * common three. Logic only, no DOM: the tests require it, and the page loads it as window.ChatOwn before chat.js.
  *
  * An other row is drawn as a tool call is: a name, then the rest of its line in grey, a dot for its state, and a body
- * that opens to its text and its detail. The kinds below are Codex's names (src/engines/codex/native.js).
+ * that opens to its text and its detail. Two kinds are drawn as Codex's own page draws them (otherStyle): a plan Codex
+ * proposes is a card of its Markdown, and the start of a code review is a line across the log, with the prompt Codex
+ * wrote for the review folded under it when the event carries it as its text. The kinds below are Codex's names
+ * (src/engines/codex/native.js). commandEnd() says how a finished command's row ends.
  */
 (function (root, factory) {
   const api = factory();
@@ -78,6 +81,29 @@
     return out.length ? out : null;
   }
 
+  /* How an other row is drawn: 'raw' for raw reasoning, folded as Thinking is; 'plan' for a plan Codex proposes, a card
+     of its Markdown; 'review' for the start of a code review, which its end replaces, a line across the log; 'row' for
+     any other, a row as a tool call's. */
+  const STYLES = Object.freeze({ reasoning: 'raw', plan: 'plan', enteredReviewMode: 'review', exitedReviewMode: 'review' });
+  const otherStyle = (item) => STYLES[String((item && item.otherKind) || '')] || 'row';
+
+  /* The words of a plan's card: its title, and a word while Codex still writes it. */
+  function planHead(item) {
+    return { title: 'Plan', state: item && item.state === 'running' ? 'Writing…' : item && item.state === 'aborted' ? 'Stopped' : '' };
+  }
+
+  /* The words of a review's line: what is reviewed, as the title Codex's start of a review gives it ("Code review:
+     current changes"), and `prompt`, the review's instructions when the event carries them as its text. */
+  function reviewLine(item) {
+    const title = line(item && item.title);
+    const m = /^Code review(?::\s*(.*))?$/.exec(title);
+    const target = m ? (m[1] || '').trim() : title;
+    const state = item && item.state;
+    const label = state === 'error' ? 'Code review failed' : state === 'aborted' ? 'Code review stopped' : 'Code review';
+    const prompt = item && typeof item.text === 'string' && item.text.trim() ? item.text.trim() : '';
+    return { label: target ? `${label}: ${target}` : label, prompt, promptLine: prompt ? `Review prompt: ${line(prompt)}` : '' };
+  }
+
   /* The label of the answer a settled request took, '' when it took one of the common three. */
   function choiceWords(req, choice) {
     const list = choicesOf(req);
@@ -92,5 +118,24 @@
     return first ? `${label}: ${first.length > 200 ? `${first.slice(0, 200)}…` : first}` : label;
   }
 
-  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, choicesOf, choiceWords, asideLine, MAX_CHOICES };
+  /* What a command's row says when it has ended, as Codex's own page closes its command card: `noOutput` for one that
+     printed nothing, whose OUT box then says so, and `success` for one that ended well. `agent` is the page's agent
+     label, `shell` whether the call runs a command; the other agents' panels say neither, so their pages do not. */
+  const COMMAND_END_AGENTS = new Set(['Codex']);
+  function commandEnd(agent, shell, state, result) {
+    const own = COMMAND_END_AGENTS.has(String(agent || '')) && shell === true;
+    const ended = state === 'done' || state === 'error';
+    return { noOutput: own && ended && !String(result || '').trim(), success: own && state === 'done' };
+  }
+
+  /* The image a call made, by the path its result gives first: Codex's image generation saves the image and names its
+     path ('' for any other call, one still running or failed, or a result that names no image file). */
+  const IMAGE_FILE = /^(?:\/|[A-Za-z]:[\\/]|file:\/\/).+\.(?:png|jpe?g|gif|webp)$/i;
+  function generatedImage(name, state, result) {
+    if (String(name || '') !== 'imageGeneration' || state !== 'done') return '';
+    const first = String(result || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
+    return IMAGE_FILE.test(first) ? first : '';
+  }
+
+  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, choicesOf, choiceWords, asideLine, commandEnd, generatedImage, otherStyle, planHead, reviewLine, MAX_CHOICES };
 }));
