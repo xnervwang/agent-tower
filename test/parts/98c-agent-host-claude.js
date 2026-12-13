@@ -72,6 +72,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     const account = JSON.stringify(view.accountInfo(c.id) || null);
     eq([heard > 0, account.includes('Sign-in'), account.includes('Estimated cost')], [true, true, true], "the engine's part of Account & usage reaches the window, and a change is heard");
     sub.dispose();
+    const kept = await view.keepFromCleanup([c.id], { folders: [cwd] }).catch((e) => ({ error: e.message }));
+    eq([typeof kept.moved, typeof kept.errors], ['number', 'number'], "a window's pass keeping the list's conversations from the transcript cleanup reaches the engine in the host");
 
     const n = seen.length;
     const asked = c.send('tool: echo hi');

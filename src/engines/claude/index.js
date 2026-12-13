@@ -326,6 +326,8 @@ function createEngine(ctx = {}) {
     label: 'Claude Code',
     /* Its conversations send `pending` (conversation.js), so the conversation host may close one left idle. */
     reportsPending: true,
+    /* A window keeps its session list's conversations from the transcript cleanup while this engine runs in the host. */
+    remoteCalls: ['keepFromCleanup'],
     loginArgs: ['auth', 'login'],
     program,
     owns: (id) => SESSION_ID.test(String(id || '')) && (open.has(id) || !!fileOf(id) || !!unsent.get(id)),
