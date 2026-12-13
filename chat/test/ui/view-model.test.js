@@ -624,3 +624,25 @@ test('the context in use is broken down by kind of token, from the counts of the
   const back = vm.fromRecords([{ kind: 'usage', at: 10, input: 4, output: 2, cacheRead: 100, cacheWrite: 0 }]);
   assert.equal(vm.head(back).contextBreakdown, 'Input: 4 tokens\nCache read: 100 tokens\nOutput: 2 tokens', 'a saved conversation');
 });
+
+test("the head keeps where the agent compacts, the last call's reasoning and counts, and the conversation's totals from the latest usage that gives them", () => {
+  const head = (...usage) => vm.head(run([{ type: 'turnStart', turnId: 't1', at: T0 }, ...usage.map((u) => ({ type: 'usage', ...u }))]));
+  const codex = { input: 21994, cacheRead: 21991, cacheWrite: 0, output: 40, contextUsed: 21994, contextWindow: 828400, reasoning: 30,
+    totals: { input: 44303, cacheRead: 21991, cacheWrite: 0, output: 40, reasoning: 30, total: 44343 }, compactAt: 784800, compactSource: 'window' };
+  const h = head(codex);
+  assert.deepEqual([h.compactAt, h.compactSource, h.reasoning], [784800, 'window', 30]);
+  assert.deepEqual(h.totals, { input: 44303, cacheRead: 21991, cacheWrite: 0, output: 40, reasoning: 30, total: 44343 });
+  assert.deepEqual(h.lastCall, { input: 21994, cacheRead: 21991, cacheWrite: 0, output: 40 });
+  assert.equal(h.contextBreakdown, 'Input: 21,994 tokens, 21,991 read from the cache\nOutput: 40 tokens', 'the breakdown means what it did');
+
+  const plain = head({ input: 2, cacheRead: 21000, cacheWrite: 1500, output: 8, contextUsed: 22510 });
+  assert.deepEqual([plain.compactAt, plain.compactSource, plain.reasoning, plain.totals, plain.lastCall], [null, '', null, null, null],
+    'an agent that gives none of them, as Claude Code and OpenCode');
+  const after = head(codex, { input: 3, cacheRead: 1100, output: 6, contextUsed: 1109, costUsd: 0.2 });
+  assert.deepEqual([after.compactAt, after.reasoning, after.lastCall.input], [784800, 30, 21994], 'a usage without them leaves the last ones');
+  const limited = head(codex, { ...codex, input: 0, contextUsed: 5000, compactAt: 400000, compactSource: 'limit', reasoning: 0, totals: undefined });
+  assert.deepEqual([limited.compactAt, limited.compactSource, limited.reasoning, limited.totals.total, limited.lastCall.input], [400000, 'limit', 0, 44343, 0],
+    'each figure from the latest event that has it');
+  assert.equal(head({ ...codex, compactAt: 0, compactSource: 'odd' }).compactAt, null, 'no point without a count');
+  assert.equal(head({ ...codex, compactSource: 'odd' }).compactSource, '', 'only the sources the contract names');
+});

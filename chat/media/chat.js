@@ -12,7 +12,7 @@
  * Messages in:  reset { items, head }, update { items, head }, models { models, current, error },
  *               options { options: [{ id, name, value, values: [{ value, name, description? }] }] },
  *               commands { commands: [{ name, description }] },
- *               caps { images, files, selection, rewind, info, replyImages, connect, forkFrom, detached },
+ *               caps { images, files, selection, rewind, info, replyImages, connect, forkFrom, detached, compact },
  *               selection { label, context: { selection, file } }, selectionAdded { item }, files { seq, query, items },
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
@@ -27,7 +27,7 @@
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
- *               dropFiles { paths }.
+ *               dropFiles { paths }, compact.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -39,7 +39,8 @@
  * its state, a tool call is one row that opens to its input and result, and the message box carries its buttons in a
  * row under the text. An open permission request or question sits right above the message box until it is answered;
  * 1, 2 and 3 answer a permission request while the focus is in no text field, or in the message box with nothing typed
- * in it for a moment.
+ * in it for a moment. For an agent that can (caps.compact), a click on the context ring compacts the conversation while
+ * no turn runs.
  *
  * Esc stops the turn when no list or box is open. A chime (Agent Plus's kit.js, the same three as Claude Code Plus)
  * sounds when a turn ends and when a permission request or a question arrives, unless the footer's button has muted
@@ -589,6 +590,7 @@
   const C = window.ChatComposer;
   const P = window.ChatPage;
   const O = window.ChatOwn;
+  const R = window.ChatRing;
   const HL = window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
   /* The coloured HTML of the latest code blocks, since a reply that is still streaming is drawn again as it grows; the
      block it is still writing stays plain until it is closed (drawEntry). */
@@ -692,7 +694,7 @@
   let endTop = -1;
 
   /* Page features the extension turned on (caps). */
-  let caps = { images: false, files: false, selection: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false };
+  let caps = { images: false, files: false, selection: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, compact: false };
   let lastModels = null;
   let composerSet = { ctrlEnter: false, attachFile: true, attachSelection: true };
   /* What the editor offers ({ selection, file }), and the keys of what the user removed from this message. */
@@ -2566,6 +2568,44 @@
     }));
   }
 
+  /* The ring's hover as applyHead writes it for every agent. */
+  let ringPlain = '';
+  /* What the ring shows beyond its share and its plain hover. For a conversation whose agent says where it compacts
+     (context-ring.js meterLines, Codex), the hover has the window, that point and the conversation's tokens instead,
+     naming the effort the conversation is set to, so a change of the options paints it again. A conversation that can
+     compact (caps.compact) compacts when the ring is clicked; while a turn runs the ring is dimmed and a click does
+     nothing. */
+  function paintRing() {
+    if (!head) return;
+    const lines = R.meterLines(head, optionSels.effort.dataset.current || '');
+    const title = lines.length ? `${lines.join('\n')}${head.costText ? `\nCost so far: ${head.costText}` : ''}` : ringPlain;
+    const hint = R.compactHint(caps.compact, head.status);
+    ring.title = hint ? `${title}\n\n${hint}` : title;
+    const busy = caps.compact && head.status !== 'idle';
+    ring.classList.toggle('compactable', caps.compact);
+    ring.classList.toggle('busy', busy);
+    if (caps.compact) {
+      ring.setAttribute('role', 'button');
+      ring.tabIndex = 0;
+      ring.setAttribute('aria-disabled', String(busy));
+    } else {
+      ring.removeAttribute('role');
+      ring.removeAttribute('tabindex');
+      ring.removeAttribute('aria-disabled');
+    }
+  }
+  /* Compacting from the ring is no message: the draft and the attachments stay. */
+  function compactFromRing() {
+    if (!caps.compact || !head || head.status !== 'idle') return;
+    api.postMessage({ type: 'compact' });
+  }
+  ring.addEventListener('click', compactFromRing);
+  ring.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    compactFromRing();
+  });
+
   function applyHead(h) {
     head = h;
     if (h.status === 'idle') turnEnded();
@@ -2580,8 +2620,10 @@
     ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(0, (pct / 100) * RING - RING_CAPS) : 0} ${RING}`);
     ringFill.style.visibility = pct ? '' : 'hidden';
     ring.classList.toggle('high', pct != null && pct >= 85);
-    /* An outline once 15% of the window or less is left, as Claude Code Plus draws its meter. */
-    ring.classList.toggle('low', C.ringLow(pct));
+    /* An outline once 15% of the window or less is left, as Claude Code Plus draws its meter; for an agent that says
+       where it compacts, from 15% of the window before that point, as Codex Plus draws its own. */
+    const early = R.lowBeforeCompact(h);
+    ring.classList.toggle('low', early != null ? early : C.ringLow(pct));
     ring.classList.toggle('empty', pct == null);
     ringLabel.textContent = pct == null ? '' : `${pct}%`;
     const costLine = h.costText ? `\nCost so far: ${h.costText}` : '';
@@ -2590,6 +2632,8 @@
       : `${h.contextText || 'Context usage shows after the first reply'}${costLine}`;
     /* The context in use by kind of token, when the agent's counts say. */
     if (typeof h.contextBreakdown === 'string' && h.contextBreakdown) ring.title += `\n\n${h.contextBreakdown}`;
+    ringPlain = ring.title;
+    paintRing();
 
     if (h.model && modelSel.dataset.current !== h.model.id) {
       modelSel.dataset.current = h.model.id;
@@ -3269,6 +3313,7 @@
     /* The effort is picked in the model list's popup and named on the model pill. */
     optionSels.effort.hidden = true;
     paintModelBtn(!lastModels);
+    paintRing();
     if (!modelMenu.hidden) renderEffort();
   }
 
@@ -4079,7 +4124,8 @@
       if (document.activeElement === input) updateMenu();
     } else if (m.type === 'caps') {
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
-        connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true };
+        connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, compact: m.compact === true };
+      paintRing();
       renderAttachments();
       if (lastModels) applyModels(lastModels);
       infoBtn.hidden = !caps.info;
