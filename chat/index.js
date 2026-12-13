@@ -268,10 +268,14 @@ function start(context, log, gate, channel, core) {
      fork it (OpenCode says so once it has started). With no chat tab in front they say what OpenCode can do. The
      commands check the conversation they are given again, since a tab's context menu can be opened on a tab behind. */
   let capsShown = '';
+  /* Codex keeps no record of a temporary conversation to hold a name, so one cannot be renamed until it is kept; set
+     once the temporary conversations are known (below). */
+  let unnamable = () => false;
+  const canRenameHere = (id) => backend.canRename(id || undefined) === true && !(id && unnamable(id));
   const noteRename = () => {
     let id = '';
     try { const tab = activeTab(); id = ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) || '' : ''; } catch (_) { id = ''; }
-    const rename = backend.canRename(id || undefined) === true, fork = backend.canFork(id || undefined) === true;
+    const rename = canRenameHere(id), fork = backend.canFork(id || undefined) === true;
     const key = `${rename}:${fork}`;
     if (key === capsShown) return;
     capsShown = key;
@@ -347,6 +351,8 @@ function start(context, log, gate, channel, core) {
   const temporaries = temporary.createTemporaries({ sources: { opencode: ap.ID, ...Object.fromEntries(engineAgents.AGENTS.map((a) => [a.engine, a.id])) },
     engineOf: (id) => backend.engineOf(id), log });
   subs.push(temporaries);
+  unnamable = (id) => { try { return backend.engineOf(id) === 'codex' && temporaries.is(id); } catch (_) { return false; } };
+  subs.push(temporaries.onDidChange(() => noteRename()));
   const temps = temporaries.of('opencode');
   if (core) for (const a of engineAgents.AGENTS) temporaries.of(a.engine).attach(core);
   const crowns = createSupervisorMarks({ log });
@@ -556,7 +562,7 @@ function start(context, log, gate, channel, core) {
         const engine = conv.engine || 'opencode';
         const list = [{ name: 'new', description: `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
           { name: 'history', description: 'Open another conversation of this folder', icon: 'history' }];
-        if (backend.canRename(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
+        if (canRenameHere(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
         if (backend.canFork(entry.id)) list.push({ name: 'fork', description: 'Copy this conversation into a new one', icon: 'repo-forked' });
         if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
         return list;
@@ -1241,6 +1247,7 @@ function start(context, log, gate, channel, core) {
       const id = conversationOf(arg);
       if (!id) return false;
       if (!backend.canRename(id)) { tell(`${engineLabel(id)} cannot rename this conversation from here.`); return false; }
+      if (unnamable(id)) { tell('A temporary Codex conversation cannot be renamed: Codex keeps no record of it to hold the name. Keep it first.'); return false; }
       const s = manager.snapshot(id);
       const title = await vscode.window.showInputBox({ prompt: 'New title for the conversation', value: plainTitle((s && s.named && s.title) || titleOf(id)),
         validateInput: (v) => (plainTitle(v).trim() ? null : 'Enter a title.') });
