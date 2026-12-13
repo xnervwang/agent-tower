@@ -310,6 +310,20 @@ test('the commands refuse while Codex Plus keeps the plugin, and nothing runs in
   u.plan.dispose();
 });
 
+test('the take-over command takes Codex Plus\'s plugin over while it is still registered, and only with the take-over on', async () => {
+  const off = make({ config: {} });
+  const before = files(off.home, off.codexHome, off.storage);
+  const refused = await off.plan.takeOver();
+  assert.deepEqual([refused.ok, /takeOverFromPlusExtensions is off/.test(refused.said), off.f.calls, files(off.home, off.codexHome, off.storage)],
+    [false, true, [], before]);
+  const t = make();
+  const r = await t.plan.takeOver();
+  assert.deepEqual([r, t.partOf().state, t.partOf().by], [{ ok: true, state: 'agent-plus' }, 'agent-plus', 'take-over']);
+  assert.deepEqual(t.f.names().slice(0, 3), ['precopyLegacyPlans', 'migratePlugin', 'pluginStatus'], 'Codex Plus\'s registration does not hold it back');
+  off.plan.dispose();
+  t.plan.dispose();
+});
+
 test('the window\'s opener runs the engine\'s methods against one app-server per session, and says which of Codex Plus\'s plugins config.toml has', async () => {
   const home = tmp(), codexHome = tmp();
   const fakeServer = path.join(ROOT, 'test', 'fake-codex-app-server.js');

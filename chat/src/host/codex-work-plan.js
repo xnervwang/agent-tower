@@ -28,7 +28,7 @@
  * Nothing here writes the switch record, Codex's config.toml or the plans, or starts an app-server, unless the user
  * turned the take-over on (agentPlus.takeOverFromPlusExtensions, src/take-over.js). While it is off the commands say
  * so, and so does the row above the plan when the record gives the plugin to Agent Plus all the same. In Restricted
- * Mode nothing runs until the workspace is trusted.
+ * Mode nothing runs until the workspace is trusted. takeOver() is what the take-over command runs.
  *
  *   planNotice()  the row above a Codex conversation's plan (docs/protocol.md planNotice), the first of: the take-over
  *                 stopped, the plugin is not installed, no Python, its hooks are not trusted, Codex Plus's plugin could
@@ -516,6 +516,26 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   return {
     start,
     sync,
+    /* What the take-over command does for Codex: Codex Plus's plans copied aside and taken over whether or not its plugin
+       is still in Codex (migratePlugin removes it), then what a pass does. Only with the take-over on. Resolves to
+       { ok, state, said? }. */
+    async takeOver() {
+      if (!trusted()) return { ok: false, state: state(), said: 'the workspace is not trusted' };
+      if (!allowed()) { note(); return { ok: false, state: state(), said: `${takeOver.SETTING} is off` }; }
+      if (!python) await locate();
+      let s = null;
+      try {
+        s = await run(async (e) => {
+          if (state() === 'legacy') await precopy(e);
+          if (state() === 'legacy' || state() === 'migrating') await takeOverIn(e, 'take-over');
+          if (state() === 'agent-plus') await keep(e);
+          return state();
+        });
+      } catch (err) { say(msgOf(err)); s = state(); }
+      note();
+      offerTrust();
+      return s === 'agent-plus' ? { ok: true, state: s } : { ok: false, state: s, said: (problems.takeOver && problems.takeOver.detail) || `the codex part is ${s}` };
+    },
     /* The reader's zone for the time-zone hook, once the plugin is this extension's. */
     writeZone: (z) => (z && writable() ? run((e) => writeZoneIn(e, z)).catch(() => false) : Promise.resolve(false)),
     settings,
