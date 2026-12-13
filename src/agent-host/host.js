@@ -138,6 +138,9 @@ function descendants(pid) {
  *   d                      dirs.js dirs()
  *   makeBackend(engines)   the backend (src/engines/index.js createBackend's calls) for the first configure's engines
  *   onConfigure(params)    hears every configure (context.js update, the window's environment)
+ *   currentEnv()           optional: the environment the configure just heard leaves (context.js lastEnv), kept for
+ *                          that window and then for each conversation it creates or opens
+ *   withEnv(env, fn)       optional: runs fn with `env` as the engines' ctx.env (context.js withEnv)
  *   onRestart(opencode)    optional: the packed OpenCode options of a window's restart(); returns the options for the
  *                          backend's restart()
  *   runners                optional: runners.js createRunners(), whose leftovers are cleaned up at the start and
@@ -161,6 +164,7 @@ function createHost(deps) {
   const inst = instanceDirs(d, instanceId);
   const self = { instanceId, pid: process.pid, version: String(deps.version || ''), protocol: PROTOCOLS.max, build: String(deps.build || '') };
   const capabilities = Array.isArray(deps.capabilities) ? deps.capabilities.slice() : ['yield'];
+  const withEnv = typeof deps.withEnv === 'function' ? deps.withEnv : (env, fn) => fn();
   const leases = createLeases({ dir: d.leases, self, now });
   const state = createState({ file: inst.state, self, now, log });
   const runners = deps.runners || null;
@@ -401,8 +405,9 @@ function createHost(deps) {
     return backend;
   }
 
-  function configure(params) {
+  function configure(params, c) {
     if (deps.onConfigure) deps.onConfigure(params || {});
+    if (c && typeof deps.currentEnv === 'function') c.env = deps.currentEnv() || null;
     if (backend) return;
     backend = deps.makeBackend((params && params.engines) || {});
     if (backend && typeof backend.onDidChangeSessions === 'function') {
@@ -449,10 +454,11 @@ function createHost(deps) {
   /* ---------- requests ---------- */
 
   const handlers = {
-    configure(p) { configure(p); return { ok: true }; },
+    configure(p, c) { configure(p, c); return { ok: true }; },
     listSessions() { return backendOrThrow().listSessions(); },
-    async createSession(p) { return recordOut(await createRecord(String((p && p.cwd) || ''), p && p.opts)); },
-    async open(p) { return recordOut(await openRecord(p && p.id, p && p.cwd)); },
+    async createSession(p, c) { const rec = await createRecord(String((p && p.cwd) || ''), p && p.opts); if (c && c.env) rec.env = c.env; return recordOut(rec); },
+    /* A conversation opened again from another window goes on with that window's environment. */
+    async open(p, c) { const rec = await openRecord(p && p.id, p && p.cwd); if (c && c.env) rec.env = c.env; return recordOut(rec); },
     attach(p, c) {
       const rec = recordOrThrow(p && p.key);
       const since = Number(p && p.since) || 0;
@@ -594,7 +600,11 @@ function createHost(deps) {
     const counted = method !== 'send' && method !== 'yield';
     if (counted) inflight += 1;
     let r;
-    try { r = handlers[method](params || {}, c); } catch (e) { if (counted) inflight -= 1; send(c, { id, error: errorOut(e) }); handoff.review(); return; }
+    /* What a request does for a conversation runs with that conversation's environment, anything else with the
+       asking window's. */
+    const rec0 = CONVERSATION_OPS.has(method) ? records.get(String((params && params.key) || '')) : null;
+    const env = (rec0 && rec0.env) || c.env || null;
+    try { r = withEnv(env, () => handlers[method](params || {}, c)); } catch (e) { if (counted) inflight -= 1; send(c, { id, error: errorOut(e) }); handoff.review(); return; }
     const after = () => {
       if (counted) { inflight -= 1; setImmediate(() => handoff.review()); }
       if (CONVERSATION_OPS.has(method)) { const rec = records.get(String((params && params.key) || '')); if (rec) pushSnap(rec); } else pushMeta();
@@ -675,7 +685,7 @@ function createHost(deps) {
       log,
       conversations: () => handlers.conversations(),
       open: async (id) => recordOut(await openRecord(id, '')),
-      send: (key, text) => handlers.send({ key, text }),
+      send: (key, text) => { const rec = records.get(String(key || '')); return withEnv(rec && rec.env, () => handlers.send({ key, text })); },
       onEvent(fn) { eventListeners.add(fn); return { dispose: () => eventListeners.delete(fn) }; },
       windows: () => authed().length,
     };

@@ -89,6 +89,8 @@ function main(argv = process.argv.slice(2)) {
       return createBackend({ engines: contexts.contexts(), log });
     },
     onConfigure: (params) => { contexts.update(params); },
+    currentEnv: () => contexts.lastEnv(),
+    withEnv: (env, fn) => contexts.withEnv(env, fn),
     onRestart: (o) => contexts.setOpenCode(o),
     onExit: () => { setTimeout(() => process.exit(0), 50); },
   });

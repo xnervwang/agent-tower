@@ -77,9 +77,10 @@
  *                                signalCode, kill(), 'spawn', 'exit', 'close', 'error'). Every long-running program
  *                                starts through it, so that it outlives the host; a short command (a version check,
  *                                a listing) may still use child_process.
- *     env                        read when a program starts: the environment of the window that configured the
- *                                host last, without VS Code's own variables, SSH_AUTH_SOCK pointing at a link the host
- *                                keeps up to date
+ *     env                        read when a program starts: the environment of the window that created or last
+ *                                opened the conversation it starts for (of the window that configured the host last,
+ *                                for anything else), without VS Code's own variables, SSH_AUTH_SOCK pointing at a link
+ *                                the host keeps up to date
  *     dataDir                    a folder of the engine's own under ~/.agent-plus/engines/; storageDir is the first
  *                                window's storage folder
  *     log(line)                  the host's log; nothing a conversation says goes into it

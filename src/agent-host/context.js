@@ -14,13 +14,16 @@
  * `scratch` says that a write in a conversation's own scratch folder (chat/src/workplan scratchDir) is allowed without
  * asking, which the window gives as its quietFolder function.
  *
- * A configure also carries the window's environment (windowEnv()), which the host keeps in memory only: the programs
- * started after it get it (ctx.env), with SSH_AUTH_SOCK pointing at run/<host>/ssh-agent.sock, a link to the agent
- * socket of the window that configured last, so that a program that runs on after its window reconnected over SSH still
- * reaches an agent.
+ * A configure also carries the window's environment (windowEnv()), which the host keeps in memory only, with
+ * SSH_AUTH_SOCK pointing at run/<host>/ssh-agent.sock, a link to the agent socket of the window that configured last,
+ * so that a program that runs on after its window reconnected over SSH still reaches an agent. The host keeps each
+ * window's environment with the conversations that window created or opened, and runs what it does for a conversation
+ * inside withEnv(): a program started from there gets that environment as ctx.env. Outside it, ctx.env is the
+ * environment of the window that configured last.
  */
 const crypto = require('crypto');
 const fs = require('fs');
+const { AsyncLocalStorage } = require('async_hooks');
 const path = require('path');
 const { normalizeChannels } = require('../engines/channels');
 
@@ -105,6 +108,7 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
   let packed = null;
   let openCode = null;
   let env = null;
+  const scope = new AsyncLocalStorage();
   const listeners = new Map();
   const listen = (id) => (fn) => {
     if (!listeners.has(id)) listeners.set(id, new Set());
@@ -125,8 +129,14 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
   }
   return {
     get configured() { return !!packed; },
-    /* The environment the programs started now get. */
-    env: () => env || windowEnv(process.env),
+    /* The environment the programs started now get: the one of the conversation being worked on (withEnv), else that
+       of the window that configured last. */
+    env: () => { const s = scope.getStore(); return (s && s.env) || env || windowEnv(process.env); },
+    /* The environment of the window that configured last, as the host keeps it for that window. */
+    lastEnv: () => env,
+    /* Runs fn() with `given` (an environment lastEnv() gave, or null for the last one) as ctx.env for whatever it
+       starts, including after its awaits. */
+    withEnv: (given, fn) => (given ? scope.run({ env: given }, fn) : fn()),
     /* Takes a configure's { engines, env }; returns the ids whose channels changed. */
     update(params) {
       const p = params && typeof params === 'object' ? params : {};

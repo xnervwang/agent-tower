@@ -173,6 +173,40 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
     await h.close();
   }
 
+  /* ── Each conversation runs with the environment of the window that created or opened it ── */
+  {
+    const eb = tmp('env');
+    const ed = dirs(eb);
+    const { createContexts } = H('context.js');
+    const contexts = createContexts({ d: ed });
+    const fe = createFakeEngine();
+    const seen = [];
+    let ctxOf = null;
+    const create = fe.engine.createSession;
+    fe.engine.createSession = async (...a) => { const c = await create(...a); seen.push(['create', c.id, ctxOf.env.AP_MARK]); const send = c.send; c.send = (t) => { seen.push(['send', c.id, ctxOf.env.AP_MARK]); return send(t); }; return c; };
+    const h = createHost({ d: ed, version: 't', log: () => {}, descendants: async () => 0,
+      onConfigure: (p) => contexts.update(p), currentEnv: () => contexts.lastEnv(), withEnv: (env, fn) => contexts.withEnv(env, fn),
+      makeBackend: () => createRouter({ engines: contexts.contexts(), loadEngine: () => ({ createEngine: (ctx) => { ctxOf = ctx; return fe.engine; } }) }) });
+    const engines = { opencode: { channels: () => [], storageDir: eb } };
+    contexts.update({ engines: { opencode: { channels: [] } } });
+    await h.listen();
+    const wa = remote.createBackend({ dirs: ed, version: 't', build: '', start: () => {}, connectMs: 3000, engines, env: { ...process.env, AP_MARK: 'a' } });
+    const wb = remote.createBackend({ dirs: ed, version: 't', build: '', start: () => {}, connectMs: 3000, engines, env: { ...process.env, AP_MARK: 'b' } });
+    const ca = await wa.createSession(eb, {});
+    await ca.history();
+    const cb = await wb.createSession(eb, {});
+    await cb.history();
+    await ca.send('one');
+    eq(seen, [['create', ca.id, 'a'], ['create', cb.id, 'b'], ['send', ca.id, 'a']], "a conversation is created and goes on with its own window's environment, not that of the window that connected last");
+    const again = await wb.session(ca.id);
+    await again.history();
+    await again.send('two');
+    eq(seen[seen.length - 1], ['send', ca.id, 'b'], "opened again from another window, it goes on with that window's environment");
+    eq(ctxOf.env.AP_MARK, 'b', 'outside a conversation the environment is that of the window that configured last');
+    await wa.dispose(); await wb.dispose();
+    await h.close();
+  }
+
   /* ── A new host waits for the runners an earlier one left ── */
   if (process.platform === 'win32') note('the runner checks use sh and run on Linux and macOS');
   else {
