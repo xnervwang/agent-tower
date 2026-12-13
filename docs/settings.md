@@ -68,6 +68,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **Agent Plus: Open the Work Plan File** | yes | The Work plan view's title bar, a row's right-click menu | [Work plan](work-plan.md#open-the-plan-file) |
 | **Agent Plus: Show Conversations** | yes | The Work plan view's title bar, a click on the **Conversations** status bar entry while `agentPlus.conversationsView` is on | [Conversations panel](conversations-panel.md#the-conversations-view) |
 | **Agent Plus: Show Status** | yes | | [Getting started](getting-started.md#check-that-it-works) |
+| **Agent Plus: Settings** | yes | | [Settings and commands](settings.md#settings) |
 | **Agent Plus: Put Back VS Code's Request Limit** | yes, also when no extension that uses Agent Plus is installed | | [VS Code's request limit](request-limit.md#put-the-limit-back) |
 | **Agent Plus: Choose the Token Mode** | yes | A click on the token mode entry in the status bar | [Token costs](token-costs.md#choose-a-token-mode) |
 | **Agent Plus: Show a Row of the Work Plan** | no | A click on a row of the Work plan view | [Work plan](work-plan.md#look-at-a-row) |
@@ -96,6 +97,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **Open Conversation** | yes | `Open in Agent Plus Chat` in the menu of a Claude Code or Codex row in the Conversations sidebar | [Chat pages](chat.md#commands) |
 | **Rename Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title | [Chat pages](chat.md#commands) |
 | **Fork Conversation** | yes, with a chat tab in front | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
+| **Mark as Unread** | no | A chat tab's right-click menu; the chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Pause Goal** | yes, with a chat tab in front | A Codex conversation's row in the session list | [Chat pages](chat.md#commands) |
 | **Resume Goal** | yes, with a chat tab in front | A Codex conversation's row in the session list | [Chat pages](chat.md#commands) |
 | **Clear Goal** | yes, with a chat tab in front | A Codex conversation's row in the session list | [Chat pages](chat.md#commands) |

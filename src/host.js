@@ -56,7 +56,7 @@ const NOTICE_DELAY_MS = 4000;
 const COMMANDS = ['refreshWorkPlan', 'openWorkPlanFile', 'showWorkPlanDetail', 'showConversations', 'answerQuestion',
   'openConversation', 'showBrief', 'goToConversation', 'showStatus', 'restoreWebviewRequestLimit', 'chooseTokenMode', 'openAttention',
   'showAttention', 'showWorkPlanOf', 'answerQuestionOf', 'writeAboutRow', 'searchSessions', 'filterSessions', 'newSessionGroup',
-  'reopenClosedConversation', 'findConversation', 'newTemporaryConversation'];
+  'reopenClosedConversation', 'findConversation', 'newTemporaryConversation', 'openSettings'];
 
 /* The interface returned when start() threw: present, so a dependent extension can tell why it was not taken. */
 function unavailable(error) {
@@ -642,6 +642,14 @@ function start(context, log, opts = {}) {
     offerChatPages: offerChat,
     /* Agent Plus's own chat pages hand Show Status their engines here; returns { dispose }. */
     offerStatus,
+    /* For Agent Plus's own chat pages too: their Mark as Unread marks the conversations' rows unread in this window's
+       session list, as its row menu does. Resolves to a frozen array of the session ids marked; never rejects. */
+    async markUnread(sourceId, sessionIds) {
+      const id = typeof sourceId === 'string' ? local(sourceId.trim()) : '';
+      const ids = (Array.isArray(sessionIds) ? sessionIds : []).filter((x) => typeof x === 'string' && x).slice(0, ARCHIVE_MAX);
+      if (!id || !ids.length || closing || !views || !views.sessionList || typeof views.sessionList.markUnreadFor !== 'function') return Object.freeze([]);
+      try { return Object.freeze((await views.sessionList.markUnreadFor(id, ids)).slice()); } catch (e) { say(`mark unread: ${(e && e.message) || e}`); return Object.freeze([]); }
+    },
     /* With 'confirmRequest' (src/confirm-request.js). */
     confirmRequest: (sourceId, sessionId, kind, text, details) => confirm(local(sourceId), sessionId, kind, text, details),
     /* With 'planPathOf'. */
@@ -745,6 +753,8 @@ function start(context, log, opts = {}) {
     if (name === 'showStatus') return status();
     if (name === 'restoreWebviewRequestLimit') return limit ? limit.putBack() : undefined;
     if (name === 'chooseTokenMode') return choice ? choice.choose() : undefined;
+    /* The Settings editor showing this extension's settings, the chat pages' among them. */
+    if (name === 'openSettings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${PACKAGE.publisher}.${PACKAGE.name}`);
     const fn = views && views.commands[name];
     return typeof fn === 'function' ? fn(...args) : undefined;
   };
