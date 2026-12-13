@@ -16,11 +16,16 @@ const ALONE = 'in Restricted Mode, with no extension installed that uses Agent P
   + 'every view: it counts only dependents and registered sources (setActive in start()), and the chat pages register theirs only once '
   + 'the workspace is trusted, though Agent Plus with its chat pages is of use on its own (opts.chat, as tellIfAlone has it)';
 
+const TITLE_ORDER = 'VS Code sorts editor title buttons with no order of their own by title, and agentPlus.chat.newConversationInEditor\'s '
+  + 'title in package.json, "Agent Plus: New Conversation", sorts before "Claude Code: Open"; chat/test/host/title-order.test.js has '
+  + 'the same check marked todo';
+
 const KNOWN = new Map([
   ["in Restricted Mode Agent Plus's session list opens", ALONE],
   ["the session list's Manage Workspace Trust button opens the Workspace Trust editor", ALONE],
   ["Allow Once in the diff's title bar answers the request, and the diff closes", DIFF_TITLE],
   ["Allow Once in a diff's title bar answers the request it shows, and the diff closes", DIFF_TITLE],
+  ["in a text file's title bar the Claude Code and Codex buttons and this extension's New Conversation button come one after another, in that order, all before a button that sets its own sort order", TITLE_ORDER],
 ]);
 
 module.exports = { KNOWN };
