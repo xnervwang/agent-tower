@@ -432,11 +432,39 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     'a transcript is found by its session id, in the working folder\'s project folder or any other');
 
   const evs = S.historyOf(path.join(dir, `${A}.jsonl`));
-  eq(evs.map((e) => [e.type, e.turnId || e.text || e.delta || e.name || e.content || e.status || '']),
+  eq(evs.map((e) => [e.type, e.turnId || e.text || e.delta || e.name || e.content || e.status || e.title || '']),
     [['turnStart', 'replay-1'], ['userMessage', 'List the files'], ['reasoning', 'ok'], ['toolCall', 'Bash'], ['toolResult', 'a.txt'], ['text', 'There is a.txt.'],
-      ['compaction', 'completed'], ['turnEnd', 'replay-1'], ['turnStart', 'replay-2'], ['userMessage', 'Now <b>bold</b> it'], ['text', 'Done.'], ['turnEnd', 'replay-2']],
-    'the history replays each typed message as a turn with its replies and tools, leaves out model-only, subagent and interruption records, and marks the compaction');
+      ['compaction', 'completed'], ['turnEnd', 'replay-1'], ['turnStart', 'replay-2'], ['userMessage', 'Now <b>bold</b> it'], ['text', 'Done.'], ['turnEnd', 'replay-2'], ['title', 'Files in the folder']],
+    'the history replays each typed message as a turn with its replies and tools, leaves out model-only, subagent and interruption records, marks the compaction, and ends with the title');
   eq([evs[0].modelId, evs[1].messageId], ['claude/claude-x', 'u-1'], 'a replayed turn names its model, and a message keeps its id');
+
+  {
+    const D = '55555555-5555-4555-8555-555555555555';
+    fs.writeFileSync(path.join(dir, `${D}.jsonl`), [
+      user('<command-name>/review</command-name>\n<command-message>review</command-message>\n<command-args>the parser</command-args>', 1),
+      user('<local-command-stdout>Reviewed.</local-command-stdout>', 1),
+      reply([{ type: 'text', text: 'Looking.' }], 2),
+      user('Count to a million', 3),
+      reply([{ type: 'text', text: '1 2 3' }], 4),
+      user('[Request interrupted by user]', 5),
+      rec({ type: 'system', subtype: 'compact_boundary', uuid: 'cb2', timestamp: '2026-12-01T10:06:00.000Z' }),
+      rec({ type: 'user', isCompactSummary: true, message: { role: 'user', content: 'Summary: counted to three.' }, timestamp: '2026-12-01T10:06:00.000Z' }),
+      rec({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'What is this?' }, { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAA' } }] }, uuid: 'u-img', timestamp: '2026-12-01T10:07:00.000Z', cwd }),
+      rec({ type: 'assistant', effort: 'high', message: { model: 'claude-y', role: 'assistant', content: [{ type: 'text', text: 'A square.' }], usage: { input_tokens: 5, cache_read_input_tokens: 900, cache_creation_input_tokens: 90, output_tokens: 5 } }, timestamp: '2026-12-01T10:08:00.000Z', cwd }),
+      rec({ type: 'custom-title', customTitle: 'Counting' }),
+    ].join('\n') + '\n');
+    const h = S.historyOf(path.join(dir, `${D}.jsonl`));
+    eq(h.map((e) => [e.type, e.text || e.delta || e.reason || e.summary || e.title || (e.type === 'usage' ? e.contextUsed : '')]),
+      [['turnStart', ''], ['userMessage', '/review the parser'], ['text', 'Looking.'], ['turnEnd', 'endTurn'], ['turnStart', ''], ['userMessage', 'Count to a million'], ['text', '1 2 3'],
+        ['turnEnd', 'aborted'], ['compaction', 'Summary: counted to three.'], ['turnStart', ''], ['userMessage', 'What is this?'], ['text', 'A square.'], ['turnEnd', 'endTurn'],
+        ['usage', 1000], ['title', 'Counting']],
+      'a slash command shows as typed and its output not at all, a stopped turn ends as aborted, a compaction carries its summary, and the last call\'s usage and the title close the replay');
+    const img = h.find((e) => e.text === 'What is this?');
+    const last = h.filter((e) => e.type === 'turnStart').pop();
+    eq([img.attachments, last.modelId, last.effort], [[{ kind: 'image', name: 'image 1' }], 'claude/claude-y', 'high'], 'a message with an image names it, and a turn its model and effort');
+    eq(S.userMessagesOf(path.join(dir, `${D}.jsonl`)).map((m) => [m.messageId, m.text]), [['u-1', '/review the parser'], ['u-3', 'Count to a million'], ['u-img', 'What is this?']],
+      'the user\'s messages are listed with their ids');
+  }
 
   {
     const long = path.join(path.sep, 'x'.repeat(240));
