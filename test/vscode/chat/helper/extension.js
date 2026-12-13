@@ -31,7 +31,17 @@ function keepChatHandle(vscode) {
   if (!process.env.AGENT_PLUS_CHAT_TEST_CONTROL || globalThis.__agentPlusChatKeep) return;
   const core = vscode.extensions.getExtension(CORE);
   if (!core) return;
-  const target = path.join(core.extensionPath, 'chat', 'index.js');
+  /* A path as one spelling: resolved through links, and on Windows, where the drive letter's case and short 8.3 names
+     can differ between VS Code's extensionPath and Node's resolution, compared without case. */
+  const one = (p) => {
+    let r = p;
+    try { r = fs.realpathSync.native(p); } catch (_) { r = p; }
+    r = path.resolve(r);
+    return process.platform === 'win32' ? r.toLowerCase() : r;
+  };
+  const target = one(path.join(core.extensionPath, 'chat', 'index.js'));
+  /* What the hook saw, for the error lib/window.js CHAT gives when there is no handle. */
+  const seen = globalThis.__agentPlusChatSeen = { target, active: core.isActive, files: [] };
   const wrap = (exported) => {
     if (!exported || typeof exported.activate !== 'function' || exported.activate.__kept) return;
     const real = exported.activate;
@@ -47,10 +57,11 @@ function keepChatHandle(vscode) {
   globalThis.__agentPlusChatKeep = true;
   Module._load = function (request, parent, ...rest) {
     const exported = load.call(this, request, parent, ...rest);
-    if (typeof request === 'string' && /chat/.test(request) && parent && parent.filename && parent.filename.startsWith(core.extensionPath)) {
+    if (typeof request === 'string' && /chat/.test(request) && exported && typeof exported.activate === 'function' && !exported.activate.__kept) {
       let file = '';
       try { file = Module._resolveFilename(request, parent); } catch (_) { file = ''; }
-      if (file === target) wrap(exported);
+      if (seen.files.length < 20) seen.files.push(file ? one(file) : `unresolved ${request}`);
+      if (file && one(file) === target) wrap(exported);
     }
     return exported;
   };

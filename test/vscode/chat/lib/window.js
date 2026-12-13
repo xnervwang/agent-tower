@@ -21,7 +21,8 @@ const HELPER = path.join(__dirname, '..', 'helper');
 const CHAT = 'const e = vscode.extensions.getExtension("xnervwang.agent-plus"); const ex = e.isActive ? e.exports : await e.activate();'
   + ' const api = ex && ex.test ? ex : globalThis.__agentPlusChatTest;'
   + ' if (!api) throw new Error("no chat test handle in this extension host: Agent Plus started before test/vscode/chat/helper loaded,'
-  + ' for an activation event its package.json does not list");';
+  + ' for an activation event its package.json does not list, or the hook did not know chat/index.js: "'
+  + ' + JSON.stringify(globalThis.__agentPlusChatSeen || null));';
 const FLAGS = ['--no-sandbox', '--disable-gpu-sandbox', '--disable-updates', '--skip-welcome', '--skip-release-notes',
   '--disable-workspace-trust', '--use-inmemory-secretstorage', ...(process.platform === 'linux' ? ['--password-store=basic'] : [])];
 const WINDOWS = process.platform === 'win32';
