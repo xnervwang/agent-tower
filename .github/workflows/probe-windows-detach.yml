@@ -12,7 +12,7 @@ on:
 jobs:
   probe:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/setup-node@v4
         with:
@@ -41,6 +41,7 @@ jobs:
           if ($cap.State -ne 'Installed') { Add-WindowsCapability -Online -Name $cap.Name | Out-Null }
           Start-Service sshd
           ssh-keygen -q -t ed25519 -N '""' -f C:\probe\key
+          icacls C:\probe\key /inheritance:r /grant "${env:USERNAME}:F" | Out-Null
           $pub = Get-Content C:\probe\key.pub
           $auth = 'C:\ProgramData\ssh\administrators_authorized_keys'
           Set-Content -Path $auth -Value $pub
@@ -66,9 +67,11 @@ jobs:
 
       - name: Start each kind from an SSH session, then disconnect
         shell: pwsh
+        timeout-minutes: 6
         run: |
+          ssh -v -i C:\probe\key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL "$env:USERNAME@localhost" "echo ssh-ok" 2>&1 | Select-String -Pattern 'ssh-ok|Authenticated|denied|UNPROTECTED|Permission|error' | ForEach-Object { "ssh: $_" }
           foreach ($v in 'node', 'start', 'wmi') {
-            ssh -i C:\probe\key -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL "$env:USERNAME@localhost" "powershell -NoProfile -File C:\probe\start.ps1 $v"
+            ssh -i C:\probe\key -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL "$env:USERNAME@localhost" "powershell -NoProfile -File C:\probe\start.ps1 $v"
             "started $v, ssh exit $LASTEXITCODE, pid $(Get-Content C:\probe\$v.pid -ErrorAction SilentlyContinue)"
           }
 
