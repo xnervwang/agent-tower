@@ -704,7 +704,7 @@ function createEngine(ctx = {}) {
       await Promise.all(all.map((e) => e.ready.then((h) => h.stop(), () => {})));
     },
   };
-  const api = { ctx, log, server, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features };
+  const api = { ctx, log, server, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf };
   features = FEATURES.map((m) => {
     try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
   });
