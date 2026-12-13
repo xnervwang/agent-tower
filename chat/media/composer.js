@@ -239,14 +239,53 @@
     }).join('\n');
   }
 
-  /* The words on the background pill for an agent map, in the order Codex Plus writes its own:
-     "2 subagents · 1 detached · 1 command · 1 opencode run". */
+  /* A Codex goal's status in Codex Plus's words: on the background pill, and on the second line of its card. */
+  const GOAL_SHORT = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
+    budgetLimited: 'goal: budget spent', complete: 'goal done' });
+  const GOAL_STATE = Object.freeze({ active: 'in progress', paused: 'paused', blocked: 'blocked', usageLimited: 'stopped at the usage limit',
+    budgetLimited: 'budget spent', complete: 'done' });
+
+  /* The words on the background pill for an agent map, in the order Codex Plus writes its own, the running work before
+     the timers and the goal: "2 subagents · 1 detached · 1 command · 1 opencode run · 1 codex exec · 1 timer · goal". */
   function mapSummary(map) {
     if (!map || map.shown !== true) return '';
     const n = (k) => (Array.isArray(map[k]) ? map[k].length : 0);
     const part = (count, one, many) => (count ? `${count} ${count === 1 ? one : many}` : '');
+    const goal = map.goal && typeof map.goal === 'object' ? GOAL_SHORT[map.goal.status] || 'goal' : '';
     return [part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
-      part(n('background'), 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs')].filter(Boolean).join(' · ');
+      part(n('background'), 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
+      part(n('wakeups'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
+  }
+
+  /* The pill's dot for an agent map: 'waiting' (red) while the conversation waits for the user, 'working' (green) while
+     any work it started runs, 'timer' (orange) while all that is left is a wake-up that will be sent, and 'idle' (grey)
+     for a paused wake-up or a goal alone. */
+  function mapDot(map) {
+    if (!map || map.shown !== true) return '';
+    if (map.me && map.me.dot === 'waiting') return 'waiting';
+    const n = (k) => (Array.isArray(map[k]) ? map[k].length : 0);
+    if (['subagents', 'detached', 'background', 'runs', 'codexExec'].some((k) => n(k))) return 'working';
+    return n('wakeups') && map.wakeups.some((w) => w && w.paused !== true) ? 'timer' : 'idle';
+  }
+
+  /* The first line of `text` that has words, trimmed. */
+  const firstLine = (text) => String(text || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
+
+  /* The parts of the second line of a goal's card: its state, then "12,345 of 50,000 tokens" or "12,345 tokens, no
+     budget". */
+  function goalMeta(goal) {
+    const g = goal && typeof goal === 'object' ? goal : {};
+    const n = (x) => Number(x || 0).toLocaleString('en-US');
+    return [GOAL_STATE[g.status] || String(g.status || 'goal'), g.tokenBudget > 0 ? `${n(g.tokensUsed)} of ${n(g.tokenBudget)} tokens` : `${n(g.tokensUsed)} tokens, no budget`];
+  }
+
+  /* The parts of the second line of a wake-up's card, with times written by `stamp(ms)`: "every 10 min", "next 14:05"
+     or that it is paused, "until 12/20 14:05". */
+  function wakeupMeta(w, stamp = (ms) => String(ms)) {
+    const x = w && typeof w === 'object' ? w : {};
+    const at = (ms) => (ms > 0 ? stamp(ms) : '');
+    return [`every ${Number(x.everyMinutes) || 0} min`, x.paused === true ? 'paused until the next turn starts' : at(x.nextMs) && `next ${at(x.nextMs)}`,
+      at(x.expiresMs) && `until ${at(x.expiresMs)}`].filter(Boolean);
   }
 
   /* `/usr/bin/sleep 287` becomes `sleep 287`. */
@@ -368,5 +407,5 @@
   }
 
   return { slashToken, filterCommands, slashItems, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
-    commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS };
+    mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS };
 }));

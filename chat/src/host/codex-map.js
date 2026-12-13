@@ -1,0 +1,76 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What a Codex conversation's chat tab gives its agent map (src/host/agent-map.js) beyond what the session manager has:
+ * the panel options (src/ui/chat-panel.js) `detached`, `stop` and `mapExtras`, all from the conversation and its engine
+ * (src/engines/codex/: background.js, goals.js, wakeup.js), never from OpenCode's /proc scan.
+ *
+ *   detached   the conversation's detached(): the commands that left Codex and its `codex exec`s, which carry the
+ *              conversation's CODEX_THREAD_ID
+ *   stop       a command Codex still runs after its turn goes to stopBackground(id); a detached command or a
+ *              `codex exec` to stopDetached({ pid, startedAt }), which checks the process is still the one found
+ *   mapExtras  the goal (goal(), and its Pause, Resume and Clear), the wake-up (the engine's wakeups(id) and
+ *              removeWakeup(id)), and their changes: onGoal, onDidChangeWakeups, and onDidChangeLeftRunning, after
+ *              which the panel looks for the detached work again
+ *
+ * Each is left out when the conversation or the engine does not have what it needs, as with an older Codex engine.
+ */
+
+const GOAL_METHODS = Object.freeze({ pause: 'pauseGoal', resume: 'resumeGoal', clear: 'clearGoal' });
+const NO_STOP = 'It cannot be stopped from here.';
+
+const has = (o, name) => !!o && typeof o[name] === 'function';
+const toOff = (d) => () => {
+  try { if (typeof d === 'function') d(); else if (d && typeof d.dispose === 'function') d.dispose(); } catch (_) { /* gone */ }
+};
+
+/* `conversation` is the chat tab's Conversation, `engine` the Codex engine (backend.engine('codex')) or null. Null for
+   a conversation of another engine. */
+function codexMap({ conversation: conv, engine = null } = {}) {
+  if (!conv || conv.engine !== 'codex') return null;
+  const id = String(conv.id || '');
+  /* The engine names a conversation by its thread id, which the scan of /proc reads in lower case. */
+  const mine = (ev) => !ev || !ev.sessionId || String(ev.sessionId).toLowerCase() === id.toLowerCase();
+  const stopsCommands = has(conv, 'stopBackground');
+  const stopsProcesses = has(conv, 'stopDetached');
+
+  async function stop(entry) {
+    const e = entry && typeof entry === 'object' ? entry : {};
+    let r = null;
+    if (e.kind === 'command' && stopsCommands) r = await conv.stopBackground(String(e.id || ''));
+    else if ((e.kind === 'detached' || e.kind === 'codexExec') && stopsProcesses) r = await conv.stopDetached({ pid: Number(e.pid) || 0, startedAt: Number(e.startMs) || 0 });
+    else return { ok: false, said: NO_STOP };
+    return { ok: !!(r && r.ok === true), said: String((r && r.said) || '') };
+  }
+
+  const mapExtras = {
+    engine: stopsCommands || stopsProcesses,
+    goal: has(conv, 'goal') ? () => conv.goal() : undefined,
+    wakeups: has(engine, 'wakeups') ? () => (engine.wakeups(id) || []).filter((w) => w && mine(w)) : undefined,
+    act(entry, action) {
+      if (entry && entry.kind === 'goal' && GOAL_METHODS[action] && has(conv, GOAL_METHODS[action])) return conv[GOAL_METHODS[action]]();
+      if (entry && entry.kind === 'wakeup' && action === 'remove') {
+        if (has(conv, 'removeWakeup')) return conv.removeWakeup();
+        if (has(engine, 'removeWakeup')) return engine.removeWakeup(id);
+      }
+      return Promise.reject(new Error('This Codex cannot do that from here.'));
+    },
+    onDidChange(fn) {
+      const offs = [];
+      if (has(conv, 'onGoal')) offs.push(toOff(conv.onGoal(() => fn())));
+      if (has(engine, 'onDidChangeWakeups')) offs.push(toOff(engine.onDidChangeWakeups((ev) => { if (mine(ev)) fn(); })));
+      if (has(engine, 'onDidChangeLeftRunning')) offs.push(toOff(engine.onDidChangeLeftRunning((ev) => { if (mine(ev)) fn('work'); })));
+      return { dispose: () => { for (const off of offs.splice(0)) off(); } };
+    },
+  };
+  return {
+    detached: has(conv, 'detached') ? () => conv.detached() : undefined,
+    stop: mapExtras.engine ? stop : undefined,
+    mapExtras,
+  };
+}
+
+module.exports = { codexMap, GOAL_METHODS };

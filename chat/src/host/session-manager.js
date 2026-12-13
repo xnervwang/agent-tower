@@ -197,8 +197,12 @@ function createSessionManager(deps) {
       case 'subagent': {
         const key = `subagent:${ev.childId}`;
         if (ev.status === 'running') {
-          if (e.background.has(key) && e.background.get(key).title === String(ev.title || '')) return;
-          e.background.set(key, { kind: 'subagent', id: String(ev.childId || ''), title: String(ev.title || ''), pid: 0, since: e.background.has(key) ? e.background.get(key).since : at });
+          /* A later event of a subagent already running may come without a title (Codex's wait and sendInput), which
+             keeps the one it had. */
+          const was = e.background.get(key);
+          const title = String(ev.title || '') || (was ? was.title : '');
+          if (was && was.title === title) return;
+          e.background.set(key, { kind: 'subagent', id: String(ev.childId || ''), title, pid: 0, since: was ? was.since : at });
         } else if (!e.background.delete(key)) return;
         break;
       }

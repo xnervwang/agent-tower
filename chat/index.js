@@ -40,6 +40,8 @@
  *   src/host/detached.js          commands a conversation started that left OpenCode and are still running (Linux)
  *   src/host/agent-map.js         the chat tab's agent map: what a conversation started that still runs
  *   src/host/agent-stop.js        the agent map's Stop button for those processes (Linux)
+ *   src/host/codex-map.js         what a Codex conversation adds to its agent map: its goal, its wake-up, and the work
+ *                                 Codex stops itself
  *   src/host/messages.js          whether a conversation open here made the request to message another one
  *   src/host/unsent.js            messages a window kept when it closed, sent once the conversation opens again
  *
@@ -532,6 +534,8 @@ function start(context, log, gate, channel, core) {
   function show(panel, entry) {
     const { ChatPanel } = require('./src/ui/chat-panel');
     const conv = entry.conversation;
+    /* A Codex conversation's agent map comes from the conversation and its engine, not from OpenCode's /proc scan. */
+    const codex = require('./src/host/codex-map').codexMap({ conversation: conv, engine: conv.engine === 'codex' ? backend.engine('codex') : null });
     const infoOf = (name) => (name ? models.cached(name) || { id: name, providerId: name.includes('/') ? name.split('/')[0] : '', name, contextWindow: 0 } : undefined);
     const chat = new ChatPanel({
       panel,
@@ -595,12 +599,13 @@ function start(context, log, gate, channel, core) {
         },
       },
       forkFrom: backend.canForkBefore(entry.id) ? (target) => forkFromMessage(entry.id, target) : undefined,
-      detached: detaching.supported() ? () => detachedOf(entry.id) : undefined,
+      detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
-      onDetached: (count) => { manager.setDetached(entry.id, count); scanner.noted(entry.id, count); },
+      onDetached: (count) => { manager.setDetached(entry.id, count); if (!codex) scanner.noted(entry.id, count); },
       onHeld: (on) => manager.setHeld(entry.id, on),
       snapshot: () => { const s = manager.snapshot(entry.id); return s && planAsks.asks(s) ? { ...s, asks: true } : s; },
-      stop: detaching.supported() ? (work) => stopWork(entry.id, work) : undefined,
+      stop: codex ? codex.stop && ((work) => stopCodexWork(entry.id, codex, work)) : detaching.supported() ? (work) => stopWork(entry.id, work) : undefined,
+      mapExtras: codex ? codex.mapExtras : undefined,
       readRange: (file, from, to) => {
         const doc = (vscode.workspace.textDocuments || []).find((d) => d.uri.scheme === 'file' && d.uri.fsPath === file);
         return mentions.rangeText(file, from, to, { open: doc ? doc.getText() : null });
@@ -1368,6 +1373,12 @@ function start(context, log, gate, channel, core) {
     });
     if (runSessions.size > 200) runSessions.clear();
     return { detached: found.detached, runs };
+  }
+
+  async function stopCodexWork(id, codex, work) {
+    const r = await codex.stop(work);
+    log(`stop ${work.kind} ${work.pid || work.id} of ${id}: ${r.ok ? 'stopped' : r.said}`);
+    return r;
   }
 
   async function stopWork(id, work) {

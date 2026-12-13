@@ -18,12 +18,14 @@
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
  *               { ctrlEnter, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
  *               prefill { id, text }, draftMessage { id, text }, focus, agentMap { shown, me, background, detached, runs,
- *               subagents }, stopWork { key, ok }, view { focus, pin, toggle }, paths { results: [{ path, ok }] },
+ *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
+ *               pin, toggle }, paths { results: [{ path, ok }] },
  *               supervisorBadge { mode, ui }, supervisors { keys }, note { text }; each carries the extension host's `now`.
  * Messages out: ready { tz }, send { text, images?, files?, ranges?, selections?, context? }, abort, permission, question
  *               { requestId, action, values }, viewDiff, setModel, setOption, reloadModels, connectProvider, copy,
  *               openLink, findFiles { query, seq }, addSelection, planBarOpen { part: 'plan' | 'answer', row? }, rewind
  *               { itemId }, forkFrom { itemId }, info, setSound { on }, image { id, src }, background, stopWork { key },
+ *               mapAction { key, action },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
@@ -2693,22 +2695,41 @@
    * with its kind, its pid and its start time. Under each running card is a Stop button, greyed out and saying why
    * where that entry cannot be stopped from here. A click on a subagent's or a background command's card shows it in
    * the conversation; a run's card is not a link.
+   *
+   * A Codex conversation also has a section for its wake-up and one for its goal, as Codex Plus draws them, each only
+   * when the map has it: a click on the card opens the prompt or the objective under it, and the buttons under the card
+   * (Remove; Pause, Resume and Clear, as the goal offers them) ask the extension ('mapAction'). The pill's dot is
+   * orange while only a wake-up that will be sent is left, and grey for a paused one or a goal alone.
    */
   const MAP_TICK_MS = 15000;
   const CMD_SHOWN = 120;
   const CMD_HOVER = 500;
-  const MAP_WORDS = { detached: 'detached', command: 'background command', run: 'opencode run' };
+  const MAP_WORDS = { detached: 'detached', command: 'background command', run: 'opencode run', codexExec: 'codex exec' };
   const ME_STATE = { working: 'running', background: 'work it started is still running', waiting: 'waiting for you', stopped: 'idle' };
   const PILL_TITLE = { waiting: 'This conversation is waiting for you · Click to open the agent map',
-    working: 'Work this conversation started is still running · Click to open the agent map' };
+    working: 'Work this conversation started is still running · Click to open the agent map',
+    timer: 'A wake-up is set · Click to open the agent map', idle: 'Click to open the agent map' };
   const SUBS_NOTE = 'The subagents this conversation runs. Click one to show it in the conversation.';
-  const WORK_NOTE = 'Work this conversation started that is still running after its turn: commands OpenCode moved to the '
+  const WORK_NOTE = AGENT === 'Codex' ? 'Work this conversation started that is still running after its turn: commands Codex still runs '
+    + 'after their turn, commands that left Codex, and codex exec runs. A card\'s hover text is its command line, up to its first 300 characters.'
+    : 'Work this conversation started that is still running after its turn: commands OpenCode moved to the '
     + 'background, commands that left OpenCode, and opencode runs. A card\'s hover text is its command line, up to its first 300 characters.';
   const STOP_TIP = 'Sends SIGTERM to it and to what it started, then SIGKILL to any still running 3 seconds later.';
+  const ENGINE_STOP_TIP = 'Asks Codex to stop it.';
   const NO_STOP = {
     subagent: 'OpenCode cannot stop one subagent on its own; stopping the turn stops its subagents.',
     proc: 'Stopping it needs /proc, to check that the process is this conversation\'s, and this system has none.',
     pid: 'OpenCode did not say which process runs it.',
+  };
+  const CODEX_NO_STOP = { subagent: 'A Codex subagent cannot be stopped from here.', pid: 'This Codex cannot stop it from here.' };
+  const WAKE_NOTE = 'Sent when the conversation is idle. Click one to read its prompt.';
+  const GOAL_NOTE = 'Codex starts another turn each time the conversation is idle, until the goal is done. Click it to read the goal.';
+  const ACT_WORDS = { pause: 'Pause', resume: 'Resume', clear: 'Clear', remove: 'Remove' };
+  const ACT_TIPS = {
+    pause: 'Pauses the goal: Codex starts no more turns for it until it is resumed.',
+    resume: 'Makes the goal active again: Codex starts another turn each time the conversation is idle.',
+    clear: 'Removes the goal from this conversation.',
+    remove: 'Removes the wake-up: no more messages are sent for it.',
   };
   let agentMap = null;
   /* head().background, which knows the row in the log that each background command and subagent is drawn on. */
@@ -2716,10 +2737,14 @@
   let bgKey = '';
   /* The keys of the entries whose Stop was clicked, kept until the entry is gone or the stop failed. */
   const stopping = new Set();
+  /* The keys of the wake-up and the goal whose button was clicked, kept until the extension answers. */
+  const acting = new Set();
+  /* The keys of the cards opened to show their whole text, kept across redraws. */
+  const unfolded = new Set();
   let mapTicker = null;
   const listOf = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
   const cutTo = (text, n) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
-  const entriesOf = (m) => (m ? [...listOf(m.subagents), ...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs)] : []);
+  const entriesOf = (m) => (m ? [...listOf(m.subagents), ...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs), ...listOf(m.codexExec)] : []);
 
   /* The line under a card's title. Each part after the first starts with its own " · " (chat.css .map-sep). */
   function metaParts(meta, parts) {
@@ -2744,9 +2769,10 @@
   }
   function tickMap() { for (const meta of bgList.querySelectorAll('.map-meta[data-lead]')) fillMeta(meta); }
 
-  /* `dot` is working, background, waiting or stopped, as on the chat tab; `meta` goes under the title. */
-  function mapCard(kind, dot, title, meta, note) {
-    const c = el('div', `map-card bg-row bg-${kind}`);
+  /* `dot` is working, background, waiting or stopped, as on the chat tab, or timer or idle for a wake-up and a goal;
+     `meta` goes under the title; `tag` is the card's element, a div unless given. */
+  function mapCard(kind, dot, title, meta, note, tag) {
+    const c = el(tag || 'div', `map-card bg-row bg-${kind}`);
     const line = el('span', 'map-line');
     line.append(el('span', `map-dot dot-${dot}`), el('span', 'map-name', title));
     c.dataset.note = note || '';
@@ -2774,7 +2800,8 @@
     const b = el('button', 'map-act map-stop', 'Stop');
     b.type = 'button';
     b.dataset.key = e.key;
-    const why = e.stop ? '' : e.kind === 'subagent' ? NO_STOP.subagent : e.pid ? NO_STOP.proc : NO_STOP.pid;
+    const words = AGENT === 'Codex' ? { ...NO_STOP, ...CODEX_NO_STOP } : NO_STOP;
+    const why = e.stop ? '' : e.kind === 'subagent' ? words.subagent : e.pid ? words.proc : words.pid;
     if (why) {
       b.setAttribute('aria-disabled', 'true');
       b.classList.add('off');
@@ -2782,7 +2809,7 @@
     } else if (stopping.has(e.key)) {
       b.disabled = true;
       b.title = 'Stopping…';
-    } else b.title = STOP_TIP;
+    } else b.title = e.stop === 'engine' && e.kind === 'command' ? ENGINE_STOP_TIP : STOP_TIP;
     const acts = el('div', 'map-acts');
     acts.append(b);
     w.append(c, acts);
@@ -2808,6 +2835,46 @@
     const c = mapCard('subagent', 'working', cutTo(e.title || 'Subagent', CMD_SHOWN), timedMeta([], e.startMs), row ? 'Click to show it in the conversation.' : '');
     if (row) c.dataset.item = row;
     return withStop(c, e);
+  }
+  /* A card that opens to show `text` whole under it: the card is the summary of a details element, whose key keeps it
+     open across redraws. */
+  function foldCard(kind, dot, title, parts, key, text) {
+    const d = el('details', 'map-fold');
+    d.dataset.key = key;
+    if (unfolded.has(key)) d.open = true;
+    const meta = el('span', 'map-meta');
+    metaParts(meta, parts);
+    const c = mapCard(kind, dot, title, meta, '', 'summary');
+    c.querySelector('.map-line').append(el('span', 'map-more', '▸'));
+    d.append(c, el('pre', 'map-full', text));
+    return d;
+  }
+  /* `card` with a button for each of `actions` under it, which ask the extension to do that to the entry `key`. */
+  function withActs(card, key, actions) {
+    const w = el('div', 'map-item');
+    w.dataset.key = key;
+    const acts = el('div', 'map-acts');
+    for (const a of actions.filter((x) => ACT_WORDS[x])) {
+      const b = el('button', 'map-act', ACT_WORDS[a]);
+      b.type = 'button';
+      b.dataset.key = key;
+      b.dataset.act = a;
+      b.title = ACT_TIPS[a];
+      if (acting.has(key)) b.disabled = true;
+      acts.append(b);
+    }
+    w.append(card, acts);
+    return w;
+  }
+  function wakeupItem(w) {
+    const stamp = (ms) => (KIT ? KIT.stamp(ms, false) : '');
+    const card = foldCard('wakeup', w.paused ? 'idle' : 'timer', cutTo(C.firstLine(w.prompt), CMD_SHOWN) || '(no prompt)', C.wakeupMeta(w, stamp), w.key,
+      String(w.prompt || ''));
+    return withActs(card, w.key, ['remove']);
+  }
+  function goalItem(g) {
+    const card = foldCard('goal', 'idle', cutTo(C.firstLine(g.objective), CMD_SHOWN) || '(no objective)', C.goalMeta(g), g.key, String(g.objective || ''));
+    return withActs(card, g.key, Array.isArray(g.actions) ? g.actions : []);
   }
   /* The conversation's own card shows the model and the context in use, or its state when neither is known. */
   function meItem(m) {
@@ -2843,10 +2910,13 @@
     top.append(el('h3', 'map-title', 'Agent map'), shut);
     const body = el('div', 'map-body');
     const subs = listOf(m.subagents);
-    const work = [...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs)];
+    const work = [...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs), ...listOf(m.codexExec)];
+    const wakes = listOf(m.wakeups);
     body.append(mapSection('map-me', 'This conversation', null, '', [meItem(m)]));
     if (subs.length) body.append(mapSection('map-agents', 'Subagents', subs.length, SUBS_NOTE, subs.map(subItem)));
     if (work.length) body.append(mapSection('map-work', 'Work left running', work.length, WORK_NOTE, work.map(workItem)));
+    if (wakes.length) body.append(mapSection('map-wakeups', 'Wake-ups', wakes.length, WAKE_NOTE, wakes.map(wakeupItem)));
+    if (m.goal && typeof m.goal === 'object') body.append(mapSection('map-goal', 'Goal', 1, GOAL_NOTE, [goalItem(m.goal)]));
     dlg.append(top, body);
     return dlg;
   }
@@ -2858,13 +2928,16 @@
       bgList.replaceChildren();
       return;
     }
-    const dot = m.me && m.me.dot === 'waiting' ? 'waiting' : 'working';
+    const dot = C.mapDot(m) || 'working';
     bgEl.dataset.dot = dot;
     bgSum.textContent = C.mapSummary(m);
     bgSum.title = PILL_TITLE[dot];
     const was = bgList.querySelector('.map-body');
     const scrolled = was ? was.scrollTop : 0;
     const focused = bgList.contains(document.activeElement);
+    for (const d of bgList.querySelectorAll('details.map-fold')) {
+      if (d.open) unfolded.add(d.dataset.key); else unfolded.delete(d.dataset.key);
+    }
     bgList.replaceChildren(mapDialog(m));
     const body = bgList.querySelector('.map-body');
     if (body) body.scrollTop = scrolled;
@@ -2891,6 +2964,15 @@
   });
   bgList.addEventListener('click', (e) => {
     if (e.target === bgList || e.target.closest('.map-close')) { bgEl.open = false; return; }
+    const act = e.target.closest('.map-act[data-act]');
+    if (act) {
+      const key = act.dataset.key || '';
+      if (!key || act.disabled || acting.has(key)) return;
+      acting.add(key);
+      for (const b of bgList.querySelectorAll('.map-act[data-act]')) if (b.dataset.key === key) b.disabled = true;
+      api.postMessage({ type: 'mapAction', key, action: act.dataset.act });
+      return;
+    }
     const stop = e.target.closest('.map-stop');
     if (stop) {
       const key = stop.dataset.key || '';
@@ -4116,6 +4198,9 @@
         stopping.delete(String(m.key || ''));
         if (agentMap) drawMap();
       }
+    } else if (m.type === 'mapAction') {
+      acting.delete(String(m.key || ''));
+      if (agentMap) drawMap();
     } else if (m.type === 'commands') {
       commands = Array.isArray(m.commands) ? m.commands : [];
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];
