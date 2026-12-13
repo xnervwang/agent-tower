@@ -12,6 +12,8 @@
  *   CODEX_PROTOCOL_TAG=alpha node ...                    another tag of that package
  *   node test/codex-against-latest.js --codex <program>  a codex program on this machine
  *   node test/codex-against-latest.js --schema <dir>     a schema `codex app-server generate-json-schema` wrote
+ *   ... --fixture <file>                                 also writes the build just checked as the fixture
+ *                                                        test/parts/96o-codex-protocol.js reads (test/codex-protocol.json)
  *
  * The engine runs the codex on PATH, which npm, Homebrew and Codex's own releases install alike, so the program is taken
  * from npm: the package of this machine's platform, used only when its sha512 is the one npm records. Only the program is
@@ -21,6 +23,10 @@
  *
  * The first line names the build: "codex <version> from …", or "schema in <dir>". Exits 1 when a name is in no list or
  * the engine handles one the build no longer has, and 2 when the check could not run.
+ *
+ * The fixture holds only what the lists are read from, one entry to a line so that the next build's differs line by
+ * line: the build's version, its server requests and notifications, its item types and statuses, and the tool handlers
+ * of its program. A schema folder alone has no program to read the tools from, so --fixture needs a program.
  */
 const fs = require('fs');
 const os = require('os');
@@ -158,6 +164,62 @@ async function pickProgram(tgz, out) {
   return picked;
 }
 
+/* The name an entry of a schema's oneOf or anyOf gives under `key` (method or type), from enum or const; '' for none. */
+function nameOf(v, key) {
+  const p = v && v.properties && v.properties[key];
+  if (!p) return '';
+  return String(Array.isArray(p.enum) && p.enum.length ? p.enum[0] : p.const || '');
+}
+const named = (list, key) => (Array.isArray(list) ? list : []).map((v) => nameOf(v, key)).filter(Boolean)
+  .map((n) => ({ properties: { [key]: { enum: [n] } } }));
+const entries = (s) => (s && (s.oneOf || s.anyOf)) || [];
+
+/* The fixture of build `version`: the parts of the schema in folder `dir` that the lists are read from, and the names of
+   the tool handlers its program has. */
+function fixtureOf(dir, toolHandlers, version) {
+  const read = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+  const req = read('ServerRequest.json');
+  const note = read('ServerNotification.json');
+  const d = note.definitions || {};
+  return {
+    codex: String(version),
+    'ServerRequest.json': { oneOf: named(entries(req), 'method') },
+    'ServerNotification.json': {
+      oneOf: named(entries(note), 'method'),
+      definitions: {
+        ThreadItem: { oneOf: named(entries(d.ThreadItem), 'type') },
+        ThreadStatus: { oneOf: named(entries(d.ThreadStatus), 'type') },
+        ThreadActiveFlag: { enum: ((d.ThreadActiveFlag && d.ThreadActiveFlag.enum) || []).map(String) },
+        TurnStatus: { enum: ((d.TurnStatus && d.TurnStatus.enum) || []).map(String) },
+      },
+    },
+    toolHandlers: [...new Set(toolHandlers.map(String))].sort(),
+  };
+}
+
+/* The fixture as the file is written: one method, type or name to a line. */
+function fixtureText(fx) {
+  const lines = (arr, pad) => `[\n${arr.map((x) => pad + JSON.stringify(x)).join(',\n')}\n${pad.slice(1)}]`;
+  const n = fx['ServerNotification.json'];
+  const d = n.definitions;
+  return `${[
+    '{',
+    ` "codex": ${JSON.stringify(fx.codex)},`,
+    ` "ServerRequest.json": { "oneOf": ${lines(fx['ServerRequest.json'].oneOf, '  ')} },`,
+    ' "ServerNotification.json": {',
+    `  "oneOf": ${lines(n.oneOf, '   ')},`,
+    '  "definitions": {',
+    `   "ThreadItem": { "oneOf": ${lines(d.ThreadItem.oneOf, '    ')} },`,
+    `   "ThreadStatus": { "oneOf": ${lines(d.ThreadStatus.oneOf, '    ')} },`,
+    `   "ThreadActiveFlag": ${JSON.stringify(d.ThreadActiveFlag)},`,
+    `   "TurnStatus": ${JSON.stringify(d.TurnStatus)}`,
+    '  }',
+    ' },',
+    ` "toolHandlers": ${lines(fx.toolHandlers, '  ')}`,
+    '}',
+  ].join('\n')}\n`;
+}
+
 /* The codex program of npm's PACKAGE at tag `tag`, for this machine, unpacked into `work`. */
 async function fromNpm(work, tag) {
   const platform = npmPlatform();
@@ -179,9 +241,10 @@ async function fromNpm(work, tag) {
 async function main(argv = process.argv.slice(2)) {
   const opt = {};
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--codex' || argv[i] === '--schema') opt[argv[i].slice(2)] = argv[++i];
+    if (argv[i] === '--codex' || argv[i] === '--schema' || argv[i] === '--fixture') opt[argv[i].slice(2)] = argv[++i];
     else throw new Error(`unknown argument ${argv[i]}`);
   }
+  if (opt.fixture && opt.schema) throw new Error('--fixture needs a codex program to read its tools from, which --schema does not give');
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-codex-protocol-'));
   try {
     let found;
@@ -207,7 +270,12 @@ async function main(argv = process.argv.slice(2)) {
       console.log(`codex ${version} from ${from}`);
       const out = path.join(work, 'schema');
       run(['app-server', 'generate-json-schema', '--experimental', '--out', out], 120000);
-      found = { ...known.readSchema(out), tools: known.questionTools(known.toolHandlersOfFile(program)) };
+      const handlers = known.toolHandlersOfFile(program);
+      found = { ...known.readSchema(out), tools: known.questionTools(handlers) };
+      if (opt.fixture) {
+        fs.writeFileSync(path.resolve(opt.fixture), fixtureText(fixtureOf(out, handlers, version)));
+        console.log(`fixture written to ${opt.fixture}`);
+      }
     }
     const r = known.report(found);
     for (const l of r.lines) console.log(`${l.level.padEnd(6)}${l.text}`);
@@ -222,4 +290,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { npmPlatform, integrityOk, pickProgram, main };
+module.exports = { npmPlatform, integrityOk, pickProgram, fixtureOf, fixtureText, main };
