@@ -16,6 +16,9 @@ const os = require('os');
 const path = require('path');
 
 const LOCK_DIR = 'thread-writer-locks';
+/* Set in the environment of each app-server this engine starts, to the pid of the extension host that started it, so
+   that another window can tell its holder is Agent Plus rather than Codex's own panel. */
+const HOST_ENV = 'AGENT_PLUS_CODEX_HOST';
 const HELD = /already has an active writer|failed to acquire thread writer lock/i;
 
 const codexHomeOf = (codexHome) => codexHome || process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
@@ -70,20 +73,35 @@ function lockHolders(threadId, { codexHome = '', proc = '/proc', exclude = [], s
   return (heldLocks(text).get(keyOf(st)) || []).filter((pid) => !ours(pid));
 }
 
+/* Whether `pid` is `ancestor` or runs under it. */
+function isUnder(pid, ancestor, { proc = '/proc', readFile = fs.readFileSync } = {}) {
+  for (let p = Number(pid), n = 0; p > 1 && n < 64; p = parentOf(p, { proc, readFile }), n++) if (p === Number(ancestor)) return true;
+  return false;
+}
+
 /*
- * 'panel' for a holder under an editor's extension host; 'exec' for `codex exec`; else ''. Reads /proc/<pid>/cmdline
- * and /proc/<pid>/stat up the parent chain.
+ * What a holder is, read from /proc/<pid>/cmdline, /proc/<pid>/environ and /proc/<pid>/stat up the parent chain:
+ *   'exec'        `codex exec`
+ *   'agentPlus'   an app-server this engine started in another window: HOST_ENV in its environment names another
+ *                 extension host; 'agentPlusHere' when it names `hostPid`, this window's
+ *   'panel'       any other process under an editor's extension host, as Codex's own extension runs its app-server;
+ *                 'panelHere' when that extension host is `hostPid`
+ *   ''            anything else, such as Codex's terminal interface
  */
-function holderKind(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
+function holderKind(pid, { proc = '/proc', readFile = fs.readFileSync, hostPid = 0 } = {}) {
   const argvOf = (p) => { try { return String(readFile(path.join(proc, String(p), 'cmdline'), 'utf8')).split('\0').filter(Boolean); } catch (_) { return []; } };
   const own = argvOf(pid);
   if (own.includes('exec')) return 'exec';
+  let env = [];
+  try { env = String(readFile(path.join(proc, String(pid), 'environ'), 'utf8')).split('\0'); } catch (_) { env = []; }
+  const mark = env.find((e) => e.startsWith(`${HOST_ENV}=`));
+  if (mark) return Number(mark.slice(HOST_ENV.length + 1)) === Number(hostPid) ? 'agentPlusHere' : 'agentPlus';
   for (let p = parentOf(pid, { proc, readFile }), n = 0; p > 1 && n < 64; p = parentOf(p, { proc, readFile }), n++) {
-    if (argvOf(p).some((a) => a === '--type=extensionHost' || a.includes('extensionHost'))) return 'panel';
+    if (argvOf(p).some((a) => a === '--type=extensionHost' || a.includes('extensionHost'))) return p === Number(hostPid) ? 'panelHere' : 'panel';
   }
   return '';
 }
 
 const isHeldError = (e) => HELD.test(String((e && e.message) || e || ''));
 
-module.exports = { lockHolders, holderKind, isHeldError, heldLocks, keyOf, LOCK_DIR };
+module.exports = { lockHolders, holderKind, isUnder, isHeldError, heldLocks, keyOf, LOCK_DIR, HOST_ENV };

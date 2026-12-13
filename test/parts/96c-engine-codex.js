@@ -17,7 +17,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
   const { createRpc } = require(path.join(dir, 'rpc.js'));
   const mapper = require(path.join(dir, 'mapper.js'));
-  const { heldLocks, lockHolders, holderKind, isHeldError } = require(path.join(dir, 'holders.js'));
+  const { heldLocks, lockHolders, holderKind, isHeldError, HOST_ENV } = require(path.join(dir, 'holders.js'));
   const { createEngine, modelInfoOf } = require(path.join(dir, 'index.js'));
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
 
@@ -109,6 +109,16 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     fs.writeFileSync(path.join(proc, 'locks'), '1: FLOCK  ADVISORY  WRITE 41 103:02:777 0 EOF\n3: FLOCK  ADVISORY  WRITE 11 103:02:777 0 EOF\n');
     eq([lockHolders('A', { proc, stat: () => st, exclude: [40] }), lockHolders('A', { proc, stat: () => st, exclude: [11] })], [[11], [41]],
       'a lock held by a child of this window\'s app-server is this window\'s own; one held by another app-server still counts');
+    /* Holders under extension hosts: Agent Plus's app-servers carry the extension host that started them. */
+    fakeProc(50, 1, ['/opt/code/code', '--type=extensionHost']);
+    fakeProc(51, 50, ['/usr/bin/codex', 'app-server']);
+    fakeProc(52, 10, ['/usr/bin/codex', 'app-server']);
+    fakeProc(53, 50, ['/usr/bin/codex', 'app-server']);
+    fs.writeFileSync(path.join(proc, '51', 'environ'), `PATH=/usr/bin\0${HOST_ENV}=50\0`);
+    fs.writeFileSync(path.join(proc, '52', 'environ'), `${HOST_ENV}=10\0PATH=/usr/bin\0`);
+    eq([holderKind(51, { proc, hostPid: 10 }), holderKind(51, { proc, hostPid: 50 }), holderKind(52, { proc, hostPid: 50 }), holderKind(53, { proc, hostPid: 10 }), holderKind(53, { proc, hostPid: 50 })],
+      ['agentPlus', 'agentPlusHere', 'agentPlus', 'panel', 'panelHere'],
+      'a holder Agent Plus started in another window is Agent Plus, not Codex\'s panel; one under an extension host without that mark is Codex\'s panel, in this window or another');
   }
 
   /* ── whole turns against the stand-in ── */
@@ -244,6 +254,34 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       eq(there.reason, 'endTurn', 'and its next message runs on the new channel');
     } finally { await two.dispose(); }
 
+    /* A conversation closed on one channel stays loaded in that channel's app-server for a while; opening it again
+       uses that app-server rather than calling it held elsewhere. */
+    {
+      const ownHome = tmp('codex-home-own');
+      const ownProc = tmp('codex-proc-own');
+      fs.writeFileSync(path.join(ownProc, 'locks'), '');
+      const chans = () => [{ name: 'One', program: process.execPath, args: [fake], env: { CODEX_HOME: ownHome } }, { name: 'Two', program: process.execPath, args: [fake], env: { CODEX_HOME: ownHome } }];
+      const three = createEngine({ channels: chans, env: { ...process.env, CODEX_HOME: ownHome }, proc: ownProc, openWaitMs: 500 });
+      try {
+        const oldId = '01a2dddd-0000-7000-8000-000000000002';
+        const first = await three.session(oldId, { channel: 'Two' });
+        const twoPid = first._server.pid;
+        first.dispose();
+        await three.session('01a2dddd-0000-7000-8000-000000000003', { channel: 'One' }).then((c) => c.dispose());
+        const f = path.join(ownHome, 'thread-writer-locks', `${oldId}.lock`);
+        fs.mkdirSync(path.dirname(f), { recursive: true });
+        fs.writeFileSync(f, '');
+        const st = fs.statSync(f, { bigint: true });
+        const major = ((st.dev >> 8n) & 0xfffn) | ((st.dev >> 32n) & ~0xfffn);
+        const minor = (st.dev & 0xffn) | ((st.dev >> 12n) & ~0xffn);
+        fs.writeFileSync(path.join(ownProc, 'locks'), `1: FLOCK  ADVISORY  WRITE ${twoPid} ${major.toString(16)}:${minor.toString(16).padStart(2, '0')}:${st.ino} 0 EOF\n`);
+        const again = await three.session(oldId, {}).catch((e) => e);
+        eq([again && again._channel, again && again._server && again._server.pid === twoPid, await three.runningElsewhere(oldId)], ['Two', true, ''],
+          'a conversation still loaded in this window\'s app-server of another channel opens there, and is not open elsewhere');
+        if (again && again.dispose) again.dispose();
+      } finally { await three.dispose(); }
+    }
+
     /* A conversation started with no message is gone once its app-server stops: after a restart the engine still owns
        its id, opening it says Codex never kept it, and the app-server from before the restart still holding its lock
        does not count as the conversation being open elsewhere. */
@@ -273,6 +311,10 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       eq([owned, /pid 4242/.test(where[0]), where[1], refused && refused.code, refused && refused.engine, refused && refused.temporary, await restarted.owns(unsentId)],
         [true, true, '', 'notKept', 'codex', false, false],
         'after a restart, a conversation started with no message is still Codex\'s and the old app-server\'s lock does not count as open elsewhere; opening it fails with notKept, and the engine then drops it');
+      fs.mkdirSync(path.join(heldProc, '4242'), { recursive: true });
+      fs.writeFileSync(path.join(heldProc, '4242', 'cmdline'), '/usr/bin/codex\0app-server\0');
+      fs.writeFileSync(path.join(heldProc, '4242', 'environ'), `${HOST_ENV}=4100\0`);
+      eq(await restarted.runningElsewhere(sent), 'Agent Plus in another window', 'a conversation another window\'s Agent Plus holds is said to be open there');
     } finally { await restarted.dispose(); }
   } catch (e) {
     bad(`the stand-in run failed: ${(e && e.stack) || e}; log: ${lines.slice(-5).join(' | ')}`);

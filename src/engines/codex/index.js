@@ -25,7 +25,7 @@ const path = require('path');
 const { startAppServer } = require('./app-server');
 const { createConversation } = require('./conversation');
 const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./mapper');
-const { lockHolders, holderKind, isHeldError } = require('./holders');
+const { lockHolders, holderKind, isUnder, isHeldError, HOST_ENV } = require('./holders');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
 const { createUnsentIds } = require('../unsent-ids');
@@ -117,11 +117,12 @@ function modelInfoOf(m) {
 
 /*
  * ctx (src/engines/contract.js): this engine reads log, channels() and env; for tests also spawn, proc (the /proc
- * folder), home, version, openWaitMs (in place of OPEN_WAIT_MS).
+ * folder), hostPid (in place of this extension host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS).
  */
 function createEngine(ctx = {}) {
   const log = (line) => { try { if (ctx.log) ctx.log(`codex: ${line}`); } catch (_) { /* not logged */ } };
   const baseEnv = ctx.env || process.env;
+  const hostPid = Number(ctx.hostPid) || process.pid;
   const channelsOf = () => {
     const list = typeof ctx.channels === 'function' ? ctx.channels() : [];
     return Array.isArray(list) && list.length ? list : [{ name: LABEL, program: '', args: [], env: {} }];
@@ -165,7 +166,7 @@ function createEngine(ctx = {}) {
     entry.ready = (async () => {
       const launch = launchOf(channel, { program: channel.program ? '' : await program(), args: ['app-server'], baseEnv });
       if (!launch) throw new EngineError('notFound', 'Codex is not installed: no codex program on PATH or in Codex\'s VS Code extension');
-      const handle = await startAppServer({ program: launch.command, args: launch.args, env: launch.env }, {
+      const handle = await startAppServer({ program: launch.command, args: launch.args, env: { ...launch.env, [HOST_ENV]: String(hostPid) } }, {
         clientInfo: { name: 'agent_plus', title: 'Agent Plus', version },
         log,
         spawn: ctx.spawn,
@@ -260,13 +261,33 @@ function createEngine(ctx = {}) {
     return conv;
   }
 
-  /* Where another process has `id` loaded, or '' when none does or this system cannot tell before trying. */
+  /* This window's app-servers that have started, by channel. */
+  const ownServers = () => [...servers].filter(([, e]) => e.handle && !e.handle.exited).map(([name, e]) => ({ name, pid: e.handle.pid, info: e.handle.info }));
+  const codexHomeOf = (s) => (s && s.info && s.info.codexHome) || baseEnv.CODEX_HOME || '';
+
+  /* The channel of this window's app-server that still has `id` loaded, as one does for a while after its tab
+     closes, or ''. */
+  function ownChannelHolding(id) {
+    const own = ownServers();
+    if (!own.length) return '';
+    const held = lockHolders(id, { codexHome: codexHomeOf(own[0]), proc: ctx.proc || '/proc' });
+    for (const pid of held || []) {
+      const s = own.find((o) => isUnder(pid, o.pid, { proc: ctx.proc || '/proc' }));
+      if (s) return s.name;
+    }
+    return '';
+  }
+
+  /* Where another process has `id` loaded, or '' when none does or this system cannot tell before trying. This
+     window's own app-servers, on any channel, do not count. */
   function holderOf(id, s) {
-    const codexHome = (s && s.info && s.info.codexHome) || baseEnv.CODEX_HOME || '';
-    const held = lockHolders(id, { codexHome, proc: ctx.proc || '/proc', exclude: s ? [s.pid] : [] });
+    const held = lockHolders(id, { codexHome: codexHomeOf(s), proc: ctx.proc || '/proc', exclude: ownServers().map((o) => o.pid).concat(s ? [s.pid] : []) });
     if (!held || !held.length) return '';
-    const kind = holderKind(held[0], { proc: ctx.proc || '/proc' });
-    return kind === 'panel' ? 'Codex\'s panel in VS Code' : kind === 'exec' ? '`codex exec`' : `another Codex process (pid ${held.join(', ')})`;
+    const kind = holderKind(held[0], { proc: ctx.proc || '/proc', hostPid });
+    return kind === 'agentPlus' ? 'Agent Plus in another window'
+      : kind === 'panel' ? 'Codex\'s panel in another editor window'
+        : kind === 'panelHere' ? 'Codex\'s panel in this window'
+          : kind === 'exec' ? '`codex exec`' : `another Codex process (pid ${held.join(', ')})`;
   }
 
   return {
@@ -310,7 +331,7 @@ function createEngine(ctx = {}) {
     },
     async session(id, opts = {}) {
       if (open.has(id)) return open.get(id);
-      const channel = pick(opts.channel);
+      const channel = pick(ownChannelHolding(id) || opts.channel);
       const s = await server(channel.name);
       const kept = unsent.get(id);
       const elsewhere = kept ? '' : holderOf(id, s);
