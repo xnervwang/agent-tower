@@ -19,6 +19,9 @@ const { PassThrough } = require('stream');
  *
  *   tool: <command>   a Bash call that asks for permission; if allowed, its result is <command> without `echo `,
  *                     if denied, an error
+ *   edit: <json>      a call of the tool and input that the JSON's `tool` and `input` give (an Edit, MultiEdit or
+ *                     Write), which asks for permission with the JSON's `reason` as the request's decision_reason;
+ *                     it changes no file
  *   step              a Bash call that runs without asking for 600 ms; the reply is "stepped"
  *   ask               an AskUserQuestion call; the reply says which option was chosen
  *   subagent          a Task call whose subagent replies, then the call's result
@@ -114,6 +117,22 @@ function fakeProgram() {
       const taken = takeWaiting();
       const next = id('msg');
       streamText(next, 0, (allowed ? `ran it${r.updatedPermissions && r.updatedPermissions.length ? ' and kept the rule' : ''}` : 'it was denied') + read(taken));
+      call(next, 'end_turn');
+      return result();
+    }
+    if (text.startsWith('edit:')) {
+      const { tool, input, reason } = JSON.parse(text.slice(5));
+      const toolId = id('toolu');
+      out({ type: 'assistant', message: { model, id: msgId, role: 'assistant', content: [{ type: 'tool_use', id: toolId, name: tool, input }] }, parent_tool_use_id: null, ...base() });
+      call(msgId, 'tool_use');
+      const r = await ask({ subtype: 'can_use_tool', tool_name: tool, display_name: tool, input, description: String(input.file_path || '').split('/').pop(),
+        ...(reason ? { decision_reason: reason } : {}), tool_use_id: toolId });
+      if (interrupted) return interruptedEnd();
+      const allowed = r && r.behavior === 'allow';
+      out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: allowed ? 'The file has been updated.' : String((r && r.message) || 'denied'), is_error: !allowed }] },
+        parent_tool_use_id: null, ...base() });
+      const next = id('msg');
+      streamText(next, 0, allowed ? 'edited it' : 'it was denied');
       call(next, 'end_turn');
       return result();
     }
@@ -704,6 +723,60 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const result = evs.find((e) => e.type === 'toolResult');
       eq([evs.filter((e) => e.type === 'toolCall').map((e) => e.name), settled && settled.decision, result && result.isError, evs.filter((e) => e.type === 'text').map((e) => e.delta).join('')],
         [['Bash'], decision, isError, reply], `${decision}: the tool call, the settled decision, the tool result and the reply all follow the decision`);
+    }
+
+    {
+      /* A request to edit or write a file carries the whole file as it is and as the tool would leave it. */
+      const { MAX_BYTES } = require(path.join(root, 'src', 'engines', 'claude', 'edit-preview.js'));
+      const dir = tmp('claude-edit-files');
+      const put = (name, text) => { const p = path.join(dir, name); if (text !== undefined) fs.writeFileSync(p, text); return p; };
+      const asked = async (tool, input, reason) => {
+        let got = null;
+        const off = c.on((ev) => { if (ev.type === 'permission' && !got) { got = ev.request; c.respondPermission(ev.requestId, 'deny'); } });
+        await withTimeout(c.send(`edit: ${JSON.stringify({ tool, input, reason })}`), 20000, `the ${tool} request`);
+        off();
+        return got || {};
+      };
+      const shown = (r) => [r.kind, r.diff || null, r.detail || ''];
+
+      const one = put('one.txt', 'one\ntwo\nthree\n');
+      eq(shown(await asked('Edit', { file_path: one, old_string: 'two', new_string: 'TWO', replace_all: false })),
+        ['edit', { path: one, before: 'one\ntwo\nthree\n', after: 'one\nTWO\nthree\n' }, ''],
+        'an Edit request carries the whole file as it is and as the edit leaves it');
+      const all = put('all.txt', 'a b a\n');
+      eq(shown(await asked('Edit', { file_path: all, old_string: 'a', new_string: '$&A', replace_all: true })),
+        ['edit', { path: all, before: 'a b a\n', after: '$&A b $&A\n' }, ''],
+        'with replace_all every match is replaced, and the new text is taken literally');
+      const multi = put('multi.txt', 'one\ntwo\nthree\n');
+      eq(shown(await asked('MultiEdit', { file_path: multi, edits: [{ old_string: 'one', new_string: 'ONE' }, { old_string: 'three', new_string: 'THREE' }] })),
+        ['edit', { path: multi, before: 'one\ntwo\nthree\n', after: 'ONE\ntwo\nTHREE\n' }, ''],
+        'a MultiEdit request carries the file with each of its edits made in turn');
+      const fresh = put('fresh.txt');
+      eq(shown(await asked('Write', { file_path: fresh, content: 'hello\n' })), ['write', { path: fresh, before: '', after: 'hello\n' }, ''],
+        'a Write request for a new file has nothing before');
+      const over = put('over.txt', 'old\ncontent\n');
+      eq(shown(await asked('Write', { file_path: over, content: 'new\n' })), ['write', { path: over, before: 'old\ncontent\n', after: 'new\n' }, ''],
+        'a Write request over a file has the file as it is before and the content after');
+      const quoted = put('quoted.txt', 'say \u201chello\u201d now\n');
+      const crlf = put('crlf.txt', 'one\r\ntwo\r\nthree\r\n');
+      eq([shown(await asked('Edit', { file_path: quoted, old_string: 'say "hello"', new_string: 'say "bye"' })),
+        shown(await asked('Edit', { file_path: crlf, old_string: 'two', new_string: '' })),
+        shown(await asked('Edit', { file_path: crlf, old_string: 'two\nthree', new_string: 'TWO\nTHREE\nFOUR' }))],
+      [['edit', { path: quoted, before: 'say \u201chello\u201d now\n', after: 'say \u201cbye\u201d now\n' }, ''],
+        ['edit', { path: crlf, before: 'one\r\ntwo\r\nthree\r\n', after: 'one\r\nthree\r\n' }, ''],
+        ['edit', { path: crlf, before: 'one\r\ntwo\r\nthree\r\n', after: 'one\r\nTWO\r\nTHREE\r\nFOUR\r\n' }, '']],
+      'as Claude Code edits: straight quotes match the file\'s curly ones and the new text takes them, CRLF line ends are matched as LF and kept, and removing a line takes its line end');
+      const twice = put('twice.txt', 'x\nx\n');
+      eq([shown(await asked('Edit', { file_path: one, old_string: 'four', new_string: 'FOUR' }, 'Claude requested permissions to edit one.txt.')),
+        shown(await asked('Edit', { file_path: twice, old_string: 'x', new_string: 'y' }))],
+      [['edit', { path: one, before: 'four', after: 'FOUR' }, 'Claude requested permissions to edit one.txt.\nOnly the edit is shown, not the whole file: the text to replace is not in the file as it is now.'],
+        ['edit', { path: twice, before: 'x', after: 'y' }, 'Only the edit is shown, not the whole file: the text to replace is in the file 2 times and replace_all is not set.']],
+      'when the text to replace is not in the file, or is there more than once without replace_all, the request has only the edit and says why');
+      const big = put('big.txt', `${'x'.repeat(MAX_BYTES)}\n`);
+      eq([shown(await asked('Edit', { file_path: big, old_string: 'x\n', new_string: 'y\n' })), shown(await asked('Write', { file_path: big, content: 'small\n' }))],
+        [['edit', { path: big, before: 'x\n', after: 'y\n' }, 'Only the edit is shown, not the whole file: the file is larger than 2 MB.'],
+          ['write', null, 'No diff with the file as it is now: the file is larger than 2 MB.']],
+        'a file larger than 2 MB is not read: an Edit request has only the edit, a Write request no diff, and each says why');
     }
 
     {
