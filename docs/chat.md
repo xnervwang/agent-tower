@@ -121,6 +121,9 @@ In the Command Palette, you see `Agent Plus: ` before each command title, as in 
 | **Open Conversation** | [Open a conversation](#open-a-conversation) |
 | **Rename Conversation** | Renames the conversation of the active chat tab |
 | **Fork Conversation** | Starts a copy of the conversation of the active chat tab |
+| **Pause Goal** | Pauses the goal of the Codex conversation in the active chat tab, or of the row it is chosen on |
+| **Resume Goal** | Lets Codex work toward that goal again |
+| **Clear Goal** | Removes that goal |
 | **Choose Model for New Conversations** | Sets `agentPlus.chat.model` from the models of every agent |
 | **Connect a Model Provider** | Runs OpenCode's sign-in, `opencode auth login`, in a terminal |
 | **Sign In to Claude Code or Codex** | [Sign in](#sign-in) |

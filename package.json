@@ -213,6 +213,21 @@
         "icon": "$(repo-forked)"
       },
       {
+        "command": "agentPlus.chat.pauseGoal",
+        "title": "Pause Goal",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlus.chat.resumeGoal",
+        "title": "Resume Goal",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlus.chat.clearGoal",
+        "title": "Clear Goal",
+        "category": "Agent Plus"
+      },
+      {
         "command": "agentPlus.chat.chooseModel",
         "title": "Choose Model for New Conversations",
         "category": "Agent Plus"
@@ -571,6 +586,18 @@
         {
           "command": "agentPlus.chat.forkConversation",
           "when": "activeCustomEditorId == agentPlus.chat.chat && agentPlus.chat.canFork && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.pauseGoal",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.resumeGoal",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.clearGoal",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
         },
         {
           "command": "agentPlus.chat.diffAllowOnce",

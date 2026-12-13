@@ -1226,6 +1226,14 @@ function start(context, log, gate, channel, core) {
       log(`forked ${id} as ${f.id}`);
       return openSession(f.id);
     }),
+    /* Pause, Resume and Clear Goal: the Codex conversation named, or the one of the chat tab in front
+       (engine-source.js changeGoal). Codex refusing says why in its own words. */
+    ...['pause', 'resume', 'clear'].map((act) => vscode.commands.registerCommand(`${brand.prefix}.${act}Goal`, async (arg) => {
+      const r = await engineAgents.changeGoal(backend, conversationOf(arg), act);
+      if (r.outcome === 'failed') fail(`Codex could not ${act} the goal`, new Error(r.reason));
+      else if (r.outcome !== 'done') tell(r.reason);
+      return r.outcome === 'done';
+    })),
     vscode.commands.registerCommand(`${brand.prefix}.showMcpServers`, () => showMcp()),
     vscode.commands.registerCommand(`${brand.prefix}.showLogs`, () => { channel.show(true); return true; }),
     vscode.commands.registerCommand(`${brand.prefix}.stopBackgroundConversations`, () => background.stopBackground({
