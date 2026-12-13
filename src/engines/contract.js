@@ -193,6 +193,10 @@
  *   commands         its slash commands as the agent last offered them.
  *   respondQuestion  answers a `question` event; false when that request is no longer open.
  *   reload           used after a rewind.
+ *   runsUnasked      optional: true when the conversation runs tools without asking first (Claude Code's
+ *                    bypassPermissions mode, Codex's never-ask approval with full access, OpenCode with its permission
+ *                    prompts off), false when it asks, null while that is not known. A message from another conversation
+ *                    to one that answers true or null goes into its message box unsent, for the user to send.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
  *   waitingKind: '' | 'permission' | 'question',
@@ -211,6 +215,7 @@
  *   history(): Promise<AgentEvent[]>,
  *   reload(): Promise<AgentEvent[]>,
  *   checkBackground(): void,
+ *   runsUnasked?(): boolean | null,
  *   dispose(): void
  * }} Conversation
  */
