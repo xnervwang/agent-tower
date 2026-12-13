@@ -23,7 +23,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { userText, resultText, PROVIDER } = require('./mapper');
+const { userText, resultText, usageOf, PROVIDER } = require('./mapper');
 
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NAME_MAX = 200;
@@ -95,7 +95,7 @@ function summarize(file) {
     const size = fs.fstatSync(fd).size;
     const read = (at, len) => { const b = Buffer.alloc(len); const n = fs.readSync(fd, b, 0, len, at); return b.toString('utf8', 0, n); };
     const out = { id: path.basename(file, '.jsonl'), title: '', createdAt: 0, lastActiveAt: 0, lastUserAt: 0, lastReplyAt: 0, cwd: '' };
-    let first = '', custom = '', ai = '', messages = false;
+    let first = '', custom = '', ai = '', messages = false, headTyped = 0;
     const headLen = Math.min(size, HEAD_BYTES);
     const head = read(0, headLen).split('\n');
     if (headLen < size) head.pop();
@@ -105,7 +105,7 @@ function summarize(file) {
       if (!out.createdAt && timeOf(r)) out.createdAt = timeOf(r);
       if (!out.cwd && typeof r.cwd === 'string') out.cwd = r.cwd;
       if (isMessage(r)) messages = true;
-      if (!first && isTyped(r)) first = promptOf(r);
+      if (isTyped(r)) { if (!first) first = promptOf(r); headTyped = timeOf(r) || headTyped; }
     }
     const tailLen = Math.min(size, TAIL_BYTES);
     const tail = read(size - tailLen, tailLen).split('\n');
@@ -126,6 +126,9 @@ function summarize(file) {
       }
     }
     if (!messages) return null;
+    /* A transcript's records of requests can be long enough that its tail holds no typed message; the head's last one
+       is then the latest known. */
+    if (!out.lastUserAt) out.lastUserAt = headTyped;
     out.title = custom || ai || first;
     if (!out.lastActiveAt) out.lastActiveAt = out.createdAt;
     return out;
@@ -174,38 +177,80 @@ function recentTranscripts({ env = process.env, limit = 200 } = {}) {
   return out.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, limit);
 }
 
+/* What a typed user record shows: a slash command as `/name args`, the program's own output of one as nothing. */
+function shownText(text) {
+  const t = String(text || '');
+  if (/^\s*<local-command-(?:stdout|stderr|caveat)>/.test(t)) return '';
+  const name = /<command-name>([^<]*)<\/command-name>/.exec(t);
+  if (name) {
+    const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(t);
+    const cmd = name[1].trim().replace(/^\/?/, '/');
+    return args && args[1].trim() ? `${cmd} ${args[1].trim()}` : cmd;
+  }
+  return t;
+}
+
+/* The attachments of a user record: its images, which the chat page names. */
+function imagesOf(rec) {
+  const c = contentOf(rec);
+  return Array.isArray(c) ? c.filter((b) => b && b.type === 'image').map((b, i) => ({ kind: 'image', name: `image ${i + 1}` })) : [];
+}
+
 /*
- * The AgentEvents of a transcript's conversation, as a replay: each typed message starts a turn, which ends before the
- * next one, with the replies, reasoning, tool calls and results between them. Compactions show where they happened.
+ * The agent events of a transcript's conversation, as a replay: each typed message starts a turn, which ends before the
+ * next one, with the replies, reasoning, tool calls and results between them. A turn the user stopped ends as aborted,
+ * a compaction shows its summary where it happened, and the last model call's usage closes the replay, so the share
+ * of the context in use shows on opening it. Records of subagents and the ones for the model only are left out.
  */
 function historyOf(file) {
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return []; }
   const out = [];
-  let turn = 0, open = false, lastAt = 0;
-  const end = () => { if (open) out.push({ type: 'turnEnd', turnId: `replay-${turn}`, reason: 'endTurn', at: lastAt }); open = false; };
+  let turn = 0, open = null, lastAt = 0, lastUsage = null, title = '', custom = '';
+  const end = (reason = 'endTurn') => { if (open) out.push({ type: 'turnEnd', turnId: open.turnId, reason, at: lastAt }); open = null; };
+  const start = (at, unsolicited) => {
+    turn += 1;
+    open = { type: 'turnStart', turnId: `replay-${turn}`, at };
+    if (unsolicited) open.unsolicited = true;
+    out.push(open);
+  };
   for (const l of text.split('\n')) {
     const r = l && l[0] === '{' ? parse(l) : null;
     if (!r) continue;
     const at = timeOf(r) || lastAt;
+    if (r.type === 'custom-title' && typeof r.customTitle === 'string') { custom = r.customTitle.trim(); continue; }
+    if (r.type === 'ai-title' && typeof r.aiTitle === 'string') { title = r.aiTitle.trim(); continue; }
     if (r.type === 'system' && r.subtype === 'compact_boundary') { out.push({ type: 'compaction', status: 'completed', id: r.uuid || undefined }); continue; }
+    if (r.type === 'user' && r.isCompactSummary === true && r.isSidechain !== true) {
+      const last = out[out.length - 1];
+      const summary = userText(contentOf(r));
+      if (last && last.type === 'compaction' && !last.summary) last.summary = summary;
+      else out.push({ type: 'compaction', status: 'completed', summary });
+      continue;
+    }
     if (!isMessage(r)) continue;
     lastAt = at;
-    if (isTyped(r)) {
+    if (r.type === 'user' && !hasToolResult(r)) {
+      const words = userText(contentOf(r));
+      if (words.startsWith(INTERRUPTED)) { end('aborted'); continue; }
+      const shown = shownText(words);
+      if (!shown.trim() && !imagesOf(r).length) continue;
       end();
-      turn += 1;
-      open = true;
-      out.push({ type: 'turnStart', turnId: `replay-${turn}`, at });
-      out.push({ type: 'userMessage', text: userText(contentOf(r)), at, messageId: r.uuid || undefined });
+      start(at, false);
+      const ev = { type: 'userMessage', text: shown, at, messageId: r.uuid || undefined };
+      const images = imagesOf(r);
+      if (images.length) ev.attachments = images;
+      out.push(ev);
       continue;
     }
     const content = contentOf(r);
     if (!Array.isArray(content)) continue;
-    if (!open) { turn += 1; open = true; out.push({ type: 'turnStart', turnId: `replay-${turn}`, at, unsolicited: true }); }
+    if (!open) start(at, true);
     if (r.type === 'assistant') {
       const model = r.message && typeof r.message.model === 'string' ? r.message.model : '';
-      const start = out.slice().reverse().find((e) => e.type === 'turnStart');
-      if (model && start && !start.modelId) start.modelId = `${PROVIDER}/${model}`;
+      if (model && !open.modelId) open.modelId = `${PROVIDER}/${model}`;
+      if (typeof r.effort === 'string' && r.effort && !open.effort) open.effort = r.effort;
+      if (r.message && r.message.usage) lastUsage = r.message.usage;
       for (const b of content) {
         if (!b) continue;
         if (b.type === 'text' && b.text) out.push({ type: 'text', delta: String(b.text), at });
@@ -221,7 +266,45 @@ function historyOf(file) {
     }
   }
   end();
+  if (lastUsage) out.push({ type: 'usage', ...usageOf(lastUsage) });
+  if (custom || title) out.push({ type: 'title', title: custom || title });
   return out;
+}
+
+/* The messages the user typed in a transcript, first to last: [{ messageId, text, at }]. */
+function userMessagesOf(file) {
+  return historyOf(file).filter((e) => e.type === 'userMessage').map((e) => ({ messageId: e.messageId || '', text: e.text, at: e.at }));
+}
+
+/*
+ * Gives a conversation that no process has open the title `title`, as Claude Code's own rename does: a custom-title
+ * record at the end of its transcript, on a line of its own.
+ */
+function appendTitle(file, sessionId, title) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r+');
+    const size = fs.fstatSync(fd).size;
+    let lead = '';
+    if (size > 0) {
+      const b = Buffer.alloc(1);
+      fs.readSync(fd, b, 0, 1, size - 1);
+      if (b[0] !== 0x0a) lead = '\n';
+    }
+    fs.writeSync(fd, lead + JSON.stringify({ type: 'custom-title', customTitle: title, sessionId }) + '\n', size);
+    return true;
+  } catch (_) {
+    return false;
+  } finally {
+    if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ }
+  }
+}
+
+/* Deletes a conversation's transcript and the folder beside it that holds its subagents' and tools' files. */
+function removeTranscript(file) {
+  fs.rmSync(file, { force: true });
+  const dir = file.replace(/\.jsonl$/, '');
+  if (dir !== file && SESSION_ID.test(path.basename(dir))) fs.rmSync(dir, { recursive: true, force: true });
 }
 
 /*
@@ -247,4 +330,4 @@ function isAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === 'EPERM'; }
 }
 
-module.exports = { SESSION_ID, claudeDir, projectsDir, projectName, projectFolders, transcriptOf, summarize, list, recentTranscripts, historyOf, openElsewhere, isAlive };
+module.exports = { SESSION_ID, claudeDir, projectsDir, projectName, projectFolders, transcriptOf, summarize, list, recentTranscripts, historyOf, userMessagesOf, shownText, appendTitle, removeTranscript, openElsewhere, isAlive };

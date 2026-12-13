@@ -164,6 +164,10 @@ function fakeProgram() {
       for (const [rid, resolve] of pendingAnswers) { pendingAnswers.delete(rid); out({ type: 'control_cancel_request', request_id: rid }); resolve(null); }
       ok({ still_queued: [] });
     } else if (req.subtype === 'apply_flag_settings' || req.subtype === 'set_permission_mode') ok({});
+    else if (req.subtype === 'rename_session') {
+      if (process.env.FAKE_CLAUDE_LOG) fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, renamed: req.title, session: req.session_id }) + '\n');
+      ok({});
+    }
     else out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: `Unsupported: ${req.subtype}` } });
   }
 
@@ -432,11 +436,49 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     'a transcript is found by its session id, in the working folder\'s project folder or any other');
 
   const evs = S.historyOf(path.join(dir, `${A}.jsonl`));
-  eq(evs.map((e) => [e.type, e.turnId || e.text || e.delta || e.name || e.content || e.status || '']),
+  eq(evs.map((e) => [e.type, e.turnId || e.text || e.delta || e.name || e.content || e.status || e.title || '']),
     [['turnStart', 'replay-1'], ['userMessage', 'List the files'], ['reasoning', 'ok'], ['toolCall', 'Bash'], ['toolResult', 'a.txt'], ['text', 'There is a.txt.'],
-      ['compaction', 'completed'], ['turnEnd', 'replay-1'], ['turnStart', 'replay-2'], ['userMessage', 'Now <b>bold</b> it'], ['text', 'Done.'], ['turnEnd', 'replay-2']],
-    'the history replays each typed message as a turn with its replies and tools, leaves out model-only, subagent and interruption records, and marks the compaction');
+      ['compaction', 'completed'], ['turnEnd', 'replay-1'], ['turnStart', 'replay-2'], ['userMessage', 'Now <b>bold</b> it'], ['text', 'Done.'], ['turnEnd', 'replay-2'], ['title', 'Files in the folder']],
+    'the history replays each typed message as a turn with its replies and tools, leaves out model-only, subagent and interruption records, marks the compaction, and ends with the title');
   eq([evs[0].modelId, evs[1].messageId], ['claude/claude-x', 'u-1'], 'a replayed turn names its model, and a message keeps its id');
+
+  {
+    const D = '55555555-5555-4555-8555-555555555555';
+    fs.writeFileSync(path.join(dir, `${D}.jsonl`), [
+      user('<command-name>/review</command-name>\n<command-message>review</command-message>\n<command-args>the parser</command-args>', 1),
+      user('<local-command-stdout>Reviewed.</local-command-stdout>', 1),
+      reply([{ type: 'text', text: 'Looking.' }], 2),
+      user('Count to a million', 3),
+      reply([{ type: 'text', text: '1 2 3' }], 4),
+      user('[Request interrupted by user]', 5),
+      rec({ type: 'system', subtype: 'compact_boundary', uuid: 'cb2', timestamp: '2026-12-01T10:06:00.000Z' }),
+      rec({ type: 'user', isCompactSummary: true, message: { role: 'user', content: 'Summary: counted to three.' }, timestamp: '2026-12-01T10:06:00.000Z' }),
+      rec({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'What is this?' }, { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAA' } }] }, uuid: 'u-img', timestamp: '2026-12-01T10:07:00.000Z', cwd }),
+      rec({ type: 'assistant', effort: 'high', message: { model: 'claude-y', role: 'assistant', content: [{ type: 'text', text: 'A square.' }], usage: { input_tokens: 5, cache_read_input_tokens: 900, cache_creation_input_tokens: 90, output_tokens: 5 } }, timestamp: '2026-12-01T10:08:00.000Z', cwd }),
+      rec({ type: 'custom-title', customTitle: 'Counting' }),
+    ].join('\n') + '\n');
+    const h = S.historyOf(path.join(dir, `${D}.jsonl`));
+    eq(h.map((e) => [e.type, e.text || e.delta || e.reason || e.summary || e.title || (e.type === 'usage' ? e.contextUsed : '')]),
+      [['turnStart', ''], ['userMessage', '/review the parser'], ['text', 'Looking.'], ['turnEnd', 'endTurn'], ['turnStart', ''], ['userMessage', 'Count to a million'], ['text', '1 2 3'],
+        ['turnEnd', 'aborted'], ['compaction', 'Summary: counted to three.'], ['turnStart', ''], ['userMessage', 'What is this?'], ['text', 'A square.'], ['turnEnd', 'endTurn'],
+        ['usage', 1000], ['title', 'Counting']],
+      'a slash command shows as typed and its output not at all, a stopped turn ends as aborted, a compaction carries its summary, and the last call\'s usage and the title close the replay');
+    const img = h.find((e) => e.text === 'What is this?');
+    const last = h.filter((e) => e.type === 'turnStart').pop();
+    eq([img.attachments, last.modelId, last.effort], [[{ kind: 'image', name: 'image 1' }], 'claude/claude-y', 'high'], 'a message with an image names it, and a turn its model and effort');
+    eq(S.userMessagesOf(path.join(dir, `${D}.jsonl`)).map((m) => [m.messageId, m.text]), [['u-1', '/review the parser'], ['u-3', 'Count to a million'], ['u-img', 'What is this?']],
+      'the user\'s messages are listed with their ids');
+  }
+
+  {
+    const E = '66666666-6666-4666-8666-666666666666';
+    const blob = rec({ type: 'api-request-blob', message: { role: 'user', content: 'x'.repeat(300 * 1024) } });
+    fs.writeFileSync(path.join(dir, `${E}.jsonl`), [user('Big one', 1), reply([{ type: 'text', text: 'ok' }], 2), blob, reply([{ type: 'text', text: 'later' }], 3)].join('\n') + '\n');
+    const s = S.summarize(path.join(dir, `${E}.jsonl`));
+    eq([new Date(s.lastUserAt).toISOString().slice(11, 16), new Date(s.lastReplyAt).toISOString().slice(11, 16), s.title], ['10:01', '10:03', 'Big one'],
+      'a transcript whose tail holds no typed message takes the user\'s last message from its head');
+    fs.unlinkSync(path.join(dir, `${E}.jsonl`));
+  }
 
   {
     const long = path.join(path.sep, 'x'.repeat(240));
@@ -510,7 +552,9 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   const storageDir = tmp('claude-storage');
   const engine = createEngine({ env, storageDir, channels: () => chans, log: () => {} });
   const cwd = tmp('claude-conv-cwd');
-  const starts = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((x) => JSON.parse(x)) : []);
+  const records = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((x) => JSON.parse(x)) : []);
+  const starts = () => records().filter((r) => r.args);
+  const renames = () => records().filter((r) => r.renamed);
   const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} timed out`)), ms))]);
 
   eq([engine.id, engine.label, engine.loginArgs, (await engine.listModels()).map((m) => [m.id, m.providerId, m.known])],
@@ -533,7 +577,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       eq([s.args.slice(s.args.indexOf('--session-id'), s.args.indexOf('--session-id') + 2), s.env.CLAUDECODE, s.env.CLAUDE_CODE_SESSION_ID, s.env.FAKE_CHANNEL, s.cwd === fs.realpathSync(cwd)],
         [['--session-id', c.id], null, null, 'Fake', true], 'a new conversation starts the channel\'s program with the id chosen here, in its folder, without a parent conversation\'s variables');
       eq([c.commands(), c.options().map((o) => [o.id, o.values.map((v) => v.value).join(',')]), c.getModel(), c.status],
-        [[{ name: 'review', description: 'Review the changes' }], [['effort', 'low,medium,high'], ['mode', 'default,acceptEdits,plan,auto,bypassPermissions']], 'claude/claude-fake-1', 'idle'],
+        [[{ name: 'review', description: 'Review the changes' }], [['effort', ',low,medium,high'], ['mode', 'default,acceptEdits,plan,auto,bypassPermissions']], 'claude/claude-fake-1', 'idle'],
         'the commands and models the program announced give the slash commands, the effort levels of the model and the permission modes; one channel offers no choice of it');
       const usage = evs.filter((e) => e.type === 'usage').pop();
       eq([usage.costUsd, usage.contextWindow], [0.01, 200000], 'the turn\'s cost and the model\'s context window are reported');
@@ -594,6 +638,13 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       await c.setOption('mode', 'acceptEdits');
       const err = await c.setOption('effort', 'huge').then(() => '', (e) => e.message);
       eq([c.options().find((o) => o.id === 'mode').value, err], ['acceptEdits', 'Unknown effort: huge'], 'the permission mode changes, and an effort the program does not take is refused');
+      await c.setModel('claude/default');
+      await c.setOption('effort', 'high');
+      const high = c.options().find((o) => o.id === 'effort').value;
+      await c.setOption('effort', '');
+      eq([high, c.options().find((o) => o.id === 'effort').value, c.options().find((o) => o.id === 'effort').values[0]], ['high', '', { value: '', name: 'Default' }],
+        'an effort is chosen, and the program\'s own level, shown as Default, can be chosen again');
+      await c.setModel('claude/claude-fake-2');
     }
 
     {
@@ -628,6 +679,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       eq([a.reason, b.reason, since(n).filter((e) => e.type === 'text').map((e) => e.delta).join('')], ['endTurn', 'endTurn', 'echo: oneecho: two'], 'a message sent while a turn runs waits for it');
     }
     eq([await engine.session(c.id, { cwd }) === c, await engine.runningElsewhere(c.id)], [true, ''], 'the engine hands out the conversation it runs, which is not running elsewhere');
+    await engine.renameSession(c.id, 'Named here');
+    eq([renames().pop(), c.title], [{ pid: c.pid(), renamed: 'Named here', session: c.id }, 'Named here'], 'a running conversation is renamed through its program');
   } finally {
     sub.dispose();
     await engine.dispose();
@@ -635,12 +688,73 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   await wait(300);
   eq(c.running(), false, 'dispose() ends the engine\'s processes');
 
+  /* Conversations on disk: renaming, copying, deleting and the user's messages */
+  {
+    const sid = '77777777-7777-4777-8777-777777777777';
+    const proj = path.join(config, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
+    fs.mkdirSync(path.join(proj, sid, 'subagents'), { recursive: true });
+    const file = path.join(proj, `${sid}.jsonl`);
+    fs.writeFileSync(file, [
+      JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'First question' }] }, uuid: 'm1', timestamp: '2026-12-01T09:00:00.000Z', cwd }),
+      JSON.stringify({ type: 'assistant', message: { model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: 'First answer' }] }, timestamp: '2026-12-01T09:00:05.000Z', cwd }),
+      JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'Second question' }] }, uuid: 'm2', timestamp: '2026-12-01T09:01:00.000Z', cwd }),
+    ].join('\n'));
+    const e4 = createEngine({ env, storageDir, channels: () => [channel('Fake')] });
+    try {
+      eq([e4.canRename(), e4.canFork(), (await e4.userMessages(sid)).map((m) => [m.messageId, m.text])], [true, true, [['m1', 'First question'], ['m2', 'Second question']]],
+        'the engine renames and copies conversations, and lists the messages the user typed');
+      await e4.renameSession(sid, 'Kept title');
+      const row = (await e4.listSessions()).find((r) => r.id === sid);
+      eq([fs.readFileSync(file, 'utf8').trim().split('\n').pop(), row && row.title], [JSON.stringify({ type: 'custom-title', customTitle: 'Kept title', sessionId: sid }), 'Kept title'],
+        'a conversation no process runs is renamed with a custom-title record, and the list shows the new title');
+      const before = starts().length;
+      const copy = await e4.forkSession(sid);
+      const copied = (await copy.history()).filter((x) => x.type === 'userMessage').map((x) => x.text);
+      const end = await withTimeout(copy.send('go on'), 20000, 'the copy');
+      const s = starts().slice(before).pop() || { args: [] };
+      const at = s.args.indexOf('--resume');
+      eq([copy.id !== sid, copied, end.reason, s.args.slice(at, at + 5)], [true, ['First question', 'Second question'], 'endTurn', ['--resume', sid, '--fork-session', '--session-id', copy.id]],
+        'a copy is a new conversation that shows the other\'s history and starts as a fork of it under its own id');
+      const fresh = await e4.createSession(cwd, {});
+      await fresh.rename('Before the first message');
+      await withTimeout(fresh.send('hi'), 20000, 'the renamed new one');
+      await wait(200);
+      eq([renames().pop(), fresh.title], [{ pid: fresh.pid(), renamed: 'Before the first message', session: fresh.id }, 'Before the first message'],
+        'a new conversation renamed before its first message is renamed once its program has started');
+      await e4.deleteSession(sid);
+      eq([fs.existsSync(file), fs.existsSync(path.join(proj, sid)), (await e4.listSessions()).some((r) => r.id === sid)], [false, false, false],
+        'deleting a conversation removes its transcript and the folder of its subagents, and the list no longer has it');
+      const running = await e4.createSession(cwd, {});
+      await withTimeout(running.send('hi'), 20000, 'the one to delete');
+      const runFile = path.join(proj, `${running.id}.jsonl`);
+      fs.writeFileSync(runFile, JSON.stringify({ type: 'user', message: { role: 'user', content: 'hi' }, timestamp: '2026-12-01T09:00:00.000Z', cwd }) + '\n');
+      await e4.deleteSession(running.id);
+      eq([running.running(), fs.existsSync(runFile)], [false, false], 'a conversation the engine runs is stopped before it is deleted');
+    } finally {
+      await e4.dispose();
+    }
+  }
+
+  /* A program that fails to start because it is not signed in */
+  {
+    const e5 = createEngine({ env, storageDir, channels: () => [{ name: 'Signed out', program: process.execPath, args: ['-e', 'process.stderr.write("Not logged in \u00b7 Please run /login\\n"); process.exit(1)', '--'], env: {} }] });
+    const d = await e5.createSession(cwd, {});
+    const end = await withTimeout(d.send('hi'), 20000, 'the signed-out start');
+    eq([end.reason, end.error && end.error.kind, end.error && end.error.message], ['error', 'auth', 'Not logged in · Please run /login'], 'a program that is not signed in ends the turn with an error of kind auth and its own words');
+    await e5.dispose();
+  }
+
   {
     const other = '44444444-4444-4444-8444-444444444444';
     fs.mkdirSync(path.join(config, 'sessions'), { recursive: true });
     fs.writeFileSync(path.join(config, 'sessions', `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: other, kind: 'interactive', entrypoint: 'claude-vscode' }));
     const e2 = createEngine({ env, storageDir, channels: () => [channel('Fake')] });
     eq(await e2.runningElsewhere(other), 'Claude Code\'s panel', 'a conversation another process has open is named where it runs');
+    const refusals = [];
+    for (const call of [() => e2.renameSession(other, 'x'), () => e2.deleteSession(other), () => e2.forkSession(other)]) {
+      refusals.push(await call().then(() => 'done', (err) => err.code));
+    }
+    eq(refusals, ['elsewhere', 'elsewhere', 'elsewhere'], 'and it is not renamed, deleted or copied here');
     const before = starts().length;
     const d = await e2.session(other, { cwd });
     const end = await withTimeout(d.send('hi'), 10000, 'the refused start');
