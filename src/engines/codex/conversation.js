@@ -16,7 +16,15 @@
  * (index.js), a change of mode goes to Codex's settings for the conversation with thread/settings/update, which Codex
  * keeps with it, and a conversation opened again is in the mode its settings give (modeOf), as Codex reports them;
  * settings that match none of the modes are Custom, as config.toml or another client set them. An app-server without
- * thread/settings/update gets the mode with each turn/start instead. Approval requests and questions from the app-server wait for
+ * thread/settings/update gets the mode with each turn/start instead.
+ *
+ * Plan mode is Codex's collaboration mode `plan`, one of the presets of collaborationMode/list (the option
+ * collaborationMode): Codex works out a plan, which comes as a `plan` item, before it changes anything. As Codex's panel
+ * does it, a change goes to the conversation's settings at once, each turn in plan mode carries the mode with the model
+ * and effort picked here, the first turn after it carries the default mode, and a conversation opened again is in the
+ * mode Codex reports for it. implementPlan() leaves plan mode and asks Codex to carry the plan out.
+ *
+ * Approval requests and questions from the app-server wait for
  * respondPermission() and respondQuestion(); serverRequest/resolved settles one that was answered elsewhere.
  *
  * A command Codex runs through its unified exec can outlive its turn: when the model stops waiting on it, the turn ends
@@ -167,7 +175,9 @@ function markNotices(events) {
  * channel it runs on and every channel's name), moveTo(name, { persisted }) (resolves with the new channel's handle,
  * or rejects), reattach() (resolves with a new handle after the app-server exited), onDispose(id), readFile(path), now,
  * log; windowSent (the model_context_window given to Codex as it loaded the thread, 0 for none) and windowNow() (the
- * window Codex works with for it, 0 when not known: page-info.js).
+ * window Codex works with for it, 0 when not known: page-info.js); keepMode(mode) (the approval mode for the next new
+ * conversation); collaborationModes() (Codex's presets, [{ name, mode }], [] for none) and collaborationMode (the one
+ * Codex reported as it opened the conversation).
  */
 function createConversation(opts) {
   const { now = Date.now, log = () => {} } = opts;
@@ -187,6 +197,13 @@ function createConversation(opts) {
   let mode = modeOf(policy);
   /* The mode's settings for each turn/start, where the app-server cannot keep them in the conversation's settings. */
   let turnSettings = null;
+  /* The collaboration mode, 'plan' or 'default', and whether the next turn is the first after plan mode. */
+  let collab = opts.collaborationMode && opts.collaborationMode.mode === 'plan' ? 'plan' : 'default';
+  let leftPlan = false;
+  const presets = () => (typeof opts.collaborationModes === 'function' ? opts.collaborationModes() || [] : []);
+  /* The collaboration mode `m` as Codex takes it: the preset's kind with the model and effort picked here, and
+     developer_instructions null, for the mode's own. */
+  const collabOf = (m) => ({ mode: m, settings: { model: model || String(thread.model || ''), reasoning_effort: effort || null, developer_instructions: null } });
   let channel = String(opts.channel || '');
   const readFile = opts.readFile || readSmall;
   let title = String(thread.name || thread.preview || '').split('\n')[0];
@@ -459,7 +476,11 @@ function createConversation(opts) {
 
   /* `more` holds the fields of this message alone (contextOf). */
   async function startTurn(input, more = {}) {
-    const params = { threadId: id, input, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(turnSettings || {}), ...more };
+    /* In plan mode the mode carries the model and effort, which then go nowhere else. */
+    const plan = collab === 'plan' ? { collaborationMode: collabOf('plan') } : leftPlan ? { collaborationMode: collabOf('default') } : null;
+    leftPlan = false;
+    const params = { threadId: id, input, ...(model && !(plan && collab === 'plan') ? { model } : {}), ...(effort && !(plan && collab === 'plan') ? { effort } : {}),
+      ...(turnSettings || {}), ...(plan || {}), ...more };
     const end = waitTurnEnd();
     starting++;
     asking++;
@@ -696,6 +717,8 @@ function createConversation(opts) {
       const e = typeof t.effort === 'string' ? t.effort : effort;
       let changed = m !== model || e !== effort;
       model = m; effort = e;
+      const cm = t.collaborationMode && typeof t.collaborationMode === 'object' ? (t.collaborationMode.mode === 'plan' ? 'plan' : 'default') : collab;
+      if (cm !== collab) { collab = cm; changed = true; }
       if (t.approvalPolicy) {
         const next = { approvalPolicy: t.approvalPolicy, sandbox: t.sandboxPolicy || (policy && policy.sandbox) || null,
           approvalsReviewer: t.approvalsReviewer || (policy && policy.approvalsReviewer) || 'user',
@@ -726,7 +749,29 @@ function createConversation(opts) {
     const values = MODES.map((m) => (m.value === 'ask' && readOnly ? { ...m, description: `${m.description}. Codex runs this conversation read only now; choose it to let Codex edit the workspace` } : { ...m }));
     if (mode === 'custom') values.push({ ...CUSTOM, ...(own ? { description: `${CUSTOM.description}: ${own}` } : {}) });
     out.push({ id: 'mode', name: 'Mode', value: mode || '', values });
+    const kinds = presets().filter((x) => x && (x.mode === 'plan' || x.mode === 'default'));
+    if (kinds.some((x) => x.mode === 'plan')) {
+      out.push({ id: 'collaborationMode', name: 'Plan mode', value: collab,
+        values: kinds.map((x) => ({ value: x.mode, name: String(x.name || x.mode), ...(x.mode === 'plan' ? { description: 'Codex works out a plan with you and changes nothing until you say to implement it' } : {}) })) });
+    }
     return out;
+  }
+
+  /* Puts the conversation in collaboration mode `m`, in its settings at once where Codex keeps them. */
+  async function setCollab(m) {
+    if (m !== 'plan' && m !== 'default') return false;
+    if (m === collab) return false;
+    if (settingsKept) {
+      try {
+        await (await live()).request('thread/settings/update', { threadId: id, collaborationMode: collabOf(m) });
+      } catch (e) {
+        if (!unknownMethod(e)) throw e;
+        settingsKept = false;
+      }
+    }
+    leftPlan = collab === 'plan' && m === 'default';
+    collab = m;
+    return true;
   }
 
   /* Puts the conversation in mode `m` of MODES: Codex's settings for it, and with a turn running, its reviewer for that
@@ -769,6 +814,8 @@ function createConversation(opts) {
       keepSettings();
     } else if (optionId === 'mode' && MODE_SETTINGS[value]) {
       if (!(await setMode(value))) return;
+    } else if (optionId === 'collaborationMode' && presets().some((x) => x && x.mode === value)) {
+      if (!(await setCollab(value))) return;
     } else return;
     emit({ type: 'options', options: options() });
   }
@@ -798,6 +845,13 @@ function createConversation(opts) {
     },
     getModel: () => (model ? `codex/${model}` : ''),
     preferEffort(value) { return setOption('effort', value); },
+    /* Leaves plan mode and asks Codex to carry out the plan it proposed, as Codex's panel does when its plan is accepted:
+       `edited`, when given, is the plan as the user changed it, sent in place of the one proposed. Resolves as send(). */
+    async implementPlan(edited) {
+      if (collab === 'plan') { await setCollab('default'); emit({ type: 'options', options: options() }); }
+      const text = typeof edited === 'string' && edited.trim() ? `PLEASE IMPLEMENT THIS PLAN:\n${edited}` : 'Please implement the plan.';
+      return send(text);
+    },
     options,
     setOption,
     /* Whether Codex runs this conversation's tools without asking: in Full access, or in settings of its own that never

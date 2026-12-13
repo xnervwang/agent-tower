@@ -178,6 +178,55 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await engine.dispose(); }
   });
 
+  await section('plan mode', async () => {
+    const collabOf = (conv) => conv.options().find((o) => o.id === 'collaborationMode');
+    const mask = (mode) => ({ mode, settings: { model: 'gpt-test', reasoning_effort: 'medium', developer_instructions: null } });
+    let engine = engineWith();
+    let id = '';
+    try {
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      id = conv.id;
+      const c = collabOf(conv);
+      eq(c && [c.value, c.values.map((v) => [v.value, v.name])], ['default', [['plan', 'Plan'], ['default', 'Default']]], 'plan mode is an option, from Codex\'s presets');
+      await conv.setOption('collaborationMode', 'plan');
+      eq(sent('thread/settings/update').pop(), { threadId: conv.id, collaborationMode: mask('plan') }, 'turning it on goes to the conversation\'s settings at once');
+      await conv.send('count');
+      const planned = sent('turn/start').pop() || {};
+      eq([planned.collaborationMode, 'model' in planned, 'effort' in planned], [mask('plan'), false, false],
+        'a turn in plan mode carries the mode with the model and effort picked here, as Codex\'s panel sends it');
+      await conv.setOption('collaborationMode', 'default');
+      await conv.send('count');
+      const after = sent('turn/start').pop() || {};
+      eq([after.collaborationMode, after.model], [mask('default'), 'gpt-test'], 'the first turn after it carries the default mode');
+      await conv.send('count');
+      eq('collaborationMode' in (sent('turn/start').pop() || {}), false, 'and later turns carry none');
+      await conv.setOption('collaborationMode', 'plan');
+      conv.dispose();
+    } finally { await engine.dispose(); }
+
+    engine = engineWith();
+    try {
+      const again = await engine.session(id, { cwd: '/w' });
+      eq(collabOf(again).value, 'plan', 'a conversation opened again is in the mode Codex reports for it');
+      const n = sent('turn/start').length;
+      await again.implementPlan();
+      const go = sent('turn/start').pop() || {};
+      eq([sent('turn/start').length - n, go.input[0].text, collabOf(again).value, sent('thread/settings/update').pop().collaborationMode.mode],
+        [1, 'Please implement the plan.', 'default', 'default'], 'implementing the plan leaves plan mode and asks Codex to carry it out');
+      await again.implementPlan('1. Add the flag.');
+      eq((sent('turn/start').pop() || {}).input[0].text, 'PLEASE IMPLEMENT THIS PLAN:\n1. Add the flag.', 'or to carry out the plan as the user changed it');
+      eq(['implementPlan', 'forkThrough', 'undoTurnChanges', 'reapplyTurnChanges'].map((k) => again.remoteCalls.includes(k)), [true, true, true, true],
+        'a window reaches these through the conversation host');
+      eq(['forkBefore', 'rewindStage', 'rewindCommit', 'rewindClear'].map((k) => engine.remoteCalls.includes(k)), [true, true, true, true], 'and the engine\'s through its own calls');
+      again.dispose();
+    } finally { await engine.dispose(); }
+
+    const mapper = require(path.join(dir, 'mapper.js'));
+    const replay = mapper.historyEvents({ id: 'th', turns: [{ id: 't1', status: 'completed', items: [{ type: 'plan', id: 'p1', text: '# Dry run\n\n1. Add a flag.\n' }, { type: 'agentMessage', id: 'a1', text: 'Here is the plan.' }] }] });
+    const card = replay.find((e) => e.type === 'other' && e.kind === 'plan');
+    eq(card && [card.id, card.status, card.text], ['plan:p1', 'done', '# Dry run\n\n1. Add a flag.\n'], 'a proposed plan reaches the page as an other row of kind plan with its markdown');
+  });
+
   await section('the IDE\'s context with a message', async () => {
     const engine = engineWith();
     try {

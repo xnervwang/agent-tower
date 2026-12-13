@@ -38,7 +38,7 @@ const FEATURES = require('./features');
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
    the parts' methods) a window may make there. */
 const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup']);
-const REMOTE_CALLS = Object.freeze(['stopBackground']);
+const REMOTE_CALLS = Object.freeze(['stopBackground', 'implementPlan']);
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
    window keeps (Account & usage), told by the host's meta (canTemporary), or used only inside the engine. */
 const LOCAL_ONLY = Object.freeze(['accountInfo', 'onDidChangeAccountInfo', 'canTemporary', 'wakeupMessage', 'checkWakeups']);
@@ -315,6 +315,23 @@ function createEngine(ctx = {}) {
     return entry.ready;
   }
 
+  /* Codex's collaboration mode presets on handle `s`, read once as Codex's panel reads them: [{ name, mode }], one for
+     each of plan and default, plan first; [] where the app-server has none. */
+  function collabList(s) {
+    if (!s._collab) {
+      s._collab = s.request('collaborationMode/list', {}).then((r) => {
+        const seen = {};
+        for (const m of (r && Array.isArray(r.data) ? r.data : [])) {
+          if (!m || m.mode == null) continue;
+          const kind = m.mode === 'plan' ? 'plan' : 'default';
+          if (!seen[kind]) seen[kind] = { name: String(m.name || kind), mode: kind };
+        }
+        return ['plan', 'default'].map((k) => seen[k]).filter(Boolean);
+      }, (e) => { log(`collaborationMode/list: ${e.message}`); return []; }).then((list) => { s._collabList = list; return list; });
+    }
+    return s._collab;
+  }
+
   async function modelList(s) {
     if (models.length && Date.now() - modelsAt < 5 * 60 * 1000) return models;
     const out = [];
@@ -432,6 +449,8 @@ function createEngine(ctx = {}) {
       server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, policy: extra.policy, log, models: () => models,
       windowSent: windowSentOf(extra.config),
       keepMode,
+      collaborationModes: () => (conv && conv._server && conv._server._collabList) || s._collabList || [],
+      collaborationMode: extra.collaborationMode || null,
       windowNow: () => { const w = windows(); return w ? w.now(conv) : 0; },
       channel: channelName,
       channels: () => channelsOf().map((c) => c.name),
@@ -600,7 +619,7 @@ function createEngine(ctx = {}) {
     async createSession(cwd, opts = {}) {
       const channel = pick(opts.channel);
       const s = await server(channel.name);
-      await modelList(s).catch((e) => log(`model/list: ${e.message}`));
+      await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s)]);
       const model = opts.model ? String(opts.model).replace(/^codex\//, '') : '';
       /* A temporary conversation is an ordinary thread (src/engines/codex/temporary.js); only the record of the ones
          sent no message says it was started as one. */
@@ -626,7 +645,7 @@ function createEngine(ctx = {}) {
       const kept = await stillUnsent(id, s);
       const h = kept ? null : holderInfo(id, s);
       if (h && !h.leaving) throw heldError(id, h);
-      await modelList(s).catch((e) => log(`model/list: ${e.message}`));
+      await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s)]);
       const waitMs = h ? (Number.isFinite(ctx.leavingWaitMs) ? ctx.leavingWaitMs : LEAVING_WAIT_MS)
         : kept || seesLocks({ proc: ctx.proc || '/proc' }) ? (Number.isFinite(ctx.openWaitMs) ? ctx.openWaitMs : OPEN_WAIT_MS) : 0;
       if (h) log(`opening ${id}: still held by ${h.where}; waiting up to ${Math.round(waitMs / 1000)} s for it to let go`);
@@ -650,7 +669,7 @@ function createEngine(ctx = {}) {
       }
       unsent.drop(id);
       noteModel(id, r.model);
-      return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config });
+      return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config, collaborationMode: r.collaborationMode || null });
     },
     async runningElsewhere(id) {
       if (open.has(id) || (unsent.get(id) && await stillUnsent(id, await server()))) return '';
