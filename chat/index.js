@@ -347,7 +347,14 @@ function start(context, log, gate, channel, core) {
   /* Set once the session manager exists: changes a conversation's model for a supervisor. */
   let modelChanges = null;
   const modelFiles = createModelFiles({ dir: (id) => planDirOf(id), models: (current) => models.shown(current),
-    told: (id, change, rec) => { if (modelChanges) modelChanges.told(id, change, rec); }, log });
+    told: (id, change, rec) => { if (modelChanges) modelChanges.told(id, change, rec); },
+    /* A Claude Code or Codex conversation's file names that agent's source and its models as that agent does
+       (docs/protocol.md, Model files). */
+    as: (id) => {
+      const a = engineAgents.AGENTS.find((x) => x.engine === backend.engineOf(id));
+      return a ? { agent: a.id, prefix: `${a.engine}/` } : null;
+    },
+    log });
   /* The plugin's message_conversation calls, for Agent Plus's madeRequest(). */
   const engineOfId = (id) => { try { return backend.engineOf(id) || 'opencode'; } catch (_) { return 'opencode'; } };
   const messageChecks = createMessageChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log });
