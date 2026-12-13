@@ -6,7 +6,7 @@
 /*
  * The feature lists of the two window tests against their steps and this extension's package.json:
  * test/vscode/ui-features.json for test/vscode/ui.js, with every setting, command and view but the chat pages', and
- * test/vscode/chat/ui-features.json for test/vscode/chat/run.js, with the chat pages' settings and commands
+ * test/vscode/chat/ui-features.json for test/vscode/chat/run.js, with the chat pages' settings, commands and views
  * (agentPlus.chat.*). No setting, command or view is left out of its list, a feature with no step says why the window
  * cannot show it, and the steps of a feature change each setting, run each command and read each view it lists.
  *
@@ -110,14 +110,14 @@ module.exports = async ({ eq, root }) => {
   verify(eq, { what: 'ui-features.json', test: 'ui.js',
     features: JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'ui-features.json'), 'utf8')),
     byName, looks: new Set([...source.matchAll(/\blook\(\s*'([a-z0-9-]+)'/g)].map((m) => m[1])),
-    settings: settings.filter(ours), commands: commands.filter(ours), views,
+    settings: settings.filter(ours), commands: commands.filter(ours), views: views.filter(ours),
     settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'`), commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'`) });
 
   const chat = chatSteps(path.join(root, 'test', 'vscode', 'chat'));
   verify(eq, { what: 'chat/ui-features.json', test: 'chat/run.js',
     features: JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'chat', 'ui-features.json'), 'utf8')),
     byName: chat.byName, looks: chat.looks,
-    settings: settings.filter((s) => !ours(s)), commands: commands.filter((c) => !ours(c)), views: [],
+    settings: settings.filter((s) => !ours(s)), commands: commands.filter((c) => !ours(c)), views: views.filter((v) => !ours(v)),
     settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'|'${key}'\\s*:`),
     commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'|\\bexecuteCommand\\(\\s*["']${c}["']`) });
 };

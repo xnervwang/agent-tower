@@ -11,8 +11,9 @@
  *
  *   conversations  the ones of this engine open in this window (deps.manager)
  *   session list   this engine's rows of backend.listSessions() in the window's folders, with the state of those
- *                  open here; open, create, rename and delete
- *   tabs           a chat tab's resource names its conversation (deps.sessionOfUri)
+ *                  open here; open and create, in a tab or the sidebar (src/host/chat-sidebar.js), rename and delete
+ *   tabs           a chat tab's resource names its conversation (deps.sessionOfUri); shownIn() names the sidebar for
+ *                  the conversation the sidebar shows
  *   focus          reported when a chat tab of one of these conversations comes to the front
  *   plans          the work plan plugin's data folder in that agent's home (Claude Code's configuration folder,
  *                  Codex's CODEX_HOME), as planDirFor() picks it
@@ -44,9 +45,11 @@
  *                           engineOf(id), renameSession(id, title), deleteSession(id)
  *   manager                 src/host/session-manager.js: has(id), snapshot(id), list(), send(id, text), panelOf(id),
  *                           onDidChange
- *   open(id)                Promise<boolean>: opens the conversation in a chat tab of this window
- *   closeTabs(id)           Promise: closes the chat tabs of the conversation in this window
- *   create(engine)          Promise of the new conversation's id, or ''
+ *   open(id, where)         Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'
+ *   closeTabs(id)           Promise: closes the chat tabs of the conversation in this window, and the sidebar's when
+ *                           it shows the conversation
+ *   create(engine, where)   Promise of the new conversation's id, or ''; it opens in a tab or the sidebar
+ *   shownIn(id)             optional: 'sidebar' for the conversation the sidebar shows, else 'tab'
  *   isChatTab(tab), sessionOfUri(uri)   src/host/agentplus-source.js
  *   folders()               the window's folders as paths
  *   installed(extensionId)
@@ -77,7 +80,9 @@ const AGENTS = Object.freeze([
     home: (env, home) => env.CODEX_HOME || path.join(home, '.codex'),
     logo: { extension: 'openai.chatgpt', light: 'resources/blossom-black.svg', dark: 'resources/blossom-white.svg' } },
 ]);
-const ACTIONS = Object.freeze({ open: Object.freeze(['tab']), create: Object.freeze(['tab']), rename: true, delete: true, close: true, own: Object.freeze([]) });
+const ACTIONS = Object.freeze({ open: Object.freeze(['tab', 'sidebar']), create: Object.freeze(['tab', 'sidebar']), rename: true, delete: true, close: true,
+  own: Object.freeze([]) });
+const placeOf = (args) => (args && args.where === 'sidebar' ? 'sidebar' : 'tab');
 /* Agent Plus waits ten seconds for a prefill and takes no answer as 'uncertain'; these answer a little before that. */
 const PREFILL_MS = 9500;
 const DRAFT_MS = 9500;
@@ -296,7 +301,7 @@ function createEngineSource(agent, deps) {
     try {
       if (action === 'open') {
         if (!mine(id)) return { sessionId: id, outcome: 'refused', reason: `this is not a ${agent.label} conversation` };
-        return { sessionId: id, outcome: (await deps.open(id)) === true ? 'done' : 'failed', reason: '' };
+        return { sessionId: id, outcome: (await deps.open(id, placeOf(args))) === true ? 'done' : 'failed', reason: '' };
       }
       if (action === 'rename') {
         const title = String((args && args.title) || '').replace(/\s+/g, ' ').trim();
@@ -328,7 +333,7 @@ function createEngineSource(agent, deps) {
     if (!trusted()) return { results: (sessionIds || []).map((id) => ({ sessionId: id, outcome: 'refused', reason: 'the workspace is not trusted' })) };
     if (action === 'create') {
       try {
-        const id = await deps.create(agent.engine);
+        const id = await deps.create(agent.engine, placeOf(args));
         return { results: [{ sessionId: typeof id === 'string' ? id : '', outcome: 'done', reason: '' }] };
       } catch (e) {
         return { results: [{ sessionId: '', outcome: 'failed', reason: String((e && e.message) || e).slice(0, 300) }] };
@@ -355,7 +360,7 @@ function createEngineSource(agent, deps) {
   const source = {
     protocol: PROTOCOL,
     get features() {
-      return Object.freeze(['sessions', 'shows', 'openHere', ...(messages ? ['messages'] : []), ...(supervise ? ['supervise'] : []),
+      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(messages ? ['messages'] : []), ...(supervise ? ['supervise'] : []),
         ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : [])]);
     },
     id: agent.id,
@@ -400,6 +405,10 @@ function createEngineSource(agent, deps) {
       try { p.reveal(p.viewColumn); return Promise.resolve(true); } catch (_) { return Promise.resolve(false); }
     },
     shows: (sessionId) => mine(sessionId) && !!(deps.manager.panelOf && deps.manager.panelOf(sessionId)),
+    shownIn: (sessionId) => {
+      if (!source.shows(sessionId)) return '';
+      try { return deps.shownIn ? deps.shownIn(sessionId) : 'tab'; } catch (_) { return ''; }
+    },
     openHere(sessionId) {
       if (!trusted() || !mine(sessionId)) return Promise.resolve(false);
       return Promise.resolve().then(() => deps.open(sessionId)).then((r) => r === true, () => false);

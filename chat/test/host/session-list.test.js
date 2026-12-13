@@ -54,7 +54,7 @@ test('through extension.js: the session list\'s rows and actions for a conversat
   for (const k of ['listSessions', 'onDidChangeSessions', 'runSessionAction', 'describeDeletion', 'wantSessionDetail', 'importSessions', 'noteSeen', 'accountInfo', 'onDidChangeAccountInfo', 'sessionsNotice', 'onDidChangeSessionsNotice']) {
     assert.ok(source[k], `the source has ${k}`);
   }
-  assert.deepStrictEqual(source.sessionActions.open, ['tab']);
+  assert.deepStrictEqual(source.sessionActions.open, ['tab', 'sidebar']);
 
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());

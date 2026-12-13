@@ -50,9 +50,10 @@
  * the call is confirmed; resumeConversation() then reopens the idle one with a message, and the conversation replies
  * (lib/conversation-actions.js). Agent Plus's setModel() moves a conversation to another model and effort: its picker
  * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). Last, the
- * Command Palette's commands no other step runs (lib/palette.js), and Deny and Allow in This Project in a diff's title
- * bar (lib/diff-answers.js). test/vscode/chat/ui-features.json lists what the steps cover, with each setting and
- * command of the chat pages, and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
+ * Command Palette's commands no other step runs (lib/palette.js), Deny and Allow in This Project in a diff's title
+ * bar (lib/diff-answers.js), and a conversation in the chat page in the side bar (lib/sidebar.js).
+ * test/vscode/chat/ui-features.json lists what the steps cover, with each setting, command and view of the chat pages,
+ * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
  * offers, and its tab offers Fork but not Rename. The plugin writes what it does to <out>/plugin.jsonl
  * (AGENT_PLUS_CHAT_PLAN_LOG). After its own steps, the fake run also goes through the OpenCode 2 steps: with
@@ -2900,6 +2901,7 @@ async function main() {
     if (!real && step('supervisor-model')) await require('./lib/supervisor-model').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('palette')) await require('./lib/palette').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('diff-answers')) await require('./lib/diff-answers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('sidebar')) await require('./lib/sidebar').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

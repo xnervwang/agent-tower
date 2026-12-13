@@ -11,6 +11,7 @@
  *
  *   src/host/chat-editor.js       a chat tab is the custom editor agentPlus.chat.chat of agentpluschat-session:/<session id>
  *   src/host/chat-group.js        the editor group a conversation opens in
+ *   src/host/chat-sidebar.js      the chat page in the side bar, one conversation of any agent at a time
  *   src/host/session-manager.js   the conversations open in this window, one window each (src/host/locks.js)
  *   src/host/provider-config.js   the settings OpenCode starts with, the Bedrock API key
  *   src/host/models.js            the models OpenCode offers, and the picker
@@ -62,6 +63,7 @@ const { withModelChoice } = require('./src/host/model-choice');
 const { createProviderConfig } = require('./src/host/provider-config');
 const { historyFor } = require('./src/host/history');
 const { ChatEditorProvider } = require('./src/host/chat-editor');
+const chatSidebar = require('./src/host/chat-sidebar');
 const { createInterrupted } = require('./src/host/interrupted');
 const { logoFiles, tabIcons } = require('./src/host/logo');
 const marks = require('./src/shared/title-marks');
@@ -155,8 +157,10 @@ function activate(context, { core = null } = {}) {
   const channel = vscode.window.createOutputChannel(`${brand.displayName} Chat`, { log: true });
   const log = (line) => channel.info(String(line));
   context.subscriptions.push(channel);
-  const gate = createTrustGate({ vscode, viewType: ap.VIEW_TYPE, commands: COMMANDS, log });
+  const gate = createTrustGate({ vscode, viewType: ap.VIEW_TYPE, views: chatSidebar.VIEWS, commands: COMMANDS, log });
   context.subscriptions.push(gate);
+  /* Where VS Code has no secondary side bar, the sidebar's view is in an activity bar container of its own. */
+  if (!chatSidebar.hasSecondary(vscode.version)) Promise.resolve(vscode.commands.executeCommand('setContext', chatSidebar.NO_SECONDARY, true)).catch(() => {});
   /* The window tests' handle; its other members come with start(). */
   const api = process.env.AGENT_PLUS_CHAT_TEST_CONTROL ? { test: { restricted: () => !gate.started, waitingTabs: () => gate.waiting() } } : undefined;
   gate.whenTrusted(() => {
@@ -899,12 +903,13 @@ function start(context, log, gate, channel, core) {
     tell('This conversation was taken over by another VS Code window.');
   });
 
-  /* Brings the conversation's tab in this window to the front, or opens a new one. Returns false when another window
-     has it open and does not let go. */
-  async function openSession(id) {
+  /* Brings the conversation's tab or the sidebar showing it in this window to the front, or opens it in a new tab or,
+     with `where` 'sidebar', in the sidebar. Returns false when another window has it open and does not let go. */
+  async function openSession(id, where = 'tab') {
     const panel = manager.panelOf(id);
     if (panel) { panel.reveal(panel.viewColumn); return true; }
     if (locks.holder(id) && !(await takeOver(id))) return false;
+    if (where === 'sidebar') return sidebar.open(id);
     /* A tab restored after a reload and not shown since has no page yet, and its resource may carry an older title:
        that tab is brought to the front rather than a second one opened beside it. */
     const tab = chatTabs(id)[0];
@@ -982,20 +987,21 @@ function start(context, log, gate, channel, core) {
    */
   function replaceNotKept(id, e) {
     const tabs = chatTabs(id);
-    if (!tabs.length) return;
+    const inSidebar = sidebar.current() === id;
+    if (!tabs.length && !inSidebar) return;
     log(`${id} was never kept by ${e.engine || 'its program'}; starting a new conversation in its place`);
     setTimeout(async () => {
       try {
-        const next = await newConversationId({ engine: e.engine || '', temporary: e.temporary === true });
+        const next = await newConversationId({ engine: e.engine || '', temporary: e.temporary === true, where: inSidebar && !tabs.length ? 'sidebar' : 'tab' });
         if (next) for (const t of chatTabs(id)) await vscode.window.tabGroups.close(t, true);
       } catch (err) { log(`replacing ${id} failed: ${(err && err.message) || err}`); }
     }, 0);
   }
 
-  /* Starts a conversation and opens its tab; resolves with its id, or '' when either failed. A temporary one's id is
-     returned even if its tab did not open: Agent Plus registers it and later deletes it like any closed temporary
-     conversation. */
-  async function newConversationId({ temporary: temp = false, engine: asked = '' } = {}) {
+  /* Starts a conversation and opens its tab, or with `where` 'sidebar' shows it in the sidebar; resolves with its id, or
+     '' when either failed. A temporary one's id is returned even if its tab did not open: Agent Plus registers it and
+     later deletes it like any closed temporary conversation. */
+  async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab' } = {}) {
     let s;
     const model = named();
     const setting = String(vscode.workspace.getConfiguration(brand.prefix).get('engine') || 'opencode');
@@ -1011,7 +1017,7 @@ function start(context, log, gate, channel, core) {
     titleRecords.noteCreated(s.id);
     made.set(s.id, s);
     if (temp) temps.starting(s.id);
-    return (await openSession(s.id)) || temp ? s.id : '';
+    return (await openSession(s.id, where)) || temp ? s.id : '';
   }
   const newConversation = () => newConversationId().then((id) => !!id);
 
@@ -1107,6 +1113,20 @@ function start(context, log, gate, channel, core) {
     log,
   });
   gate.useEditor(editor);
+  /* The chat page in the side bar opens its conversations through the same editor. */
+  const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id),
+    memo: context.workspaceState, start: () => newConversationId({ where: 'sidebar' }), log });
+  subs.push(sidebar);
+  gate.useView(sidebar.provider);
+  const shownIn = (id) => (sidebar.current() === id ? 'sidebar' : 'tab');
+  /* Closes the conversation's chat tabs, and the sidebar's when it shows the conversation. */
+  const closeShown = async (id) => {
+    const tabs = chatTabs(id);
+    /* `true` keeps the focus where the user has it, for example in a supervisor's message box. */
+    const closed = tabs.length ? (await vscode.window.tabGroups.close(tabs, true)) !== false : true;
+    if (sidebar.current() === id) sidebar.close();
+    return closed;
+  };
 
   /* Deleting a session also removes its plan files and scratch folder, since Agent Plus only reads the plans folder and
      nothing else clears them. */
@@ -1142,6 +1162,8 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex' }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar' }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),
     vscode.commands.registerCommand(`${brand.prefix}.openConversation`, (arg) => {
       const id = typeof arg === 'string' ? arg : arg && arg.id;
       return id ? openSession(id) : pickConversation();
@@ -1331,8 +1353,8 @@ function start(context, log, gate, channel, core) {
     otherWindows: () => windows.readAll(),
     steward: (id) => crowns.has(id),
     onPoll: () => crowns.check(),
-    open: (id) => openSession(id),
-    create: (where, opts) => newConversationId(opts),
+    open: (id, where) => openSession(id, where),
+    create: (where, opts) => newConversationId({ ...opts, where }),
     canRename: () => backend.canRename(),
     rename: (id, title) => renameConversation(id, title),
     records: titleRecords,
@@ -1347,9 +1369,8 @@ function start(context, log, gate, channel, core) {
       forget: (id) => { drafts.delete(id); made.delete(id); titles.delete(id); folders.delete(id); autoEdit.set(id, false); unwatched.forget(id); nudge(); },
       log,
     }),
-    tabbed: (id) => chatTabs(id).length > 0,
-    /* `true` keeps the focus where the user has it, for example in a supervisor's message box. */
-    closeTabs: async (id) => (await vscode.window.tabGroups.close(chatTabs(id), true)) !== false,
+    tabbed: (id) => chatTabs(id).length > 0 || sidebar.current() === id,
+    closeTabs: (id) => closeShown(id),
     canFork: () => backend.canFork(),
     fork: async (id) => { const f = await backend.forkSession(id); titleRecords.noteCreated(f.id); folders.set(f.id, f.cwd); log(`forked ${id} as ${f.id}`); return openSession(f.id); },
     markViewed: (id, idle) => sessionIndex.view(id, idle),
@@ -1396,6 +1417,7 @@ function start(context, log, gate, channel, core) {
     },
     reveal: async (id) => { const p = manager.panelOf(id); if (!p) return false; p.reveal(p.viewColumn); return true; },
     openHere: (id) => openSession(id),
+    shownIn,
     prefill: (id, text, deadline) => prefill(id, text, deadline),
     trusted: () => vscode.workspace.isTrusted,
     hidden: (id) => backend.isChild(id),
@@ -1543,9 +1565,9 @@ function start(context, log, gate, channel, core) {
   const startEngineSources = () => {
     if (!core || engineSources) return !!engineSources;
     try {
-      engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, open: (id) => openSession(id),
-        closeTabs: async (id) => { for (const t of chatTabs(id)) await vscode.window.tabGroups.close(t, true); },
-        create: (engine) => newConversationId({ engine }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
+      engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, open: (id, where) => openSession(id, where),
+        closeTabs: (id) => closeShown(id), shownIn,
+        create: (engine, where) => newConversationId({ engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
         installed: (extensionId) => !!vscode.extensions.getExtension(extensionId),
         messages: {
@@ -1609,6 +1631,7 @@ function start(context, log, gate, channel, core) {
         },
       },
       chatPages: () => [...chats].map((c) => c.conversation && c.conversation.id).filter(Boolean),
+      sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId }),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
       /* Tells the session list's source that what it reads changed, as a DB change or another window would. */
       sessionsChanged: () => { sessionSource.changed(); return true; },

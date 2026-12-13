@@ -86,14 +86,20 @@ test('through extension.js: a chat page\'s links to other conversations, and del
   extension.deactivate();
 });
 
-test('package.json: no view, view menu or list command of the chat pages, and conversation links on by default', () => {
+test('package.json: the chat pages\' only view is the sidebar\'s, in the secondary side bar or its own container, no list command, and conversation links on by default', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   const c = pkg.contributes;
   const chat = (id) => typeof id === 'string' && id.startsWith('agentPlus.chat.');
-  assert.deepStrictEqual(Object.values(c.viewsContainers || {}).flat().map((v) => v.id).filter(chat), []);
-  assert.deepStrictEqual(Object.values(c.views || {}).flat().map((v) => v.id).filter(chat), []);
+  assert.deepStrictEqual(Object.values(c.views || {}).flat().map((v) => v.id).filter(chat), ['agentPlus.chat.sidebar', 'agentPlus.chat.sidebarSecondary']);
+  /* One of the two shows, as VS Code has a secondary side bar or not. */
+  assert.deepStrictEqual(c.views.agentPlusChat.map((v) => [v.type, v.id, v.when]), [['webview', 'agentPlus.chat.sidebar', 'agentPlus.chat.noSecondarySidebar']]);
+  assert.deepStrictEqual(c.views.agentPlusChatSecondary.map((v) => [v.type, v.id, v.when]), [['webview', 'agentPlus.chat.sidebarSecondary', '!agentPlus.chat.noSecondarySidebar']]);
+  assert.deepStrictEqual(c.viewsContainers.activitybar.filter((v) => v.id === 'agentPlusChat').map((v) => v.when), ['agentPlus.chat.noSecondarySidebar']);
+  assert.deepStrictEqual(c.viewsContainers.secondarySidebar.map((v) => [v.id, v.when]), [['agentPlusChatSecondary', '!agentPlus.chat.noSecondarySidebar']]);
   assert.deepStrictEqual((c.viewsWelcome || []).map((w) => w.view).filter(chat), []);
-  assert.deepStrictEqual((c.menus['view/title'] || []).map((m) => m.command).filter(chat), []);
+  assert.deepStrictEqual((c.menus['view/title'] || []).filter((m) => chat(m.command)).map((m) => m.command),
+    ['agentPlus.chat.newConversationInSidebar', 'agentPlus.chat.closeSidebarConversation']);
+  assert.ok((c.menus['view/title'] || []).filter((m) => chat(m.command)).every((m) => m.when.includes('view == agentPlus.chat.sidebar || view == agentPlus.chat.sidebarSecondary')));
   assert.deepStrictEqual((c.menus['view/item/context'] || []).map((m) => m.command).filter(chat), []);
   for (const id of ['agentPlus.chat.findConversation', 'agentPlus.chat.clearRecentlyClosed', 'agentPlus.chat.deleteConversation']) {
     assert.ok(!c.commands.some((x) => x.command === id), id);

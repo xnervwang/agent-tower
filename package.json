@@ -184,6 +184,18 @@
         "category": "Agent Plus"
       },
       {
+        "command": "agentPlus.chat.newConversationInSidebar",
+        "title": "New Conversation in the Sidebar",
+        "category": "Agent Plus",
+        "icon": "$(add)"
+      },
+      {
+        "command": "agentPlus.chat.closeSidebarConversation",
+        "title": "Close the Sidebar's Conversation",
+        "category": "Agent Plus",
+        "icon": "$(close)"
+      },
+      {
         "command": "agentPlus.chat.openConversation",
         "title": "Open Conversation",
         "category": "Agent Plus"
@@ -314,6 +326,12 @@
           "id": "agentPlus",
           "title": "Agent Plus",
           "icon": "images/sidebar.svg"
+        },
+        {
+          "id": "agentPlusChat",
+          "title": "Agent Plus Chat",
+          "icon": "images/sidebar.svg",
+          "when": "agentPlus.chat.noSecondarySidebar"
         }
       ],
       "panel": [
@@ -321,6 +339,14 @@
           "id": "agentPlusPanel",
           "title": "Conversations",
           "icon": "images/sidebar.svg"
+        }
+      ],
+      "secondarySidebar": [
+        {
+          "id": "agentPlusChatSecondary",
+          "title": "Agent Plus Chat",
+          "icon": "images/sidebar.svg",
+          "when": "!agentPlus.chat.noSecondarySidebar"
         }
       ]
     },
@@ -351,6 +377,22 @@
           "id": "agentPlus.sessions",
           "name": "Agent Plus - Conversations",
           "when": "!agentPlus.alone"
+        }
+      ],
+      "agentPlusChat": [
+        {
+          "type": "webview",
+          "id": "agentPlus.chat.sidebar",
+          "name": "Agent Plus Chat",
+          "when": "agentPlus.chat.noSecondarySidebar"
+        }
+      ],
+      "agentPlusChatSecondary": [
+        {
+          "type": "webview",
+          "id": "agentPlus.chat.sidebarSecondary",
+          "name": "Agent Plus Chat",
+          "when": "!agentPlus.chat.noSecondarySidebar"
         }
       ]
     },
@@ -405,6 +447,16 @@
           "command": "agentPlus.findConversation",
           "when": "view == agentPlus.sessions",
           "group": "2_closed@1"
+        },
+        {
+          "command": "agentPlus.chat.newConversationInSidebar",
+          "when": "(view == agentPlus.chat.sidebar || view == agentPlus.chat.sidebarSecondary) && isWorkspaceTrusted",
+          "group": "navigation@0"
+        },
+        {
+          "command": "agentPlus.chat.closeSidebarConversation",
+          "when": "(view == agentPlus.chat.sidebar || view == agentPlus.chat.sidebarSecondary) && agentPlus.chat.sidebarShows",
+          "group": "navigation@1"
         }
       ],
       "view/item/context": [
@@ -512,6 +564,14 @@
         {
           "command": "agentPlus.chat.newConversation",
           "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.newConversationInSidebar",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.closeSidebarConversation",
+          "when": "agentPlus.chat.sidebarShows && isWorkspaceTrusted"
         },
         {
           "command": "agentPlus.chat.chooseModel",
