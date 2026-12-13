@@ -608,3 +608,19 @@ test("a supervisor's quiet reply, a lone dash or [[quiet]], is kept as a reply m
   const thought = run([{ type: 'turnStart', turnId: 't1', at: T0 }, { type: 'reasoning', delta: '-' }]).items[0];
   assert.equal('quiet' in thought, false, 'only replies');
 });
+
+test('the context in use is broken down by kind of token, from the counts of the call that left it', () => {
+  const head = (...usage) => vm.head(run([{ type: 'turnStart', turnId: 't1', at: T0 }, ...usage.map((u) => ({ type: 'usage', ...u }))]));
+  assert.equal(head({ input: 2, cacheRead: 21000, cacheWrite: 1500, output: 8, contextUsed: 22510 }).contextBreakdown,
+    'Input: 2 tokens\nCache read: 21,000 tokens\nCache write: 1,500 tokens\nOutput: 8 tokens', 'Claude Code: the counts add up to the context');
+  assert.equal(head({ input: 50000, cacheRead: 40000, cacheWrite: 0, output: 300, contextUsed: 50000 }).contextBreakdown,
+    'Input: 50,000 tokens, 40,000 read from the cache\nOutput: 300 tokens', 'Codex: the input holds the cached tokens');
+  assert.equal(head({ input: 1, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed: 1 }).contextBreakdown, 'Input: 1 token', 'a kind without a count is left out');
+  assert.equal(head({ input: 0, output: 0, contextUsed: 9000 }).contextBreakdown, '', 'no counts');
+  assert.equal(head({ input: 3, cacheRead: 1100, output: 6, contextUsed: 1109 }, { input: 5, cacheRead: 2100, cacheWrite: 50, output: 14, contextUsed: 1109, costUsd: 0.2 }).contextBreakdown,
+    'Input: 3 tokens\nCache read: 1,100 tokens\nOutput: 6 tokens', "a whole turn's counts leave the last call's");
+  assert.equal(head({ input: 3, cacheRead: 1100, output: 6, contextUsed: 1109 }, { input: 0, output: 0, contextUsed: 4000 }).contextBreakdown, '',
+    'none once the context has changed since those counts');
+  const back = vm.fromRecords([{ kind: 'usage', at: 10, input: 4, output: 2, cacheRead: 100, cacheWrite: 0 }]);
+  assert.equal(vm.head(back).contextBreakdown, 'Input: 4 tokens\nCache read: 100 tokens\nOutput: 2 tokens', 'a saved conversation');
+});

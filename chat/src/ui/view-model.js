@@ -28,6 +28,10 @@
  * call ends, its `doneAt`; the page draws the question in the call's place. A call that starts a subagent carries its
  * `prompt`.
  *
+ * head().contextBreakdown is the context in use by kind of token, a line for each kind with a count ('' when the latest
+ * counts are not those of the call that left the context, such as a whole turn's): from the usage event that gave the
+ * context its size.
+ *
  * What still runs in the background goes to the page in head().background, each with the item it is drawn on:
  * subagents not done yet, and shell commands the agent moved to the background (`background` events).
  *
@@ -107,6 +111,7 @@ function initialState() {
     turnBy: '',
     engine: 'opencode',
     loose: null,
+    usage: null,
   };
 }
 
@@ -194,6 +199,39 @@ function shortModel(id) {
   s = s.replace(REGION_PREFIX, '').replace(/^[a-z][a-z-]*\./, '');
   s = s.replace(/-v\d+(:\d+)?$/, '').replace(/-\d+:\d+$/, '').replace(/:\d+$/, '');
   return region ? `${s} (${REGIONS[region[1]]})` : s;
+}
+
+/* The token counts of one model call, from a usage event whose counts add up to its context, as Claude Code and OpenCode
+   report them (`inInput` false), or whose input is the context and holds the cached tokens, as Codex reports them
+   (`inInput` true). Counts that add up to neither, such as a whole turn's, give null. */
+function usageParts(ev) {
+  const n = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
+  const p = { input: n(ev.input), cacheRead: n(ev.cacheRead), cacheWrite: n(ev.cacheWrite), output: n(ev.output) };
+  const used = n(ev.contextUsed);
+  const sum = p.input + p.cacheRead + p.cacheWrite + p.output;
+  if (!sum || !used) return null;
+  if (sum === used) return { ...p, used, inInput: false };
+  if (p.input === used && p.cacheRead + p.cacheWrite <= p.input) return { ...p, used, inInput: true };
+  return null;
+}
+
+const grouped = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/* One line for each count there is, for the context in use when the counts are those of the call that left it. */
+function breakdownText(u, used) {
+  if (!u || u.used !== used) return '';
+  const tokens = (n) => `${grouped(n)} token${n === 1 ? '' : 's'}`;
+  const lines = [];
+  if (u.inInput) {
+    const cached = [u.cacheRead ? `${grouped(u.cacheRead)} read from the cache` : '', u.cacheWrite ? `${grouped(u.cacheWrite)} written to it` : ''].filter(Boolean);
+    if (u.input) lines.push(`Input: ${tokens(u.input)}${cached.length ? `, ${cached.join(' and ')}` : ''}`);
+  } else {
+    if (u.input) lines.push(`Input: ${tokens(u.input)}`);
+    if (u.cacheRead) lines.push(`Cache read: ${tokens(u.cacheRead)}`);
+    if (u.cacheWrite) lines.push(`Cache write: ${tokens(u.cacheWrite)}`);
+  }
+  if (u.output) lines.push(`Output: ${tokens(u.output)}`);
+  return lines.join('\n');
 }
 
 function contextPct(used, window) {
@@ -1005,6 +1043,8 @@ function reduce(s, ev, now) {
       /* A usage event may carry the context window; it fills in the model's window until the model list has one. */
       const win = typeof ev.contextWindow === 'number' && isFinite(ev.contextWindow) && ev.contextWindow > 0 ? ev.contextWindow : 0;
       s = { ...s, contextUsed: used, retry: null };
+      const parts = usageParts(ev);
+      if (parts) s = { ...s, usage: parts };
       if (win && s.model && !s.model.contextWindow && (!s.turn || !s.turn.modelId || s.turn.modelId === s.model.id)) s = { ...s, model: { ...s.model, contextWindow: win } };
       if (cost != null) s = { ...s, costUsd: s.costUsd + cost, costKnown: true };
       if (s.turn) {
@@ -1132,7 +1172,7 @@ function replay(s, records, setModel) {
         break;
       case 'usage': {
         const used = (r.input || 0) + (r.output || 0) + (r.cacheRead || 0) + (r.cacheWrite || 0);
-        s = reduce(s, { type: 'usage', input: r.input, output: r.output, contextUsed: used, costUsd: r.costUsd }, at);
+        s = reduce(s, { type: 'usage', input: r.input, output: r.output, cacheRead: r.cacheRead, cacheWrite: r.cacheWrite, contextUsed: used, costUsd: r.costUsd }, at);
         break;
       }
       case 'message': {
@@ -1194,6 +1234,7 @@ function head(s) {
     contextWindow: window,
     contextPct: s.contextUsed > 0 ? contextPct(s.contextUsed, window) : null,
     contextText: s.contextUsed ? `${fmtTokens(s.contextUsed)}${window ? ` of ${fmtTokens(window)}` : ''} tokens` : '',
+    contextBreakdown: breakdownText(s.usage, s.contextUsed),
     costUsd: s.costKnown ? s.costUsd : null,
     costText: s.costKnown ? fmtCost(s.costUsd) : '',
     queued: s.queued,
