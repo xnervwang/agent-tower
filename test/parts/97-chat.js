@@ -72,7 +72,7 @@ module.exports = async ({ ok, bad, note, tmp, root }) => {
      home folder they share, and the chat's tests read both from the home folder. */
   const home = tmp('chat-home');
   const child = cp.spawn(process.execPath, ['--test', '--test-reporter=tap', `--test-timeout=${FILE_LIMIT_MS}`, ...files], {
-    cwd: root, env: { ...process.env, TMPDIR: temp, TMP: temp, TEMP: temp, HOME: home, USERPROFILE: home }, detached: process.platform !== 'win32', windowsHide: true,
+    cwd: root, env: (() => { const e = { ...process.env, TMPDIR: temp, TMP: temp, TEMP: temp, HOME: home, USERPROFILE: home }; for (const k of ['CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME']) delete e[k]; return e; })(), detached: process.platform !== 'win32', windowsHide: true,
   });
   const out = [];
   child.stdout.on('data', (d) => out.push(d));

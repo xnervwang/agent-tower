@@ -3,6 +3,8 @@
 // All rights reserved.
 
 'use strict';
+/* Before anything reads the home folder: tests that start the chat pages must not reach the real one. */
+require('../../../test/lib/real-home').isolate();
 /*
  * The parts of the VS Code API that src/host/ touches, enough to run it in Node: events, URIs, tab inputs, a tab model
  * the test drives, commands, settings, secrets, messages, quick picks (also one made with createQuickPick, which the
