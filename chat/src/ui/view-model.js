@@ -13,7 +13,9 @@
  * fromRecords() build one list in place for the whole batch, and the state they return holds it; the state passed in
  * keeps its own.
  *
- * The reducer also takes two actions of the panel:
+ * The reducer also takes these actions of the panel:
+ *   { type: 'ui.agent', engine }  the conversation's agent ('opencode', the default, 'claude' or 'codex'), which names
+ *                     it in the line on a turn it started by itself
  *   { type: 'ui.model', model }   the model now in use (ModelInfo, or { id, contextWindow } when not in the list)
  *   { type: 'ui.queued', text, images?, selections? }   a message sent while a turn runs (the counts say what went with
  *                     one without text); it leaves the queue when its userMessage arrives
@@ -54,9 +56,15 @@ const MAX_SHOWN = 20000;
 const SUBAGENT_CALLS = new Set(['task', 'subagent']);
 const CHILD_ENTRIES = 60;
 const CHILD_TEXT = 4000;
-/* Shown on a turn OpenCode starts by itself: after a background task finishes, or when a background subagent asks for
-   permission. */
-const UNSOLICITED_NOTE = 'OpenCode started this turn on its own, for a background subagent or command.';
+const ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
+/* Shown on a turn the agent starts by itself (an `unsolicited` turnStart). OpenCode starts one after a background task
+   finishes, or when a background subagent asks for permission; Claude Code after a background task it waited for has
+   finished, or for a scheduled prompt. Codex begins none. */
+const OWN_TURN_NOTES = Object.freeze({
+  opencode: 'OpenCode started this turn on its own, for a background subagent or command.',
+  claude: 'Claude Code started this turn on its own, for a background task or a scheduled prompt.',
+  codex: 'Codex started this turn on its own.',
+});
 /* The geographies of Bedrock's cross-Region model ids, with the names OpenCode's model list uses. */
 const REGIONS = { us: 'US', eu: 'EU', apac: 'APAC', jp: 'JP', au: 'AU', in: 'India', ca: 'Canada', 'us-gov': 'GovCloud', global: 'Global' };
 const REGION_PREFIX = /^(us-gov|us|eu|apac|jp|au|in|ca|global)\./;
@@ -83,6 +91,7 @@ function initialState() {
     children: {},
     background: {},
     turnBy: '',
+    engine: 'opencode',
   };
 }
 
@@ -751,7 +760,9 @@ function reduce(s, ev, now) {
       }
       s = { ...startTurn(s, ev.turnId, at, ev.effort), turnBy: '' };
       /* A turn the agent began itself has no user message to explain the reply that follows. */
-      if (ev.unsolicited === true) s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: UNSOLICITED_NOTE }).s;
+      if (ev.unsolicited === true) {
+        s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: OWN_TURN_NOTES[s.engine] || OWN_TURN_NOTES.opencode, unsolicited: true }).s;
+      }
       return s;
 
     case 'userMessage': {
@@ -960,6 +971,9 @@ function reduce(s, ev, now) {
 
     case 'title':
       return { ...s, title: String(ev.title || '') };
+
+    case 'ui.agent':
+      return ENGINES.includes(ev.engine) && ev.engine !== s.engine ? { ...s, engine: ev.engine } : s;
 
     case 'ui.model': {
       const m = ev.model;

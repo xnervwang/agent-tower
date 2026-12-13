@@ -513,3 +513,18 @@ test('a message of images or selections alone shows as queued, and leaves the qu
   s = vm.reduce(s, { type: 'userMessage', text: '', at: T0 + 6001 }, T0 + 6001);
   assert.deepEqual(vm.head(s).queued, []);
 });
+
+test("the line on a turn the agent started by itself names the conversation's agent", () => {
+  const own = (engine) => {
+    let s = vm.initialState();
+    if (engine) s = vm.reduce(s, { type: 'ui.agent', engine });
+    s = vm.reduce(s, { type: 'turnStart', turnId: 'o1', at: T0, unsolicited: true });
+    return s.items.find((it) => it.kind === 'notice');
+  };
+  assert.equal(own('').text, 'OpenCode started this turn on its own, for a background subagent or command.', 'OpenCode without the action');
+  assert.equal(own('opencode').text, 'OpenCode started this turn on its own, for a background subagent or command.');
+  assert.equal(own('claude').text, 'Claude Code started this turn on its own, for a background task or a scheduled prompt.');
+  assert.equal(own('codex').text, 'Codex started this turn on its own.');
+  assert.equal(own('claude').unsolicited, true, 'the page can tell the line from other notices');
+  assert.equal(vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'other' }).engine, 'opencode', 'an unknown agent changes nothing');
+});
