@@ -546,3 +546,54 @@ test('a stopped turn empties the queue only for OpenCode, which drops those mess
     assert.deepEqual(vm.head(s).queued, [], `${engine}: it leaves once its userMessage arrives`);
   }
 });
+
+test('a message that comes before its turn starts, as Codex sends it, belongs to that turn and says whose turn it is', () => {
+  const line = require('../../src/shared/message-line');
+  const peer = line.compose({ title: 'Docs pass', sourceId: 'codex', sessionId: 'ses_x', text: 'Check it.' });
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+  s = vm.reduceAll([
+    { type: 'turnStart', turnId: 't1', at: T0 }, { type: 'userMessage', text: 'Mine.', at: T0 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: T0 + 1 },
+    { type: 'userMessage', text: peer, at: T0 + 10 }, { type: 'turnStart', turnId: 't2', at: T0 + 11 }, { type: 'text', delta: 'Done.' },
+  ], s, T0);
+  const u = s.items.filter((it) => it.kind === 'user').pop();
+  assert.equal(u.turn, 't2', 'drawn in the turn it started');
+  assert.equal(vm.head(s).byMessage, true, 'no chime when it ends, as for the other agents');
+  s = vm.reduceAll([{ type: 'turnEnd', turnId: 't2', reason: 'endTurn', at: T0 + 20 }, { type: 'userMessage', text: 'Me.', at: T0 + 30 },
+    { type: 'turnStart', turnId: 't3', at: T0 + 31 }], s, T0 + 20);
+  assert.equal(vm.head(s).byMessage, false);
+  s = vm.reduceAll([{ type: 'turnEnd', turnId: 't3', reason: 'endTurn', at: T0 + 40 }, { type: 'userMessage', text: 'Lost.', at: T0 + 50 },
+    { type: 'turnEnd', turnId: '', reason: 'error', error: { kind: 'unavailable', message: 'gone' }, at: T0 + 51 },
+    { type: 'turnStart', turnId: 't4', at: T0 + 60, unsolicited: true }], s, T0 + 40);
+  assert.equal(s.items.filter((it) => it.kind === 'user').pop().turn, null, 'a message whose turn failed to start stays out of the next one');
+  assert.equal(s.items[s.items.length - 1].unsolicited, true, 'and that turn is still announced as the agent\'s own');
+});
+
+test("Claude Code's word that a background task ended is a line in the turn, not a message of the user's; its turn still chimes", () => {
+  const note = '<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n<summary>Background command "make test" completed (exit code 0)</summary>\n</task-notification>\nRead the output file.';
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
+  s = vm.reduceAll([{ type: 'turnStart', turnId: 'r1', at: T0 }, { type: 'userMessage', text: note, at: T0 }, { type: 'text', delta: 'The tests pass.' }], s, T0);
+  assert.deepEqual(s.items.map((it) => it.kind), ['notice', 'text']);
+  assert.deepEqual([s.items[0].text, s.items[0].unsolicited, s.items[0].turn], ['Background command "make test" completed (exit code 0)', true, 'r1']);
+  assert.equal(vm.head(s).byMessage, false);
+  s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
+  s = vm.reduceAll([{ type: 'userMessage', text: '<task-notification><status>failed</status></task-notification>', at: T0 },
+    { type: 'turnStart', turnId: 'o1', at: T0 + 1, unsolicited: true }], s, T0);
+  assert.deepEqual(s.items.map((it) => [it.kind, it.text, it.turn]), [['notice', 'A background task failed.', 'o1']],
+    'one that comes before the turn it starts explains that turn, so the turn gets no line of its own');
+  assert.deepEqual(vm.taskNoticeOf('Look at <task-notification>'), null, 'only at the start of the message');
+});
+
+test('a turn the agent started by itself ends with a chime for every agent, a turn started by another conversation\'s message without one', () => {
+  const line = require('../../src/shared/message-line');
+  const peer = line.compose({ title: 'Lead', sourceId: 'claude-code', sessionId: 'c1', text: 'Go.' });
+  const ended = (engine, events) => {
+    let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
+    s = vm.reduceAll(events, s, T0);
+    return vm.head(vm.reduce(s, { type: 'turnEnd', turnId: 'x', reason: 'endTurn', at: T0 + 100 }, T0 + 100)).byMessage;
+  };
+  for (const engine of ['opencode', 'claude', 'codex']) {
+    assert.equal(ended(engine, [{ type: 'turnStart', turnId: 'x', at: T0, unsolicited: true }, { type: 'text', delta: 'ok' }]), false, `${engine}: its own turn`);
+    assert.equal(ended(engine, [{ type: 'turnStart', turnId: 'x', at: T0 }, { type: 'userMessage', text: peer, at: T0 }]), true, `${engine}: a message, turnStart first`);
+    assert.equal(ended(engine, [{ type: 'userMessage', text: peer, at: T0 }, { type: 'turnStart', turnId: 'x', at: T0 + 1 }]), true, `${engine}: a message, turnStart after`);
+  }
+});

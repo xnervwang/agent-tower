@@ -49,7 +49,13 @@
  * name the envelope gives as `title` and an empty `sessionId`, since the envelope names no conversation that could be
  * opened; `text` is what the envelope holds. head().byMessage is true while the latest turn has such a
  * message or a supervisor's notice or hand-off (src/notices.js) and nothing the user typed; the page then plays no
- * chime when the turn ends.
+ * chime when the turn ends. A turn the agent started by itself (after background work, or a scheduled prompt) is
+ * nobody's message, so it ends with a chime for every agent. A message that comes before its turnStart, as Codex sends
+ * it, belongs to the turn that starts next, and a turn it starts gets no line saying the agent started it.
+ *
+ * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
+ * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself),
+ * not a user item, and leaves whose turn it is as it was.
  */
 const messageLine = require('../shared/message-line');
 const supervisorLine = require('../shared/supervisor-line');
@@ -100,6 +106,7 @@ function initialState() {
     background: {},
     turnBy: '',
     engine: 'opencode',
+    loose: null,
   };
 }
 
@@ -132,6 +139,16 @@ function crossSessionOf(text) {
   if (!m) return null;
   return { sourceId: 'claude-code', sessionId: '', title: attrOf(m[1], 'from-name').replace(/\s+/g, ' ').trim().slice(0, 200), body: m[2] };
 }
+
+/* Claude Code tells the model of a background task that ended in a message of its own: { summary, status } of it. */
+const TASK_NOTICE = /^\s*<task-notification>([\s\S]*?)(?:<\/task-notification>|$)/;
+function taskNoticeOf(text) {
+  const m = TASK_NOTICE.exec(typeof text === 'string' ? text : '');
+  if (!m) return null;
+  const tag = (name) => { const t = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(m[1]); return t ? t[1].replace(/\s+/g, ' ').trim().slice(0, 300) : ''; };
+  return { summary: tag('summary'), status: tag('status') };
+}
+const taskNoticeText = (t) => t.summary || (/^[a-z]+$/i.test(t.status) ? `A background task ${t.status.toLowerCase()}.` : 'A background task ended.');
 
 /* { sourceId, sessionId, title, body } when `text` is a message from another conversation, `body` being its words: the
    first line is the whole line Agent Plus puts before such a message, or it is a message from another Claude Code
@@ -359,7 +376,17 @@ function startTurn(s, id, at, effort) {
 }
 
 function ensureTurn(s, at) {
-  return s.turn ? s : startTurn(s, null, at);
+  if (s.turn) return s;
+  const loose = s.loose;
+  return loose ? takeLoose({ ...startTurn(s, null, at), turnBy: '' }, loose) : startTurn(s, null, at);
+}
+
+/* Moves the items that came before the turn in progress began into it, and takes whose turn it is from them. */
+function takeLoose(s, loose) {
+  if (!loose) return s;
+  s = { ...s, loose: null, turnBy: loose.by };
+  for (const id of loose.ids) s = replace(s, id, { turn: s.turn.id });
+  return s;
 }
 
 /* Text and reasoning deltas extend the last item when it is the same kind in the same turn. */
@@ -786,10 +813,14 @@ function reduce(s, ev, now) {
       if (typeof ev.modelId === 'string' && ev.modelId && (!s.model || s.model.id !== ev.modelId)) {
         s = { ...s, model: { id: ev.modelId, name: ev.modelId, vendor: '', contextWindow: 0 } };
       }
-      s = { ...startTurn(s, ev.turnId, at, ev.effort), turnBy: '' };
-      /* A turn the agent began itself has no user message to explain the reply that follows. */
-      if (ev.unsolicited === true) {
-        s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: OWN_TURN_NOTES[s.engine] || OWN_TURN_NOTES.opencode, unsolicited: true }).s;
+      {
+        const loose = s.loose;
+        s = takeLoose({ ...startTurn(s, ev.turnId, at, ev.effort), turnBy: '' }, loose);
+        /* A turn the agent began itself has no user message to explain the reply that follows, unless one came just
+           before it. */
+        if (ev.unsolicited === true && !loose) {
+          s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: OWN_TURN_NOTES[s.engine] || OWN_TURN_NOTES.opencode, unsolicited: true }).s;
+        }
       }
       return s;
 
@@ -800,6 +831,13 @@ function reduce(s, ev, now) {
       let queued = s.queued;
       const qi = queued.findIndex((q) => (q.sent != null ? q.sent : q.text).trim() === text.trim());
       if (qi >= 0) queued = [...queued.slice(0, qi), ...queued.slice(qi + 1)];
+      const task = taskNoticeOf(text);
+      if (task) {
+        /* The end of a background task, which Claude Code tells the model as a message: a line, and no change to whose
+           turn it is. */
+        const r = append({ ...s, queued, lastAt: at }, { kind: 'notice', turn: s.turn ? s.turn.id : null, at, level: 'info', text: taskNoticeText(task), unsolicited: true });
+        return s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose ? s.loose.by : '' } };
+      }
       const from = supervisorOf(text);
       const peer = from ? null : senderOf(text);
       const item = { kind: 'user', turn: s.turn ? s.turn.id : null, at, text: from ? from.body : peer ? peer.body : text };
@@ -808,9 +846,12 @@ function reduce(s, ev, now) {
       if (typeof ev.messageId === 'string' && ev.messageId) item.messageId = ev.messageId;
       const shown = attachmentsOf(ev.attachments);
       if (shown.length) item.attachments = shown;
-      const turnBy = (peer || (!from && isNotice(text))) && s.turnBy !== 'user' ? 'message' : 'user';
-      const r = append({ ...s, queued, lastAt: at, turnBy }, item);
-      return r.s;
+      /* A message that comes before its turn starts, as Codex sends it, belongs to the turn that starts next. */
+      const before = s.turn ? s.turnBy : s.loose ? s.loose.by : '';
+      const by = (peer || (!from && isNotice(text))) && before !== 'user' ? 'message' : 'user';
+      const r = append({ ...s, queued, lastAt: at }, item);
+      if (s.turn) return { ...r.s, turnBy: by };
+      return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
     }
 
     case 'text':
@@ -992,6 +1033,8 @@ function reduce(s, ev, now) {
     case 'turnEnd':
       if ((ev.reason === 'aborted' || stuckEnd(ev)) && s.queued.length && DROPS_QUEUE_ON_STOP.has(s.engine)) s = { ...s, queued: [] };
       if (!s.turn) {
+        /* The messages waiting for a turn that ended before it began went with it. */
+        if (s.loose) s = { ...s, loose: null };
         if (ev.reason !== 'error') return s;
         return append(s, { kind: 'notice', turn: null, at, level: 'error', text: errorText(ev.error) }).s;
       }
@@ -1196,4 +1239,5 @@ module.exports = {
   supervisorOf,
   senderOf,
   crossSessionOf,
+  taskNoticeOf,
 };
