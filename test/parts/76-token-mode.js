@@ -430,6 +430,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const CHAT_QUERY = `@id:${CHAT_KEYS.join(',')}`;
   const CHAT_ON = 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto)';
   const NO_CODEX = 'Agent Plus adds none of these to Codex conversations.';
+  const IN_CODEX = 'Token mode in Codex conversations: ';
   {
     const a = host({ chat: true, extensions: [], switchHome: record(), answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
     let placeholder = '';
@@ -477,8 +478,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     a.control.state.config['agentPlus.tokenMode'] = 'all';
     a.control.changeConfig(['agentPlus.tokenMode']);
     const lines2 = await a.control.state.handlers['agentPlus.showStatus']();
-    eq(lines2.filter((l) => l.startsWith('Token mode:')), [`Token mode: All features (agentPlus.tokenMode); ${CHAT_ON.replace('Adds', 'adds')}; Agent Plus adds none of these to Codex conversations`],
-      'Show Status says it too');
+    eq(lines2.filter((l) => l.startsWith('Token mode')), [`Token mode: All features (agentPlus.tokenMode); ${CHAT_ON.replace('Adds', 'adds')}`,
+      `${IN_CODEX}no work plan plugin, as the switch record's codex part leaves it to Codex Plus, which is not installed here; notices when a detached command stops on`],
+    'Show Status says it too, on a line of its own for Codex conversations that names who has their plugin');
     a.close();
   }
   {
@@ -515,6 +517,62 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     for (let i = 0; i < 300 && tipOf(watched).includes(NO_CODEX); i++) await wait(10);
     eq([before, tipOf(watched).includes(NO_CODEX)], [true, false], 'and the hover is drawn again when the switch record changes');
     watched.close();
+  }
+  /* Show Status's line for Codex conversations, by whose work plan plugin Codex has. */
+  {
+    const codexOf = async (w) => (await w.control.state.handlers['agentPlus.showStatus']()).filter((l) => l.startsWith(IN_CODEX));
+    const reset = (w, config) => {
+      for (const k of Object.keys(w.control.state.config)) if (/^(agentPlus\.(tokenMode|chat\.)|codexPlus\.)/.test(k)) delete w.control.state.config[k];
+      Object.assign(w.control.state.config, config);
+      w.control.changeConfig(Object.keys(config).concat('agentPlus.tokenMode'));
+    };
+    const ALL_ON = 'work plan on, time-zone note on, conversation brief on, wake-ups on, notices when a detached command stops on';
+    const ours = host({ chat: true, extensions: [], memento: earlier(), switchHome: record({ codex: 'agent-plus' }) });
+    await wait(20);
+    const said = {};
+    for (const [name, config] of Object.entries({
+      all: {},
+      essential: { 'agentPlus.tokenMode': 'essential' },
+      interface: { 'agentPlus.tokenMode': 'interface' },
+      custom: { 'agentPlus.tokenMode': 'custom', 'agentPlus.chat.workPlan': false, 'agentPlus.chat.tellCodexYourTimeZone': false,
+        'agentPlus.chat.codex.wakeUps': false, 'agentPlus.chat.tellClaudeYourTimeZone': true },
+      customCodexPlus: { 'agentPlus.tokenMode': 'custom', 'codexPlus.workPlan': false, 'codexPlus.wakeUps': false },
+    })) {
+      reset(ours, config);
+      said[name] = await codexOf(ours);
+    }
+    const mine = `${IN_CODEX}their work plan plugin is Agent Plus's (the switch record's codex part is agent-plus); `;
+    eq(said, {
+      all: [mine + ALL_ON],
+      essential: [`${mine}work plan on, time-zone note on, conversation brief off, wake-ups off, notices when a detached command stops off`],
+      interface: [`${mine}work plan off, time-zone note off, conversation brief off, wake-ups off, notices when a detached command stops off`],
+      custom: [`${mine}work plan off, time-zone note off, conversation brief on, wake-ups off, notices when a detached command stops on`],
+      customCodexPlus: [mine + ALL_ON],
+    }, 'with the codex part Agent Plus\'s, the line says so and follows the mode, and in Custom the chat pages\' own Codex settings, not Codex Plus\'s');
+    ours.close();
+    const moving = host({ chat: true, extensions: [], memento: earlier(), switchHome: record({ codex: 'migrating' }) });
+    await wait(20);
+    eq(await codexOf(moving), [`${IN_CODEX}their work plan plugin is Agent Plus's (the switch record's codex part is migrating); ${ALL_ON}`],
+      'and while the part is migrating to Agent Plus it is Agent Plus\'s already');
+    moving.close();
+    const restricted = host({ chat: true, trusted: false, extensions: [], memento: earlier(), switchHome: record({ codex: 'agent-plus' }) });
+    await wait(20);
+    eq(await codexOf(restricted), [`${mine}work plan on, time-zone note on, conversation brief on, wake-ups off, notices when a detached command stops off`],
+      'in Restricted Mode the engine sends neither wake-ups nor notices, which start a turn nobody asked for');
+    restricted.close();
+    const theirs = host({ chat: true, extensions: [CODEX()], memento: earlier(), switchHome: record() });
+    await wait(20);
+    reset(theirs, { 'agentPlus.tokenMode': 'custom', 'codexPlus.conversationBrief': false, 'agentPlus.chat.workPlan': false });
+    const lines = await theirs.control.state.handlers['agentPlus.showStatus']();
+    eq(lines.filter((l) => l.startsWith(IN_CODEX)), [`${IN_CODEX}their work plan plugin is Codex Plus's (the switch record's codex part is legacy), whose settings give `
+      + 'work plan on, time-zone note on, conversation brief off; wake-ups off, as Agent Plus sends only those set through its own plugin; notices when a detached command stops on'],
+    'with the part legacy and Codex Plus installed, Codex Plus\'s settings decide what its plugin adds, and Agent Plus sends no wake-ups');
+    eq(lines.filter((l) => l.startsWith('Token mode:')).length, 1, 'beside the line for the extensions\' switches together');
+    theirs.close();
+    const plain = host({ extensions: [CODEX()], memento: earlier(), switchHome: record() });
+    await wait(20);
+    eq(await codexOf(plain), [], 'without the chat pages there is no line for Codex conversations');
+    plain.close();
   }
   {
     const self = 'xnervwang.agent-plus';

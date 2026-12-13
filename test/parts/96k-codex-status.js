@@ -7,7 +7,8 @@
  * The Codex engine's lines for Show Status (src/engines/codex/status.js): the codex program, each channel's app-server
  * in this window, whether each CODEX_HOME's config.toml has Codex load the work plan plugin, and the lines the engine's
  * other parts give with status(). Against the stand-in app-server (test/fake-codex-app-server.js) with
- * test/fake-codex/status.js answering initialize and config/read.
+ * test/fake-codex/status.js answering initialize and config/read. Then Agent Plus's Show Status, which gives these lines
+ * after its own (src/host.js, src/engine-status.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -120,5 +121,81 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       }
       else bad(`with start, a channel whose app-server cannot start says why, once: got ${JSON.stringify(asked[1])}`);
     } finally { await engine.dispose(); }
+  }
+
+  /* ── Agent Plus: Show Status (src/host.js, src/engine-status.js) ── */
+  {
+    const fakeVs = require(path.join(root, 'test', 'fake-vscode'));
+    /* The core as extension.js starts it, with nothing else; `part` is what the chat pages hand it (chat/index.js). */
+    const core = (part, over = {}) => {
+      const { vscode, control } = fakeVs.create();
+      const undo = fakeVs.install(vscode);
+      fakeVs.fresh(root);
+      const subs = [];
+      const context = { subscriptions: subs, globalState: fakeVs.memento(), workspaceState: fakeVs.memento(),
+        globalStorageUri: vscode.Uri.file(tmp('codex-status-storage')), extensionPath: root };
+      const api = require(path.join(root, 'src', 'host.js')).start(context, { appendLine: (l) => control.state.log.push(l), show() {} },
+        { noticeDelayMs: 0, home: tmp('codex-status-shared'), statusWaitMs: over.waitMs || 2000 });
+      const offer = part ? api.offerStatus(part) : null;
+      return { control, api, offer, show: () => control.state.handlers['agentPlus.showStatus'](),
+        close() { for (const d of subs.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } } undo(); } };
+    };
+    const HEAD = /^Agent Plus \d+\.\d+\.\d+: protocol 1/;
+    const bin = tmp('codex-status-show-bin');
+    const exe = process.platform === 'win32' ? 'codex.exe' : 'codex';
+    fs.writeFileSync(path.join(bin, exe), '');
+    const home = tmp('codex-status-show-home');
+    const w = core({ engine: (id) => (id === 'codex' ? engine : null), started: () => true });
+    const { createEngine: makeEngine } = require(path.join(dir, 'index.js'));
+    const engine = makeEngine({ channels: () => [{ name: 'One', program: process.execPath, args: [fake], env: { CODEX_HOME: home } }],
+      env: { PATH: bin }, home: tmp('codex-status-show-user'), statusWaitMs: 50 });
+    try {
+      const lines = await w.show();
+      const first = lines.findIndex((l) => l.startsWith('Codex program:'));
+      eq([HEAD.test(lines[0]), lines[first], lines[first + 1], first > lines.findIndex((l) => l.startsWith('Extensions using it:'))],
+        [true, `Codex program: ${path.join(bin, exe)} (on PATH)`,
+          `Codex channel "One" (default): no app-server started in this window; it would run ${process.execPath} ${fake} app-server with CODEX_HOME ${home}`, true],
+        'with the chat pages\' Codex engine there, Show Status gives its lines after the core\'s, the codex program and the channels first');
+      eq([lines.some((l) => l.startsWith(`Codex work plan plugin in ${home}: `)), w.control.state.log.slice(-lines.length)],
+        [true, lines], 'then the work plan plugin\'s line, and the output channel gets the same lines');
+      eq(lines.some((l) => /app-server pid/.test(l)), false, 'and asking starts no app-server');
+      w.offer.dispose();
+      eq((await w.show()).filter((l) => l.startsWith('Codex')), [], 'once the chat pages take their engines back, Show Status has no Codex lines');
+    } finally { w.close(); await engine.dispose(); }
+
+    const said = async (part, over) => {
+      const c = core(part, over);
+      try { const lines = await c.show(); return { core: HEAD.test(lines[0]) && lines.some((l) => l.startsWith('Workspace trusted:')), codex: lines.filter((l) => l.startsWith('Codex')), log: c.control.state.log.slice() }; }
+      finally { c.close(); }
+    };
+    const none = await said({ engine: () => null, started: () => true });
+    const early = await said({ engine: () => null, started: () => false });
+    const bare = await said({ engine: () => ({ label: 'Codex' }), started: () => true });
+    const broken = await said({ engine: () => ({ statusRows: async () => { throw new Error('the host went away'); } }), started: () => true });
+    const thrown = await said({ engine: () => { throw new Error('no backend'); }, started: () => { throw new Error('no backend'); } });
+    eq([none, early, bare, broken].map((x) => [x.core, x.codex]), [
+      [true, ['Codex: the chat pages run no Codex engine in this window']],
+      [true, ['Codex: the chat pages have not started their engines in this window yet']],
+      [true, ['Codex: its engine gives no status lines here']],
+      [true, ['Codex: its engine gave no status: the host went away']],
+    ], 'with no Codex engine, one that has not started, one without statusRows, or one whose statusRows fails, Show Status says so in one line and gives the rest');
+    eq([thrown.core, thrown.codex], [true, ['Codex: the chat pages have not started their engines in this window yet']],
+      'and a backend that throws when asked is taken as not started');
+    const stuck = core({ engine: () => ({ statusRows: () => new Promise(() => {}) }), started: () => true }, { waitMs: 50 });
+    try {
+      const shown = stuck.show();
+      await new Promise((r) => setTimeout(r, 10));
+      const before = stuck.control.state.log.slice();
+      const late = await shown;
+      eq([before.some((l) => HEAD.test(l)), before.some((l) => l.startsWith('Codex')), late.filter((l) => l.startsWith('Codex'))],
+        [true, false, ['Codex: its engine gave no status: no answer within 50 ms']],
+        'an engine that does not answer holds back none of the core\'s lines, which are written at once, and its own line says it did not answer in time');
+    } finally { stuck.close(); }
+    const alone = core(null);
+    try { eq((await alone.show()).filter((l) => l.startsWith('Codex')), [], 'without the chat pages Show Status has no Codex lines'); }
+    finally { alone.close(); }
+    const es = require(path.join(root, 'src', 'engine-status.js'));
+    eq(await es.engineLines({ engine: () => ({ statusRows() { return this === undefined ? ['no this'] : ['Codex one', 7, 'Codex two\nCodex three']; } }) }),
+      ['Codex one', 'Codex two', 'Codex three'], 'statusRows is called as the engine\'s method, and only its strings are kept, split at line breaks');
   }
 };
