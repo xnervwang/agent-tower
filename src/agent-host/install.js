@@ -33,9 +33,7 @@ const COPIED = Object.freeze([
   'chat/src/host/source-id.js',
   /* The host's modules (modules.js): the supervisors and the messages between conversations. */
   'src/supervisors',
-  'src/files.js',
   'src/source-ids.js',
-  'src/switch-record.js',
   'src/sources.js',
   'src/title-marks.js',
   'src/envelope.js',
@@ -44,6 +42,8 @@ const COPIED = Object.freeze([
   'src/message-line.js',
   'src/supervisor-line.js',
   'src/confirm-request.js',
+  'src/attention.js',
+  'src/take-over.js',
   'chat/src/host/messages.js',
   'chat/src/host/supervise.js',
   'chat/src/host/shell-calls.js',
