@@ -62,6 +62,8 @@ const LAST_NEW_KEY = 'agentPlus.sessions.lastNew';
    start conversations, then any other source that can, in the registry's order. The ids are those Claude Code Plus,
    Codex Plus and OpenCode Agent Plus register. */
 const NEW_ORDER = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];
+/* The sources whose conversations Agent Plus's chat pages can open as well. */
+const CHAT_SOURCES = ['claude-code', 'codex'];
 const KINDS = ['user', 'background', 'subagent', 'empty'];
 /* The theme colour of each title colour, as Claude Code Plus and Codex Plus draw them: VS Code has no chart colour for
    pink or cyan. */
@@ -968,6 +970,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     switch (name) {
       case 'openTab': return list[0] && openRow(list[0], 'tab');
       case 'openSidebar': return list[0] && openRow(list[0], 'sidebar');
+      /* Agent Plus's own chat pages (chat/index.js) run Claude Code and Codex conversations too. */
+      case 'openChat': return list[0] && Promise.resolve(vscode.commands.executeCommand('agentPlus.chat.openConversation', rows.get(list[0]).sessionId))
+        .catch((err) => say(`session list: opening in the chat pages: ${(err && err.message) || err}`));
       case 'pin': if (!ro) store.pin(pairs, true); break;
       case 'unpin': if (!ro) store.pin(pairs, false); break;
       case 'color': if (!ro) store.color(pairs, COLORS.includes(pick) ? pick : null); break;
@@ -1022,6 +1027,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return [
       { name: 'openTab', title: 'Open in Tab', group: '1_open', when: 'row && !here && canTab' },
       { name: 'openSidebar', title: 'Open in Sidebar', group: '1_open', when: 'row && !here && canSidebar' },
+      { name: 'openChat', title: 'Open in Agent Plus Chat', group: '1_open', when: 'row && !here && chatOpen' },
       { name: 'rename', title: 'Rename', group: '2_edit', when: 'row && renamable' },
       { name: 'color', title: 'Title Color', group: '2_edit', when: 'row', submenu: 'color' },
       { name: 'pin', title: 'Pin', group: '3_pin', when: 'row && !pinned && !archived', rows: 'pinnable', plural: 'Pin {n} Conversations' },
@@ -1082,7 +1088,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       archived: r.archived, grouped: !!r.group && per.groups.has(r.group),
       here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'),
       ctx: { row: true, here: r.here, archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && !r.archived && src.temp,
-        grouped: !!r.group, canTab: caps.open.includes('tab'), canSidebar: caps.open.includes('sidebar'),
+        grouped: !!r.group, canTab: caps.open.includes('tab'), canSidebar: caps.open.includes('sidebar'), chatOpen: CHAT_SOURCES.includes(r.sourceId),
         ...Object.fromEntries(r.actions.map((a) => [`own_${a}`, true])) },
       archivable: !r.archived, pinnable: !r.pinned && !r.archived, groupable: !r.archived, tempable: r.here && !r.archived && src.temp,
       deletable: !why && caps.delete, deleteWhy: why,
