@@ -142,6 +142,37 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
     for (const h of hosts) if (!h.exited) await h.close();
   }
 
+  /* ── An engine's Account & usage part through the host (backend.engine(id) in the chat pages) ── */
+  {
+    const ab = tmp('account');
+    const ad = dirs(ab);
+    const fa = createFakeEngine();
+    let plan = 'Free';
+    const changed = new Set();
+    fa.engine.accountInfo = (sessionId) => ({ rows: [{ label: 'Plan', value: plan }], ...(sessionId ? { conversation: { title: sessionId, rows: [] } } : {}) });
+    fa.engine.onDidChangeAccountInfo = (fn) => { changed.add(fn); return { dispose: () => changed.delete(fn) }; };
+    const h = createHost({ d: ad, version: 't', log: () => {}, descendants: async () => 0,
+      makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fa.engine }) }) });
+    await h.listen();
+    const { createBackend: chatBackend } = require(path.join(root, 'chat', 'src', 'host', 'backend.js'));
+    const b = chatBackend({ host: true, load: () => ({ createBackend: (o) => remote.createBackend({ ...o, dirs: ad, version: 't', build: '', start: () => {}, connectMs: 3000 }) }),
+      options: { engines: { opencode: { channels: () => [], storageDir: ab } } } });
+    await b.listSessions();
+    const e = b.engine('opencode');
+    eq([!!e, typeof (e && e.accountInfo), typeof (e && e.onDidChangeAccountInfo)], [true, 'function', 'function'], "with the host the chat pages' backend gives the engine's accountInfo and its change event");
+    let fired = 0;
+    e.onDidChangeAccountInfo(() => { fired += 1; });
+    eq(e.accountInfo('ses_a'), null, 'the first ask answers at once with nothing, and asks the host');
+    await until(() => fired > 0, 3000);
+    eq([fired, e.accountInfo('ses_a')], [1, { rows: [{ label: 'Plan', value: 'Free' }], conversation: { title: 'ses_a', rows: [] } }], "once the host answers the change event fires and the engine's answer is there, for that conversation");
+    plan = 'Pro';
+    for (const fn of changed) fn();
+    await until(() => fired > 1, 3000);
+    eq([fired, e.accountInfo('ses_a').rows[0].value], [2, 'Pro'], "the engine's own change event reaches the window, which asks again and fires once the new answer is in");
+    await b.dispose();
+    await h.close();
+  }
+
   /* ── A new host waits for the runners an earlier one left ── */
   if (process.platform === 'win32') note('the runner checks use sh and run on Linux and macOS');
   else {

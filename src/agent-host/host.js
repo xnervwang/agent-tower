@@ -43,6 +43,7 @@
  *   program { engine }                    the program path the engine finds, or ''
  *   ownerOf { id }                        the engine a conversation belongs to
  *   restart { opencode }                  OpenCode starts again with these options (context.js pack)
+ *   accountInfo { engine, sessionId }     that engine's accountInfo(sessionId) (src/engines/contract.js), or null
  *   conversations                         [{ key, id, engine, title, state, waitingFor, attached }]
  *   stop                                  { stopped }: closes every conversation, stops the runners and exits
  *   yield { build, loadedAt } or { now }  { yielding }: hands the host over to a newer build once it is quiet, or
@@ -52,7 +53,8 @@
  * wait, so that no conversation runs in two programs at once.
  *
  * Notifications: event { key, epoch, seq, ev, snap? }, snap { key, epoch, snap }, reset { key, epoch },
- * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser, handoff }.
+ * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser, handoff },
+ * accountChanged { engine } (an engine's onDidChangeAccountInfo).
  *
  * `snap` is what a window reads of a conversation without waiting: { title, status, waitingTool, waitingKind,
  * lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }.
@@ -177,6 +179,7 @@ function createHost(deps) {
   const opening = new Map();
   const eventListeners = new Set();
   let backendSub = null;
+  const accountSubs = [];
   const moduleSubs = [];
   /* The runners an earlier host left: requests that may start a program wait until they have stopped. */
   let leftStopped = Promise.resolve();
@@ -409,6 +412,14 @@ function createHost(deps) {
         if (sid) for (const rec of records.values()) if (rec.id === sid) pushSnap(rec);
       });
     }
+    for (const x of typeof backend.engines === 'function' ? backend.engines() : []) {
+      const e = typeof backend.engine === 'function' ? backend.engine(x.id) : null;
+      if (!e || typeof e.onDidChangeAccountInfo !== 'function') continue;
+      try {
+        const sub = e.onDidChangeAccountInfo(() => broadcast('accountChanged', { engine: x.id }));
+        if (sub) accountSubs.push(typeof sub === 'function' ? { dispose: sub } : sub);
+      } catch (err) { log(`following the account of ${x.id}: ${(err && err.message) || err}`); }
+    }
   }
 
   /* What a window reads without asking: each engine's abilities, OpenCode's running program, the engines loaded. */
@@ -419,7 +430,8 @@ function createHost(deps) {
     for (const x of engines) {
       const e = typeof backend.engine === 'function' ? backend.engine(x.id) : null;
       const ask = (name, method) => { try { return !!e && (typeof e[name] === 'function' ? e[name]() === true : typeof e[method] === 'function'); } catch (_) { return false; } };
-      caps[x.id] = { canRename: ask('canRename', 'renameSession'), canFork: ask('canFork', 'forkSession'), canForkBefore: ask('canForkBefore', 'forkBefore'), canRewind: ask('canRewind', 'rewindStage') };
+      caps[x.id] = { canRename: ask('canRename', 'renameSession'), canFork: ask('canFork', 'forkSession'), canForkBefore: ask('canForkBefore', 'forkBefore'), canRewind: ask('canRewind', 'rewindStage'),
+        accountInfo: !!e && typeof e.accountInfo === 'function' };
     }
     let info = null;
     try { info = typeof backend.info === 'function' ? backend.info() : null; } catch (_) { info = null; }
@@ -544,6 +556,12 @@ function createHost(deps) {
       const next = deps.onRestart ? deps.onRestart(p && p.opencode) : (p && p.opencode) || {};
       if (typeof b.restart === 'function') await b.restart(next);
       return true;
+    },
+    accountInfo(p) {
+      const e = typeof backendOrThrow().engine === 'function' ? backend.engine(String((p && p.engine) || '')) : null;
+      if (!e || typeof e.accountInfo !== 'function') return null;
+      const r = e.accountInfo(String((p && p.sessionId) || ''));
+      return r && typeof r === 'object' && typeof r.then !== 'function' ? JSON.parse(JSON.stringify(r)) : null;
     },
     conversations() {
       return [...records.values()].map((rec) => {
@@ -765,6 +783,7 @@ function createHost(deps) {
       for (const s of moduleSubs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
       for (const rec of [...records.values()]) closeRecord(rec, { abort: true });
       try { if (backendSub) backendSub.dispose(); } catch (_) { /* gone */ }
+      for (const s of accountSubs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
       if (backend && typeof backend.dispose === 'function') { try { await backend.dispose(); } catch (e) { log(`stopping the engines: ${(e && e.message) || e}`); } }
       if (runners) runners.stopAll();
       leases.releaseAll();

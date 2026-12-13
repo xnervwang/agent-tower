@@ -27,6 +27,10 @@
  * and again once the window reaches the host of its build. A request the host turns away because it is stopping is
  * sent again to the next host.
  *
+ * An engine's accountInfo(sessionId) answers at once from what the host last said for that conversation (null the
+ * first time, while it asks); a change the host reports (accountChanged) is asked again for each conversation asked
+ * about, and onDidChangeAccountInfo fires once the answers are in.
+ *
  * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses.
  */
 const crypto = require('crypto');
@@ -95,6 +99,8 @@ function connectHost(options = {}) {
   const sessionListeners = new Set();
   const resetListeners = new Set();
   const proxies = new Map();
+  /* Per engine: { values: Map(sessionId -> accountInfo answer), asking: Set, listeners: Set }. */
+  const accounts = new Map();
   let stoppedByUser = false;
   let disposed = false;
   const build = options.build !== undefined ? String(options.build || '') : windowBuild();
@@ -211,6 +217,7 @@ function connectHost(options = {}) {
 
   function onNote(c, method, params) {
     if (method === 'meta') { meta = params; return; }
+    if (method === 'accountChanged') { refreshAccount(String((params && params.engine) || '')); return; }
     if (method === 'sessionsChanged') { fireSessions(params && params.sessionId ? { sessionId: params.sessionId } : {}); return; }
     if (method === 'stopping') {
       leaving = true;
@@ -226,6 +233,35 @@ function connectHost(options = {}) {
     else if (method === 'snap') { if (params.epoch === p.epoch) p.snap = params.snap || p.snap; }
     else if (method === 'reset') p.resync(true);
     else if (method === 'closed') { if (params.epoch === p.epoch) p.closedByHost(); }
+  }
+
+  /* ---------- Account & usage ---------- */
+
+  const accountOf = (eid) => {
+    if (!accounts.has(eid)) accounts.set(eid, { values: new Map(), asking: new Set(), listeners: new Set() });
+    return accounts.get(eid);
+  };
+  const fireAccount = (a) => { for (const fn of [...a.listeners]) { try { fn(); } catch (_) { /* the others still run */ } } };
+  /* Asks the host for `ids` of engine `eid`; fires once when an answer changed. */
+  function askAccount(eid, ids) {
+    const a = accountOf(eid);
+    const todo = ids.filter((id) => !a.asking.has(id));
+    if (!todo.length || !client.connected) return;
+    for (const id of todo) a.asking.add(id);
+    Promise.all(todo.map((id) => client.request('accountInfo', { engine: eid, sessionId: id }).then((r) => [id, r], () => [id, a.values.get(id) || null])))
+      .then((answers) => {
+        let moved = false;
+        for (const [id, r] of answers) {
+          a.asking.delete(id);
+          if (JSON.stringify(a.values.get(id)) !== JSON.stringify(r)) moved = true;
+          a.values.set(id, r && typeof r === 'object' ? r : null);
+        }
+        if (moved) fireAccount(a);
+      });
+  }
+  function refreshAccount(eid) {
+    const a = accounts.get(eid);
+    if (a && a.values.size) askAccount(eid, [...a.values.keys()]);
   }
 
   /* ---------- conversations ---------- */
@@ -564,6 +600,20 @@ function connectHost(options = {}) {
       restart: backend.restart,
       listModels: async () => (await backend.listModels()).filter((m) => engineOfModel(m) === eid),
       refreshModels: async () => (await backend.refreshModels()).filter((m) => engineOfModel(m) === eid),
+      /* The host's last answer, or null while there is none (src/engines/contract.js accountInfo). */
+      accountInfo(sessionId) {
+        if (caps().accountInfo !== true) return null;
+        const id = String(sessionId || '');
+        const a = accountOf(eid);
+        if (!a.values.has(id)) { askAccount(eid, [id]); return null; }
+        return a.values.get(id);
+      },
+      onDidChangeAccountInfo(fn) {
+        if (typeof fn !== 'function') return { dispose() {} };
+        const a = accountOf(eid);
+        a.listeners.add(fn);
+        return { dispose: () => a.listeners.delete(fn) };
+      },
       dispose: async () => {},
     };
     for (const name of CALLS) if (!(name in view)) view[name] = backend[name];
