@@ -27,14 +27,25 @@ const has = (o, k) => { try { return typeof o[k] === 'function'; } catch (_) { r
 const safe = (fn, fallback) => { try { return fn(); } catch (_) { return fallback; } };
 const idOfRow = (r) => safe(() => (r && typeof r.sessionId === 'string' ? r.sessionId : ''), '');
 
-/* The source's rows first; the pages' rows add the conversations the source did not list. */
-function joined(own, theirs) {
+/* The source's rows first; the pages' rows add the conversations the source did not list. A conversation both list
+   keeps the source's row, unless `pages(id)` says the pages show it, or the source takes for a background run what the
+   pages' row says the user started (the source can take a program the pages started for a background one): the pages'
+   row then goes over the source's, and what it leaves out stays as the source has it. */
+function joined(own, theirs, pages = () => false) {
   const list = Array.isArray(own) ? own.slice() : [];
-  const seen = new Set(list.map(idOfRow));
+  const at = new Map(list.map((r, i) => [idOfRow(r), i]));
+  const kindOf = (r) => safe(() => (r && typeof r.kind === 'string' ? r.kind : 'user'), 'user');
   for (const r of Array.isArray(theirs) ? theirs : []) {
     const id = idOfRow(r);
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
+    if (!id) continue;
+    if (at.has(id)) {
+      const i = at.get(id);
+      const mine = list[i];
+      const theirsWins = safe(() => pages(id) === true, false) || (kindOf(mine) !== 'user' && kindOf(r) === 'user');
+      if (theirsWins) list[i] = mine && typeof mine === 'object' && r && typeof r === 'object' ? { ...mine, ...r } : r;
+      continue;
+    }
+    at.set(id, list.length);
     list.push(r);
   }
   return list;
@@ -52,11 +63,11 @@ function withChatPages(source, partOf, changes, id) {
   const joins = {
     listConversations: () => {
       const p = part();
-      return Promise.resolve(own('listConversations', [])).then((list) => (p ? joined(list, safe(() => p.conversations(), [])) : list));
+      return Promise.resolve(own('listConversations', [])).then((list) => (p ? joined(list, safe(() => p.conversations(), []), (sid) => shown(p, sid)) : list));
     },
     listAllConversations: () => {
       const p = part();
-      return Promise.resolve(own('listAllConversations', [])).then((list) => (p ? joined(list, safe(() => p.conversations(), [])) : list));
+      return Promise.resolve(own('listAllConversations', [])).then((list) => (p ? joined(list, safe(() => p.conversations(), []), (sid) => shown(p, sid)) : list));
     },
     sessionForTab: (tab) => {
       const r = own('sessionForTab', [tab]);
@@ -99,7 +110,7 @@ function withChatPages(source, partOf, changes, id) {
         const rows = safe(() => p.sessionRows(args), []);
         if (!Array.isArray(rows) || !rows.length) return r;
         const out = r && typeof r === 'object' ? { ...r } : { sessions: [], cursor: null };
-        out.sessions = joined(out.sessions, rows);
+        out.sessions = joined(out.sessions, rows, (sid) => shown(p, sid));
         return out;
       });
     },
