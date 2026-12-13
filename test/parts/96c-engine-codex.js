@@ -65,6 +65,15 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       'a diff\'s hunks are applied to the file, and a hunk that does not match gives nothing');
     eq([mapper.diffOfChange({ path: '/w/n', kind: { type: 'add' }, diff: '+one\n+two' }, () => null), mapper.diffOfChange({ path: '/w/g', kind: { type: 'update' }, diff: '@@ -1 +1 @@\n-x\n+y' }, () => { throw new Error('gone'); })],
       [{ path: '/w/n', before: '', after: 'one\ntwo' }, null], 'an added file has its lines as the after text, and a file that cannot be read has no diff');
+    const replay = mapper.historyEvents({ turns: [{ id: 't', status: 'completed', startedAt: 1797000000, completedAt: 1797000059, items: [
+      { type: 'userMessage', id: 'u', content: [{ type: 'text', text: 'Why?' }] },
+      { type: 'commandExecution', id: 'c', command: 'ls', status: 'completed', aggregatedOutput: 'a', exitCode: 0 },
+      { type: 'agentMessage', id: 'a', text: 'Because.' },
+      { type: 'commandExecution', id: 'd', command: 'pwd', status: 'completed', aggregatedOutput: '/w', exitCode: 0, startedAtMs: 1797000010000, completedAtMs: 1797000011000 },
+    ] }] });
+    eq(replay.map((e) => [e.type, e.at]), [['turnStart', 1797000000000], ['userMessage', 1797000000000], ['toolCall', 0], ['toolResult', 0], ['text', 0],
+      ['toolCall', 1797000010000], ['toolResult', 1797000011000], ['turnEnd', 1797000059000]],
+    'a replayed item without a recorded time gets 0, shown without a time, while a user message keeps its turn\'s start and a recorded time is kept');
     const failed = mapper.toolResultOf({ type: 'commandExecution', id: 'c', command: 'false', status: 'failed', aggregatedOutput: 'boom', exitCode: 2 });
     eq(failed, { id: 'c', content: 'boom\nExit code 2', isError: true }, 'a failed command\'s result has its output and exit code and is an error');
     const info = mapper.sessionInfoOf({ id: 'x', name: null, preview: 'First line\nsecond', cwd: '/w', createdAt: 1797000000, updatedAt: 1797000100, status: { type: 'active', activeFlags: ['waitingOnUserInput'] } });
