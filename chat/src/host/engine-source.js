@@ -29,8 +29,8 @@
  *   close          the session list's close action closes the conversation's chat tab here
  *   accountInfo    'accountInfo', when the engine gives accountInfo() (src/engines/contract.js): its part of Account &
  *                  usage, passed on as it is
- *   logo           the mark in the agent's official extension; none while that extension is not installed, since
- *                  Agent Plus ships neither
+ *   logo           the mark in the agent's official extension while that is installed, else the one Agent Plus draws
+ *                  for the agent (images/marks/), which is not the agent's own
  *
  * When that agent's own extension is installed, its source is the one registered, and these pages offer it their part
  * instead (the core's offerChatPages(), chatPages() for that extension): the conversations shown in a chat tab of this
@@ -50,6 +50,7 @@
  *   isChatTab(tab), sessionOfUri(uri)   src/host/agentplus-source.js
  *   folders()               the window's folders as paths
  *   installed(extensionId)
+ *   extensionPath           optional: Agent Plus's folder, for its own marks of the agents
  *   messages                optional: { madeRequest(sessionId, kind, text, details), draft(sessionId, text, deadline) }
  *   supervise               optional: { madeRequest(sessionId, kind, text, details) }
  *   prefill(sessionId, text, deadline)   optional: Promise<{ outcome, reason? }>, putting text in the chat tab's box
@@ -173,15 +174,18 @@ function toSession(row, here) {
   return out;
 }
 
-/* The agent's logo as { light, dark } file Uris, or null when its extension or either file is missing. */
-function logoOf(agent, vscode, exists) {
+/* The agent's logo as { light, dark } file Uris: its official extension's while that is installed, else the mark Agent
+   Plus draws for it (images/marks/, under `extensionPath`); null when neither is there. */
+function logoOf(agent, vscode, exists, extensionPath = '') {
+  const pair = (light, dark) => (exists(light) && exists(dark) ? { light: vscode.Uri.file(light), dark: vscode.Uri.file(dark) } : null);
   try {
     const ext = vscode.extensions.getExtension(agent.logo.extension);
     const dir = ext && (ext.extensionPath || (ext.extensionUri && ext.extensionUri.fsPath));
-    if (!dir) return null;
-    const light = path.join(dir, ...agent.logo.light.split('/'));
-    const dark = path.join(dir, ...agent.logo.dark.split('/'));
-    return exists(light) && exists(dark) ? { light: vscode.Uri.file(light), dark: vscode.Uri.file(dark) } : null;
+    const official = dir ? pair(path.join(dir, ...agent.logo.light.split('/')), path.join(dir, ...agent.logo.dark.split('/'))) : null;
+    if (official) return official;
+    if (!extensionPath) return null;
+    const marks = path.join(extensionPath, 'images', 'marks');
+    return pair(path.join(marks, `${agent.engine}-light.svg`), path.join(marks, `${agent.engine}-dark.svg`));
   } catch (_) { return null; }
 }
 
@@ -357,7 +361,7 @@ function createEngineSource(agent, deps) {
     id: agent.id,
     label: agent.label,
     extensionId: EXTENSION_ID,
-    get logo() { return logoOf(agent, vscode, exists); },
+    get logo() { return logoOf(agent, vscode, exists, deps.extensionPath); },
     planDir,
     planPath: (sessionId) => (typeof sessionId === 'string' && SESSION_ID.test(sessionId) ? path.join(planDir(), `${sessionId}.json`) : null),
     onDidFocus: focused.event,

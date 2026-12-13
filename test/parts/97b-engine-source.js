@@ -240,6 +240,24 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     switched.delete('codex');
   }
 
+  /* ── logos: the official extension's, else Agent Plus's own mark ── */
+  {
+    const { logoOf } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
+    const uri = { file: (p) => ({ fsPath: p }) };
+    const none = { extensions: { getExtension: () => undefined }, Uri: uri };
+    const claudeAgent = AGENTS.find((a) => a.engine === 'claude');
+    const mark = logoOf(claudeAgent, none, (p) => fs.existsSync(p), root);
+    eq(mark && [path.relative(root, mark.light.fsPath), path.relative(root, mark.dark.fsPath)], [path.join('images', 'marks', 'claude-light.svg'), path.join('images', 'marks', 'claude-dark.svg')],
+      'without the official extension the logo is Agent Plus\'s own mark, one for each theme');
+    const ext = tmp('official');
+    fs.mkdirSync(path.join(ext, 'resources'), { recursive: true });
+    fs.writeFileSync(path.join(ext, 'resources', 'claude-logo.svg'), '<svg/>');
+    const official = logoOf(claudeAgent, { extensions: { getExtension: () => ({ extensionPath: ext }) }, Uri: uri }, (p) => fs.existsSync(p), root);
+    eq(official && official.light.fsPath, path.join(ext, 'resources', 'claude-logo.svg'), 'with it installed, its own');
+    ok(AGENTS.every((a) => ['light', 'dark'].every((t) => fs.readFileSync(path.join(root, 'images', 'marks', `${a.engine}-${t}.svg`), 'utf8').startsWith('<svg')))
+      ? 'each agent has a mark of Agent Plus\'s for each theme' : 'MISSING');
+  }
+
   /* ── a stopped conversation with a plan is listed for the Conversations view ── */
   {
     const dir = claude.planDir();
