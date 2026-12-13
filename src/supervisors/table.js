@@ -860,6 +860,7 @@ function noticeText(list, names, details = {}, { tools = false } = {}) {
     const name = names[c.id] ? `"${names[c.id]}"` : 'a conversation';
     const d = details[c.id];
     const head = c.what === 'waiting' ? `- ${name} (${c.id}) is waiting for the user.`
+      : c.what === 'question' ? `- ${name} (${c.id}) has a question for the user in its plan.`
       : c.what === 'ended' ? `- ${name} (${c.id}): its ${c.why}.`
         : c.what === 'answered' ? `- ${name} (${c.id}) no longer asks the user ${c.questions.length === 1 ? 'this question' : 'these questions'}, `
               + `which you were told of: ${c.questions.map((q) => `"${q}"`).join(', ')}. The user may have answered in the conversation, or the `

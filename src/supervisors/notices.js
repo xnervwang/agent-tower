@@ -1,0 +1,261 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The notices a supervisor gets about the conversations it manages, worked out from the session table on each pass, as
+ * Claude Code Plus's Supervisor panel works them out (its src/steward-view.js, the texts in src/supervisors/table.js
+ * noticeText):
+ *
+ *   waiting    the conversation started to wait for the user (a permission, a question form): its lead only
+ *   question   its plan has a question for the user the lead was not given yet; `answered` when one the lead was given
+ *              is no longer asked: its lead only
+ *   done       a turn ended: the supervisor whose message started it (`started`), and every supervisor whose own plan
+ *              has an open row waiting on the conversation
+ *   unwoken    the same, when only its background work had been running: that work ended and no turn ran since
+ *   stalled    stopped for STALL_MS with plan rows in progress, no question for the user and no background work: its
+ *              lead only, once per stop
+ *
+ * A change of state counts once it has held for STABLE_MS, since a queued or relayed message starts the next turn right
+ * away. A conversation first seen on a pass sends nothing. A supervisor gets at most one notice per GAP_MS, which
+ * gathers what changed meanwhile, and only while it is open in a window (`open`) and `actsFor(supervisor)` says this
+ * place sends its notices. A question or wait given to one supervisor is not given to another one: GIVEN_FILE records
+ * which supervisor was given each, and each supervisor's file in NOTICES_DIR what it was told, so that a restart does
+ * not tell it again.
+ *
+ * deps:
+ *   dir                the folder of the supervisors' table
+ *   sessions()         the session table: [{ key, title, activity, running, waitingFor, lastActiveAt, plan, open }],
+ *                      `activity` one of working, background, waiting, stopped; `plan` the plan file, `open` whether a
+ *                      window shows the conversation
+ *   actsFor(key)       whether this place sends supervisor `key`'s notices
+ *   started(key)       the supervisor whose message started the conversation's latest turn, or ''
+ *   send(key, text)    -> Promise<boolean>: the notice reached the supervisor
+ *   now(), log(line)
+ *
+ * No editor API here: the tests and the conversation host load this file directly.
+ */
+const fs = require('fs');
+const path = require('path');
+const { writeAtomic } = require('../files');
+const table = require('./table');
+const leads = require('./leads');
+const keys = require('./keys');
+
+const NOTICES_DIR = 'steward-notices';
+const GIVEN_FILE = 'steward-questions.json';
+const GIVEN_KEEP_MS = 24 * 3600000;
+const GAP_MS = 60000;
+const STABLE_MS = 2000;
+const STALL_MS = 20 * 60000;
+const MAX_DOING = 2;
+const MAX_ROWS = 5;
+const MAX_ASK = 300;
+const REPLY_LINES = 3;
+const BUSY = new Set(['working', 'background']);
+const STATE_WORDS = { working: 'working', background: 'its turn ended; background work runs', waiting: 'waiting for the user', stopped: 'idle' };
+
+const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
+const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '...' : t; };
+const kidsOf = (n) => (n && Array.isArray(n.children) ? n.children : []);
+
+/* What a plan says, for the notices: rows in progress (`doing`, titles; `rows`, { num, title }), questions for the user
+   (`asks`, their words; `askRows`, "<num>\n<words>" each), the keys open rows wait on (`awaits`) and its brief. */
+function planOf(file) {
+  const d = file ? readJson(file) : null;
+  const out = { doing: [], rows: [], asks: [], askRows: [], awaits: new Set(), brief: null };
+  if (!d || typeof d !== 'object') return out;
+  const walk = (nodes, prefix) => (Array.isArray(nodes) ? nodes : []).forEach((n, i) => {
+    if (!n || typeof n !== 'object') return;
+    const num = (prefix ? prefix + '.' : '') + (i + 1), title = String(n.title || '');
+    if (n.state === 'doing') {
+      if (out.doing.length < MAX_DOING) out.doing.push(title);
+      if (out.rows.length < MAX_ROWS) out.rows.push({ num, title });
+    }
+    if (n.waitingOn === 'user' && (n.state === 'waiting' || n.state === 'discussing')) {
+      const words = clip(n.question || title, MAX_ASK);
+      out.asks.push(words);
+      out.askRows.push(num + '\n' + words);
+    }
+    if (n.state === 'waiting' && n.waitingOn === 'session' && n.awaits && typeof n.awaits.session === 'string') {
+      const k = keys.managedId(n.awaits.session);
+      if (k) out.awaits.add(k);
+    }
+    walk(kidsOf(n), num);
+  });
+  walk(d.nodes, '');
+  const b = d.brief && typeof d.brief === 'object' ? d.brief : null;
+  if (b && b.status && typeof b.status === 'object') {
+    const status = {};
+    for (const k of ['doing', 'progress', 'next']) if (typeof b.status[k] === 'string' && b.status[k].trim()) status[k] = clip(b.status[k], 200);
+    if (Object.keys(status).length) out.brief = { status, at: Date.parse(b.statusAt) || 0 };
+  }
+  return out;
+}
+
+/* The first lines of the reply the agent wrote beside the plan at the end of its last turn, when that was at `since` or
+   later. */
+function replyOf(file, since) {
+  const d = file ? readJson(file.replace(/\.json$/, '.reply.json')) : null;
+  if (!d || typeof d !== 'object' || typeof d.reply !== 'string' || !(Number(d.at) >= Math.floor(since / 1000) * 1000)) return [];
+  return d.reply.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, REPLY_LINES).map((l) => clip(l, 200));
+}
+
+function create(deps) {
+  const now = () => (deps.now ? deps.now() : Date.now());
+  const say = (l) => { try { if (deps.log) deps.log(l); } catch (_) { /* not logged */ } };
+  const states = new Map(), leftAt = new Map(), stoppedAt = new Map();
+  const pending = new Map(), sentAt = new Map(), told = new Map();
+  let first = true;
+
+  const toldFile = (s) => path.join(deps.dir, NOTICES_DIR, keys.fileNameOf(s) + '.json');
+  const toldOf = (s) => {
+    if (!told.has(s)) {
+      const d = readJson(toldFile(s)) || {};
+      told.set(s, { asked: d.asked && typeof d.asked === 'object' ? d.asked : {}, stalled: d.stalled && typeof d.stalled === 'object' ? d.stalled : {} });
+    }
+    return told.get(s);
+  };
+  const saveTold = (s) => {
+    try { fs.mkdirSync(path.join(deps.dir, NOTICES_DIR), { recursive: true }); writeAtomic(toldFile(s), JSON.stringify(toldOf(s)) + '\n'); } catch (_) { /* told again after a restart */ }
+  };
+  const loadGiven = () => { const d = readJson(path.join(deps.dir, GIVEN_FILE)); return d && typeof d === 'object' ? d : {}; };
+  const saveGiven = (given, at) => {
+    for (const id of Object.keys(given)) {
+      for (const [k, v] of Object.entries(given[id] || {})) if (!v || !(at - Number(v.at) < GIVEN_KEEP_MS)) delete given[id][k];
+      if (!Object.keys(given[id] || {}).length) delete given[id];
+    }
+    try { writeAtomic(path.join(deps.dir, GIVEN_FILE), JSON.stringify(given) + '\n'); } catch (_) { /* given again */ }
+  };
+
+  /* Each conversation's state, with a turn's end counted once it has held for STABLE_MS. */
+  const settled = (list, at) => {
+    const after = new Map();
+    for (const c of list) {
+      const was = states.get(c.key);
+      let state = c.running === false ? 'stopped' : c.activity;
+      if (BUSY.has(was) && !BUSY.has(state) && state !== 'waiting') {
+        if (!leftAt.has(c.key)) leftAt.set(c.key, at);
+        if (at - leftAt.get(c.key) < STABLE_MS) state = was;
+        else leftAt.delete(c.key);
+      } else leftAt.delete(c.key);
+      after.set(c.key, state);
+    }
+    return after;
+  };
+
+  /* One pass: works out what changed and sends the notices that are due. Resolves to the supervisors it sent to. */
+  async function pass() {
+    const at = now();
+    const st = table.state(deps.dir), t = st.table;
+    let list = [];
+    try { list = (deps.sessions() || []).filter((c) => c && c.key); } catch (_) { list = []; }
+    const byKey = new Map(list.map((c) => [c.key, c]));
+    const after = settled(list, at);
+    const plans = new Map();
+    const plan = (k) => { if (!plans.has(k)) plans.set(k, planOf((byKey.get(k) || {}).plan)); return plans.get(k); };
+    const leadOf = (k) => leads.leadNow(t, st.leads, k, leads.candidates(t, k));
+    for (const s of Object.keys(t)) {
+      if (!deps.actsFor(s)) { pending.delete(s); continue; }
+      const mine = toldOf(s);
+      const waited = plan(s).awaits;
+      const out = [];
+      for (const k of t[s].manages) {
+        const was = states.get(k), cur = after.get(k), c = byKey.get(k);
+        if (!c) continue;
+        const lead = leadOf(k) === s;
+        if (!first && was !== undefined && was !== cur) {
+          if (cur === 'waiting' && lead) out.push({ id: k, what: 'waiting' });
+          else if (BUSY.has(was) && (cur === 'stopped' || cur === 'background') && (was === 'working' || cur === 'stopped')) {
+            const what = was === 'background' && cur === 'stopped' ? 'unwoken' : 'done';
+            if (deps.started(k) === s || waited.has(k)) {
+              const p = plan(k), since = Number(c.lastActiveAt) || 0;
+              const said = what === 'done' && p.brief && p.brief.at >= since - 60000 ? { status: p.brief.status } : { reply: replyOf(c.plan, since - 60000) };
+              out.push(Object.assign({ id: k, what }, what === 'done' ? said : {}));
+            }
+          }
+        }
+        if (cur === 'stopped' && BUSY.has(was)) stoppedAt.set(k, at);
+        if (cur !== 'stopped') stoppedAt.delete(k);
+        if (!lead) continue;
+        const p = plan(k), before = mine.asked[k] || [];
+        if (p.asks.some((q) => !before.includes(q)) && !out.some((x) => x.id === k)) out.push({ id: k, what: 'question' });
+        const gone = before.filter((q) => !p.asks.includes(q));
+        if (gone.length) out.push({ id: k, what: 'answered', questions: gone });
+        const since = stoppedAt.get(k);
+        if (cur === 'stopped' && c.running !== false && since && at - since >= STALL_MS && p.rows.length && !p.asks.length && Number(mine.stalled[k]) !== since) {
+          out.push({ id: k, what: 'stalled', since, now: at, rows: p.rows });
+          mine.stalled[k] = since;
+          saveTold(s);
+        }
+      }
+      if (out.length) {
+        const kept = (pending.get(s) || []).filter((x) => !out.some((y) => y.id === x.id && (y.what === x.what || (STATE.has(y.what) && STATE.has(x.what)))));
+        pending.set(s, kept.concat(out));
+      }
+    }
+    states.clear();
+    for (const [k, v] of after) states.set(k, v);
+    first = false;
+    const sent = [];
+    for (const [s, items] of [...pending]) {
+      if (!t[s] || !deps.actsFor(s)) { pending.delete(s); continue; }
+      const me = byKey.get(s);
+      if (!me || !me.open || at - (sentAt.get(s) || 0) < GAP_MS) continue;
+      const mine = toldOf(s), given = loadGiven(), giving = [], names = {}, details = {}, asks = {};
+      for (const c of items) {
+        const conv = byKey.get(c.id);
+        if (!conv || details[c.id]) continue;
+        names[c.id] = conv.title || '';
+        const p = plan(c.id), word = STATE_WORDS[after.get(c.id)] || 'idle';
+        if (leadOf(c.id) !== s) { details[c.id] = { state: word, doing: p.doing, asks: [], waitingOn: '', held: [] }; continue; }
+        const before = mine.asked[c.id] || [], own = [], held = [];
+        asks[c.id] = p.asks.slice();
+        const holder = (k) => { const g = given[c.id] && given[c.id][k]; return g && g.steward !== s && leadOf(c.id) === g.steward ? g.steward : ''; };
+        p.asks.forEach((q, i) => {
+          if (before.includes(q)) return;
+          const k = p.askRows[i] || q, h = holder(k);
+          if (h) held.push({ text: q, steward: h, title: (t[h] && t[h].title) || '' });
+          else { own.push(q); giving.push([c.id, k]); }
+        });
+        let waitingOn = '';
+        if (after.get(c.id) === 'waiting') {
+          const w = conv.waitingFor || {};
+          waitingOn = w.kind === 'permission' ? (w.tool ? `approval to run ${w.tool}` : 'an approval') : w.kind === 'question' ? 'an answer to its question'
+            : w.kind === 'plan' ? 'a review of its plan' : w.kind ? 'the user\'s choice' : '';
+          if (waitingOn) {
+            const h = holder('wait\n' + waitingOn);
+            if (h) { held.push({ text: 'it waits on ' + waitingOn, steward: h, title: (t[h] && t[h].title) || '' }); waitingOn = ''; } else giving.push([c.id, 'wait\n' + waitingOn]);
+          }
+        }
+        details[c.id] = { state: word, doing: p.doing, asks: own, waitingOn, held };
+      }
+      const shown = items.filter((c) => c.what !== 'question' || (details[c.id] && details[c.id].asks.length));
+      pending.delete(s);
+      if (!shown.length) continue;
+      sentAt.set(s, at);
+      const text = table.noticeText(shown, names, details, { tools: keys.isOther(s) });
+      let ok = false;
+      try { ok = (await deps.send(s, text)) === true; } catch (_) { ok = false; }
+      say(`supervisor ${s}: ${shown.length} change(s) ${ok ? 'sent' : 'not sent'}`);
+      if (!ok) continue;
+      sent.push(s);
+      Object.assign(mine.asked, asks);
+      for (const k of Object.keys(mine.asked)) if (!t[s].manages.includes(k)) delete mine.asked[k];
+      saveTold(s);
+      if (giving.length) {
+        const fresh = loadGiven();
+        for (const [id, k] of giving) if (!fresh[id] || !fresh[id][k]) (fresh[id] = fresh[id] || {})[k] = { steward: s, at };
+        saveGiven(fresh, at);
+      }
+    }
+    return sent;
+  }
+
+  return { pass, pending: () => pending };
+}
+
+const STATE = new Set(['done', 'waiting', 'unwoken']);
+
+module.exports = { create, planOf, replyOf, NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };
