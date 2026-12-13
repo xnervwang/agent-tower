@@ -98,10 +98,11 @@ function features(mode, value, installed = [], seen = []) {
  * The agents the chat pages run, and whether their conversations get the features above, all of which the work plan
  * plugin adds. A Plus extension that depends on this one installs the plugin for its own agent. The chat pages install
  * it for OpenCode always. An agent whose part the machine's switch record (src/switch-record.js) no longer gives to its
- * Plus extension gets it from the Agent Plus that moved the part: the chat pages for claude, and for codex, which this
- * build never moves, a newer build. `whileLegacy` is what holds while the part is legacy and the Plus extension is not
- * installed: true, the chat pages install it all the same; null, it cannot be told, since Claude Code can still be
- * loading the plugin Claude Code Plus registered until the chat pages take its part over; false, nothing installs it.
+ * Plus extension gets it from the Agent Plus that moved the part: the chat pages, for claude and for codex alike
+ * (chat/src/host/claude-work-plan.js, codex-work-plan.js). `whileLegacy` is what holds while the part is legacy and
+ * the Plus extension is not installed: true, the chat pages install it all the same; null, it cannot be told, since
+ * Claude Code can still be loading the plugin Claude Code Plus registered until the chat pages take its part over;
+ * false, nothing installs it.
  */
 const AGENTS = Object.freeze([
   { name: 'OpenCode', extension: 'xnervwang.opencode-agent-plus', part: 'opencode', whileLegacy: true },
@@ -114,6 +115,41 @@ const AGENTS = Object.freeze([
 function agentsLeftOut(users, stateOf) {
   return AGENTS.filter((a) => a.whileLegacy === false && !users.includes(a.extension) && stateOf(a.part) === 'legacy')
     .map((a) => a.name);
+}
+
+/* The features the work plan plugin adds; wake-ups and the notices when a detached command stops come from the Codex
+   engine of the chat pages (src/engines/codex/wakeup.js, background.js). */
+const PLUGIN_FEATURES = Object.freeze(['workPlan', 'timeZone', 'conversationBrief']);
+const CODEX_PLUS = 'xnervwang.codex-plus';
+
+/*
+ * Show Status's line for the Codex conversations of the chat pages, by whose work plan plugin Codex has. The switch
+ * record's codex part `state` says whose: legacy leaves it to Codex Plus, whose own settings then decide what the plugin
+ * adds, and nobody's when Codex Plus is not installed here (`codexPlus` false); any other state gives it to Agent Plus,
+ * whose chat settings decide it as the plugin's config.json is written (chat/src/host/codex-work-plan.js KEYS,
+ * src/engines/codex/plugin.js settingsValues). The engine sends wake-ups set through Agent Plus's plugin only, and the
+ * notices when a detached command stops whoever has the plugin, as chat/src/host/codex-settings.js decides.
+ */
+function codexLine(vscode, { state, codexPlus }) {
+  const mode = tokenMode.modeNow(vscode);
+  const said = (id, on) => `${tokenMode.featureOf(id).name} ${on ? 'on' : 'off'}`;
+  const engine = require('../chat/src/host/codex-settings').codexSettings(vscode);
+  const notices = said('detachedEndNotices', engine.detachedEndNotices === true);
+  const head = 'Token mode in Codex conversations: ';
+  if (state !== 'legacy') {
+    const keys = require('../chat/src/host/codex-work-plan').KEYS;
+    const own = (key) => { const i = key.indexOf('.'); try { return vscode.workspace.getConfiguration(key.slice(0, i)).get(key.slice(i + 1), true); } catch (_) { return true; } };
+    const runs = (id) => { const by = tokenMode.onIn(mode, id); return by !== null ? by : own(keys[id]) !== false; };
+    return `${head}their work plan plugin is Agent Plus's (the switch record's codex part is ${state}); `
+      + [...PLUGIN_FEATURES.map((id) => said(id, runs(id))), said('wakeUps', engine.wakeUps === true), notices].join(', ');
+  }
+  if (codexPlus) {
+    const switches = PLUGIN_FEATURES.map((id) => tokenMode.SWITCHES.find((s) => s.extension === CODEX_PLUS && s.feature === id)).filter(Boolean);
+    return `${head}their work plan plugin is Codex Plus's (the switch record's codex part is legacy), whose settings give `
+      + `${switches.map((s) => said(s.feature, tokenMode.effective(vscode, s.key) !== false)).join(', ')}; `
+      + `${said('wakeUps', false)}, as Agent Plus sends only those set through its own plugin; ${notices}`;
+  }
+  return `${head}no work plan plugin, as the switch record's codex part leaves it to Codex Plus, which is not installed here; ${notices}`;
 }
 
 /* The status bar entry's hover. `without` names the agents whose conversations get none of what the mode adds from
@@ -269,10 +305,18 @@ function create(host, opts = {}) {
     return mode === now && mode !== tokenMode.CUSTOM ? '' : mode;
   };
 
+  /* While the chat pages run, a second line says what reaches their Codex conversations, which the first one, the
+     extensions' switches together, does not tell. */
   const statusLines = () => {
     const { mode, on, without } = describe();
-    return [`Token mode: ${tokenMode.labelOf(mode)} (agentPlus.tokenMode); adds to the agent's context: ${on.join(', ') || 'nothing'}`
-      + (without.length ? `; Agent Plus adds none of these to ${nameList(without)} conversations` : '')];
+    const first = `Token mode: ${tokenMode.labelOf(mode)} (agentPlus.tokenMode); adds to the agent's context: ${on.join(', ') || 'nothing'}`;
+    if (!opts.chat) return [first];
+    let codex = '';
+    try {
+      codex = codexLine(vscode, { state: switchRecord.read('codex', { home: opts.switchHome }), codexPlus: users().includes(CODEX_PLUS) });
+    } catch (e) { codex = `Token mode in Codex conversations: not worked out: ${(e && e.message) || e}`; }
+    const others = without.filter((name) => name !== 'Codex');
+    return [first + (others.length ? `; Agent Plus adds none of these to ${nameList(others)} conversations` : ''), codex];
   };
 
   return {
@@ -285,4 +329,4 @@ function create(host, opts = {}) {
   };
 }
 
-module.exports = { create, pickItems, settingsQuery, features, tipLines, AGENTS, agentsLeftOut, START_KEY, EARLIER_KEYS, COMMAND, TOKEN_COSTS, MORE, CHOOSE, ASK_HEAD, askText, PRIORITY };
+module.exports = { create, pickItems, settingsQuery, features, tipLines, codexLine, AGENTS, agentsLeftOut, START_KEY, EARLIER_KEYS, COMMAND, TOKEN_COSTS, MORE, CHOOSE, ASK_HEAD, askText, PRIORITY };
