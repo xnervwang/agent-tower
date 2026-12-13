@@ -184,11 +184,11 @@ function deleteDue(row, { days, on = true, now = Date.now() } = {}) {
   return at !== null && now >= at && !deleteBlocker(row);
 }
 
-/* An archived row's countdown turns the theme's warning colour from 7d left on. */
+/* From 7d left on, the countdown is in the theme's warning colour. */
 const SOON_MS = 7 * DAY_MS;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-/* The date of `ms` in this machine's zone, as "Jan 5", with the year when it is not the year of `now`. */
+/* As "Jan 5" in this machine's zone, or "Jan 5, 2027" outside the year of `now`. */
 function dayOf(ms, now) {
   const d = new Date(ms);
   return `${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() === new Date(now).getFullYear() ? '' : `, ${d.getFullYear()}`}`;
@@ -206,7 +206,7 @@ function deletionOf(row, { days, on = true, now = Date.now() } = {}) {
   if (at === null) return null;
   const rule = `${plural(days, 'day')} after it was archived or last active, whichever is later`;
   const ms = at - now, why = deleteBlocker(row);
-  if (ms <= 0 && why) return { left: '', soon: false, hover: `Deleted once it is closed or stops: it was due on ${dayOf(at, now)}, ${rule}, but ${why}` };
+  if (ms <= 0 && why) return { left: '', soon: false, hover: `Deleted once it is closed or stops: ${why}\nDue on ${dayOf(at, now)}: ${rule}` };
   /* Rounded, so that a conversation archived a moment ago shows the whole setting, such as 90d. */
   const d = ms >= DAY_MS ? Math.round(ms / DAY_MS) : 0;
   const h = !d && ms >= 3600e3 ? Math.min(23, Math.round(ms / 3600e3)) : 0;

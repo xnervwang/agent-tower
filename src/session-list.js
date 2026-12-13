@@ -1060,7 +1060,6 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   /* `per` is what buildModel works out once for the whole model: each source's caps, label and whether it starts
      temporary conversations, and the ids of the groups not deleted. */
-  /* `deletion` is rules.deletionOf() for a row of the Archived section, else undefined. */
   function rowView(r, sectionLabel, depth, per, deletion) {
     const src = per.sources.get(r.sourceId) || NO_SOURCE;
     const caps = src.caps;

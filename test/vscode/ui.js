@@ -3465,7 +3465,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await sleep(300);
     /* Changing a deletion setting here would have the list archive Quiet for a month and Quiet for three weeks, just
        unpinned, which sessions-rules counts on finding unarchived; the countdown at other settings is shot there. */
-    await look('sessions-archived', { expect: 'The ARCHIVED section expanded under Ungrouped, listing Nothing going on (green title, no pin) ending with "90d left", and Archived long ago with the dark OpenCode logo ending with "30d left"; the numbers 90d and 30d line up in one column, each followed by the word left, both grey.' }, sidebarBox());
+    await look('sessions-archived', { expect: 'The ARCHIVED section expanded under Ungrouped, listing Nothing going on (green title, no pin) ending with "90d left", and Archived long ago with the dark OpenCode logo ending with "30d left". Both times are grey, and their numbers line up.' }, sidebarBox());
     const unarchiveSpec = (which) => ({ pointer: true, expect: `The pointer is on Nothing going on in the ARCHIVED section, ${which}. At the right end are two buttons, Rename (a pencil) and Unarchive, a U-turn arrow pointing left drawn with lines as thin as the pencil. Unarchive is not an archive box with an arrow. The row's hover box, with its agent, session ID and times, may show beside it and cover the rows and the section header next to it.` });
     await slRowLoc(SLT.quiet, 'archived').hover();
     await sleep(500);

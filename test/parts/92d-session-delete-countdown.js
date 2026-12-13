@@ -31,7 +31,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([of(due(40 * 60e3)).left, of(due(40 * 60e3)).hover.includes('(in 40 minutes)'), of(due(20e3)).left, of(due(20e3)).hover.includes('(in less than a minute)')],
     ['40m', true, '0m', true], 'less than an hour left: minutes');
   eq([of(due(7 * DAY)).soon, of(due(6 * DAY)).soon, of(due(7.4 * DAY)).soon, of(due(7.6 * DAY)).soon, of(due(8 * DAY)).soon], [true, true, true, false, false],
-    'the warning colour while what the row shows is seven days or less');
+    'the warning colour from 7d left on');
   eq([of(due(65 * DAY - 60e3)).left, of(due(4.99 * DAY)).left, of(due(23.6 * HOUR)).left, of(due(59.7 * 60e3)).left], ['65d', '5d', '23h', '59m'],
     'rounded: one archived a moment ago shows the whole 65d, and hours and minutes stop at 23h and 59m');
   eq([of(due(-HOUR)).left, of(due(-HOUR)).soon, of(due(-HOUR)).hover], ['0m', true, `Deleted on ${day(now0 - HOUR)} (now): ${RULE}`],
@@ -42,13 +42,13 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(of(later).left, '20d', 'the count starts at the later of when it was archived and its last activity');
 
   eq(of(due(23 * DAY), { on: false }), { left: '', soon: false, hover: 'Not deleted automatically: agentPlus.sessions.deleteArchived is off' },
-    'with deletion off: no countdown, and the hover says why');
+    'with deletion off: no countdown, and the hover names the setting');
   eq(of(due(23 * DAY, { pinned: true })), { left: '', soon: false, hover: 'Not deleted automatically: it is pinned' },
-    'a pinned conversation is not deleted, and the hover says why');
+    'a pinned conversation: no countdown, and the hover says it is pinned');
   eq(of(due(-2 * DAY, { here: true })), { left: '', soon: false,
-    hover: `Deleted once it is closed or stops: it was due on ${day(now0 - 2 * DAY)}, ${RULE}, but it is open in this window` },
-  'past due but open: no countdown, and the hover says it goes once closed');
-  eq(of(due(-2 * DAY, { activity: 'working' })).hover.endsWith('but it is running'), true, 'past due but running: the same, naming why');
+    hover: `Deleted once it is closed or stops: it is open in this window\nDue on ${day(now0 - 2 * DAY)}: ${RULE}` },
+  'past due but open: no countdown, and the hover says it goes once closed, then when it was due');
+  eq(of(due(-2 * DAY, { activity: 'working' })).hover.split('\n')[0], 'Deleted once it is closed or stops: it is running', 'past due but running: the same, naming why');
   eq(of(due(2 * DAY, { here: true })).left, '2d', 'not yet due, an open conversation still counts down');
   eq([of({ archived: false, lastActiveAt: now0 }), of({ archived: true })], [null, null], 'nothing for a row that is not archived or has no time to count from');
 
