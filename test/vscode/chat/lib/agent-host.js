@@ -89,12 +89,14 @@ async function run(t) {
   check(!!await until(() => f.evaluate(() => /\bw2\b/.test(document.getElementById('log').textContent) || null), 20000), 'a reply starts streaming word by word');
   await reloaded();
   f = await pageOf(id);
+  /* A reply's text without the line of its time and figures above it, which ends with the model's name. */
   const whole = f ? await until(() => f.evaluate((last) => {
-    const replies = [...document.querySelectorAll('#log .msg.reply')].map((r) => r.textContent);
+    const replies = [...document.querySelectorAll('#log .msg.reply')].map((r) => { const c = r.cloneNode(true); c.querySelectorAll('.meta').forEach((m) => m.remove()); return c.textContent; });
     const done = document.body.dataset.status === 'idle' && replies.some((r) => r.includes(last));
     return done ? replies.find((r) => r.includes(last)) : null;
   }, WORDS[WORDS.length - 1]), 40000) : null;
-  const counts = whole ? WORDS.map((w) => (whole.match(new RegExp(`\\b${w}\\b`, 'g')) || []).length) : [];
+  /* w1 is not counted inside w10 to w19, nor w2 inside w20 to w24. */
+  const counts = whole ? WORDS.map((w) => (whole.match(new RegExp(`(?<![0-9])${w}(?![0-9])`, 'g')) || []).length) : [];
   check(!!whole && counts.every((n) => n === 1), 'after a reload in the middle of a reply, the page has the reply whole, each word once', { counts, whole: whole && whole.slice(0, 300) });
   const still = hostProcesses(base);
   check(still.length === 1 && hosts.length === 1 && still[0].pid === hosts[0].pid && (await held(id)).length === 1, 'still one host process, holding the conversation once', still);
