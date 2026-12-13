@@ -22,4 +22,5 @@ module.exports = [
   require('./account'),
   require('./goals'),
   require('./wakeup'),
+  require('./page-info'),
 ];
