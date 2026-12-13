@@ -307,7 +307,8 @@ async function main() {
     if (r.status !== 0) throw new Error(`installing ${ext} failed: ${r.out}`);
   }
   console.log(code(['--list-extensions', '--show-versions', `--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`], env).out);
-  writeSettings(p.user, { 'agentPlus.chat.model': MODEL, ...(OPENCODE ? { 'agentPlus.chat.opencode.path': OPENCODE } : {}),
+  /* The steps run with the engines in the window; lib/agent-host.js turns the conversation host on for its own. */
+  writeSettings(p.user, { 'agentPlus.chat.model': MODEL, 'agentPlus.chat.runInBackground': false, ...(OPENCODE ? { 'agentPlus.chat.opencode.path': OPENCODE } : {}),
     ...(real ? { 'agentPlus.chat.bedrock.profile': AWS.profile, 'agentPlus.chat.bedrock.region': AWS.region } : {}), ...(RESTRICTED ? restricted.TRUST_SETTINGS : {}) });
 
   const steps = [];
@@ -2900,6 +2901,7 @@ async function main() {
     if (!real && step('supervisor-model')) await require('./lib/supervisor-model').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('palette')) await require('./lib/palette').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('diff-answers')) await require('./lib/diff-answers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

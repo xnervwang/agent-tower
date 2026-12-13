@@ -1,0 +1,235 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The runner: one small process per engine program (opencode acp, claude, codex app-server) that holds the program's
+ * standard input and output, so that the program goes on when the conversation host stops, crashes or is replaced.
+ * It knows nothing of the program's protocol. It uses only Node's own modules and its protocol (RUNNER_PROTOCOL) is
+ * meant to stay as it is: a host of any later version still has to speak it to the runners already running.
+ *
+ *   <node> runner.js <runner folder> <spec>
+ *
+ * <spec> is base64 of JSON { id, command, args, cwd }. The program gets the runner's environment, less
+ * AGENT_PLUS_RUNNER_ELECTRON and, when that is set, ELECTRON_RUN_AS_NODE (which only the runner needed). The folder
+ * (dirs.js runnerDirs) holds `key`, written by the host before the start, and the runner writes there:
+ *
+ *   runner.json        { id, protocol, pid, childPid, command, startedAt, socket }
+ *   out-<offset>.log   the program's standard output, byte for byte, in segments of SEGMENT bytes; <offset> is the
+ *                      position of the segment's first byte in the whole output, and the newest SEGMENTS_KEPT are kept
+ *   exit.json          { code, signal, size, at, stderr } once the program has exited
+ *
+ * The program is the leader of a process group of its own (Linux, macOS), so that stopping it stops what it started.
+ *
+ * Control connections come on the runner's socket, one JSON object per line ("t" names each):
+ *
+ *   runner → hello { protocol, id, nonce }        the first line
+ *   host → auth { proof }                         proof = HMAC-SHA256(key, nonce) in hex; anything else ends it
+ *   runner → ready { pid, size, exit }            pid: the program's; size: the bytes of output so far; exit: null or
+ *                                                 what exit.json holds
+ *   host → follow { from }                        the output from byte `from` on, then as it comes:
+ *   runner → out { at, data }                     data: base64 of the bytes from position `at`
+ *   runner → gap { from }                         the output before `from` is no longer kept
+ *   runner → err { data }                         standard error as it comes (not kept, past a short tail)
+ *   runner → exit { code, signal }                the program has exited, after the last `out`
+ *   host → write { data } / end                   bytes (base64) to the program's standard input / closes it
+ *   host → signal { name }                        sends a signal to the program's process group
+ *   host → stop { graceMs }                       closes standard input, waits graceMs, then SIGTERM to the group, 5 s
+ *                                                 later SIGKILL; on Windows taskkill /T /F
+ *   host → release                                once the program has exited: the runner removes its folder and exits
+ *
+ * After the program exits the runner waits up to KEEP_MS for a host to release it, then exits and leaves the folder.
+ */
+const childProcess = require('child_process');
+const crypto = require('crypto');
+const fs = require('fs');
+const net = require('net');
+const path = require('path');
+
+const RUNNER_PROTOCOL = 1;
+const SEGMENT = 16 * 1024 * 1024;
+const SEGMENTS_KEPT = 4;
+const KEEP_MS = 10 * 60 * 1000;
+const CHUNK = 1024 * 1024;
+const STDERR_TAIL = 16 * 1024;
+const MAX_LINE = 64 * 1024 * 1024;
+
+function socketOf(dir) {
+  if (process.platform === 'win32') {
+    let user = '';
+    try { user = require('os').userInfo().username; } catch (_) { user = process.env.USERNAME || ''; }
+    return `\\\\.\\pipe\\agent-plus-runner-${crypto.createHash('sha256').update(`${user}\0${path.join(dir, 'runner.sock')}`).digest('hex').slice(0, 16)}`;
+  }
+  const p = path.join(dir, 'runner.sock');
+  if (Buffer.byteLength(p) <= 100) return p;
+  let user = '';
+  try { user = require('os').userInfo().username; } catch (_) { user = process.env.USER || ''; }
+  return path.join(require('os').tmpdir(), `agent-plus-runner-${crypto.createHash('sha256').update(`${user}\0${p}`).digest('hex').slice(0, 16)}.sock`);
+}
+
+function run(dir, specText) {
+  const spec = JSON.parse(Buffer.from(String(specText), 'base64').toString('utf8'));
+  const key = fs.readFileSync(path.join(dir, 'key'), 'utf8').trim();
+  const env = { ...process.env };
+  if (env.AGENT_PLUS_RUNNER_ELECTRON) { delete env.ELECTRON_RUN_AS_NODE; delete env.AGENT_PLUS_RUNNER_ELECTRON; }
+  const socket = socketOf(dir);
+  const conns = new Set();
+  let size = 0;
+  let segStart = 0;
+  let segFd = null;
+  let exit = null;
+  let stderrTail = '';
+  let released = false;
+
+  const send = (c, msg) => { if (!c.destroyed && c.writable) { try { c.write(`${JSON.stringify(msg)}\n`); } catch (_) { /* gone */ } } };
+  const segments = () => fs.readdirSync(dir).map((n) => /^out-(\d+)\.log$/.exec(n)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b);
+
+  function openSegment(at) {
+    if (segFd !== null) fs.closeSync(segFd);
+    segStart = at;
+    segFd = fs.openSync(path.join(dir, `out-${at}.log`), 'a', 0o600);
+    const all = segments();
+    for (const old of all.slice(0, Math.max(0, all.length - SEGMENTS_KEPT))) { try { fs.unlinkSync(path.join(dir, `out-${old}.log`)); } catch (_) { /* gone */ } }
+  }
+  openSegment(0);
+
+  const child = childProcess.spawn(spec.command, Array.isArray(spec.args) ? spec.args : [], {
+    cwd: spec.cwd || undefined, env, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true,
+  });
+  child.stdin.on('error', () => {});
+  fs.writeFileSync(path.join(dir, 'runner.json'), JSON.stringify({ id: spec.id, protocol: RUNNER_PROTOCOL, pid: process.pid, childPid: child.pid || 0,
+    command: path.basename(String(spec.command)), startedAt: Date.now(), socket }), { mode: 0o600 });
+
+  child.stdout.on('data', (buf) => {
+    const at = size;
+    if (size - segStart >= SEGMENT) openSegment(size);
+    fs.writeSync(segFd, buf);
+    size += buf.length;
+    for (const c of conns) if (c.following) send(c, { t: 'out', at, data: buf.toString('base64') });
+  });
+  child.stderr.on('data', (buf) => {
+    stderrTail = (stderrTail + buf.toString('utf8')).slice(-STDERR_TAIL);
+    for (const c of conns) if (c.following) send(c, { t: 'err', data: buf.toString('base64') });
+  });
+  let exited = false;
+  const onExit = (code, signal) => {
+    if (exited) return;
+    exited = true;
+    exit = { code: code === null || code === undefined ? null : code, signal: signal || null, size, at: Date.now(), stderr: stderrTail };
+    try { fs.writeFileSync(path.join(dir, 'exit.json'), JSON.stringify(exit), { mode: 0o600 }); } catch (_) { /* kept in memory */ }
+    for (const c of conns) if (c.following) send(c, { t: 'exit', code: exit.code, signal: exit.signal });
+    setTimeout(() => finish(false), KEEP_MS).unref();
+  };
+  /* 'close' comes after the output has been read to its end; a command the program left running can keep its output
+     open, so 'exit' is taken a little later when 'close' does not come. */
+  child.on('close', onExit);
+  child.on('exit', (code, signal) => { setTimeout(() => onExit(code, signal), 2000).unref(); });
+  child.on('error', (e) => { stderrTail = `${stderrTail}${e.message}\n`.slice(-STDERR_TAIL); onExit(null, null); });
+
+  const group = (sig) => {
+    if (exited || !child.pid) return;
+    if (process.platform === 'win32') {
+      if (sig === 'SIGKILL' || sig === 'SIGTERM') childProcess.execFile('taskkill', ['/T', '/F', '/PID', String(child.pid)], { windowsHide: true }, () => {});
+      else { try { child.kill(sig); } catch (_) { /* gone */ } }
+      return;
+    }
+    try { process.kill(-child.pid, sig); } catch (_) { try { child.kill(sig); } catch (__) { /* gone */ } }
+  };
+  function stop(graceMs) {
+    try { child.stdin.end(); } catch (_) { /* closed */ }
+    setTimeout(() => {
+      if (exited) return;
+      group('SIGTERM');
+      setTimeout(() => { if (!exited) group('SIGKILL'); }, 5000).unref();
+    }, Math.max(0, Number(graceMs) || 0)).unref();
+  }
+
+  function follow(c, from) {
+    let at = Math.max(0, Number(from) || 0);
+    const kept = segments();
+    const oldest = kept.length ? kept[0] : size;
+    if (at < oldest) { send(c, { t: 'gap', from: oldest }); at = oldest; }
+    for (let i = 0; i < kept.length; i++) {
+      const start = kept[i];
+      const end = i + 1 < kept.length ? kept[i + 1] : size;
+      if (end <= at) continue;
+      const fd = fs.openSync(path.join(dir, `out-${start}.log`), 'r');
+      try {
+        for (let pos = Math.max(at, start); pos < end; pos += CHUNK) {
+          const n = Math.min(CHUNK, end - pos);
+          const buf = Buffer.alloc(n);
+          const got = fs.readSync(fd, buf, 0, n, pos - start);
+          send(c, { t: 'out', at: pos, data: buf.subarray(0, got).toString('base64') });
+        }
+      } finally { fs.closeSync(fd); }
+    }
+    c.following = true;
+    if (exit) send(c, { t: 'exit', code: exit.code, signal: exit.signal });
+  }
+
+  function finish(removeDir) {
+    for (const c of conns) { try { c.destroy(); } catch (_) { /* gone */ } }
+    try { server.close(); } catch (_) { /* closed */ }
+    if (segFd !== null) { try { fs.closeSync(segFd); } catch (_) { /* closed */ } }
+    if (process.platform !== 'win32') { try { fs.unlinkSync(socket); } catch (_) { /* gone */ } }
+    if (removeDir) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* left for the host */ } }
+    process.exit(0);
+  }
+
+  function onLine(c, msg) {
+    if (!c.authed) {
+      const want = crypto.createHmac('sha256', key).update(c.nonce).digest('hex');
+      const given = String(msg.proof || '');
+      if (msg.t !== 'auth' || given.length !== want.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(want))) { c.destroy(); return; }
+      c.authed = true;
+      send(c, { t: 'ready', pid: child.pid || 0, size, exit });
+      return;
+    }
+    if (msg.t === 'follow') follow(c, msg.from);
+    else if (msg.t === 'write') { if (!exited) { try { child.stdin.write(Buffer.from(String(msg.data || ''), 'base64')); } catch (_) { /* closed */ } } }
+    else if (msg.t === 'end') { try { child.stdin.end(); } catch (_) { /* closed */ } }
+    else if (msg.t === 'signal') group(String(msg.name || 'SIGTERM'));
+    else if (msg.t === 'stop') stop(msg.graceMs);
+    else if (msg.t === 'status') send(c, { t: 'status', pid: child.pid || 0, size, exit });
+    else if (msg.t === 'release' && exited && !released) { released = true; finish(true); }
+  }
+
+  if (process.platform !== 'win32') { try { fs.unlinkSync(socket); } catch (_) { /* none left */ } }
+  const server = net.createServer((c) => {
+    c.nonce = crypto.randomBytes(16).toString('hex');
+    c.authed = false;
+    c.following = false;
+    conns.add(c);
+    let buf = '';
+    c.setEncoding('utf8');
+    c.on('data', (d) => {
+      buf += d;
+      if (buf.length > MAX_LINE) { c.destroy(); return; }
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl);
+        buf = buf.slice(nl + 1);
+        let msg;
+        try { msg = JSON.parse(line); } catch (_) { c.destroy(); return; }
+        if (msg && typeof msg === 'object') onLine(c, msg);
+      }
+    });
+    c.on('error', () => {});
+    c.on('close', () => conns.delete(c));
+    send(c, { t: 'hello', protocol: RUNNER_PROTOCOL, id: spec.id, nonce: c.nonce });
+  });
+  server.on('error', () => { stop(0); });
+  server.listen(socket, () => { if (process.platform !== 'win32') { try { fs.chmodSync(socket, 0o600); } catch (_) { /* the folder is 0700 */ } } });
+  process.on('SIGHUP', () => {});
+  process.on('SIGTERM', () => stop(0));
+}
+
+if (require.main === module) {
+  try { run(process.argv[2], process.argv[3]); } catch (e) {
+    try { fs.writeFileSync(path.join(process.argv[2], 'exit.json'), JSON.stringify({ code: null, signal: null, size: 0, at: Date.now(), stderr: String((e && e.stack) || e) })); } catch (_) { /* nowhere */ }
+    process.exit(1);
+  }
+}
+
+module.exports = { RUNNER_PROTOCOL, socketOf, run };

@@ -9,9 +9,10 @@
  * Conversations and Session). The supervisors' table is Claude Code Plus's stewards.json (Agent Plus's
  * docs/protocol.md, "Conversation keys and the supervisors' table"). A conversation is a supervisor when the table has
  * an entry under its key that looks after a conversation or has "All, including new ones" or "New conversations" on,
- * as steward_table.is_steward decides in the work plan plugin. The key is opencode:<session id>, or
- * opencode-plus:<session id> in a table written before the move (src/host/source-id.js). Tables older than version 5
- * cannot name another agent's conversation as a supervisor.
+ * as steward_table.is_steward decides in the work plan plugin. An OpenCode conversation's key is opencode:<session id>,
+ * or opencode-plus:<session id> in a table written before the move (src/host/source-id.js); a Codex one's is
+ * codex:<thread id>, and a Claude Code one's its bare session id. Tables older than version 5 are not read: they
+ * come from builds that wrote no keys of other agents.
  *
  * Nothing here watches the file. Claude Code Plus can move the table's folder, so check() finds it each time
  * (src/host/claude-data.js), and reads the table again only when its path, size, modification time or inode changed; a
@@ -33,13 +34,27 @@ function tablePath(env = process.env) {
   return dir ? path.join(dir, FILE) : null;
 }
 
-/** The session ids of this extension's supervisors in a parsed table. */
+/* The session id a key of the table names, for the conversations these pages run: OpenCode's under its id in use or
+   the one before the move, a Codex thread as codex:<id>, a Claude Code session as its bare lowercase id. '' for
+   another agent's key. */
+const CLAUDE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const CODEX_KEY = /^codex:([A-Za-z0-9][A-Za-z0-9_-]{0,199})$/;
+function sessionOfAnyKey(key) {
+  if (typeof key !== 'string') return '';
+  const own = ownId.sessionOfKey(key);
+  if (own) return own;
+  if (CLAUDE_ID.test(key)) return key;
+  const m = CODEX_KEY.exec(key);
+  return m ? m[1] : '';
+}
+
+/** The session ids of the supervisors among the conversations these pages run, in a parsed table. */
 function supervisorsIn(data) {
   const out = new Set();
   if (!data || typeof data !== 'object' || !Number.isInteger(data.version) || data.version < FIRST_VERSION) return out;
   const entries = data.stewards && typeof data.stewards === 'object' ? data.stewards : {};
   for (const [key, e] of Object.entries(entries)) {
-    const id = ownId.sessionOfKey(key);
+    const id = sessionOfAnyKey(key);
     if (!id || !e || typeof e !== 'object') continue;
     const manages = Array.isArray(e.manages) && e.manages.length > 0;
     if (manages || e.all === true || (typeof e.newSince === 'number' && e.newSince > 0)) out.add(id);
@@ -95,4 +110,4 @@ function createSupervisorMarks({ file = null, log = () => {} } = {}) {
   };
 }
 
-module.exports = { createSupervisorMarks, supervisorsIn, tablePath, FILE, FIRST_VERSION };
+module.exports = { sessionOfAnyKey, createSupervisorMarks, supervisorsIn, tablePath, FILE, FIRST_VERSION };

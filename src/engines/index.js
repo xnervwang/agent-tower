@@ -185,6 +185,8 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
       .then((l) => (Array.isArray(l) ? l : []), (err) => { log(`listing ${labelOf(eid)} models failed: ${(err && err.message) || err}`); return []; })))).flat(),
     /* The engine id of a conversation the router has seen, or '' */
     engineOf: (id) => owner.get(id) || '',
+    /* Promise of the engine id a conversation belongs to, asking the engines' owns() as session() does */
+    ownerOf: (id) => whose(id),
     /* An engine's own object, for calls only it has, or null */
     engine: (id) => loaded.get(id) || null,
     /* The engines that loaded: [{ id, label, loginArgs, channels(), program() }] */

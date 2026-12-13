@@ -47,9 +47,11 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | `agentPlus.chat.foldedMessageLines` | `8` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.focusView` | `false` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.runInBackground` | `true` | [Chat pages](chat.md#conversations-in-the-background) |
 | `agentPlus.chat.pinPrompt` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.conversationBrief` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.tellOpenCodeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.tellClaudeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |
 
 `agentPlus.tokenMode`, `agentPlus.skillSearch` and `agentPlus.webviewRequestLimit` are user settings; the others can also be set for a workspace.
 
@@ -96,6 +98,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **Look for Python Again for Work Plans** | yes | | [Chat pages](chat.md#commands) |
 | **Show MCP Servers** | yes | | [Chat pages](chat.md#commands) |
 | **Show Logs** | yes | | [Chat pages](chat.md#commands) |
+| **Stop Background Conversations** | yes | | [Chat pages](chat.md#conversations-in-the-background) |
 | **Toggle Focus View** | yes, with a chat tab in front | Ctrl+Alt+F in a chat tab; the **Focus** button under the message box | [Chat pages](chat.md#commands) |
 | **Connect a Model Provider** | yes | `Connect a provider…` in a chat tab's model list | [Chat pages](chat.md#commands) |
 | **Sign In to Claude Code or Codex** | yes | | [Chat pages](chat.md#commands) |

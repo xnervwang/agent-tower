@@ -29,8 +29,8 @@
  *   close          the session list's close action closes the conversation's chat tab here
  *   accountInfo    'accountInfo', when the engine gives accountInfo() (src/engines/contract.js): its part of Account &
  *                  usage, passed on as it is
- *   logo           the mark in the agent's official extension; none while that extension is not installed, since
- *                  Agent Plus ships neither
+ *   logo           the mark in the agent's official extension while that is installed, else the one Agent Plus draws
+ *                  for the agent (images/marks/ through src/host/logo.js), which is not the agent's own
  *
  * When that agent's own extension is installed, its source is the one registered, and these pages offer it their part
  * instead (the core's offerChatPages(), chatPages() for that extension): the conversations shown in a chat tab of this
@@ -50,9 +50,12 @@
  *   isChatTab(tab), sessionOfUri(uri)   src/host/agentplus-source.js
  *   folders()               the window's folders as paths
  *   installed(extensionId)
+ *   mark(engine)            optional: { light, dark } Uris of the mark Agent Plus draws for the agent (src/host/logo.js)
  *   messages                optional: { madeRequest(sessionId, kind, text, details), draft(sessionId, text, deadline) }
  *   supervise               optional: { madeRequest(sessionId, kind, text, details) }
  *   prefill(sessionId, text, deadline)   optional: Promise<{ outcome, reason? }>, putting text in the chat tab's box
+ *   steward(sessionId)      optional: whether the conversation is a supervisor, for `steward: true` in its listing
+ *   setModel(sessionId, args)  optional: src/host/set-model.js's setModel, for the 'setModel' feature
  *   log(line)
  * For the checks also: env, home, exists(path), switchRecord (src/switch-record.js's isLegacy).
  */
@@ -60,6 +63,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { isMessage } = require('../shared/message-line');
+const switchRecord = require('../shared/switch-record');
 
 const PROTOCOL = 1;
 const EXTENSION_ID = 'xnervwang.agent-plus';
@@ -172,30 +176,32 @@ function toSession(row, here) {
   return out;
 }
 
-/* The agent's logo as { light, dark } file Uris, or null when its extension or either file is missing. */
-function logoOf(agent, vscode, exists) {
+/* The agent's logo as { light, dark } file Uris: its official extension's while that is installed, else `mark(engine)`,
+   the one Agent Plus draws for it (src/host/logo.js); null when neither is there. */
+function logoOf(agent, vscode, exists, mark) {
+  const pair = (light, dark) => (exists(light) && exists(dark) ? { light: vscode.Uri.file(light), dark: vscode.Uri.file(dark) } : null);
   try {
     const ext = vscode.extensions.getExtension(agent.logo.extension);
     const dir = ext && (ext.extensionPath || (ext.extensionUri && ext.extensionUri.fsPath));
-    if (!dir) return null;
-    const light = path.join(dir, ...agent.logo.light.split('/'));
-    const dark = path.join(dir, ...agent.logo.dark.split('/'));
-    return exists(light) && exists(dark) ? { light: vscode.Uri.file(light), dark: vscode.Uri.file(dark) } : null;
+    const official = dir ? pair(path.join(dir, ...agent.logo.light.split('/')), path.join(dir, ...agent.logo.dark.split('/'))) : null;
+    if (official) return official;
+    return typeof mark === 'function' ? mark(agent.engine) || null : null;
   } catch (_) { return null; }
 }
 
 /*
  * The agent's work plan folder, in its home's plugin data folder: Agent Plus's own plugin's once the machine's switch
- * record (src/switch-record.js) says Agent Plus keeps that agent's part; before that, the Plus extension's plugin's,
- * under its present name or, when only that is there, its earlier one. A folder not there yet is still the answer: the
- * core watches for it to appear.
+ * record (src/shared/switch-record.js) gives Agent Plus that agent's part; until then, while the part is legacy or
+ * migrating, the Plus extension's plugin's, under its present name or, when only that is there, its earlier one, since
+ * that plugin may still write there (src/claude-workplan). A folder not there yet is still the answer: the core watches
+ * for it to appear.
  */
 function planDirFor(agent, { env = process.env, home = os.homedir(), exists = (p) => { try { return fs.existsSync(p); } catch (_) { return false; } }, record } = {}) {
   const root = path.join(agent.home(env, home), 'plugins', 'data');
-  const rec = record || require('../../../src/switch-record');
-  let legacy = true;
-  try { legacy = rec.isLegacy(agent.part); } catch (_) { legacy = true; }
-  if (!legacy) return path.join(root, agent.planDirs[0]);
+  const rec = record || switchRecord;
+  let ours = false;
+  try { ours = rec.read(agent.part, { home: path.join(home, '.agent-plus') }) === 'agent-plus'; } catch (_) { ours = false; }
+  if (ours) return path.join(root, agent.planDirs[0]);
   const own = agent.planDirs.slice(1).map((n) => path.join(root, n));
   return own.find(exists) || own[0];
 }
@@ -222,6 +228,8 @@ function createEngineSource(agent, deps) {
   const planDir = () => planDirFor(agent, { env, home, exists, record: deps.switchRecord });
 
   const open = () => deps.manager.list().filter((s) => mine(s.sessionId));
+  /* Whether the conversation is a supervisor (deps.steward, the crowns of src/host/supervisor-marks.js). */
+  const stewardOf = (id) => { try { return deps.steward ? deps.steward(id) === true : false; } catch (_) { return false; } };
   const messages = deps.messages && typeof deps.messages === 'object' ? deps.messages : null;
   const supervise = deps.supervise && typeof deps.supervise === 'object' ? deps.supervise : null;
   const canPrefill = typeof deps.prefill === 'function';
@@ -349,12 +357,13 @@ function createEngineSource(agent, deps) {
     protocol: PROTOCOL,
     get features() {
       return Object.freeze(['sessions', 'shows', 'openHere', ...(messages ? ['messages'] : []), ...(supervise ? ['supervise'] : []),
-        ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : [])]);
+        ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : []),
+        ...(typeof deps.setModel === 'function' ? ['setModel'] : [])]);
     },
     id: agent.id,
     label: agent.label,
     extensionId: EXTENSION_ID,
-    get logo() { return logoOf(agent, vscode, exists); },
+    get logo() { return logoOf(agent, vscode, exists, deps.mark); },
     planDir,
     planPath: (sessionId) => (typeof sessionId === 'string' && SESSION_ID.test(sessionId) ? path.join(planDir(), `${sessionId}.json`) : null),
     onDidFocus: focused.event,
@@ -375,7 +384,7 @@ function createEngineSource(agent, deps) {
     /* The ones open here, and the stopped ones of the last listing that have a plan file: Agent Plus keeps those whose
        plans have open rows (running: false). */
     async listConversations() {
-      const here = open().map(toConversation);
+      const here = open().map((s) => { const c = toConversation(s); if (stewardOf(s.sessionId)) c.steward = true; return c; });
       const seen = new Set(here.map((c) => c.sessionId));
       const dir = planDir();
       for (const r of lastRows) {
@@ -447,6 +456,21 @@ function createEngineSource(agent, deps) {
       } catch (_) { return null; }
     };
     accountChanged = () => changed.fire();
+  }
+  if (typeof deps.setModel === 'function') {
+    /* Never rejects, and always answers with every field Agent Plus reads (src/host/set-model.js does the change). */
+    source.setModel = (sessionId, args) => {
+      const end = (r) => {
+        const o = r && typeof r === 'object' ? r : {};
+        const t = (v) => (typeof v === 'string' ? v.slice(0, 200) : '');
+        const from = o.from && typeof o.from === 'object' ? o.from : {};
+        return { outcome: ['set', 'unchanged', 'refused', 'failed'].includes(o.outcome) ? o.outcome : 'failed', reason: t(o.reason) || (o.outcome ? '' : 'no answer'),
+          model: t(o.model), effort: t(o.effort), label: t(o.label), from: { model: t(from.model), effort: t(from.effort) } };
+      };
+      if (!trusted()) return Promise.resolve(end({ outcome: 'refused', reason: 'the workspace is not trusted' }));
+      if (!mine(sessionId)) return Promise.resolve(end({ outcome: 'refused', reason: `this is not a ${agent.label} conversation` }));
+      return Promise.resolve().then(() => deps.setModel(sessionId, args)).then(end, (e) => end({ outcome: 'failed', reason: String((e && e.message) || e) }));
+    };
   }
   if (canPrefill) {
     /* Never rejects, as Agent Plus requires. */

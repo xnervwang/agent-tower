@@ -75,7 +75,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     log: () => {},
     env: {},
     home: tmp('engine-source-home'),
-    switchRecord: { isLegacy: (part) => !switched.has(part) },
+    switchRecord: { read: (part) => (switched.has(part) ? 'agent-plus' : 'legacy') },
   };
 
   /* ── which sources register ── */
@@ -238,6 +238,28 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq([codex.planDir(), claude.planDir()], [data('.codex', 'agent-work-plan-agent-plus'), data('.claude', 'agent-work-plan-claude-code-plus')],
       'once the switch record gives Codex\'s part to Agent Plus, its plans are in Agent Plus\'s plugin folder; Claude Code\'s stay');
     switched.delete('codex');
+  }
+
+  /* ── logos: the official extension's, else Agent Plus's own mark ── */
+  {
+    const { logoOf } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
+    const { logoFiles, tabIcons } = require(path.join(root, 'chat', 'src', 'host', 'logo.js'));
+    const uri = { file: (p) => ({ fsPath: p }) };
+    const none = { extensions: { getExtension: () => undefined }, Uri: uri };
+    const claudeAgent = AGENTS.find((a) => a.engine === 'claude');
+    const store = tmp('marks');
+    const mark = (engine) => { const f = logoFiles(root, store, engine); return f ? { light: uri.file(f.light), dark: uri.file(f.dark) } : null; };
+    const drawn = logoOf(claudeAgent, none, (p) => fs.existsSync(p), mark);
+    eq(drawn && [path.basename(drawn.light.fsPath), path.basename(drawn.dark.fsPath), fs.readFileSync(drawn.dark.fsPath, 'utf8').includes('#c5c5c5')],
+      ['claude-logo-light.svg', 'claude-logo-dark.svg', true], 'without the official extension the logo is Agent Plus\'s own mark, drawn in each theme\'s colour');
+    const ext = tmp('official');
+    fs.mkdirSync(path.join(ext, 'resources'), { recursive: true });
+    fs.writeFileSync(path.join(ext, 'resources', 'claude-logo.svg'), '<svg/>');
+    const official = logoOf(claudeAgent, { extensions: { getExtension: () => ({ extensionPath: ext }) }, Uri: uri }, (p) => fs.existsSync(p), mark);
+    eq(official && official.light.fsPath, path.join(ext, 'resources', 'claude-logo.svg'), 'with it installed, its own');
+    const tabs = ['opencode', 'claude', 'codex'].map((e) => tabIcons(root, store, e));
+    eq([tabs.every(Boolean), new Set(tabs.map((t) => fs.readFileSync(t.working.light, 'utf8'))).size], [true, 3],
+      'each agent\'s chat tabs get icons of their own drawing');
   }
 
   /* ── a stopped conversation with a plan is listed for the Conversations view ── */

@@ -246,6 +246,11 @@
         "category": "Agent Plus"
       },
       {
+        "command": "agentPlus.chat.stopBackgroundConversations",
+        "title": "Stop Background Conversations",
+        "category": "Agent Plus"
+      },
+      {
         "command": "agentPlus.chat.toggleFocusView",
         "title": "Toggle Focus View",
         "category": "Agent Plus"
@@ -547,6 +552,10 @@
         },
         {
           "command": "agentPlus.chat.showLogs",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.stopBackgroundConversations",
           "when": "isWorkspaceTrusted"
         },
         {
@@ -999,7 +1008,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Keep a work plan in each conversation on OpenCode 2: the plan goes with every message, and the model gets tools to change it. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Keep a work plan in each Claude Code conversation, and in each conversation on OpenCode 2: the plan goes with every message, and the model gets the means to change it. Used only while `#agentPlus.tokenMode#` is Custom."
         },
         "agentPlus.chat.planBar": {
           "type": "boolean",
@@ -1039,6 +1048,11 @@
           "scope": "application",
           "markdownDescription": "Focus view: show only your messages and the last reply of each turn, hiding tool calls, thinking, subagents and the work in progress. Requests waiting for you still show. Toggle it with the Focus button under the message box or Ctrl+Alt+F in a chat tab."
         },
+        "agentPlus.chat.runInBackground": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "When on (the default), OpenCode conversations run in an Agent Plus background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, OpenCode runs in the window and stops with it. Changes take effect when you reload the window; use **Agent Plus: Stop Background Conversations** to stop the background conversations and their process."
+        },
         "agentPlus.chat.loadRestoredTabs": {
           "type": "boolean",
           "default": false,
@@ -1061,6 +1075,12 @@
           "default": true,
           "scope": "application",
           "markdownDescription": "Tell the model your time zone when it differs from that of the machine OpenCode runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentPlus.tokenMode#` is Custom."
+        },
+        "agentPlus.chat.tellClaudeYourTimeZone": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Tell Claude Code your time zone when it differs from that of the machine Claude Code runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentPlus.tokenMode#` is Custom."
         }
       }
     },

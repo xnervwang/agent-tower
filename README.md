@@ -14,7 +14,7 @@ The part that Claude Code Plus, Codex Plus and OpenCode Agent Plus share: the wo
 
 - [Getting started](docs/getting-started.md): what you need, how to install, and what you see afterwards
 - [Conversations sidebar](docs/conversations.md): this workspace's conversations from every agent, and how to start, find and open them
-- [Chat pages](docs/chat.md): Agent Plus's own chat tabs, and how to start and open conversations in them
+- [Chat pages](docs/chat.md): Agent Plus's own chat tabs, how to start and open conversations in them, and OpenCode conversations that go on in the background when the window closes
 - [Organize conversations](docs/organize-conversations.md): pins, title colours, read marks and groups
 - [Archive and delete conversations](docs/archive-and-delete.md): archiving and restoring, what the list archives and deletes on its own, and deleting by hand
 - [Temporary conversations](docs/temporary-conversations.md): conversations deleted a few minutes after you close them

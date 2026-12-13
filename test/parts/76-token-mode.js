@@ -18,7 +18,7 @@ const CLAUDE_KEYS = ['claudeCodePlus.workPlan', 'claudeCodePlus.tellClaudeYourTi
   'claudeCodePlus.detachedEndNotices'];
 const OPENCODE_KEYS = ['opencodeAgentPlus.workPlan', 'opencodeAgentPlus.tellOpenCodeYourTimeZone', 'opencodeAgentPlus.conversationBrief'];
 /* The same three of Agent Plus's own chat pages. */
-const CHAT_KEYS = ['agentPlus.chat.workPlan', 'agentPlus.chat.tellOpenCodeYourTimeZone', 'agentPlus.chat.conversationBrief'];
+const CHAT_KEYS = ['agentPlus.chat.workPlan', 'agentPlus.chat.tellOpenCodeYourTimeZone', 'agentPlus.chat.tellClaudeYourTimeZone', 'agentPlus.chat.conversationBrief'];
 
 /* A stand-in VS Code holding only settings, for the pure functions. */
 function settings(config = {}) {

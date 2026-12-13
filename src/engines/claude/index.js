@@ -10,7 +10,9 @@
  *
  * The list holds at most LIST_MAX transcripts, the ones written most recently in any project folder; a transcript is
  * read again only when its size or modification time changed. A conversation the engine runs reports its own status
- * and times.
+ * and times. Sessions no person started (`claude -p`, `claude --bg`, daemon sessions; sessions.js kindOf) are left
+ * out. The program writes the conversations of a chat page the way it writes a `claude -p` run, so a conversation a
+ * message was sent in from here is kept in a file of the engine's storage folder (sent-ids.js) and listed all the same.
  *
  * Each channel's program keeps its conversations in its own Claude Code folder: CLAUDE_CONFIG_DIR from the extension's
  * environment with the channel's on top, else ~/.claude. The list, the transcripts and the processes are looked for in
@@ -38,6 +40,7 @@ const { PROVIDER } = require('./mapper');
 const sessions = require('./sessions');
 const { createUnsentIds } = require('../unsent-ids');
 const { createProcesses } = require('./processes');
+const { createSentIds } = require('./sent-ids');
 
 const LIST_MAX = 200;
 const MODELS_FILE = 'claude-models.json';
@@ -67,6 +70,7 @@ function createEngine(ctx = {}) {
   const listeners = new Set();
   const summaries = new Map();
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
+  const sent = createSentIds({ dir: ctx.storageDir, log });
   /* The claude processes this engine starts; a process an earlier window left finishing a turn is not "elsewhere": the
      conversation waits for it before it starts (processes.js). */
   const processes = ctx.processes || createProcesses({ dir: ctx.storageDir, log });
@@ -121,7 +125,10 @@ function createEngine(ctx = {}) {
     });
     open.set(c.id, c);
     let first = !o.sessionId || o.unsent === true;
+    let noted = false;
     c.on((ev) => { if (ev.type === 'title') { const kept = [...summaries.keys()].find((f) => f.endsWith(`${c.id}.jsonl`)); if (kept) summaries.delete(kept); } });
+    /* The program has a message sent from here: the conversation is one of a chat page. */
+    c.on((ev) => { if (!noted && ev.type === 'userMessage' && ev.synthetic !== true) { noted = true; sent.add(c.id); } });
     c.on((ev) => {
       if (ev.type === 'turnStart' && first) { first = false; changed({}); }
       if (ev.type === 'turnEnd' || ev.type === 'title') changed({ sessionId: c.id });
@@ -165,7 +172,9 @@ function createEngine(ctx = {}) {
       const out = [];
       const seen = new Set();
       const found = [];
-      for (const h of homes()) for (const t of sessions.recentTranscripts({ env: h.env, limit: LIST_MAX })) found.push({ t, h });
+      const mine = sent.all();
+      const keep = (id) => open.has(id) || mine.has(id);
+      for (const h of homes()) for (const t of sessions.recentTranscripts({ env: h.env, limit: LIST_MAX, keep })) found.push({ t, h });
       found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
       for (const { t, h } of found.slice(0, LIST_MAX)) {
         const s = summary(t);
