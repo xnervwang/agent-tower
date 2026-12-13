@@ -237,6 +237,37 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       const there = await c2.send('hello');
       eq(there.reason, 'endTurn', 'and its next message runs on the new channel');
     } finally { await two.dispose(); }
+
+    /* A conversation started with no message is gone once its app-server stops: after a restart the engine still owns
+       its id, opening it says Codex never kept it, and the app-server from before the restart still holding its lock
+       does not count as the conversation being open elsewhere. */
+    const store = tmp('codex-unsent-store');
+    const codexHome = tmp('codex-home');
+    const heldProc = tmp('codex-proc-held');
+    const lockLine = (n, pid, id) => {
+      const f = path.join(codexHome, 'thread-writer-locks', `${id}.lock`);
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, '');
+      const st = fs.statSync(f, { bigint: true });
+      const major = ((st.dev >> 8n) & 0xfffn) | ((st.dev >> 32n) & ~0xfffn);
+      const minor = (st.dev & 0xffn) | ((st.dev >> 12n) & ~0xffn);
+      return `${n}: FLOCK  ADVISORY  WRITE ${pid} ${major.toString(16)}:${minor.toString(16).padStart(2, '0')}:${st.ino} 0 EOF`;
+    };
+    const withEnv = (extra) => () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, CODEX_HOME: codexHome, ...extra } }];
+    const first = createEngine({ channels: withEnv({}), env: process.env, storageDir: store, version: '9.9.9' });
+    let unsentId = '';
+    try { unsentId = (await first.createSession('/w', {})).id; } finally { await first.dispose(); }
+    const sent = '01a2eeee-0000-7000-8000-00000000000a';
+    fs.writeFileSync(path.join(heldProc, 'locks'), `${lockLine(1, 4242, unsentId)}\n${lockLine(2, 4242, sent)}\n`);
+    const restarted = createEngine({ channels: withEnv({ FAKE_CODEX_UNKEPT: unsentId }), env: { ...process.env, CODEX_HOME: codexHome }, storageDir: store, version: '9.9.9', proc: heldProc });
+    try {
+      const owned = await restarted.owns(unsentId);
+      const where = [await restarted.runningElsewhere(sent), await restarted.runningElsewhere(unsentId)];
+      const refused = await restarted.session(unsentId, { cwd: '/w' }).then(() => null, (e) => e);
+      eq([owned, /pid 4242/.test(where[0]), where[1], refused && refused.code, refused && refused.engine, refused && refused.temporary, await restarted.owns(unsentId)],
+        [true, true, '', 'notKept', 'codex', false, false],
+        'a conversation started with no message is still Codex\'s after a restart, the old app-server\'s lock on it does not count as open elsewhere, opening it fails as one Codex never kept, and it is not kept here after that');
+    } finally { await restarted.dispose(); }
   } catch (e) {
     bad(`the stand-in run failed: ${(e && e.stack) || e}; log: ${lines.slice(-5).join(' | ')}`);
   } finally {

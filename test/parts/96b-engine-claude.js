@@ -798,6 +798,24 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   }
 
   {
+    /* A conversation started with no message has no transcript, yet after the engine starts again its id is still
+       this engine's, and its first message starts it under that id. */
+    const store = tmp('claude-unsent-store');
+    const first = createEngine({ env, storageDir: store, channels: () => [channel('Fake')], log: () => {} });
+    const id = (await first.createSession(cwd, { effort: 'high' })).id;
+    await first.dispose();
+    const again = createEngine({ env, storageDir: store, channels: () => [channel('Fake')], log: () => {} });
+    eq(await again.owns(id), true, 'a conversation started with no message is still the engine\'s after it starts again');
+    const d = await again.session(id, {});
+    const before = starts().length;
+    const end = await withTimeout(d.send('first'), 20000, 'the first message after a restart');
+    const s = starts()[before] || { args: [] };
+    eq([d.id, end.reason, s.args.includes('--resume'), s.args[s.args.indexOf('--session-id') + 1], s.args[s.args.indexOf('--effort') + 1]], [id, 'endTurn', false, id, 'high'],
+      'and its first message starts it as a new conversation under the same id, with the effort it was started with');
+    await again.dispose();
+  }
+
+  {
     const e3 = createEngine({ env, storageDir, channels: () => [{ name: 'Missing', program: path.join(cwd, 'no-such-claude'), args: [], env: {} }] });
     const d = await e3.createSession(cwd, {});
     const ends = [];
