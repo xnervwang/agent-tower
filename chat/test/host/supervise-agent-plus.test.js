@@ -373,7 +373,7 @@ for (const c of CELLS.filter((x) => x.sup !== OC_KEY)) {
     await settle(50);
     const lines = (await m.peek(c.sup, c.key)).split('\n');
     assert.deepEqual([lines[0], lines.slice(lines.indexOf('latest reply:') + 1).join('\n'), fs.existsSync(path.join(m.plans, `${sid}.json`))],
-      ['source: Agent Plus', m.convs[sid].events.filter((e) => e.type === 'text').pop().delta, false]);
+      ['source: OpenCode Agent Plus', m.convs[sid].events.filter((e) => e.type === 'text').pop().delta, false]);
   });
 
   test(`${c.name}: the supervisor's supervise_manage take is carried out, and this extension then names that supervisor as the lead`, { skip: SKIP }, async (t) => {

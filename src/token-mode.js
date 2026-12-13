@@ -58,6 +58,9 @@ const SWITCHES = Object.freeze([
   { key: 'opencodeAgentPlus.workPlan', feature: 'workPlan', extension: 'xnervwang.opencode-agent-plus', default: true },
   { key: 'opencodeAgentPlus.tellOpenCodeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.opencode-agent-plus', default: true },
   { key: 'opencodeAgentPlus.conversationBrief', feature: 'conversationBrief', extension: 'xnervwang.opencode-agent-plus', default: true },
+  { key: 'agentPlus.chat.workPlan', feature: 'workPlan', extension: 'xnervwang.agent-plus', default: true },
+  { key: 'agentPlus.chat.tellOpenCodeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-plus', default: true },
+  { key: 'agentPlus.chat.conversationBrief', feature: 'conversationBrief', extension: 'xnervwang.agent-plus', default: true },
 ].map((s) => Object.freeze(s)));
 
 /* The sentence each of those settings ends its description with. */

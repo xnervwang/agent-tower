@@ -33,7 +33,7 @@ A Windows file name cannot hold a colon, so a file kept for a conversation or a 
 bare id as it is, and any other key with its colon made "__". A source id has no underscore, so the first "__" is
 where the two parts meet; no key is ever read back from a file name.
 
-These modules are copied into every agent's plugin (Codex Plus and Agent Plus call the supervisor functions
+These modules are copied into every agent's plugin (Codex Plus and OpenCode Agent Plus call the supervisor functions
 too), so a Claude Code session id is matched here by a pattern of its own rather than by the agent's plan_agent.py, and
 the table is read from Claude Code Plus's data directory (claude_data_dir()) wherever the caller runs.
 """
@@ -59,7 +59,7 @@ KEY = re.compile(r"^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$
 # OpenCode's conversations carry either of its two ids, "opencode" or the earlier "opencode-plus" (source_ids.py).
 OTHER_SOURCES = source_ids.OPENCODE_IDS + ("codex",)
 NEW_IN_5 = ("codex",)
-LABELS = dict({k: "Agent Plus" for k in source_ids.OPENCODE_IDS}, codex="Codex Plus")
+LABELS = dict({k: "OpenCode Agent Plus" for k in source_ids.OPENCODE_IDS}, codex="Codex Plus")
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 # A Claude Code session id as Claude Code's plan_agent.SESSION_ID matches it.
 CLAUDE_ID = re.compile(r"^[0-9A-Fa-f][0-9A-Fa-f-]{7,}$")
@@ -111,7 +111,7 @@ def file_name(key):
 
 def kept_path(directory, key, suffix):
     """The path of the file kept for `key`: in `directory`, named by file_name() and `suffix`. A file named with the
-    other of OpenCode's ids (source_ids.file_names()), written before Agent Plus moved to the id in use or by
+    other of OpenCode's ids (source_ids.file_names()), written before OpenCode Agent Plus moved to the id in use or by
     an older build, is renamed to the path above on the first lookup, unless a file is already there. If the rename
     fails, the file's present path is given."""
     name = file_name(key)
