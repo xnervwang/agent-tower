@@ -993,7 +993,8 @@ function start(context, log, gate, channel, core) {
     const model = named();
     const setting = String(vscode.workspace.getConfiguration(brand.prefix).get('engine') || 'opencode');
     const ofModel = model ? engineOfModel(model) : '';
-    const engine = asked || (ofModel && ofModel !== 'opencode' ? ofModel : setting);
+    /* The model setting names a model for new conversations of its own agent; it does not choose the agent. */
+    const engine = asked || setting;
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
     try { s = await backend.createSession(folder(), opts); } catch (e) { usedEngine(engine, e); fail('A new conversation could not be started', e); return ''; }
