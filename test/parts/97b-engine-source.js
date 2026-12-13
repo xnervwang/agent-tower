@@ -240,6 +240,21 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     switched.delete('codex');
   }
 
+  /* ── a stopped conversation with a plan is listed for the Conversations view ── */
+  {
+    const dir = claude.planDir();
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${CC}.json`), '{"nodes":[]}');
+    rows.find((r) => r.id === CC).status = 'idle';
+    await claude.listSessions({ folders: ['/w'] });
+    const listed = await claude.listConversations();
+    eq(listed.map((c) => [c.sessionId, c.running, c.activity]), [[CC, false, 'stopped']],
+      'a stopped Claude Code conversation of the last listing that has a plan file is listed, not running');
+    fs.unlinkSync(path.join(dir, `${CC}.json`));
+    eq((await claude.listConversations()).length, 0, 'and not once it has none');
+    rows.find((r) => r.id === CC).status = 'working';
+  }
+
   /* ── conversations, tabs and focus ── */
   {
     eq((await codex.listConversations()).map((c) => [c.sessionId, c.state, c.activity, c.waitingFor]), [[CX, 'prompt', 'waiting', { kind: 'permission', tool: 'shell' }]],

@@ -263,9 +263,14 @@ function createEngineSource(agent, deps) {
     }
   }
 
+  /* The engine's rows the session list read last, kept for listConversations(): stopped conversations whose plans
+     still have open rows belong in the Conversations view, and listing anew there would read the engine's records on
+     every pass. */
+  let lastRows = [];
   async function listSessions(args = {}) {
     const folders = Array.isArray(args.folders) && args.folders.length ? args.folders : (deps.folders ? deps.folders() : []);
     const rows = await deps.backend.listSessions();
+    lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
     const sessions = (Array.isArray(rows) ? rows : [])
       /* A row may come without `engine`; backend.engineOf() has it from the listing. */
       .filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine)
@@ -367,7 +372,21 @@ function createEngineSource(agent, deps) {
       if (typeof sessionId !== 'string' || !sessionId) return false;
       return tabSession(activeTab()) === sessionId && mine(sessionId);
     },
-    async listConversations() { return open().map(toConversation); },
+    /* The ones open here, and the stopped ones of the last listing that have a plan file: Agent Plus keeps those whose
+       plans have open rows (running: false). */
+    async listConversations() {
+      const here = open().map(toConversation);
+      const seen = new Set(here.map((c) => c.sessionId));
+      const dir = planDir();
+      for (const r of lastRows) {
+        if (seen.has(r.id) || r.status === 'working' || r.status === 'waiting' || !exists(path.join(dir, `${r.id}.json`))) continue;
+        seen.add(r.id);
+        here.push({ sessionId: r.id, title: String(r.title || 'New conversation').slice(0, 200), cwd: String(r.cwd || ''), state: 'idle',
+          activity: 'stopped', unseen: false, running: false, lastActiveAt: Number(r.lastActiveAt) || 0,
+          ...(r.lastUserAt > 0 ? { lastUserAt: r.lastUserAt } : {}), ...(r.lastReplyAt > 0 ? { lastReplyAt: r.lastReplyAt } : {}) });
+      }
+      return here;
+    },
     reveal(sessionId) {
       const p = mine(sessionId) && deps.manager.panelOf ? deps.manager.panelOf(sessionId) : null;
       if (!p) return Promise.resolve(false);

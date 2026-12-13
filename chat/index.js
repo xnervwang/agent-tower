@@ -1387,6 +1387,15 @@ function start(context, log, gate, channel, core) {
     prefill: (id, text, deadline) => prefill(id, text, deadline),
     trusted: () => vscode.workspace.isTrusted,
     hidden: (id) => backend.isChild(id),
+    /* Only once OpenCode has been used here: reading its list looks for OpenCode, which a window that never used it
+       should not do. */
+    stoppedWithPlans: async () => {
+      if (!openCodeUsed) return [];
+      const records = await sessionIndex.all().catch(() => []);
+      const dir = workplan.planDir();
+      return (Array.isArray(records) ? records : []).filter((r) => r && r.id && !r.parentId && !manager.has(r.id) && fs.existsSync(path.join(dir, `${r.id}.json`)))
+        .map((r) => ({ sessionId: r.id, title: r.title, cwd: r.cwd, lastActiveAt: r.lastActiveAt }));
+    },
     allConversations: () => windows.readAll(),
     timeZone: () => timeZone,
     sessions: sessionSource,
