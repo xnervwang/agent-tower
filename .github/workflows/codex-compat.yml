@@ -1,0 +1,44 @@
+# BSD 3-Clause License
+# Copyright (c) 2026, Xnerv Wang
+# All rights reserved.
+
+# The Codex engine's checks on macOS and Windows, for the branch that makes the engine work there.
+name: codex-compat
+
+on:
+  push:
+    branches: [codex-compat]
+
+permissions:
+  contents: read
+
+jobs:
+  codex:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install the page libraries
+        run: npm ci --ignore-scripts
+      - name: node test/check.js 96
+        if: always()
+        run: node test/check.js 96
+      - name: node test/check.js 98c-codex-host
+        if: always()
+        run: node test/check.js 98c-codex-host
+      - name: node test/check.js 97-chat
+        if: always()
+        run: node test/check.js 97-chat
+      - name: node test/check.js 97d-engine-source-codex-rows
+        if: always()
+        run: node test/check.js 97d-engine-source-codex-rows
