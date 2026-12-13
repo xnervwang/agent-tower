@@ -1,0 +1,200 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What a Codex conversation's chat page gets beyond its messages (src/engines/codex/page-info.js and the mapper): a
+ * Stop hook's prompt marked as one, the figures behind the context meter, compacting from the meter, the rows of the
+ * information box, and a replayed turn's model, effort and context share read from the rollout.
+ */
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async ({ eq, bad, tmp, root, wait }) => {
+  const dir = path.join(root, 'src', 'engines', 'codex');
+  const mapper = require(path.join(dir, 'mapper.js'));
+  const fake = path.join(root, 'test', 'fake-codex-app-server.js');
+  const extra = path.join(root, 'test', 'fake-codex', 'page.js');
+  const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
+  const until = async (fn) => { for (let i = 0; i < 300 && !fn(); i++) await wait(10); return fn(); };
+  /* Codex compacts at 90% of the full window, and reports 95% of that window. */
+  const line = (window) => Math.floor(window * 0.9 / 0.95 + 1e-6);
+
+  await section('the live mapper', async () => {
+    const got = [];
+    const m = mapper.createLiveMapper((ev) => got.push(ev), { now: () => 5 });
+    m.handle('turn/started', { threadId: 'th', turn: { id: 't1' } });
+    const hook = { type: 'hookPrompt', id: 'hp', fragments: [{ hookRunId: 'r', text: 'Rows are open.' }, { hookRunId: 'r', text: 'Carry on.' }] };
+    m.handle('item/started', { threadId: 'th', item: hook, startedAtMs: 7 });
+    m.handle('item/completed', { threadId: 'th', item: hook, completedAtMs: 8 });
+    eq(got.filter((e) => e.type === 'userMessage'), [{ type: 'userMessage', text: 'Rows are open.\nCarry on.', at: 7, synthetic: true, hook: true }],
+      'a Stop hook\'s prompt is one message for the model, marked as a hook\'s, however many of its item\'s events arrive');
+
+    got.length = 0;
+    m.handle('thread/tokenUsage/updated', { threadId: 'th', tokenUsage: { modelContextWindow: 828400,
+      total: { totalTokens: 44343, inputTokens: 44303, cachedInputTokens: 21991, cacheWriteInputTokens: 22308, outputTokens: 40, reasoningOutputTokens: 30 },
+      last: { totalTokens: 22029, inputTokens: 21993, cachedInputTokens: 0, cacheWriteInputTokens: 21991, outputTokens: 36, reasoningOutputTokens: 30 } } });
+    const u = got[0] || {};
+    eq([u.contextUsed, u.contextWindow, u.reasoning, u.totals, u.compactAt, u.compactSource],
+      [21993, 828400, 30, { input: 44303, cacheRead: 21991, cacheWrite: 22308, output: 40, reasoning: 30, total: 44343 }, 784800, 'window'],
+      'usage carries the last call\'s reasoning, the conversation\'s totals, and where Codex compacts: 90% of the full window, of which it reports 95%');
+
+    got.length = 0;
+    m.handle('item/started', { threadId: 'th', item: { type: 'contextCompaction', id: 'cc' } });
+    m.handle('thread/tokenUsage/updated', { threadId: 'th', tokenUsage: { modelContextWindow: 828400,
+      total: { totalTokens: 44343, inputTokens: 44303, cachedInputTokens: 21991, cacheWriteInputTokens: 22308, outputTokens: 40, reasoningOutputTokens: 30 },
+      last: { totalTokens: 21994, inputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0 } } });
+    m.handle('item/completed', { threadId: 'th', item: { type: 'contextCompaction', id: 'cc' } });
+    m.handle('thread/compacted', { threadId: 'th', turnId: 't1' });
+    eq(got.map((e) => (e.type === 'usage' ? ['usage', e.contextUsed] : [e.type, e.status])), [['compaction', 'running'], ['usage', 21994], ['compaction', 'completed']],
+      'after a compaction, whose count has no input, the context in use is the compacted total, and Codex\'s older notice of the same compaction adds no second one');
+    got.length = 0;
+    m.handle('turn/completed', { threadId: 'th', turn: { id: 't1', status: 'completed' } });
+    m.handle('turn/started', { threadId: 'th', turn: { id: 't2' } });
+    m.handle('thread/compacted', { threadId: 'th', turnId: 't2' });
+    eq(got.filter((e) => e.type === 'compaction').map((e) => e.status), ['completed'], 'a build that only sends the older notice still shows the compaction');
+  });
+
+  await section('the replay', async () => {
+    const rollout = path.join(tmp('codex-page-rollout'), 'rollout.jsonl');
+    const row = (type, payload) => JSON.stringify({ timestamp: '2026-12-01T10:00:00.000Z', type, payload });
+    const count = (input, total, window, reasoning = 0) => row('event_msg', { type: 'token_count', info: {
+      last_token_usage: { input_tokens: input, cached_input_tokens: 0, cache_write_input_tokens: 0, output_tokens: 3, reasoning_output_tokens: reasoning, total_tokens: total },
+      total_token_usage: { input_tokens: input * 2, cached_input_tokens: 5, cache_write_input_tokens: 0, output_tokens: 6, reasoning_output_tokens: reasoning, total_tokens: input * 2 + 6 },
+      model_context_window: window } });
+    fs.writeFileSync(rollout, [
+      row('session_meta', { id: 'x' }),
+      row('event_msg', { type: 'task_started', turn_id: 'ta' }),
+      row('turn_context', { turn_id: 'ta', model: 'gpt-old', effort: 'low', cwd: '/w' }),
+      row('response_item', { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'First' }] }),
+      count(1000, 1003, 400000),
+      count(2000, 2003, 400000, 2),
+      row('event_msg', { type: 'task_complete', turn_id: 'ta', duration_ms: 900 }),
+      row('event_msg', { type: 'task_started', turn_id: 'tb' }),
+      row('turn_context', { turn_id: 'tb', model: 'gpt-new', effort: 'high', cwd: '/w' }),
+      '{"type":"event_msg","payload":{"type":"token_count"', // a line Codex was still writing
+    ].join('\n') + '\n');
+    const replay = mapper.historyEvents({ id: 'th-replay', path: rollout, turns: [
+      { id: 'ta', status: 'completed', startedAt: 1797000000, completedAt: 1797000010, items: [
+        { type: 'userMessage', id: 'u1', content: [{ type: 'text', text: 'First' }] },
+        { type: 'hookPrompt', id: 'hp', fragments: [{ hookRunId: 'r', text: 'Keep going.' }] },
+        { type: 'agentMessage', id: 'a1', text: 'Done.' }] },
+      { id: 'tb', status: 'completed', startedAt: 1797000020, completedAt: 1797000030, items: [{ type: 'agentMessage', id: 'a2', text: 'Again.' }] },
+      { id: 'tc', status: 'completed', startedAt: 1797000040, completedAt: 1797000050, items: [] }] });
+    const starts = replay.filter((e) => e.type === 'turnStart').map((e) => [e.turnId, e.modelId || '', e.effort || '']);
+    eq(starts, [['ta', 'codex/gpt-old', 'low'], ['tb', 'codex/gpt-new', 'high'], ['tc', '', '']],
+      'a replayed turn names the model and effort its rollout records for it, and one the rollout does not know names none');
+    const kinds = replay.map((e) => (e.type === 'usage' ? `usage:${e.contextUsed}` : e.type));
+    eq(kinds, ['turnStart', 'userMessage', 'userMessage', 'text', 'usage:2000', 'turnEnd', 'turnStart', 'text', 'turnEnd', 'turnStart', 'turnEnd'],
+      'each replayed turn that made a model call ends with the usage of its last call, so its reply shows its context share');
+    const u = replay.find((e) => e.type === 'usage');
+    eq([u.contextWindow, u.reasoning, u.totals.input, u.compactAt], [400000, 2, 4000, line(400000)], 'the replayed usage has the window, the reasoning, the totals and the compaction point');
+    eq(replay.filter((e) => e.type === 'userMessage').map((e) => [e.text, e.synthetic === true, e.hook === true]), [['First', false, false], ['Keep going.', true, true]],
+      'a replayed Stop hook prompt is marked as one');
+    const plain = mapper.historyEvents({ id: 'th-none', path: path.join(tmp('codex-page-gone'), 'gone.jsonl'), turns: [{ id: 'ta', status: 'completed', items: [] }] });
+    eq(plain.map((e) => [e.type, e.modelId || '']), [['turnStart', ''], ['turnEnd', '']], 'a thread whose rollout is gone replays as before');
+  });
+
+  await section('the information box keeps to its own engine', async () => {
+    const { withModelChoice } = require(path.join(root, 'chat', 'src', 'host', 'model-choice.js'));
+    const inner = { on: () => () => {}, info: async () => [{ label: 'Rollout', value: '/r' }], compact: async () => 'asked' };
+    const facade = withModelChoice(inner, { needsChoice: false, choose: async () => null, tell: () => {} });
+    const bare = withModelChoice({ on: () => () => {} }, { needsChoice: false, choose: async () => null, tell: () => {} });
+    eq([await facade.info(), await facade.compact(), typeof bare.info, typeof bare.compact], [[{ label: 'Rollout', value: '/r' }], 'asked', 'undefined', 'undefined'],
+      'the chat host\'s wrapper passes info() and compact() through when the engine\'s conversation has them, and has none otherwise');
+  });
+
+  /* ── against the stand-in ── */
+  const { createEngine } = require(path.join(dir, 'index.js'));
+  const features = require(path.join(dir, 'features.js'));
+  const account = { create: () => ({ engine: { accountInfo: () => ({ rows: [{ label: 'Sign-in', value: 'ChatGPT' }, { label: 'Email', value: 'someone@example.com' }, { label: 'Tokens today', value: '5' }] }) } }) };
+  const log = path.join(tmp('codex-page-fake'), 'requests.jsonl');
+  const requests = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const rollout = path.join(tmp('codex-page-thread'), 'rollout-1.jsonl');
+  const row = (type, payload) => JSON.stringify({ timestamp: '2026-12-01T10:00:00.000Z', type, payload });
+  /* Every thread the stand-in reads names this one file as its rollout; each part below writes what it needs there. */
+  fs.writeFileSync(rollout, `${row('session_meta', { id: 'x' })}\n`);
+  const earlier = [
+    row('event_msg', { type: 'task_started', turn_id: 't0' }),
+    row('turn_context', { turn_id: 't0', model: 'gpt-old', effort: 'low' }),
+    row('event_msg', { type: 'token_count', info: { model_context_window: 400000,
+      last_token_usage: { input_tokens: 3000, cached_input_tokens: 0, cache_write_input_tokens: 0, output_tokens: 10, reasoning_output_tokens: 4, total_tokens: 3010 },
+      total_token_usage: { input_tokens: 3000, cached_input_tokens: 0, cache_write_input_tokens: 0, output_tokens: 10, reasoning_output_tokens: 4, total_tokens: 3010 } } }),
+    row('event_msg', { type: 'task_complete', turn_id: 't0' }),
+  ].join('\n') + '\n';
+  features.push(account);
+  const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
+    env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log, FAKE_CODEX_PAGE_ROLLOUT: rollout, FAKE_CODEX_PAGE_LIMIT: '1000' } }], env: process.env });
+  try {
+    await section('compacting', async () => {
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      const events = [];
+      conv.on((ev) => events.push(ev));
+      eq(typeof conv.compact, 'function', 'a Codex conversation can be compacted from the page');
+      await conv.send('hello');
+      events.length = 0;
+      await conv.compact();
+      await until(() => events.some((e) => e.type === 'turnEnd'));
+      const asked = requests().filter((r) => r.method === 'thread/compact/start');
+      eq([asked.length, asked[0] && asked[0].params.threadId === conv.id], [1, true], 'compacting asks Codex to compact this conversation now');
+      eq(events.map((e) => (e.type === 'compaction' ? `compaction:${e.status}` : e.type === 'usage' ? `usage:${e.contextUsed}` : e.type)),
+        ['turnStart', 'compaction:running', 'usage:60', 'compaction:completed', 'turnEnd'], 'its progress comes as Codex\'s compaction turn, which leaves the compacted context in use');
+
+      const running = conv.send('wait');
+      await until(() => conv.status === 'working');
+      let refused = null;
+      try { await conv.compact(); } catch (e) { refused = e; }
+      eq([refused && refused.message, requests().filter((r) => r.method === 'thread/compact/start').length], ['Compact is disabled while a chat is in progress', 1],
+        'while a turn runs it is refused, since Codex would end that turn to compact');
+      conv.abort();
+      await running;
+      conv.dispose();
+    });
+
+    await section('the information box', async () => {
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      const first = await conv.info();
+      await conv.send('hello');
+      const rows = await conv.info();
+      const value = (label) => (rows.find((r) => r.label === label) || {}).value;
+      eq([value('App-server process'), value('Rollout'), value('On disk'), value('Model'), value('Account')],
+        [String(conv._server.pid), rollout, `${fs.statSync(rollout).size} B`, 'gpt-test medium', 'ChatGPT, someone@example.com'],
+        'the box names this window\'s app-server process, the rollout and its size, the model and effort, and the account the account part gives');
+      eq([value('Context'), value('Tokens')], ['120 of 400,000 (0%), compacts at 1,000', '150 (120 in, 100 cached, 30 out, 5 reasoning)'],
+        'with the context in use, where Codex compacts (config.toml\'s lower limit here), and the conversation\'s tokens');
+      eq([first.map((r) => r.label).includes('Context'), first.map((r) => r.label).includes('Model')], [false, true], 'before any reply the box has no context row yet');
+      conv.dispose();
+    });
+
+    await section('a Stop hook keeps Codex going', async () => {
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      const events = [];
+      conv.on((ev) => events.push(ev));
+      await conv.send('hook');
+      eq(events.filter((e) => e.type === 'userMessage' || e.type === 'text').map((e) => [e.type, e.text || e.delta, e.hook === true]),
+        [['userMessage', 'hook', false], ['text', 'First go.', false], ['userMessage', 'The plan still has open rows.\nCarry on.', true], ['text', 'Carried on.', false]],
+        'the prompt a Stop hook gives Codex in the middle of a turn reaches the page once, between the replies, marked as a hook\'s');
+      conv.dispose();
+    });
+
+    await section('a conversation opened again', async () => {
+      fs.writeFileSync(rollout, earlier);
+      const conv = await engine.session('01a2dddd-0000-7000-8000-0000000000c1', { cwd: '/w' });
+      /* The compaction point a replay gives takes config.toml's limit once it has been read for the conversation's
+         folder, which info() waits for. */
+      await conv.info();
+      const replay = await conv.history();
+      const start = replay.find((e) => e.type === 'turnStart');
+      const usage = replay.find((e) => e.type === 'usage');
+      eq([start && start.modelId, start && start.effort, usage && usage.contextUsed, usage && usage.compactAt], ['codex/gpt-old', 'low', 3000, 1000],
+        'its replayed turn has the model, effort and context its rollout records, and the compaction point config.toml sets');
+      const rows = await conv.info();
+      eq((rows.find((r) => r.label === 'Context') || {}).value, '3,000 of 400,000 (1%), compacts at 1,000', 'and before a new turn the box takes the context from the rollout');
+      conv.dispose();
+    });
+  } finally {
+    await engine.dispose();
+    features.splice(features.indexOf(account), 1);
+  }
+};

@@ -272,12 +272,23 @@ function usageOf(tokenUsage) {
   return ev;
 }
 
+/* The figures behind the context meter and the rollout's per-turn figures (src/engines/codex/page-info.js). */
+const page = require('./page-info');
+
+/* A Stop hook's prompt, which keeps Codex going: text for the model, marked as a hook's so the page can show it folded. */
+const hookTextOf = (item) => (item.fragments || []).map((f) => f && f.text).filter(Boolean).join('\n');
+
 /* One mapper per conversation. */
 function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = () => '' } = {}) {
   const streamed = new Set();
   const called = new Set();
+  /* Hook prompts already given, by item id: Codex reports one as started and again as completed. */
+  const hooked = new Set();
   let planSeq = 0;
   let turnId = '';
+  /* Whether this turn's compaction came as a contextCompaction item, which makes thread/compacted, the older notice of
+     the same compaction, a repeat. */
+  let compactedItem = false;
 
   const startTool = (item, at) => {
     const call = toolCallOf(item);
@@ -298,13 +309,16 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         if (phase === 'completed' && !streamed.has(id)) { const t = reasoningTextOf(item); if (t) emit({ type: 'reasoning', delta: t, at }); }
         if (phase === 'completed') streamed.delete(id);
         return;
-      case 'hookPrompt':
-        if (phase === 'started') {
-          const text = (item.fragments || []).map((f) => f && f.text).filter(Boolean).join('\n');
-          if (text) emit({ type: 'userMessage', text, at, synthetic: true });
-        }
+      case 'hookPrompt': {
+        if (hooked.has(id)) return;
+        const text = hookTextOf(item);
+        if (!text) return;
+        hooked.add(id);
+        emit({ type: 'userMessage', text, at, synthetic: true, hook: true });
         return;
+      }
       case 'contextCompaction':
+        if (phase === 'completed') compactedItem = true;
         emit({ type: 'compaction', status: phase === 'started' ? 'running' : 'completed', id });
         return;
       case 'subAgentActivity':
@@ -332,6 +346,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
     switch (method) {
       case 'turn/started':
         turnId = String((p.turn && p.turn.id) || '');
+        compactedItem = false;
         emit({ type: 'turnStart', turnId, at, ...(modelId() ? { modelId: modelId() } : {}), ...(effort() ? { effort: effort() } : {}) });
         return true;
       case 'turn/completed': {
@@ -342,6 +357,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         turnId = '';
         streamed.clear();
         called.clear();
+        hooked.clear();
         emit(ev);
         return true;
       }
@@ -367,7 +383,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         return true;
       }
       case 'thread/tokenUsage/updated':
-        emit(usageOf(p.tokenUsage));
+        emit({ ...usageOf(p.tokenUsage), ...page.usageDetail(p.tokenUsage, p.threadId) });
         return true;
       case 'thread/name/updated':
         if (typeof p.threadName === 'string' && p.threadName) emit({ type: 'title', title: p.threadName });
@@ -376,7 +392,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         if (p.willRetry) emit({ type: 'retry', attempt: 1, error: errorOf(p.error), at });
         return true;
       case 'thread/compacted':
-        emit({ type: 'compaction', status: 'completed' });
+        if (!compactedItem) emit({ type: 'compaction', status: 'completed' });
         return true;
       default:
         return false;
@@ -390,13 +406,20 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
  * Builds the AgentEvents that replay a stored thread (thread/read or thread/resume with its turns). Codex records times
  * for an item only in newer builds; an item without one gets `at: 0`, which the page shows without a time or a
  * duration. A user message without a time of its own takes the turn's start.
+ *
+ * The thread's rollout (`path`) gives each turn's model and effort, named on its turnStart, and the token count of its
+ * last model call, given as a usage event before its turnEnd: the line under a replayed reply then shows the context
+ * share, model and effort that turn had, and the last one fills the context meter before the next turn.
  */
 function historyEvents(thread) {
   const out = [];
   const turns = thread && Array.isArray(thread.turns) ? thread.turns : [];
+  const figures = turns.length ? page.turnFiguresOf(thread) : new Map();
+  const threadId = thread && thread.id;
   for (const turn of turns) {
     const start = ms(turn.startedAt) ? secondsToMs(turn.startedAt) : 0;
-    out.push({ type: 'turnStart', turnId: String(turn.id || ''), at: start });
+    const fig = figures.get(String(turn.id || ''));
+    out.push({ type: 'turnStart', turnId: String(turn.id || ''), at: start, ...(fig && fig.model ? { modelId: `codex/${fig.model}` } : {}), ...(fig && fig.effort ? { effort: fig.effort } : {}) });
     for (const item of Array.isArray(turn.items) ? turn.items : []) {
       const at = ms(item.startedAtMs);
       switch (item.type) {
@@ -406,8 +429,8 @@ function historyEvents(thread) {
           break;
         }
         case 'hookPrompt': {
-          const text = (item.fragments || []).map((f) => f && f.text).filter(Boolean).join('\n');
-          if (text) out.push({ type: 'userMessage', text, at: at || start, synthetic: true });
+          const text = hookTextOf(item);
+          if (text) out.push({ type: 'userMessage', text, at: at || start, synthetic: true, hook: true });
           break;
         }
         case 'agentMessage':
@@ -434,6 +457,7 @@ function historyEvents(thread) {
         }
       }
     }
+    if (fig && fig.tokenUsage) out.push({ ...usageOf(fig.tokenUsage), ...page.usageDetail(fig.tokenUsage, threadId) });
     if (turn.status !== 'inProgress') {
       const end = { type: 'turnEnd', turnId: String(turn.id || ''), reason: stopReasonOf(turn), at: secondsToMs(turn.completedAt) };
       if (end.reason === 'error') end.error = errorOf(turn.error);
