@@ -59,6 +59,8 @@ const LEAVING_WAIT_MS = 75000;
 const MODEL_PAGES = 5;
 /* What the app-server answers to resuming a conversation it has no record of. */
 const NO_RECORD = /no rollout found/i;
+/* What thread/resume answers for a conversation in Codex's archive, which has to come out of it to open. */
+const ARCHIVED = /\bis archived\b/i;
 
 /* The codex program that Codex's VS Code extension ships under bin/<platform>/ in `extensionPath`. */
 function bundledCodex(extensionPath, { platform = process.platform, arch = process.arch } = {}) {
@@ -461,8 +463,16 @@ function createEngine(ctx = {}) {
       if (h) log(`opening ${id}: still held by ${h.where}; waiting up to ${Math.round(waitMs / 1000)} s for it to let go`);
       /* Without its turns, which history() reads when the page asks for them. */
       let r;
+      const again = async () => resume(s, id, { cwd: opts.cwd || '', waitMs, config: await openConfig(s, await modelOf(s, id)) });
       try {
-        r = await resume(s, id, { cwd: opts.cwd || '', waitMs, config: await openConfig(s, await modelOf(s, id)) });
+        r = await again().catch(async (e) => {
+          if (!ARCHIVED.test(String((e && e.message) || ''))) throw e;
+          /* Opened from Agent Plus's list, where Codex's archive is imported: it leaves Codex's archive to open. */
+          await s.request('thread/unarchive', { threadId: id });
+          log(`conversation ${id} taken out of Codex's archive to open it`);
+          fireSessions({ sessionId: id });
+          return again();
+        });
       } catch (e) {
         if (!kept || !NO_RECORD.test(String((e && e.message) || ''))) throw e;
         unsent.drop(id);
@@ -495,7 +505,16 @@ function createEngine(ctx = {}) {
       const s = await server();
       /* Codex renames a conversation another process holds; only one open elsewhere is refused. */
       refuseHeld(id, s, 'renamed', 'it', { leavingOk: true });
-      await s.request('thread/name/set', { threadId: id, name: String(title || '') });
+      const params = { threadId: id, name: String(title || '') };
+      try {
+        await s.request('thread/name/set', params);
+      } catch (e) {
+        /* Codex keeps no name for a conversation in its archive, and answers as if it had no record of it. */
+        if (!NO_RECORD.test(String((e && e.message) || ''))) throw e;
+        try { await s.request('thread/unarchive', { threadId: id }); } catch (_) { throw e; }
+        log(`conversation ${id} taken out of Codex's archive to rename it`);
+        await s.request('thread/name/set', params);
+      }
       fireSessions({ sessionId: id });
     },
     /* Deleting a conversation another process has loaded, or whose sub-agent it has, would take the history away from
