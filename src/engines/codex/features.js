@@ -17,6 +17,8 @@
  *                             (src/engines/codex/status.js) puts them after its own
  *   held(id, holder)          the engine did not open conversation `id` because another process holds it (holder as
  *                             holders.js holderOfThread gives it, or null when this system cannot name it)
+ *   pending(id)               PendingItems of its own for conversation `id`, which pending.js adds to the list it
+ *                             sends once a turn is over
  *   dispose()                 when the engine is disposed
  * `api` is { ctx, log, server(channel), open, fireSessions(ev), holderOf(id, s), subAgentsOf(s, id), codexHomeOf(s),
  * ownServers(), pick(channel), features }: open is the Map of this window's open conversations by id, and features the
@@ -32,4 +34,5 @@ module.exports = [
   /* The work plan plugin in Codex: installing, checking, trusting, the token mode, and taking over Codex Plus's. */
   require('./plugin'),
   require('./elsewhere'),
+  require('./pending'),
 ];

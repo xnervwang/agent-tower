@@ -79,7 +79,9 @@ const argvOf = (pid, { proc = '/proc', readFile = fs.readFileSync } = {}) => {
 const envOf = (pid, { proc = '/proc', readFile = fs.readFileSync } = {}) => {
   try { return String(readFile(path.join(proc, String(pid), 'environ'), 'utf8')).split('\0'); } catch (_) { return []; }
 };
-const isHost = (argv) => argv.some((a) => a === '--type=extensionHost' || a.includes('extensionHost'));
+/* An editor's extension host, or Agent Plus's conversation host (src/agent-host/main.js), which starts this engine's
+   app-servers through runners when the engine runs there. */
+const isHost = (argv) => argv.some((a) => a === '--type=extensionHost' || a.includes('extensionHost') || /[\\/]agent-host[\\/]main\.js$/.test(a));
 
 /*
  * The pids holding `threadId`'s writer lock in the lock list `text` (the contents of /proc/locks), leaving out `exclude`

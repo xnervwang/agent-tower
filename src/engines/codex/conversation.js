@@ -375,6 +375,9 @@ function createConversation(opts) {
     get lastUserAt() { return lastUserAt; },
     get lastReplyAt() { return lastReplyAt; },
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    /* For the parts of the engine in files of their own (features.js) that add events of their own, such as pending. */
+    _emit: (ev) => { if (!disposed) emit(ev); },
+    _isDisposed: () => disposed,
     send,
     abort,
     async setModel(m) {

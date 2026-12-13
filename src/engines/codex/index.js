@@ -396,6 +396,8 @@ function createEngine(ctx = {}) {
   const engine = {
     id: ID,
     label: LABEL,
+    /* Each conversation sends `pending` once its turn is over (pending.js), so the conversation host may close it. */
+    reportsPending: true,
     loginArgs: ['login'],
     program,
     async owns(id) {
