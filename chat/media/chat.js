@@ -190,6 +190,43 @@
     }
     return out;
   }
+  /* Focus view's line for each turn whose calls it hides, by turn, as the Claude Code panel folds a turn's calls into
+     one row: `before`, the id of the turn's first row it hides, which the line goes in front of; `calls`, `running` and
+     `failed`, how many calls the turn made, how many of them still run and how many failed; and `latest`, the call the
+     line names: the one started last of those still running, else the one started last. A subagent's own calls are
+     left out, as the panel counts them under the call that started the subagent. `hidden` is focusHidden's set. */
+  function focusLines(items, hidden) {
+    const out = new Map();
+    for (const it of items || []) {
+      if (!it || it.turn == null || !hidden || !hidden.has(it.id)) continue;
+      let line = out.get(it.turn);
+      if (!line) { line = { before: it.id, calls: 0, running: 0, failed: 0, latest: null }; out.set(it.turn, line); }
+      if (it.kind !== 'tool' || it.hidden === true || it.subagent) continue;
+      line.calls += 1;
+      if (it.state === 'running') line.running += 1;
+      if (it.state === 'error') line.failed += 1;
+      if (!line.latest || it.state === 'running' || line.latest.state !== 'running') line.latest = it;
+    }
+    for (const [turn, line] of out) if (!line.calls) out.delete(turn);
+    return out;
+  }
+  /* What a focusLines line says, in parts: `count` as the Claude Code panel words its row ("3 tool calls · 1 failed"),
+     the latest call's `name` and `summary` as its own row has them, and `time`: how long it has run so far, or how long
+     it took; `state` colours the line's dot. `secs` writes a span of milliseconds. */
+  function focusLineWords(line, now, secs) {
+    const n = line.calls;
+    const t = line.latest || {};
+    let time = '';
+    if (t.state === 'running') time = t.permissionItem ? 'waiting for permission' : t.at ? `running for ${secs(now - t.at)}` : 'running';
+    else if (t.at && t.doneAt) time = t.state === 'aborted' ? `stopped after ${secs(t.doneAt - t.at)}` : secs(t.doneAt - t.at);
+    return {
+      count: `${n} tool call${n === 1 ? '' : 's'}${line.failed ? ` · ${line.failed} failed` : ''}`,
+      name: String(t.name || 'tool'),
+      summary: String(t.summary || ''),
+      time,
+      state: line.running ? 'running' : line.failed ? 'error' : 'done',
+    };
+  }
 
   /* Whether drawing `item` over `prev` (null for a new row) can change the rail, the list of your messages, the count
      of what subagents did or what Focus view hides. A reply that grows changes none of them. */
@@ -656,7 +693,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, pathParts, inputText, OUT_OVER };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, pathParts, inputText, OUT_OVER };
 }));
 
 (function () {
@@ -1909,6 +1946,8 @@
         } else if (entry.childC) {
           entry.childC.box.hidden = true;
         }
+        /* A call that ends, fails or is stopped changes what its turn's line in Focus view says. */
+        if (view.focus && prev && prev.state !== item.state) scheduleSide();
         break;
       }
       case 'subagent':
@@ -2170,6 +2209,9 @@
   function keep(patch) { api.setState({ ...(api.getState() || {}), ...patch }); }
   /* Whether rows carry Focus view's focus-out mark. */
   let focusMarked = false;
+  /* Focus view's line of each turn by turn (placeFocusLines), and the turns whose rows a click on it showed. */
+  const focusLineOf = new Map();
+  const focusOpen = new Set();
   function scheduleSide() {
     if (sideFrame) return;
     sideFrame = requestAnimationFrame(() => { sideFrame = 0; renderSide(); });
@@ -2218,11 +2260,69 @@
     /* The rows are marked only while Focus view is on, and cleared once when it goes off. */
     if (view.focus || focusMarked) {
       const out = view.focus ? P.focusHidden(entries.map((e) => e.item)) : null;
-      for (const e of entries) if (e.item) e.el.classList.toggle('focus-out', !!out && out.has(e.item.id));
+      placeFocusLines(out);
+      for (const e of entries) if (e.item) e.el.classList.toggle('focus-out', !!out && out.has(e.item.id) && !focusOpen.has(e.item.turn));
       focusMarked = view.focus;
     }
     markLines();
     schedulePin();
+  }
+  /* Focus view's line for each turn whose calls it hides (P.focusLines), by turn: in front of the first row it hides,
+     where the Claude Code panel puts the row of a turn's folded calls. A click on it shows that turn's rows under it,
+     and another folds them again; the turns opened so far are forgotten when Focus view goes off. */
+  function placeFocusLines(out) {
+    const lines = out ? P.focusLines(ordered.map((e) => e.item), out) : new Map();
+    if (!out) focusOpen.clear();
+    for (const [turn, r] of focusLineOf) {
+      if (lines.has(turn)) continue;
+      r.el.remove();
+      focusLineOf.delete(turn);
+    }
+    for (const [turn, line] of lines) {
+      const anchor = nodes.get(line.before);
+      if (!anchor) continue;
+      let r = focusLineOf.get(turn);
+      if (!r) { r = focusLineRow(turn); focusLineOf.set(turn, r); }
+      r.line = line;
+      paintFocusLine(r);
+      if (anchor.el.previousElementSibling !== r.el) anchor.el.before(r.el);
+    }
+  }
+  function focusLineRow(turn) {
+    const r = { turn, el: el('div', 'focus-line tl') };
+    r.el.setAttribute('role', 'button');
+    r.el.tabIndex = 0;
+    r.count = el('span', 'focus-count');
+    r.name = el('span', 'tool-name');
+    r.summary = el('span', 'tool-summary');
+    r.timeSep = el('span', 'focus-sep', '·');
+    r.time = el('span', 'focus-time');
+    r.el.append(r.count, el('span', 'focus-sep', '·'), r.name, r.summary, r.timeSep, r.time, el('span', 'chev'));
+    const toggle = () => {
+      if (focusOpen.has(turn)) focusOpen.delete(turn); else focusOpen.add(turn);
+      renderSide();
+    };
+    r.el.addEventListener('click', toggle);
+    r.el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    return r;
+  }
+  function paintFocusLine(r) {
+    const w = P.focusLineWords(r.line, hostNow(), seconds);
+    const open = focusOpen.has(r.turn);
+    const cls = `focus-line tl state-${w.state}${open ? ' open' : ''}`;
+    if (r.el.className !== cls) r.el.className = cls;
+    put(r.count, w.count);
+    put(r.name, w.name);
+    put(r.summary, inFolder(w.summary));
+    if (r.summary.title !== w.summary) r.summary.title = w.summary;
+    put(r.time, w.time);
+    r.timeSep.hidden = !w.time;
+    r.el.setAttribute('aria-expanded', open ? 'true' : 'false');
+    r.el.title = open ? "Fold this turn's tool calls again" : "Show this turn's tool calls";
+  }
+  /* The lines whose latest call still runs count its time up with the status line, each second while a turn runs. */
+  function tickFocusLines() {
+    for (const r of focusLineOf.values()) if (r.line && r.line.latest && r.line.latest.state === 'running') paintFocusLine(r);
   }
   function fillOutline(rows) {
     const q = outlineFilter.value.trim().toLowerCase();
@@ -2937,6 +3037,7 @@
   });
 
   function renderStatus() {
+    if (view.focus) tickFocusLines();
     if (!head || head.status === 'idle') {
       statusEl.hidden = true;
       return;
@@ -3941,6 +4042,7 @@
       plainOpen.clear();
       log.replaceChildren();
       staged.replaceChildren();
+      focusLineOf.clear();
       scheduleSide();
       resetting = true;
       try { for (const item of m.items || []) upsert(item); } finally { resetting = false; }

@@ -2995,6 +2995,51 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 body.focus-view .focus-out {
   display: none !important;
 }
+/* A turn's line in Focus view (chat.js placeFocusLines) is drawn as the Claude Code panel draws the row of a turn's
+   folded calls: on the reply's line with a dot for how they went, the count, a chevron, and a click opens them. After
+   the count it names the latest call as its own row does, and how long it has run or took. */
+.focus-line {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  cursor: pointer;
+  user-select: none;
+}
+body:not(.focus-view) .focus-line {
+  display: none;
+}
+.focus-line:hover {
+  opacity: 0.8;
+}
+.focus-line:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+  border-radius: 6px;
+}
+.focus-count {
+  flex: none;
+  white-space: nowrap;
+}
+.focus-sep, .focus-time {
+  flex: none;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.focus-time {
+  font-size: var(--small);
+}
+/* Down while the calls are folded and up once they show, as on the panel's row. */
+.focus-line .chev::before {
+  font-family: codicon;
+  font-size: 12px;
+  vertical-align: -1px;
+  content: '\eab4';
+  color: var(--muted);
+}
+.focus-line.open .chev::before {
+  content: '\eab7';
+}
 /* Lit in the same grey as a hovered button, which is how Claude Code Plus lights its own. */
 #focusBtn[aria-pressed="true"] {
   background: var(--pill);

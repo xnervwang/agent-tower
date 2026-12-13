@@ -1,0 +1,105 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for what the chat page adds as Claude Code Plus does in the Claude Code panel: a line for each turn's hidden
+ * calls in Focus view, the , and . keys that step between your messages, a larger view of an image in a reply, and
+ * the colour of your own messages. The logic that runs without the page (media/chat.js's ChatPage), the page's
+ * wiring and styles, and what the panel sends the page.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const P = require('../../media/chat.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const secs = (ms) => `${Math.round(ms / 1000)}s`;
+
+/* The body of the CSS rule whose selector list is exactly `selector`. */
+const rule = (selector) => {
+  const at = CSS.indexOf(`\n${selector} {`);
+  assert.ok(at >= 0, `chat.css has a rule for ${selector}`);
+  return CSS.slice(at, CSS.indexOf('}', at));
+};
+
+/* ---------- Focus view's line for a turn ---------- */
+
+const TURN = [
+  { id: 'i1', kind: 'user', turn: 't1', at: 1000 },
+  { id: 'i2', kind: 'reasoning', turn: 't1' },
+  { id: 'i3', kind: 'tool', turn: 't1', name: 'Bash', summary: 'npm test', state: 'error', at: 2000, doneAt: 4000 },
+  { id: 'i4', kind: 'text', turn: 't1', text: 'Looking at the test.' },
+  { id: 'i5', kind: 'tool', turn: 't1', name: 'Read', summary: 'src/a.js', state: 'done', at: 5000, doneAt: 5400 },
+  { id: 'i6', kind: 'tool', turn: 't1', name: 'Grep', summary: 'retry', state: 'done', at: 6000, doneAt: 8000, subagent: { childId: 'c1' } },
+  { id: 'i7', kind: 'text', turn: 't1', text: 'Done.' },
+  { id: 'i8', kind: 'figures', turn: 't1' },
+  { id: 'i9', kind: 'user', turn: 't2', at: 9000 },
+  { id: 'i10', kind: 'reasoning', turn: 't2' },
+  { id: 'i11', kind: 'text', turn: 't2', text: 'Only words.' },
+  { id: 'i12', kind: 'text', turn: 't2', text: 'More words.' },
+];
+
+test("Focus view's line of a turn goes in front of its first hidden row and counts the turn's own calls and those that failed", () => {
+  const lines = P.focusLines(TURN, P.focusHidden(TURN));
+  assert.deepEqual([...lines.keys()], ['t1'], 'a turn with nothing but words hidden gets no line');
+  const t1 = lines.get('t1');
+  assert.equal(t1.before, 'i2', 'in front of the first row Focus view hides, under your message');
+  assert.deepEqual([t1.calls, t1.running, t1.failed], [2, 0, 1], "a subagent's own call is not counted, as the panel counts it under the call that started it");
+  assert.equal(t1.latest.id, 'i5', 'it names the call started last');
+  assert.deepEqual(P.focusLineWords(t1, 99999, secs), { count: '2 tool calls · 1 failed', name: 'Read', summary: 'src/a.js', time: '0s', state: 'error' });
+  assert.equal(P.focusLines([], new Set()).size, 0);
+  assert.equal(P.focusLines(TURN, null).size, 0, 'with Focus view off there is none');
+});
+
+test("while a call runs the line names it with the time it has run so far; once it ends, how long it took", () => {
+  const items = [
+    { id: 'i1', kind: 'user', turn: 't1' },
+    { id: 'i2', kind: 'tool', turn: 't1', name: 'Bash', summary: 'make', state: 'running', at: 10000, doneAt: null },
+    { id: 'i3', kind: 'tool', turn: 't1', name: 'Read', summary: 'a.js', state: 'done', at: 11000, doneAt: 11500 },
+  ];
+  const line = P.focusLines(items, P.focusHidden(items)).get('t1');
+  assert.equal(line.latest.id, 'i2', 'the running call, though another started after it and has ended');
+  assert.deepEqual(P.focusLineWords(line, 22000, secs), { count: '2 tool calls', name: 'Bash', summary: 'make', time: 'running for 12s', state: 'running' });
+  const one = { calls: 1, running: 1, failed: 0, latest: { ...items[1], permissionItem: 'i9' } };
+  assert.equal(P.focusLineWords(one, 22000, secs).count, '1 tool call');
+  assert.equal(P.focusLineWords(one, 22000, secs).time, 'waiting for permission', 'a call that waits on a request does not count up');
+  const done = { calls: 1, running: 0, failed: 0, latest: { ...items[1], state: 'done', doneAt: 13000 } };
+  assert.deepEqual(P.focusLineWords(done, 99000, secs), { count: '1 tool call', name: 'Bash', summary: 'make', time: '3s', state: 'done' });
+  const stopped = { calls: 1, running: 0, failed: 0, latest: { ...items[1], state: 'aborted', doneAt: 15000 } };
+  assert.equal(P.focusLineWords(stopped, 99000, secs).time, 'stopped after 5s');
+  const unknown = { calls: 1, running: 0, failed: 0, latest: { id: 'x', kind: 'tool', state: 'done' } };
+  assert.deepEqual(P.focusLineWords(unknown, 1, secs), { count: '1 tool call', name: 'tool', summary: '', time: '', state: 'done' }, 'a call without times says none');
+});
+
+test('the page places the line in Focus view, counts it up with the status line and opens the turn on a click', () => {
+  assert.match(PAGE, /const out = view\.focus \? P\.focusHidden\(entries\.map\(\(e\) => e\.item\)\) : null;\n\s*placeFocusLines\(out\);/);
+  assert.match(PAGE, /out\.has\(e\.item\.id\) && !focusOpen\.has\(e\.item\.turn\)/, "an opened turn's rows show");
+  assert.match(PAGE, /if \(anchor\.el\.previousElementSibling !== r\.el\) anchor\.el\.before\(r\.el\);/);
+  assert.match(PAGE, /if \(!out\) focusOpen\.clear\(\);/, 'the turns opened are forgotten when Focus view goes off');
+  assert.match(PAGE, /function renderStatus\(\) \{\n\s*if \(view\.focus\) tickFocusLines\(\);/, 'no timer of its own: the status line\'s second');
+  assert.match(PAGE, /if \(view\.focus && prev && prev\.state !== item\.state\) scheduleSide\(\);/, 'a call that ends changes its line');
+  assert.match(PAGE, /focusLineOf\.clear\(\);\n\s*scheduleSide\(\);/, 'a reset drops the lines with the rows');
+  assert.match(PAGE, /r\.el\.setAttribute\('role', 'button'\);\n\s*r\.el\.tabIndex = 0;/);
+  assert.match(PAGE, /if \(e\.key === 'Enter' \|\| e\.key === ' '\) \{ e\.preventDefault\(\); toggle\(\); \}/);
+  assert.match(PAGE, /r\.el\.setAttribute\('aria-expanded', open \? 'true' : 'false'\);/);
+});
+
+test("the line is a row on the reply's line, a flex row of the count, the call and its time, in theme colours", () => {
+  const line = rule('.focus-line');
+  assert.match(line, /display: flex;/);
+  assert.match(line, /gap: 4px;/);
+  assert.match(line, /cursor: pointer;/);
+  assert.match(rule('body:not(.focus-view) .focus-line'), /display: none;/);
+  assert.match(rule('.focus-sep, .focus-time'), /color: var\(--muted\);/);
+  assert.match(rule('.focus-line .chev::before'), /content: '\\eab4';/, 'chevron down while folded');
+  assert.match(rule('.focus-line.open .chev::before'), /content: '\\eab7';/, 'and up once open');
+  assert.match(rule('.focus-line:focus-visible'), /outline: 1px solid var\(--vscode-focusBorder\);[\s\S]*border-radius: 6px;/);
+  const ours = CSS.slice(CSS.indexOf('/* A turn\'s line in Focus view'), CSS.indexOf('.focus-line.open .chev::before'));
+  assert.doesNotMatch(ours, /#[0-9a-fA-F]{3,8}\b|rgba?\(/, 'no colour of its own');
+  assert.match(PAGE, /const cls = `focus-line tl state-\$\{w\.state\}\$\{open \? ' open' : ''\}`;/, 'its dot takes the colour of a call that ran, failed or runs');
+});
