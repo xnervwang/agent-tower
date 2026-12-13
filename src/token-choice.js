@@ -12,8 +12,9 @@
  */
 const tokenMode = require('./token-mode');
 const { claimAsk } = require('./request-limit');
-const { KNOWN, nameList } = require('./dependents');
+const { SELF, SELF_NAME, KNOWN, nameList } = require('./dependents');
 const noticeTime = require('./notice-time');
+const switchRecord = require('./switch-record');
 
 /* 'new' from a first install until the notice is shown, then 'asked'; 'migrated' once an earlier install's settings
    have been looked at. */
@@ -29,15 +30,16 @@ const MORE = 'Learn More';
 const CHOOSE = 'Choose a Mode...';
 const ASK_HEAD = 'Some features add text to the agent\'s context and use tokens.';
 const askText = (names) => {
-  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || 'Agent Plus';
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || SELF_NAME;
   return `${ASK_HEAD} Choose which ${list} features run. You can change this later from the token mode entry in the status bar.`;
 };
 /* Beside the Conversations entry, which has 100. */
 const PRIORITY = 99;
 
-/* The name to show for an extension: its marketplace name when it is in KNOWN, else the displayName from its manifest
-   (`seen` holds the dependents found installed), else its id. */
-const nameOf = (id, seen = []) => (KNOWN.find((k) => k.id === id) || seen.find((d) => d.id === id) || {}).name || id;
+/* The name to show for an extension: SELF_NAME for this one, its marketplace name when it is in KNOWN, else the
+   displayName from its manifest (`seen` holds the dependents found installed), else its id. */
+const nameOf = (id, seen = []) => (id === SELF ? SELF_NAME
+  : (KNOWN.find((k) => k.id === id) || seen.find((d) => d.id === id) || {}).name || id);
 
 /* The four items of the status bar's list. The tick for the mode in effect goes in the description: an icon before the
    name would push the name to the right of the line under it. */
@@ -60,6 +62,10 @@ const PLUGIN_NOTES = Object.freeze(['image note', 'supervisor note']);
 const SKILL_SEARCH_NAME = 'skill search';
 const skillSearchItem = (value) => (value === 'auto' ? `${SKILL_SEARCH_NAME} (auto)` : SKILL_SEARCH_NAME);
 
+/* Agent Plus's chat pages have a time-zone setting for each agent. Where the two differ, each is named with its agent,
+   so the hover does not list Agent Plus both as adding the note and as leaving it out. */
+const CHAT_AGENT_OF = Object.freeze({ 'agentPlus.chat.tellOpenCodeYourTimeZone': 'OpenCode', 'agentPlus.chat.tellClaudeYourTimeZone': 'Claude Code' });
+
 /*
  * What runs in `mode`, as [on, off] lists of feature names, for the extensions in `installed` (ids), or for all of them
  * when that is empty. In Custom, a feature that is on in one extension and off in another is in both lists, with the
@@ -74,7 +80,12 @@ function features(mode, value, installed = [], seen = []) {
     const by = tokenMode.onIn(mode, f.id);
     const yes = mine.filter((s) => (by === null ? value(s) : by));
     const no = mine.filter((s) => !yes.includes(s));
-    const named = (list) => `${f.name} (${list.map((s) => nameOf(s.extension, seen)).join(', ')})`;
+    const split = (s) => yes.some((x) => x.extension === s.extension) && no.some((x) => x.extension === s.extension);
+    const label = (s) => {
+      const name = nameOf(s.extension, seen);
+      return split(s) && CHAT_AGENT_OF[s.key] ? `${name} for ${CHAT_AGENT_OF[s.key]}` : name;
+    };
+    const named = (list) => `${f.name} (${[...new Set(list.map(label))].join(', ')})`;
     if (!no.length) on.push(f.name);
     else if (!yes.length) off.push(f.name);
     else { on.push(named(yes)); off.push(named(no)); }
@@ -83,19 +94,46 @@ function features(mode, value, installed = [], seen = []) {
   return [on, off];
 }
 
-/* The status bar entry's hover. */
-function tipLines(mode, on, off) {
+/*
+ * The agents the chat pages run, and whether their conversations get the features above, all of which the work plan
+ * plugin adds. A Plus extension that depends on this one installs the plugin for its own agent. The chat pages install
+ * it for OpenCode always. An agent whose part the machine's switch record (src/switch-record.js) no longer gives to its
+ * Plus extension gets it from the Agent Plus that moved the part: the chat pages for claude, and for codex, which this
+ * build never moves, a newer build. `whileLegacy` is what holds while the part is legacy and the Plus extension is not
+ * installed: true, the chat pages install it all the same; null, it cannot be told, since Claude Code can still be
+ * loading the plugin Claude Code Plus registered until the chat pages take its part over; false, nothing installs it.
+ */
+const AGENTS = Object.freeze([
+  { name: 'OpenCode', extension: 'xnervwang.opencode-agent-plus', part: 'opencode', whileLegacy: true },
+  { name: 'Claude Code', extension: 'xnervwang.claude-code-plus', part: 'claude', whileLegacy: null },
+  { name: 'Codex', extension: 'xnervwang.codex-plus', part: 'codex', whileLegacy: false },
+].map((a) => Object.freeze(a)));
+
+/* The names of the agents in AGENTS whose conversations get none of the features: `users` holds the ids of the
+   extensions the mode is for, `stateOf(part)` gives the switch record's state of a part. */
+function agentsLeftOut(users, stateOf) {
+  return AGENTS.filter((a) => a.whileLegacy === false && !users.includes(a.extension) && stateOf(a.part) === 'legacy')
+    .map((a) => a.name);
+}
+
+/* The status bar entry's hover. `without` names the agents whose conversations get none of what the mode adds. */
+function tipLines(mode, on, off, without = []) {
   return [
     `Token mode: ${tokenMode.labelOf(mode)}`,
     `Adds to the agent's context: ${on.length ? on.join(', ') : 'nothing'}`,
     ...(off.length ? [`Left out: ${off.join(', ')}`] : []),
+    ...(without.length ? [`${nameList(without)} conversations get none of these.`] : []),
     'What the extensions show in VS Code costs no tokens.',
     'Click to choose another mode.',
   ];
 }
 
-/* `host` is what src/host.js passes: vscode, context, say, trusted() and dependents(). `opts.home` is the shared folder
-   where one of several windows starting together claims the notice. */
+/*
+ * `host` is what src/host.js passes: vscode, context, say, trusted() and dependents(). `opts.home` is the shared folder
+ * where one of several windows starting together claims the notice. `opts.chat` is set when Agent Plus's own chat pages
+ * run: they use the mode as a dependent does, so Agent Plus is then one of the extensions the mode is for.
+ * `opts.switchHome`, for tests, is the folder of the switch record (src/switch-record.js's homeDir by default).
+ */
 function create(host, opts = {}) {
   const { vscode, context, say } = host;
   const memento = context.globalState;
@@ -125,9 +163,10 @@ function create(host, opts = {}) {
    */
   let migrating = null;
   const seen = () => (typeof host.dependents === 'function' ? host.dependents() : []);
-  const installed = () => seen().map((d) => d.id);
+  /* The extensions the mode is for, by id: the dependents, then Agent Plus itself while its chat pages run. */
+  const users = () => { const ids = seen().map((d) => d.id); return opts.chat ? [...ids, SELF] : ids; };
   /* Custom chosen by hand opens the Settings editor on the settings it hands each feature to. */
-  const openSwitches = () => Promise.resolve(vscode.commands.executeCommand('workbench.action.openSettings', settingsQuery(installed())))
+  const openSwitches = () => Promise.resolve(vscode.commands.executeCommand('workbench.action.openSettings', settingsQuery(users())))
     .catch((e) => say(`token mode: opening the settings: ${(e && e.message) || e}`));
   const migrate = () => {
     if (migrating || start !== 'earlier' || closed || !host.trusted()) return migrating;
@@ -149,12 +188,12 @@ function create(host, opts = {}) {
      marker file in the shared folder asks. */
   const ask = async () => {
     if (closed || start !== 'new' || !memento || memento.get(START_KEY) !== 'new' || !host.trusted()) return '';
-    if (typeof host.dependents !== 'function' || !host.dependents().length) return '';
+    if (!users().length) return '';
     const mine = claimAsk(`token-mode:${(vscode.env && vscode.env.machineId) || ''}`, opts.home);
     start = 'asked';
     await memento.update(START_KEY, 'asked');
     if (!mine) { say('token mode: another window of this client is asking for the mode'); return ''; }
-    const pick = await noticeTime.info(vscode, askText(installed().map((id) => nameOf(id, seen()))), CHOOSE, MORE);
+    const pick = await noticeTime.info(vscode, askText(users().map((id) => nameOf(id, seen()))), CHOOSE, MORE);
     const mode = pick === CHOOSE ? await pickMode() : '';
     if (mode) await cfg().update(tokenMode.NAME, mode, vscode.ConfigurationTarget.Global);
     if (mode === tokenMode.CUSTOM) await openSwitches();
@@ -168,10 +207,13 @@ function create(host, opts = {}) {
   const value = (s) => tokenMode.effective(vscode, s.key);
   const describe = () => {
     const mode = tokenMode.modeNow(vscode);
-    const [on, off] = features(mode, value, installed(), seen());
+    const [on, off] = features(mode, value, users(), seen());
     const search = tokenMode.skillSearchValue(vscode);
     (search === 'off' ? off : on).push(skillSearchItem(search));
-    return { mode, on, off };
+    /* Said only while the chat pages run, which can hold a conversation with any of the agents, and only when the
+       mode adds something. */
+    const without = opts.chat && on.length ? agentsLeftOut(users(), (part) => switchRecord.read(part, { home: opts.switchHome })) : [];
+    return { mode, on, off, without };
   };
   const item = vscode.window.createStatusBarItem('agentPlus.tokenMode', vscode.StatusBarAlignment.Right, PRIORITY);
   item.name = 'Agent Plus Token Mode';
@@ -180,13 +222,15 @@ function create(host, opts = {}) {
   const paint = () => {
     if (closed) return;
     if (!shown) { item.hide(); return; }
-    const { mode, on, off } = describe();
+    const { mode, on, off, without } = describe();
     item.text = `$(dashboard) ${(tokenMode.modeById(mode) || {}).short}`;
-    item.tooltip = tipLines(mode, on, off).join('\n');
+    item.tooltip = tipLines(mode, on, off, without).join('\n');
     item.show();
   };
   const watched = [tokenMode.SETTING, tokenMode.SKILL_SEARCH, ...tokenMode.SWITCHES.map((s) => s.key)];
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (watched.some((k) => e.affectsConfiguration(k))) paint(); }));
+  /* The agents left out are read from the switch record, which another window or the take-over command can move. */
+  if (opts.chat) subs.push(switchRecord.watch(() => paint(), { home: opts.switchHome }));
 
   /* The list of modes, the current one selected. Resolves to the mode picked, or '' when the list was closed. */
   const pickMode = async () => {
@@ -194,8 +238,8 @@ function create(host, opts = {}) {
     const items = pickItems(now);
     const qp = vscode.window.createQuickPick();
     qp.title = 'Token mode';
-    /* The installed extensions by name, all known ones when none is seen; three names no longer fit the box. */
-    const names = installed().length ? installed().map((id) => nameOf(id, seen())) : KNOWN.map((k) => k.name);
+    /* The extensions the mode is for by name, all known ones when there are none; three names no longer fit the box. */
+    const names = users().length ? users().map((id) => nameOf(id, seen())) : KNOWN.map((k) => k.name);
     qp.placeholder = names.length < 3 ? `What ${nameList(names)} may add to the agent's context` : 'What each extension may add to the agent\'s context';
     qp.matchOnDetail = true;
     qp.items = items;
@@ -224,8 +268,9 @@ function create(host, opts = {}) {
   };
 
   const statusLines = () => {
-    const { mode, on } = describe();
-    return [`Token mode: ${tokenMode.labelOf(mode)} (agentPlus.tokenMode); adds to the agent's context: ${on.join(', ') || 'nothing'}`];
+    const { mode, on, without } = describe();
+    return [`Token mode: ${tokenMode.labelOf(mode)} (agentPlus.tokenMode); adds to the agent's context: ${on.join(', ') || 'nothing'}`
+      + (without.length ? `; ${nameList(without)} conversations get none of these` : '')];
   };
 
   return {
@@ -238,4 +283,4 @@ function create(host, opts = {}) {
   };
 }
 
-module.exports = { create, pickItems, settingsQuery, features, tipLines, START_KEY, EARLIER_KEYS, COMMAND, TOKEN_COSTS, MORE, CHOOSE, ASK_HEAD, askText, PRIORITY };
+module.exports = { create, pickItems, settingsQuery, features, tipLines, AGENTS, agentsLeftOut, START_KEY, EARLIER_KEYS, COMMAND, TOKEN_COSTS, MORE, CHOOSE, ASK_HEAD, askText, PRIORITY };

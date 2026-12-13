@@ -321,7 +321,7 @@ function start(context, log, opts = {}) {
      earlier version left it. */
   let choice = null;
   if (typeof opts.tokenMode === 'function') {
-    try { choice = opts.tokenMode(host, { home: opts.home }); } catch (e) { say(`the token mode could not start: ${(e && e.stack) || e}`); choice = null; }
+    try { choice = opts.tokenMode(host, { home: opts.home, chat: !!opts.chat }); } catch (e) { say(`the token mode could not start: ${(e && e.stack) || e}`); choice = null; }
   }
 
   /* ── Whether anything uses this extension ── */
