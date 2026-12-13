@@ -4,27 +4,151 @@
 
 'use strict';
 /*
- * The Claude Code engine (src/engines/contract.js). Until it is written it offers no conversations and no models.
+ * The Claude Code engine (src/engines/contract.js): conversations driven through the claude program over its
+ * stream-json input and output (conversation.js), listed and replayed from Claude Code's own transcripts
+ * (sessions.js).
+ *
+ * The list is the transcripts written last across every project folder, at most LIST_MAX, each read again only when
+ * its size or modification time changed. A conversation the engine runs reports its own status and times.
+ *
+ * The models a program offers come with its answer to initialize, so they are known once a conversation of that
+ * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
+ * program's aliases (default, opus, sonnet, haiku), marked as not known.
  */
-const { EngineError } = require('../contract');
+const fs = require('fs');
+const path = require('path');
+const { pick } = require('../channels');
+const { createConversation } = require('./conversation');
+const { findProgram, SESSION_ID } = require('./launch');
+const { PROVIDER } = require('./mapper');
+const sessions = require('./sessions');
 
-const NOT_YET = 'Claude Code conversations are not available yet';
+const LIST_MAX = 200;
+const MODELS_FILE = 'claude-models.json';
+const ALIASES = Object.freeze([
+  { value: 'default', displayName: 'Default', description: 'The model the program picks', supportsEffort: true },
+  { value: 'opus', displayName: 'Opus', supportsEffort: true },
+  { value: 'sonnet', displayName: 'Sonnet', supportsEffort: true },
+  { value: 'haiku', displayName: 'Haiku', supportsEffort: false },
+]);
 
-function createEngine() {
+/* A ModelInfo for one of the models the program lists in its answer to initialize. */
+function modelInfo(m, known) {
+  const value = String(m.value);
   return {
-    id: 'claude',
-    label: 'Claude Code',
-    loginArgs: ['auth', 'login'],
-    program: async () => '',
-    owns: () => false,
-    listSessions: async () => [],
-    onDidChangeSessions: () => ({ dispose() {} }),
-    createSession: async () => { throw new EngineError('notFound', NOT_YET); },
-    session: async () => { throw new EngineError('notFound', NOT_YET); },
-    runningElsewhere: async () => '',
-    listModels: async () => [],
-    dispose: async () => {},
+    id: `${PROVIDER}/${value}`, invokeId: value, name: String(m.displayName || value), vendor: 'Anthropic', providerId: PROVIDER,
+    contextWindow: Number(m.contextWindow) || 200000, maxOutputTokens: Number(m.maxOutputTokens) || 32000,
+    supports: { tools: true, parallelTools: true, images: true, documents: true, temperature: false, promptCache: true,
+      reasoning: m.supportsEffort ? 'effort' : m.supportsAdaptiveThinking ? 'always' : 'none' },
+    known,
   };
 }
 
-module.exports = { createEngine };
+function createEngine(ctx = {}) {
+  const env = ctx.env || process.env;
+  const log = (line) => { try { if (ctx.log) ctx.log(`Claude Code: ${line}`); } catch (_) { /* not logged */ } };
+  const channels = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
+  const open = new Map();
+  const listeners = new Set();
+  const summaries = new Map();
+  let found = null;
+
+  const changed = (info) => { for (const fn of [...listeners]) { try { fn(info); } catch (_) { /* its own */ } } };
+  const ownPids = () => [...open.values()].map((c) => c.pid()).filter(Boolean);
+
+  const modelsFile = ctx.storageDir ? path.join(ctx.storageDir, MODELS_FILE) : '';
+  const readModels = () => { try { return JSON.parse(fs.readFileSync(modelsFile, 'utf8')); } catch (_) { return {}; } };
+  const keepModels = (channelName, models) => {
+    if (!modelsFile) return;
+    try {
+      const all = readModels();
+      all[channelName] = models.filter((m) => m && typeof m.value === 'string');
+      fs.mkdirSync(path.dirname(modelsFile), { recursive: true });
+      fs.writeFileSync(modelsFile, JSON.stringify(all, null, 1));
+    } catch (e) { log(`the models could not be kept: ${e.message}`); }
+  };
+
+  const program = async () => {
+    if (found === null) found = findProgram({ env });
+    return found;
+  };
+
+  const make = (cwd, o) => {
+    const c = createConversation({
+      ctx: { ...ctx, env, channels }, cwd, sessionId: o.sessionId, model: o.model, effort: o.effort, channel: o.channel,
+      program, ownPids, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
+    });
+    open.set(c.id, c);
+    let first = !o.sessionId;
+    c.on((ev) => {
+      if (ev.type === 'turnStart' && first) { first = false; changed({}); }
+      if (ev.type === 'turnEnd' || ev.type === 'title') changed({ sessionId: c.id });
+    });
+    return c;
+  };
+
+  const summary = (t) => {
+    const key = `${t.size}:${t.mtimeMs}`;
+    const kept = summaries.get(t.file);
+    if (kept && kept.key === key) return kept.s;
+    const s = sessions.summarize(t.file);
+    summaries.set(t.file, { key, s });
+    return s;
+  };
+
+  return {
+    id: PROVIDER,
+    label: 'Claude Code',
+    loginArgs: ['auth', 'login'],
+    program,
+    owns: (id) => SESSION_ID.test(String(id || '')) && (open.has(id) || !!sessions.transcriptOf(id, { env })),
+    listSessions: async () => {
+      const out = [];
+      const seen = new Set();
+      for (const t of sessions.recentTranscripts({ env, limit: LIST_MAX })) {
+        const s = summary(t);
+        if (!s) continue;
+        seen.add(s.id);
+        out.push({ id: s.id, title: s.title, cwd: s.cwd, createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt });
+      }
+      for (const c of open.values()) {
+        let row = out.find((r) => r.id === c.id);
+        if (!row && c.running()) { row = { id: c.id, title: c.title, cwd: c.cwd, createdAt: c.lastUserAt, lastActiveAt: Math.max(c.lastUserAt, c.lastReplyAt) }; out.unshift(row); }
+        if (!row) continue;
+        row.status = c.status;
+        if (c.status === 'waiting' && c.waitingKind) row.waitingFor = { kind: c.waitingKind, tool: c.waitingTool };
+        row.lastUserAt = Math.max(row.lastUserAt || 0, c.lastUserAt);
+        row.lastReplyAt = Math.max(row.lastReplyAt || 0, c.lastReplyAt);
+        row.channel = c.channel();
+      }
+      return out;
+    },
+    onDidChangeSessions(fn) { listeners.add(fn); return { dispose() { listeners.delete(fn); } }; },
+    createSession: async (cwd, o = {}) => make(cwd, { model: o.model, effort: o.effort, channel: o.channel }),
+    session: async (id, o = {}) => {
+      if (open.has(id)) return open.get(id);
+      const file = sessions.transcriptOf(id, { cwd: o.cwd, env });
+      const s = file ? sessions.summarize(file) : null;
+      return make(o.cwd || (s && s.cwd) || process.cwd(), { sessionId: id });
+    },
+    runningElsewhere: async (id) => {
+      const other = sessions.openElsewhere(id, { env, ownPids: ownPids() });
+      if (!other) return '';
+      return other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel' : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
+    },
+    listModels: async () => {
+      const kept = readModels();
+      const ch = pick(channels(), '');
+      const list = Array.isArray(kept[ch.name]) && kept[ch.name].length ? kept[ch.name] : null;
+      return (list || ALIASES).map((m) => modelInfo(m, !!list));
+    },
+    defaultModel: async () => null,
+    dispose: async () => {
+      for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }
+      open.clear();
+      listeners.clear();
+    },
+  };
+}
+
+module.exports = { createEngine, modelInfo, ALIASES, LIST_MAX };
