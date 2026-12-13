@@ -244,23 +244,21 @@ function start(context, log, gate, channel, core) {
       },
     }),
   });
-  /* backend.canRename() is known once the conversation list or a conversation has started OpenCode; the Rename
-     context key is set then. */
-  let renameKnown = false;
+  /* The Rename and Fork context keys follow the conversation of the chat tab in front: whether its engine can rename or
+     fork it (OpenCode says so once it has started). With no chat tab in front they say what OpenCode can do. The
+     commands check the conversation they are given again, since a tab's context menu can be opened on a tab behind. */
+  let capsShown = '';
   const noteRename = () => {
-    noteFork();
-    if (renameKnown) return;
-    renameKnown = true;
-    Promise.resolve().then(() => vscode.commands.executeCommand('setContext', CONTEXT_RENAME, backend.canRename())).catch(() => { renameKnown = false; });
+    let id = '';
+    try { const tab = activeTab(); id = ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) || '' : ''; } catch (_) { id = ''; }
+    const rename = backend.canRename(id || undefined) === true, fork = backend.canFork(id || undefined) === true;
+    const key = `${rename}:${fork}`;
+    if (key === capsShown) return;
+    capsShown = key;
+    Promise.resolve().then(() => Promise.all([vscode.commands.executeCommand('setContext', CONTEXT_RENAME, rename),
+      vscode.commands.executeCommand('setContext', CONTEXT_FORK, fork)])).catch(() => { capsShown = ''; });
   };
-  /* backend.canFork() stays false until OpenCode has started and said what it offers, so each call asks again until it
-     is true. */
-  let forkKnown = false;
-  function noteFork() {
-    if (forkKnown || !backend.canFork()) return;
-    forkKnown = true;
-    Promise.resolve(vscode.commands.executeCommand('setContext', CONTEXT_FORK, true)).catch(() => { forkKnown = false; });
-  }
+  const noteFork = noteRename;
   /* The version is known once a conversation has started OpenCode in this window. OpenCode 1 keeps no work plan, and
      plan.checkVersion() tells the user so once. */
   let versionKnown = false;
@@ -273,7 +271,7 @@ function start(context, log, gate, channel, core) {
   /* Set once the session list's source exists (sessionSource below). */
   let sessionListChanged = () => {};
   async function refound(r) {
-    renameKnown = false;
+    capsShown = '';
     versionKnown = false;
     let found = null;
     try { found = await backend.detect(); } catch (e) { log(`looking for OpenCode after the download: ${(e && e.message) || e}`); }
@@ -526,7 +524,7 @@ function start(context, log, gate, channel, core) {
         if (memo) Promise.resolve(memo.update(ZONE_KEY, zone)).catch(() => {});
         writeZone(zone);
       },
-      rewind: backend.canRewind() ? (target) => rewindTo(entry.id, chat, target) : undefined,
+      rewind: backend.canRewind(entry.id) ? (target) => rewindTo(entry.id, chat, target) : undefined,
       info: () => infoRows(entry.id),
       sound,
       view,
@@ -544,7 +542,7 @@ function start(context, log, gate, channel, core) {
           return { dispose: () => { mine.dispose(); config.dispose(); } };
         },
       },
-      forkFrom: backend.canForkBefore() ? (target) => forkFromMessage(entry.id, target) : undefined,
+      forkFrom: backend.canForkBefore(entry.id) ? (target) => forkFromMessage(entry.id, target) : undefined,
       detached: detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
       onDetached: (count) => { manager.setDetached(entry.id, count); scanner.noted(entry.id, count); },
@@ -731,8 +729,29 @@ function start(context, log, gate, channel, core) {
     }
   }
 
+  /* The name of a conversation's agent, for the words the page and the commands show. */
+  function engineLabel(id) {
+    const e = backend.engineOf(id) || 'opencode';
+    return e === 'claude' ? 'Claude Code' : e === 'codex' ? 'Codex' : 'OpenCode';
+  }
+
   async function infoRows(id) {
     const e = manager.get(id);
+    const engine = backend.engineOf(id) || 'opencode';
+    if (engine !== 'opencode') {
+      /* What the engine knows of the program running it (its process, where it keeps the conversation), when it says. */
+      let own = [];
+      try { const c = e && e.conversation; own = c && typeof c.info === 'function' ? await c.info() : []; } catch (err) { own = [{ label: 'Details', value: `unknown: ${(err && err.message) || err}` }]; }
+      let program = '';
+      try { const en = backend.engines().find((x) => x.id === engine); program = en ? await en.program() : ''; } catch (_) { program = ''; }
+      return [
+        { label: 'Session', value: id },
+        { label: 'Folder', value: e ? e.cwd : '' },
+        { label: engineLabel(id), value: program || 'not found' },
+        ...(Array.isArray(own) ? own.filter((r) => r && typeof r.label === 'string').map((r) => ({ label: r.label, value: String(r.value == null ? '' : r.value) })) : []),
+        { label: 'Token mode', value: tokenMode.labelOf(tokenMode.modeNow(vscode)) || '' },
+      ];
+    }
     const info = backend.info();
     let db = '';
     try { db = (await backend.dataPaths()).db || 'not named by OpenCode'; } catch (err) { db = `unknown: ${(err && err.message) || err}`; }
@@ -1104,6 +1123,7 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.renameConversation`, async (arg) => {
       const id = conversationOf(arg);
       if (!id) return false;
+      if (!backend.canRename(id)) { tell(`${engineLabel(id)} cannot rename this conversation from here.`); return false; }
       const s = manager.snapshot(id);
       const title = await vscode.window.showInputBox({ prompt: 'New title for the conversation', value: plainTitle((s && s.named && s.title) || titleOf(id)),
         validateInput: (v) => (plainTitle(v).trim() ? null : 'Enter a title.') });
@@ -1114,6 +1134,7 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.forkConversation`, async (arg) => {
       const id = conversationOf(arg);
       if (!id) return false;
+      if (!backend.canFork(id)) { tell(`${engineLabel(id)} cannot fork this conversation from here.`); return false; }
       let f;
       try { f = await backend.forkSession(id); } catch (e) { fail('The conversation could not be forked', e); return false; }
       titleRecords.noteCreated(f.id);
@@ -1420,6 +1441,7 @@ function start(context, log, gate, channel, core) {
   /* The token mode decides whether the conversations keep a brief, which Agent Plus reads with their list. */
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('agentPlus.tokenMode')) link.changed(); }));
   subs.push(vscode.window.tabGroups.onDidChangeTabs(() => link.tabsChanged(activeTab())));
+  subs.push(vscode.window.tabGroups.onDidChangeTabs(() => noteRename()));
   const agentPlus = { accepted: false, code: 'pending', reason: '' };
   const ownsOpenCode = !vscode.extensions.getExtension(OPENCODE_EXTENSION);
   if (!ownsOpenCode) log('OpenCode Agent Plus is installed, so it stays Agent Plus\'s OpenCode source');
