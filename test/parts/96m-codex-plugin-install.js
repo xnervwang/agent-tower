@@ -225,9 +225,11 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   const raw = (fn, e = {}) => plugin.withAppServer({ program: process.execPath, args: [fakeServer, 'app-server'], env: { ...process.env, ...env, ...e }, home }, fn);
   const S = plugin.SHIPPED_PYTHON;
   try {
-    const skipped = await engine.installPlugin({ source: tree, python: S });
-    eq([!!skipped.skipped, requests().includes('marketplace/add'), fs.existsSync(names.stageDir(aph))], [true, false, false],
-      'while the switch record leaves Codex to Codex Plus, installing sends Codex nothing and stages nothing');
+    const skipped = [await engine.installPlugin({ source: tree, python: S }), await engine.migratePlugin({ source: tree, python: S }),
+      await engine.removeLegacyPlugin(), await engine.setPluginLoaded({ enabled: false }), await engine.pluginTokenMode({ unload: true, source: tree })];
+    const writes = requests().filter((m) => /^(marketplace|plugin)\/|^config\/batchWrite$/.test(m));
+    eq([skipped.map((r) => !!r.skipped), writes, fs.existsSync(names.stageDir(aph))], [[true, true, true, true, true], [], false],
+      'while the switch record leaves Codex to Codex Plus, installing, taking over, removing and loading send Codex nothing and stage nothing');
     await switchRecord.advance('codex', 'migrating', { home: aph });
 
     const done = await engine.installPlugin({ source: tree, python: S });
@@ -236,6 +238,15 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       config().includes('[plugins."agent-work-plan@agent-plus"]'), st.installed.why, st.load, st.legacy, st.part],
     ['1.0.0', true, true, true, true, 'current', 'loaded', [], 'migrating'],
     'installed through the engine: the marketplace is staged in the Agent Plus folder, registered, the plugin listed and loaded, and Codex\'s copy is this one');
+
+    /* A marketplace of the same name staged elsewhere, by another build, is pointed here again. */
+    const elsewhere = path.join(tmp('codex-stage-elsewhere'), 'codex');
+    await engine.installPlugin({ source: tree, python: S, stage: elsewhere });
+    const there = /source = "([^"]+)"/.exec(config().split('[marketplaces.agent-plus]')[1])[1];
+    await engine.installPlugin({ source: tree, python: S });
+    const here = /source = "([^"]+)"/.exec(config().split('[marketplaces.agent-plus]')[1])[1];
+    eq([there === elsewhere, here === names.stageDir(aph)], [true, true],
+      'a marketplace of this name registered from another folder is registered again from the Agent Plus folder');
 
     /* The trust in the hooks. */
     const first = await engine.pluginHooks();

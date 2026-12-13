@@ -393,8 +393,9 @@ async function setLoaded({ server, enabled, agentPlusHome } = {}) {
 /*
  * The plugin follows the token mode. With `unload` (Interface features) Codex is told not to load it and UNLOADED_MARKER
  * is left beside the plans; any other mode that finds the marker calls `load` (by default: load it, installing it from
- * `source` fitted to `python` when it is not there) and removes the marker. The marker tells a plugin the mode stopped from one the user stopped, which is
- * left as it is. It is written first, so a failed write to Codex leaves a marker rather than a plugin nothing will load.
+ * `source` fitted to `python` when it is not there) and removes the marker. The marker tells a plugin the mode stopped
+ * from one the user stopped, which is left as it is. It is written first, so a failed write to Codex leaves a marker
+ * rather than a plugin nothing will load.
  * Resolves to 'unloaded', 'loaded', 'failed' (`load` resolved to false; the marker stays), 'left', or { skipped }.
  */
 async function followTokenMode({ server, home, unload, load, agentPlusHome, source = SOURCE, python = SHIPPED_PYTHON } = {}) {
@@ -490,9 +491,10 @@ function copyLegacyPlans({ home, agentPlusHome } = {}) {
 }
 
 /*
- * Copies Codex Plus's plans as they are now into the precopy, so that they outlast its uninstall, which may delete its
- * plan directory, and a backup that holds the plans alone. For the conversation host to run while Codex Plus still keeps
- * its plugin, at start and every ten minutes; it only reads Codex's files. Returns mergePlans' result.
+ * Copies Codex Plus's plans as they are now into the precopy. Its uninstall may delete its plan directory, and the backup
+ * it makes first holds the plans without their side files, so the precopy is the only whole copy once it is gone. For
+ * the conversation host to run while Codex Plus still keeps its plugin, at start and every ten minutes; it only reads
+ * Codex's files. Returns mergePlans' result.
  */
 function precopyLegacyPlans({ home, agentPlusHome } = {}) {
   return plans.mergePlans(names.precopyDir(agentPlusHome), plans.liveLegacyDirs(home));
@@ -500,10 +502,12 @@ function precopyLegacyPlans({ home, agentPlusHome } = {}) {
 
 /*
  * Takes Codex Plus's plugin out of Codex: the plugin and its marketplace, under both of its names, the trust given to its
- * hooks, any load setting left behind, and its folder in Codex's cache. Its plan directory stays as it is, so it is not
- * done while a plan there is newer than its copy in Agent Plus's plan directory: it throws and changes nothing, and
+ * hooks, any load setting left behind, and its folder in Codex's cache. Its plan directory is not touched here, but Codex
+ * may delete a plugin's data directory along with the plugin, so this is not done while a plan there is newer than its
+ * copy in Agent Plus's plan directory: it throws, with the conversations as `pending`, and changes nothing.
  * copyLegacyPlans comes first. What Codex refuses because there is nothing of it to remove is no failure; what counts is
- * what is left, which is read back, and anything left makes it throw. Resolves to { removed, said } or { skipped }.
+ * what is left, which is read back, and anything left makes it throw. Resolves to { removed, said } or { skipped }:
+ * `removed` describes what there was, `said` what Codex refused on the way.
  */
 async function removeLegacy({ server, home, agentPlusHome } = {}) {
   const why = gate(agentPlusHome);
@@ -682,8 +686,9 @@ async function status({ server, home, agentPlusHome, source = SOURCE, python } =
 
 /*
  * The part of the Codex engine (features.js): the steps above as engine methods, each against the app-server of channel
- * `channel` (the default one when not given) and the CODEX_HOME it runs with. ctx.agentPlusHome, for tests, stands for
- * <home>/.agent-plus; ctx.storageDir is where an earlier build may have downloaded a Python.
+ * `channel` (the default one when not given) and the CODEX_HOME it runs with. `python` left out is found with
+ * findPython; `source` and `stage` left out are this extension's plugin and the Agent Plus folder. ctx.agentPlusHome, for
+ * tests, stands for <home>/.agent-plus; ctx.storageDir is where an earlier build may have downloaded a Python.
  */
 function create(api) {
   const ctx = api.ctx || {};
@@ -699,7 +704,7 @@ function create(api) {
     engine: {
       pluginStatus: (o = {}) => on(o, (server, home) => status({ server, home, agentPlusHome: aph(), source: src(o), python: o.python })),
       installPlugin: (o = {}) => on(o, async (server, home) => install({ server, home, agentPlusHome: aph(), source: src(o), python: await pythonOf(o),
-        load: o.load === undefined ? true : o.load })),
+        load: o.load === undefined ? true : o.load, stage: o.stage })),
       pluginHooks: (o = {}) => on(o, (server) => hookStatus({ server, cwds: o.cwds })),
       trustPluginHooks: (o = {}) => on(o, (server) => trustHooks({ server, cwds: o.cwds, shown: o.shown })),
       setPluginLoaded: (o = {}) => on(o, (server) => setLoaded({ server, enabled: o.enabled, agentPlusHome: aph() })),

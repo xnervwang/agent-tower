@@ -177,7 +177,7 @@ function handle(method, params, fake) {
       const doc = load();
       const t = table(doc, ['marketplaces', name]);
       const source = t && (t.entries.find(([k]) => k === 'source') || [])[1];
-      if (t && source !== params.source) { fail(`marketplace '${name}' is already added from a different source: ${source}`); return true; }
+      if (t && source !== params.source) { fail(`marketplace '${name}' is already added from a different source; remove it before adding this source`); return true; }
       if (!t) { doc.tables.push({ segs: ['marketplaces', name], entries: [['source_type', 'local'], ['source', params.source]] }); save(doc); }
       reply({ marketplaceName: name, installedRoot: params.source, alreadyAdded: !!t });
       return true;
