@@ -50,7 +50,8 @@ function startLink(launch, { cwd, spawn = childProcess.spawn } = {}) {
   if (child.stdin) child.stdin.on('error', () => { /* the process is gone; its exit is handled */ });
   if (child.stderr) child.stderr.setEncoding('utf8');
   return {
-    pid: child.pid,
+    /* Read when asked: a runner's child (the conversation host) has its pid only once the runner is up. */
+    get pid() { return child.pid; },
     input: child.stdin,
     output: child.stdout,
     onError(fn) { child.on('error', fn); },
