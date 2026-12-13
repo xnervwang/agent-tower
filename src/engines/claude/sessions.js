@@ -12,8 +12,13 @@
  * ~/.claude otherwise.
  *
  * A transcript's title comes from its last rename (a custom-title record), else from the last title Claude Code gave
- * it (ai-title), else from its first prompt. Records of subagents (isSidechain) and the ones Claude Code adds
- * for the model only (isMeta) are not part of the conversation shown.
+ * it (ai-title), else from its first prompt. Records of subagents (isSidechain), the ones Claude Code adds for the
+ * model only (isMeta) and the messages the user did not type (history.js originOf) are not prompts of the conversation.
+ * Its replay is history.js's.
+ *
+ * The list of a folder is read from the project folders of that folder and of the folders below it (folderProjects),
+ * under the name Claude Code gives the folder and under the one it gives the folder's real path, since a process
+ * started in a folder reached through a symbolic link names its project folder after the real path.
  *
  * Sessions no person started are not listed: `claude -p` runs, `claude --bg` sessions and Claude Code's daemon
  * sessions (kindOf). The program the engine runs for a chat page writes its transcripts as a `claude -p` run does,
@@ -28,15 +33,17 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { userText, resultText, usageOf, PROVIDER } = require('./mapper');
+const { userText } = require('./mapper');
 const { startOf } = require('./processes');
+const history = require('./history');
+
+const { originOf, shownText } = history;
 
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NAME_MAX = 200;
 const HEAD_BYTES = 65536;
 const TAIL_BYTES = 256 * 1024;
 const MAX_PROMPT = 200;
-const INTERRUPTED = '[Request interrupted by user';
 /* A first record longer than HEAD_BYTES, such as one with a large attachment, is read up to this much. */
 const KIND_BYTES = 1 << 20;
 const SDK = /^sdk-(?:cli|ts|py)$/;
@@ -55,10 +62,9 @@ const parse = (l) => { try { return JSON.parse(l); } catch (_) { return null; } 
 const timeOf = (rec) => { const t = rec && Date.parse(rec.timestamp); return t > 0 ? t : 0; };
 const isMessage = (rec) => !!rec && (rec.type === 'user' || rec.type === 'assistant') && rec.isSidechain !== true && !rec.isMeta;
 const contentOf = (rec) => rec && rec.message ? rec.message.content : undefined;
-const hasToolResult = (rec) => Array.isArray(contentOf(rec)) && contentOf(rec).some((b) => b && b.type === 'tool_result');
-/* A message the user typed; the note an interrupted turn leaves looks like one and is not. */
-const isTyped = (rec) => isMessage(rec) && rec.type === 'user' && !hasToolResult(rec) && !!userText(contentOf(rec)).trim()
-  && !userText(contentOf(rec)).startsWith(INTERRUPTED);
+/* A message the user typed; the note an interrupted turn leaves and the notice of a finished background task look like
+   one and are not. */
+const isTyped = (rec) => isMessage(rec) && originOf(rec) === 'typed' && !!userText(contentOf(rec)).trim();
 
 function projectName(cwd) {
   return String(cwd || '').replace(/[^a-zA-Z0-9]/g, '-');
@@ -77,6 +83,66 @@ function projectFolders(cwd, { env = process.env, platform = process.platform } 
     if (match && (e.isDirectory() || e.isSymbolicLink())) out.push(path.join(root, e.name));
   }
   return out;
+}
+
+/* `folder` and its real path where that differs, each once. */
+function aliasesOf(folder, realpath = fs.realpathSync.native || fs.realpathSync) {
+  const out = [String(folder)];
+  try { const r = realpath(folder); if (r && r !== folder) out.push(r); } catch (_) { /* not there */ }
+  return out;
+}
+
+/* Whether `dir` is `folder` or below it, by name; case-insensitive on Windows and macOS. */
+function inside(dir, folder, platform = process.platform) {
+  if (!dir || !folder) return false;
+  const P = platform === 'win32' ? path.win32 : path.posix;
+  const norm = (p) => {
+    let s = P.normalize(String(p));
+    if (platform === 'win32') s = s.replace(/\//g, '\\');
+    return fold(s.length > 1 ? s.replace(/[\\/]+$/, '') : s, platform);
+  };
+  const d = norm(dir), f = norm(folder);
+  return d === f || d.startsWith(f.endsWith(P.sep) ? f : f + P.sep);
+}
+
+/*
+ * The project folders that may hold conversations started in `folder` or below it: the one named after it and those
+ * whose names start with that name and a dash, for the folder and for its real path. A name says nothing of where a
+ * path's separators were, so a folder beside it whose name begins the same way (`app` and `app-old`) comes too; the
+ * transcripts' own cwd tells them apart. [{ dir, folder }], `folder` the form of the path its name is from.
+ */
+function folderProjects(folder, { env = process.env, platform = process.platform, realpath } = {}) {
+  const root = projectsDir(env);
+  let entries;
+  try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch (_) { return []; }
+  const out = [];
+  for (const form of aliasesOf(folder, realpath)) {
+    const name = fold(projectName(form), platform);
+    if (!name || /^-+$/.test(name)) continue;
+    const head = name.slice(0, NAME_MAX);
+    for (const e of entries) {
+      if (!e.isDirectory() && !e.isSymbolicLink()) continue;
+      const n = fold(e.name, platform);
+      const match = name.length <= NAME_MAX ? n === name || n.startsWith(name + '-') : n.startsWith(head + '-');
+      if (match && !out.some((x) => x.dir === path.join(root, e.name))) out.push({ dir: path.join(root, e.name), folder: form });
+    }
+  }
+  return out;
+}
+
+/* The transcripts in `dirs`: [{ id, file, mtimeMs, size }], most recently written first. */
+function transcriptsIn(dirs) {
+  const out = [];
+  for (const dir of dirs) {
+    let names;
+    try { names = fs.readdirSync(dir); } catch (_) { continue; }
+    for (const n of names) {
+      if (!n.endsWith('.jsonl') || !SESSION_ID.test(n.slice(0, -6))) continue;
+      const file = path.join(dir, n);
+      try { const st = fs.statSync(file); out.push({ id: n.slice(0, -6), file, mtimeMs: st.mtimeMs, size: st.size }); } catch (_) { /* gone */ }
+    }
+  }
+  return out.sort((a, b) => b.mtimeMs - a.mtimeMs);
 }
 
 /* Looks for the transcript of `sessionId` in the project folders of `cwd` first, then in all of them. */
@@ -101,14 +167,15 @@ function promptOf(rec) {
 }
 
 /* Reads a transcript's head and tail for its { id, title, createdAt, lastActiveAt, lastUserAt, lastReplyAt, cwd,
-   background }, `background` saying that no person started the session (kindOf); null when it has no messages. */
+   startCwd, background }: `cwd` the folder its last message was written in and `startCwd` its first one, `background`
+   saying that no person started the session (kindOf); null when it has no messages. */
 function summarize(file) {
   let fd;
   try {
     fd = fs.openSync(file, 'r');
     const size = fs.fstatSync(fd).size;
     const read = (at, len) => { const b = Buffer.alloc(len); const n = fs.readSync(fd, b, 0, len, at); return b.toString('utf8', 0, n); };
-    const out = { id: path.basename(file, '.jsonl'), title: '', createdAt: 0, lastActiveAt: 0, lastUserAt: 0, lastReplyAt: 0, cwd: '' };
+    const out = { id: path.basename(file, '.jsonl'), title: '', createdAt: 0, lastActiveAt: 0, lastUserAt: 0, lastReplyAt: 0, cwd: '', startCwd: '' };
     let first = '', custom = '', ai = '', messages = false, headTyped = 0;
     const headLen = Math.min(size, HEAD_BYTES);
     const head = read(0, headLen).split('\n');
@@ -117,7 +184,7 @@ function summarize(file) {
       const r = l && l[0] === '{' ? parse(l) : null;
       if (!r) continue;
       if (!out.createdAt && timeOf(r)) out.createdAt = timeOf(r);
-      if (!out.cwd && typeof r.cwd === 'string') out.cwd = r.cwd;
+      if (!out.cwd && typeof r.cwd === 'string') out.cwd = out.startCwd = r.cwd;
       if (isMessage(r)) messages = true;
       if (isTyped(r)) { if (!first) first = promptOf(r); headTyped = timeOf(r) || headTyped; }
     }
@@ -285,101 +352,11 @@ function recentTranscripts({ env = process.env, limit = 200, keep = () => false 
   return shown;
 }
 
-/* What a typed user record shows: a slash command as `/name args`, and nothing for a local command's output. */
-function shownText(text) {
-  const t = String(text || '');
-  if (/^\s*<local-command-(?:stdout|stderr|caveat)>/.test(t)) return '';
-  const name = /<command-name>([^<]*)<\/command-name>/.exec(t);
-  if (name) {
-    const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(t);
-    const cmd = name[1].trim().replace(/^\/?/, '/');
-    return args && args[1].trim() ? `${cmd} ${args[1].trim()}` : cmd;
-  }
-  return t;
-}
+/* The replay of a transcript (history.js): the last `turns` turns, or those before `before`. */
+const historyOf = (file, opts) => history.historyOf(file, opts);
 
-function imagesOf(rec) {
-  const c = contentOf(rec);
-  return Array.isArray(c) ? c.filter((b) => b && b.type === 'image').map((b, i) => ({ kind: 'image', name: `image ${i + 1}` })) : [];
-}
-
-/*
- * Each typed message starts a turn that runs to the next one; a turn the user stopped ends as aborted. The replay ends
- * with the last model call's usage, so the share of the context in use shows when the conversation opens. Subagent
- * (isSidechain) and model-only (isMeta) records are left out.
- */
-function historyOf(file) {
-  let text;
-  try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return []; }
-  const out = [];
-  let turn = 0, open = null, lastAt = 0, lastUsage = null, title = '', custom = '';
-  const end = (reason = 'endTurn') => { if (open) out.push({ type: 'turnEnd', turnId: open.turnId, reason, at: lastAt }); open = null; };
-  const start = (at, unsolicited) => {
-    turn += 1;
-    open = { type: 'turnStart', turnId: `replay-${turn}`, at };
-    if (unsolicited) open.unsolicited = true;
-    out.push(open);
-  };
-  for (const l of text.split('\n')) {
-    const r = l && l[0] === '{' ? parse(l) : null;
-    if (!r) continue;
-    const at = timeOf(r) || lastAt;
-    if (r.type === 'custom-title' && typeof r.customTitle === 'string') { custom = r.customTitle.trim(); continue; }
-    if (r.type === 'ai-title' && typeof r.aiTitle === 'string') { title = r.aiTitle.trim(); continue; }
-    if (r.type === 'system' && r.subtype === 'compact_boundary') { out.push({ type: 'compaction', status: 'completed', id: r.uuid || undefined }); continue; }
-    if (r.type === 'user' && r.isCompactSummary === true && r.isSidechain !== true) {
-      const last = out[out.length - 1];
-      const summary = userText(contentOf(r));
-      if (last && last.type === 'compaction' && !last.summary) last.summary = summary;
-      else out.push({ type: 'compaction', status: 'completed', summary });
-      continue;
-    }
-    if (!isMessage(r)) continue;
-    lastAt = at;
-    if (r.type === 'user' && !hasToolResult(r)) {
-      const words = userText(contentOf(r));
-      if (words.startsWith(INTERRUPTED)) { end('aborted'); continue; }
-      const shown = shownText(words);
-      if (!shown.trim() && !imagesOf(r).length) continue;
-      end();
-      start(at, false);
-      const ev = { type: 'userMessage', text: shown, at, messageId: r.uuid || undefined };
-      const images = imagesOf(r);
-      if (images.length) ev.attachments = images;
-      out.push(ev);
-      continue;
-    }
-    const content = contentOf(r);
-    if (!Array.isArray(content)) continue;
-    if (!open) start(at, true);
-    if (r.type === 'assistant') {
-      const model = r.message && typeof r.message.model === 'string' ? r.message.model : '';
-      if (model && !open.modelId) open.modelId = `${PROVIDER}/${model}`;
-      if (typeof r.effort === 'string' && r.effort && !open.effort) open.effort = r.effort;
-      if (r.message && r.message.usage) lastUsage = r.message.usage;
-      for (const b of content) {
-        if (!b) continue;
-        if (b.type === 'text' && b.text) out.push({ type: 'text', delta: String(b.text), at });
-        else if (b.type === 'thinking' && b.thinking) out.push({ type: 'reasoning', delta: String(b.thinking), at });
-        else if (b.type === 'tool_use') out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input: b.input || {}, at });
-      }
-    } else {
-      for (const b of content) {
-        if (b && b.type === 'tool_result') {
-          out.push({ type: 'toolResult', id: String(b.tool_use_id || ''), content: resultText(b.content), isError: b.is_error === true, at });
-        }
-      }
-    }
-  }
-  end();
-  if (lastUsage) out.push({ type: 'usage', ...usageOf(lastUsage) });
-  if (custom || title) out.push({ type: 'title', title: custom || title });
-  return out;
-}
-
-function userMessagesOf(file) {
-  return historyOf(file).filter((e) => e.type === 'userMessage').map((e) => ({ messageId: e.messageId || '', text: e.text, at: e.at }));
-}
+/* The messages the user typed in a transcript, first to last: [{ messageId, text, at }]. */
+const userMessagesOf = (file) => history.userMessagesOf(file);
 
 /*
  * Renames a conversation no process has open, as Claude Code's own rename does: a custom-title record on a line of its
@@ -440,4 +417,6 @@ function isAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === 'EPERM'; }
 }
 
-module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, transcriptOf, summarize, list, recentTranscripts, kindOf, isBackground, historyOf, userMessagesOf, shownText, appendTitle, removeTranscript, openElsewhere, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS };
+module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf,
+  summarize, list, recentTranscripts, kindOf, isBackground, historyOf, userMessagesOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
+  openElsewhere, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS };

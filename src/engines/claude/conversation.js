@@ -41,7 +41,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
-const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID } = require('./launch');
+const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND } = require('./launch');
 const { createProtocol } = require('./protocol');
 const { createMapper, permissionOf, commandsOf, errorOf, userText, PROVIDER } = require('./mapper');
 const { withFileChange } = require('./edit-preview');
@@ -140,6 +140,8 @@ function createConversation(opts) {
   let filed = existing && opts.unsent !== true;
   let proc = null, proto = null, starting = null, info = null, commands = [];
   let stderr = '';
+  /* The program the conversation last started, for its information box. */
+  let started = '';
   const listeners = new Set();
   const pendingAsks = new Map();
   const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}`, jobs: createJobs({ dir: () => sessions.homeOf(here()), now }) });
@@ -176,8 +178,12 @@ function createConversation(opts) {
     /* The program's warnings (`notice`, mapper.js) go to the log, not to the chat page. */
     if (ev.type === 'notice') { try { if (ctx.log) ctx.log(`Claude Code: ${ev.text}`); } catch (_) { /* not logged */ } return; }
     if (ev.type === 'userMessage' && !ev.synthetic) conv.lastUserAt = ev.at || now();
+    /* Until Claude Code names the conversation, its first message does, as Claude Code's own list shows it. */
+    if (ev.type === 'userMessage' && !ev.synthetic && !conv.title && typeof ev.text === 'string' && ev.text.trim()) conv.title = ev.text.trim().split('\n')[0].slice(0, 80);
     if (ev.type === 'text') conv.lastReplyAt = ev.at || now();
     if (ev.type === 'turnStart') {
+      /* The effort chosen for the conversation, for the line under its reply; none when the model's own applies. */
+      if (effort && !ev.effort) ev.effort = effort;
       /* A turn the program began on its own is the turn in progress too: a message sent during it joins it. */
       if (!current || current.turnId !== ev.turnId) current = { turnId: ev.turnId, waiters: [], aborting: false, stopTimer: null, sent: true };
       setStatus('working');
@@ -315,13 +321,22 @@ function createConversation(opts) {
     const ch = pick(channelsOf(), channel);
     const own = ch.program ? '' : await program();
     const session = filed ? { resume: id } : forkFrom ? { fork: forkFrom, id } : { id };
+    /* --resume carries the session's cost on: the first result's total includes what the transcript last recorded. */
+    if (filed && mapper.state.costSoFar === null) {
+      const so = await sessions.costSoFar(transcript());
+      if (typeof so === 'number') mapper.state.costSoFar = so;
+    }
     const l = launchOf(ch, { program: own, args: argsFor({ session, model, effort, permissionMode: mode }), baseEnv: cleanEnv(env) });
-    if (!l) throw Object.assign(new Error('Claude Code was not found: install it so that `claude` runs in a terminal, or set the program of the channel in the settings.'), { code: 'notFound' });
+    if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
     stderr = '';
+    started = l.command;
     let child;
     try { child = startLink(l, { cwd, spawn }); } catch (e) { throw Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }); }
     proc = child;
-    if (opts.processes && Number.isInteger(child.pid)) opts.processes.started(child.pid, id);
+    /* Recorded once the process has its pid, which a runner's child gets only after it started. */
+    let recorded = false;
+    const record = () => { if (!recorded && opts.processes && Number.isInteger(child.pid)) { recorded = true; opts.processes.started(child.pid, id); } };
+    record();
     await new Promise((resolve, reject) => {
       let failed = false;
       child.onError((e) => {
@@ -382,11 +397,20 @@ function createConversation(opts) {
         conv.stop();
       });
     });
+    record();
   };
 
+  /* A process whose input was closed (stop) is not used again: the next start waits for it to exit and starts anew. */
+  let ending = null;
   conv.start = () => {
-    if (proc && !starting) return Promise.resolve();
-    if (!starting) starting = begin().finally(() => { starting = null; });
+    if (proc && !starting && proc !== ending) return Promise.resolve();
+    if (!starting) {
+      starting = (async () => {
+        const old = proc;
+        if (old && old === ending) await new Promise((resolve) => old.onExit(() => resolve()));
+        return begin();
+      })().finally(() => { starting = null; });
+    }
     return starting;
   };
 
@@ -398,7 +422,10 @@ function createConversation(opts) {
    */
   const deliver = (e) => {
     const run = async () => {
-      if (proto && !proto.closed && (current ? current.sent : [...inbox.values()].some((x) => !x.taken))) {
+      /* A program whose input was closed finishes the turn it is in and exits; the message goes to the next one. */
+      const old = proc;
+      if (old && old === ending) await new Promise((resolve) => old.onExit(() => resolve()));
+      if (proto && !proto.closed && proc !== ending && (current ? current.sent : [...inbox.values()].some((x) => !x.taken))) {
         inbox.set(e.uuid, e);
         /* When the program is gone, its exit sends the message again. */
         write(e);
@@ -520,7 +547,8 @@ function createConversation(opts) {
     if (decision === 'allowSession') {
       return settle(requestId, decision, { behavior: 'allow', updatedInput: input, updatedPermissions: Array.isArray(ask.req.permission_suggestions) ? ask.req.permission_suggestions : [] });
     }
-    return settle(requestId, 'deny', { behavior: 'deny', message: DENIED });
+    /* As Claude Code's own No: the turn stops there and waits for what the user says next. */
+    return settle(requestId, 'deny', { behavior: 'deny', message: DENIED, interrupt: true });
   };
 
   conv.respondQuestion = (requestId, answer) => {
@@ -537,9 +565,10 @@ function createConversation(opts) {
   };
 
   const transcript = () => sessions.transcriptOf(id, { cwd, env: here() }) || (forkFrom ? sessions.transcriptOf(forkFrom, { cwd, env: here() }) : '');
-  conv.history = () => {
+  /* `opts.before` asks for the turns before an earlierHistory event's place (sessions.js historyOf). */
+  conv.history = (opts) => {
     const file = transcript();
-    return Promise.resolve(file ? sessions.historyOf(file) : []);
+    return Promise.resolve(file ? sessions.historyOf(file, opts) : []);
   };
   conv.userMessages = () => {
     const file = transcript();
@@ -572,6 +601,7 @@ function createConversation(opts) {
   conv.stop = () => {
     const child = proc;
     if (!child) return;
+    ending = child;
     child.end();
     const t = setTimeout(() => child.kill(), EXIT_WAIT_MS);
     if (t.unref) t.unref();
@@ -608,7 +638,9 @@ function createConversation(opts) {
     };
     const bytes = file ? size(file) + size(file.replace(/\.jsonl$/, '')) : 0;
     const shown = bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    const version = info && info.claude_code_version ? `Claude Code ${info.claude_code_version}` : '';
     return [
+      ...(started ? [{ label: 'Program', value: version ? `${started} (${version})` : started }] : []),
       { label: 'Process', value: proc ? `pid ${proc.pid}` : 'not running' },
       { label: 'Transcripts', value: file ? path.dirname(file) : 'none yet' },
       { label: 'On disk', value: file ? shown : 'nothing yet' },

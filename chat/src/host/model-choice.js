@@ -102,6 +102,8 @@ function withModelChoice(inner, deps) {
     history: (...a) => (typeof inner.history === 'function' ? inner.history(...a) : []),
     reload: () => (typeof inner.reload === 'function' ? Promise.resolve().then(() => inner.reload()) : Promise.reject(new Error("This agent doesn't support reloading a conversation."))),
     checkBackground: pass('checkBackground'),
+    /* Whether the engine's conversation runs tools unasked (src/engines/contract.js); undefined when it cannot say. */
+    runsUnasked: () => (typeof inner.runsUnasked === 'function' ? inner.runsUnasked() : undefined),
     dispose() {
       unsubscribe();
       listeners.clear();

@@ -41,6 +41,39 @@ test('removePlan touches nothing for an id that is not OpenCode\'s shape', () =>
   assert.deepEqual(fs.readdirSync(dir).sort(), ['..json', 'config.json']);
 });
 
+test("removeThreadPlan deletes a Codex conversation's plan, the files Codex's plugin keeps beside it and its empty lock folders", () => {
+  const dir = tmp();
+  const THREAD = '3f2b6c1e-0000-4000-8000-00000000000a';
+  const OTHER_THREAD = '3f2b6c1e-0000-4000-8000-00000000000b';
+  for (const d of ['closed', 'stewards-told']) fs.mkdirSync(path.join(dir, d));
+  const mine = ['.json', '.turn', '.wakeup', '.woke', '.model.json', '.model-pending.json', '.title.json', '.reply.json'].map((s) => `${THREAD}${s}`)
+    .concat(path.join('closed', `${THREAD}.json`), path.join('stewards-told', `${THREAD}.json`));
+  for (const n of mine) fs.writeFileSync(path.join(dir, n), '{}');
+  fs.mkdirSync(path.join(dir, `${THREAD}.json.lock`));
+  fs.mkdirSync(path.join(dir, `${THREAD}.wakeup.lock`));
+  fs.writeFileSync(path.join(dir, `${THREAD}.wakeup.lock`, 'owner'), 'x');
+  const kept = [`${OTHER_THREAD}.json`, `${OTHER_THREAD}.wakeup`, 'config.json', `${THREAD}.json.bak`, `${SID}.json`];
+  for (const n of kept) fs.writeFileSync(path.join(dir, n), '{}');
+  fs.mkdirSync(path.join(dir, `${OTHER_THREAD}.json.lock`));
+
+  const gone = workplan.removeThreadPlan(THREAD, dir);
+  assert.deepEqual(gone.slice().sort(), mine.concat(`${THREAD}.json.lock`).sort());
+  assert.ok(fs.existsSync(path.join(dir, `${THREAD}.wakeup.lock`, 'owner')), 'a lock folder with something in it is left');
+  assert.deepEqual(fs.readdirSync(dir).filter((n) => !['closed', 'stewards-told'].includes(n)).sort(),
+    kept.concat(`${OTHER_THREAD}.json.lock`, `${THREAD}.wakeup.lock`).sort());
+  assert.deepEqual(workplan.removeThreadPlan(THREAD, dir), [], 'a second call finds nothing');
+  for (const [id, d] of [[SID, dir], ['../x', dir], [OTHER_THREAD, ''], [OTHER_THREAD, undefined], [undefined, dir]]) {
+    assert.deepEqual(workplan.removeThreadPlan(id, d), [], `${id} in ${d}`);
+  }
+  assert.ok(fs.existsSync(path.join(dir, `${OTHER_THREAD}.json`)));
+});
+
+test('the files removeThreadPlan takes include every side file of Codex\'s plugin', () => {
+  const codex = require('../../../src/engines/codex/plugin-plans');
+  const ours = new Set([...workplan.SIDE_SUFFIXES, ...workplan.OWN_SUFFIXES, ...workplan.THREAD_SUFFIXES]);
+  assert.deepEqual(codex.SIDE_SUFFIXES.filter((s) => !ours.has(s)), []);
+});
+
 test('scratchDir is <root>/scratch/<id>, and removeScratch takes that folder only', () => {
   const root = tmp();
   assert.equal(workplan.scratchDir(SID, root), path.join(root, 'scratch', SID));

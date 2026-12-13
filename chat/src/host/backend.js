@@ -9,7 +9,7 @@
  * of src/agent-host/remote.js, whose engines run in the conversation host and go on when the window goes. This file is
  * the one place that knows those modules' names; the rest of src/host/ sees:
  *
- *   listSessions(opts)           Promise<SessionInfo[]>; opts { folders } is handed to the engines
+ *   listSessions(opts?)          Promise<SessionInfo[]>; opts.folders, the window's folders, goes to the engines
  *   onDidChangeSessions(fn)      { dispose }
  *   createSession(cwd, opts)     Promise of the new session object
  *   renameSession(id, title)     Promise; OpenCode 1 refuses it
@@ -47,7 +47,8 @@
  *   dispose()                    Promise; with the host, its conversations go on
  *
  * SessionInfo (normInfo): { id, title, cwd, createdAt, lastActiveAt, status: 'working' | 'waiting' | 'idle',
- * waitingFor?: { kind, tool }, lastUserAt, lastReplyAt }, times in epoch milliseconds. The module is required on first use,
+ * waitingFor?: { kind, tool }, lastUserAt, lastReplyAt }, times in epoch milliseconds, and when the engine gives them kind,
+ * parentId, branch, worktree, unseen, goal and elsewhere (see normInfo). The module is required on first use,
  * not at activation.
  */
 const num = (v) => {
@@ -73,6 +74,13 @@ function normInfo(s) {
   if (s.open === true) out.open = true;
   if (typeof s.engine === 'string' && s.engine) out.engine = s.engine;
   if (typeof s.channel === 'string' && s.channel) out.channel = s.channel;
+  /* The session list's fields an engine gives for its row (src/engines/codex/session-list.js, goals.js, elsewhere.js);
+     engine-source.js toSession() makes the Session's of them. */
+  if (['user', 'background', 'subagent'].includes(s.kind)) out.kind = s.kind;
+  for (const k of ['parentId', 'branch', 'worktree']) if (typeof s[k] === 'string' && s[k]) out[k] = s[k];
+  if (s.unseen === true) out.unseen = true;
+  if (s.goal && typeof s.goal === 'object' && typeof s.goal.status === 'string') out.goal = s.goal;
+  if (Array.isArray(s.elsewhere) && s.elsewhere.length) out.elsewhere = s.elsewhere;
   if (out.status === 'waiting') out.waitingFor = s.waitingFor && s.waitingFor.kind === 'question' ? { kind: 'question', tool: '' } : { kind: 'permission', tool: String(tool) };
   return out;
 }

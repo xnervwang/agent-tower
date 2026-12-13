@@ -106,6 +106,12 @@
  *   history already holds. Until then a new host stops the runners an earlier one left, and their conversations open
  *   again from the engines' records.
  *
+ *   Beyond the calls the window's proxies make for every engine, an engine may list remoteCalls (names of its own
+ *   async methods a window may call: each goes to the host and its answer comes back) and remoteEvents (names of its
+ *   on<Change>(fn) methods: the host listens and a window's listener hears each call), and a conversation
+ *   remoteCalls (async methods, awaited in the host) and remoteFields (methods that answer at once, read in the host
+ *   after every event and kept in the window's copy). Arguments and answers cross as JSON.
+ *
  *   One process per conversation, still. The host holds a lease on each conversation it opens; runningElsewhere()
  *   still answers for the programs outside Agent Plus (the official panels, a terminal), and the router refuses those
  *   as before.

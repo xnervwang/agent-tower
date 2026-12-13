@@ -213,6 +213,21 @@
         "icon": "$(repo-forked)"
       },
       {
+        "command": "agentPlus.chat.pauseGoal",
+        "title": "Pause Goal",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlus.chat.resumeGoal",
+        "title": "Resume Goal",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlus.chat.clearGoal",
+        "title": "Clear Goal",
+        "category": "Agent Plus"
+      },
+      {
         "command": "agentPlus.chat.chooseModel",
         "title": "Choose Model for New Conversations",
         "category": "Agent Plus"
@@ -571,6 +586,18 @@
         {
           "command": "agentPlus.chat.forkConversation",
           "when": "activeCustomEditorId == agentPlus.chat.chat && agentPlus.chat.canFork && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.pauseGoal",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.resumeGoal",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.clearGoal",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
         },
         {
           "command": "agentPlus.chat.diffAllowOnce",
@@ -1143,7 +1170,7 @@
         "agentPlus.chat.runInBackground": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When on (the default), OpenCode conversations run in an Agent Plus background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, OpenCode runs in the window and stops with it. Changes take effect when you reload the window; use **Agent Plus: Stop Background Conversations** to stop the background conversations and their process."
+          "markdownDescription": "When on (the default), OpenCode and Claude Code conversations run in an Agent Plus background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. On Windows, Claude Code conversations still run in the window. When off, both run in the window and stop with it. Changes take effect when you reload the window; use **Agent Plus: Stop Background Conversations** to stop the background conversations and their process."
         },
         "agentPlus.chat.loadRestoredTabs": {
           "type": "boolean",

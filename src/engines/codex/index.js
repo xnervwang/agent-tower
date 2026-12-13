@@ -34,6 +34,14 @@ const { launchOf, pick: pickChannel } = require('../channels');
 const { createUnsentIds } = require('../unsent-ids');
 const FEATURES = require('./features');
 
+/* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
+   the parts' methods) a window may make there. */
+const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'backgroundWork', 'goal', 'wakeup']);
+const REMOTE_CALLS = Object.freeze(['stopBackground']);
+/* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
+   window keeps (Account & usage), told by the host's meta (canTemporary), or used only inside the engine. */
+const LOCAL_ONLY = Object.freeze(['accountInfo', 'onDidChangeAccountInfo', 'canTemporary', 'wakeupMessage', 'checkWakeups']);
+
 const ID = 'codex';
 const LABEL = 'Codex';
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,6 +59,8 @@ const LEAVING_WAIT_MS = 75000;
 const MODEL_PAGES = 5;
 /* What the app-server answers to resuming a conversation it has no record of. */
 const NO_RECORD = /no rollout found/i;
+/* What thread/resume answers for a conversation in Codex's archive, which has to come out of it to open. */
+const ARCHIVED = /\bis archived\b/i;
 
 /* The codex program that Codex's VS Code extension ships under bin/<platform>/ in `extensionPath`. */
 function bundledCodex(extensionPath, { platform = process.platform, arch = process.arch } = {}) {
@@ -305,9 +315,15 @@ function createEngine(ctx = {}) {
       },
     });
     conv.engine = ID;
+    const added = [];
     for (const more of each('conversation', conv)) {
-      for (const [k, v] of Object.entries(more || {})) if (!(k in conv)) conv[k] = v;
+      for (const [k, v] of Object.entries(more || {})) if (!(k in conv)) { conv[k] = v; added.push(k); }
     }
+    /* What a window reaches through the conversation host (src/engines/contract.js): the calls it may make, and the
+       fields it reads from the host's snap of the conversation. */
+    conv.remoteFields = REMOTE_FIELDS.filter((k) => typeof conv[k] === 'function');
+    conv.remoteCalls = [...REMOTE_CALLS, ...added].filter((k, i, all) => all.indexOf(k) === i && typeof conv[k] === 'function'
+      && !conv.remoteFields.includes(k) && !/^(on[A-Z]|_)/.test(k));
     open.set(conv.id, conv);
     return conv;
   }
@@ -447,8 +463,16 @@ function createEngine(ctx = {}) {
       if (h) log(`opening ${id}: still held by ${h.where}; waiting up to ${Math.round(waitMs / 1000)} s for it to let go`);
       /* Without its turns, which history() reads when the page asks for them. */
       let r;
+      const again = async () => resume(s, id, { cwd: opts.cwd || '', waitMs, config: await openConfig(s, await modelOf(s, id)) });
       try {
-        r = await resume(s, id, { cwd: opts.cwd || '', waitMs, config: await openConfig(s, await modelOf(s, id)) });
+        r = await again().catch(async (e) => {
+          if (!ARCHIVED.test(String((e && e.message) || ''))) throw e;
+          /* Opened from Agent Plus's list, where Codex's archive is imported: it leaves Codex's archive to open. */
+          await s.request('thread/unarchive', { threadId: id });
+          log(`conversation ${id} taken out of Codex's archive to open it`);
+          fireSessions({ sessionId: id });
+          return again();
+        });
       } catch (e) {
         if (!kept || !NO_RECORD.test(String((e && e.message) || ''))) throw e;
         unsent.drop(id);
@@ -481,7 +505,16 @@ function createEngine(ctx = {}) {
       const s = await server();
       /* Codex renames a conversation another process holds; only one open elsewhere is refused. */
       refuseHeld(id, s, 'renamed', 'it', { leavingOk: true });
-      await s.request('thread/name/set', { threadId: id, name: String(title || '') });
+      const params = { threadId: id, name: String(title || '') };
+      try {
+        await s.request('thread/name/set', params);
+      } catch (e) {
+        /* Codex keeps no name for a conversation in its archive, and answers as if it had no record of it. */
+        if (!NO_RECORD.test(String((e && e.message) || ''))) throw e;
+        try { await s.request('thread/unarchive', { threadId: id }); } catch (_) { throw e; }
+        log(`conversation ${id} taken out of Codex's archive to rename it`);
+        await s.request('thread/name/set', params);
+      }
       fireSessions({ sessionId: id });
     },
     /* Deleting a conversation another process has loaded, or whose sub-agent it has, would take the history away from
@@ -541,9 +574,14 @@ function createEngine(ctx = {}) {
     try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
   });
   api.features = features;
+  const fromParts = [];
   for (const f of features) {
-    for (const [k, v] of Object.entries(f.engine || {})) if (!(k in engine)) engine[k] = v;
+    for (const [k, v] of Object.entries(f.engine || {})) if (!(k in engine)) { engine[k] = v; fromParts.push(k); }
   }
+  /* What a window reaches through the conversation host: the parts' calls, and their change events. */
+  const shared = fromParts.filter((k) => typeof engine[k] === 'function' && !LOCAL_ONLY.includes(k) && !k.startsWith('_'));
+  engine.remoteEvents = shared.filter((k) => /^onDidChange/.test(k));
+  engine.remoteCalls = shared.filter((k) => !/^on[A-Z]/.test(k));
   return engine;
 }
 

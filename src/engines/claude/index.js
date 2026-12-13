@@ -8,11 +8,15 @@
  * stream-json input and output (conversation.js), listed and replayed from Claude Code's own transcripts
  * (sessions.js).
  *
- * The list holds at most LIST_MAX transcripts, the ones written most recently in any project folder; a transcript is
- * read again only when its size or modification time changed. A conversation the engine runs reports its own status
- * and times. Sessions no person started (`claude -p`, `claude --bg`, daemon sessions; sessions.js kindOf) are left
- * out. The program writes the conversations of a chat page the way it writes a `claude -p` run, so a conversation a
- * message was sent in from here is kept in a file of the engine's storage folder (sent-ids.js) and listed all the same.
+ * listSessions({ folders }) lists, for each folder, at most LIST_MAX of the transcripts most recently written there or
+ * below it (sessions.js folderProjects): the project folders named after the folder and after its real path are read,
+ * and a transcript whose cwd is in neither does not count. A row found under the real path is given the cwd in the
+ * form of the folder asked for, so that the folder's list keeps it. Without folders the list holds the LIST_MAX
+ * transcripts written most recently in any project folder. A transcript is read again only when its size or
+ * modification time changed. A conversation the engine runs reports its own status and times. Sessions no person
+ * started (`claude -p`, `claude --bg`, daemon sessions; sessions.js kindOf) are left out before the list is cut. The
+ * program writes the conversations of a chat page the way it writes a `claude -p` run, so a conversation a message was
+ * sent in from here is kept in a file of the engine's storage folder (sent-ids.js) and listed all the same.
  *
  * Each channel's program keeps its conversations in its own Claude Code folder: CLAUDE_CONFIG_DIR from the extension's
  * environment with the channel's on top, else ~/.claude. The list, the transcripts and the processes are looked for in
@@ -21,6 +25,16 @@
  * Claude Code writes a conversation's transcript with its first message. A conversation started here that has none yet
  * is kept in the engine's storage folder (src/engines/unsent-ids.js), so that its tab, restored after a reload, is still
  * this engine's and starts as a new conversation under the same id, folder and channel.
+ *
+ * `claude --resume` starts with the program's own model, effort and permission mode, not the ones the conversation
+ * last ran with. Those chosen here (when it was created, in its chat page, or by a supervisor with keepSupervisorChoice)
+ * are kept in the engine's storage folder (choices.js) and passed each time the conversation starts again.
+ *
+ * A conversation is started again in the folder it is asked for, else the one its last message was written in, else
+ * the one it began in, whichever of them exists: `claude --resume` finds a transcript by its id in any project folder.
+ *
+ * The replay (history.js) gives each turn's context share. A turn run here reports the context window of its model,
+ * which is kept in the engine's storage folder by model; a replayed turn of that model gets it.
  *
  * A conversation another process has open is not renamed, deleted or copied here; renaming one the engine runs goes
  * through its program. A copy (forkSession) is a new conversation with its own id that starts from the other one's
@@ -34,17 +48,21 @@ const fs = require('fs');
 const path = require('path');
 const { pick } = require('../channels');
 const { EngineError } = require('../contract');
-const { createConversation } = require('./conversation');
-const { findProgram, SESSION_ID } = require('./launch');
+const { createConversation, modelName } = require('./conversation');
+const { findProgram, SESSION_ID, EFFORTS, MODES, NOT_FOUND } = require('./launch');
 const { PROVIDER } = require('./mapper');
 const sessions = require('./sessions');
+const { baseModel } = require('./history');
 const { createUnsentIds } = require('../unsent-ids');
 const { createProcesses } = require('./processes');
 const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
+const { createChoices } = require('./choices');
+const retention = require('./retention');
 
 const LIST_MAX = 200;
 const MODELS_FILE = 'claude-models.json';
+const WINDOWS_FILE = 'claude-windows.json';
 const ALIASES = Object.freeze([
   { value: 'default', displayName: 'Default', description: 'The model the program picks', supportsEffort: true },
   { value: 'opus', displayName: 'Opus', supportsEffort: true },
@@ -72,6 +90,7 @@ function createEngine(ctx = {}) {
   const summaries = new Map();
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
   const sent = createSentIds({ dir: ctx.storageDir, log });
+  const choices = createChoices({ dir: ctx.storageDir, log });
   /* The claude processes this engine starts; a process an earlier window left finishing a turn is not "elsewhere": the
      conversation waits for it before it starts (processes.js). */
   const processes = ctx.processes || createProcesses({ dir: ctx.storageDir, log });
@@ -119,17 +138,68 @@ function createEngine(ctx = {}) {
     } catch (e) { log(`the models could not be kept: ${e.message}`); }
   };
 
+  /* The context window turns of each model reported, by baseModel(). */
+  const windowsFile = ctx.storageDir ? path.join(ctx.storageDir, WINDOWS_FILE) : '';
+  let windows = null;
+  const readWindows = () => {
+    if (windows) return windows;
+    try { const d = JSON.parse(fs.readFileSync(windowsFile, 'utf8')); windows = d && typeof d === 'object' && !Array.isArray(d) ? d : {}; } catch (_) { windows = {}; }
+    return windows;
+  };
+  const keepWindow = (model, size) => {
+    const base = baseModel(model);
+    if (!windowsFile || !base || !(size > 0) || readWindows()[base] === size) return;
+    windows = { ...readWindows(), [base]: size };
+    try {
+      fs.mkdirSync(path.dirname(windowsFile), { recursive: true });
+      fs.writeFileSync(windowsFile, JSON.stringify(windows));
+    } catch (e) { log(`the context windows could not be kept: ${e.message}`); }
+  };
+  /* The replay's usage events without a context window get the one kept for the model of their turn. */
+  const withWindows = (events) => {
+    if (!Array.isArray(events)) return events;
+    let model = '';
+    for (const ev of events) {
+      if (ev && ev.type === 'turnStart') model = typeof ev.modelId === 'string' ? ev.modelId.replace(`${PROVIDER}/`, '') : '';
+      if (ev && ev.type === 'usage' && !ev.contextWindow && model) { const w = Number(readWindows()[baseModel(model)]); if (w > 0) ev.contextWindow = w; }
+    }
+    return events;
+  };
+
   const program = async () => {
     if (found === null) found = findProgram({ env });
     return found;
   };
+  /* The program a conversation starts when its channel names none; it says where to set one when there is none. */
+  const ownProgram = async () => {
+    const p = await program();
+    if (!p) { found = null; throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' }); }
+    return p;
+  };
+  /* A model as it is kept for a conversation: the program's own one as none, so that the next start leaves it to the
+     program. */
+  const keptModel = (m) => { const name = modelName(m); return name === 'default' ? '' : name; };
+  const usable = (dir) => { try { return !!dir && fs.statSync(dir).isDirectory(); } catch (_) { return false; } };
+  /* The folder a conversation with summary `s` starts in: the first of these that exists. */
+  const folderFor = (asked, s) => [asked, s && s.cwd, s && s.startCwd].find(usable) || asked || (s && s.cwd) || process.cwd();
 
   const make = (cwd, o) => {
     const c = createConversation({
       ctx: { ...ctx, env: ctx.env || env, channels }, cwd, sessionId: o.sessionId, unsent: o.unsent, forkFrom: o.forkFrom, model: o.model, effort: o.effort, channel: o.channel,
-      program, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
+      permissionMode: o.permissionMode,
+      program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
     });
     open.set(c.id, c);
+    /* What is chosen for the conversation is kept for its next start. */
+    const setModel = c.setModel, setOption = c.setOption, history = c.history, reload = c.reload;
+    c.setModel = async (m) => { await setModel(m); if (modelName(m)) choices.set(c.id, { model: keptModel(m) }); };
+    c.setOption = async (id, value) => {
+      await setOption(id, value);
+      if (id === 'effort') choices.set(c.id, { effort: value });
+      else if (id === 'mode') choices.set(c.id, { mode: value });
+    };
+    c.history = async (...a) => withWindows(await history(...a));
+    c.reload = async (...a) => withWindows(await reload(...a));
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
        it again gets the same object back from conversationOf(), with them attached again. */
     const dispose = c.dispose;
@@ -139,6 +209,14 @@ function createEngine(ctx = {}) {
   };
   /* The engine's listeners on a conversation, and Account & usage's: `first` while no turn has started in it yet. */
   const attach = (c, first) => {
+    /* The context window a turn reports is its model's, which the program names in its answer to initialize. */
+    c.on((ev) => {
+      if (ev.type !== 'usage' || !(ev.contextWindow > 0)) return;
+      const chosen = modelName(c.getModel());
+      const info = typeof c.programInfo === 'function' ? c.programInfo() : null;
+      const m = info && Array.isArray(info.models) ? info.models.find((x) => x && x.value === chosen) : null;
+      keepWindow((m && m.resolvedModel) || chosen, ev.contextWindow);
+    });
     let noted = false;
     c.on((ev) => { if (ev.type === 'title') { const kept = [...summaries.keys()].find((f) => f.endsWith(`${c.id}.jsonl`)); if (kept) summaries.delete(kept); } });
     /* The program has a message sent from here: the conversation is one of a chat page. */
@@ -157,6 +235,15 @@ function createEngine(ctx = {}) {
     if (!other) return '';
     return other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel' : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
   };
+  /* The model, effort and permission mode a conversation starts with: those kept for it, else `fallback`'s. */
+  const chosenFor = (id, fallback = {}) => {
+    const k = choices.get(id);
+    return {
+      model: k.model || fallback.model || undefined,
+      effort: EFFORTS.includes(k.effort) ? k.effort : fallback.effort || undefined,
+      permissionMode: MODES.includes(k.mode) ? k.mode : undefined,
+    };
+  };
   const conversationOf = async (id, cwd) => {
     if (open.has(id)) {
       const c = open.get(id);
@@ -166,9 +253,27 @@ function createEngine(ctx = {}) {
     const l = located(id, cwd);
     const kept = l ? null : unsent.get(id);
     if (l) unsent.drop(id);
-    if (kept) return make(cwd || kept.cwd || process.cwd(), { sessionId: id, unsent: true, channel: kept.channel || undefined, model: kept.model, effort: kept.effort });
+    if (kept) return make(folderFor(cwd || kept.cwd, null), { sessionId: id, unsent: true, channel: kept.channel || undefined, ...chosenFor(id, kept) });
     const s = l ? sessions.summarize(l.file) : null;
-    return make(cwd || (s && s.cwd) || process.cwd(), { sessionId: id, channel: l ? l.home.channels[0] : undefined });
+    return make(folderFor(cwd, s), { sessionId: id, channel: l ? l.home.channels[0] : undefined, ...chosenFor(id) });
+  };
+
+  /* The transcripts of `folder` in home `h`, most recently written first, at most LIST_MAX of those whose cwd is in the
+     folder; background sessions are left out before they count, but for `keep(id)`. [{ t, cwd }], `cwd` the row's. */
+  const inFolder = (folder, h, keep) => {
+    const projects = sessions.folderProjects(folder, { env: h.env });
+    const forms = [...new Set(projects.map((p) => p.folder))];
+    const out = [];
+    for (const t of sessions.transcriptsIn(projects.map((p) => p.dir))) {
+      if (out.length >= LIST_MAX) break;
+      if (!keep(t.id) && sessions.isBackground(t.file)) continue;
+      const s = summary(t);
+      if (!s || (s.background && !keep(t.id))) continue;
+      if (sessions.inside(s.cwd, folder)) { out.push({ t, cwd: s.cwd }); continue; }
+      const real = forms.find((f) => f !== folder && sessions.inside(s.cwd, f));
+      if (real) out.push({ t, cwd: path.join(folder, path.relative(real, s.cwd)) });
+    }
+    return out;
   };
 
   const summary = (t) => {
@@ -188,19 +293,27 @@ function createEngine(ctx = {}) {
     loginArgs: ['auth', 'login'],
     program,
     owns: (id) => SESSION_ID.test(String(id || '')) && (open.has(id) || !!fileOf(id) || !!unsent.get(id)),
-    listSessions: async () => {
+    /* opts: { folders }, the folders whose conversations to list; without, the most recent anywhere. */
+    listSessions: async (opts = {}) => {
       const out = [];
       const seen = new Set();
-      const found = [];
+      let found = [];
       const mine = sent.all();
       const keep = (id) => open.has(id) || mine.has(id);
-      for (const h of homes()) for (const t of sessions.recentTranscripts({ env: h.env, limit: LIST_MAX, keep })) found.push({ t, h });
-      found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
-      for (const { t, h } of found.slice(0, LIST_MAX)) {
+      const folders = Array.isArray(opts && opts.folders) ? [...new Set(opts.folders.filter((f) => typeof f === 'string' && f))] : [];
+      if (folders.length) {
+        for (const h of homes()) for (const f of folders) for (const x of inFolder(f, h, keep)) found.push({ t: x.t, h, cwd: x.cwd });
+        found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
+      } else {
+        for (const h of homes()) for (const t of sessions.recentTranscripts({ env: h.env, limit: LIST_MAX, keep })) found.push({ t, h });
+        found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
+        found = found.slice(0, LIST_MAX);
+      }
+      for (const { t, h, cwd } of found) {
         const s = summary(t);
         if (!s || seen.has(s.id)) continue;
         seen.add(s.id);
-        const row = { id: s.id, title: s.title, cwd: s.cwd, createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt };
+        const row = { id: s.id, title: s.title, cwd: cwd || s.cwd, createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt };
         /* When only one channel uses the folder, that channel ran the conversation. */
         if (h.channels.length === 1) row.channel = h.channels[0];
         out.push(row);
@@ -221,6 +334,7 @@ function createEngine(ctx = {}) {
     createSession: async (cwd, o = {}) => {
       const c = make(cwd, { model: o.model, effort: o.effort, channel: o.channel });
       unsent.add(c.id, { cwd, channel: c.channel(), model: o.model, effort: o.effort });
+      if (o.model || o.effort) choices.set(c.id, { model: o.model ? keptModel(o.model) : undefined, effort: EFFORTS.includes(o.effort) ? o.effort : undefined });
       return c;
     },
     session: async (id, o = {}) => conversationOf(id, o.cwd),
@@ -247,6 +361,7 @@ function createEngine(ctx = {}) {
       if (file) { sessions.removeTranscript(file); summaries.delete(file); }
       account.forget(id);
       unsent.drop(id);
+      choices.drop(id);
       changed({});
     },
     forkSession: async (id) => {
@@ -256,7 +371,19 @@ function createEngine(ctx = {}) {
       if (!l) throw new EngineError('notFound', 'This conversation has no transcript to copy yet.');
       const s = sessions.summarize(l.file);
       const from = open.get(id);
-      return make((s && s.cwd) || (from && from.cwd) || process.cwd(), { forkFrom: id, model: from ? from.getModel() : '', channel: from ? from.channel() : l.home.channels[0] });
+      const kept = chosenFor(id);
+      const c = make(folderFor((s && s.cwd) || (from && from.cwd), s), { forkFrom: id, model: from ? from.getModel() : kept.model || '', effort: kept.effort,
+        permissionMode: kept.permissionMode, channel: from ? from.channel() : l.home.channels[0] });
+      const k = choices.get(id);
+      if (k.model || k.effort || k.mode) choices.set(c.id, k);
+      return c;
+    },
+    /* Keeps the model and effort a supervisor chose for a conversation, set when it next starts; false for an id that is
+       not a session id. */
+    keepSupervisorChoice: async (id, { model = '', effort = '' } = {}) => {
+      if (!SESSION_ID.test(String(id || ''))) return false;
+      choices.set(id, { ...(model ? { model: keptModel(model) } : {}), ...(EFFORTS.includes(effort) ? { effort } : {}) });
+      return true;
     },
     userMessages: async (id) => {
       const file = fileOf(id);
@@ -270,6 +397,22 @@ function createEngine(ctx = {}) {
     },
     defaultModel: async () => null,
     accountInfo: (sessionId) => account.accountInfo(sessionId),
+    /*
+     * Gives the transcripts of `ids` a later modification time before Claude Code's cleanup reaches them
+     * (retention.js), in every Claude Code folder the channels use. `folders` are the folders a claude process may be
+     * started in, whose project and local settings may shorten the retention. Resolves to the pass's counts.
+     */
+    keepFromCleanup: async (ids, { folders = [], marginDays } = {}) => {
+      const mine = sent.all();
+      const entries = [];
+      for (const id of new Set(ids)) {
+        if (!SESSION_ID.test(String(id || ''))) continue;
+        for (const h of homes()) entries.push({ id, configDir: h.dir });
+      }
+      const r = await retention.keep({ entries, folders, margin: marginDays, ours: (id) => open.has(id) || mine.has(id) });
+      if (r.moved || r.errors) log(`${r.moved} file(s) given a later modification time to stay ahead of the transcript cleanup, ${r.errors} error(s)`);
+      return r;
+    },
     onDidChangeAccountInfo: (fn) => account.onDidChangeAccountInfo(fn),
     dispose: async () => {
       for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }

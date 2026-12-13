@@ -61,6 +61,60 @@ function fileExists(p) {
   try { return fs.statSync(p).isFile(); } catch (_) { return false; }
 }
 
+/* The newest folder named like a version (v22.11.0, 20.1.0) in `dir`, or ''. */
+function newestVersion(dir, readdir) {
+  let names = [];
+  try { names = readdir(dir); } catch (_) { return ''; }
+  const v = (n) => (/^v?(\d+)\.(\d+)\.(\d+)$/.exec(n) || []).slice(1).map(Number);
+  const found = names.filter((n) => v(n).length === 3).sort((a, b) => { const x = v(a), y = v(b); return y[0] - x[0] || y[1] - x[1] || y[2] - x[2]; });
+  return found.length ? path.join(dir, found[0]) : '';
+}
+
+/* npm's global prefix as the user set it: npm_config_prefix, else the prefix line of ~/.npmrc; '' when neither says. */
+function npmPrefix({ env = process.env, home = os.homedir(), read = (f) => fs.readFileSync(f, 'utf8') } = {}) {
+  const set = text(env.npm_config_prefix || env.NPM_CONFIG_PREFIX);
+  if (set) return set;
+  let rc = '';
+  try { rc = read(path.join(home, '.npmrc')); } catch (_) { return ''; }
+  const m = /^\s*prefix\s*=\s*(.+?)\s*$/m.exec(rc);
+  return m ? m[1].replace(/^~(?=$|[\\/])/, home).replace(/^["']|["']$/g, '') : '';
+}
+
+/*
+ * The places Claude Code's installers put the program, for an editor started without them on PATH: the native
+ * installer's ~/.local/bin, the older ~/.claude/local, npm's global bin (the prefix the user set, ~/.npm-global, the
+ * newest Node of nvm), Volta, Bun, Homebrew and /usr/local/bin; on Windows npm's %APPDATA%\npm and the native
+ * installer's %USERPROFILE%\.local\bin.
+ */
+function installedPrograms({ env = process.env, home = os.homedir(), platform = process.platform, readdir = (d) => fs.readdirSync(d), read } = {}) {
+  if (platform === 'win32') {
+    const p = path.win32;
+    const appData = text(env.APPDATA) || p.join(home, 'AppData', 'Roaming');
+    const profile = text(env.USERPROFILE) || home;
+    const prefix = npmPrefix({ env, home, read });
+    return [
+      p.join(profile, '.local', 'bin', 'claude.exe'),
+      ...(prefix ? [p.join(prefix, 'claude.cmd')] : []),
+      p.join(appData, 'npm', 'claude.cmd'),
+      p.join(profile, '.bun', 'bin', 'claude.exe'),
+      p.join(profile, '.volta', 'bin', 'claude.exe'),
+    ];
+  }
+  const prefix = npmPrefix({ env, home, read });
+  const nvm = newestVersion(path.join(text(env.NVM_DIR) || path.join(home, '.nvm'), 'versions', 'node'), readdir);
+  return [
+    path.join(home, '.local', 'bin', 'claude'),
+    path.join(home, '.claude', 'local', 'claude'),
+    ...(prefix ? [path.join(prefix, 'bin', 'claude')] : []),
+    path.join(home, '.npm-global', 'bin', 'claude'),
+    ...(nvm ? [path.join(nvm, 'bin', 'claude')] : []),
+    path.join(home, '.volta', 'bin', 'claude'),
+    path.join(home, '.bun', 'bin', 'claude'),
+    '/opt/homebrew/bin/claude',
+    '/usr/local/bin/claude',
+  ];
+}
+
 /* The programs inside Claude Code's VS Code extension, the newest version first. */
 function extensionPrograms({ home = os.homedir(), platform = process.platform, readdir = (d) => fs.readdirSync(d) } = {}) {
   const exe = platform === 'win32' ? 'claude.exe' : 'claude';
@@ -79,10 +133,11 @@ function extensionPrograms({ home = os.homedir(), platform = process.platform, r
 }
 
 /*
- * The engine's own program: the first `claude` on PATH, else the newest one inside Claude Code's VS Code extension;
- * '' when there is none.
+ * The engine's own program: the first `claude` on PATH, else the first in the places its installers use
+ * (installedPrograms), else the newest one inside Claude Code's VS Code extension; '' when there is none. `fallbacks`
+ * replaces the last two lists.
  */
-function findProgram({ env = process.env, platform = process.platform, exists = fileExists, fallbacks = null } = {}) {
+function findProgram({ env = process.env, platform = process.platform, exists = fileExists, fallbacks = null, home = os.homedir() } = {}) {
   const sep = platform === 'win32' ? ';' : ':';
   const exts = platform === 'win32' ? String(env.PATHEXT || '.EXE;.CMD;.BAT').split(';').filter(Boolean) : [''];
   for (const dir of String(env.PATH || env.Path || '').split(sep).filter(Boolean)) {
@@ -91,8 +146,12 @@ function findProgram({ env = process.env, platform = process.platform, exists = 
       if (exists(p)) return p;
     }
   }
-  for (const f of fallbacks || extensionPrograms({ platform })) if (exists(f)) return f;
+  for (const f of fallbacks || [...installedPrograms({ env, home, platform }), ...extensionPrograms({ home, platform })]) if (exists(f)) return f;
   return '';
 }
 
-module.exports = { STREAM_ARGS, PARENT_VARS, SESSION_ID, EFFORTS, MODES, argsFor, cleanEnv, findProgram, extensionPrograms };
+/* What a chat page says when no channel names a program and findProgram() finds none. */
+const NOT_FOUND = 'Claude Code was not found: install it so that `claude` runs in a terminal, or set "program" in a channel of the '
+  + 'agentPlus.chat.claude.channels setting to the path of the claude program.';
+
+module.exports = { STREAM_ARGS, PARENT_VARS, SESSION_ID, EFFORTS, MODES, NOT_FOUND, argsFor, cleanEnv, findProgram, extensionPrograms, installedPrograms, npmPrefix };

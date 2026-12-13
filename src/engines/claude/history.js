@@ -1,0 +1,554 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A Claude Code conversation's transcript replayed as the AgentEvents of src/engines/contract.js.
+ *
+ * The transcript is read from its end, CHUNK bytes at a time and without blocking, and only the records the replay uses
+ * are parsed; a record longer than LINE_MAX is read for its first HEAD_KEEP bytes only. historyOf() gives a transcript
+ * of up to WHOLE_MAX bytes whole, and of a longer one its last TURNS turns (or `turns`); when the transcript holds
+ * more, the replay begins with { type: 'earlierHistory', before }, and historyOf(file, { before }) gives the turns
+ * before that point.
+ *
+ * Each typed message starts a turn that runs to the next one; a turn the user stopped ends as aborted. Before its
+ * turnEnd, a turn that called the model has a `usage` event as a turn run here has: the context in use after its last
+ * model call, the context window where it is known (windowOf), and what the turn cost. The cost comes from the
+ * transcript's last cost-state record, which Claude Code writes as a session goes on and restores on --resume: for each
+ * model it holds the cost so far and the tokens it was for, which give the model's price per token (WEIGHTS); a turn
+ * costs the tokens of its model calls, its subagents' included, at that price. The replay of the last turns begins
+ * with a usage event of the cost the turns it shows do not account for, so that the cost the last reply shows is the
+ * session's total as that record has it.
+ *
+ * Records not typed by the user are not shown as typed (originOf): the notice of a background task that finished
+ * (task-notification), a message from another conversation (peer, sent with SendMessage), a subagent's report handed
+ * back (subagent-report) and the prompt of a scheduled wake-up (scheduled: ScheduleWakeup, /loop, CronCreate). Each is
+ * a userMessage with `synthetic: true` and `origin` naming which it is, a scheduled one with `wakeup` naming what set
+ * it. One that comes while the turn before it is still at work (its last model call asked for tools, or the model has
+ * not answered yet) goes into that turn; otherwise it begins a turn the agent began on its own (`unsolicited`), whose
+ * turnStart carries the same `origin`.
+ *
+ * A subagent's records are in a transcript of its own, <session>/subagents/agent-<id>.jsonl, beside a .meta.json that
+ * names the tool call that started it (toolUseId). Its steps follow that call as `subagent` events shaped as a running
+ * conversation gives them (mapper.js), and the call's result ends it: done, failed, or stopped when its metadata says it
+ * did not finish. Records of subagents kept in the main transcript (isSidechain) and the ones Claude Code adds for the
+ * model only (isMeta) are not part of the conversation shown.
+ */
+const fs = require('fs');
+const path = require('path');
+const { userText, resultText, usageOf, PROVIDER } = require('./mapper');
+
+const INTERRUPTED = '[Request interrupted by user';
+const CHUNK = 4 << 20;
+const LINE_MAX = 16 << 20;
+const HEAD_KEEP = 64 << 10;
+/* A transcript up to WHOLE_MAX bytes is given whole; of a longer one, the last TURNS turns, read back to READ_MAX bytes
+   at most once there is one. */
+const WHOLE_MAX = 16 << 20;
+const TURNS = 60;
+const READ_MAX = 128 << 20;
+/* A subagent's transcript is read for at most its last SUB_MAX bytes. */
+const SUB_MAX = 8 << 20;
+/* How far back from the end a cost-state record is looked for when the turns read hold none. */
+const COST_SCAN_MAX = 256 << 20;
+const TAIL_TITLE = 256 * 1024;
+const WINDOW_LONG = 1000000;
+const WINDOW = 200000;
+/* The price of a token of each kind, as a share of an input token's; Anthropic's prices keep these ratios. */
+const WEIGHTS = Object.freeze({ input: 1, output: 5, cacheRead: 0.1, cache5m: 1.25, cache1h: 2 });
+const AGENT_TOOLS = new Set(['Task', 'Agent']);
+/* What a record holds when the replay reads it; other records are skipped unparsed. */
+const WANTED = ['"type":"user"', '"type":"assistant"', '"type":"system"', '"type":"custom-title"', '"type":"ai-title"', '"type":"cost-state"'];
+
+const parse = (l) => { try { return JSON.parse(l); } catch (_) { return null; } };
+const timeOf = (rec) => { const t = rec && Date.parse(rec.timestamp); return t > 0 ? t : 0; };
+const contentOf = (rec) => (rec && rec.message ? rec.message.content : undefined);
+const hasToolResult = (rec) => Array.isArray(contentOf(rec)) && contentOf(rec).some((b) => b && b.type === 'tool_result');
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+
+/*
+ * What a user record is: 'typed', 'interrupted' (the note a stopped turn leaves), 'result' (tools' results),
+ * 'compact' (the summary that carries a conversation on after compaction), one of the origins above, or '' for a
+ * record that is not shown (a subagent's, a model-only one, not a user record).
+ */
+function originOf(rec) {
+  if (!rec || rec.type !== 'user' || rec.isSidechain === true) return '';
+  if (rec.isCompactSummary === true) return 'compact';
+  if (hasToolResult(rec)) return 'result';
+  const o = rec.origin && typeof rec.origin === 'object' ? rec.origin : {};
+  if (o.kind === 'task-notification' || rec.turnOrigin === 'task_notification') return 'task-notification';
+  if (o.kind === 'peer' || rec.turnOrigin === 'peer') return o.handback || o.senderTaskId ? 'subagent-report' : 'peer';
+  if (rec.turnOrigin === 'scheduled' || rec.wakeupSource || rec.scheduledFireId || rec.scheduledTaskId) return 'scheduled';
+  if (rec.isMeta) return '';
+  return userText(contentOf(rec)).startsWith(INTERRUPTED) ? 'interrupted' : 'typed';
+}
+
+/* What a typed user record shows: a slash command as `/name args`, and nothing for a local command's output. */
+function shownText(text) {
+  const t = String(text || '');
+  if (/^\s*<local-command-(?:stdout|stderr|caveat)>/.test(t)) return '';
+  const name = /<command-name>([^<]*)<\/command-name>/.exec(t);
+  if (name) {
+    const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(t);
+    const cmd = name[1].trim().replace(/^\/?/, '/');
+    return args && args[1].trim() ? `${cmd} ${args[1].trim()}` : cmd;
+  }
+  return t;
+}
+
+function imagesOf(rec) {
+  const c = contentOf(rec);
+  return Array.isArray(c) ? c.filter((b) => b && b.type === 'image').map((b, i) => ({ kind: 'image', name: `image ${i + 1}` })) : [];
+}
+
+/* Whether a typed record starts a turn: it shows text or an image. */
+const startsTurn = (rec) => !!shownText(userText(contentOf(rec))).trim() || imagesOf(rec).length > 0;
+const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-report', 'scheduled']);
+
+/* A model's name as the price table and the context windows know it: without a provider's prefix, the [1m] mark or a
+   version suffix (global.anthropic.claude-x-1-v1:0 and claude-x-1[1m] are both claude-x-1). */
+function baseModel(m) {
+  return String(m || '').toLowerCase().replace(/\[[^\]]*\]$/, '').replace(/^.*?(?=claude-)/, '').replace(/-v\d+(?::\d+)?$/, '').replace(/@.*$/, '');
+}
+
+/* A model call's tokens, priced in input tokens. */
+function weightOf(u) {
+  if (!u || typeof u !== 'object') return 0;
+  const cc = u.cache_creation && typeof u.cache_creation === 'object' ? u.cache_creation : null;
+  const long = cc ? num(cc.ephemeral_1h_input_tokens) : 0;
+  const short = cc ? num(cc.ephemeral_5m_input_tokens) + Math.max(0, num(u.cache_creation_input_tokens) - num(cc.ephemeral_5m_input_tokens) - long) : num(u.cache_creation_input_tokens);
+  return num(u.input_tokens) * WEIGHTS.input + num(u.output_tokens) * WEIGHTS.output + num(u.cache_read_input_tokens) * WEIGHTS.cacheRead
+    + short * WEIGHTS.cache5m + long * WEIGHTS.cache1h;
+}
+
+/* The price of an input token of each model in a cost-state record, by baseModel(); models whose name in the record
+   has the [1m] mark are in `long`. */
+function pricesOf(costState) {
+  const prices = new Map(), long = new Set();
+  const usage = costState && costState.modelUsage && typeof costState.modelUsage === 'object' ? costState.modelUsage : {};
+  const sums = new Map();
+  for (const [name, u] of Object.entries(usage)) {
+    if (!u || typeof u !== 'object') continue;
+    const base = baseModel(name);
+    if (!base) continue;
+    if (/\[1m\]$/i.test(name)) long.add(base);
+    const long1h = num(u.cacheCreationEphemeral1hInputTokens);
+    const w = num(u.inputTokens) * WEIGHTS.input + num(u.outputTokens) * WEIGHTS.output + num(u.cacheReadInputTokens) * WEIGHTS.cacheRead
+      + (num(u.cacheCreationInputTokens) - long1h) * WEIGHTS.cache5m + long1h * WEIGHTS.cache1h;
+    const s = sums.get(base) || { cost: 0, w: 0 };
+    s.cost += num(u.costUSD); s.w += w;
+    sums.set(base, s);
+  }
+  for (const [base, s] of sums) if (s.w > 0 && s.cost >= 0) prices.set(base, s.cost / s.w);
+  return { prices, long };
+}
+
+/*
+ * The context window of a turn's last model call: the one a turn run here reported for that model (`windows`), else a
+ * million for a model named with the [1m] mark or one whose context is already past WINDOW, else unknown (0).
+ */
+function windowOf(model, requested, used, windows, long) {
+  const base = baseModel(model || requested);
+  if (windows && Number(windows[base]) > 0) return Number(windows[base]);
+  if (/\[1m\]/i.test(String(requested || '')) || /\[1m\]/i.test(String(model || '')) || (long && long.has(base))) return WINDOW_LONG;
+  return used > WINDOW ? WINDOW_LONG : 0;
+}
+
+/*
+ * Calls take(line, offset, cut, length) for each line of `fh` before byte `end`, the last one first; `line` is a Buffer
+ * without its line end, `offset` where it starts, and `cut` says it is only the first HEAD_KEEP bytes of a line of
+ * `length` bytes, longer than LINE_MAX. take() returns false to stop.
+ */
+async function eachLineBack(fh, end, take) {
+  let pos = end;
+  /* The part of a line that the pieces read so far hold: from the start of the last piece to the line's end. */
+  let carry = null, carryLen = 0;
+  const join = (head, tail, len) => (len > LINE_MAX ? Buffer.concat([head, tail]).subarray(0, HEAD_KEEP) : Buffer.concat([head, tail]));
+  while (pos > 0) {
+    const n = Math.min(CHUNK, pos);
+    const buf = Buffer.allocUnsafe(n);
+    let got = 0;
+    while (got < n) {
+      const { bytesRead } = await fh.read(buf, got, n - got, pos - n + got);
+      if (!bytesRead) break;
+      got += bytesRead;
+    }
+    const start = pos - n;
+    pos = start;
+    let idx = got;
+    let nl = buf.lastIndexOf(0x0a, idx - 1);
+    if (carry !== null && nl >= 0) {
+      const head = buf.subarray(nl + 1, idx);
+      const whole = carryLen + head.length;
+      if (take(join(head, carry, whole), start + nl + 1, whole > LINE_MAX, whole) === false) return;
+      carry = null; carryLen = 0;
+      idx = nl;
+      nl = idx > 0 ? buf.lastIndexOf(0x0a, idx - 1) : -1;
+    }
+    while (nl >= 0 && carry === null) {
+      const line = buf.subarray(nl + 1, idx);
+      if (line.length && take(line, start + nl + 1, false, line.length) === false) return;
+      idx = nl;
+      nl = idx > 0 ? buf.lastIndexOf(0x0a, idx - 1) : -1;
+    }
+    const rest = buf.subarray(0, idx);
+    /* Each piece is a buffer of its own, so the lines and the carried part can be views of it. */
+    if (carry === null) { carry = rest; carryLen = rest.length; } else {
+      carryLen += rest.length;
+      carry = join(rest, carry, carryLen);
+    }
+    if (pos === 0 && carryLen > 0 && take(carry, 0, carryLen > LINE_MAX, carryLen) === false) return;
+  }
+}
+
+/* Calls take(line) for each line of `file`, first to last, reading CHUNK bytes at a time; resolves at the end. */
+async function eachLine(file, take) {
+  const fh = await fs.promises.open(file, 'r');
+  try {
+    let carry = Buffer.alloc(0), pos = 0;
+    const buf = Buffer.allocUnsafe(CHUNK);
+    for (;;) {
+      const { bytesRead } = await fh.read(buf, 0, CHUNK, pos);
+      if (!bytesRead) break;
+      pos += bytesRead;
+      let data = carry.length ? Buffer.concat([carry, buf.subarray(0, bytesRead)]) : buf.subarray(0, bytesRead);
+      let at = 0, nl;
+      while ((nl = data.indexOf(0x0a, at)) >= 0) {
+        if (nl > at) take(data.subarray(at, nl));
+        at = nl + 1;
+      }
+      data = data.subarray(at);
+      carry = data.length > LINE_MAX ? data.subarray(0, HEAD_KEEP) : Buffer.from(data);
+    }
+    if (carry.length) take(carry);
+  } finally {
+    await fh.close().catch(() => {});
+  }
+}
+
+const wanted = (line) => WANTED.some((w) => line.indexOf(w) >= 0);
+
+/* The record of a line cut at HEAD_KEEP: a user record's tool result, told by its size, is all that is kept. */
+function cutRecord(head, size) {
+  const t = head.toString('utf8');
+  if (!/"type":"user"/.test(t) || /"isSidechain":true/.test(t)) return null;
+  const id = /"tool_use_id":"([^"]+)"/.exec(t);
+  if (!id) return null;
+  const ts = /"timestamp":"([^"]+)"/.exec(t);
+  const mb = Math.max(1, Math.round(size / (1 << 20)));
+  return { type: 'user', timestamp: ts ? ts[1] : undefined, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id[1], content: `[This result is about ${mb} MB; it is too long to show here.]` }] } };
+}
+
+/* The last cost-state record before byte `end`, looked for back to COST_SCAN_MAX bytes from it. */
+async function lastCostBefore(fh, end) {
+  let found = null;
+  const from = Math.max(0, end - COST_SCAN_MAX);
+  await eachLineBack(fh, end, (line, offset) => {
+    if (offset < from) return false;
+    if (line.indexOf('"type":"cost-state"') >= 0) { const r = parse(line.toString('utf8')); if (r && r.type === 'cost-state') { found = r; return false; } }
+    return true;
+  });
+  return found;
+}
+
+/* The total cost of the session so far as its transcript last recorded it (the cost a --resume starts from), or null. */
+async function costSoFar(file) {
+  let fh;
+  try {
+    fh = await fs.promises.open(file, 'r');
+    const r = await lastCostBefore(fh, (await fh.stat()).size);
+    return r && typeof r.totalCostUSD === 'number' ? r.totalCostUSD : null;
+  } catch (_) {
+    return null;
+  } finally {
+    if (fh) await fh.close().catch(() => {});
+  }
+}
+
+/* The title given last in the transcript's tail: a rename's, else Claude Code's own; '' when neither is there. */
+async function tailTitle(fh, size) {
+  let custom = '', ai = '';
+  const from = Math.max(0, size - TAIL_TITLE);
+  await eachLineBack(fh, size, (line, offset) => {
+    if (offset < from) return false;
+    if (!custom && line.indexOf('"type":"custom-title"') >= 0) { const r = parse(line.toString('utf8')); if (r && typeof r.customTitle === 'string') custom = r.customTitle.trim(); }
+    if (!ai && line.indexOf('"type":"ai-title"') >= 0) { const r = parse(line.toString('utf8')); if (r && typeof r.aiTitle === 'string') ai = r.aiTitle.trim(); }
+    return !custom;
+  });
+  return custom || ai;
+}
+
+/* The subagents of a transcript: Map of the id of the call that started each to { file, meta }. */
+async function subagentsOf(file) {
+  const dir = path.join(file.replace(/\.jsonl$/, ''), 'subagents');
+  const out = new Map();
+  let names = [];
+  try { names = await fs.promises.readdir(dir); } catch (_) { return out; }
+  for (const n of names) {
+    if (!n.endsWith('.meta.json')) continue;
+    let meta = null;
+    try { meta = JSON.parse(await fs.promises.readFile(path.join(dir, n), 'utf8')); } catch (_) { meta = null; }
+    if (!meta || typeof meta.toolUseId !== 'string' || !meta.toolUseId) continue;
+    out.set(meta.toolUseId, { file: path.join(dir, n.replace(/\.meta\.json$/, '.jsonl')), meta });
+  }
+  return out;
+}
+
+/* The records of a subagent's transcript, in order, from its last SUB_MAX bytes. */
+async function subagentRecords(file) {
+  let fh;
+  try {
+    fh = await fs.promises.open(file, 'r');
+    const size = (await fh.stat()).size;
+    const back = [];
+    const from = Math.max(0, size - SUB_MAX);
+    await eachLineBack(fh, size, (line, offset, cut) => {
+      if (offset < from) return false;
+      if (!cut && (line.indexOf('"type":"user"') >= 0 || line.indexOf('"type":"assistant"') >= 0)) {
+        const r = parse(line.toString('utf8'));
+        if (r) back.push(r);
+      }
+      return true;
+    });
+    return back.reverse();
+  } catch (_) {
+    return [];
+  } finally {
+    if (fh) await fh.close().catch(() => {});
+  }
+}
+
+/*
+ * The replay of `file`. opts:
+ *   turns     how many of the last turns to give; without, the whole of a transcript up to WHOLE_MAX bytes, else TURNS
+ *   before    a byte offset from an earlierHistory event: the turns before it
+ *   windows   { [model]: context window } reported by turns run here, by baseModel()
+ */
+async function historyOf(file, { turns, before, windows = null } = {}) {
+  let fh;
+  try { fh = await fs.promises.open(file, 'r'); } catch (_) { return []; }
+  try {
+    const size = (await fh.stat()).size;
+    const end = Number.isInteger(before) && before >= 0 && before <= size ? before : size;
+    const most = Number.isInteger(turns) && turns > 0 ? turns : before === undefined && size <= WHOLE_MAX ? Infinity : TURNS;
+    const back = [];
+    let starts = 0, firstAt = -1, cost = null, custom = '', ai = '';
+    /* Reading back from the end, a record that may begin a turn is counted; the window ends at the turn it begins once
+       there are `turns` of them, or once READ_MAX bytes are behind. */
+    await eachLineBack(fh, end, (line, offset, cut, length) => {
+      const r = cut ? cutRecord(line, length) : wanted(line) ? parse(line.toString('utf8')) : null;
+      if (!r) return true;
+      if (r.type === 'cost-state') { if (!cost) cost = r; return true; }
+      if (r.type === 'custom-title') { if (!custom && typeof r.customTitle === 'string') custom = r.customTitle.trim(); return true; }
+      if (r.type === 'ai-title') { if (!ai && typeof r.aiTitle === 'string') ai = r.aiTitle.trim(); return true; }
+      back.push({ r, offset });
+      const o = originOf(r);
+      if ((o === 'typed' && startsTurn(r)) || SYNTHETIC.has(o)) {
+        starts += 1;
+        if (starts >= most || (most !== Infinity && end - offset >= READ_MAX)) { firstAt = offset; return false; }
+      }
+      return true;
+    });
+    if (!cost) cost = await lastCostBefore(fh, firstAt > 0 ? firstAt : end);
+    const named = before === undefined ? custom || (await tailTitle(fh, size)) || ai : '';
+    const records = back.reverse();
+    return await replay(file, records, { firstAt, cost, title: named, windows, carry: before === undefined });
+  } catch (_) {
+    return [];
+  } finally {
+    await fh.close().catch(() => {});
+  }
+}
+
+async function replay(file, records, { firstAt, cost, title, windows, carry }) {
+  const { prices, long } = pricesOf(cost);
+  const priceOf = (model) => (model && model !== '<synthetic>' ? prices.get(baseModel(model)) : undefined);
+  const out = [];
+  if (firstAt > 0) out.push({ type: 'earlierHistory', before: firstAt });
+  let agents = null;
+  let open = null, lastAt = 0;
+  /* The turn in progress: its last main model call, the calls counted for its cost, whether the model has answered
+     and whether its last call asked for tools. */
+  let turnUsage = null, turnModel = '', turnRequested = '', costSum = 0, costKnown = true, priced = new Set(), answered = false, working = false;
+  const callsOpen = new Map();
+
+  const addCost = (key, model, usage) => {
+    if (!usage || priced.has(key)) return;
+    priced.add(key);
+    const p = priceOf(model);
+    if (p === undefined) { if (model !== '<synthetic>') costKnown = false; return; }
+    costSum += p * weightOf(usage);
+  };
+  /* `at`: the time of the turn's last record, not of the message that begins the next one. */
+  const end = (reason = 'endTurn', at = lastAt) => {
+    if (!open) return;
+    for (const [id, c] of callsOpen) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id });
+    callsOpen.clear();
+    if (turnUsage) {
+      const u = usageOf(turnUsage);
+      const ev = { type: 'usage', ...u };
+      const w = windowOf(turnModel, turnRequested, u.contextUsed, windows, long);
+      if (w) ev.contextWindow = w;
+      if (costKnown && priced.size) ev.costUsd = Math.round(costSum * 1e6) / 1e6;
+      out.push(ev);
+    }
+    out.push({ type: 'turnEnd', turnId: open.turnId, reason, at });
+    open = null;
+  };
+  /* `origin` names what began a turn the agent began on its own, '' for one begun with no message at all. */
+  const start = (at, offset, origin, unsolicited = !!origin) => {
+    open = { type: 'turnStart', turnId: `replay-${offset}`, at };
+    if (unsolicited) open.unsolicited = true;
+    if (origin) open.origin = origin;
+    out.push(open);
+    turnUsage = null; turnModel = ''; turnRequested = ''; costSum = 0; costKnown = true; priced = new Set(); answered = false; working = false;
+  };
+
+  for (const { r, offset } of records) {
+    const at = timeOf(r) || lastAt;
+    if (r.type === 'system') {
+      if (r.subtype === 'compact_boundary') out.push({ type: 'compaction', status: 'completed', id: r.uuid || undefined });
+      continue;
+    }
+    if (r.type !== 'user' && r.type !== 'assistant') continue;
+    if (r.isSidechain === true) continue;
+    const o = r.type === 'user' ? originOf(r) : '';
+    if (o === 'compact') {
+      const last = out[out.length - 1];
+      const summary = userText(contentOf(r));
+      if (last && last.type === 'compaction' && !last.summary) last.summary = summary;
+      else out.push({ type: 'compaction', status: 'completed', summary });
+      continue;
+    }
+    if (r.type === 'user' && !o) continue;
+    if (r.type === 'assistant' && r.isMeta) continue;
+    const before = lastAt;
+    lastAt = at;
+    if (o === 'interrupted') { end('aborted'); continue; }
+    if (o === 'typed') {
+      const shown = shownText(userText(contentOf(r)));
+      const images = imagesOf(r);
+      if (!shown.trim() && !images.length) continue;
+      end('endTurn', before);
+      start(at, offset, '');
+      const ev = { type: 'userMessage', text: shown, at, messageId: r.uuid || undefined };
+      if (images.length) ev.attachments = images;
+      out.push(ev);
+      continue;
+    }
+    if (SYNTHETIC.has(o)) {
+      /* It goes into a turn still at work; else it begins one. */
+      if (!open || (answered && !working)) { end('endTurn', before); start(at, offset, o); }
+      const ev = { type: 'userMessage', text: userText(contentOf(r)), at, synthetic: true, origin: o };
+      if (r.uuid) ev.messageId = r.uuid;
+      if (o === 'scheduled') ev.wakeup = String(r.wakeupSource || (r.scheduledTaskId || r.scheduledFireId ? 'cron' : ''));
+      const from = r.origin && typeof r.origin === 'object' && typeof r.origin.name === 'string' ? r.origin.name : '';
+      if (from && (o === 'peer' || o === 'subagent-report')) ev.from = from;
+      out.push(ev);
+      continue;
+    }
+    const content = contentOf(r);
+    if (!Array.isArray(content)) continue;
+    if (!open) start(at, offset, '', true);
+    if (r.type === 'assistant') {
+      const m = r.message || {};
+      const model = typeof m.model === 'string' ? m.model : '';
+      if (model && model !== '<synthetic>' && !open.modelId) open.modelId = `${PROVIDER}/${model}`;
+      if (typeof r.effort === 'string' && r.effort && !open.effort) open.effort = r.effort;
+      if (m.usage && model !== '<synthetic>') {
+        turnUsage = m.usage; turnModel = model; turnRequested = typeof r.requestedModel === 'string' ? r.requestedModel : '';
+        addCost(m.id || r.requestId || r.uuid || `${offset}`, model, m.usage);
+      }
+      answered = true;
+      working = m.stop_reason === 'tool_use';
+      for (const b of content) {
+        if (!b) continue;
+        if (b.type === 'text' && b.text) out.push({ type: 'text', delta: String(b.text), at });
+        else if (b.type === 'thinking' && b.thinking) out.push({ type: 'reasoning', delta: String(b.thinking), at });
+        else if (b.type === 'tool_use') {
+          const input = b.input && typeof b.input === 'object' ? b.input : {};
+          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at });
+          if (AGENT_TOOLS.has(b.name)) {
+            if (!agents) agents = await subagentsOf(file);
+            const title = String(input.description || input.subagent_type || 'Subagent');
+            const id = String(b.id);
+            out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id });
+            const a = agents.get(id);
+            callsOpen.set(id, { title, meta: a ? a.meta : null });
+            if (a) for (const ev of await subagentEvents(a.file, (k, mdl, u) => addCost(`${id}:${k}`, mdl, u))) out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id, event: ev });
+          }
+        }
+      }
+    } else {
+      for (const b of content) {
+        if (!b || b.type !== 'tool_result') continue;
+        const id = String(b.tool_use_id || '');
+        out.push({ type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at });
+        const c = callsOpen.get(id);
+        if (c) {
+          callsOpen.delete(id);
+          out.push({ type: 'subagent', childId: id, title: c.title, status: b.is_error === true ? 'failed' : c.meta && c.meta.finished === false ? 'stopped' : 'done', toolId: id });
+        }
+      }
+    }
+  }
+  end();
+  /* The turns shown cost less than the whole conversation when earlier ones are left out, or when the session paid
+     for calls no turn made (titles, compaction): that part comes first, so that the cost the last reply shows is the
+     session's as Claude Code counts it. */
+  if (carry && cost && typeof cost.totalCostUSD === 'number') {
+    const shown = out.reduce((n, e) => n + (e.type === 'usage' && typeof e.costUsd === 'number' ? e.costUsd : 0), 0);
+    const rest = Math.round((cost.totalCostUSD - shown) * 1e6) / 1e6;
+    if (rest > 0) out.splice(firstAt > 0 ? 1 : 0, 0, { type: 'usage', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed: 0, costUsd: rest });
+  }
+  if (title) out.push({ type: 'title', title });
+  return out;
+}
+
+/* A subagent's steps as events: its text, reasoning, tool calls and their results; `priced(key, model, usage)` hears
+   each of its model calls. */
+async function subagentEvents(file, priced) {
+  const out = [];
+  let lastAt = 0;
+  for (const r of await subagentRecords(file)) {
+    const at = timeOf(r) || lastAt;
+    lastAt = at;
+    const content = contentOf(r);
+    if (!Array.isArray(content)) continue;
+    if (r.type === 'assistant') {
+      const m = r.message || {};
+      if (m.usage) priced(m.id || r.requestId || r.uuid || `${at}`, typeof m.model === 'string' ? m.model : '', m.usage);
+      for (const b of content) {
+        if (!b) continue;
+        if (b.type === 'text' && b.text) out.push({ type: 'text', delta: String(b.text), at });
+        else if (b.type === 'thinking' && b.thinking) out.push({ type: 'reasoning', delta: String(b.thinking), at });
+        else if (b.type === 'tool_use') out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input: b.input && typeof b.input === 'object' ? b.input : {}, at });
+      }
+    } else if (r.type === 'user' && !r.isMeta) {
+      for (const b of content) {
+        if (b && b.type === 'tool_result') out.push({ type: 'toolResult', id: String(b.tool_use_id || ''), content: resultText(b.content), isError: b.is_error === true, at });
+      }
+    }
+  }
+  return out;
+}
+
+/* The messages the user typed, first to last: [{ messageId, text, at }], read through the whole transcript. */
+async function userMessagesOf(file) {
+  const out = [];
+  try {
+    await eachLine(file, (line) => {
+      if (line.indexOf('"type":"user"') < 0 || line.indexOf('"type":"tool_result"') >= 0) return;
+      const r = parse(line.toString('utf8'));
+      if (originOf(r) !== 'typed' || !startsTurn(r)) return;
+      out.push({ messageId: r.uuid || '', text: shownText(userText(contentOf(r))), at: timeOf(r) });
+    });
+  } catch (_) { /* gone */ }
+  let at = 0;
+  for (const m of out) { if (m.at) at = m.at; else m.at = at; }
+  return out;
+}
+
+module.exports = { historyOf, userMessagesOf, costSoFar, originOf, shownText, imagesOf, baseModel, weightOf, pricesOf, windowOf, eachLineBack,
+  TURNS, WHOLE_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };
