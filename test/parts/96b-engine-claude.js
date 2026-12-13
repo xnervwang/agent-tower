@@ -1065,6 +1065,18 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     await e11.dispose();
   }
 
+  /* A host that holds the program's pipes in a runner of its own gives the engine its spawn, which then starts every
+     program. */
+  {
+    const used = [];
+    const hosted = createEngine({ env, storageDir: tmp('claude-storage-hosted'), channels: () => [channel('Hosted')], log: () => {},
+      spawn: (command, args, o) => { used.push(path.basename(String(args[0] || command))); return require('child_process').spawn(command, args, o); } });
+    const h = await hosted.createSession(cwd, {});
+    const end = await withTimeout(h.send('hi'), 20000, 'the hosted turn');
+    eq([end.reason, used], ['endTurn', ['fake-claude.js']], 'the engine starts the program with the spawn its context gives');
+    await hosted.dispose();
+  }
+
   {
     const e3 = createEngine({ env, storageDir, channels: () => [{ name: 'Missing', program: path.join(cwd, 'no-such-claude'), args: [], env: {} }] });
     const d = await e3.createSession(cwd, {});

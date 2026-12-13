@@ -108,10 +108,14 @@ function questionForm(input) {
  *                    the conversation waits for a process an earlier window left finishing a turn of it
  *   onChange()       hears a change of status
  *   onModels(models) gets the models from the program's answer to initialize
- *   spawn, now       for checks
+ *   spawn            optional: starts the program as child_process.spawn does; else ctx.spawn, which the conversation
+ *                    host gives so that a runner of its own holds the program's input and output, else
+ *                    child_process.spawn
+ *   now              for checks
  */
 function createConversation(opts) {
-  const { ctx = {}, cwd, spawn = childProcess.spawn, now = Date.now, program = async () => '', onChange = () => {} } = opts;
+  const { ctx = {}, cwd, now = Date.now, program = async () => '', onChange = () => {} } = opts;
+  const spawn = opts.spawn || (typeof ctx.spawn === 'function' ? ctx.spawn : childProcess.spawn);
   const env = ctx.env || process.env;
   const channelsOf = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
   const envOf = (name) => ({ ...env, ...(pick(channelsOf(), name).env || {}) });
