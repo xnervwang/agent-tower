@@ -184,6 +184,42 @@ function deleteDue(row, { days, on = true, now = Date.now() } = {}) {
   return at !== null && now >= at && !deleteBlocker(row);
 }
 
+/* Within this long of its deletion an archived row's countdown takes the theme's warning colour. */
+const SOON_MS = 7 * DAY_MS;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+/* The date of `ms` in this machine's zone, as "Jan 5", with the year when it is not the year of `now`. */
+function dayOf(ms, now) {
+  const d = new Date(ms);
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() === new Date(now).getFullYear() ? '' : `, ${d.getFullYear()}`}`;
+}
+
+/*
+ * What the Archived section shows of when the list deletes a conversation on its own (deleteDueAt, deleteDue): for one
+ * it will delete, `left` is the time to go in days, else hours, else minutes ("23d", "5h", "0m" once due), `soon` is
+ * true while what it shows is within SOON_MS, and `hover` gives the date and the rule. For one it will not delete when due, `left` is ''
+ * and `hover` says why: deletion is off, the conversation is pinned, or it is past due but open or running. Null for a
+ * row that is not archived or has no time to count from.
+ */
+function deletionOf(row, { days, on = true, now = Date.now() } = {}) {
+  if (!row || !row.archived) return null;
+  if (!on) return { left: '', soon: false, hover: 'Not deleted automatically: automatic deletion of archived conversations is off' };
+  if (row.pinned) return { left: '', soon: false, hover: 'Not deleted automatically: it is pinned' };
+  const at = deleteDueAt(row, { days, on });
+  if (at === null) return null;
+  const rule = `${plural(days, 'day')} after it was archived or last active, whichever is later`;
+  const ms = at - now, why = deleteBlocker(row);
+  if (ms <= 0 && why) return { left: '', soon: false, hover: `Deleted once it is closed or stops: it was due on ${dayOf(at, now)}, ${rule}, but ${why}` };
+  /* To the nearest day from a day on, else the nearest hour from an hour on, else the nearest minute, so that a
+     conversation archived a moment ago shows the whole setting. */
+  const d = ms >= DAY_MS ? Math.round(ms / DAY_MS) : 0;
+  const h = !d && ms >= 3600e3 ? Math.min(23, Math.round(ms / 3600e3)) : 0;
+  const m = !d && !h ? Math.min(59, Math.max(0, Math.round(ms / 60e3))) : 0;
+  const left = d ? `${d}d` : h ? `${h}h` : `${m}m`;
+  const until = ms <= 0 ? 'now' : `in ${d ? plural(d, 'day') : h ? plural(h, 'hour') : m ? plural(m, 'minute') : 'less than a minute'}`;
+  return { left, soon: !d || d * DAY_MS <= SOON_MS, hover: `Deleted on ${dayOf(at, now)} (${until}): ${rule}` };
+}
+
 /* Search: the title or branch holds the text, ignoring case; a query of four or more characters with no space also
    matches part of the id, which is how ids of every agent are searched (hex and hyphens, or OpenCode's ses_ ids). */
 function matches(row, query) {
@@ -199,4 +235,4 @@ function matchesIds(query) {
 }
 
 module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, isOpen, slotOf, compare, sections, placesOf, passes, counts, archiveDue,
-  deleteBlocker, deleteDueAt, deleteDue, matches, matchesIds, DAY_MS, DOTS, FILTERS };
+  deleteBlocker, deleteDueAt, deleteDue, deletionOf, matches, matchesIds, DAY_MS, SOON_MS, DOTS, FILTERS };

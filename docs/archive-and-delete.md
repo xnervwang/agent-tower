@@ -27,7 +27,7 @@ When more than one row applies, a No in any of them wins. Both automatic and man
 
 `agentPlus.sessions.archiveAfterDays` sets how many days a conversation can go without a message before the list archives it: 14 by default, or 0 to turn automatic archiving off.
 
-`agentPlus.sessions.deleteArchived` is on by default. While it's on, the list deletes an eligible archived conversation after `agentPlus.sessions.deleteAfterDays` days (90 by default). The count starts when the conversation is archived or at its last message, whichever is later.
+`agentPlus.sessions.deleteArchived` is on by default. While it's on, the list deletes an eligible archived conversation after `agentPlus.sessions.deleteAfterDays` days (90 by default). The count starts when the conversation is archived or at its last message, whichever is later. Each row in **Archived** shows the time left, such as `23d left`, and its details give the date; a conversation the list won't delete shows how long ago it was last active instead, and its details say why.
 
 In a trusted workspace, the list checks each project on a schedule, at most once an hour and in one window at a time. It also checks half a second after you change any of these three settings. Neither check touches [temporary conversations](temporary-conversations.md).
 

@@ -1060,22 +1060,24 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   /* `per` is what buildModel works out once for the whole model: each source's caps, label and whether it starts
      temporary conversations, and the ids of the groups not deleted. */
-  function rowView(r, sectionLabel, depth, per) {
+  /* `deletion` is rules.deletionOf() for a row of the Archived section, else undefined. */
+  function rowView(r, sectionLabel, depth, per, deletion) {
     const src = per.sources.get(r.sourceId) || NO_SOURCE;
     const caps = src.caps;
     const dot = r.detail ? rules.dotOf(r) : '';
     const unread = r.detail && rules.unread(r);
     const why = rules.deleteBlocker(r);
-    const span = r.lastActiveAt ? `${age(r.lastActiveAt, now())}` : '';
+    const span = deletion && deletion.left ? `${deletion.left} left` : r.lastActiveAt ? `${age(r.lastActiveAt, now())}` : '';
     const where = [];
     if (r.here) where.push(`Open in this window${look.where.get(r.key) === 'sidebar' ? ', in the sidebar' : ''}`);
     for (const x of r.elsewhere) { where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`); for (const d of x.detail) where.push(`  ${d}`); }
     const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',
-      dotWords(r, dot), supervisorsLine(r), ...where, r.worktree ? `Worktree: ${r.worktree}` : '', r.processes ? `Open in ${r.processes} processes at once` : '',
+      deletion ? deletion.hover : '', dotWords(r, dot), supervisorsLine(r), ...where, r.worktree ? `Worktree: ${r.worktree}` : '', r.processes ? `Open in ${r.processes} processes at once` : '',
       ...r.badges.map((b) => b.tooltip || b.text), ...r.hover].filter(Boolean);
     return {
       key: r.key, s: r.sourceId, id: r.sessionId, title: withoutMarks(r.title) || '(untitled)', time: span, detail: r.detail, dot, stripe: rules.stripeOf(r),
+      due: !!(deletion && deletion.left), dueSoon: !!(deletion && deletion.left && deletion.soon),
       color: THEME_COLOR[r.color] || '', pinned: r.pinned, unread, steward: r.steward,
       badges: r.badges, branch: r.branch, worktree: r.worktree, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
       archived: r.archived, grouped: !!r.group && per.groups.has(r.group),
@@ -1123,11 +1125,14 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const per = { groups: new Set(groupOf.keys()),
       sources: new Map(entries().map((e) => [e.id, { caps: capsOf(e.source), label: sources.labelOf(e.source), temp: sources.supports(e.source, 'temporary') }])) };
     const parts = rules.sections(visible, { groups, recent: +s.recentlyClosed || 0, before: placed });
+    /* An archived row counts down to its deletion with the same rule and settings as the sweep (deleteDue). */
+    const deleting = { days: +s.deleteAfterDays, on: s.deleteArchived !== false, now: now() };
     placed = rules.placesOf(parts);
     const sections = parts.map((p) => ({
       key: p.key, label: p.label, kind: p.key.startsWith('group:') ? 'group' : p.key, groupId: p.groupId || '',
       made: !!p.made, first: !!(groupOf.get(p.groupId) || {}).first, last: !!(groupOf.get(p.groupId) || {}).last,
-      rows: (p.key === 'closed' ? p.rows.map((r) => [r, 0]) : nest(p.rows)).map(([r, d]) => Object.assign(rowView(r, p.label, d, per),
+      rows: (p.key === 'closed' ? p.rows.map((r) => [r, 0]) : nest(p.rows)).map(([r, d]) => Object.assign(
+        rowView(r, p.label, d, per, p.key === 'archived' ? rules.deletionOf(r, deleting) : undefined),
         p.key === 'closed' ? { time: `closed ${age(r.closedAt, now())}` } : {})),
     }));
     const srcs = entries().map((e) => { const c = per.sources.get(e.id).caps; return { id: e.id, label: per.sources.get(e.id).label, logo: sources.logoOf(e.source), create: c.create,

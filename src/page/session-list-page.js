@@ -365,11 +365,15 @@ function dimShare(fg, bg, least) {
       r._p.away.title = AWAY_WORDS[row.away] || '';
     }
     /* A time with a word before it, as "closed 3m" in Recently closed, puts the word in a span of its own, so that the
-       time after it keeps the fixed width a time alone has. */
-    if (r._p.time.textContent !== (row.time || '')) {
-      const t = /^(.*\s)(\S+)$/.exec(row.time || '');
-      r._p.time.replaceChildren(...(t ? [el('span', '', t[1]), el('span', 'sl-time-n', t[2])] : [el('span', 'sl-time-n', row.time || '')]));
+       time keeps the fixed width a time alone has. An archived row's countdown, as "23d left", has the word after it,
+       and within a week of its deletion takes the theme's warning colour. */
+    if (r._p.time.textContent !== (row.time || '') || r._p.time.dataset.due !== (row.due ? '1' : '')) {
+      const t = row.due ? /^(\S+)(\s.*)$/.exec(row.time || '') : /^(.*\s)(\S+)$/.exec(row.time || '');
+      r._p.time.dataset.due = row.due ? '1' : '';
+      r._p.time.replaceChildren(...(!t ? [el('span', 'sl-time-n', row.time || '')] : row.due ? [el('span', 'sl-time-n', t[1]), el('span', '', t[2])]
+        : [el('span', '', t[1]), el('span', 'sl-time-n', t[2])]));
     }
+    r._p.time.classList.toggle('sl-time-soon', !!row.dueSoon);
     const ro = !!model.restricted;
     r._p.pin.classList.toggle('sl-hidden', ro || !row.pinnable);
     r._p.unpin.classList.toggle('sl-hidden', ro || !row.pinned);

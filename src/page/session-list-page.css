@@ -262,6 +262,8 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
    row. */
 .sl-time { opacity: .7; font-size: .9em; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
 .sl-time-n { display: inline-block; min-width: 2.8em; }
+/* An archived row's countdown to its deletion, within a week of it. */
+.sl-row .sl-time.sl-time-soon { opacity: 1; color: var(--vscode-list-warningForeground, var(--vscode-editorWarning-foreground)); }
 /* The icon at the end of a row for where else it is open: another VS Code window or a terminal. */
 .sl-away { display: inline-flex; color: var(--vscode-foreground); }
 .sl-away svg.sl-icon { width: 14px; height: 14px; }

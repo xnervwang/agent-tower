@@ -3463,7 +3463,29 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
        hover look. */
     await sl.locator('.sl-section[data-key="archived"] .sl-list').hover({ position: { x: 1, y: 1 } });
     await sleep(300);
-    await look('sessions-archived', { expect: 'The ARCHIVED section expanded under Ungrouped, listing Nothing going on (green title, no pin) and Archived long ago with the dark OpenCode logo.' }, sidebarBox());
+    /* The countdown to deletion. At 65 days, Nothing going on, archived just now, has 65 left, and Archived long ago,
+       archived 60 days ago, has 5, within the week that takes the theme's warning colour. */
+    await setting('agentPlus.sessions.deleteAfterDays', 65);
+    const countdown = await until(() => sl.evaluate(() => [...document.querySelectorAll('.sl-section[data-key="archived"] .sl-row')].map((r) => {
+      const t = r.querySelector('.sl-time'), n = t.querySelector('.sl-time-n');
+      return { title: r.querySelector('.sl-title').textContent, time: t.textContent, n: n ? n.textContent : '', first: t.firstChild === n,
+        soon: t.classList.contains('sl-time-soon'), color: getComputedStyle(t).color, plain: getComputedStyle(r.querySelector('.sl-title')).color };
+    })).then((rows) => {
+      const quiet = rows.find((x) => x.title === SLT.quiet), old = rows.find((x) => x.title === SLT.ocOld);
+      return quiet && old && quiet.time === '65d left' && old.time === '5d left' ? { quiet, old } : null;
+    }), 10000, 300);
+    check(!!countdown && countdown.quiet.first && countdown.old.first && countdown.quiet.n === '65d' && countdown.old.n === '5d' && !countdown.quiet.soon && countdown.old.soon
+      && countdown.old.color !== countdown.quiet.color,
+    'in Archived each row ends with how long is left before the list deletes it, the number first in its fixed-width column, and within a week in the warning colour', countdown);
+    await look('sessions-archived', { expect: 'The ARCHIVED section expanded under Ungrouped, listing Nothing going on (green title, no pin) ending with "65d left", and Archived long ago with the dark OpenCode logo ending with "5d left" in the theme\'s warning colour (yellow or orange), brighter than the grey "65d left". The numbers 65d and 5d line up in one column, each followed by the word left.' }, sidebarBox());
+    await slRowLoc(SLT.ocOld, 'archived').hover();
+    const deleting = await until(async () => { const t = await slHover(); return /Deleted on .+ \(in 5 days\): 65 days after it was archived or last active, whichever is later/.test(t) && t; }, 5000, 200);
+    check(!!deleting, 'its hover box gives the day it is deleted and the rule, with the days the setting gives', deleting || await slHover());
+    await look('sessions-archived-hover', { pointer: true, expect: 'A hover box next to the row Archived long ago in ARCHIVED, saying OpenCode · Archived, its session ID and times, and a line beginning Deleted on with a date five days from now, "(in 5 days)", and that it is deleted 65 days after it was archived or last active, whichever is later.' }, sidebarBox());
+    await page.mouse.move(5, 5);
+    await setting('agentPlus.sessions.deleteAfterDays', null);
+    await sl.locator('.sl-section[data-key="archived"] .sl-list').hover({ position: { x: 1, y: 1 } });
+    await sleep(300);
     const unarchiveSpec = (which) => ({ pointer: true, expect: `The pointer is on Nothing going on in the ARCHIVED section, ${which}. At the right end are two buttons, Rename (a pencil) and Unarchive, a U-turn arrow pointing left drawn with lines as thin as the pencil. Unarchive is not an archive box with an arrow. The row's hover box, with its agent, session ID and times, may show beside it and cover the rows and the section header next to it.` });
     await slRowLoc(SLT.quiet, 'archived').hover();
     await sleep(500);
