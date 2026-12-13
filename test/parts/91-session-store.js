@@ -86,7 +86,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([held, ro.flush(), fs.existsSync(path.join(dir, 'readonly0000000a.json'))], [[false, true, false], true, true],
     'while writing is not allowed, as in Restricted Mode, a change shows only in this window and is written once it is allowed');
   ro.dispose();
-  eq(b.keys().map((k) => k.join('/')).sort(), ['claude-code/s-b', 'codex/t-a', 'opencode/ses_c', 'opencode/ses_x'], 'keys() lists every conversation the store holds data for');
+  eq(b.keys().map((k) => k.join('/')).sort(), ['claude-code/s-b', 'codex/t-a', 'opencode-plus/ses_c', 'opencode-plus/ses_x'],
+    'keys() lists every conversation the store holds data for, an OpenCode one under the id in use, here the earlier one');
   a.markImported('codex'); a.swept(); a.flush();
   eq([b.imported('codex') > 0, b.imported('claude-code'), b.sweepAt() > 0], [true, 0, true], 'it records which sources were imported and when the list last swept');
 

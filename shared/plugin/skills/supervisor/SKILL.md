@@ -317,7 +317,7 @@ minutes while the row waits and nothing of the conversation's own watches for wh
 command, `claude --bg` or `claude -p` job, helper, scheduled prompt or alarm. Notices about the row stop when the
 conversation starts something that watches, the row stops waiting or starts waiting on the user.
 
-OpenCode Agent Plus sends the same lines for its own conversations, naming one "<title>" (opencode-plus:<session id>),
+OpenCode Agent Plus sends the same lines for its own conversations, naming one "<title>" (opencode:<session id>),
 and lists what could watch there: a background command, subagent, `opencode run` or detached command. On macOS and
 Windows it lists only background commands and subagents, and adds that it cannot see detached commands or `opencode run`
 there.

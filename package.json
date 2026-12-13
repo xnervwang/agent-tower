@@ -43,7 +43,8 @@
       1
     ],
     "planFormat": 1,
-    "answerFormat": 1
+    "answerFormat": 1,
+    "sourceIds": 2
   },
   "contributes": {
     "commands": [

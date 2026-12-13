@@ -27,6 +27,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { writeAtomic, sharedHome } = require('./files');
+const sourceIds = require('./source-ids');
 
 const STORE_DIR = 'session-list';
 const FORMAT = 1;
@@ -37,6 +38,10 @@ const GROUPS_MAX = 100;
 const COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan'];
 
 const keyOf = (sourceId, sessionId) => JSON.stringify([String(sourceId), String(sessionId)]);
+/* Where the file keeps a conversation: OpenCode's under the id in use, whichever of its two ids is asked for
+   (src/source-ids.js). A key keyOf() made, of either id, gives the same place. */
+const storeKey = (sourceId, sessionId) => keyOf(sourceIds.canonical(String(sourceId)), sessionId);
+const storeKeyOf = (k) => { try { const id = JSON.parse(k); return Array.isArray(id) && id.length === 2 ? storeKey(id[0], id[1]) : k; } catch (_) { return k; } };
 const cleanName = (name) => [...String(name || '').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('');
 
 /* The project a window is on: its saved workspace file, else its first folder, else none. `label` is for people. */
@@ -55,10 +60,35 @@ function readFile(file) {
   try {
     const d = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (d && d.format === FORMAT && typeof d.s === 'object' && typeof d.groups === 'object') {
-      return Object.assign(empty(), d, { imported: d.imported && typeof d.imported === 'object' ? d.imported : {} });
+      return inUse(Object.assign(empty(), d, { imported: d.imported && typeof d.imported === 'object' ? d.imported : {} }));
     }
   } catch (_) { /* none yet, or unreadable: start empty */ }
   return empty();
+}
+
+/* A record written before OpenCode Agent Plus moved to its new id, or by a window still on the other one, is moved under
+   the id in use; with a record there already, each field keeps the later change and the newest reply seen the later
+   reply. The next write keeps the file this way. */
+function inUse(d) {
+  const s = {};
+  for (const k of Object.keys(d.s)) {
+    const key = storeKeyOf(k);
+    const had = s[key], rec = d.s[k];
+    if (!had || !rec || typeof rec !== 'object') { if (!had) s[key] = rec; continue; }
+    const both = Object.assign({}, had);
+    for (const f of Object.keys(rec)) {
+      if (f === 'r') both.r = Math.max(+had.r || 0, +rec.r || 0);
+      else if (Array.isArray(had[f]) && Array.isArray(rec[f])) both[f] = later(had[f], rec[f]);
+      else if (!(f in had)) both[f] = rec[f];
+    }
+    s[key] = both;
+  }
+  const imported = {};
+  for (const id of Object.keys(d.imported)) {
+    const key = sourceIds.canonical(id);
+    imported[key] = Math.max(+imported[key] || 0, +d.imported[id] || 0);
+  }
+  return Object.assign(d, { s, imported });
 }
 
 /* Who made a conversation temporary: the user from the New bar, its source, a supervisor, or the user with Make
@@ -101,7 +131,7 @@ function apply(d, op) {
     case 'renameGroup': if (d.groups[op.id] && !d.groups[op.id].del && !(d.groups[op.id].at > op.at)) Object.assign(d.groups[op.id], { n: op.name, at: op.at }); break;
     case 'orderGroup': if (d.groups[op.id] && !d.groups[op.id].del) d.groups[op.id].o = op.order; break;
     case 'deleteGroup': if (d.groups[op.id]) Object.assign(d.groups[op.id], { del: true, at: op.at }); break;
-    case 'imported': d.imported[op.sourceId] = op.at; break;
+    case 'imported': d.imported[sourceIds.canonical(op.sourceId)] = op.at; break;
     case 'sweep': d.sweepAt = Math.max(d.sweepAt || 0, op.at); break;
     /* The earliest start any window reports wins. */
     case 'since': if (op.since > 0 && !(d.since > 0 && d.since <= op.since)) d.since = op.since; break;
@@ -115,7 +145,8 @@ function apply(d, op) {
  * `dir` is the folder of the store files, `key` the project's (projectOf), and `log` reports a write that failed. While
  * `writable()` is false, as in Restricted Mode, changes show in this window and are written once it is true again.
  */
-function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = '', now = Date.now, log = () => {}, writable = () => true }) {
+function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = '', now = Date.now, log = () => {}, writable = () => true,
+  localId = (id) => id }) {
   const file = path.join(dir, `${key}.json`);
   const lock = `${file}.lock`;
   let cache = null, cacheMtime = '', pending = [], timer = null, closed = false;
@@ -135,6 +166,8 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
     if (!looked || !cache || lookedAt !== writes) {
       let m = '';
       try { const st = fs.statSync(file, { throwIfNoEntry: false }); m = st ? `${st.ino}:${st.size}:${st.mtimeMs}` : 'none'; } catch (_) { m = 'none'; }
+      /* The keys the file is read into change when OpenCode Agent Plus moves to its new id. */
+      m += `:${sourceIds.opencodeId()}`;
       if (!cache || m !== cacheMtime) {
         cache = readFile(file);
         cacheMtime = m;
@@ -192,12 +225,12 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
   if (label) change({ type: 'label', label });
   change({ type: 'since', since: now() });
 
-  const keysOf = (list) => [...new Set((list || []).map((x) => (Array.isArray(x) ? keyOf(x[0], x[1]) : String(x))))];
+  const keysOf = (list) => [...new Set((list || []).map((x) => (Array.isArray(x) ? storeKey(x[0], x[1]) : storeKeyOf(String(x)))))];
 
   return {
     file,
     record(sourceId, sessionId) {
-      const r = read().s[keyOf(sourceId, sessionId)] || {};
+      const r = read().s[storeKey(sourceId, sessionId)] || {};
       const v = (f, i = 0, d = null) => (Array.isArray(r[f]) ? r[f][i] : d);
       return { group: v('g'), archived: !!v('a'), archivedAt: v('a') ? v('a', 1, 0) : 0, pinned: !!v('p'), color: v('c'),
         seenAt: +r.r || 0, unreadMark: !!v('u'), temp: tempOf(v('t')) };
@@ -209,12 +242,12 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
       for (const k of Object.keys(s)) {
         const t = Array.isArray(s[k].t) ? tempOf(s[k].t[0]) : null;
         if (!t) continue;
-        try { const [a, b] = JSON.parse(k); out.push([a, b, t]); } catch (_) { /* not a key this file writes */ }
+        try { const [a, b] = JSON.parse(k); out.push([localId(a), b, t]); } catch (_) { /* not a key this file writes */ }
       }
       return out;
     },
     /* Every conversation the store has something for, as [sourceId, sessionId]. */
-    keys: () => Object.keys(read().s).map((k) => { try { return JSON.parse(k); } catch (_) { return null; } }).filter(Boolean),
+    keys: () => Object.keys(read().s).map((k) => { try { const [a, b] = JSON.parse(k); return [localId(a), b]; } catch (_) { return null; } }).filter(Boolean),
     /* The groups in the user's order, deleted ones left out. */
     groups() {
       const g = read().groups;
@@ -223,7 +256,7 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
     },
     /* Whether `id` names a group, deleted or not. */
     groupKnown: (id) => !!read().groups[id],
-    imported: (sourceId) => +read().imported[sourceId] || 0,
+    imported: (sourceId) => +read().imported[sourceIds.canonical(String(sourceId))] || 0,
     sweepAt: () => +read().sweepAt || 0,
     /* When this project's record began; a reply before then counts as seen, so that a first look does not show every old
        conversation as unread. */
@@ -234,7 +267,7 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
     archive: (list, on, { since = 0, keepPin = false } = {}) => change({ type: 'archive', keys: keysOf(list), on: !!on, since: +since || 0, keepPin: !!keepPin }),
     pin: (list, on) => change({ type: 'pin', keys: keysOf(list), on: !!on }),
     color: (list, color) => change({ type: 'color', keys: keysOf(list), color: color || null }),
-    seen: (sourceId, sessionId, replyAt) => change({ type: 'seen', key: keyOf(sourceId, sessionId), replyAt: +replyAt || 0 }),
+    seen: (sourceId, sessionId, replyAt) => change({ type: 'seen', key: storeKey(sourceId, sessionId), replyAt: +replyAt || 0 }),
     markUnread: (list, on) => change({ type: 'unread', keys: keysOf(list), on: !!on }),
     /* `value` is a temporary record, or null to make the conversations ordinary. */
     setTemp: (list, value) => change({ type: 'temp', keys: keysOf(list), value: tempOf(value) }),
@@ -267,7 +300,7 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
 }
 
 /*
- * The title colour of every conversation coloured in any project's record under `dir`, as a Map from keyOf() to a name
+ * The title colour of every conversation coloured in any project's record under `dir`, as a Map from storeKey() to a name
  * in COLORS. A conversation coloured in two projects keeps the later change, and a later clearing removes it. A file is
  * parsed again only when it changes.
  */
@@ -280,7 +313,7 @@ function colorsIn(dir = path.join(sharedHome(), STORE_DIR)) {
   for (const n of names) {
     const file = path.join(dir, n);
     let sig = '';
-    try { const st = fs.statSync(file); sig = `${st.ino}:${st.size}:${st.mtimeMs}`; } catch (_) { continue; }
+    try { const st = fs.statSync(file); sig = `${st.ino}:${st.size}:${st.mtimeMs}:${sourceIds.opencodeId()}`; } catch (_) { continue; }
     seen.add(file);
     let got = colorFiles.get(file);
     if (!got || got.sig !== sig) {
@@ -297,4 +330,4 @@ function colorsIn(dir = path.join(sharedHome(), STORE_DIR)) {
   return out;
 }
 
-module.exports = { createStore, projectOf, keyOf, cleanName, tempOf, colorsIn, STORE_DIR, FORMAT, LOCK_STALE_MS, COLORS, NAME_MAX, GROUPS_MAX, TEMP_BY };
+module.exports = { createStore, projectOf, keyOf, storeKey, cleanName, tempOf, colorsIn, STORE_DIR, FORMAT, LOCK_STALE_MS, COLORS, NAME_MAX, GROUPS_MAX, TEMP_BY };

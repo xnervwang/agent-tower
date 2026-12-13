@@ -628,7 +628,7 @@ function create(host, opts = {}) {
         const key = entry.id + '\n' + c.sessionId;
         if (seen.has(key)) continue;
         seen.add(key);
-        const color = colors.get(sessionStore.keyOf(entry.id, c.sessionId));
+        const color = colors.get(sessionStore.storeKey(entry.id, c.sessionId));
         out.push(Object.assign({ sourceId: entry.id, label, sessionId: c.sessionId, title: c.title, steward: c.steward, cwd: c.cwd,
           lastActiveAt: c.lastActiveAt }, color ? { color } : {}, supervises ? { supervises: true } : {}));
       }

@@ -31,6 +31,7 @@ const path = require('path');
 const sources = require('./sources');
 const rules = require('./session-rules');
 const { createStore, projectOf, keyOf, COLORS } = require('./session-store');
+const sourceIds = require('./source-ids');
 const { elsewhere: otherWindows, windowLabel } = require('./session-windows');
 const { sharedHome } = require('./files');
 const { withoutMarks } = require('./title-marks');
@@ -59,8 +60,8 @@ const CLOSED_KEEP = 50;
 const LAST_NEW_KEY = 'agentPlus.sessions.lastNew';
 /* The agent the New bar starts with when none is picked in its menu: the first of these that is registered and can
    start conversations, then any other source that can, in the registry's order. The ids are those Claude Code Plus,
-   Codex Plus and OpenCode Agent Plus register. */
-const NEW_ORDER = ['claude-code', 'codex', 'opencode-plus'];
+   Codex Plus and OpenCode Agent Plus register, OpenCode's with either of its two (src/source-ids.js). */
+const NEW_ORDER = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];
 const KINDS = ['user', 'background', 'subagent', 'empty'];
 /* The theme colour of each title colour, as Claude Code Plus and Codex Plus draw them: VS Code has no chart colour for
    pink or cyan. */
@@ -163,7 +164,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const folders = () => (vscode.workspace.workspaceFolders || []).map((f) => { try { return fs.realpathSync(f.uri.fsPath); } catch (_) { return f.uri.fsPath; } });
   const workspaceFile = () => { const f = vscode.workspace.workspaceFile; return f && f.scheme === 'file' ? f.fsPath : ''; };
   let project = projectOf(folders(), workspaceFile());
-  let store = createStore({ dir: shared('session-list'), key: project.key, label: project.label, now, log: say, writable: () => !host.trusted || host.trusted() });
+  /* The store gives OpenCode's records under the id in use; a conversation of this window's source carries the id it
+     registered with. */
+  const localId = (id) => (entryOf(id) || { id }).id;
+  let store = createStore({ dir: shared('session-list'), key: project.key, label: project.label, now, log: say, writable: () => !host.trusted || host.trusted(),
+    localId });
   if (since > 0) store.noteSince(since);
   const lists = new Map();
   const listeners = new Set();
@@ -243,7 +248,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     /* A temporary conversation is not listed under Recently closed, nor reopened from there. */
     const gone = all.filter((k) => !(rows.get(k) || {}).temp);
     if (!gone.length) return;
-    const list = (host.memento && host.memento.get(CLOSED_KEY)) || [];
+    const list = closedList();
     const at = now();
     const add = gone.map((k) => { const r = rows.get(k); const [s, id] = JSON.parse(k); return { k, s, id, title: r ? r.title : '', where: whereOf(k) || '', at }; });
     const keep = add.concat(list.filter((c) => !gone.includes(c.k))).slice(0, CLOSED_KEEP);
@@ -255,7 +260,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const gone = [...was.here].filter((k) => !next.here.has(k) && !tellsClosings(JSON.parse(k)[0]));
     remember(gone, (k) => was.where.get(k));
   }
-  const closedList = () => ((host.memento && host.memento.get(CLOSED_KEY)) || []).filter((c) => c && typeof c.k === 'string');
+  /* Each entry's key with the id this window's source registered: one kept before OpenCode Agent Plus moved to its new
+     id names the other. */
+  const rekey = (k) => { try { const [s, id] = JSON.parse(k); return keyOf(localId(s), id); } catch (_) { return k; } };
+  const closedList = () => ((host.memento && host.memento.get(CLOSED_KEY)) || []).filter((c) => c && typeof c.k === 'string')
+    .map((c) => Object.assign({}, c, { k: rekey(c.k) }));
 
   /* ── reading the sources ── */
   async function listOne(e) {
@@ -494,7 +503,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (typeof d.label === 'string' && d.label) out.labels.set(d.project, d.label.slice(0, 120));
       for (const k of d.keys) {
         if (!Array.isArray(k) || k.length !== 2) continue;
-        const key = keyOf(k[0], k[1]);
+        /* A window that registered OpenCode under its other id lists its conversations under that one. */
+        const key = keyOf(localId(k[0]), k[1]);
         out.get(d.project).add(key);
         if (!out.pids.has(key)) out.pids.set(key, []);
         if (!out.pids.get(key).includes(other)) out.pids.get(key).push(other);
@@ -761,7 +771,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return go;
   }
 
-  const entryOf = (sourceId) => entries().find((e) => e.id === sourceId) || null;
+  const entryOf = (sourceId) => entries().find((e) => e.id === sourceId) || entries().find((e) => sourceIds.same(e.id, sourceId)) || null;
   /* The conversations of source `e` that a delete reports done leave the store and this copy of the source's list at
      once. Otherwise, until the source stops listing them, they would be drawn without a record, as if never
      archived. */
@@ -847,7 +857,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   function newSourceOf(srcs) {
     const can = srcs.filter((x) => (x.create || []).length);
-    if (can.some((x) => x.id === chosenNew)) return chosenNew;
+    const chosen = can.find((x) => sourceIds.same(x.id, chosenNew));
+    if (chosen) return chosen.id;
     const rank = (x) => { const i = NEW_ORDER.indexOf(x.id); return i < 0 ? NEW_ORDER.length : i; };
     const first = can.map((x, i) => [x, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1])[0];
     return first ? first[0].id : (srcs[0] || {}).id || '';
@@ -1334,7 +1345,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       store.dispose();
       project = next;
       placed = null;
-      store = createStore({ dir: shared('session-list'), key: project.key, label: project.label, now, log: say, writable: () => !host.trusted || host.trusted() });
+      store = createStore({ dir: shared('session-list'), key: project.key, label: project.label, now, log: say, writable: () => !host.trusted || host.trusted(), localId });
       subs.push(store.onDidChange(() => schedule(30)));
       watchStore();
       for (const st of lists.values()) st.dirty = true;

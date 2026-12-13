@@ -11,6 +11,7 @@
  * No editor API here: the tests load this file directly.
  */
 
+const sourceIds = require('./source-ids');
 const titleMarks = require('./title-marks');
 const waitReason = require('./wait-reason');
 
@@ -335,7 +336,7 @@ class Registry {
   reserve(source, id = idOf(source)) {
     const r = refusal(source, this.accepts, id);
     if (r.code) return { ok: false, code: r.code, why: r.why, entry: null };
-    if (this.get(id) || this.reserved.has(id)) {
+    if (this.get(id) || [...this.reserved.keys()].some((k) => sourceIds.same(k, id))) {
       return { ok: false, code: REFUSED.duplicate, why: `a source with the id ${say(id)} is registered already`, entry: null };
     }
     const entry = { id, source, subs: [], list: null };
@@ -375,13 +376,15 @@ class Registry {
     return this.entries.includes(entry);
   }
 
+  /* A source is found under the id it registered with, and OpenCode's under either of its ids (src/source-ids.js): a
+     request, a plan row or a link written before the switch names the other one. */
   get(id) {
-    const e = this.entries.find((x) => x.id === id);
+    const e = this.entry(id);
     return e ? e.source : null;
   }
 
   entry(id) {
-    return this.entries.find((x) => x.id === id) || null;
+    return this.entries.find((x) => x.id === id) || this.entries.find((x) => sourceIds.same(x.id, id)) || null;
   }
 
   all() {
