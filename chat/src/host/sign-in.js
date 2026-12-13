@@ -1,0 +1,61 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Sign In to Claude Code or Codex (agentPlus.chat.signIn): the engine's login command (its loginArgs) in a terminal of
+ * this window, with the channel's program, arguments and environment, so the program keeps the account where it always
+ * does and the extension never sees its tokens.
+ *
+ * signIn(engineId, channelName) resolves to whether a terminal opened. Both are optional: a link that names the engine,
+ * as an engine's Account & usage does with ['codex'], signs in to that one without asking which, and a channel name
+ * picks that channel without asking which. Without them the user picks among the engines, then among its channels,
+ * whenever there is more than one.
+ *
+ *   vscode
+ *   engines()   the engines that can sign in: { id, label, channels(), program(), loginArgs }
+ *   log(line)   optional
+ */
+const noticeTime = require('../shared/notice-time');
+const { pick: pickChannel, launchOf } = require('../../../src/engines/channels');
+
+const LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex' });
+const named = (v) => (typeof v === 'string' ? v.trim() : '');
+
+function createSignIn({ vscode, engines, log = () => {} }) {
+  const warn = (text) => { Promise.resolve(noticeTime.warning(vscode, text)).catch(() => {}); return false; };
+  return async function signIn(engineId, channelName) {
+    const list = (engines() || []).filter((x) => x && x.id !== 'opencode');
+    const asked = named(engineId);
+    let e;
+    if (asked) {
+      e = list.find((x) => x.id === asked);
+      if (!e) return warn(LABELS[asked] ? `${LABELS[asked]} is not available here.` : `There is no agent named ${asked} to sign in to here.`);
+    } else {
+      if (!list.length) return warn('Neither Claude Code nor Codex is available here.');
+      const picked = list.length === 1 ? { engine: list[0] } : await vscode.window.showQuickPick(list.map((x) => ({ label: x.label, engine: x })), { title: 'Sign in to' });
+      if (!picked) return false;
+      e = picked.engine;
+    }
+    const channels = e.channels();
+    const want = named(channelName);
+    let c = channels[0];
+    if (want) {
+      c = channels.find((x) => x.name === want);
+      if (!c) return warn(`${e.label} has no channel named "${want}" in the settings.`);
+    } else if (channels.length > 1) {
+      const p = await vscode.window.showQuickPick(channels.map((x) => ({ label: x.name, description: [x.program, ...x.args].filter(Boolean).join(' ') })), { title: `Sign in to ${e.label}: choose a channel` });
+      if (!p) return false;
+      c = pickChannel(channels, p.label);
+    }
+    const l = launchOf(c, { program: await e.program(), args: e.loginArgs, baseEnv: {} });
+    if (!l) return warn(`${e.label} was not found. Set the program of the channel in the settings.`);
+    const t = vscode.window.createTerminal({ name: `${e.label}: Sign In (${c.name})`, shellPath: l.command, shellArgs: l.args, env: l.env, isTransient: true });
+    t.show(false);
+    log(`sign-in for ${e.label} on ${c.name}: ${l.command} ${l.args.join(' ')}`);
+    return true;
+  };
+}
+
+module.exports = { createSignIn };

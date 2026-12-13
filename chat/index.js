@@ -43,6 +43,7 @@
  *   src/host/messages.js          whether a conversation open here made the request to message another one
  *   src/host/unsent.js            messages a window kept when it closed, sent once the conversation opens again
  *   src/host/codex-settings.js    the settings the Codex engine reads, wake-ups and detached-command notices among them
+ *   src/host/sign-in.js           Sign In to Claude Code or Codex, in a terminal with the channel's program
  *
  * AGENT_PLUS_CHAT_TEST_BACKEND, an absolute path to a module shaped like src/opencode/index.js, stands in for OpenCode in
  * the window tests; AGENT_PLUS_CHAT_TEST_CONTROL makes activate() return a few internals for them.
@@ -58,9 +59,10 @@ const { createUnsent } = require('./src/host/unsent');
 const { chatColumn } = require('./src/host/chat-group');
 const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
-const { createChannels, pick: pickChannel, launchOf } = require('../src/engines/channels');
+const { createChannels } = require('../src/engines/channels');
 const { engineOfModel } = require('../src/engines/index');
 const { codexSettings } = require('./src/host/codex-settings');
+const { createSignIn } = require('./src/host/sign-in');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice } = require('./src/host/model-choice');
 const { createProviderConfig } = require('./src/host/provider-config');
@@ -865,31 +867,8 @@ function start(context, log, gate, channel, core) {
   /* OpenCode's credentials as the terminal opens, to tell afterwards what the sign-in saved. The listing takes about a
      second, much less than signing in, so it is read while the terminal starts. */
   let credsAtStart = null;
-  /*
-   * Signs in with the engine's login command (its loginArgs) in a terminal of this window, with the channel's program,
-   * arguments and environment, so the program keeps the account where it always does and the extension never sees its
-   * tokens.
-   */
-  async function signIn() {
-    const list = backend.engines().filter((x) => x.id !== 'opencode');
-    if (!list.length) { noticeTime.warning(vscode, 'Neither Claude Code nor Codex is available here.'); return false; }
-    const picked = list.length === 1 ? { engine: list[0] } : await vscode.window.showQuickPick(list.map((x) => ({ label: x.label, engine: x })), { title: 'Sign in to' });
-    if (!picked) return false;
-    const e = picked.engine;
-    const channels = e.channels();
-    let c = channels[0];
-    if (channels.length > 1) {
-      const p = await vscode.window.showQuickPick(channels.map((x) => ({ label: x.name, description: [x.program, ...x.args].filter(Boolean).join(' ') })), { title: `Sign in to ${e.label}: choose a channel` });
-      if (!p) return false;
-      c = pickChannel(channels, p.label);
-    }
-    const l = launchOf(c, { program: await e.program(), args: e.loginArgs, baseEnv: {} });
-    if (!l) { noticeTime.warning(vscode, `${e.label} was not found. Set the program of the channel in the settings.`); return false; }
-    const t = vscode.window.createTerminal({ name: `${e.label}: Sign In (${c.name})`, shellPath: l.command, shellArgs: l.args, env: l.env, isTransient: true });
-    t.show(false);
-    log(`sign-in for ${e.label} on ${c.name}: ${l.command} ${l.args.join(' ')}`);
-    return true;
-  }
+  /* Sign In to Claude Code or Codex, optionally for the engine and channel a link names (src/host/sign-in.js). */
+  const signIn = createSignIn({ vscode, engines: () => backend.engines(), log });
 
   const connectProvider = () => {
     logins.opened++;
@@ -1255,7 +1234,7 @@ function start(context, log, gate, channel, core) {
     })),
     vscode.commands.registerCommand(`${brand.prefix}.toggleFocusView`, () => Promise.resolve(view.setFocus(!view.focus())).then(() => view.focus())),
     vscode.commands.registerCommand(`${brand.prefix}.connectProvider`, () => connectProvider()),
-    vscode.commands.registerCommand(`${brand.prefix}.signIn`, () => signIn()),
+    vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName) => signIn(engineId, channelName)),
     vscode.commands.registerCommand(`${brand.prefix}.focusInput`, () => toFrontChat((c) => c.focusInput())),
     /* Back from the chat tab to the file editor last in front. */
     vscode.commands.registerCommand(`${brand.prefix}.blurInput`, async () => {
