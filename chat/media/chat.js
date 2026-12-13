@@ -1531,6 +1531,9 @@
   /* A command's output on its row, its middle folded away while it is long and the row has not been asked for all of
      it. */
   function showOutput(entry, result) {
+    /* A command that printed nothing says so in its OUT box, as Codex's own command card does. */
+    const it = entry.item || {};
+    if (O.commandEnd(AGENT, P.isShell(it.name), it.state, result).noOutput) result = 'No output';
     const fold = P.isShell(entry.item && entry.item.name) && !entry.outAll ? P.outputFold(result) : null;
     setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
     entry.outMore.hidden = !fold;
@@ -1859,7 +1862,11 @@
         outWrap.append(outRow.pre, entry.outMore, entry.outTail);
         entry.todoBox = el('div', 'todo-list');
         entry.diffBox = el('div', 'tool-diff');
-        entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.inBox, entry.outBox);
+        /* How a command ended, under its output, as Codex's own command card ends (O.commandEnd). */
+        entry.endLine = el('div', 'tool-end');
+        entry.endLine.append(icon('check'), el('span', null, 'Success'));
+        entry.endLine.hidden = true;
+        entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.inBox, entry.outBox, entry.endLine);
         entry.el.append(meta, entry.head, entry.bodyBox);
         break;
       }
@@ -2201,7 +2208,10 @@
         /* A command shows what it ran and its output from the start, as the Claude Code panel shows a Bash row. */
         if (P.isShell(item.name) && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos;
-        entry.outBox.hidden = !result || (!!todos && item.state !== 'error');
+        const ended = O.commandEnd(AGENT, P.isShell(item.name), item.state, result);
+        entry.outBox.hidden = !(result || ended.noOutput) || (!!todos && item.state !== 'error');
+        entry.outBox.classList.toggle('no-output', ended.noOutput);
+        entry.endLine.hidden = !ended.success;
         /* A subagent's call shows the prompt it gave, on one line until opened, and the result it got back. */
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
         else entry.head.title = asking ? 'Answer it in the box above the message box' : entry.open ? 'Hide the input and result' : 'Show the input and result';

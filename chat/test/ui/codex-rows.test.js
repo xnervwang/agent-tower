@@ -10,7 +10,14 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
 const vm = require('../../src/ui/view-model.js');
+const O = require('../../media/agent-own.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 
 const codex = () => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
 const run = (events, s = codex()) => vm.reduceAll(events, s, 1000);
@@ -67,4 +74,22 @@ test("a reply's texts keep the phase Codex gives them, and texts of two phases a
   assert.deepEqual(texts.map((t) => [t.text, t.phase]), [['Looking at the tests.', 'commentary'], ['All green.', 'final_answer']]);
   const plain = run([{ type: 'turnStart', turnId: 't1', at: 1 }, { type: 'text', delta: 'a', at: 2 }, { type: 'text', delta: 'b', phase: 'sideways' }]);
   assert.deepEqual(ofKind(plain, 'text').map((t) => [t.text, t.phase]), [['ab', undefined]], 'no phase, or one Codex does not name, is no phase');
+});
+
+test("a Codex command that ended well says Success, and one that printed nothing says No output; other agents' say neither", () => {
+  assert.deepEqual(O.commandEnd('Codex', true, 'done', 'a\n'), { noOutput: false, success: true });
+  assert.deepEqual(O.commandEnd('Codex', true, 'done', ''), { noOutput: true, success: true });
+  assert.deepEqual(O.commandEnd('Codex', true, 'error', '  \n'), { noOutput: true, success: false });
+  assert.deepEqual(O.commandEnd('Codex', true, 'running', ''), { noOutput: false, success: false }, 'not before it ends');
+  assert.deepEqual(O.commandEnd('Codex', true, 'aborted', ''), { noOutput: false, success: false });
+  assert.deepEqual(O.commandEnd('Codex', false, 'done', ''), { noOutput: false, success: false }, 'only a command');
+  assert.deepEqual(O.commandEnd('Claude Code', true, 'done', ''), { noOutput: false, success: false });
+  assert.deepEqual(O.commandEnd('OpenCode', true, 'done', ''), { noOutput: false, success: false });
+  assert.match(PAGE, /entry\.endLine\.append\(icon\('check'\), el\('span', null, 'Success'\)\);/);
+  assert.match(PAGE, /const ended = O\.commandEnd\(AGENT, P\.isShell\(item\.name\), item\.state, result\);/);
+  assert.match(PAGE, /entry\.outBox\.hidden = !\(result \|\| ended\.noOutput\)/, 'the OUT box shows for a command with no output');
+  assert.match(PAGE, /entry\.endLine\.hidden = !ended\.success;/);
+  assert.match(PAGE, /function showOutput\(entry, result\) \{[\s\S]{0,300}?if \(O\.commandEnd\(AGENT, P\.isShell\(it\.name\), it\.state, result\)\.noOutput\) result = 'No output';/);
+  assert.match(CSS, /\.tool-out\.no-output pre \{[^}]*color: var\(--muted\);/);
+  assert.match(CSS, /\.tool-end \{[^}]*justify-content: flex-end;/);
 });

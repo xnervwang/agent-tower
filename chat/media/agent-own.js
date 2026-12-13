@@ -92,5 +92,15 @@
     return first ? `${label}: ${first.length > 200 ? `${first.slice(0, 200)}…` : first}` : label;
   }
 
-  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, choicesOf, choiceWords, asideLine, MAX_CHOICES };
+  /* What a command's row says when it has ended, as Codex's own page closes its command card: `noOutput` for one that
+     printed nothing, whose OUT box then says so, and `success` for one that ended well. `agent` is the page's agent
+     label, `shell` whether the call runs a command; the other agents' panels say neither, so their pages do not. */
+  const COMMAND_END_AGENTS = new Set(['Codex']);
+  function commandEnd(agent, shell, state, result) {
+    const own = COMMAND_END_AGENTS.has(String(agent || '')) && shell === true;
+    const ended = state === 'done' || state === 'error';
+    return { noOutput: own && ended && !String(result || '').trim(), success: own && state === 'done' };
+  }
+
+  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, choicesOf, choiceWords, asideLine, commandEnd, MAX_CHOICES };
 }));
