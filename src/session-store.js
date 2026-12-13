@@ -65,7 +65,7 @@ function readFile(file) {
   return empty();
 }
 
-/* A record written before OpenCode Agent Plus moved to its new id, or by a window still on the other one, is moved
+/* Records under OpenCode's other id, written before the move to its new id or by a window still on that id, are moved
    under the id in use; a record already there is merged with it, each field keeping its later change. The next write
    saves the file in this form. */
 function inUse(d) {
