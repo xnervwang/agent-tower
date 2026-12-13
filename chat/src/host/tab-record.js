@@ -1,0 +1,128 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The chat tabs this window has open, kept in a file in the workspace's storage folder, and the tabs VS Code did not
+ * bring back when the window opened again.
+ *
+ * VS Code saves a window's tabs every minute or so and when it quits, and keeps a webview tab only if the extension that
+ * restores tabs of that kind is running at that moment. A chat tab is dropped when the window saves while it has lost
+ * its extension host (over Remote-SSH, a connection that is down), and every tab is lost where VS Code cannot keep its
+ * state at all (its state database does not load on a system older than it supports). Nothing reports it; the tab is
+ * missing the next time the window opens.
+ *
+ * The record is written as the chat tabs change, a moment after the last change, as a temporary file renamed into
+ * place. At start it is read before anything writes it: a conversation in it that has no chat tab now, is not the one
+ * the sidebar shows, is not held by another window and is not left out by the caller gets its tab again, in the column
+ * it had, without taking the focus. Only then does this window's record start to be written.
+ *
+ *   { format: 1, at, tabs: [{ sessionId, title, viewColumn }] }
+ *
+ * deps:
+ *   file                  the record's path, or '' when the window has no workspace storage (no folder open)
+ *   tabs()                [{ sessionId, title, viewColumn }]: the chat tabs open now, in the order of their groups
+ *   shown(sessionId)      optional: true when this window shows the conversation outside a tab (the sidebar)
+ *   elsewhere(sessionId)  optional: true when another window holds the conversation
+ *   skip(sessionId)       optional: true for a conversation not to open again (a temporary one)
+ *   reopen(tab)           Promise: opens a chat tab of `tab` without taking the focus
+ *   onDidChangeTabs(fn)   { dispose }
+ *   log(line)             optional
+ */
+const fs = require('fs');
+const path = require('path');
+
+const FORMAT = 1;
+/* More at once is more likely a record gone wrong than tabs a person had open. */
+const LIMIT = 20;
+const MAX_FILE = 1024 * 1024;
+const WRITE_MS = 500;
+const ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+function read(file) {
+  if (!file) return [];
+  try {
+    const st = fs.statSync(file);
+    if (!st.isFile() || st.size > MAX_FILE) return [];
+    const r = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!r || r.format !== FORMAT || !Array.isArray(r.tabs)) return [];
+    return r.tabs.filter((t) => t && typeof t.sessionId === 'string' && ID.test(t.sessionId))
+      .map((t) => ({ sessionId: t.sessionId, title: typeof t.title === 'string' ? t.title.slice(0, 200) : '',
+        viewColumn: Number.isInteger(t.viewColumn) && t.viewColumn > 0 ? t.viewColumn : 0 }));
+  } catch (_) { return []; }
+}
+
+/* The record's entries to open again, in its order: each conversation once, none with a chat tab now, shown, held
+   elsewhere or skipped; at most LIMIT. */
+function dropped(record, { open = [], shown = () => false, elsewhere = () => false, skip = () => false, limit = LIMIT } = {}) {
+  const have = new Set(open);
+  const out = [];
+  const seen = new Set();
+  for (const t of Array.isArray(record) ? record : []) {
+    if (!t || seen.has(t.sessionId) || have.has(t.sessionId)) continue;
+    seen.add(t.sessionId);
+    const left = (fn) => { try { return fn(t.sessionId) === true; } catch (_) { return true; } };
+    if (left(shown) || left(elsewhere) || left(skip)) continue;
+    out.push(t);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+function createTabRecord(deps) {
+  const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
+  const file = deps.file || '';
+  const atStart = read(file);
+  let writing = false;
+  let timer = null;
+  let last = '';
+  let sub = null;
+  let disposed = false;
+
+  const now = () => { try { return (deps.tabs() || []).filter((t) => t && ID.test(t.sessionId)); } catch (_) { return []; } };
+  function write() {
+    timer = null;
+    if (!file || disposed) return;
+    const tabs = now().map((t) => ({ sessionId: t.sessionId, title: String(t.title || '').slice(0, 200), ...(t.viewColumn > 0 ? { viewColumn: t.viewColumn } : {}) }));
+    const key = JSON.stringify(tabs);
+    if (key === last) return;
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const tmp = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, `${JSON.stringify({ format: FORMAT, at: Date.now(), tabs }, null, 1)}\n`);
+      fs.renameSync(tmp, file);
+      last = key;
+    } catch (e) { log(`writing the record of the chat tabs failed: ${(e && e.message) || e}`); }
+  }
+  const soon = () => { if (writing && !disposed && !timer) { timer = setTimeout(write, WRITE_MS); if (timer.unref) timer.unref(); } };
+
+  return {
+    atStart,
+    /* Opens the tabs VS Code dropped, then starts writing this window's record. Resolves with the sessions opened. */
+    async restore() {
+      if (disposed) return [];
+      const lost = dropped(atStart, { open: now().map((t) => t.sessionId), shown: deps.shown, elsewhere: deps.elsewhere, skip: deps.skip });
+      const opened = [];
+      for (const t of lost) {
+        if (disposed) break;
+        try { await deps.reopen(t); opened.push(t.sessionId); } catch (e) { log(`opening the chat tab of ${t.sessionId} again failed: ${(e && e.message) || e}`); }
+      }
+      if (opened.length) log(`opened ${opened.length} chat tab(s) VS Code did not bring back: ${opened.join(', ')}`);
+      if (disposed) return opened;
+      writing = true;
+      if (typeof deps.onDidChangeTabs === 'function' && !sub) { try { sub = deps.onDidChangeTabs(soon); } catch (_) { sub = null; } }
+      write();
+      return opened;
+    },
+    /* Writes the record now, as when the window is going. */
+    flush() { if (timer) { clearTimeout(timer); timer = null; } if (writing) write(); },
+    dispose() {
+      disposed = true;
+      if (timer) { clearTimeout(timer); timer = null; }
+      try { if (sub) sub.dispose(); } catch (_) { /* gone */ }
+    },
+  };
+}
+
+module.exports = { createTabRecord, dropped, read, LIMIT, FORMAT };
