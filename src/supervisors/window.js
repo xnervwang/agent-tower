@@ -171,7 +171,7 @@ function create(deps) {
     host.supervisors = { stewardsOf: (sourceId, sessionId) => svc.stewardsOf(keys.keyOf(sourceId, sessionId)),
       managedBy: (sourceId, sessionId) => svc.managedBy(keys.keyOf(sourceId, sessionId)), onDidChange: (fn) => svc.onDidChange(fn) };
     subs.push(svc.onDidChange(() => { if (typeof host.stewardsMoved === 'function') host.stewardsMoved(); if (view) view.paint(); }));
-    try { listening = api() ? api().onDidChangeAllConversations(() => {}) : null; } catch (_) { listening = null; }
+    try { listening = api() ? api().onDidChangeAllConversations(() => steerSoon()) : null; } catch (_) { listening = null; }
     publish = windowEntries.publisher(dir, () => ({ name: vscode.workspace.name || '', folders: folders(),
       sessions: (svc ? svc.sessions() : []).filter((c) => c.here).map((c) => c.key) }), { log: say });
     try { watcher = fs.watch(path.join(dir, 'relay'), () => { if (svc && !hostKeeps) svc.take().catch(() => {}); }); watcher.on('error', () => { watcher = null; }); } catch (_) { watcher = null; }
@@ -192,7 +192,8 @@ function create(deps) {
   };
 
   /* Whether the conversation host should carry the requests out: the chat pages run their conversations there, and
-     every conversation on this machine is of an agent that runs there. */
+     every conversation on this machine is of an agent that runs there. Null while no conversation is known yet, as when
+     the window has just started and its sources have not listed theirs: that tells nothing either way. */
   const wantHost = () => {
     let on = true;
     try { on = vscode.workspace.getConfiguration('agentPlus.chat').get('runInBackground', true) !== false; } catch (_) { on = true; }
@@ -200,6 +201,7 @@ function create(deps) {
     const inHost = deps.hostEngines || require('../agent-host/remote').HOST_ENGINES;
     let all = [];
     try { all = (api() && api().allConversations()) || []; } catch (_) { return false; }
+    if (!all.length) return null;
     return all.every((c) => !!c && inHost.includes(engineOfSource(c.sourceId)));
   };
   const linkNow = () => {
@@ -211,14 +213,21 @@ function create(deps) {
   };
   /* Asks the host to take over or to hand back, as wantHost() says. A host that does not run takes nothing over. */
   const steer = async () => {
-    wantNow = wantHost();
+    const want = wantHost();
     readHost();
+    wantNow = want === null ? hostKeeps : want;
     /* While the host keeps them it may ask this window for what only a window can do, so this window stays connected. */
     if (wantNow === hostKeeps) { if (hostKeeps && !linkNow().connected) await linkNow().running().catch(() => false); return; }
     let r = null;
     try { r = await linkNow().module('modules.run', { on: wantNow }); } catch (e) { r = null; if (!(e && ['ENOENT', 'ECONNREFUSED', 'closed', 'noSecret', 'timedOut', 'unsupported'].includes(e.code))) say(`supervisors: the conversation host: ${(e && e.message) || e}`); }
     if (r) say(`supervisors: the conversation host ${r.running ? 'carries the requests out' : 'handed them back'}${r.reason ? ` (${r.reason})` : ''}`);
     readHost();
+  };
+  /* A conversation of an agent that does not run in the host may have appeared: ask again soon, not at the next step. */
+  let steerTimer = 0;
+  const steerSoon = () => {
+    if (steerTimer || closed) return;
+    steerTimer = setTimeout(() => { steerTimer = 0; if (!closed && host.trusted()) steer().catch((e) => say(`supervisors: ${(e && e.message) || e}`)); }, 1000);
   };
   const step = async () => {
     if (closed || !host.trusted()) return;
@@ -282,6 +291,7 @@ function create(deps) {
     step,
     dispose() {
       closed = true;
+      clearTimeout(steerTimer);
       if (link) { try { link.dispose(); } catch (_) { /* gone */ } link = null; }
       clearInterval(timer);
       clearInterval(stepTimer);

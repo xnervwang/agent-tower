@@ -124,6 +124,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const b = boot(root, tmp, { home: shared, config: { 'agentPlus.notifications.enabled': false, 'agentPlus.chat.runInBackground': true },
       views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
       viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10, switchRecord: record('agent-plus'), messageClaimLaterMs: 0 } });
+    await until(() => views && views._parts.supervisors());
+    await views._parts.supervisors().step();
+    eq(h.mods.running(), false, 'a window that knows of no conversation yet does not ask the host to take over');
     const asked = [];
     const delivered = [];
     const conv = (sessionId, title) => ({ sessionId, title, cwd: base, lastActiveAt: 1000, running: true, state: 'idle', activity: 'stopped' });
