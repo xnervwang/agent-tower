@@ -25,10 +25,14 @@
  * counts as stale after two minutes, an install on a slow machine can take longer, and each step of migratePlugin can
  * be run again.
  *
- * Nothing here writes the switch record, Codex's config.toml or the plans, or starts an app-server, unless the user
- * turned the take-over on (agentPlus.takeOverFromPlusExtensions, src/take-over.js). While it is off the commands say
- * so, and so does the row above the plan when the record gives the plugin to Agent Plus all the same. In Restricted
- * Mode nothing runs until the workspace is trusted. takeOver() is what the take-over command runs.
+ * Registering Agent Plus's own plugin is not a take-over when Codex holds nothing of Codex Plus's: neither its plugin
+ * nor its marketplace in config.toml, and none of its plan folders (noCodexPlus). Then all of the above goes ahead
+ * whether or not the user turned the take-over on (agentPlus.takeOverFromPlusExtensions, src/take-over.js), the part
+ * moving to agent-plus through a take-over with nothing to take. While anything of Codex Plus's is there, nothing here
+ * writes the switch record, Codex's config.toml or the plans unless the take-over is on, and the only thing asked of
+ * Codex is that look, again only once config.toml or those folders change. While it is off the commands say so, and so
+ * does the row above the plan when the record gives the plugin to Agent Plus all the same. In Restricted Mode nothing
+ * runs until the workspace is trusted. takeOver() is what the take-over command runs.
  *
  *   planNotice()  the row above a Codex conversation's plan (docs/protocol.md planNotice), the first of: the take-over
  *                 stopped, the plugin is not installed, no Python, its hooks are not trusted, Codex Plus's plugin could
@@ -41,6 +45,7 @@ const path = require('path');
 const brand = require('../brand');
 const switchRecord = require('../shared/switch-record');
 const takeOver = require('../../../src/take-over');
+const pluginNames = require('../../../src/engines/codex/plugin-names');
 const tokenMode = require('../shared/token-mode');
 const runtime = require('../shared/python-runtime');
 const pythonOffer = require('../shared/python-offer');
@@ -164,13 +169,19 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   let review = [];
   /* config.toml as it was when Codex Plus's plugin was last found in it: while it is unchanged, so is that answer. */
   let seenConfig = null;
+  /* Whether the last look found nothing of Codex Plus's in Codex (noCodexPlus), and what was looked at then. */
+  let clean = false;
+  let seenTraces = null;
   let lastSaid = '';
   const problems = { takeOver: null, install: null, python: null, trust: null, legacy: null };
 
   const trusted = () => vscode.workspace.isTrusted !== false;
   const allowed = () => takeOver.allowed(vscode);
   const state = () => switchRecord.read(PART, { home });
-  const writable = () => trusted() && allowed() && state() === 'agent-plus';
+  /* Registering Agent Plus's own plugin takes nothing over when Codex holds nothing of Codex Plus's, so it goes ahead
+     with the take-over off; anything that Codex Plus left there waits for the take-over. */
+  const mayAct = () => allowed() || clean;
+  const writable = () => trusted() && mayAct() && state() === 'agent-plus';
   const ask = (kind, text, ...rest) => Promise.resolve(noticeTime[kind](vscode, text, ...rest)).catch(() => undefined);
   const tell = (text) => { ask('info', text); };
   const sayOnce = (line) => { if (line !== lastSaid) { lastSaid = line; say(line); } };
@@ -187,7 +198,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (!trusted()) return null;
     const s = state();
     const ours = s === 'migrating' || s === 'agent-plus';
-    if (!allowed()) return ours ? OFF_NOTICE : null;
+    if (!mayAct()) return ours ? OFF_NOTICE : null;
     if (!ours) return null;
     if (s === 'migrating') return problems.takeOver;
     return problems.takeOver || problems.install || problems.python || problems.trust || problems.legacy || null;
@@ -196,7 +207,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   let shownNotice = 'null';
   /* The context key of the commands and the row above the plan, after anything that can change them. */
   function note() {
-    const on = trusted() && allowed() && ['migrating', 'agent-plus'].includes(state());
+    const on = trusted() && mayAct() && ['migrating', 'agent-plus'].includes(state());
     if (on !== shownKey) { shownKey = on; Promise.resolve(vscode.commands.executeCommand('setContext', CONTEXT, on)).catch(() => {}); }
     const n = JSON.stringify(planNotice());
     if (n !== shownNotice) { shownNotice = n; changed.fire(); }
@@ -238,6 +249,24 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (!left) return false;
     if (left.length) { seenConfig = configStat(); return false; }
     return true;
+  }
+
+  const legacyPlanDirs = () => (codexHome ? pluginNames.LEGACY.map((l) => path.join(codexHome, 'plugins', 'data', l.dataDir)) : []);
+  const tracesStat = () => `${configStat()}|${legacyPlanDirs().filter((d) => fs.existsSync(d)).join(',')}`;
+  /*
+   * Whether Codex holds nothing of Codex Plus's: neither of its plugin ids nor its marketplace in config.toml, nothing
+   * else of its plugin (its cache, its hooks' trust), and none of its plan folders. Sets `clean`. While what it found
+   * last time is unchanged it does not ask Codex again. False whenever it cannot be told.
+   */
+  async function noCodexPlus(e) {
+    if (seenTraces !== null && seenTraces === tracesStat()) return (clean = false);
+    let st;
+    try { st = await e.pluginStatus({ python }); } catch (err) { sayOnce(`reading Codex's configuration failed: ${msgOf(err)}`); return (clean = false); }
+    if (st && st.home) codexHome = st.home;
+    const left = st && Array.isArray(st.legacyRegistered) ? st.legacyRegistered : null;
+    clean = !!left && !left.length && !(Array.isArray(st.legacy) ? st.legacy : []).length && !legacyPlanDirs().some((d) => fs.existsSync(d));
+    seenTraces = clean ? null : tracesStat();
+    return clean;
   }
 
   async function precopy(e) {
@@ -334,7 +363,12 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   async function pass(e, { by = 'host' } = {}) {
     if (!python) await locate();
     let s = state();
-    if (s === 'legacy') {
+    /* With the take-over off, only a Codex that holds nothing of Codex Plus's gets the plugin: an empty take-over. */
+    if (!allowed() && !(await noCodexPlus(e))) return s;
+    if (s === 'legacy' && !allowed()) {
+      await takeOverIn(e, by);
+      s = state();
+    } else if (s === 'legacy') {
       await precopy(e);
       if (await legacyGone(e)) { await takeOverIn(e, by); s = state(); }
     } else if (s === 'migrating') {
@@ -347,7 +381,9 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
 
   /* One pass; a pass already waiting or running is joined rather than run twice. */
   function sync(opts = {}) {
-    if (!trusted() || !allowed()) { note(); return Promise.resolve(null); }
+    if (!trusted()) { note(); return Promise.resolve(null); }
+    /* With the take-over off and what Codex Plus left unchanged since the last look, there is nothing to start Codex for. */
+    if (!allowed() && seenTraces !== null && seenTraces === tracesStat()) { note(); return Promise.resolve(null); }
     if (running) return running;
     running = run((e) => pass(e, opts))
       .catch((err) => { say(msgOf(err)); return null; })
@@ -431,7 +467,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   /* Whether a command can act now; says why not when it cannot. */
   function canAct({ migrating = false } = {}) {
     if (!trusted()) return false;
-    if (!allowed()) {
+    if (!mayAct()) {
       ask('info', OFF_TEXT, OPEN_SETTING).then((pick) => { if (pick === OPEN_SETTING) vscode.commands.executeCommand('workbench.action.openSettings', takeOver.SETTING); });
       return false;
     }
@@ -480,7 +516,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   }
 
   function tick() {
-    if (!trusted() || !allowed()) { note(); return; }
+    if (!trusted()) { note(); return; }
     const s = state();
     if (s === 'legacy' || s === 'migrating' || (s === 'agent-plus' && !keptOnce)) sync();
     else note();

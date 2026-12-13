@@ -118,9 +118,8 @@ function make({ config: cfg = { [TAKE_OVER]: true }, find = async () => PY, reco
 }
 const said = (t, text) => t.control.state.said.filter((s) => s.message.includes(text));
 
-test('with agentPlus.takeOverFromPlusExtensions off, nothing is asked of Codex and no file is written, in any state of the codex part', async () => {
+test('with agentPlus.takeOverFromPlusExtensions off and Codex Plus\'s plugin in Codex, Codex is only looked at and no file is written, in any state of the codex part', async () => {
   const t = make({ config: {} });
-  t.f.st.registered = [];
   const before = files(t.home, t.codexHome, t.storage);
   await t.plan.start();
   await t.plan.sync();
@@ -128,8 +127,10 @@ test('with agentPlus.takeOverFromPlusExtensions off, nothing is asked of Codex a
   t.control.setConfig(KEYS.timeZone, false);
   await t.plan.writeZone('Europe/Paris');
   await t.plan.whenIdle();
-  assert.deepEqual([t.f.opens, t.f.calls, files(t.home, t.codexHome, t.storage), t.plan.planNotice(), t.control.state.context[CONTEXT]],
-    [0, [], before, null, false], 'legacy: no session, no call, no file, no row');
+  assert.deepEqual([t.f.opens, t.f.names(), files(t.home, t.codexHome, t.storage), t.plan.planNotice(), t.control.state.context[CONTEXT]],
+    [1, ['pluginStatus'], before, null, false], 'legacy: one look at what Codex holds, no write, no file, no row');
+  t.f.calls.length = 0;
+  t.f.opens = 0;
 
   for (const state of ['migrating', 'agent-plus']) {
     fs.writeFileSync(path.join(t.home, 'switch.json'), JSON.stringify({ format: 1, parts: { codex: { state, since: 1, by: 'host' } } }));
@@ -138,13 +139,36 @@ test('with agentPlus.takeOverFromPlusExtensions off, nothing is asked of Codex a
     for (const id of Object.values(COMMANDS)) assert.equal(await t.control.state.handlers[id](), false, `${id} refuses`);
     await t.plan.writeZone('Europe/Paris');
     await t.plan.whenIdle();
-    assert.deepEqual([t.f.opens, t.f.calls, files(t.home, t.codexHome, t.storage), t.partOf().state], [0, [], now, state],
-      `${state}: still no session, no call and no file, and the record is left as it was`);
+    assert.deepEqual([t.f.writes(), files(t.home, t.codexHome, t.storage), t.partOf().state], [[], now, state],
+      `${state}: still no write and no file, and the record is left as it was`);
     const row = t.plan.planNotice();
     assert.deepEqual([!!row, row && row.command, row && row.arguments], [true, 'workbench.action.openSettings', [TAKE_OVER]],
       `${state}: the row above the plan says the take-over is off, and opens the setting`);
   }
   assert.ok(said(t, TAKE_OVER).length >= 3, 'each command says the setting is off');
+  t.plan.dispose();
+});
+
+test('with the take-over off and nothing of Codex Plus\'s in Codex, the plugin is registered all the same, through a take-over with nothing to take', async () => {
+  const t = make({ config: {} });
+  t.f.st.registered = [];
+  await t.plan.start();
+  await t.plan.whenIdle();
+  assert.deepEqual([t.partOf() && t.partOf().state, t.f.names().includes('migratePlugin'), t.f.names().includes('precopyLegacyPlans'), t.f.st.current, t.f.st.loaded],
+    ['agent-plus', true, false, true, true], 'the part moves to agent-plus and the plugin is installed and loaded, with nothing copied aside');
+  assert.equal(t.f.names().includes('writePluginSettings'), true, 'and what a window does for the plugin follows, config.json among it');
+  t.plan.dispose();
+});
+
+test('with the take-over off, a plan folder Codex Plus left counts as its own: nothing is registered while it is there', async () => {
+  const t = make({ config: {} });
+  t.f.st.registered = [];
+  fs.mkdirSync(path.join(t.codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus'), { recursive: true });
+  await t.plan.start();
+  await t.plan.sync();
+  await t.plan.whenIdle();
+  assert.deepEqual([t.f.writes(), t.partOf(), t.f.names().filter((n) => n === 'pluginStatus').length], [[], null, 1],
+    'no write and no switch record, and Codex is not asked again while that folder and config.toml stay as they are');
   t.plan.dispose();
 });
 
