@@ -184,7 +184,7 @@ function deleteDue(row, { days, on = true, now = Date.now() } = {}) {
   return at !== null && now >= at && !deleteBlocker(row);
 }
 
-/* Within this long of its deletion an archived row's countdown takes the theme's warning colour. */
+/* An archived row's countdown takes the theme's warning colour while the time it shows is this long or less. */
 const SOON_MS = 7 * DAY_MS;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
@@ -197,9 +197,9 @@ function dayOf(ms, now) {
 /*
  * What the Archived section shows of when the list deletes a conversation on its own (deleteDueAt, deleteDue): for one
  * it will delete, `left` is the time to go in days, else hours, else minutes ("23d", "5h", "0m" once due), `soon` is
- * true while what it shows is within SOON_MS, and `hover` gives the date and the rule. For one it will not delete when due, `left` is ''
- * and `hover` says why: deletion is off, the conversation is pinned, or it is past due but open or running. Null for a
- * row that is not archived or has no time to count from.
+ * true while what it shows is within SOON_MS, and `hover` gives the date and the rule. For one it will not delete when
+ * due, `left` is '' and `hover` says why: deletion is off, the conversation is pinned, or it is past due but open or
+ * running. Null for a row that is not archived or has no time to count from.
  */
 function deletionOf(row, { days, on = true, now = Date.now() } = {}) {
   if (!row || !row.archived) return null;

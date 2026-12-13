@@ -52,7 +52,7 @@ Each header shows how many rows match your [current filter](#narrow-the-list). C
 | Window or terminal icon | It is open in another VS Code window, or in a terminal or another program |
 | Pin | You pinned it |
 | Envelope | It has a reply you have not read |
-| Time | How long ago its last message came: `now`, `5m`, `2h`, `3d`, `2mo`, `1y`; in Recently closed, how long ago it closed: `closed 5m`; in Archived, how long until the list deletes it: `23d left`, or `5h left` in its last day, in the theme's warning colour in its last seven days (see [Archive and delete conversations](archive-and-delete.md)) |
+| Time | How long ago its last message came: `now`, `5m`, `2h`, `3d`, `2mo`, `1y`; in Recently closed, how long ago it closed: `closed 5m`; in Archived, how long until the list deletes it: `23d left`, or `5h left` in its last day, in the theme's warning colour from `7d left` on (see [Archive and delete conversations](archive-and-delete.md)) |
 
 A conversation counts as read after it stays in front for 1.5 seconds. A row is dimmed if the conversation is open somewhere else. If the conversation is open only in a terminal or another program, the pointer changes to a circle with a slash through it when you hover over the row.
 
@@ -83,11 +83,11 @@ A row's details appear after your pointer rests on it for 600 ms.
 | `Codex · Ungrouped` | Always: the agent and the section |
 | `Session ID: <id>` | Always |
 | `Started <date and time>`, `Last active <date and time>` | When its agent reports them |
+| `Deleted on Jan 5 (in 23 days): 90 days after it was archived or last active, whichever is later` | In Archived, when the list will delete it; when it won't, why: `Not deleted automatically: it is pinned`, or that automatic deletion is off, or that it goes once it is closed or stops |
 | `A dialog waits for you`, `Asked you a question and stopped`, `Asked you a question and is still working`, `A turn is running`, `Background work is running` | When the row has a dot |
 | `Supervisors: <title> (lead); observing: <title>` | When other conversations supervise it, lead first: `no lead` when it has only observers, and `not open` after a supervisor that no VS Code window shows |
 | `Open in this window`, `Open in the VS Code window "<name>"`, `Runs in <place>` | Where it is open, and where a turn runs |
 | `Worktree: <name>`, `Open in 2 processes at once` | When they apply |
-| `Deleted on Jan 5 (in 23 days): 90 days after it was archived or last active, whichever is later` | In Archived, when the list will delete it; when it won't, why: `Not deleted automatically: it is pinned`, or that automatic deletion is off, or that it goes once it is closed or stops |
 | Its agent's badges and extra lines | When its agent adds them |
 
 The details box appears below the row or, if there isn't room, above it. Buttons in the New bar and on each row show their names in a similar box after you hover for 400 ms.
