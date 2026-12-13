@@ -55,7 +55,7 @@ button {
   font: inherit;
   color: inherit;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   padding: 3px 10px;
   cursor: pointer;
@@ -250,7 +250,7 @@ body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned
   margin: 4px;
   padding: 4px 8px;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   font: inherit;
   font-size: 0.85em;
   color: var(--vscode-menu-background, var(--vscode-editor-background));
@@ -637,7 +637,7 @@ a.peer-name:focus-visible {
   padding: 8px;
   background: var(--vscode-textCodeBlock-background);
   border: 0.5px solid transparent;
-  border-radius: 4px;
+  border-radius: 8px;
   overflow-x: auto;
 }
 /* As in Claude Code a code block has a fill and no frame. Light themes give that fill the page's own grey, so there
@@ -865,7 +865,7 @@ body.vscode-high-contrast .exit-code {
   display: none;
   margin-top: 8px;
   border: 0.5px solid var(--box-edge);
-  border-radius: 5px;
+  border-radius: 8px;
   background: var(--vscode-editor-background);
   overflow: hidden;
 }
@@ -1130,7 +1130,7 @@ body.vscode-high-contrast .exit-code {
   padding: 3px 8px;
   text-align: left;
   border: 1px solid var(--rule);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--vscode-input-background);
 }
 .perm-actions button:hover {
@@ -1310,7 +1310,7 @@ body.vscode-high-contrast .exit-code {
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
   border: 1px solid var(--rule);
-  border-radius: 4px;
+  border-radius: 6px;
 }
 .q-errors:empty {
   display: none;
@@ -1381,7 +1381,7 @@ body.vscode-high-contrast .exit-code {
 .question.settled .q-form {
   padding: 6px 8px 2px;
   border: 0.5px solid var(--box-edge);
-  border-radius: 5px;
+  border-radius: 8px;
   background: var(--vscode-editor-background);
 }
 .question.settled .q-option {
@@ -1447,7 +1447,7 @@ body.vscode-high-contrast .exit-code {
   color: var(--vscode-errorForeground);
   background: var(--vscode-inputValidation-errorBackground);
   border-left: 3px solid var(--vscode-inputValidation-errorBorder);
-  border-radius: 3px;
+  border-radius: 6px;
 }
 .figures-row {
   margin: -4px 0 8px 30px;
@@ -1513,7 +1513,7 @@ body.hide-subagents .sub-fold .child {
   margin-top: 6px;
   padding: 6px 8px;
   border: 0.5px solid var(--box-edge);
-  border-radius: 5px;
+  border-radius: 8px;
   background: var(--vscode-editor-background);
   clear: both;
 }
@@ -1722,7 +1722,7 @@ button.rewind .codicon {
   width: auto;
   height: auto;
   margin: 6px 0;
-  border-radius: 4px;
+  border-radius: 8px;
 }
 .md img.reply-image.loading {
   min-width: 120px;
@@ -1735,7 +1735,7 @@ button.rewind .codicon {
   padding: 6px 10px;
   font-size: 0.92em;
   border: 1px dashed var(--rule);
-  border-radius: 4px;
+  border-radius: 8px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -1821,7 +1821,7 @@ body.vscode-light .rail-btn {
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
   border: 1px solid var(--vscode-input-border, var(--rule));
-  border-radius: 3px;
+  border-radius: 6px;
 }
 .outline-filter::placeholder {
   color: var(--vscode-input-placeholderForeground);
@@ -1955,7 +1955,7 @@ body.vscode-light .rail-btn {
   align-items: baseline;
   min-width: 0;
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--pill);
 }
 .chip-label {
@@ -2080,7 +2080,7 @@ body.vscode-high-contrast .input-marks .mention {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--vscode-foreground);
 }
 button.tool-btn:hover {
@@ -2231,7 +2231,7 @@ body.vscode-high-contrast .effort-step.current {
   height: 26px;
   padding: 0 8px 0 4px;
   font-size: var(--small);
-  border-radius: 5px;
+  border-radius: 6px;
   cursor: pointer;
 }
 .mode-pick:hover {
@@ -2252,7 +2252,7 @@ body.vscode-high-contrast .effort-step.current {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--vscode-button-background);
   color: var(--vscode-button-foreground);
 }
@@ -2351,7 +2351,7 @@ body.vscode-high-contrast .ring:not(.high) .fill {
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
   border: 1px solid var(--vscode-input-border, var(--rule));
-  border-radius: 3px;
+  border-radius: 6px;
 }
 .model-filter:focus {
   outline: 1px solid var(--vscode-focusBorder);
@@ -2388,7 +2388,7 @@ body.vscode-high-contrast .ring:not(.high) .fill {
   align-items: center;
   margin: 0 4px;
   padding: 5px 8px;
-  border-radius: 3px;
+  border-radius: 6px;
   cursor: pointer;
   min-width: 0;
 }
@@ -2450,7 +2450,7 @@ body.vscode-high-contrast .ring:not(.high) .fill {
   max-width: 260px;
   padding: 2px 2px 2px 2px;
   border: 1px solid var(--rule);
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--vscode-editor-background);
 }
 .att-chip img {
@@ -2616,7 +2616,7 @@ body.vscode-high-contrast .ring:not(.high) .fill {
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -2698,7 +2698,7 @@ body.vscode-high-contrast .ring:not(.high) .fill {
   color: var(--vscode-foreground);
   background-color: var(--vscode-menu-background, #252526);
   border: 1px solid var(--edge);
-  border-radius: 4px;
+  border-radius: 6px;
 }
 .map-card[data-item] {
   cursor: pointer;
@@ -2770,7 +2770,7 @@ body.vscode-high-contrast .ring:not(.high) .fill {
   color: inherit;
   background: transparent;
   border: 1px solid var(--edge);
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
 }
 .map-act:hover:not(:disabled):not(.off) {
