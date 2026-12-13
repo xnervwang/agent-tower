@@ -32,7 +32,7 @@ How an extension shows its agent's conversations in Agent Plus (`xnervwang.agent
 | Activity bar container | `agentPlus` |
 | Panel container | `agentPlusPanel` |
 | Views | `agentPlus.workPlan`, `agentPlus.conversations`, `agentPlus.answer` |
-| Context key | `agentPlus.alone`: set to true only once the core finds nothing installed that depends on it and no source registered. The views, the status bar entries and the commands are hidden by `!agentPlus.alone`, so an unset key shows them: the key does not exist until the core has activated, and a window's panel is put back before that |
+| Context key | `agentPlus.alone`: set to true only once the core finds nothing installed that depends on it and no source registered. The core counts its own chat pages as using it, so it does not set the key. The views, the status bar entries and the commands are hidden by `!agentPlus.alone`, so an unset key shows them: the key does not exist until the core has activated, and a window's panel is put back before that |
 | Commands | `agentPlus.*` |
 | Settings | `agentPlus.tokenMode`, `agentPlus.workPlanView`, `agentPlus.conversationsView`, `agentPlus.notifications.*`, `agentPlus.webviewRequestLimit`, `agentPlus.messages.maxInARow` |
 

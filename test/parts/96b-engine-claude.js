@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The Claude Code engine (src/engines/claude/): what it starts the program with, the stream-json protocol, the
- * program's messages as agent events, Claude Code's transcripts, and the engine's conversations against a stand-in
- * program (fakeProgram below, run by Node). The messages are shaped like those of Claude Code 2.1.346 run with
+ * The Claude Code engine (src/engines/claude/): the program's arguments, the stream-json protocol, the program's
+ * messages as agent events, Claude Code's transcripts, and the engine's conversations, run against a
+ * stand-in program (fakeProgram below). The messages are shaped like those of Claude Code 2.1.346 run with
  * --include-partial-messages and --replay-user-messages, with made-up ids.
  */
 const fs = require('fs');
@@ -14,18 +14,20 @@ const path = require('path');
 const { PassThrough } = require('stream');
 
 /*
- * The stand-in for the claude program, written to a file and run by Node. It answers the control requests the engine
- * sends and plays one turn per user message, chosen by the message's text:
+ * The stand-in answers the control requests the engine sends and plays one turn per user message, chosen by the
+ * message's text:
  *
- *   tool: <command>   a Bash call that asks for permission; allowed it prints <command>'s words, denied it fails
- *   ask               an AskUserQuestion call; the reply names the answer it was given
+ *   tool: <command>   a Bash call that asks for permission; if allowed, its result is <command> without `echo `,
+ *                     if denied, an error
+ *   ask               an AskUserQuestion call; the reply says which option was chosen
  *   subagent          a Task call whose subagent replies, then the call's result
  *   slow              text every 100 ms until interrupted
  *   fail              a turn that ends with a throttling error
- *   crash             the process exits in the middle of the turn, with a word on stderr
+ *   crash             the process exits in the middle of the turn, with a line on stderr
  *   anything else     the reply "echo: <text>", streamed in two parts
  *
- * Its arguments, its folder and a few variables are appended to FAKE_CLAUDE_LOG as one JSON line per start.
+ * Its arguments, its folder and a few variables are appended to FAKE_CLAUDE_LOG as one JSON line per start, and each
+ * rename_session request adds a line there too.
  */
 function fakeProgram() {
   const fs = require('fs');
@@ -47,7 +49,7 @@ function fakeProgram() {
   const pendingAnswers = new Map();
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  /* Asks the adapter; a denial that also interrupts (as the adapter sends when a turn is stopped) stops the turn. */
+  /* A denial with `interrupt` set, which the engine sends on abort(), ends the turn. */
   function ask(request) {
     const requestId = id('perm');
     out({ type: 'control_request', request_id: requestId, request });
@@ -229,9 +231,9 @@ async function protocolPart({ eq, ok, bad, tmp, wait, root }) {
     const got = await a;
     const err = await b.catch((e) => e);
     eq([got, err.message, err.code, err.model, ia !== ib, t.p.waiting], [{ models: [1] }, 'Model "x" is restricted', 'restricted_by_org', 'y', true, 0],
-      'a success resolves with its response and an error rejects with its words, code and fields, whatever the order');
+      'a success resolves with its response and an error rejects with its message, code and fields, whatever the order');
     const slow = await t.p.request('interrupt', {}, { timeout: 30 }).catch((e) => e.code);
-    eq(slow, 'timeout', 'a request with no answer in time is rejected');
+    eq(slow, 'timeout', 'a request that times out is rejected');
   }
 
   /* Requests from the program */
@@ -259,7 +261,7 @@ async function protocolPart({ eq, ok, bad, tmp, wait, root }) {
     const e = await pending.catch((x) => x.code);
     const after = await t.p.request('interrupt').catch((x) => x.code);
     eq([e, after, t.p.closed, t.closedCount(), t.p.send({ type: 'user' })], ['closed', 'closed', true, 1, false],
-      'when the output ends, pending requests are rejected, new ones fail, nothing more is sent, and onClose runs once');
+      'when the output ends, requests fail, nothing more is sent and onClose runs once');
   }
 }
 
@@ -300,7 +302,7 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
         usage: { input_tokens: 5, output_tokens: 14, cache_read_input_tokens: 2100, cache_creation_input_tokens: 50 }, modelUsage: { 'claude-x': { contextWindow: 200000 } } },
     ]);
     eq(types(evs), ['userMessage', 'reasoning', 'reasoning', 'toolCall', 'usage', 'toolResult', 'text', 'text', 'usage', 'usage', 'turnEnd'],
-      'reasoning and text come from the deltas and not again from the whole blocks, the tool call from the whole block, its result from the user message');
+      'reasoning and text come from the deltas, not again from the whole blocks; the tool call comes from its whole block and its result from the user message');
     const by = (t) => evs.filter((e) => e.type === t);
     eq([by('userMessage')[0], by('toolCall')[0], by('toolResult')[0]],
       [{ type: 'userMessage', text: 'run it', at: AT, messageId: 'u-1' }, { type: 'toolCall', id: 'tu1', name: 'Bash', input: { command: 'ls', description: 'List' }, at: AT },
@@ -312,7 +314,7 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
       'usage gives the context each call took, and the result the cost and the model\'s context window; the turn ends with its own id');
     const second = feedAll(m, [{ type: 'result', subtype: 'success', stop_reason: 'end_turn', total_cost_usd: 0.4, usage: {}, session_id: S }]);
     eq([second.find((e) => e.type === 'usage').costUsd.toFixed(2), second[0].type, second[0].unsolicited],
-      ['0.15', 'turnStart', true], 'the next result\'s cost is what the turn added; a turn the program began itself starts as unsolicited');
+      ['0.15', 'turnStart', true], 'the next result\'s cost is what the turn added; a turn the program began on its own is marked unsolicited');
   }
 
   /* Without partial messages the whole blocks are the text */
@@ -336,7 +338,7 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
     const end = (fields) => { const x = M.createMapper({ now: () => AT }); x.startTurn('t'); return feedAll(x, [{ type: 'result', usage: {}, ...fields }]).pop(); };
     eq([end({ subtype: 'success', stop_reason: 'max_tokens' }).reason, end({ subtype: 'success', stop_reason: 'refusal' }).reason,
       end({ subtype: 'success', terminal_reason: 'aborted_tools' }).reason],
-    ['maxTokens', 'refused', 'aborted'], 'the stop reason maps to the turn\'s end, and an aborted ending is aborted whoever stopped it');
+    ['maxTokens', 'refused', 'aborted'], 'the stop reason maps to the turn\'s end, and a terminal_reason starting with aborted ends it as aborted even when it was not stopped from here');
     const kinds = [
       { api_error_status: 429, errors: ['Too many requests'] }, { api_error_status: 401, result: 'Invalid credentials' }, { api_error_status: 400, result: 'prompt is too long: 300000 tokens' },
       { api_error_status: 400, result: 'bad field' }, { api_error_status: 529, result: 'Overloaded' }, { result: 'Not logged in · Please run /login' },
@@ -358,7 +360,7 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
     eq(evs.map((e) => [e.type, e.childId || e.id, e.status || '', e.event ? e.event.type : '']),
       [['toolCall', 'task1', '', ''], ['subagent', 'task1', 'running', ''], ['subagent', 'task1', 'running', 'text'], ['subagent', 'task1', 'running', 'toolCall'],
         ['toolResult', 'task1', '', ''], ['subagent', 'task1', 'done', '']],
-    'a Task call starts a subagent titled by its description; its own text and calls are its events; its result ends it');
+    'a Task call starts a subagent, whose text and calls become its events until the call\'s result ends it');
     eq(evs[1].title, 'Find files', 'the subagent is titled by the call\'s description');
   }
 
@@ -376,7 +378,7 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
     eq(evs, [{ type: 'commands', commands: [{ name: 'review', description: 'Review' }] }, { type: 'compaction', status: 'running' },
       { type: 'compaction', status: 'completed', id: 'cb1' }, { type: 'retry', attempt: 2, at: AT, waitMs: 4000, error: { kind: 'unavailable', message: 'Claude Code ended the turn with an error.' } },
       { type: 'notice', level: 'warning', text: 'Model "x" is restricted. Using y instead.', at: AT }],
-    'commands, compaction, retries and the program\'s warnings become events, and hook messages none');
+    'commands, compaction, retries and the program\'s warnings become events; hook messages are dropped');
   }
 
   /* Permission requests */
@@ -390,7 +392,7 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
     ].map(M.permissionOf);
     eq(kinds.map((k) => [k.kind, k.path || k.command || '', k.summary]),
       [['write', '/w/a.txt', 'a.txt'], ['edit', '/w/b.js', 'Edit'], ['command', 'rm -rf build', 'Remove the build'], ['read-outside', '/etc/hosts', 'Read'], ['other', '', 'WebFetch']],
-      'a write, an edit, a command, a read outside the folder and anything else are told apart, with their path or command');
+      'permissionOf gives a write, an edit, a command, a read outside the folder and any other request their own kind, with the path or command');
     eq([kinds[1].diff, kinds[4].detail], [{ path: '/w/b.js', before: 'x', after: 'y' }, '{"url":"https://example.com"}'], 'an edit carries its change and any other request its input');
   }
 }
@@ -427,11 +429,11 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
   fs.writeFileSync(path.join(dir, `${C}.jsonl`), rec({ type: 'queue-operation', operation: 'enqueue' }) + '\n');
   fs.writeFileSync(path.join(dir, 'not-a-session.jsonl'), user('x', 1) + '\n');
 
-  eq(S.projectName(cwd), cwd.replace(/[^a-zA-Z0-9]/g, '-'), 'the project folder is named after the working folder, every other character a dash');
+  eq(S.projectName(cwd), cwd.replace(/[^a-zA-Z0-9]/g, '-'), 'the project folder is named after the working folder, with a dash for each character that is not a letter or a digit');
   const listed = S.list(cwd, { env });
   eq(listed.map((s) => [s.id, s.title, new Date(s.createdAt).toISOString().slice(11, 16), new Date(s.lastActiveAt).toISOString().slice(11, 16)]),
     [[B, 'Renamed', '10:08', '10:09'], [A, 'Files in the folder', '10:00', '10:07']],
-    'the list has the conversations with messages, the last active first, started at their first record, titled by a rename, else the title Claude Code gave, else the first prompt');
+    'the list has the conversations with messages, most recently active first, with their start and last activity times and the title from a rename or else from Claude Code');
   eq([S.transcriptOf(A, { cwd, env }), S.transcriptOf(B, { env }), S.transcriptOf('nope', { env })], [path.join(dir, `${A}.jsonl`), path.join(dir, `${B}.jsonl`), ''],
     'a transcript is found by its session id, in the working folder\'s project folder or any other');
 
@@ -440,7 +442,7 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     [['turnStart', 'replay-1'], ['userMessage', 'List the files'], ['reasoning', 'ok'], ['toolCall', 'Bash'], ['toolResult', 'a.txt'], ['text', 'There is a.txt.'],
       ['compaction', 'completed'], ['turnEnd', 'replay-1'], ['turnStart', 'replay-2'], ['userMessage', 'Now <b>bold</b> it'], ['text', 'Done.'], ['turnEnd', 'replay-2'], ['title', 'Files in the folder']],
     'the history replays each typed message as a turn with its replies and tools, leaves out model-only, subagent and interruption records, marks the compaction, and ends with the title');
-  eq([evs[0].modelId, evs[1].messageId], ['claude/claude-x', 'u-1'], 'a replayed turn names its model, and a message keeps its id');
+  eq([evs[0].modelId, evs[1].messageId], ['claude/claude-x', 'u-1'], 'the replay keeps the model of each turn and the id of each message');
 
   {
     const D = '55555555-5555-4555-8555-555555555555';
@@ -462,10 +464,10 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
       [['turnStart', ''], ['userMessage', '/review the parser'], ['text', 'Looking.'], ['turnEnd', 'endTurn'], ['turnStart', ''], ['userMessage', 'Count to a million'], ['text', '1 2 3'],
         ['turnEnd', 'aborted'], ['compaction', 'Summary: counted to three.'], ['turnStart', ''], ['userMessage', 'What is this?'], ['text', 'A square.'], ['turnEnd', 'endTurn'],
         ['usage', 1000], ['title', 'Counting']],
-      'a slash command shows as typed and its output not at all, a stopped turn ends as aborted, a compaction carries its summary, and the last call\'s usage and the title close the replay');
+      'a slash command shows as typed without its output, a stopped turn ends as aborted, a compaction carries its summary, and the last call\'s usage and the title close the replay');
     const img = h.find((e) => e.text === 'What is this?');
     const last = h.filter((e) => e.type === 'turnStart').pop();
-    eq([img.attachments, last.modelId, last.effort], [[{ kind: 'image', name: 'image 1' }], 'claude/claude-y', 'high'], 'a message with an image names it, and a turn its model and effort');
+    eq([img.attachments, last.modelId, last.effort], [[{ kind: 'image', name: 'image 1' }], 'claude/claude-y', 'high'], 'a message with an image lists it as an attachment, and a replayed turn names its model and effort');
     eq(S.userMessagesOf(path.join(dir, `${D}.jsonl`)).map((m) => [m.messageId, m.text]), [['u-1', '/review the parser'], ['u-3', 'Count to a million'], ['u-img', 'What is this?']],
       'the user\'s messages are listed with their ids');
   }
@@ -484,7 +486,7 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     const long = path.join(path.sep, 'x'.repeat(240));
     const longDir = path.join(config, 'projects', S.projectName(long).slice(0, 200) + '-abc123');
     fs.mkdirSync(longDir, { recursive: true });
-    eq(S.projectFolders(long, { env }), [longDir], 'a working folder whose name is too long is found by the first 200 characters and the hash after them');
+    eq(S.projectFolders(long, { env }), [longDir], 'the project folder of a working folder with a long name is found by its first 200 characters and the hash after them');
   }
 
   {
@@ -524,13 +526,13 @@ async function launchPart({ eq, root }) {
   eq(a.slice(L.STREAM_ARGS.length), ['--session-id', SID, '--model', 'sonnet', '--effort', 'high', '--permission-mode', 'acceptEdits'],
     'a new conversation starts with its session id, the model, effort and permission mode');
   eq(L.argsFor({ session: { resume: SID, id: SID }, effort: 'huge', permissionMode: 'yolo' }).slice(L.STREAM_ARGS.length), ['--resume', SID],
-    'an existing conversation is resumed, and an effort or mode the program does not take is left out');
+    'an existing conversation is resumed, and an unknown effort or permission mode is left out');
   eq(['--include-partial-messages', '--permission-prompt-tool=stdio', '--setting-sources=user,project,local', '--replay-user-messages'].every((x) => L.STREAM_ARGS.includes(x)), true,
     'the program streams partial messages, asks permission over stdio, reads the user\'s, project\'s and local settings, and echoes messages back');
   const base = { PATH: '/bin', CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: SID, CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_CODE_USE_BEDROCK: '1', AWS_PROFILE: 'work' };
   const clean = L.cleanEnv(base);
   eq([clean.CLAUDECODE, clean.CLAUDE_CODE_SESSION_ID, clean.CLAUDE_CODE_ENTRYPOINT, clean.CLAUDE_CODE_USE_BEDROCK, clean.AWS_PROFILE], [undefined, undefined, undefined, '1', 'work'],
-    'the variables of a parent conversation are not passed on, and the rest are');
+    'only the variables of a parent conversation are dropped');
   const l = launchOf({ name: 'Mine', program: '/opt/wrap', args: ['--aws-profile', 'test'], env: { AWS_REGION: 'us-west-2', AWS_PROFILE: 'other' } },
     { program: '/found/claude', args: L.argsFor({ session: { resume: SID } }), baseEnv: clean });
   eq([l.command, l.args.slice(0, 3), l.args.slice(-2), l.env.AWS_REGION, l.env.AWS_PROFILE], ['/opt/wrap', ['--aws-profile', 'test', '--output-format'], ['--resume', SID], 'us-west-2', 'other'],
@@ -578,7 +580,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
         [['--session-id', c.id], null, null, 'Fake', true], 'a new conversation starts the channel\'s program with the id chosen here, in its folder, without a parent conversation\'s variables');
       eq([c.commands(), c.options().map((o) => [o.id, o.values.map((v) => v.value).join(',')]), c.getModel(), c.status],
         [[{ name: 'review', description: 'Review the changes' }], [['effort', ',low,medium,high'], ['mode', 'default,acceptEdits,plan,auto,bypassPermissions']], 'claude/claude-fake-1', 'idle'],
-        'the commands and models the program announced give the slash commands, the effort levels of the model and the permission modes; one channel offers no choice of it');
+        'the slash commands and the model\'s effort levels come from the program\'s answer to initialize; with a single channel the options have no channel choice');
       const usage = evs.filter((e) => e.type === 'usage').pop();
       eq([usage.costUsd, usage.contextWindow], [0.01, 200000], 'the turn\'s cost and the model\'s context window are reported');
       const models = await engine.listModels();
@@ -586,14 +588,14 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
         'once a conversation has started, the models are those the program announced, kept for later');
       const listed = await engine.listSessions();
       eq([listed.length, listed[0].id, listed[0].status, listed[0].channel, changes.some((x) => !x.sessionId), changes.some((x) => x.sessionId === c.id), await engine.owns(c.id)],
-        [1, c.id, 'idle', 'Fake', true, true, true], 'the conversation is listed, the list hears of it and of its changes, and the engine owns its id');
+        [1, c.id, 'idle', 'Fake', true, true, true], 'the conversation is listed, onDidChangeSessions reports it and its changes, and the engine owns its id');
     }
 
     for (const [decision, reply, isError] of [['allowOnce', 'ran it', false], ['allowSession', 'ran it and kept the rule', false], ['deny', 'it was denied', true]]) {
       const n = events.length;
       const off = c.on((ev) => {
         if (ev.type !== 'permission') return;
-        if (ev.request.kind === 'command' && ev.request.command === 'echo hi' && ev.request.tool === 'Bash' && ev.toolId && c.status === 'waiting' && c.waitingKind === 'permission') ok(`${decision}: the prompt names the command, the tool by its own name and the call, with the conversation waiting`);
+        if (ev.request.kind === 'command' && ev.request.command === 'echo hi' && ev.request.tool === 'Bash' && ev.toolId && c.status === 'waiting' && c.waitingKind === 'permission') ok(`${decision}: the permission request carries the command, the tool name Bash and the call's id, and the conversation waits for permission`);
         else bad(`${decision}: the prompt is ${JSON.stringify(ev)}, the conversation ${c.status}`);
         c.respondPermission(ev.requestId, decision);
       });
@@ -603,7 +605,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const settled = evs.find((e) => e.type === 'permissionSettled');
       const result = evs.find((e) => e.type === 'toolResult');
       eq([evs.filter((e) => e.type === 'toolCall').map((e) => e.name), settled && settled.decision, result && result.isError, evs.filter((e) => e.type === 'text').map((e) => e.delta).join('')],
-        [['Bash'], decision, isError, reply], `${decision}: the tool call shows, the answer goes back, and the reply follows from it`);
+        [['Bash'], decision, isError, reply], `${decision}: the tool call, the settled decision, the tool result and the reply all follow the decision`);
     }
 
     {
@@ -632,12 +634,12 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
 
     {
       await c.setModel('claude/claude-fake-2');
-      eq([c.getModel(), c.options().map((o) => o.id)], ['claude/claude-fake-2', ['mode']], 'a model is changed in the running program, and one without effort levels offers none');
+      eq([c.getModel(), c.options().map((o) => o.id)], ['claude/claude-fake-2', ['mode']], 'a model is changed in the running program, and a model without effort levels gets no effort option');
       const refused = await c.setModel('restricted').then(() => '', (e) => e.message);
-      eq([refused.includes('restricted by your organization'), c.getModel()], [true, 'claude/claude-fake-2'], 'a model the program refuses keeps the one in use and says why');
+      eq([refused.includes('restricted by your organization'), c.getModel()], [true, 'claude/claude-fake-2'], 'when the program refuses a model, the one in use stays and the error says why');
       await c.setOption('mode', 'acceptEdits');
       const err = await c.setOption('effort', 'huge').then(() => '', (e) => e.message);
-      eq([c.options().find((o) => o.id === 'mode').value, err], ['acceptEdits', 'Unknown effort: huge'], 'the permission mode changes, and an effort the program does not take is refused');
+      eq([c.options().find((o) => o.id === 'mode').value, err], ['acceptEdits', 'Unknown effort: huge'], 'the permission mode changes, and an unknown effort is refused');
       await c.setModel('claude/default');
       await c.setOption('effort', 'high');
       const high = c.options().find((o) => o.id === 'effort').value;
@@ -649,7 +651,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
 
     {
       const end = await withTimeout(c.send('fail'), 20000, 'the failed turn');
-      eq([end.reason, end.error && end.error.kind], ['error', 'throttled'], 'a turn the model call failed ends with the kind of error');
+      eq([end.reason, end.error && end.error.kind], ['error', 'throttled'], 'a turn whose model call was throttled ends with an error of kind throttled');
       const before = starts().length;
       const crash = await withTimeout(c.send('crash'), 20000, 'the crash');
       eq([crash.reason, crash.error && crash.error.message, c.running()], ['error', 'fake: lost the connection to the model', false],
@@ -663,7 +665,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     {
       chans = [channel('Fake'), channel('Other')];
       eq(c.options()[0], { id: 'channel', name: 'Channel', value: 'Fake', values: [{ value: 'Fake', name: 'Fake' }, { value: 'Other', name: 'Other' }] },
-        'with more than one channel, the conversation offers the choice of it');
+        'with more than one channel, the conversation offers a choice of channel');
       const before = starts().length;
       await c.setOption('channel', 'Other');
       await wait(300);
@@ -678,7 +680,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const [a, b] = await withTimeout(Promise.all([c.send('one'), c.send('two')]), 20000, 'two messages');
       eq([a.reason, b.reason, since(n).filter((e) => e.type === 'text').map((e) => e.delta).join('')], ['endTurn', 'endTurn', 'echo: oneecho: two'], 'a message sent while a turn runs waits for it');
     }
-    eq([await engine.session(c.id, { cwd }) === c, await engine.runningElsewhere(c.id)], [true, ''], 'the engine hands out the conversation it runs, which is not running elsewhere');
+    eq([await engine.session(c.id, { cwd }) === c, await engine.runningElsewhere(c.id)], [true, ''], 'session() returns the running conversation, and runningElsewhere() gives \'\' for it');
     await engine.renameSession(c.id, 'Named here');
     eq([renames().pop(), c.title], [{ pid: c.pid(), renamed: 'Named here', session: c.id }, 'Named here'], 'a running conversation is renamed through its program');
   } finally {
@@ -702,11 +704,11 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     const e4 = createEngine({ env, storageDir, channels: () => [channel('Fake')] });
     try {
       eq([e4.canRename(), e4.canFork(), (await e4.userMessages(sid)).map((m) => [m.messageId, m.text])], [true, true, [['m1', 'First question'], ['m2', 'Second question']]],
-        'the engine renames and copies conversations, and lists the messages the user typed');
+        'canRename() and canFork() are true, and userMessages() lists the typed messages with their ids');
       await e4.renameSession(sid, 'Kept title');
       const row = (await e4.listSessions()).find((r) => r.id === sid);
       eq([fs.readFileSync(file, 'utf8').trim().split('\n').pop(), row && row.title], [JSON.stringify({ type: 'custom-title', customTitle: 'Kept title', sessionId: sid }), 'Kept title'],
-        'a conversation no process runs is renamed with a custom-title record, and the list shows the new title');
+        'renaming a conversation no process runs appends a custom-title record, and the list shows the new title');
       const before = starts().length;
       const copy = await e4.forkSession(sid);
       const copied = (await copy.history()).filter((x) => x.type === 'userMessage').map((x) => x.text);
@@ -720,10 +722,10 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       await withTimeout(fresh.send('hi'), 20000, 'the renamed new one');
       await wait(200);
       eq([renames().pop(), fresh.title], [{ pid: fresh.pid(), renamed: 'Before the first message', session: fresh.id }, 'Before the first message'],
-        'a new conversation renamed before its first message is renamed once its program has started');
+        'a title set before the first message reaches the program once it has started');
       await e4.deleteSession(sid);
       eq([fs.existsSync(file), fs.existsSync(path.join(proj, sid)), (await e4.listSessions()).some((r) => r.id === sid)], [false, false, false],
-        'deleting a conversation removes its transcript and the folder of its subagents, and the list no longer has it');
+        'deleting a conversation removes its transcript and its subagents\' folder and drops it from the list');
       const running = await e4.createSession(cwd, {});
       await withTimeout(running.send('hi'), 20000, 'the one to delete');
       const runFile = path.join(proj, `${running.id}.jsonl`);
@@ -740,7 +742,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     const e5 = createEngine({ env, storageDir, channels: () => [{ name: 'Signed out', program: process.execPath, args: ['-e', 'process.stderr.write("Not logged in \u00b7 Please run /login\\n"); process.exit(1)', '--'], env: {} }] });
     const d = await e5.createSession(cwd, {});
     const end = await withTimeout(d.send('hi'), 20000, 'the signed-out start');
-    eq([end.reason, end.error && end.error.kind, end.error && end.error.message], ['error', 'auth', 'Not logged in · Please run /login'], 'a program that is not signed in ends the turn with an error of kind auth and its own words');
+    eq([end.reason, end.error && end.error.kind, end.error && end.error.message], ['error', 'auth', 'Not logged in · Please run /login'], 'a program that is not signed in ends the turn with an auth error carrying the program\'s message');
     await e5.dispose();
   }
 
@@ -749,7 +751,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     fs.mkdirSync(path.join(config, 'sessions'), { recursive: true });
     fs.writeFileSync(path.join(config, 'sessions', `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: other, kind: 'interactive', entrypoint: 'claude-vscode' }));
     const e2 = createEngine({ env, storageDir, channels: () => [channel('Fake')] });
-    eq(await e2.runningElsewhere(other), 'Claude Code\'s panel', 'a conversation another process has open is named where it runs');
+    eq(await e2.runningElsewhere(other), 'Claude Code\'s panel', 'for a conversation another process has open, the engine names where it runs');
     const refusals = [];
     for (const call of [() => e2.renameSession(other, 'x'), () => e2.deleteSession(other), () => e2.forkSession(other)]) {
       refusals.push(await call().then(() => 'done', (err) => err.code));
@@ -759,7 +761,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     const d = await e2.session(other, { cwd });
     const end = await withTimeout(d.send('hi'), 10000, 'the refused start');
     eq([end.reason, end.error && end.error.kind, /open in Claude Code's panel/.test(end.error && end.error.message), starts().length - before], ['error', 'permission', true, 0],
-      'and one that was handed out before is not started either, and its turn says why');
+      'and a Conversation of it that the engine hands out does not start the program; its turn says why');
     await e2.dispose();
   }
 
@@ -793,7 +795,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     const busy = '66666666-6666-4666-8666-666666666666';
     fs.mkdirSync(path.join(own, 'sessions'), { recursive: true });
     fs.writeFileSync(path.join(own, 'sessions', `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: busy, kind: 'interactive', entrypoint: 'cli' }));
-    eq(await e6.runningElsewhere(busy), 'a terminal', 'a process that has a conversation of that folder open counts as elsewhere');
+    eq(await e6.runningElsewhere(busy), 'a terminal', 'a process listed in that folder\'s sessions folder counts as running the conversation elsewhere');
     await e6.dispose();
   }
 
@@ -811,7 +813,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     const end = await withTimeout(d.send('first'), 20000, 'the first message after a restart');
     const s = starts()[before] || { args: [] };
     eq([d.id, end.reason, s.args.includes('--resume'), s.args[s.args.indexOf('--session-id') + 1], s.args[s.args.indexOf('--effort') + 1]], [id, 'endTurn', false, id, 'high'],
-      'and its first message starts it as a new conversation under the same id, with the effort it was started with');
+      'and its first message starts it under the same id, with the effort it was created with');
     await again.dispose();
   }
 
@@ -822,7 +824,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     d.on((ev) => { if (ev.type === 'turnEnd') ends.push(ev); });
     const end = await withTimeout(d.send('hi'), 10000, 'the missing program');
     await wait(100);
-    eq([end.reason, /could not be started/.test(end.error && end.error.message), ends.length], ['error', true, 1], 'a program that does not start ends the turn once, with why');
+    eq([end.reason, /could not be started/.test(end.error && end.error.message), ends.length], ['error', true, 1], 'a program that does not start ends the turn once, saying why');
     await e3.dispose();
   }
 

@@ -1284,7 +1284,8 @@ details.reasoning .md {
   opacity: 0.55;
 }
 
-/* An answered question keeps the choices picked, as Claude Code's does; Show all options brings back the others. */
+/* An answered question shows only the choices picked, like Claude Code's panel; Show all options brings back the
+   others. */
 .question.settled:not(.q-all) .q-option:has(input:not(:checked):not([data-bool])) {
   display: none;
 }
@@ -2987,8 +2988,7 @@ button.fork .codicon {
   min-width: 0;
 }
 
-/* A rounder, lifted look than Claude Code's panel: the message box floats over the conversation with a soft shadow
-   and glows when focused, and your messages have rounder corners. */
+/* Rounder than Claude Code's panel. */
 #composer {
   border-radius: 12px;
   box-shadow: 0 4px 18px rgba(0, 0, 0, .22);
@@ -3007,25 +3007,23 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   padding: 6px 10px 6px 12px;
   border-radius: 10px;
 }
-/* The row that ends a reply gives the time and the turn's figures a line of their own, so the reply's last words start
-   at the left edge rather than beside a long line of numbers. */
+/* Under a reply the time takes a line of its own, so neither the reply's last words nor its headings, tables and
+   lists wrap around it. */
 .tl > .meta.with-figures {
   float: none;
   display: block;
   margin-right: 0;
 }
-/* A reply's rows put the time on a line of its own, so headings, tables and lists start at the left edge instead of
-   flowing around it. */
 .msg.reply.tl > .meta {
   float: none;
   display: block;
   margin-right: 0;
 }
-/* Prose stays a readable width in a wide editor; code blocks and tables may use the whole row. */
+/* A readable line length for prose in a wide editor. */
 .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
   max-width: 760px;
 }
-/* The empty page's latest conversations, which can be clicked though the rest of the welcome cannot. */
+/* The empty page's latest conversations. #welcome lets the pointer through; this list takes clicks. */
 #recent {
   pointer-events: auto;
   display: flex;
@@ -3093,11 +3091,11 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 #toBottom:hover {
   background: var(--vscode-list-hoverBackground);
 }
-/* The channel the agent's program starts on, shown when the agent has more than one. */
+/* The channel picker, hidden when the agent has only one channel. */
 .mode-pick.channel-pick:has(#channel[hidden]) {
   display: none;
 }
-/* A code block's copy button stays in sight, a little faint, with the block's language beside it. */
+/* Code blocks show their copy button all the time, faded. */
 .code .copy {
   opacity: .55;
 }

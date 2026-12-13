@@ -5,23 +5,23 @@
 'use strict';
 /*
  * The agent behind the chat pages: Agent Plus's engines (src/engines/index.js at the extension's root), which put
- * OpenCode (chat/src/opencode/index.js, or the module AGENT_PLUS_CHAT_TEST_BACKEND names in the window tests), Claude
- * Code and Codex behind one set of calls. This file is the one place that knows that module's names; the rest of src/host/ sees:
+ * OpenCode (chat/src/opencode/index.js), Claude Code and Codex behind one set of calls. This file is the one place that
+ * knows that module's names; the rest of src/host/ sees:
  *
  *   listSessions()               Promise<SessionInfo[]>
  *   onDidChangeSessions(fn)      { dispose }
  *   createSession(cwd, opts)     Promise of the new session object
  *   renameSession(id, title)     Promise; OpenCode 1 refuses it
- *   canRename()                  whether this OpenCode can rename (version 2 or later); asking loads the module but does
- *                                not start OpenCode
+ *   canRename(id)                whether the conversation's engine can rename it; without an id, whether OpenCode can
+ *                                (version 2 or later). Asking loads the module but does not start OpenCode
  *   deleteSession(id)            Promise
- *   forkSession(id), canFork()   a copy of the whole conversation: Promise of { id, cwd }; whether OpenCode offers it
- *                                (known once it has started)
- *   forkBefore(id, messageId), canForkBefore()
+ *   forkSession(id), canFork(id) a copy of the whole conversation: Promise of { id, cwd }; whether its engine offers
+ *                                it (for OpenCode, known once it has started)
+ *   forkBefore(id, messageId), canForkBefore(id)
  *                                a copy of the history before one user message (OpenCode 2): Promise of { id, cwd, title }
  *   refreshModels()              Promise<ModelInfo[]> once OpenCode has started again, as after a provider sign-in; where
  *                                the module cannot load a new list, the one it already has
- *   rewindStage(id, messageId), rewindCommit(id), rewindClear(id), canRewind()
+ *   rewindStage(id, messageId), rewindCommit(id), rewindClear(id), canRewind(id)
  *                                rewinding to before a user message (OpenCode 2): stage restores the files and lists
  *                                them ({ messageId, tracked, files }), commit removes the messages, clear undoes stage
  *   userMessages(id)             Promise of [{ id, text, at }], the user's messages as OpenCode stored them
@@ -66,7 +66,6 @@ function normInfo(s) {
   };
   const tool = (s.waitingFor && s.waitingFor.tool) || s.waitingTool || '';
   if (s.open === true) out.open = true;
-  /* Which engine lists it (src/engines/index.js) and the channel it last ran on, when the engine knows them. */
   if (typeof s.engine === 'string' && s.engine) out.engine = s.engine;
   if (typeof s.channel === 'string' && s.channel) out.channel = s.channel;
   if (out.status === 'waiting') out.waitingFor = s.waitingFor && s.waitingFor.kind === 'question' ? { kind: 'question', tool: '' } : { kind: 'permission', tool: String(tool) };
@@ -141,9 +140,9 @@ function createBackend({ options = {}, load, onError } = {}) {
     dataPaths: () => call('dataPaths'),
     info: () => { try { return made && typeof made.info === 'function' ? made.info() || null : null; } catch (_) { return null; } },
     session: (id, opts) => call(typeof get().session === 'function' ? 'session' : 'openSession', id, opts || {}),
-    /* The engine of a conversation the backend has seen: 'opencode', 'claude', 'codex', or '' when not seen yet. */
+    /* 'opencode', 'claude' or 'codex', or '' for a conversation the backend has not listed or opened yet. */
     engineOf: (id) => { try { return made && typeof made.engineOf === 'function' ? String(made.engineOf(id) || '') : ''; } catch (_) { return ''; } },
-    /* The engines that loaded: [{ id, label, loginArgs, channels(), program() }] (src/engines/index.js). */
+    /* The engines that loaded: [{ id, label, loginArgs, channels(), program() }]. */
     engines: () => { try { const b = get(); return typeof b.engines === 'function' ? b.engines() : []; } catch (_) { return []; } },
     isChild: (id) => { try { return !!made && typeof made.isChild === 'function' && made.isChild(id) === true; } catch (_) { return false; } },
     listModels: () => call('listModels').then((l) => (Array.isArray(l) ? l : [])),

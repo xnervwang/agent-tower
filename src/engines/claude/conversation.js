@@ -14,15 +14,15 @@
  * conversation is looked for in other processes (sessions.js): one open in a terminal or Claude Code's own panel is not
  * started here, since two processes would write one transcript.
  *
- * A message sent while a turn runs waits for that turn. abort() asks the program to stop the turn; one still running
- * after STOP_WAIT_MS is ended here and the process stopped. A permission prompt (can_use_tool) is a `permission` event
- * answered with respondPermission(); AskUserQuestion's prompt is a `question` event answered with respondQuestion().
- * The model, the effort and the permission mode are changed in the running process and kept for the next start. A
- * change of channel stops the process, and the next message resumes the conversation on the new channel.
+ * abort() asks the program to stop the turn; one still running after STOP_WAIT_MS is ended here and the process
+ * stopped. A permission prompt (can_use_tool) becomes a `permission` event and AskUserQuestion's prompt a `question`
+ * event; respondPermission() and respondQuestion() answer them. The model, the effort and the permission mode are
+ * changed in the running process and kept for the next start. A change of channel stops the process, and the next
+ * message resumes the conversation on the new channel.
  *
- * The conversation's transcript and the processes that have it open are looked for where the program of its channel
- * keeps them: the extension's environment with the channel's on top, so a channel that sets CLAUDE_CONFIG_DIR has a
- * folder of its own. A conversation with a transcript does not move to a channel that keeps another folder.
+ * The transcript and the processes that have the conversation open are looked for in its channel's Claude Code folder
+ * (the extension's environment with the channel's on top), so a channel that sets CLAUDE_CONFIG_DIR has a folder of
+ * its own. Once the conversation has a transcript, it cannot move to a channel with another folder.
  */
 const childProcess = require('child_process');
 const crypto = require('crypto');
@@ -42,7 +42,6 @@ const MODE_NAMES = Object.freeze({
   default: 'Ask before edits', acceptEdits: 'Edit automatically', plan: 'Plan mode', auto: 'Auto mode', bypassPermissions: 'Bypass permissions',
 });
 
-/* A model id as the program takes it: without the engine's prefix. */
 const modelName = (m) => {
   const id = String(typeof m === 'string' ? m : (m && (m.invokeId || m.id)) || '');
   return id.startsWith(`${PROVIDER}/`) ? id.slice(PROVIDER.length + 1) : id;
@@ -69,7 +68,7 @@ function contentOf(text, extra) {
   return { blocks, attachments };
 }
 
-/* A JSON Schema form for AskUserQuestion's questions: one property per question, its options as an enum. */
+/* AskUserQuestion's questions as a JSON Schema form, one enum property per question. */
 function questionForm(input) {
   const qs = Array.isArray(input && input.questions) ? input.questions : [];
   const properties = {}, required = [];
@@ -93,7 +92,8 @@ function questionForm(input) {
  *   program()        Promise of the program to start when the channel names none
  *   elsewhere(id)    the process that has the conversation open, or null (sessions.openElsewhere)
  *   ownPids()        the processes the engine started, which do not count as elsewhere
- *   onChange()       hears a change of status, title or times
+ *   onChange()       hears a change of status
+ *   onModels(models) gets the models from the program's answer to initialize
  *   spawn, now       for checks
  */
 function createConversation(opts) {
@@ -130,7 +130,7 @@ function createConversation(opts) {
 
   const emit = (ev) => {
     if (!ev) return;
-    /* A warning the program showed (mapper.js) is not one of the chat page's events; it goes to the log. */
+    /* The program's warnings (`notice`, mapper.js) go to the log, not to the chat page. */
     if (ev.type === 'notice') { try { if (ctx.log) ctx.log(`Claude Code: ${ev.text}`); } catch (_) { /* not logged */ } return; }
     if (ev.type === 'userMessage' && pendingAttachments) { if (pendingAttachments.length) ev.attachments = pendingAttachments; pendingAttachments = null; }
     if (ev.type === 'userMessage' && !ev.synthetic) conv.lastUserAt = ev.at || now();
@@ -142,10 +142,11 @@ function createConversation(opts) {
     }
     if (ev.type === 'commands') commands = ev.commands;
     if (ev.type === 'title') conv.title = ev.title;
-    for (const l of [...listeners]) { try { l(ev); } catch (_) { /* a listener's failure is its own */ } }
+    for (const l of [...listeners]) { try { l(ev); } catch (_) { /* one listener's error does not stop the others */ } }
   };
 
-  /* Ends the turn the program had when it stopped. A turn whose message never reached it is ended by send(). */
+  /* Ends the turn the program was running when it stopped; send() ends a turn whose message never reached the
+     program. */
   const failTurn = (message) => {
     const turnId = mapper.turnId;
     if (!turnId || (current && !current.sent)) return;
@@ -210,7 +211,7 @@ function createConversation(opts) {
     const own = ch.program ? '' : await program();
     const session = filed ? { resume: id } : forkFrom ? { fork: forkFrom, id } : { id };
     const l = launchOf(ch, { program: own, args: argsFor({ session, model, effort, permissionMode: mode }), baseEnv: cleanEnv(env) });
-    if (!l) throw Object.assign(new Error('Claude Code was not found: install it so that `claude` runs in a terminal, or name its program in the channel.'), { code: 'notFound' });
+    if (!l) throw Object.assign(new Error('Claude Code was not found: install it so that `claude` runs in a terminal, or set the program of the channel in the settings.'), { code: 'notFound' });
     stderr = '';
     let child;
     try { child = spawnProgram(l); } catch (e) { throw Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }); }
@@ -243,7 +244,7 @@ function createConversation(opts) {
         const def = Array.isArray(info.models) ? info.models.find((m) => m && m.value === 'default') : null;
         if (!model && def && def.resolvedModel) mapper.state.model = def.resolvedModel;
         if (typeof info.current_permission_mode === 'string' && MODES.includes(info.current_permission_mode) && !mode) mode = info.current_permission_mode;
-        if (Array.isArray(info.models) && typeof opts.onModels === 'function') { try { opts.onModels(info.models); } catch (_) { /* kept elsewhere */ } }
+        if (Array.isArray(info.models) && typeof opts.onModels === 'function') { try { opts.onModels(info.models); } catch (_) { /* the start does not depend on it */ } }
         emit({ type: 'options', options: conv.options() });
         resolve();
       }, (e) => {
@@ -255,7 +256,6 @@ function createConversation(opts) {
     });
   };
 
-  /* Starts the program, unless it runs; resolves once it answered initialize. */
   conv.start = () => {
     if (proc && !starting) return Promise.resolve();
     if (!starting) starting = begin().finally(() => { starting = null; });
@@ -337,7 +337,7 @@ function createConversation(opts) {
   conv.setOption = async (optionId, value) => {
     if (optionId === 'effort') {
       if (value !== '' && !EFFORTS.includes(value)) throw new Error(`Unknown effort: ${value}`);
-      /* Back to the program's own level takes effect when the program starts again. */
+      /* Choosing '' takes effect only at the next start. */
       if (value && proto && !proto.closed) await proto.request('apply_flag_settings', { settings: { effortLevel: value } });
       effort = value;
     } else if (optionId === 'mode') {
@@ -346,9 +346,9 @@ function createConversation(opts) {
       mode = value;
     } else if (optionId === 'channel') {
       if (!channelsOf().some((c) => c.name === value)) throw new Error(`Unknown channel: ${value}`);
-      if (current) throw new Error('The channel can be changed between turns.');
+      if (current) throw new Error('Wait for the turn to end before changing the channel.');
       if (sessions.homeOf(envOf(value)) !== sessions.homeOf(here()) && (filed || transcript())) {
-        throw new Error(`The ${value} channel keeps its conversations in another folder (CLAUDE_CONFIG_DIR), without this one.`);
+        throw new Error(`The ${value} channel keeps its conversations in another folder (CLAUDE_CONFIG_DIR).`);
       }
       if (value !== pick(channelsOf(), channel).name) { channel = value; conv.stop(); }
     } else throw new Error(`Unknown option: ${optionId}`);
@@ -382,7 +382,6 @@ function createConversation(opts) {
     return settle(requestId, 'accept', { behavior: 'allow', updatedInput: { ...input, answers } });
   };
 
-  /* The transcript the conversation is in: its own, or before its first message that of the one it copies. */
   const transcript = () => sessions.transcriptOf(id, { cwd, env: here() }) || (forkFrom ? sessions.transcriptOf(forkFrom, { cwd, env: here() }) : '');
   conv.history = () => {
     const file = transcript();
@@ -411,7 +410,6 @@ function createConversation(opts) {
   conv.reload = conv.history;
   conv.checkBackground = () => {};
 
-  /* Ends the process: its input is closed, and it is killed if it has not exited after EXIT_WAIT_MS. */
   conv.stop = () => {
     const child = proc;
     if (!child) return;
@@ -421,10 +419,10 @@ function createConversation(opts) {
     child.once('exit', () => clearTimeout(t));
   };
 
-  /* Resolves once the process has exited, at once when none runs. */
+  /* Resolves when the process exits, or right away when none runs. */
   conv.stopped = () => (proc ? new Promise((resolve) => proc.once('exit', () => resolve())) : Promise.resolve());
   conv.dispose = () => { conv.stop(); listeners.clear(); };
-  /* What the program said about itself when it started (models, account, version), or null before that. */
+  /* The program's answer to initialize (models, account, version), or null before it. */
   conv.info = () => info;
   conv.running = () => !!proc;
   conv.pid = () => (proc ? proc.pid : 0);

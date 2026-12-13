@@ -4,21 +4,20 @@
 
 'use strict';
 /*
- * Claude Code's conversations on disk: the list for a folder, the history of one, and whether another process has one
- * open now.
+ * Claude Code's conversations on disk.
  *
- * Claude Code files each conversation as <session id>.jsonl in a folder of its projects folder named after the folder
- * the conversation started in, every character that is not a letter or a digit replaced by `-`; a name longer than 200
- * characters is cut there and followed by a hash. The projects folder is under CLAUDE_CONFIG_DIR when that is set,
- * and ~/.claude otherwise.
+ * Claude Code files each conversation as projects/<name>/<session id>.jsonl, where <name> is the path of the folder the
+ * conversation started in with every character that is not a letter or a digit replaced by `-`; a name longer than 200
+ * characters is cut there and followed by a hash. projects/ is under CLAUDE_CONFIG_DIR when that is set, and under
+ * ~/.claude otherwise.
  *
- * A transcript's title is the last custom-title record (a rename), else the last ai-title record (the title Claude Code
- * gave it), else the conversation's first prompt. Records of subagents (isSidechain) and the ones Claude Code adds
+ * A transcript's title comes from its last rename (a custom-title record), else from the last title Claude Code gave
+ * it (ai-title), else from its first prompt. Records of subagents (isSidechain) and the ones Claude Code adds
  * for the model only (isMeta) are not part of the conversation shown.
  *
  * Every Claude Code process that has a conversation open keeps a file in the sessions folder, <pid>.json, naming its
- * session id. A conversation whose file names a live process is open there, in a terminal or Claude Code's own panel,
- * and is not started again here: two processes writing one transcript interleave their records.
+ * session id. A conversation named in the file of a live process is open in that process (a terminal or Claude
+ * Code's own panel) and is not started again here: two processes writing one transcript interleave their records.
  */
 const fs = require('fs');
 const os = require('os');
@@ -42,16 +41,14 @@ const timeOf = (rec) => { const t = rec && Date.parse(rec.timestamp); return t >
 const isMessage = (rec) => !!rec && (rec.type === 'user' || rec.type === 'assistant') && rec.isSidechain !== true && !rec.isMeta;
 const contentOf = (rec) => rec && rec.message ? rec.message.content : undefined;
 const hasToolResult = (rec) => Array.isArray(contentOf(rec)) && contentOf(rec).some((b) => b && b.type === 'tool_result');
-/* A message the user typed: a user record with text and no tool result, not the note an interrupted turn leaves. */
+/* A message the user typed; the note an interrupted turn leaves looks like one and is not. */
 const isTyped = (rec) => isMessage(rec) && rec.type === 'user' && !hasToolResult(rec) && !!userText(contentOf(rec)).trim()
   && !userText(contentOf(rec)).startsWith(INTERRUPTED);
 
-/* The name Claude Code gives the project folder of conversations started in `cwd`, without the hash a long one gets. */
 function projectName(cwd) {
   return String(cwd || '').replace(/[^a-zA-Z0-9]/g, '-');
 }
 
-/* The project folders holding conversations started in `cwd`. */
 function projectFolders(cwd, { env = process.env, platform = process.platform } = {}) {
   const name = fold(projectName(cwd), platform);
   if (!name) return [];
@@ -67,7 +64,7 @@ function projectFolders(cwd, { env = process.env, platform = process.platform } 
   return out;
 }
 
-/* The transcript of `sessionId`, searched for in the folders of `cwd` first and then everywhere; '' when none. */
+/* Looks for the transcript of `sessionId` in the project folders of `cwd` first, then in all of them. */
 function transcriptOf(sessionId, { cwd = '', env = process.env, platform = process.platform } = {}) {
   if (!SESSION_ID.test(String(sessionId || ''))) return '';
   const file = `${sessionId}.jsonl`;
@@ -88,8 +85,8 @@ function promptOf(rec) {
   return line.length > MAX_PROMPT ? line.slice(0, MAX_PROMPT - 1) + '…' : line;
 }
 
-/* { id, title, createdAt, lastActiveAt, lastUserAt, lastReplyAt, cwd } of one transcript, read at its head and tail, or
-   null without messages. */
+/* Reads a transcript's head and tail for its { id, title, createdAt, lastActiveAt, lastUserAt, lastReplyAt, cwd };
+   null when it has no messages. */
 function summarize(file) {
   let fd;
   try {
@@ -128,8 +125,8 @@ function summarize(file) {
       }
     }
     if (!messages) return null;
-    /* A transcript's records of requests can be long enough that its tail holds no typed message; the head's last one
-       is then the latest known. */
+    /* A transcript's records of model requests can be long enough that its tail holds no typed message; the head's
+       last one is then the latest known. */
     if (!out.lastUserAt) out.lastUserAt = headTyped;
     out.title = custom || ai || first;
     if (!out.lastActiveAt) out.lastActiveAt = out.createdAt;
@@ -141,7 +138,7 @@ function summarize(file) {
   }
 }
 
-/* The conversations started in `cwd`, the one active last first. */
+/* The conversations started in `cwd`, most recently active first. */
 function list(cwd, opts = {}) {
   const out = [];
   for (const dir of projectFolders(cwd, opts)) {
@@ -157,7 +154,7 @@ function list(cwd, opts = {}) {
 }
 
 /*
- * The transcripts of every project folder, the one written last first, at most `limit`: [{ id, file, mtimeMs, size }].
+ * The transcripts of every project folder, most recently written first, at most `limit`: [{ id, file, mtimeMs, size }].
  * Only the folders' listings and the files' stats are read.
  */
 function recentTranscripts({ env = process.env, limit = 200 } = {}) {
@@ -179,7 +176,7 @@ function recentTranscripts({ env = process.env, limit = 200 } = {}) {
   return out.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, limit);
 }
 
-/* What a typed user record shows: a slash command as `/name args`, the program's own output of one as nothing. */
+/* What a typed user record shows: a slash command as `/name args`, and nothing for a local command's output. */
 function shownText(text) {
   const t = String(text || '');
   if (/^\s*<local-command-(?:stdout|stderr|caveat)>/.test(t)) return '';
@@ -192,17 +189,15 @@ function shownText(text) {
   return t;
 }
 
-/* The attachments of a user record: its images, which the chat page names. */
 function imagesOf(rec) {
   const c = contentOf(rec);
   return Array.isArray(c) ? c.filter((b) => b && b.type === 'image').map((b, i) => ({ kind: 'image', name: `image ${i + 1}` })) : [];
 }
 
 /*
- * The agent events of a transcript's conversation, as a replay: each typed message starts a turn, which ends before the
- * next one, with the replies, reasoning, tool calls and results between them. A turn the user stopped ends as aborted,
- * a compaction shows its summary where it happened, and the last model call's usage closes the replay, so the share
- * of the context in use shows on opening it. Records of subagents and the ones for the model only are left out.
+ * Each typed message starts a turn that runs to the next one; a turn the user stopped ends as aborted. The replay ends
+ * with the last model call's usage, so the share of the context in use shows when the conversation opens. Subagent
+ * (isSidechain) and model-only (isMeta) records are left out.
  */
 function historyOf(file) {
   let text;
@@ -273,14 +268,13 @@ function historyOf(file) {
   return out;
 }
 
-/* The messages the user typed in a transcript, first to last: [{ messageId, text, at }]. */
 function userMessagesOf(file) {
   return historyOf(file).filter((e) => e.type === 'userMessage').map((e) => ({ messageId: e.messageId || '', text: e.text, at: e.at }));
 }
 
 /*
- * Gives a conversation that no process has open the title `title`, as Claude Code's own rename does: a custom-title
- * record at the end of its transcript, on a line of its own.
+ * Renames a conversation no process has open, as Claude Code's own rename does: a custom-title record on a line of its
+ * own at the end of the transcript.
  */
 function appendTitle(file, sessionId, title) {
   let fd;

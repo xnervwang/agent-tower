@@ -55,7 +55,8 @@ module.exports = async ({ eq, root }) => {
   const pictured = new Set(features.flatMap((f) => f.looks));
   eq([...looks].filter((l) => !pictured.has(l)), [], 'and every picture ui.js takes belongs to some feature');
 
-  /* The chat pages' settings and commands (agentPlus.chat.*) are left to the chat's own window run. */
+  /* ui-features.json maps the core's settings and commands to window steps; the chat pages' (agentPlus.chat.*) are
+     not in it. */
   const listed = (k) => new Set([...features.flatMap((f) => f[k]), ...(k === 'settings' ? settings : k === 'commands' ? commands : []).filter((x) => x.startsWith('agentPlus.chat.'))]);
   eq(settings.filter((s) => !listed('settings').has(s)), [], `each of the ${settings.length} settings in package.json is in a feature`);
   eq(commands.filter((c) => !listed('commands').has(c)), [], `each of the ${commands.length} commands in package.json is in a feature`);

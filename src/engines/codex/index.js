@@ -5,18 +5,18 @@
 'use strict';
 /*
  * The Codex engine (src/engines/contract.js): Codex's own `codex app-server`, driven as Codex's VS Code extension
- * drives it. One app-server runs per channel and loads every conversation of that channel the window opens; it starts
- * with the first request that needs it and starts again after it exits. Codex keeps its harness: AGENTS.md, skills,
- * hooks and plugins load from its CODEX_HOME as in its own panel.
+ * drives it. One app-server runs for each channel, and the conversations the window opens on that channel are loaded
+ * in it; it is started by the first request that needs it, and again after it exits. Codex keeps its harness:
+ * AGENTS.md, skills, hooks and plugins load from its CODEX_HOME as in its own panel.
  *
  * A conversation another process has loaded (Codex's panel, the terminal interface, `codex exec`) holds Codex's writer
- * lock, and only that process can drive it; session() refuses it with an `elsewhere` error rather than opening it a
- * second time (src/engines/codex/holders.js).
+ * lock, and only that process can drive it; session() refuses it with an `elsewhere` error
+ * (src/engines/codex/holders.js).
  *
  * Codex writes a conversation down with its first turn, so one started here and never sent a message is gone once its
  * app-server stops. Such a conversation is kept in the engine's storage folder (src/engines/unsent-ids.js): its tab,
  * restored after a reload, is still this engine's, and session() refuses it with a `notKept` error that says so, for
- * the chat pages to start a new one in its place. Such a conversation is not looked for in other processes: the
+ * the chat pages to start a new one in its place. It is not looked for in other processes: the
  * window's app-server before the reload may hold it for a moment yet, and nothing can drive it again anyway.
  */
 const fs = require('fs');
@@ -35,20 +35,20 @@ const LABEL = 'Codex';
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LIST_LIMIT = 100;
 const LIST_PAGES = 3;
-/* The sources of the conversations a person had, as Codex names them: its terminal interface, an editor, and an
-   app-server client such as this one. `codex exec` runs and subagents' conversations are left out. */
+/* The source kinds of conversations a person started: Codex's terminal interface, an editor, and an app-server client
+   such as this one. `codex exec` runs and subagents' conversations are left out. */
 const LIST_SOURCES = Object.freeze(['cli', 'vscode', 'appServer']);
 const RESUME_RETRY_MS = 2000;
-/* An app-server lets go of a conversation's lock up to about a minute after it was let go. */
+/* After thread/unsubscribe, an app-server that keeps running can hold the conversation's lock for about a minute. */
 const MOVE_WAIT_MS = 75000;
-/* How long opening a conversation waits for a lock no live process holds, as the app-server of the window before a
-   reload leaves for a few seconds while it exits. */
+/* How long opening a conversation waits for a lock no live process holds, such as the one the app-server of the
+   window before a reload leaves for a few seconds while it exits. */
 const OPEN_WAIT_MS = 20000;
 const MODEL_PAGES = 5;
 /* What the app-server answers to resuming a conversation it has no record of. */
 const NO_RECORD = /no rollout found/i;
 
-/* The codex program Codex's VS Code extension ships under bin/<platform>/ in `extensionPath`, or ''. */
+/* The codex program that Codex's VS Code extension ships under bin/<platform>/ in `extensionPath`. */
 function bundledCodex(extensionPath, { platform = process.platform, arch = process.arch } = {}) {
   if (!extensionPath) return '';
   const bin = path.join(extensionPath, 'bin');
@@ -62,7 +62,6 @@ function bundledCodex(extensionPath, { platform = process.platform, arch = proce
   return file && fs.existsSync(file) ? file : '';
 }
 
-/* `codex` on PATH, or ''. */
 function onPath(env = process.env, platform = process.platform) {
   const names = platform === 'win32' ? ['codex.exe', 'codex.cmd'] : ['codex'];
   for (const dir of String(env.PATH || env.Path || '').split(path.delimiter)) {
@@ -74,7 +73,7 @@ function onPath(env = process.env, platform = process.platform) {
   return '';
 }
 
-/* The newest installed Codex VS Code extension's folder under the usual extension folders, or ''. */
+/* The folder of the newest Codex extension installed for VS Code, VS Code Insiders or Cursor. */
 function codexExtension(home = os.homedir()) {
   const roots = ['.vscode-server', '.vscode', '.vscode-insiders', '.vscode-server-insiders', '.cursor', '.cursor-server']
     .map((d) => path.join(home, d, 'extensions'));
@@ -97,7 +96,7 @@ function codexExtension(home = os.homedir()) {
   return best;
 }
 
-/* A model of model/list as a ModelInfo; `efforts` keeps the levels the conversation offers. */
+/* `efforts` holds the reasoning levels the model takes. */
 function modelInfoOf(m) {
   const efforts = Array.isArray(m.supportedReasoningEfforts) ? m.supportedReasoningEfforts : [];
   const modalities = Array.isArray(m.inputModalities) ? m.inputModalities : [];
@@ -117,8 +116,8 @@ function modelInfoOf(m) {
 }
 
 /*
- * ctx: log, channels(), onDidChangeChannels(fn), storageDir, env (src/engines/contract.js); for tests also spawn,
- * proc (the /proc folder), home, version, openWaitMs (in place of OPEN_WAIT_MS).
+ * ctx (src/engines/contract.js): this engine reads log, channels() and env; for tests also spawn, proc (the /proc
+ * folder), home, version, openWaitMs (in place of OPEN_WAIT_MS).
  */
 function createEngine(ctx = {}) {
   const log = (line) => { try { if (ctx.log) ctx.log(`codex: ${line}`); } catch (_) { /* not logged */ } };
@@ -154,7 +153,7 @@ function createEngine(ctx = {}) {
     const threadId = String(p.threadId || p.conversationId || '');
     const conv = threadId && open.get(threadId);
     if (conv) return conv._onServerRequest(method, p, rpcId);
-    throw { code: -32601, message: `${method} is not handled for this conversation here` };
+    throw { code: -32601, message: `${method} is for a thread that is not open in this window` };
   }
 
   /* The app-server of channel `name`, started when needed. */
@@ -204,8 +203,8 @@ function createEngine(ctx = {}) {
     return models;
   }
 
-  /* thread/resume of `id` on handle `s`. Right after another app-server let the conversation go, Codex may still
-     hold its writer lock for a while, so a refusal for that reason is tried again for up to `waitMs`. */
+  /* thread/resume of `id` on handle `s`. Codex may hold a conversation's writer lock for a while after another
+     app-server let it go. */
   async function resume(s, id, { cwd = '', waitMs = 0 } = {}) {
     const end = Date.now() + waitMs;
     for (;;) {
@@ -225,11 +224,11 @@ function createEngine(ctx = {}) {
       server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, log, models: () => models,
       channel: channelName,
       channels: () => channelsOf().map((c) => c.name),
-      /* A conversation moves between turns: this window's app-server lets it go (stopping when nothing else of its
+      /* A conversation moves between turns. This window's app-server lets it go (stopping when nothing else of its
          channel is open), and the other channel's resumes it. Codex writes a conversation to disk with its first turn,
          so one that has none yet cannot be resumed anywhere else. */
       moveTo: async (name, { persisted }) => {
-        if (!persisted) throw new EngineError('unsupported', 'Codex keeps a conversation only once its first message is sent: send it first, or start a new conversation on the other channel');
+        if (!persisted) throw new EngineError('unsupported', 'A conversation can change channel only after its first message, which is when Codex saves it. Send a message first, or start a new conversation on the other channel.');
         const from = conv._server;
         const fromName = conv._channel;
         await from.request('thread/unsubscribe', { threadId: conv.id }).catch(() => {});
@@ -245,7 +244,6 @@ function createEngine(ctx = {}) {
         fireSessions({ sessionId: conv.id });
         return to;
       },
-      /* After the app-server exited: a new one on the same channel, with the conversation resumed in it. */
       reattach: async () => {
         const to = await server(conv._channel);
         await resume(to, conv.id, { waitMs: 10000 });
@@ -283,7 +281,8 @@ function createEngine(ctx = {}) {
     },
     async listSessions() {
       const s = await server();
-      /* Every model provider's: a conversation keeps the provider it ran on, and a channel can run another. */
+      /* An empty modelProviders lists every provider's conversations: a conversation keeps the provider it ran on, and
+         a channel can run another. */
       const threads = [];
       let cursor = null;
       for (let i = 0; i < LIST_PAGES; i++) {
@@ -301,7 +300,8 @@ function createEngine(ctx = {}) {
       const s = await server(channel.name);
       await modelList(s).catch((e) => log(`model/list: ${e.message}`));
       const model = opts.model ? String(opts.model).replace(/^codex\//, '') : '';
-      /* An ephemeral conversation is kept by Codex only while it is loaded: no history file, no row in its lists. */
+      /* Codex keeps an ephemeral conversation only while it is loaded: it writes no history file for it and leaves it
+         out of its lists. */
       const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(opts.ephemeral ? { ephemeral: true } : {}) });
       const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '' });
       unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.ephemeral === true });
@@ -376,7 +376,7 @@ function createEngine(ctx = {}) {
       }
       return out;
     },
-    /* Replays a conversation without loading it, as for a tab whose conversation another process holds. */
+    /* Replays a conversation without loading it, for a tab whose conversation another process holds. */
     async readHistory(id) {
       const s = await server();
       const r = await s.request('thread/read', { threadId: id, includeTurns: true });

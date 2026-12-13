@@ -62,7 +62,7 @@ const LAST_NEW_KEY = 'agentPlus.sessions.lastNew';
    start conversations, then any other source that can, in the registry's order. The ids are those Claude Code Plus,
    Codex Plus and OpenCode Agent Plus register. */
 const NEW_ORDER = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];
-/* The sources whose conversations Agent Plus's chat pages can open as well. */
+/* Sources whose conversations the chat pages can also open. */
 const CHAT_SOURCES = ['claude-code', 'codex'];
 const KINDS = ['user', 'background', 'subagent', 'empty'];
 /* The theme colour of each title colour, as Claude Code Plus and Codex Plus draw them: VS Code has no chart colour for
@@ -970,7 +970,6 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     switch (name) {
       case 'openTab': return list[0] && openRow(list[0], 'tab');
       case 'openSidebar': return list[0] && openRow(list[0], 'sidebar');
-      /* Agent Plus's own chat pages (chat/index.js) run Claude Code and Codex conversations too. */
       case 'openChat': return list[0] && Promise.resolve(vscode.commands.executeCommand('agentPlus.chat.openConversation', rows.get(list[0]).sessionId))
         .catch((err) => say(`session list: opening in the chat pages: ${(err && err.message) || err}`));
       case 'pin': if (!ro) store.pin(pairs, true); break;

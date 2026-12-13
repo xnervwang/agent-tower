@@ -4,20 +4,21 @@
 
 'use strict';
 /*
- * A stand-in for `codex app-server` for the checks of src/engines/codex/: it speaks the same JSON lines over stdio and
- * runs a turn the way Codex reports one. Started as `node fake-codex-app-server.js app-server`.
+ * A stand-in `codex app-server` that the checks of src/engines/codex/ run against: it speaks the same JSON lines over
+ * stdio and runs a turn the way Codex reports one. Started as `node fake-codex-app-server.js app-server`.
  *
- * Each request is appended to the file FAKE_CODEX_LOG names, one JSON line { method, params }. A turn's message picks
- * what the turn does:
- *   "approve"   asks to run a command and runs it only if the answer accepts
+ * Each request and notification it gets is appended to the file FAKE_CODEX_LOG names, one JSON line { method, params }.
+ * The text of the message that starts a turn decides what the turn does:
+ *   "approve"   asks to run a command and runs it only if it is approved
  *   "ask"       asks a question and replies with the answer
  *   "wait"      stays in progress until turn/interrupt
  *   "fail"      fails with a context window error
  *   "edit <f>"  asks to change line 2 of file <f> and reports the change as applied or declined
- *   otherwise   replies with text, runs one command and reports usage
- * FAKE_CODEX_HELD names a thread whose resume fails as when another process holds it, FAKE_CODEX_RELEASING one whose
- * first resume fails that way and the next succeeds, as a lock an exiting process lets go. FAKE_CODEX_UNKEPT names threads,
- * separated by commas, that Codex has no record of, as one started by an earlier app-server and sent no message.
+ *   otherwise   reasons, replies with text, runs a command, changes a file, updates the plan and reports usage
+ * FAKE_CODEX_HELD names a thread whose resume fails with the error Codex gives when another process holds it, and
+ * FAKE_CODEX_RELEASING one whose first resume fails that way and whose next one succeeds, as when an exiting process lets
+ * the lock go. FAKE_CODEX_UNKEPT names threads, separated by commas, that Codex has no record of, as one started by an
+ * earlier app-server and sent no message.
  */
 const fs = require('fs');
 

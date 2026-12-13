@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * What the Claude Code engine passes to the claude program, and where it finds the program when a channel names none.
+ * What the Claude Code engine passes to the claude program, and where it finds the program for a channel without one.
  *
- * The program runs the way Claude Code's VS Code extension runs it: stream-json in and out, partial messages, the
- * user's messages echoed back with their ids, permission prompts asked over stdio, and the user's, the project's and
- * the local settings all read, so instructions files, hooks, skills and plugins load as they do in a terminal. A
- * channel's own arguments (src/engines/channels.js) come before these.
+ * The program runs the way Claude Code's VS Code extension runs it: stream-json both ways with partial messages, the
+ * user's messages echoed back with their ids, permission prompts over stdio, and the user, project and local settings
+ * read, so instructions files, hooks, skills and plugins load as they do in a terminal. A channel's own arguments
+ * (src/engines/channels.js) come before these.
  *
  * Variables that tie a process to a Claude Code conversation already running (the one the editor may have been started
  * from) are not passed on: with them the program would take itself for that conversation's subprocess.
@@ -36,8 +36,8 @@ const text = (v) => (typeof v === 'string' ? v.trim() : '');
 
 /*
  * The engine's arguments for one start. `session` is { resume } for a conversation that exists, { id } for a new one
- * with its id chosen here, or { fork, id } for a copy of conversation `fork` under the new id `id`. `model`, `effort`
- * and `permissionMode` are passed only when given and valid.
+ * with its id chosen here, or { fork, id } for a copy of `fork` under the new id. `model`, `effort` and
+ * `permissionMode` are passed only when given and valid.
  */
 function argsFor({ session = {}, model = '', effort = '', permissionMode = '' } = {}) {
   const args = [...STREAM_ARGS];
@@ -79,8 +79,8 @@ function extensionPrograms({ home = os.homedir(), platform = process.platform, r
 }
 
 /*
- * The program to start when a channel names none: the first `claude` on PATH, else the newest one inside Claude
- * Code's VS Code extension; '' when there is none.
+ * The engine's own program: the first `claude` on PATH, else the newest one inside Claude Code's VS Code extension;
+ * '' when there is none.
  */
 function findProgram({ env = process.env, platform = process.platform, exists = fileExists, fallbacks = null } = {}) {
   const sep = platform === 'win32' ? ';' : ':';

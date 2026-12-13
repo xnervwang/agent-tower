@@ -1,20 +1,36 @@
 # Chat pages
 
-Agent Plus opens conversations of three agents in its own chat page, each run by its own program:
+You can use three agents on the Agent Plus chat page, each in a separate program:
 
-- **OpenCode**, through OpenCode's server, with the models of the providers OpenCode has connected.
+- **OpenCode**, through its server, with the models of its connected providers.
 - **Claude Code**, through the `claude` program, which loads its own settings, instructions files, hooks, skills and plugins as it does in Claude Code's panel.
 - **Codex**, through `codex app-server`, with Codex's own configuration.
 
-Start one with **New OpenCode Conversation**, **New Claude Code Conversation** or **New Codex Conversation** in the Command Palette. **New Conversation** starts one with the agent `agentPlus.chat.engine` names.
+For Claude Code, Agent Plus uses the first `claude` on `PATH`; for Codex, it uses the first `codex`. If it finds no match on `PATH`, it looks in that agent's VS Code extension. You can [choose another program for a channel](#choose-how-each-program-starts).
 
-A conversation that Claude Code's or Codex's own panel has open is not opened here as well, so that one conversation is never run by two programs at once.
+Agent Plus does not install Claude Code or Codex. If it cannot find `claude`, a new Claude Code conversation shows an error. Agent Plus looks for OpenCode on `PATH` and in the folders OpenCode's installers use, or uses the path you set in `agentPlus.chat.opencode.path`. You can download OpenCode with **Download OpenCode 2.4.1**.
 
-## Channels
+## Start a conversation
 
-`agentPlus.chat.claude.channels` and `agentPlus.chat.codex.channels` list the ways to start each program. A channel has a name, the program to start (empty for the one on PATH or in the program's own VS Code extension), arguments put before Agent Plus's own, and environment variables. New conversations use the first; the message box shows the channel of a conversation when there is more than one.
+Start one with **New OpenCode Conversation**, **New Claude Code Conversation** or **New Codex Conversation** in the Command Palette. If `agentPlus.chat.model` names a Claude Code model (`claude/<model>`) or a Codex model (`codex/<model>`), **New Conversation** starts a conversation with that model's agent. Otherwise it uses the agent named in `agentPlus.chat.engine`, which defaults to OpenCode.
 
-For example, a Claude Code channel on Amazon Bedrock:
+## Open a conversation
+
+**Open Conversation** lists the conversations of the window's first folder (the top one in the Explorer) from all agents, most recently active first, and opens the one you pick in a chat tab.
+
+In the Conversations sidebar, right-click any Claude Code or Codex row and choose `Open in Agent Plus Chat` to open the conversation in a chat tab. This also works for conversations from Claude Code Plus or Codex Plus. Without the corresponding Plus extension, the sidebar still lists that agent's conversations and opens them in chat tabs.
+
+To keep two programs from running the same conversation at once, you can't open a Claude Code or Codex conversation in a chat tab while another process has it open. This includes either agent's own panel, a terminal running Claude Code, `codex exec`, or another process running the same agent. The chat tab says: `This conversation is open in <where>. Close it there to continue it here.`
+
+## Choose how each program starts
+
+`agentPlus.chat.claude.channels` and `agentPlus.chat.codex.channels` list the ways to start each program. Set `name` to the channel name and `program` to the program to start, or leave `program` empty to let Agent Plus find it. Use `args` for arguments that go before Agent Plus's own and `env` for environment variables. New conversations use the first channel in the list.
+
+If you have more than one channel, the message box shows the conversation's channel and lets you pick another between turns. Switching channels restarts the program with the same conversation.
+
+Once the conversation has messages, Claude Code refuses to switch to a channel that stores its conversations in a different folder (`CLAUDE_CONFIG_DIR`).
+
+For example, this entry in `agentPlus.chat.claude.channels` runs Claude Code on Amazon Bedrock:
 
 ```json
 { "name": "Bedrock", "env": { "CLAUDE_CODE_USE_BEDROCK": "1", "AWS_PROFILE": "my-profile", "AWS_REGION": "us-east-1" } }
@@ -22,12 +38,68 @@ For example, a Claude Code channel on Amazon Bedrock:
 
 ## Sign in
 
-**Sign In to Claude Code or Codex** runs the program's own sign-in (`claude auth login`, `codex login`) in a terminal, with the channel's program, arguments and environment. The program keeps the account where it always does; Agent Plus never sees its tokens.
+**Sign In to Claude Code or Codex** asks you to choose an agent or channel wherever you have more than one choice. It runs the program's own sign-in (`claude auth login`, `codex login`) in a terminal with the channel's program, arguments and environment. The program stores your account in its usual location without sharing its tokens with Agent Plus.
 
 ## Settings
 
-The settings that start with `agentPlus.chat.` are listed in [Settings and commands](settings.md#settings).
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `agentPlus.chat.engine` | `opencode` | The agent of new conversations, `opencode`, `claude` or `codex`, when `agentPlus.chat.model` names no Claude Code or Codex model |
+| `agentPlus.chat.model` | empty | The model of new conversations, as `provider/model`: `claude/<model>` for Claude Code, such as `claude/sonnet`, `codex/<model>` for Codex, and any other for OpenCode. A conversation you start with a different agent from the model's uses that agent's default model. Empty, a new OpenCode conversation asks you for a model at its first message, and Claude Code and Codex use their own default |
+| `agentPlus.chat.claude.channels` | `[{"name": "Claude Code"}]` | The ways to start Claude Code: [Choose how each program starts](#choose-how-each-program-starts) |
+| `agentPlus.chat.codex.channels` | `[{"name": "Codex"}]` | The ways to start Codex: [Choose how each program starts](#choose-how-each-program-starts) |
+| `agentPlus.chat.openCodeModels` | `auto` | Whether model lists include OpenCode's own free models, which run on opencode.ai: `auto` while no other provider is connected, `show` always, `hide` never, which also turns off OpenCode's own provider |
+| `agentPlus.chat.autosave` | `true` | Saves edited files before a message is sent or you allow a permission request, so that the agent works with the text you see |
+| `agentPlus.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages |
+| `agentPlus.chat.attachSelection` | `true` | Sends your editor selection with each message. Off, add it by clicking the pill that shows the file name in the row under the message box, or with Alt+K |
+| `agentPlus.chat.useCtrlEnterToSend` | `false` | Sends with Ctrl+Enter (Cmd+Enter on macOS), and Enter starts a new line |
+| `agentPlus.chat.showFixActions` | `true` | Shows **Fix with Agent Plus** among the quick fixes on an error or a warning |
+| `agentPlus.chat.foldedMessageLines` | `8` | How many lines of your messages, and of those a [supervisor](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md) sends for you, show before the rest folds behind **Show more** |
+| `agentPlus.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply |
+| `agentPlus.chat.focusView` | `false` | Shows only your messages and the last reply of each turn. The **Focus** button under the message box and Ctrl+Alt+F turn it on and off |
+| `agentPlus.chat.loadRestoredTabs` | `false` | After a reload, loads the conversations of the chat tabs behind the one in front too, instead of each one when you click its tab |
+| `agentPlus.chat.planBar` | `true` | Shows the [plan bar](plan-bar.md) above the message box |
+| `agentPlus.chat.conversationLinks` | `true` | Turns another conversation's title or session ID in a reply into a link that opens it |
+| `agentPlus.chat.supervisorBadgeLanguage` | `auto` | The language of the badge on a supervisor's message: VS Code's display language, `chinese` or `english` |
+| `agentPlus.chat.opencode.path` | empty | The `opencode` program. Empty, Agent Plus looks on PATH and in the folders OpenCode's installers use |
+| `agentPlus.chat.opencode.askPermissions` | `true` | Asks before OpenCode edits files, runs commands, fetches web pages, or reads or writes files outside the project, in place of your OpenCode configuration's permission rules for those actions |
+| `agentPlus.chat.opencode.environment` | `{}` | Environment variables for OpenCode. A change restarts it |
+| `agentPlus.chat.bedrock.profile` | empty | The AWS profile OpenCode uses for Amazon Bedrock, as `AWS_PROFILE` |
+| `agentPlus.chat.bedrock.region` | empty | The AWS Region OpenCode uses for Amazon Bedrock, as `AWS_REGION` |
+| `agentPlus.chat.todoList` | `true` | Turns on OpenCode 2's todo list tool; the model's todo list then shows in the conversation. A change restarts OpenCode |
+| `agentPlus.chat.workPlan` | `true` | Keeps a [work plan](work-plan.md) in each OpenCode 2 conversation. Applies only in the Custom [token mode](token-costs.md) |
+| `agentPlus.chat.conversationBrief` | `true` | Has the model of an OpenCode conversation keep its [brief](conversations-panel.md#see-where-a-conversation-stands). Applies only in the Custom token mode |
+| `agentPlus.chat.tellOpenCodeYourTimeZone` | `true` | Tells OpenCode's model your time zone when it differs from that of the machine OpenCode runs on. Applies only in the Custom token mode |
 
 ## Commands
 
-The commands of the chat pages are listed in [Settings and commands](settings.md#commands).
+In the Command Palette, you see `Agent Plus: ` before each command title, as in **Agent Plus: New OpenCode Conversation**.
+
+| Command | What it does |
+| --- | --- |
+| **New Conversation** (also the button with the OpenCode mark in an editor's title bar) | Starts a conversation with the agent [Start a conversation](#start-a-conversation) describes |
+| **New OpenCode Conversation**, **New Claude Code Conversation**, **New Codex Conversation** | Starts a conversation with that agent |
+| **Open Conversation** | [Open a conversation](#open-a-conversation) |
+| **Rename Conversation** | Renames the conversation of the active chat tab |
+| **Fork Conversation** | Starts a copy of the conversation of the active chat tab |
+| **Choose Model for New Conversations** | Sets `agentPlus.chat.model` from the models of every agent |
+| **Connect a Model Provider** | Runs OpenCode's sign-in, `opencode auth login`, in a terminal |
+| **Sign In to Claude Code or Codex** | [Sign in](#sign-in) |
+| **Test OpenCode Connection** | Reports how many models OpenCode lists, and how many of them are on Amazon Bedrock |
+| **Download OpenCode 2.4.1** | Downloads OpenCode 2.4.1 from OpenCode's GitHub releases |
+| **Set Amazon Bedrock API Key**, **Clear Amazon Bedrock API Key** | Stores a Bedrock API key for OpenCode in VS Code's secret storage, or removes it |
+| **Download Python for Work Plans** | Downloads Python from python.org for OpenCode's work plan |
+| **Look for Python Again for Work Plans** | Looks again for the Python that OpenCode's work plan runs on, after you install one |
+| **Show MCP Servers** | Shows the output of `opencode mcp list` |
+| **Show Logs** | Opens the **Agent Plus Chat** output channel |
+| **Toggle Focus View** | Turns `agentPlus.chat.focusView` on or off |
+| **Focus the Message Box**, **Back to the Editor** | Moves between the editor and the message box of the chat tab you used last |
+| **Insert @-Mention Reference**, **Add to Conversation** | Inserts a reference to the file in the editor, with the lines you selected, in the message box of the chat tab you used last. **Add to Conversation** in the Explorer does the same for the files you right-click |
+| **Fix with Agent Plus** | Adds the file, the line and the problem to the message box of the chat tab you used last |
+| **Allow Once**, **Allow in This Project**, **Deny** | In the diff a permission request opens for a file edit, answers that request |
+
+## See also
+
+- [Conversations sidebar](conversations.md)
+- [Settings and commands](settings.md)
+- [Known limits](known-limits.md#restricted-mode)

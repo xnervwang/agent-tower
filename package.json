@@ -792,7 +792,7 @@
         "agentPlus.chat.model": {
           "type": "string",
           "default": "",
-          "description": "Model for new conversations, as provider/model, such as amazon-bedrock/us.xai.grok-4.7. Existing conversations keep their models when you change this setting. If you leave it empty, the extension asks you to choose a model when you send your first message."
+          "description": "Model for new conversations, as provider/model: amazon-bedrock/us.xai.grok-4.7 for OpenCode, claude/sonnet for Claude Code, codex/<model> for Codex. Existing conversations keep their models when you change this setting. If you leave it empty, OpenCode asks for a model at a conversation's first message, and Claude Code and Codex use their default."
         },
         "agentPlus.chat.openCodeModels": {
           "type": "string",
@@ -812,7 +812,7 @@
         "agentPlus.chat.autosave": {
           "type": "boolean",
           "default": true,
-          "description": "Save edited files before a message is sent or a request is allowed, so that OpenCode works with the text you see in the editor."
+          "description": "Save edited files before a message is sent or a request is allowed, so that the agent works with the text you see in the editor."
         },
         "agentPlus.chat.attachOpenFile": {
           "type": "boolean",
@@ -880,12 +880,12 @@
             "codex"
           ],
           "enumDescriptions": [
-            "OpenCode, with the models of the providers it has connected.",
+            "OpenCode, with the models of its connected providers.",
             "Claude Code: the claude program and its own harness.",
             "Codex: codex app-server and its own harness."
           ],
           "default": "opencode",
-          "markdownDescription": "The agent of new conversations when `#agentPlus.chat.model#` does not name a Claude Code or Codex model. **New OpenCode Conversation**, **New Claude Code Conversation** and **New Codex Conversation** start that one whatever this says."
+          "markdownDescription": "The agent of new conversations when `#agentPlus.chat.model#` does not name a Claude Code or Codex model. **New OpenCode Conversation**, **New Claude Code Conversation** and **New Codex Conversation** start the agent they name, whatever this says."
         },
         "agentPlus.chat.claude.channels": {
           "type": "array",
@@ -909,7 +909,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "Arguments put before the extension's own."
+                "description": "Arguments that go before the extension's own arguments."
               },
               "env": {
                 "type": "object",
@@ -926,7 +926,7 @@
             }
           ],
           "scope": "machine",
-          "markdownDescription": "Ways to start Claude Code for a conversation, the first for new ones: the program, arguments put before the extension's own, and environment variables, such as `{ \"name\": \"Bedrock\", \"env\": { \"CLAUDE_CODE_USE_BEDROCK\": \"1\", \"AWS_PROFILE\": \"my-profile\", \"AWS_REGION\": \"us-east-1\" } }`. A conversation's channel can be changed under its message box. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
+          "markdownDescription": "Ways to start Claude Code. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Bedrock\", \"env\": { \"CLAUDE_CODE_USE_BEDROCK\": \"1\", \"AWS_PROFILE\": \"my-profile\", \"AWS_REGION\": \"us-east-1\" } }`. New conversations use the first, and you can change a conversation's channel under its message box. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
         },
         "agentPlus.chat.codex.channels": {
           "type": "array",
@@ -950,7 +950,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "Arguments put before the extension's own."
+                "description": "Arguments that go before the extension's own arguments."
               },
               "env": {
                 "type": "object",
@@ -967,7 +967,7 @@
             }
           ],
           "scope": "machine",
-          "markdownDescription": "Ways to start Codex for a conversation, the first for new ones: the program, arguments put before the extension's own, and environment variables, such as `{ \"name\": \"Work\", \"program\": \"/path/to/codex\", \"args\": [\"--profile\", \"work\"] }`. A conversation's channel can be changed under its message box. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
+          "markdownDescription": "Ways to start Codex. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Work\", \"program\": \"/path/to/codex\", \"args\": [\"--profile\", \"work\"] }`. New conversations use the first, and you can change a conversation's channel under its message box. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
         },
         "agentPlus.chat.workPlan": {
           "type": "boolean",
@@ -983,7 +983,7 @@
         "agentPlus.chat.conversationLinks": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Turn another conversation's title or session ID in a reply into a link that opens that conversation. With Agent Plus, conversations of its other agents are linked too."
+          "markdownDescription": "Turn another conversation's title or session ID in a reply into a link that opens that conversation, whichever agent it belongs to."
         },
         "agentPlus.chat.supervisorBadgeLanguage": {
           "type": "string",
@@ -1016,7 +1016,7 @@
         "agentPlus.chat.loadRestoredTabs": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "After a reload, or when the window opens, load the OpenCode conversations in background tabs too, instead of each one when you first click its tab. Each tab comes to the front for a moment, then the tab you had in front comes back. Off, a background tab still loads when its conversation has messages queued from before the reload."
+          "markdownDescription": "After a reload, or when the window opens, load the conversations in background chat tabs too, instead of each one when you first click its tab. Each tab comes to the front for a moment, then the tab you had in front comes back. Off, a background tab still loads when its conversation has messages queued from before the reload."
         },
         "agentPlus.chat.pinPrompt": {
           "type": "boolean",

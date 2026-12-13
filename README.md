@@ -1,19 +1,20 @@
 # Agent Plus
 
-The part that Claude Code Plus, Codex Plus and OpenCode Agent Plus share: the work plan view, one list of every agent's conversations, and the notifications when a conversation needs you. On its own it does nothing.
+The part that Claude Code Plus, Codex Plus and OpenCode Agent Plus share: the work plan view, one list of every agent's conversations, and the notifications when a conversation needs you. You can also use Agent Plus on its own to run OpenCode, Claude Code and Codex conversations in editor tabs through its chat pages.
 
 ![The Agent Plus sidebar, a Claude Code conversation with its plan bar, and the Conversations panel](images/shots/overview.png)
 
 ## Install
 
-- Install [Claude Code Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.claude-code-plus), [Codex Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.codex-plus) or [OpenCode Agent Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.opencode-agent-plus); VS Code installs Agent Plus with it. Agent Plus's own pages: [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-plus), [Open VSX](https://open-vsx.org/extension/xnervwang/agent-plus).
-- Agent Plus needs VS Code 1.96 or later. Over Remote-SSH, install it and the extension that uses it on the remote.
+- Install [Claude Code Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.claude-code-plus), [Codex Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.codex-plus) or [OpenCode Agent Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.opencode-agent-plus); VS Code installs Agent Plus with it. For the chat pages alone, install Agent Plus from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-plus) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-plus).
+- Agent Plus needs VS Code 1.96 or later. Over Remote-SSH, install it on the remote, and the extension that uses it if you have one.
 - Then click **Agent Plus - Conversations** in the activity bar: [Getting started](docs/getting-started.md).
 
 ## Handbook
 
 - [Getting started](docs/getting-started.md): what you need, how to install, and what you see afterwards
 - [Conversations sidebar](docs/conversations.md): this workspace's conversations from every agent, and how to start, find and open them
+- [Chat pages](docs/chat.md): Agent Plus's own chat tabs, and how to start and open conversations in them
 - [Organize conversations](docs/organize-conversations.md): pins, title colours, read marks and groups
 - [Archive and delete conversations](docs/archive-and-delete.md): archiving and restoring, what the list archives and deletes on its own, and deleting by hand
 - [Temporary conversations](docs/temporary-conversations.md): conversations deleted a few minutes after you close them

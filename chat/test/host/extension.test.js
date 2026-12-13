@@ -56,7 +56,7 @@ test('activate registers, and starts nothing', async () => {
   await api.test.registered;
   assert.strictEqual(api.test.agentPlus.code, 'no-core', 'without Agent Plus it says so and carries on');
   assert.strictEqual(control.state.context['agentPlus.chat.agentPlus'], false);
-  /* package.json is Agent Plus's: the chat pages register the commands under their own prefix, Agent Plus the rest. */
+  /* Agent Plus registers the other commands in package.json. */
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   const own = (command) => command.startsWith('agentPlus.chat.');
   for (const c of pkg.contributes.commands.filter((x) => own(x.command))) assert.ok(control.state.registered.includes(c.command), `${c.command} in package.json is registered`);

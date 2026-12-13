@@ -136,8 +136,8 @@ function createSessionIndex(deps) {
   /* Address, process and modification time of the service.json whose service did not answer. */
   let deadKey = '';
   const left = new Map();
-  /* The real path of each folder a session was started in. Agent Plus asks with the real paths of the workspace
-     folders, and OpenCode keeps the path the folder was opened by, which a symbolic link can make another. */
+  /* Each session folder's real path, cached. Agent Plus asks with the workspace folders' real paths, and OpenCode
+     records the path a folder was opened by, so a folder opened through a symbolic link would not match. */
   const reals = new Map();
   const realOf = (dir) => {
     if (!reals.has(dir)) {

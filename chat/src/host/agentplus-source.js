@@ -8,9 +8,10 @@
  *
  *   tabs            a chat tab is a custom editor of agentpluschat-session:/<session id> (src/host/chat-editor.js), so the
  *                   session id is in the tab itself and sessionForTab never has to answer '' for one of ours
- *   conversations   the OpenCode ones open in this window (src/host/session-manager.js; deps.isOwn tells a Claude Code
- *                   or Codex conversation, which src/host/engine-source.js lists); one not open here is not running;
- *                   listAllConversations() adds those of the other windows on this machine (src/host/window-states.js)
+ *   conversations   the OpenCode ones open in this window (src/host/session-manager.js); one not open here is not
+ *                   running; listAllConversations() adds those of the other windows on this machine
+ *                   (src/host/window-states.js). src/host/engine-source.js lists the Claude Code and Codex ones, for
+ *                   which deps.isOwn is false
  *   focus           reported by the chat editor when its panel comes to the front (focus())
  *   answers         sent as a user message; a turn in progress queues it, so it counts as submitted. One waiting for
  *                   an approval or for an answer to a form is refused: the message would only go once the user has
@@ -208,7 +209,6 @@ function createAgentPlusSource(deps) {
   const briefOn = () => { try { return deps.brief ? deps.brief() === true : false; } catch (_) { return false; } };
   const hiddenId = (id) => { try { return deps.hidden ? deps.hidden(id) === true : false; } catch (_) { return false; } };
   const stewardOf = (id) => { try { return deps.steward ? deps.steward(id) === true : false; } catch (_) { return false; } };
-  /* A Claude Code or Codex conversation open here (deps.isOwn false) is listed by that agent's source. */
   const ownsId = (id) => { try { return typeof deps.isOwn !== 'function' || deps.isOwn(id) !== false; } catch (_) { return true; } };
   const own = () => deps.manager.list().filter((x) => ownsId(x.sessionId) && !hiddenId(x.sessionId)).map((x) => toConversation(x, stewardOf(x.sessionId)));
   const crowned = (c) => {
@@ -238,7 +238,6 @@ function createAgentPlusSource(deps) {
     onDidFocus: focused.event,
     onDidChangeConversations: changed.event,
 
-    /* A tab of a Claude Code or Codex conversation (deps.isOwn false) belongs to that agent's source, not this one. */
     sessionForTab(tab) {
       if (!isChatTab(tab)) return null;
       const id = sessionOfUri(tab.input.uri);
@@ -394,7 +393,6 @@ async function register(source, { log = () => {}, core: given = null } = {}) {
   return accept(api && api.agentPlus, source, log);
 }
 
-/* Registers `source` with the agentPlus interface `core`. */
 function accept(core, source, log) {
   if (!core || typeof core.registerSource !== 'function') {
     log('Agent Plus has no agentPlus interface');

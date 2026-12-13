@@ -9,6 +9,7 @@ What Agent Plus adds to Claude Code Plus, Codex Plus and OpenCode Agent Plus, on
 ## Features
 
 - [Conversations sidebar](conversations.md): this workspace's conversations from every agent, and how to start, find and open them
+- [Chat pages](chat.md): Agent Plus's own chat tabs, and how to start and open conversations in them
 - [Organize conversations](organize-conversations.md): pins, titles and their colours, read marks, groups, and the row menu
 - [Archive and delete conversations](archive-and-delete.md): archiving and restoring, what the list archives and deletes on its own, and deleting by hand
 - [Temporary conversations](temporary-conversations.md): conversations deleted a few minutes after you close them

@@ -76,14 +76,14 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **Agent Plus: Reopen Closed Conversation** | yes | The Conversations sidebar's `...` menu; Ctrl+Shift+T (Cmd+Shift+T on macOS) when the last thing closed in the window was a conversation | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
 | **Agent Plus: Find Conversation by Title or ID...** | yes | The Conversations sidebar's `...` menu | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
 | **Agent Plus: New Temporary Conversation** | yes | | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
-| **New Conversation** | yes | | [Chat pages](chat.md#commands) |
-| **Agent Plus: New Conversation** | no | | [Chat pages](chat.md#commands) |
+| **New Conversation** | yes | Cmd+Shift+Esc in a [chat tab](chat.md) (Windows+Shift+Esc on Windows, Super+Shift+Esc on Linux) | [Chat pages](chat.md#commands) |
+| **Agent Plus: New Conversation** | no | The button with the OpenCode mark in an editor's title bar | [Chat pages](chat.md#commands) |
 | **New OpenCode Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Codex Conversation** | yes | | [Chat pages](chat.md#commands) |
-| **Open Conversation** | yes | | [Chat pages](chat.md#commands) |
-| **Rename Conversation** | no | | [Chat pages](chat.md#commands) |
-| **Fork Conversation** | yes | | [Chat pages](chat.md#commands) |
+| **Open Conversation** | yes | `Open in Agent Plus Chat` in the menu of a Claude Code or Codex row in the Conversations sidebar | [Chat pages](chat.md#commands) |
+| **Rename Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title | [Chat pages](chat.md#commands) |
+| **Fork Conversation** | yes, with a chat tab in front | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Choose Model for New Conversations** | yes | | [Chat pages](chat.md#commands) |
 | **Test OpenCode Connection** | yes | | [Chat pages](chat.md#commands) |
 | **Download OpenCode 2.4.1** | yes | | [Chat pages](chat.md#commands) |
@@ -93,16 +93,16 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **Look for Python Again for Work Plans** | yes | | [Chat pages](chat.md#commands) |
 | **Show MCP Servers** | yes | | [Chat pages](chat.md#commands) |
 | **Show Logs** | yes | | [Chat pages](chat.md#commands) |
-| **Toggle Focus View** | yes | | [Chat pages](chat.md#commands) |
-| **Connect a Model Provider** | yes | | [Chat pages](chat.md#commands) |
+| **Toggle Focus View** | yes, with a chat tab in front | Ctrl+Alt+F in a chat tab; the **Focus** button under the message box | [Chat pages](chat.md#commands) |
+| **Connect a Model Provider** | yes | `Connect a provider…` in a chat tab's model list | [Chat pages](chat.md#commands) |
 | **Sign In to Claude Code or Codex** | yes | | [Chat pages](chat.md#commands) |
-| **Focus the Message Box** | yes | | [Chat pages](chat.md#commands) |
-| **Back to the Editor** | no | | [Chat pages](chat.md#commands) |
-| **Insert @-Mention Reference** | yes | | [Chat pages](chat.md#commands) |
-| **Add to Conversation** | no | | [Chat pages](chat.md#commands) |
-| **Fix with Agent Plus** | no | | [Chat pages](chat.md#commands) |
-| **Allow Once** | no | | [Chat pages](chat.md#commands) |
-| **Allow in This Project** | no | | [Chat pages](chat.md#commands) |
-| **Deny** | no | | [Chat pages](chat.md#commands) |
+| **Focus the Message Box** | yes | Cmd+Esc (the Windows key with Esc, Super+Esc on Linux) in an editor | [Chat pages](chat.md#commands) |
+| **Back to the Editor** | no | Cmd+Esc (the Windows key with Esc, Super+Esc on Linux) in a chat tab | [Chat pages](chat.md#commands) |
+| **Insert @-Mention Reference** | yes, with an editor open | Alt+K in an editor | [Chat pages](chat.md#commands) |
+| **Add to Conversation** | no | The right-click menus of the editor and of a file in the Explorer | [Chat pages](chat.md#commands) |
+| **Fix with Agent Plus** | no | The editor's quick fixes on an error or a warning | [Chat pages](chat.md#commands) |
+| **Allow Once** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
+| **Allow in This Project** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
+| **Deny** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
 
-When an extension that uses Agent Plus is installed, the Command Palette lists every command marked "yes". Without an extension that uses Agent Plus, only **Agent Plus: Show Status** and **Agent Plus: Put Back VS Code's Request Limit** work. The Command Palette lists both, along with the six commands from **Agent Plus: Search Conversations** through **Agent Plus: New Temporary Conversation**.
+You see the commands marked "yes" whose rows link to [Chat pages](chat.md#commands) in the Command Palette only in a trusted workspace, with `Agent Plus: ` before each title. It lists the other commands marked "yes" in every window, with or without an extension that uses Agent Plus.

@@ -4,14 +4,12 @@
 
 'use strict';
 /*
- * Whether another process has a Codex conversation open. A Codex process that loads a conversation (an editor's
- * app-server, the terminal interface, `codex exec`) holds an exclusive lock on
- * CODEX_HOME/thread-writer-locks/<thread id>.lock while the conversation stays loaded, and a second process cannot load
- * it: its app-server answers that the thread "already has an active writer". Opening such a conversation here would only
- * fail, so the engine checks first.
+ * Whether another process has a Codex conversation open. Whichever Codex process loads it (an editor's app-server,
+ * the terminal interface, `codex exec`) holds an exclusive lock on CODEX_HOME/thread-writer-locks/<thread id>.lock
+ * until it lets the conversation go.
  *
- * Linux lists every held lock in /proc/locks by device and inode, which gives the holder's pid before trying. Elsewhere
- * there is no such list, and the app-server's refusal is the only sign.
+ * Linux lists every held lock in /proc/locks by device and inode, so the engine can name the holder before it tries to
+ * open the conversation. On other systems the only sign is the app-server's refusal.
  */
 const fs = require('fs');
 const os = require('os');
@@ -22,8 +20,8 @@ const HELD = /already has an active writer|failed to acquire thread writer lock/
 
 const codexHomeOf = (codexHome) => codexHome || process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
 
-/* `<major>:<minor>:<inode>` -> pids, for each write lock held in a /proc/locks text. A line for a process waiting on a
-   lock has `->` after its number and is passed over; the device numbers are hex. */
+/* `<major>:<minor>:<inode>` -> pids, for each held write lock. A line for a process waiting on a lock has `->` after
+   its number and is passed over; the device numbers are hex. */
 function heldLocks(text) {
   const out = new Map();
   for (const line of String(text || '').split('\n')) {
@@ -47,7 +45,6 @@ function keyOf(st) {
   return `${major}:${minor}:${st.ino}`;
 }
 
-/* A process's parent pid from /proc/<pid>/stat, 0 when it cannot be read. */
 function parentOf(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
   try {
     const st = String(readFile(path.join(proc, String(pid), 'stat'), 'utf8'));
@@ -74,8 +71,7 @@ function lockHolders(threadId, { codexHome = '', proc = '/proc', exclude = [], s
 }
 
 /*
- * Where a holder runs, for a phrase such as "open in Codex's panel in VS Code": 'panel' for a process under an editor's
- * extension host (an app-server of Codex's own extension), 'exec' for `codex exec`, else ''. Reads /proc/<pid>/cmdline
+ * 'panel' for a holder under an editor's extension host; 'exec' for `codex exec`; else ''. Reads /proc/<pid>/cmdline
  * and /proc/<pid>/stat up the parent chain.
  */
 function holderKind(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
@@ -88,7 +84,6 @@ function holderKind(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
   return '';
 }
 
-/* Whether an app-server error says another process holds the conversation. */
 const isHeldError = (e) => HELD.test(String((e && e.message) || e || ''));
 
 module.exports = { lockHolders, holderKind, isHeldError, heldLocks, keyOf, LOCK_DIR };

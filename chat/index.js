@@ -111,15 +111,13 @@ const { createSessionSource } = require('./src/host/session-source');
 const { createGitInfo } = require('./src/host/git-info');
 const windowEntries = require('./src/shared/window-entries');
 const { writeAtomic } = require('./src/shared/files');
-/* The agents' names, by the engine id of src/engines. */
+/* Agent names by engine id (src/engines). */
 const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 /* Display names of OpenCode's provider ids, for the Account & usage section. */
 const PROVIDER_NAMES = Object.freeze({ 'amazon-bedrock': 'Amazon Bedrock', anthropic: 'Anthropic', openai: 'OpenAI', opencode: 'OpenCode', google: 'Google',
   openrouter: 'OpenRouter', 'github-copilot': 'GitHub Copilot', xai: 'xAI', mistral: 'Mistral', deepseek: 'DeepSeek' });
-/* The chat's own commands: the trust gate stands in for them until the workspace is trusted. */
+/* The chat pages' commands: the trust gate stands in for them until the workspace is trusted. */
 const COMMANDS = require('../package.json').contributes.commands.map((c) => c.command).filter((c) => c.startsWith(`${brand.prefix}.`));
-/* OpenCode Agent Plus, which hosts OpenCode conversations on its own: while it is installed it is Agent Plus's
-   OpenCode source, and these pages do not register a second one. */
 const OPENCODE_EXTENSION = 'xnervwang.opencode-agent-plus';
 
 const CONTEXT_AGENT_PLUS = `${brand.prefix}.agentPlus`;
@@ -151,7 +149,7 @@ let running = null;
    out. */
 const quietClose = new Set();
 
-/* Started by Agent Plus's own activation, with `core` its agentPlus interface (src/host.js). */
+/* Started by Agent Plus's activation, with `core` its agentPlus interface (src/host.js). */
 function activate(context, { core = null } = {}) {
   const channel = vscode.window.createOutputChannel(`${brand.displayName} Chat`, { log: true });
   const log = (line) => channel.info(String(line));
@@ -218,8 +216,7 @@ function start(context, log, gate, channel, core) {
   /* After a download the backend finds OpenCode on its next start; refound() then reads again what this window could
      not learn without it: whether Rename works, the version and the list. */
   const fetcher = createOpenCodeDownload({ vscode, ask, tell, log, done: (r) => refound(r) });
-  /* What each engine gets (src/engines/contract.js EngineContext): its channels from the settings, a folder of its
-     own and the log; OpenCode also the options it starts with. */
+  /* Each engine's EngineContext (src/engines/contract.js). */
   const engineContext = (id, label) => {
     const ch = createChannels({ vscode, section: brand.prefix, engine: { id, label }, log });
     return { log: (line) => log(`${label}: ${line}`), channels: ch.channels, onDidChangeChannels: ch.onDidChangeChannels,
@@ -339,8 +336,8 @@ function start(context, log, gate, channel, core) {
       /* Loads the model list too: drawing a restored reply's context share needs the model's context window. */
       await models.list().catch(() => null);
       const conv = withModelChoice(inner, {
-        /* Claude Code and Codex start with the model their own settings give; OpenCode's own default may not be one the
-           user wants. */
+        /* Claude Code and Codex start with the model their settings give; OpenCode's default may not be one the user
+           wants. */
         needsChoice: (inner.engine || 'opencode') === 'opencode' && !named() && !(Array.isArray(events) && events.length),
         choose: () => models.pick(),
         tell,
@@ -482,8 +479,7 @@ function start(context, log, gate, channel, core) {
       conversation: conv,
       recent: () => recentConversations(conv.id),
       openRecent: (id) => openSession(id),
-      /* The slash commands this tab carries out here: a new conversation with the same agent, and renaming, forking
-         and OpenCode's MCP list where the conversation offers them. */
+      /* Slash commands the host runs for this tab. */
       pageCommands: () => {
         const engine = conv.engine || 'opencode';
         const list = [{ name: 'new', description: `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' }];
@@ -499,7 +495,6 @@ function start(context, log, gate, channel, core) {
         if (name === 'mcp') return showMcp();
         return undefined;
       },
-      /* A conversation picks among its own engine's models. */
       listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
       respond: (requestId, decision) => (decision === 'deny' ? conv.respond(requestId, decision) : saveEdited().then(() => conv.respond(requestId, decision))),
@@ -782,9 +777,9 @@ function start(context, log, gate, channel, core) {
      second, much less than signing in, so it is read while the terminal starts. */
   let credsAtStart = null;
   /*
-   * Sign In: an engine's own sign-in (its loginArgs, such as `claude auth login`) in a terminal of this window, with
-   * the channel's program, arguments and environment, so the program keeps the account where it always does and the
-   * extension never sees its tokens.
+   * Signs in with the engine's login command (its loginArgs) in a terminal of this window, with the channel's program,
+   * arguments and environment, so the program keeps the account where it always does and the extension never sees its
+   * tokens.
    */
   async function signIn() {
     const list = backend.engines().filter((x) => x.id !== 'opencode');
@@ -795,7 +790,7 @@ function start(context, log, gate, channel, core) {
     const channels = e.channels();
     let c = channels[0];
     if (channels.length > 1) {
-      const p = await vscode.window.showQuickPick(channels.map((x) => ({ label: x.name, description: [x.program, ...x.args].filter(Boolean).join(' ') })), { title: `Sign in to ${e.label} on the channel` });
+      const p = await vscode.window.showQuickPick(channels.map((x) => ({ label: x.name, description: [x.program, ...x.args].filter(Boolean).join(' ') })), { title: `Sign in to ${e.label}: choose a channel` });
       if (!p) return false;
       c = pickChannel(channels, p.label);
     }
@@ -927,9 +922,8 @@ function start(context, log, gate, channel, core) {
   subs.push({ dispose: () => clearTimeout(loadTimer) });
 
   /*
-   * A tab restored after a reload whose conversation its program never kept (an engine's notKept error, as Codex gives
-   * for one that had no message): a new conversation of the same engine opens in its place and the old tab closes.
-   * Nothing is done when no tab shows the conversation.
+   * Replaces a tab restored after a reload whose conversation its program never kept (an engine's notKept error, which
+   * Codex gives for one that had no message) with a new conversation of the same engine.
    */
   function replaceNotKept(id, e) {
     const tabs = chatTabs(id);
@@ -949,8 +943,6 @@ function start(context, log, gate, channel, core) {
   async function newConversationId({ temporary: temp = false, engine: asked = '' } = {}) {
     let s;
     const model = named();
-    /* The engine: the one asked for, else the one agentPlus.chat.model names when it names Claude Code or Codex, else
-       agentPlus.chat.engine. The model setting goes along only when it is that engine's. */
     const setting = String(vscode.workspace.getConfiguration(brand.prefix).get('engine') || 'opencode');
     const ofModel = model ? engineOfModel(model) : '';
     const engine = asked || (ofModel && ofModel !== 'opencode' ? ofModel : setting);
@@ -966,11 +958,6 @@ function start(context, log, gate, channel, core) {
   }
   const newConversation = () => newConversationId().then((id) => !!id);
 
-  /*
-   * Open Conversation from the Command Palette: this folder's conversations of every agent, the latest first, to open
-   * in a chat tab. A conversation of another folder is listed when the window has no folder.
-   */
-  /* This folder's conversations of every agent, the latest first: [{ id, title, agent, at }]. */
   async function folderConversations() {
     const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
     const mine = real(folder());
@@ -982,6 +969,7 @@ function start(context, log, gate, channel, core) {
   }
   const recentConversations = (except) => folderConversations().then((l) => l.filter((r) => r.id !== except).slice(0, 5)).catch(() => []);
 
+  /* The Command Palette's Open Conversation. */
   async function pickConversation() {
     let list;
     try { list = await folderConversations(); } catch (e) { fail('The conversations could not be listed', e); return false; }
@@ -1433,15 +1421,16 @@ function start(context, log, gate, channel, core) {
       /* Agent Plus reads the features again with the next list it builds. */
       if (temps.attach(r.core)) sessionSource.changed();
     } else if (core) {
-      /* Without a source of its own here, the pages still show the plans and links that other sources give. */
+      /* With no OpenCode source registered from here, the pages still show the plans and links that other sources
+         give. */
       planBar.attach(core);
       links.attach(core);
     }
     return vscode.commands.executeCommand('setContext', CONTEXT_AGENT_PLUS, r.accepted);
   }).catch((e) => log(`Agent Plus registration failed: ${(e && e.message) || e}`));
-  /* The Claude Code and Codex conversations of these pages, for Agent Plus's lists where no other extension lists them.
-     The window tests give the two ids up while stand-ins of Claude Code Plus and Codex Plus register them, and take
-     them back after (engineSources in the tests' handle). */
+  /* Registers these pages' Claude Code and Codex conversations with Agent Plus, for each agent whose own extension is
+     not installed. The window tests give the two ids up while stand-ins of Claude Code Plus and Codex Plus register
+     them, and take them back after (engineSources in the tests' handle). */
   let engineSources = null;
   const startEngineSources = () => {
     if (!core || engineSources) return !!engineSources;
@@ -1480,10 +1469,9 @@ function start(context, log, gate, channel, core) {
          times the sign-in ran. */
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),
       loadRestored: () => loadRestored(),
-      /* dispose() gives up the claude-code and codex ids of the conversations these pages run, start() takes them back. */
       engineSources: { dispose: () => stopEngineSources(), start: () => startEngineSources() },
-      /* The same for the OpenCode source, whose id Agent Plus's own window tests give a stand-in of OpenCode Agent Plus.
-         The pieces attached to Agent Plus when it first registered stay attached. */
+      /* The same for the OpenCode source: Agent Plus's own window tests give its id to a stand-in of OpenCode Agent
+         Plus. The plan bar, the links and the rest attached at the first registration stay attached. */
       openCodeSource: {
         dispose: () => {
           const r = running && running.registration;

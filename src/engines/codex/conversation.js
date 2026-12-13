@@ -4,21 +4,22 @@
 
 'use strict';
 /*
- * One Codex conversation (a thread of the window's app-server) as the Conversation of src/engines/contract.js.
+ * Implements the Conversation of src/engines/contract.js for one Codex thread, which is loaded in its channel's
+ * app-server.
  *
- * A message starts a turn with turn/start. A message sent while a turn runs goes into that turn with turn/steer, as in
- * Codex's own extension; when Codex cannot steer it, the message waits for the turn and starts the next one. send()
- * resolves with the turnEnd of the turn the message went into and never rejects.
+ * A message starts a turn with turn/start. While a turn runs, a new message goes into it with turn/steer, as in Codex's
+ * own extension, and when Codex refuses to steer, the message waits and starts the next turn. send() resolves with the
+ * turnEnd of the turn that took the message and never rejects.
  *
- * The model, effort and mode chosen here apply from the next turn on, passed with turn/start; a mode of `default`
- * leaves Codex's own approval and sandbox settings. Approval requests and questions from the app-server wait for
+ * The model, effort and mode chosen here go with the next turn/start; a mode of `default` leaves Codex's own approval
+ * and sandbox settings. Approval requests and questions from the app-server wait for
  * respondPermission() and respondQuestion(); serverRequest/resolved settles one that was answered elsewhere.
  */
 const fs = require('fs');
 const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange } = require('./mapper');
 
 const MODES = Object.freeze([
-  { value: 'default', name: 'Codex settings', description: 'Approvals and sandbox as Codex is configured' },
+  { value: 'default', name: 'Codex settings', description: 'Uses Codex\'s own approval and sandbox settings' },
   { value: 'read-only', name: 'Read only', description: 'Asks before any change' },
   { value: 'full-access', name: 'Full access', description: 'Runs everything without asking' },
 ]);
@@ -31,7 +32,6 @@ const DECISION = { allowOnce: 'accept', allowSession: 'acceptForSession', deny: 
 /* Codex's first protocol, which some builds still use for a few approvals. */
 const LEGACY_DECISION = { allowOnce: 'approved', allowSession: 'approved_for_session', deny: 'denied' };
 
-/* A file larger than this is shown in an approval without its whole text. */
 const DIFF_FILE_MAX = 2 * 1024 * 1024;
 const readSmall = (file) => (fs.statSync(file).size > DIFF_FILE_MAX ? null : fs.readFileSync(file, 'utf8'));
 
@@ -39,9 +39,10 @@ const modelIdOf = (m) => (typeof m === 'string' ? m.replace(/^codex\//, '') : m 
 
 /*
  * opts: server (the app-server handle), thread (the Thread of thread/start or thread/resume), existing (the thread was
- * resumed, so Codex has it on disk), model and effort (the response's), models() (model/list's entries), channel and
- * channels() (the channel it runs on and every channel's name), moveTo(name) (resolves with the new channel's handle,
- * or rejects), reattach() (resolves with a new handle after the app-server exited), readFile(path), now, log.
+ * resumed, so Codex has it on disk), model, effort, models() (the entries of model/list), channel and channels() (the
+ * channel it runs on and every channel's name), moveTo(name, { persisted }) (resolves with the new channel's handle,
+ * or rejects), reattach() (resolves with a new handle after the app-server exited), onDispose(id), readFile(path), now,
+ * log.
  */
 function createConversation(opts) {
   const { now = Date.now, log = () => {} } = opts;
@@ -141,7 +142,6 @@ function createConversation(opts) {
     return { promise, resolve };
   }
 
-  /* The app-server to talk to: the one this conversation was opened in, or a new one when that one exited. */
   async function live() {
     if (!server.exited) return server;
     if (typeof opts.reattach !== 'function') throw new Error('Codex stopped (codex app-server exited)');
@@ -210,7 +210,6 @@ function createConversation(opts) {
     server.request('turn/interrupt', { threadId: id, turnId }).catch((e) => log(`codex turn/interrupt: ${e.message}`));
   }
 
-  /* An approval or a question from the app-server, answered when the user responds. `requestId` is the request's id. */
   function onServerRequest(method, p, requestId) {
     const key = String(requestId);
     return new Promise((resolve) => {
@@ -304,7 +303,6 @@ function createConversation(opts) {
     return true;
   }
 
-  /* A notification of this thread from the app-server. */
   function onNotification(method, p) {
     if ((method === 'item/started' || method === 'item/completed') && p.item && p.item.type === 'fileChange') items.set(String(p.item.id), p.item);
     if (method === 'serverRequest/resolved') {
@@ -340,8 +338,8 @@ function createConversation(opts) {
   async function setOption(optionId, value) {
     if (optionId === 'channel') {
       if (!value || value === channel) return;
-      if (typeof opts.moveTo !== 'function') throw new Error('This conversation cannot change its channel');
-      if (turnId) throw new Error('The channel can be changed between turns.');
+      if (typeof opts.moveTo !== 'function') throw new Error('The channel of this conversation cannot be changed');
+      if (turnId) throw new Error('Wait for the turn to end before changing the channel.');
       server = await opts.moveTo(String(value), { persisted });
       channel = String(value);
     } else if (optionId === 'effort') effort = String(value || '');
@@ -364,7 +362,6 @@ function createConversation(opts) {
     abort,
     async setModel(m) {
       model = modelIdOf(m);
-      /* A level the new model does not have gives way to its default. */
       const entry = (typeof opts.models === 'function' ? opts.models() : []).find((x) => x.id === model || x.model === model);
       const levels = entry && Array.isArray(entry.supportedReasoningEfforts) ? entry.supportedReasoningEfforts.map((e) => String(e.reasoningEffort)) : [];
       if (effort && levels.length && !levels.includes(effort)) effort = String(entry.defaultReasoningEffort || levels[0]);
@@ -396,7 +393,7 @@ function createConversation(opts) {
       listeners.clear();
       if (typeof opts.onDispose === 'function') opts.onDispose(id);
     },
-    /* For the engine (src/engines/codex/index.js): app-server traffic of this thread. */
+    /* Used by the engine (src/engines/codex/index.js) to pass in this thread's app-server messages. */
     _onNotification: onNotification,
     get _channel() { return channel; },
     get _server() { return server; },

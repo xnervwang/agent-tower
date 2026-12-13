@@ -40,7 +40,7 @@ function inOrder(s, q) {
  */
 function rank(files, query, limit = 50, opened = new Map()) {
   const q = String(query || '').toLowerCase();
-  /* Within a tier, files open in the editor come first, the one in front first of all. */
+  /* Within a tier, files open in the editor come first, the active one before the rest. */
   const openRank = (f) => (opened.has(f.path) ? opened.get(f.path) : Infinity);
   const scored = [];
   for (const f of files) {
@@ -55,7 +55,6 @@ function rank(files, query, limit = 50, opened = new Map()) {
 
 function createFileSearch({ vscode, now = Date.now, maxFiles = MAX_FILES, ttlMs = TTL_MS }) {
   let cache = null;
-  /* The files open in the editor's tabs, by path: 0 for the one last in front, then in the order of the tab groups. */
   const openFiles = () => {
     const out = new Map();
     try {

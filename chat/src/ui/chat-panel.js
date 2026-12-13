@@ -21,9 +21,9 @@
  *   selection  the editor's selection, to send with a message
  *   planBar    Agent Plus's summary of the conversation's work plan (src/host/plan-bar.js), drawn above the input box
  *              by Agent Plus's fragment (media/plan-bar.js); a null summary hides the bar
- *   pageCommands  () => [{ name, description, icon }]: slash commands the host carries out for this tab, listed in the
- *              page's slash menu above the agent's own ('commands' { page }); picking one sends 'pageCommand' { name },
- *              which runPageCommand(name) carries out
+ *   pageCommands  () => [{ name, description, icon }]: slash commands the host runs for this tab, listed in the page's
+ *              slash menu above the agent's own ('commands' { page }); picking one sends 'pageCommand' { name } to
+ *              runPageCommand(name)
  *   rewind     back to before a user message
  *   info       the conversation's ids and paths, for the info box
  *   sound      whether the page chimes; the caller keeps the setting
@@ -114,7 +114,7 @@ const CODICONS = ['..', 'node_modules', '@vscode', 'codicons', 'dist'];
 /* highlight.js's browser build, with its common languages. Code blocks in replies stay plain without it. */
 const HIGHLIGHT = ['..', 'node_modules', '@highlightjs', 'cdn-assets'];
 const MAX_PATHS = 200;
-/* What the page calls the agent of a conversation, by its engine (src/engines/contract.js). */
+/* Agent names by engine id (src/engines/contract.js). */
 const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 /* A file found is trusted for FILE_OK_MS and a missing one for FILE_MISS_MS, as a reply may name a file about to be written. */
 const FILE_OK_MS = 60000;
@@ -161,7 +161,6 @@ function forgetDiffs(panel, requestId) {
   if (gone) publishDiffs();
   if (closed.length) closeDiffTabs(closed);
 }
-/* Closes the diff tabs of requests that are answered: their proposed change has nothing left to decide. */
 function closeDiffTabs(paths) {
   const vscode = diffKeyVscode;
   if (!vscode || !vscode.window || !vscode.window.tabGroups || typeof vscode.TabInputTextDiff !== 'function') return;
@@ -274,7 +273,7 @@ class ChatPanel {
     this.options = this.readOptions();
     this.commands = this.read('commands', []);
     this.findFiles = typeof opts.findFiles === 'function' ? opts.findFiles : null;
-    /* The folder's latest other conversations for an empty page, and how to open one. */
+    /* recent() and openRecent(id): the folder's latest other conversations, listed on an empty page. */
     this.recent = typeof opts.recent === 'function' ? opts.recent : null;
     this.openRecent = typeof opts.openRecent === 'function' ? opts.openRecent : null;
     this.pageCommands = typeof opts.pageCommands === 'function' ? opts.pageCommands : null;
@@ -371,9 +370,8 @@ class ChatPanel {
       : '';
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
-    /* The agent the conversation runs on, for the page's wording. */
     const agent = AGENT_NAMES[this.conversation && this.conversation.engine] || AGENT_NAMES.opencode;
-    /* The conversation's folder, and its real path where a link leads elsewhere, as programs print either. */
+    /* The conversation's folder and, when it goes through a symbolic link, its real path: programs print either. */
     const cwd = (this.conversation && this.conversation.cwd) || '';
     let real = '';
     try { real = cwd ? fs.realpathSync(cwd) : ''; } catch (_) { real = ''; }
@@ -1234,12 +1232,11 @@ ${hl}<script src="${media('kit.js')}"></script>
       openDiffs.set(right.path, { panel: this, requestId });
       publishDiffs();
     }
-    /* Beside the conversation, which stays in view while you decide. */
+    /* Opens beside the conversation. */
     const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
     await commands.executeCommand('vscode.diff', left, right, `${name} (proposed change)`, { preview: true, preserveFocus: true, ...(beside !== undefined ? { viewColumn: beside } : {}) });
   }
 
-  /* An empty page lists the folder's latest conversations, so one can go back to one from here. */
   postRecent() {
     if (!this.recent) return;
     Promise.resolve().then(() => this.recent()).then((items) => {

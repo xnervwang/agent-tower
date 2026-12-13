@@ -5,18 +5,17 @@
 'use strict';
 /*
  * Channels: the ways one engine's program can be started, from the setting `<section>.<engine id>.channels`. Each is
- * { name, program, args, env }: the program to start (empty for the one the engine finds itself), arguments put
- * before the engine's own, and environment variables over the extension's. A
- * channel can be a program an organization provides, the same program with an argument that picks an AWS profile,
- * the official program with Amazon Bedrock variables (CLAUDE_CODE_USE_BEDROCK, AWS_PROFILE, AWS_REGION), or the
- * official program signed in to its own account. The first channel is the default for new conversations.
+ * { name, program, args, env }: the program to start (empty: the engine finds its own), arguments put before the
+ * engine's own, and environment variables over the extension's. A channel can be an organization's wrapper of the
+ * program (with an argument that picks an AWS profile, say), the official program with Amazon Bedrock variables
+ * (CLAUDE_CODE_USE_BEDROCK, AWS_PROFILE, AWS_REGION), or the official program signed in to its own account. The first
+ * channel is the default for new conversations.
  */
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /*
- * The channels a setting's value gives, each { name, program, args, env }, and the entries it left out with why
- * (`skipped`). A value that gives none yields one channel named `label` that starts the engine's own program.
+ * When the value gives none, the result is one channel named `label` that starts the engine's own program.
  */
 function normalizeChannels(value, label) {
   const out = [];
@@ -49,8 +48,8 @@ function pick(channels, name) {
 }
 
 /*
- * What to start for a channel: { command, args, env }. `program` is the engine's own program, used when the channel
- * names none; `args` the engine's arguments, which come after the channel's; `baseEnv` the extension's environment.
+ * What to start for a channel: { command, args, env }, or null when neither the channel nor the engine has a program.
+ * The channel's arguments go before the engine's `args`, and its variables over `baseEnv`.
  */
 function launchOf(channel, { program, args = [], baseEnv = process.env } = {}) {
   const command = channel.program || program;

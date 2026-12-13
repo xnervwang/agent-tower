@@ -68,7 +68,7 @@ module.exports = async ({ eq, root }) => {
   const differ = COPIES.filter(([copy, from]) => {
     try { return !fs.readFileSync(path.join(root, copy)).equals(fs.readFileSync(path.join(root, from))); } catch (_) { return true; }
   }).map(([copy, from]) => `${copy} (copy ${from} over it)`);
-  eq(differ, [], `the chat's ${COPIES.length} copies of shared files are the same as the files they are copied from`);
+  eq(differ, [], `the chat's ${COPIES.length} copies of shared files match their originals`);
 };
 
 module.exports.COPIES = COPIES;

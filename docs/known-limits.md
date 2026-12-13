@@ -18,9 +18,9 @@ Agent Plus cannot bring a window to the front if it has no folder, has an untitl
 
 In an untrusted workspace, Agent Plus reads and displays information. In the [**Conversations** sidebar](conversations.md#restricted-mode), you can open, search and filter conversations and mark them read or unread. Rows in the **Work plan** view have no pen. You cannot send answers from the [**Answer** view](conversations-panel.md#restricted-mode).
 
-Agent Plus does not send or accept answers or messages, archive or delete conversations automatically, or change VS Code's [request limit](request-limit.md).
+Agent Plus does not send or accept answers or messages, archive or delete conversations automatically, or change VS Code's [request limit](request-limit.md). Agent Plus starts its [chat pages](chat.md) only once you trust the workspace.
 
-If VS Code disables the agent's extension in an untrusted window, Agent Plus shows no views and stays silent there until you trust the workspace.
+If VS Code disables the agent's extension in an untrusted window, Agent Plus shows its views without that agent's conversations until you trust the workspace.
 
 ## Languages
 
