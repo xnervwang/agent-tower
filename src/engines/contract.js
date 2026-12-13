@@ -161,10 +161,20 @@
  *   detail?: string,
  *   path?: string,
  *   command?: string,
- *   diff?: { path: string, before: string, after: string }
+ *   diff?: { path: string, before: string, after: string },
+ *   allowSession?: {
+ *     label: string, rules: string[], directories: string[], mode?: string,
+ *     destination: string, where: string, file: string
+ *   }
  * }} PermissionRequest
  * `other` is any permission outside the four, such as fetching a web page or starting a subagent: `summary` names it and
  * `detail` carries its input.
+ * `allowSession`, from Claude Code, says what the allowSession decision grants: `label` one line without a verb, such as
+ * "Bash(npm test *) for this project (just you)", for a button that reads "Allow <label>"; `rules` each rule as the
+ * settings file writes it, `directories` the folders it opens, `mode` a permission mode it switches to; `destination`
+ * the program's name for where it is kept (localSettings, projectSettings, userSettings, session), `where` that place in
+ * words and `file` the settings file ('' for the session). Without it the program offered nothing a page can name, and
+ * a page may leave that choice out.
  */
 
 /** @typedef {'allowOnce' | 'allowSession' | 'deny'} PermissionDecision */
@@ -173,7 +183,10 @@
  * Events the agent core emits for one conversation; the UI draws from these and nothing else.
  *
  *   turnStart        `modelId` is `provider/model`. `unsolicited: true` marks a turn the agent began itself, with no
- *                    userMessage, after a subagent or a background command it waited for finished.
+ *                    userMessage, after a subagent or a background command it waited for finished. `effort` is the
+ *                    level the turn runs at; Claude Code gives the one its program applies when none was chosen, and
+ *                    a turn that has to start the program comes once the program has said both, or after a short
+ *                    wait without them.
  *   userMessage      `synthetic: true` says a plugin added the text for the model: a work-plan line, a turn-end
  *                    note. `attachments` names what was sent with the text. A replayed one carries `messageId`, the
  *                    agent's id of that message (rewinding goes by it).
@@ -198,6 +211,9 @@
  *                    `settled` says how, and an accepted one carries the `answer` content.
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
  *                    'running' until the process exits, then 'done'.
+ *   foreground       Claude Code: tool call `toolId`, a command or a subagent, has run in the foreground for a few
+ *                    seconds; until its toolResult the conversation's runInBackground(toolId) can move it to the
+ *                    background. `toolId` may name a subagent's call.
  *   pending          everything the conversation still waits for once its turn is over, each a PendingItem, sent whole
  *                    each time it changes and empty once nothing is left (see "In the conversation host" above).
  *   other            something of the agent's own that no type above carries, kept rather than dropped: `kind` is the
@@ -227,6 +243,7 @@
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string } |
  *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent } |
  *   { type: 'background', id: string, kind: 'shell', title: string, status: 'running' | 'done', pid?: number, at: number } |
+ *   { type: 'foreground', toolId: string, at: number } |
  *   { type: 'pending', items: PendingItem[] } |
  *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', at: number }
  * )} AgentEvent
@@ -264,6 +281,10 @@
  *   options          returns [] when the agent offers no settings.
  *   setOption        changes a setting from the next turn on.
  *   commands         its slash commands as the agent last offered them.
+ *   respondPermission  answers a `permission` event; false when that request is no longer open. Claude Code takes a
+ *                    third argument with 'deny': what the user tells the agent to do instead, which the model reads in
+ *                    place of the call's result while the turn goes on (Claude Code's own "Tell Claude what to do
+ *                    instead"); without it a denial stops the turn.
  *   respondQuestion  answers a `question` event; false when that request is no longer open.
  *   reload           used after a rewind.
  *   info             optional: Promise of [{ label, value }], rows for the conversation's information box beyond the
@@ -273,6 +294,15 @@
  *                    bypassPermissions mode, Codex's never-ask approval with full access, OpenCode with its permission
  *                    prompts off), false when it asks, null while that is not known. A message from another conversation
  *                    to one that answers true or null goes into its message box unsent, for the user to send.
+ *   runInBackground  optional (Claude Code): moves the call a `foreground` event named to the background; resolves to
+ *                    'moved', 'notFound' (it no longer runs in the foreground, or the program does not run), 'disabled'
+ *                    (the session runs nothing in the background) or 'failed' (worth trying again).
+ *   contextUsage     optional (Claude Code): Promise of what fills the context window, or null while the program does
+ *                    not run: { model, totalTokens, maxTokens, percentage, autoCompactAt, categories: [{ id, name,
+ *                    tokens, kind: 'used' | 'free' | 'buffer' | 'deferred' }], memoryFiles: [{ path, type, tokens }],
+ *                    agents: [{ name, tokens }] }. `autoCompactAt` is the token count at which the agent compacts, 0
+ *                    when it does not; 'deferred' categories are not loaded and not counted. With { estimate: true }
+ *                    the program counts without asking the model, sooner and less exactly.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
  *   waitingKind: '' | 'permission' | 'question',
@@ -286,13 +316,15 @@
  *   setOption(id: string, value: string): Promise<void>,
  *   commands(): Array<{ name: string, description: string }>,
  *   attachments(): { images: boolean, files: boolean, selection: boolean },
- *   respondPermission(requestId: string, decision: PermissionDecision): boolean,
+ *   respondPermission(requestId: string, decision: PermissionDecision, message?: string): boolean,
  *   respondQuestion(requestId: string, answer: { action: 'accept', content: object } | { action: 'decline' | 'cancel' }): boolean,
  *   history(): Promise<AgentEvent[]>,
  *   reload(): Promise<AgentEvent[]>,
  *   checkBackground(): void,
  *   info?(): Promise<Array<{ label: string, value: string }>>,
  *   runsUnasked?(): boolean | null,
+ *   runInBackground?(toolId: string): Promise<'moved' | 'notFound' | 'disabled' | 'failed'>,
+ *   contextUsage?(opts?: { estimate?: boolean }): Promise<object | null>,
  *   dispose(): void
  * }} Conversation
  */

@@ -22,7 +22,12 @@
  * for the conversation to send once its program has started, and later lists are sent as they differ from it. A
  * scheduled prompt that fires shows as a command_lifecycle message with a
  * wakeup_source, which the conversation passes on here as well. check() reads the records of `claude --bg` sessions again (`jobs`, background.js
- * createJobs()); without `jobs` they are not followed.
+ * createJobs()); without `jobs` they are not followed. A command or a subagent that has run in the foreground for a few
+ * seconds becomes a task of the program (task_started with is_backgrounded false), and a `foreground` event names its
+ * call: from then until the call's result the conversation's runInBackground() can move it to the background.
+ *
+ * A permission request carries what allowing the call in the project grants (allowSessionOf()), from the program's
+ * permission_suggestions: the rules and folders, and the settings file they are kept in.
  *
  * Every turn ends with a result message, which carries the stop reason, the whole session's cost so far and the
  * figures of each model. The program also begins turns on its own, when a background task it waited for has finished;
@@ -35,6 +40,8 @@ const { createWork, durableJobs } = require('./background');
 
 const PROVIDER = 'claude';
 const AGENT_TOOLS = new Set(['Task', 'Agent']);
+/* The kinds of task a call running in the foreground can be moved to the background as. */
+const MOVABLE = new Set(['local_bash', 'local_agent']);
 const INTERRUPTED = '[Request interrupted by user';
 const STOP = Object.freeze({ end_turn: 'endTurn', stop_sequence: 'endTurn', tool_use: 'endTurn', pause_turn: 'endTurn', max_tokens: 'maxTokens', refusal: 'refused' });
 
@@ -75,8 +82,76 @@ function usageOf(u) {
   return { input, output, cacheRead, cacheWrite, contextUsed: input + cacheRead + cacheWrite + output };
 }
 
+/* Where a permission rule is kept, as Claude Code's own prompt names each destination, and the settings file. */
+const DESTINATIONS = Object.freeze({
+  localSettings: { where: 'this project (just you)', file: '.claude/settings.local.json' },
+  projectSettings: { where: 'this project (shared)', file: '.claude/settings.json' },
+  userSettings: { where: 'all projects', file: '~/.claude/settings.json' },
+  session: { where: 'this session', file: '' },
+  cliArg: { where: 'startup options', file: '' },
+});
+/*
+ * The permission updates that allowing a call in the project applies: the program's permission_suggestions, without
+ * a switch of permission mode when rules are suggested, as Claude Code's own prompt does.
+ */
+function grantOf(suggestions) {
+  const list = (Array.isArray(suggestions) ? suggestions : []).filter((s) => s && typeof s === 'object' && typeof s.type === 'string');
+  const rules = list.some((s) => (s.type === 'addRules' || s.type === 'replaceRules') && Array.isArray(s.rules) && s.rules.length);
+  return rules ? list.filter((s) => s.type !== 'setMode') : list;
+}
+
+/* A rule as Claude Code's settings write it: Bash(npm test *), or the tool's name alone for the whole tool. */
+const ruleText = (r) => (r && r.toolName ? (r.ruleContent ? `${r.toolName}(${r.ruleContent})` : String(r.toolName)) : '');
+
+/*
+ * What allowing a call in the project grants (PermissionRequest.allowSession in src/engines/contract.js), from the
+ * updates grantOf() applies; null when none of them is a rule, a folder or a mode, which is all it can name.
+ *   label        one line naming what is allowed and where it is kept, without a verb: "Bash(npm test *) for this
+ *                project (just you)"
+ *   rules        each rule as the settings file writes it
+ *   directories  folders the call gets access to
+ *   mode         a permission mode the conversation switches to
+ *   destination  the program's name for where it is kept: localSettings, projectSettings, userSettings, session
+ *   where, file  that place as the user would say it, and the settings file it is written to ('' when none)
+ */
+function allowSessionOf(suggestions) {
+  const granted = grantOf(suggestions);
+  if (!granted.length) return null;
+  const rules = [], directories = [];
+  let mode = '', destination = '';
+  /* Rules, folders and a mode are what the label can name; another kind of update is applied all the same. */
+  for (const s of granted) {
+    if (s.type === 'setMode') { if (typeof s.mode === 'string') mode = s.mode; continue; }
+    if (s.type !== 'addRules' && s.type !== 'replaceRules' && s.type !== 'addDirectories') continue;
+    if (!destination && typeof s.destination === 'string') destination = s.destination;
+    if (s.type === 'addDirectories') { for (const d of Array.isArray(s.directories) ? s.directories : []) if (typeof d === 'string' && d) directories.push(d); }
+    else for (const r of Array.isArray(s.rules) ? s.rules : []) { const t = ruleText(r); if (t && !rules.includes(t)) rules.push(t); }
+  }
+  if (!rules.length && !directories.length && !mode) return null;
+  if (!destination) destination = (granted.find((s) => typeof s.destination === 'string') || {}).destination || 'session';
+  const place = DESTINATIONS[destination] || { where: destination, file: '' };
+  const named = rules.length === 1 ? rules[0] : rules.length === 2 ? `${rules[0]} and ${rules[1]}` : rules.length ? `${rules[0]} and ${rules.length - 1} more` : '';
+  const folders = directories.length === 1 ? directories[0] : directories.length ? `${directories.length} directories` : '';
+  const modeWords = mode === 'acceptEdits' ? 'all edits and deletes this session' : mode === 'default' ? 'switching back to normal mode' : mode ? `${mode} mode this session` : '';
+  const access = destination === 'session' ? 'access' : 'lasting access';
+  let label;
+  if (named) label = `${named} for ${place.where}${folders ? `, and ${access} to ${folders}` : ''}`;
+  else if (folders) label = `access to ${folders} for ${place.where}${mode === 'acceptEdits' ? `, and ${modeWords}` : ''}`;
+  else label = modeWords;
+  const out = { label, rules, directories, destination, where: place.where, file: place.file };
+  if (mode) out.mode = mode;
+  return out;
+}
+
 /* The PermissionRequest (src/engines/contract.js) of a can_use_tool request. */
 function permissionOf(req) {
+  const out = requestOf(req);
+  const allowSession = allowSessionOf(req.permission_suggestions);
+  if (allowSession) out.allowSession = allowSession;
+  return out;
+}
+
+function requestOf(req) {
   const tool = String(req.tool_name || '');
   const input = req.input && typeof req.input === 'object' ? req.input : {};
   const summary = String(req.description || req.decision_reason || req.display_name || tool);
@@ -276,6 +351,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         try { work.scheduled(durable(state.cwd, state.sessionId)); } catch (_) { /* none read */ }
       }
     } else if (s === 'task_started' || s === 'task_updated' || s === 'task_notification' || s === 'background_tasks_changed') {
+      /* A command or a subagent that has run in the foreground for a few seconds becomes a task the program can move
+         to the background (the conversation's runInBackground()). */
+      if (s === 'task_started' && msg.is_backgrounded === false && msg.skip_transcript !== true && MOVABLE.has(msg.task_type)
+        && typeof msg.tool_use_id === 'string' && msg.tool_use_id) out.push({ type: 'foreground', toolId: msg.tool_use_id, at });
       take(work.system(msg), out);
     } else if (s === 'commands_changed' && Array.isArray(msg.commands)) {
       out.push({ type: 'commands', commands: commandsOf(msg.commands) });
@@ -350,4 +429,4 @@ function commandsOf(list) {
     .map((c) => ({ name: c.name, description: String(c.description || '') }));
 }
 
-module.exports = { PROVIDER, createMapper, permissionOf, errorOf, commandsOf, resultText, userText, usageOf };
+module.exports = { PROVIDER, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf };
