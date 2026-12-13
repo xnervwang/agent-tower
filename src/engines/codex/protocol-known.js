@@ -63,7 +63,7 @@ const NOTIFICATIONS = Object.freeze({
   'thread/unarchived': { in: 'index.js', handled: 'the conversation list is read again, as for one archived' },
   'thread/closed': { ignored: 'Codex unloads a thread once no client is subscribed to it, which for this engine follows its own thread/unsubscribe' },
   'thread/reverted': answersUnused('thread/rollback'),
-  'skills/changed': answersUnused('skills/list'),
+  'skills/changed': { in: 'skill-list.js', handled: 'the skill list beside each open conversation\'s plan is written again' },
   'thread/section/changed': { ignored: 'sections of Codex\'s own conversation list, which Agent Plus\'s list does not have' },
   'thread/attachment/updated': answersUnused('thread/attachment/add'),
   'thread/goal/updated': { in: 'goals.js', handled: 'the conversation\'s goal and its listed row are updated' },

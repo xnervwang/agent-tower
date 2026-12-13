@@ -239,6 +239,94 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       'an Interrupt hook takes 3 seconds at most, the most Codex gives one, so Codex has no warning to repeat each turn');
   });
 
+  await section('the skill list beside a conversation\'s plan', async () => {
+    const sl = require(path.join(dir, 'skill-list.js'));
+    const md = path.join(tmp('codex-leftovers-skills'), 'deploy', 'SKILL.md');
+    fs.mkdirSync(path.dirname(md), { recursive: true });
+    fs.writeFileSync(md, '---\nname: deploy\ndescription: Deploys the site\n---\n');
+    const skills = [{ name: 'deploy', path: md, enabled: true, description: 'Deploys the site' }, { name: 'gone', path: '/nowhere/SKILL.md', enabled: true, description: 'x' },
+      { name: 'off', path: md, enabled: false, description: 'x' }];
+    const usable = sl.usable({ skills });
+    const shown = { features: { omit_skill_descriptions: false } };
+    eq([usable.map((s) => s.name), sl.judge(usable, {}, 400000).fits, sl.judge(usable, { ...shown, skills: { max_context_tokens: 1000 } }).fits,
+      sl.judge(usable, { ...shown, skills: { max_context_tokens: 5 } }).fits, sl.judge(usable, shown, 0)],
+    [['deploy'], false, true, false, null],
+    'before a turn the fit follows Codex\'s renderer: names only by default, whole descriptions within the budget, and no judgement without a budget');
+    const line = (text) => JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'developer', content: [{ type: 'input_text', text: `<skills_instructions>\n${text}\n</skills_instructions>` }] } });
+    eq([sl.judgeFromCatalog(usable, sl.lastCatalog(line(`- deploy: Deploys the site (file: ${md})`))).fits,
+      sl.judgeFromCatalog(usable, sl.lastCatalog(`${line(`- deploy: Deploys the site (file: ${md})`)}\n${line(`- deploy: Deploys... (file: ${md})`)}`)).fits],
+    [true, false], 'after one, the list Codex last gave the model decides, and a shortened description does not fit');
+
+    const agentPlusHome = tmp('codex-leftovers-agent-plus');
+    const codexHome = tmp('codex-leftovers-codex-home');
+    const rollout = path.join(tmp('codex-leftovers-rollout'), 'rollout.jsonl');
+    fs.writeFileSync(rollout, `${line(`- deploy: Deploys the site (file: ${md})`)}\n`);
+    const env = { CODEX_HOME: codexHome, FAKE_CODEX_SKILL_LIST: JSON.stringify(skills), FAKE_CODEX_CONFIG: JSON.stringify(shown), FAKE_CODEX_ROLLOUT: rollout };
+    const listed = async (aph) => {
+      const e = createEngine({ channels: () => [channel(env)], env: process.env, agentPlusHome: aph });
+      try {
+        const conv = await e.createSession('/w');
+        await e._writeSkillList(conv.id);
+        const file = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-agent-plus', `${conv.id}.skills`);
+        return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+      } finally { await e.dispose(); }
+    };
+    eq(await listed(agentPlusHome), null, 'while the switch record leaves Codex\'s plugin to Codex Plus, no list is written');
+    fs.writeFileSync(path.join(agentPlusHome, 'switch.json'), JSON.stringify({ format: 1, parts: { codex: { state: 'agent-plus', since: 1 } } }));
+    const got = await listed(agentPlusHome);
+    eq(got && [got.format, got.agent, got.fits, got.skills], [1, 'codex', true, [{ name: 'deploy', path: md }]],
+      'once it gives the plugin to Agent Plus, each open conversation gets its usable skills beside its plan, with whether Codex shows them whole');
+  });
+
+  await section('an approval asked for in another window', async () => {
+    const wm = require(path.join(dir, 'waiting-marks.js'));
+    const codexHome = tmp('codex-leftovers-marks-home');
+    const marksDir = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-agent-plus', 'waiting');
+    fs.mkdirSync(marksDir, { recursive: true });
+    /* The stand-in lists this one, idle, for the folder /old-project, as last written at 1797000100 s. */
+    const listedId = '01a2ffff-0000-7000-8000-0000000000f0';
+    const written = 1797000100000;
+    const mark = (id, at, tool, key = 'a1b2c3d4e5f60718') => fs.writeFileSync(path.join(marksDir, `${id}.${key}.json`), JSON.stringify({ at, session: id, thread: id, turn: 't', tool }));
+    eq([wm.currentMark([{ at: written - 60000, tool: 'Bash' }], written), wm.currentMark([{ at: written + 1000, tool: 'Bash' }], written)],
+      [null, { at: written + 1000, tool: 'Bash' }], 'a mark counts until the conversation is written after it, as it is once the call goes on');
+    mark(listedId, written + 1000, 'Bash');
+    const e = createEngine({ channels: () => [channel({ CODEX_HOME: codexHome })], env: process.env, waitingPollMs: 50, now: () => written + 5000 });
+    try {
+      const row = (await e.listSessions({ folders: ['/old-project'] })).find((r) => r.id === listedId);
+      eq(row && [row.status, row.waitingFor], ['waiting', { kind: 'permission', tool: 'shell' }],
+        'a conversation another window or the terminal interface has asking for an approval is listed as waiting for it');
+      const heard = [];
+      const sub = e.onDidChangeSessions((ev) => heard.push(ev));
+      fs.rmSync(path.join(marksDir, `${listedId}.a1b2c3d4e5f60718.json`));
+      await until(() => heard.some((ev) => ev.sessionId === listedId));
+      sub.dispose();
+      const again = (await e.listSessions({ folders: ['/old-project'] })).find((r) => r.id === listedId);
+      eq([heard.some((ev) => ev.sessionId === listedId), again && again.status, again && again.waitingFor], [true, 'idle', undefined],
+        'once its mark goes the list is told, and the row is as Codex lists it again');
+    } finally { await e.dispose(); }
+  });
+
+  await section('what the work plan adds to the context', async () => {
+    const page = require(path.join(dir, 'page-info.js'));
+    const dev = (text) => JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'developer', content: [{ type: 'input_text', text }] } });
+    const plan = (rows) => `This conversation's work plan (${rows}). Only open rows are shown.`;
+    const rollout = path.join(tmp('codex-leftovers-plan-rollout'), 'rollout.jsonl');
+    fs.writeFileSync(rollout, [dev(plan('1 doing')), JSON.stringify({ type: 'compacted', payload: { message: 'summary' } }), dev(plan('2 doing')), dev(plan('3 open')),
+      JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: plan('typed') }] } })].join('\n') + '\n');
+    const got = page.planInjections(rollout);
+    eq([got.count, got.chars, got.sinceCompaction], [2, plan('2 doing').length + plan('3 open').length, true],
+      'the plan the plugin gave the model is counted back to the last compaction, and a user\'s own text is not');
+    eq(page.planLine(got, 2000), `added 2 times since the last compaction: ${got.chars} characters, about ${Math.round(got.chars / 4)} tokens, ${Math.round(100 * Math.round(got.chars / 4) / 2000)}% of the 2,000 in context`,
+      'as the information box says it, with its share of the context');
+    const e = createEngine({ channels: () => [channel({ FAKE_CODEX_ROLLOUT: rollout })], env: process.env });
+    try {
+      const conv = await e.createSession('/w');
+      const row = (await conv.info()).find((r) => r.label === 'Work plan');
+      eq(row && row.value.startsWith('added 2 times since the last compaction'), true, 'and the information box of a Codex conversation has that row');
+      conv.dispose();
+    } finally { await e.dispose(); }
+  });
+
   await section('a listed row\'s goal, the first time it is listed', async () => {
     const goalsFile = path.join(tmp('codex-leftovers-goals'), 'goals.json');
     const listedId = '01a2ffff-0000-7000-8000-000000000001';

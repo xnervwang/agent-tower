@@ -16,6 +16,9 @@
  *   thread/settings/update           answered, and written to the request log like every request
  *   thread/name/set of EPHEMERAL     refused as Codex refuses a thread it keeps nothing of
  *   thread/turns/list                the turns of a thread the stand-in started or resumed, oldest first for "asc"
+ *   skills/list                      the JSON of FAKE_CODEX_SKILL_LIST, as Codex's answer for the folder asked
+ *   config/read                      the JSON of FAKE_CODEX_CONFIG as the config, when it is set
+ *   thread/read                      with the rollout path FAKE_CODEX_ROLLOUT, when it is set
  */
 const CHILD = '01a2cccc-0000-7000-8000-0000000000c1';
 const EPHEMERAL = '01a2eeee-0000-7000-8000-0000000000e9';
@@ -67,6 +70,15 @@ function handle(method, params, fake) {
     return true;
   }
   if (method === 'thread/settings/update') { fake.reply({}); return true; }
+  if (method === 'skills/list' && process.env.FAKE_CODEX_SKILL_LIST) {
+    fake.reply({ data: [{ cwd: (params.cwds || [])[0] || '/w', skills: JSON.parse(process.env.FAKE_CODEX_SKILL_LIST), errors: [] }] });
+    return true;
+  }
+  if (method === 'config/read' && process.env.FAKE_CODEX_CONFIG) { fake.reply({ config: JSON.parse(process.env.FAKE_CODEX_CONFIG) }); return true; }
+  if (method === 'thread/read' && process.env.FAKE_CODEX_ROLLOUT && !params.includeTurns) {
+    fake.reply({ thread: { ...(fake.threads.get(params.threadId) || fake.thread(params.threadId, '/w')), turns: [], path: process.env.FAKE_CODEX_ROLLOUT } });
+    return true;
+  }
   if (method === 'thread/name/set' && params.threadId === EPHEMERAL) {
     fake.fail(`ephemeral thread does not support metadata updates: ${EPHEMERAL}`);
     return true;

@@ -40,4 +40,8 @@ module.exports = [
   require('./native'),
   /* A supervisor's model and effort for a conversation no window shows, set when one opens it. */
   require('./supervisor-choice'),
+  /* The skill list beside each open conversation's plan, for the plugin's skill search. */
+  require('./skill-list'),
+  /* Approvals asked for in another window or in the terminal interface, from the plugin's marks. */
+  require('./waiting-marks'),
 ];
