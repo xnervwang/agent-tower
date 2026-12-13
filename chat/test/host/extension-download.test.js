@@ -73,7 +73,7 @@ test('the command downloads OpenCode, and the list and a new conversation work w
   source.onDidChangeSessions(() => { changed++; });
   assert.strictEqual(await control.state.handlers['agentPlus.chat.downloadOpenCode'](), true);
   assert.strictEqual(fetched.length, 1);
-  assert.strictEqual(fetched[0].userAgent, 'agent-plus-chat');
+  assert.strictEqual(fetched[0].userAgent, 'agent-plus', 'the request names the extension by its package name');
   assert.ok(control.state.progress.some((p) => p.cancellable === true && /^Downloading OpenCode 2\.4\.1 from GitHub \(\d+ MB\)$/.test(p.title)), JSON.stringify(control.state.progress));
   assert.ok(await until(() => changed > 0), 'the list is told to read again');
   assert.deepStrictEqual((await source.listSessions({ folders: [HOME] })).sessions, []);

@@ -27,6 +27,8 @@ process.env.CLAUDE_CONFIG_DIR = CLAUDE_HOME;
 process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
+/* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
+test.after(() => extension.deactivate());
 
 const CROWN = '\u{1F451}';
 const CLAUDE_ID = '3f2b6c1e-0000-4000-8000-00000000000a';
@@ -46,7 +48,6 @@ const core = {
   onDidChangeStewards(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
   tell() { for (const fn of [...listeners]) fn(); },
 };
-control.state.extensions.set('xnervwang.agent-plus', { isActive: true, exports: { agentPlus: core } });
 
 const context = {
   subscriptions: [],
@@ -74,7 +75,7 @@ const writeTable = (body) => {
 };
 
 test('a supervisor\'s tab and its rows in Agent Plus have the crown only while the table names it', async () => {
-  const api = extension.activate(context);
+  const api = extension.activate(context, { core });
   await api.test.registered;
   assert.strictEqual(api.test.agentPlus.accepted, true);
   const source = core.sources[0];

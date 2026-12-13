@@ -97,7 +97,7 @@ test('the button downloads with the percentage shown, and done() gets the result
   const d = createOpenCodeDownload({ vscode, lib, done: (r) => done.push(r), ask: (text, ...b) => vscode.window.showInformationMessage(text, ...b) });
   assert.equal(await d.offer(notFound()), true);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].userAgent, 'agent-plus-chat');
+  assert.equal(calls[0].userAgent, 'agent-plus', 'the request names the extension by its package name');
   assert.deepEqual(state.progress, [{ location: 15, cancellable: true, title: 'Downloading OpenCode 2.4.1 from GitHub (125 MB)' }]);
   assert.deepEqual(state.reports, [{ increment: 10, message: '10%' }, { increment: 40, message: '50%' }, { increment: 50, message: '100%' }, { message: 'Unpacking' }],
     'one report per new percent');

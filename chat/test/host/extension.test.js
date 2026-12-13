@@ -30,6 +30,8 @@ const context = {
 };
 
 let api;
+/* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
+test.after(() => extension.deactivate());
 const until = async (fn, ms = 10000) => {
   const end = Date.now() + ms;
   for (;;) {
@@ -54,9 +56,11 @@ test('activate registers, and starts nothing', async () => {
   await api.test.registered;
   assert.strictEqual(api.test.agentPlus.code, 'no-core', 'without Agent Plus it says so and carries on');
   assert.strictEqual(control.state.context['agentPlus.chat.agentPlus'], false);
+  /* package.json is Agent Plus's: the chat pages register the commands under their own prefix, Agent Plus the rest. */
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
-  for (const c of pkg.contributes.commands) assert.ok(control.state.registered.includes(c.command), `${c.command} in package.json is registered`);
-  for (const k of pkg.contributes.keybindings) {
+  const own = (command) => command.startsWith('agentPlus.chat.');
+  for (const c of pkg.contributes.commands.filter((x) => own(x.command))) assert.ok(control.state.registered.includes(c.command), `${c.command} in package.json is registered`);
+  for (const k of pkg.contributes.keybindings.filter((x) => own(x.command))) {
     assert.ok(pkg.contributes.commands.some((c) => c.command === k.command), `${k.command} of a keybinding is a command`);
     /* The key works in a chat tab, and in a text editor unless the Claude Code panel came to the front after the chat
        tab, so it does not take the official panel's keys. */
@@ -101,7 +105,7 @@ test('a new conversation is made by the backend and opened in a chat tab; closin
   assert.strictEqual(control.state.saves, saves + 1, 'with autosave off nothing is saved');
   delete control.state.config['agentPlus.chat.autosave'];
   assert.strictEqual(await control.state.handlers['agentPlus.chat.showLogs'](), true);
-  assert.strictEqual(control.state.shownChannel, 'Agent Plus', 'Show Logs opens the extension\'s output channel');
+  assert.strictEqual(control.state.shownChannel, 'Agent Plus Chat', 'Show Logs opens the chat pages\' output channel');
   const id = opened[0][0].slice('agentpluschat-session:/'.length).split('/')[0];
   const folder = api.test.snapshot(id).cwd;
   const rows = (await api.test.source.listSessions({ folders: [folder] })).sessions;

@@ -10,8 +10,8 @@
  * that includes this one is tried in both directions. A message sent from this extension's side goes through the
  * plugin's real message-tool.py.
  *
- * The core comes from an Agent Plus checkout, AGENT_WORK_PLAN_DIR or vscode-agent-plus beside this repository as
- * build/sync-shared.js finds it, and these tests are skipped without one; the ones that send from here also need Python 3.
+ * The core is the Agent Plus these pages are part of (the folder above chat/); the tests that send from here need
+ * Python 3.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -30,15 +30,13 @@ const { createSessionManager } = require('../../src/host/session-manager');
 const vm = require('../../src/ui/view-model');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CORE = process.env.AGENT_WORK_PLAN_DIR || path.join(ROOT, '..', 'vscode-agent-plus');
-const CORE_FILE = path.join(CORE, 'src', 'messages.js');
-const M = fs.existsSync(CORE_FILE) ? require(CORE_FILE) : null;
+const CORE = path.join(ROOT, '..');
+const M = require(path.join(CORE, 'src', 'messages.js'));
 const python = PYTHONS.find(([cmd, ...pre]) => {
   const r = cp.spawnSync(cmd, [...pre, '-c', 'import sys; print(sys.version_info[0])'], { encoding: 'utf8', windowsHide: true });
   return r.status === 0 && String(r.stdout).trim() === '3';
 }) || null;
-const NO_CORE = !M && `no Agent Plus checkout with src/messages.js at ${CORE}`;
-const NO_PYTHON = NO_CORE || (!python && 'no Python 3');
+const NO_PYTHON = !python && 'no Python 3';
 const HOOKS = path.join(ROOT, 'opencode-plugin', 'agent-work-plan', 'hooks');
 
 const A = 'ses_0000000000AAAAAAAAAAAAAA';
@@ -109,7 +107,8 @@ async function machine(t, { bypass = false } = {}) {
   const cc = standIn('claude-code', 'Claude Code Plus', [{ id: SEND, send: true, receive: true, reach: 'machine' }]);
   const codex = standIn('codex', 'Codex Plus', []);
   const sources = { 'opencode-plus': oc.source, 'claude-code': cc.source, codex: codex.source };
-  const registry = { get: (id) => sources[id] || null };
+  /* The members of Agent Plus's registry (src/sources.js) that src/messages.js reads. */
+  const registry = { get: (id) => sources[id] || null, entry: (id) => (sources[id] ? { id, source: sources[id] } : null) };
   let rows = [];
   const index = async () => {
     const own = (await oc.source.listConversations()).map((c) => ({ sourceId: 'opencode-plus', label: 'Agent Plus', open: true, ...c }));
@@ -204,7 +203,7 @@ test('each pair keeps its own count, whichever way its messages go', { skip: NO_
   assert.deepEqual(m.pairs(), { [pair(KEYS.a, KEYS.cc)]: 2, [pair(KEYS.a, KEYS.codex)]: 1, [pair(KEYS.a, KEYS.b)]: 1 });
 });
 
-test('a request that names an OpenCode conversation as its sender but was not made there is refused', { skip: NO_CORE }, async (t) => {
+test('a request that names an OpenCode conversation as its sender but was not made there is refused', async (t) => {
   const m = await machine(t);
   const got = await m.sendFromThere(KEYS.a, KEYS.cc, 'Push the tag.');
   assert.equal(got.outcome, 'refused');
@@ -215,7 +214,7 @@ test('a request that names an OpenCode conversation as its sender but was not ma
 /* ---------- receiving in an OpenCode conversation ---------- */
 
 for (const [who, key, title] of [['Claude Code', KEYS.cc, 'Release work'], ['Codex', KEYS.codex, 'Docs pass']]) {
-  test(`${who} to OpenCode: typed in with its first line, shown with ${title} as its sender, not counted as the user's`, { skip: NO_CORE }, async (t) => {
+  test(`${who} to OpenCode: typed in with its first line, shown with ${title} as its sender, not counted as the user's`, async (t) => {
     const m = await machine(t);
     const before = m.manager.snapshot(A).lastUserAt;
     const got = await m.sendFromThere(key, KEYS.a, 'Please run the tests.');
@@ -238,7 +237,7 @@ test('OpenCode to OpenCode, the other way: B\'s message reaches A through the pl
   assert.equal((await m.oc.source.listConversations()).find((c) => c.sessionId === A).lastTurnByUser, false);
 });
 
-test('in an OpenCode conversation that runs tools without asking, a message from Claude Code only goes into its box, and the sender is told it waits there', { skip: NO_CORE }, async (t) => {
+test('in an OpenCode conversation that runs tools without asking, a message from Claude Code only goes into its box, and the sender is told it waits there', async (t) => {
   const m = await machine(t, { bypass: true });
   const sentBefore = m.convs[A].sent.length;
   const got = await m.sendFromThere(KEYS.cc, KEYS.a, 'Merge it.');
