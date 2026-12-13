@@ -323,7 +323,15 @@ function start(context, log, gate, channel, core) {
     keepInterrupted: (id) => interrupted.save(id),
     keepUnsent: (id, items) => unsent.save(id, items),
     makeConversation: async ({ id }) => {
-      const inner = made.get(id) || await backend.session(id, folders.has(id) ? { cwd: folders.get(id) } : {});
+      let inner = made.get(id);
+      if (!inner) {
+        try {
+          inner = await backend.session(id, folders.has(id) ? { cwd: folders.get(id) } : {});
+        } catch (e) {
+          if (e && e.code === 'notKept') replaceNotKept(id, e);
+          throw e;
+        }
+      }
       made.delete(id);
       noteVersion();
       let events = [];
@@ -917,6 +925,23 @@ function start(context, log, gate, channel, core) {
   }
   const loadTimer = setTimeout(() => { loadRestored().catch((e) => log(`loading the restored chat tabs failed: ${(e && e.message) || e}`)); }, 8000);
   subs.push({ dispose: () => clearTimeout(loadTimer) });
+
+  /*
+   * A tab restored after a reload whose conversation its program never kept (an engine's notKept error, as Codex gives
+   * for one that had no message): a new conversation of the same engine opens in its place and the old tab closes.
+   * Nothing is done when no tab shows the conversation.
+   */
+  function replaceNotKept(id, e) {
+    const tabs = chatTabs(id);
+    if (!tabs.length) return;
+    log(`${id} was never kept by ${e.engine || 'its program'}; starting a new conversation in its place`);
+    setTimeout(async () => {
+      try {
+        const next = await newConversationId({ engine: e.engine || '', temporary: e.temporary === true });
+        if (next) for (const t of chatTabs(id)) await vscode.window.tabGroups.close(t, true);
+      } catch (err) { log(`replacing ${id} failed: ${(err && err.message) || err}`); }
+    }, 0);
+  }
 
   /* Starts a conversation and opens its tab; resolves with its id, or '' when either failed. A temporary one's id is
      returned even if its tab did not open: Agent Plus registers it and later deletes it like any closed temporary

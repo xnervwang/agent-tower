@@ -15,12 +15,14 @@
  *   "fail"      fails with a context window error
  *   "edit <f>"  asks to change line 2 of file <f> and reports the change as applied or declined
  *   otherwise   replies with text, runs one command and reports usage
- * FAKE_CODEX_HELD names a thread whose resume fails as when another process holds it.
+ * FAKE_CODEX_HELD names a thread whose resume fails as when another process holds it. FAKE_CODEX_UNKEPT names threads,
+ * separated by commas, that Codex has no record of, as one started by an earlier app-server and sent no message.
  */
 const fs = require('fs');
 
 const logFile = process.env.FAKE_CODEX_LOG || '';
 const held = process.env.FAKE_CODEX_HELD || '';
+const unkept = new Set((process.env.FAKE_CODEX_UNKEPT || '').split(',').filter(Boolean));
 let nextServerId = 1000;
 const waitingAnswers = new Map();
 const running = new Map();
@@ -106,13 +108,16 @@ function handle(msg) {
     case 'thread/start': { const t = thread(uuid(), params.cwd || '/w'); threads.set(t.id, t); return reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium' }); }
     case 'thread/resume': {
       if (params.threadId === held) return fail(`failed to acquire thread writer lock: thread ${held} already has an active writer`);
+      if (unkept.has(params.threadId)) return fail(`no rollout found for thread id ${params.threadId}`);
       const t = thread(params.threadId, '/w', [{ id: 't0', status: 'completed', startedAt: 1797000000, completedAt: 1797000050, error: null,
         items: [{ type: 'userMessage', id: 'u0', content: [{ type: 'text', text: 'Earlier question', text_elements: [] }] }, { type: 'agentMessage', id: 'a0', text: 'Earlier answer' }] }]);
       threads.set(t.id, t);
       return reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'high' });
     }
     case 'thread/list': return reply({ data: [{ ...thread('01a2ffff-0000-7000-8000-000000000001', '/w'), name: 'Parser fix', status: { type: 'active', activeFlags: ['waitingOnApproval'] } }], nextCursor: null });
-    case 'thread/read': return reply({ thread: threads.get(params.threadId) || thread(params.threadId, '/w') });
+    case 'thread/read':
+      if (unkept.has(params.threadId)) return fail(`no rollout found for thread id ${params.threadId}`);
+      return reply({ thread: threads.get(params.threadId) || thread(params.threadId, '/w') });
     case 'turn/start': {
       const turnId = `turn-${++seq}`;
       const text = ((params.input || []).find((c) => c.type === 'text') || {}).text || '';
