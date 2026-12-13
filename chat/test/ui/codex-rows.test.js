@@ -159,3 +159,36 @@ test('an image Codex generated shows under its row, by the path its result gives
   assert.match(PAGE, /const made = O\.generatedImage\(item\.name, item\.state, result\);/);
   assert.match(PAGE, /entry\.madeBox\.append\(img\);\n\s+placeImages\(entry\.madeBox\);/, 'loaded as a reply image is');
 });
+
+const R = require('../../media/context-ring.js');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
+
+test("the context box ends with the work plan's line from the information box, and the panel reads it from there", async () => {
+  const h = { compactAt: 450000, contextWindow: 475000, contextUsed: 50000, compactSource: 'window', model: { short: 'gpt-5.5' }, totals: null };
+  const lines = R.meterLines(h, 'medium', 'added 3 times since the last compaction: 4,210 characters, about 1,053 tokens');
+  assert.deepEqual(lines.slice(-2), ['', 'Work plan: added 3 times since the last compaction: 4,210 characters, about 1,053 tokens']);
+  assert.equal(R.meterLines(h, 'medium', '').includes('Work plan: '), false);
+  assert.deepEqual(R.meterLines(h, 'medium', ' '), R.meterLines(h, 'medium'), 'no line when the box says nothing');
+  assert.match(PAGE, /R\.meterLines\(head, optionSels\.effort\.dataset\.current \|\| '', meterPlan\)/);
+  assert.match(PAGE, /function openCtxBox\(pin\) \{\n\s+clearTimeout\(ctxTimer\);\n\s+if \(pin\) ctxPinned = true;\n\s+askMeterInfo\(\);/);
+  assert.match(PAGE, /Date\.now\(\) - meterAsked < METER_INFO_MS\) return;/, 'asked at most once in a while');
+  assert.match(PAGE, /m\.type === 'meterInfo'\) \{\n\s+meterPlan = typeof m\.plan === 'string' \? m\.plan\.slice\(0, 400\) : '';/);
+
+  const vscode = createFakeVscode();
+  const panel = createFakePanel();
+  const conversation = createFakeConversation({ turns: [] });
+  const rows = [{ label: 'Model', value: 'gpt-5.5 medium' }, { label: 'Work plan', value: 'added 2 times: 900 characters' }];
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], info: async () => rows });
+  try {
+    panel.fromPage({ type: 'meterInfo' });
+    await new Promise((r) => setTimeout(r, 20));
+    const said = panel.posted.filter((m) => m && m.type === 'meterInfo');
+    assert.deepEqual(said.map((m) => m.plan), ['added 2 times: 900 characters']);
+    rows.pop();
+    panel.fromPage({ type: 'meterInfo' });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(panel.posted.filter((m) => m && m.type === 'meterInfo').map((m) => m.plan), ['added 2 times: 900 characters', '']);
+  } finally { chat.dispose(); }
+});

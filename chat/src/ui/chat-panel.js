@@ -1246,6 +1246,16 @@ ${hl}<script src="${media('kit.js')}"></script>
           (rows) => this.post({ type: 'info', rows: (Array.isArray(rows) ? rows : []).filter((r) => r && r.label).map((r) => ({ label: String(r.label), value: String(r.value == null ? '' : r.value) })) }),
           (err) => this.post({ type: 'info', rows: [], error: (err && err.message) || String(err) }));
         break;
+      /* The work plan's line of the information box, for the box over the context ring. */
+      case 'meterInfo':
+        if (!this.info) break;
+        Promise.resolve().then(() => this.info()).then(
+          (rows) => {
+            const row = (Array.isArray(rows) ? rows : []).find((r) => r && r.label === 'Work plan');
+            this.post({ type: 'meterInfo', plan: row && row.value != null ? String(row.value).slice(0, 400) : '' });
+          },
+          () => this.post({ type: 'meterInfo', plan: '' }));
+        break;
       case 'setSound':
         if (this.sound) Promise.resolve().then(() => this.sound.set(msg.on === true)).catch(() => {});
         break;

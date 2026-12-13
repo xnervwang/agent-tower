@@ -21,7 +21,8 @@
  *               prefill { id, text }, draftMessage { id, text }, focus, agentMap { shown, me, background, detached, runs,
  *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
  *               pin, toggle }, userColor { color }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
- *               supervisors { keys }, note { text }, earlier { ok, error }; each carries the extension host's `now`.
+ *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }; each carries the extension
+ *               host's `now`.
  * Messages out: ready { tz }, send { text, images?, files?, ranges?, selections?, context? }, abort, permission
  *               { requestId, decision, message? }, question { requestId, action, values }, viewDiff, setModel,
  *               setOption, reloadModels, connectProvider, copy,
@@ -31,7 +32,7 @@
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
- *               dropFiles { paths }, loadEarlier, compact.
+ *               dropFiles { paths }, loadEarlier, compact, meterInfo.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -3653,7 +3654,7 @@
     const m = C.contextBox(head, { compact: agentHas('compact') || caps.compact, kfmt: KIT && KIT.kfmt, pct: KIT && KIT.pct });
     const out = [el('div', 'ctx-remaining', m.remaining)];
     /* An agent's own counts beyond these, as Codex gives: where it compacts, the reasoning share, the totals. */
-    for (const line of R.meterLines(head, optionSels.effort.dataset.current || '')) out.push(el('div', 'ctx-meter', line));
+    for (const line of R.meterLines(head, optionSels.effort.dataset.current || '', meterPlan)) out.push(el('div', 'ctx-meter', line));
     if (m.compact) {
       const b = el('button', 'secondary ctx-compact', 'Compact now');
       b.type = 'button';
@@ -3709,9 +3710,20 @@
     ctxBox.style.bottom = `${Math.round(d.bottom - r.top + 4)}px`;
     ctxBox.style.left = `${Math.round(Math.max(0, Math.min(r.left - d.left, d.width - ctxBox.offsetWidth)))}px`;
   }
+  /* What the work plan has added to the context, as the agent's information box says it (the panel's meterInfo), for a
+     conversation whose box has the agent's own rows; asked for when the box opens, at most once in METER_INFO_MS. */
+  let meterPlan = '';
+  let meterAsked = 0;
+  const METER_INFO_MS = 30000;
+  function askMeterInfo() {
+    if (!caps.info || !head || !R.meterLines(head, '').length || Date.now() - meterAsked < METER_INFO_MS) return;
+    meterAsked = Date.now();
+    api.postMessage({ type: 'meterInfo' });
+  }
   function openCtxBox(pin) {
     clearTimeout(ctxTimer);
     if (pin) ctxPinned = true;
+    askMeterInfo();
     fillCtxBox();
     ctxBox.hidden = false;
     ring.setAttribute('aria-expanded', 'true');
@@ -5079,6 +5091,9 @@
       paintSound();
     } else if (m.type === 'info') {
       showInfo(m);
+    } else if (m.type === 'meterInfo') {
+      meterPlan = typeof m.plan === 'string' ? m.plan.slice(0, 400) : '';
+      if (!ctxBox.hidden) fillCtxBox();
     } else if (m.type === 'image') {
       const src = imageWaiting.get(m.id);
       if (!src) return;
