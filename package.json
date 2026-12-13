@@ -1165,7 +1165,7 @@
         "agentPlus.takeOverFromPlusExtensions": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "When on, Agent Plus takes the Claude Code work plan and the supervisors over from Claude Code Plus once Claude Code Plus's plugin is gone: it records the switch in `~/.agent-plus/switch.json`, registers its own work plan plugin with Claude Code and moves the supervisors' table. When off (the default), Agent Plus changes none of these."
+          "markdownDescription": "When on, Agent Plus takes the Claude Code work plan and the supervisors over from Claude Code Plus once Claude Code Plus's plugin is gone: it records the switch in `~/.agent-plus/switch.json`, registers its own work plan plugin with Claude Code and moves the supervisors' table. When off (the default), Agent Plus changes none of these, except where Claude Code has no trace of Claude Code Plus's work plan plugin or its plans: there nothing is taken over, so Agent Plus registers its own work plan plugin and records the switch."
         },
         "agentPlus.chat.runInBackground": {
           "type": "boolean",

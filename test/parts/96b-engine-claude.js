@@ -46,13 +46,20 @@ function fakeProgram() {
   const args = process.argv.slice(2);
   const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : ''; };
   const sessionId = opt('--resume') || opt('--session-id') || '00000000-0000-4000-8000-000000000000';
-  let model = opt('--model') || 'claude-fake-1';
+  /* FAKE_SETTINGS_MODEL stands for a model the user's settings choose, which the default model's entry does not know. */
+  let model = opt('--model') || process.env.FAKE_SETTINGS_MODEL || 'claude-fake-1';
+  /* The effort set by --effort or apply_flag_settings; without one the program's own, medium. */
+  let effortLevel = opt('--effort') || '';
+  /* The command a `fg` turn runs in the foreground, until it ends or background_tasks moves it. */
+  let foreground = null;
   if (process.env.FAKE_CLAUDE_LOG) {
     const env = {};
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'FAKE_CHANNEL', 'CLAUDE_CONFIG_DIR']) env[k] = process.env[k] === undefined ? null : process.env[k];
     fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, args, env, cwd: process.cwd(), at: Date.now() }) + '\n');
   }
 
+  /* How long a `fg` turn's command runs when nothing moves it to the background. */
+  const FG_MS = Number(process.env.FAKE_FG_MS) || 8000;
   let seq = 0, cost = 0, interrupted = false;
   const id = (p) => `${p}_fake_${++seq}`;
   const out = (m) => process.stdout.write(JSON.stringify(m) + '\n');
@@ -148,6 +155,34 @@ function fakeProgram() {
       call(next, 'end_turn');
       return result();
     }
+    if (text === 'fg') {
+      const toolId = id('toolu'), taskId = id('task');
+      out({ type: 'assistant', message: { model, id: msgId, role: 'assistant', content: [{ type: 'tool_use', id: toolId, name: 'Bash', input: { command: 'make all', description: 'Build everything' } }] }, parent_tool_use_id: null, ...base() });
+      call(msgId, 'tool_use');
+      const moved = await new Promise((resolve) => {
+        foreground = { toolId, resolve: () => resolve(true) };
+        setTimeout(() => out({ type: 'system', subtype: 'task_started', task_id: taskId, tool_use_id: toolId, description: 'Build everything', is_backgrounded: false, task_type: 'local_bash', ...base() }), 200);
+        setTimeout(() => resolve(false), FG_MS);
+      });
+      foreground = null;
+      if (moved) {
+        out({ type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: taskId, task_type: 'local_bash', description: 'Build everything', start_time: Date.now() }], ...base() });
+        out({ type: 'system', subtype: 'task_updated', task_id: taskId, patch: { is_backgrounded: true }, ...base() });
+      }
+      out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: moved ? `Command was manually backgrounded by user with ID: ${taskId}.` : 'built', is_error: false }] },
+        parent_tool_use_id: null, ...base() });
+      const next = id('msg');
+      streamText(next, 0, moved ? 'it goes on in the background' : 'it finished');
+      call(next, 'end_turn');
+      result();
+      if (moved) {
+        setTimeout(() => {
+          out({ type: 'system', subtype: 'task_notification', task_id: taskId, tool_use_id: toolId, status: 'completed', summary: 'Background command "Build everything" completed (exit code 0)', output_file: '', ...base() });
+          out({ type: 'system', subtype: 'background_tasks_changed', tasks: [], ...base() });
+        }, 300);
+      }
+      return undefined;
+    }
     if (text === 'ask') {
       const toolId = id('toolu');
       const questions = [{ question: 'Which colour?', header: 'Colour', options: [{ label: 'Red', description: 'warm' }, { label: 'Blue', description: 'cold' }], multiSelect: false }];
@@ -207,19 +242,46 @@ function fakeProgram() {
   function onControl(m) {
     const req = m.request || {};
     const ok = (response) => out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
+    const fail = (error) => out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error } });
     if (req.subtype === 'initialize') {
-      ok({ commands: [{ name: 'review', description: 'Review the changes', argumentHint: '' }],
+      /* FAKE_SLOW_INIT stands for a program slow to start: its answer comes that many milliseconds late. */
+      setTimeout(() => ok({ commands: [{ name: 'review', description: 'Review the changes', argumentHint: '' }],
         models: [{ value: 'default', resolvedModel: 'claude-fake-1', displayName: 'Default', description: 'The default model', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high'] },
           { value: 'claude-fake-2', resolvedModel: 'claude-fake-2', displayName: 'Fake Two', description: 'Another model', supportsEffort: false }],
-        current_permission_mode: 'default', account: { apiProvider: 'firstParty' }, claude_code_version: '2.1.346', pid: process.pid });
+        current_permission_mode: 'default', account: { apiProvider: 'firstParty' }, claude_code_version: '2.1.346', pid: process.pid }), Number(process.env.FAKE_SLOW_INIT) || 0);
     } else if (req.subtype === 'set_model') {
       if (req.model === 'restricted') out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: 'Model "restricted" is restricted by your organization\'s settings.', error_code: 'restricted_by_org' } });
-      else { model = req.model; ok({}); }
+      else { model = req.model; ok({ model }); }
     } else if (req.subtype === 'interrupt') {
       interrupted = true;
       for (const [rid, resolve] of pendingAnswers) { pendingAnswers.delete(rid); out({ type: 'control_cancel_request', request_id: rid }); resolve(null); }
       ok({ still_queued: waiting.map((w) => w.uuid).filter(Boolean) });
-    } else if (req.subtype === 'apply_flag_settings' || req.subtype === 'set_permission_mode') ok({});
+    } else if (req.subtype === 'get_settings' && !process.env.FAKE_NO_SETTINGS) {
+      /* A program before get_settings (FAKE_NO_SETTINGS) answers it as any request it does not know. */
+      ok({ effective: {}, sources: [], applied: { model, effort: effortLevel || 'medium' } });
+    } else if (req.subtype === 'apply_flag_settings') {
+      const s = req.settings || {};
+      if (Object.prototype.hasOwnProperty.call(s, 'effortLevel')) effortLevel = s.effortLevel || '';
+      if (process.env.FAKE_CLAUDE_LOG) fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, flags: s }) + '\n');
+      ok({});
+    } else if (req.subtype === 'set_permission_mode') ok({});
+    else if (req.subtype === 'background_tasks') {
+      if (process.env.FAKE_NO_BACKGROUND) fail('Background tasks are disabled in this session.');
+      else if (foreground && foreground.toolId === req.tool_use_id) { const f = foreground; foreground = null; ok({ backgrounded: true }); f.resolve(); }
+      else ok({ backgrounded: false });
+    } else if (req.subtype === 'get_context_usage') {
+      /* An estimate (detail: summary) counts the files itself; the full answer asks the model, which counts them apart. */
+      const estimate = req.detail === 'summary';
+      ok({ categories: [
+        { id: 'system_prompt', name: 'System prompt', tokens: 2400, color: 'promptBorder', kind: 'used' },
+        { id: 'system_tools_deferred', name: 'System tools (deferred)', tokens: 9000, color: 'inactive', isDeferred: true, kind: 'deferred' },
+        { id: 'memory_files', name: 'Memory files', tokens: estimate ? 190 : 1200, color: 'claude', kind: 'used' },
+        { id: 'messages', name: 'Messages', tokens: 6400, color: 'purple', kind: 'used' },
+        { id: 'autocompact_buffer', name: 'Autocompact buffer', tokens: 33000, color: 'inactive', kind: 'buffer' },
+        { id: 'free_space', name: 'Free space', tokens: 157000, color: 'promptBorder', kind: 'free' }],
+      totalTokens: estimate ? 8990 : 10000, maxTokens: 200000, rawMaxTokens: 200000, percentage: 5, autoCompactThreshold: 167000, isAutoCompactEnabled: true, model,
+      memoryFiles: [{ path: `${process.cwd()}/CLAUDE.md`, type: 'Project', tokens: estimate ? 190 : 1200 }], agents: [], gridRows: [[{ color: 'claude', isFilled: true }]], mcpTools: [] });
+    }
     else if (req.subtype === 'rename_session') {
       if (process.env.FAKE_CLAUDE_LOG) fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, renamed: req.title, session: req.session_id }) + '\n');
       ok({});
@@ -487,6 +549,60 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
       [['write', '/w/a.txt', 'a.txt'], ['edit', '/w/b.js', 'Edit'], ['command', 'rm -rf build', 'Remove the build'], ['read-outside', '/etc/hosts', 'Read'], ['other', '', 'WebFetch']],
       'permissionOf gives a write, an edit, a command, a read outside the folder and any other request their own kind, with the path or command');
     eq([kinds[1].diff, kinds[4].detail], [{ path: '/w/b.js', before: 'x', after: 'y' }, '{"url":"https://example.com"}'], 'an edit carries its change and any other request its input');
+    eq(kinds.map((k) => k.allowSession), [undefined, undefined, undefined, undefined, undefined], 'a request the program suggests nothing for has nothing to allow in the project');
+  }
+
+  /* What allowing a call in the project grants, from the program's permission_suggestions */
+  {
+    const rule = (toolName, ruleContent) => (ruleContent === undefined ? { toolName } : { toolName, ruleContent });
+    const add = (destination, ...rules) => ({ type: 'addRules', rules, behavior: 'allow', destination });
+    const label = (...s) => (M.allowSessionOf(s) || {}).label;
+    const req = M.permissionOf({ tool_name: 'Bash', input: { command: 'npm test', description: 'Run the tests' }, permission_suggestions: [add('localSettings', rule('Bash', 'npm test *'))] });
+    eq(req.allowSession, { label: 'Bash(npm test *) for this project (just you)', rules: ['Bash(npm test *)'], directories: [], destination: 'localSettings', where: 'this project (just you)', file: '.claude/settings.local.json' },
+      'a Bash rule is named as the settings file writes it, with where Claude Code keeps it');
+    eq([label(add('projectSettings', rule('Bash', 'git status'), rule('Bash', 'git diff *'))), label(add('userSettings', rule('Read'), rule('Bash', 'ls'), rule('Bash', 'pwd'))),
+      label(add('localSettings', rule('Bash', 'cd x && make')), { type: 'addDirectories', directories: ['/work/x'], destination: 'localSettings' }),
+      label({ type: 'addDirectories', directories: ['/a', '/b'], destination: 'session' }), label({ type: 'setMode', mode: 'acceptEdits', destination: 'session' })],
+    ['Bash(git status) and Bash(git diff *) for this project (shared)', 'Read and 2 more for all projects', 'Bash(cd x && make) for this project (just you), and lasting access to /work/x',
+      'access to 2 directories for this session', 'all edits and deletes this session'],
+    'two rules are both named, more are counted, a folder the call reaches is named with them, and a switch to accepting edits says so');
+    const both = [add('localSettings', rule('Bash', 'make')), { type: 'setMode', mode: 'acceptEdits', destination: 'session' }];
+    const unnamed = [{ type: 'removeRules', rules: [rule('Bash', 'rm *')], behavior: 'deny', destination: 'session' }];
+    eq([M.grantOf(both).map((s) => s.type), M.allowSessionOf(both).mode, M.grantOf([{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }]).map((s) => s.type),
+      M.grantOf(unnamed).map((s) => s.type), M.allowSessionOf(unnamed), M.allowSessionOf([]), M.allowSessionOf(null)],
+    [['addRules'], undefined, ['setMode'], ['removeRules'], null, null, null],
+    'with rules suggested, allowing in the project keeps the rules and not a switch of permission mode, as Claude Code\'s own prompt does; another kind of update is passed on unnamed; with no suggestion there is nothing to grant');
+  }
+
+  /* A call running in the foreground for long enough to be moved to the background */
+  {
+    const m = M.createMapper({ now: () => AT });
+    m.startTurn('t5');
+    const task = (fields) => ({ type: 'system', subtype: 'task_started', task_id: `b${fields.tool_use_id}`, description: 'Build', session_id: S, timestamp: T, ...fields });
+    const evs = feedAll(m, [
+      assistant('m1', { type: 'tool_use', id: 'fg1', name: 'Bash', input: { command: 'make', description: 'Build' } }),
+      task({ tool_use_id: 'fg1', task_type: 'local_bash', is_backgrounded: false }),
+      task({ tool_use_id: 'bg1', task_type: 'local_bash', is_backgrounded: true }),
+      task({ tool_use_id: 'fg2', task_type: 'local_agent', is_backgrounded: false }),
+      task({ tool_use_id: 'fg3', task_type: 'local_bash', is_backgrounded: false, skip_transcript: true }),
+      task({ tool_use_id: 'fg4', task_type: 'local_workflow', is_backgrounded: false }),
+    ]);
+    eq(evs.filter((e) => e.type === 'foreground'), [{ type: 'foreground', toolId: 'fg1', at: AT }, { type: 'foreground', toolId: 'fg2', at: AT }],
+      'a command or a subagent the program runs in the foreground is named once it is a task; one in the background, one kept out of the transcript and other kinds are not');
+  }
+
+  /* What fills the context window */
+  {
+    const { contextOf } = require(path.join(root, 'src', 'engines', 'claude', 'conversation.js'));
+    const lowered = contextOf({ categories: [{ id: 'messages', name: 'Messages', tokens: 30000, kind: 'used' }, { id: 'free_space', name: 'Free space', tokens: 170000, kind: 'free' }],
+      totalTokens: 30000, rawMaxTokens: 200000, maxTokens: 200000, autoWindowAhead: 100000, percentage: 15, autoCompactThreshold: 90000, isAutoCompactEnabled: true, model: 'claude-x' });
+    eq([lowered.maxTokens, lowered.percentage, lowered.categories.map((c) => c.tokens)], [100000, 30, [30000, 70000]],
+      'a window the program lowers to compact sooner is the one the share is of, with that much less free space');
+    const plain = contextOf({ categories: [{ name: 'Free space', tokens: 10 }, { name: 'Autocompact buffer', tokens: 5 }, { name: 'MCP tools', tokens: 7, isDeferred: true }, { name: 'System prompt', tokens: 3 }],
+      totalTokens: 3, maxTokens: 1000, percentage: 0, isAutoCompactEnabled: false, autoCompactThreshold: 900 });
+    eq([plain.categories.map((c) => [c.id, c.kind]), plain.autoCompactAt, plain.memoryFiles, contextOf(null), contextOf({})],
+      [[['free_space', 'free'], ['autocompact_buffer', 'buffer'], ['mcp_tools', 'deferred'], ['system_prompt', 'used']], 0, [], null, null],
+      'a program that names no kinds has them told by name, a program that does not compact says 0, and an answer without categories is none');
   }
 }
 
@@ -545,8 +661,9 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     [['turnStart', 'turn 1'], ['userMessage', 'List the files'], ['reasoning', 'ok'], ['toolCall', 'Bash'], ['toolResult', 'a.txt'], ['text', 'There is a.txt.'],
       ['compaction', 'completed'], ['turnEnd', 'turn 1'], ['turnStart', 'turn 2'], ['userMessage', 'Now <b>bold</b> it'], ['text', 'Done.'], ['turnEnd', 'turn 2'], ['title', 'Files in the folder']],
     'the history replays each typed message as a turn with its replies and tools, leaves out model-only, subagent and interruption records, marks the compaction, and ends with the title');
-  eq([evs[0].modelId, evs[1].messageId, evs.filter((e) => e.type === 'turnStart').every((e) => /^replay-\d+$/.test(e.turnId))], ['claude/claude-x', 'u-1', true],
-    'the replay keeps the model of each turn and the id of each message, and names each turn by where it starts in the transcript');
+  eq([evs[0].modelId, evs[1].messageId, evs.filter((e) => e.type === 'turnStart').map((e) => e.turnId).join(' ') === evs.filter((e) => e.type === 'userMessage').map((e) => `turn-${e.messageId}`).join(' ')],
+    ['claude/claude-x', 'u-1', true],
+    'the replay keeps the model of each turn and the id of each message, and names a turn begun by a typed message after that message\'s uuid');
 
   {
     const D = '55555555-5555-4555-8555-555555555555';
@@ -752,6 +869,46 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
   }
 
   {
+    /* Where each conversation is open, for its list row */
+    const sessionsDir = path.join(config, 'sessions');
+    fs.mkdirSync(sessionsDir, { recursive: true });
+    const home = require('os').homedir();
+    const recs = {
+      101: { sessionId: A, kind: 'interactive', entrypoint: 'cli', cwd: path.join(home, 'proj'), status: 'busy' },
+      102: { sessionId: A, kind: 'interactive', entrypoint: 'claude-vscode', cwd: path.join(path.sep, 'srv', 'x'), status: 'idle' },
+      103: { sessionId: B, kind: 'bg', entrypoint: 'cli' },
+      104: { sessionId: B, kind: 'interactive', entrypoint: 'claude-desktop' },
+      105: { sessionId: C, kind: 'interactive', entrypoint: 'sdk-cli', procStart: '7' },
+      106: { sessionId: C, kind: 'interactive', entrypoint: 'sdk-ts' },
+      107: { sessionId: C, kind: 'interactive', entrypoint: 'sdk-cli' },
+    };
+    for (const [pid, r] of Object.entries(recs)) fs.writeFileSync(path.join(sessionsDir, `${pid}.json`), JSON.stringify({ pid: Number(pid), ...r }));
+    const alive = (pid) => pid >= 101 && pid <= 107 && pid !== 106;
+    const start = (pid) => (pid === 105 ? '8' : '');
+    const open = S.openProcesses({ env, alive, start });
+    const places = (id) => (open.get(id) || []).map((p) => S.placeOf(p, { tty: (pid) => (pid === 101 ? 'pts/3' : ''), drivenElsewhere: (pid) => pid === 107, home }));
+    eq([places(A), places(B), places(C)], [
+      [{ kind: 'terminal', label: 'terminal pts/3', detail: ['pid 101', `in ~${path.sep}proj`], running: true },
+        { kind: 'other', label: 'Claude Code\'s panel', detail: ['pid 102', `in ${path.join(path.sep, 'srv', 'x')}`], running: false }],
+      [{ kind: 'exec', label: 'a claude --bg session', detail: ['pid 103'], running: false }, { kind: 'desktop', label: 'Claude Desktop', detail: ['pid 104'], running: false }],
+      [{ kind: 'vscode', label: 'another VS Code window', detail: ['pid 107'], running: false }]],
+      'each live process that names a conversation is a place it is open: a terminal by its tty and folder, Claude Code\'s panel, a claude --bg session, Claude Desktop, and a process another window of the extension drives; a dead one and a later process with the same pid are none, and a busy one runs a turn');
+    eq([[...S.openProcesses({ env, alive, start, ids: new Set([B]) }).keys()], ['sdk-cli', 'sdk-ts', 'mystery'].map((e) => S.placeOf({ pid: 9, entrypoint: e }).label),
+      S.placeOf({ pid: 9, entrypoint: 'cli' }, { tty: () => '' }).label],
+      [[B], ['a claude -p run', 'an Agent SDK program', 'another Claude Code process'], 'a terminal'],
+      'openProcesses() can look for some conversations only; a claude -p run, another Agent SDK program and an unknown process are named, and a terminal whose tty cannot be read too');
+    if (process.platform === 'linux') {
+      const proc = tmp('claude-fake-proc');
+      fs.mkdirSync(path.join(proc, '5', 'fd'), { recursive: true });
+      fs.mkdirSync(path.join(proc, '6', 'fd'), { recursive: true });
+      fs.symlinkSync('/dev/pts/9', path.join(proc, '5', 'fd', '0'));
+      fs.symlinkSync('/dev/null', path.join(proc, '6', 'fd', '0'));
+      eq([S.ttyOf(5, { proc }), S.ttyOf(6, { proc }), S.ttyOf(7, { proc })], ['pts/9', '', ''], 'on Linux a process\'s terminal is where its standard input leads');
+    }
+    for (const pid of Object.keys(recs)) fs.unlinkSync(path.join(sessionsDir, `${pid}.json`));
+  }
+
+  {
     /* Who started a session, from the first records of its transcript as Claude Code writes them */
     const kcwd = path.join(path.sep, 'work', 'kinds');
     const kdir = path.join(config, 'projects', S.projectName(kcwd));
@@ -798,7 +955,7 @@ async function launchPart({ eq, root }) {
     L.findProgram({ env: unix, platform: 'linux', exists: has([]), fallbacks: [] })],
   [path.join('/opt/b', 'claude'), '/ext/claude', ''], 'the program is the first claude on PATH, else the one inside Claude Code\'s extension, else none');
   const win = { PATH: ['C:\\tools', 'C:\\bin'].join(';'), PATHEXT: '.COM;.EXE;.CMD' };
-  eq(L.findProgram({ env: win, platform: 'win32', exists: has([path.join('C:\\bin', 'claude.cmd')]), fallbacks: [] }), path.join('C:\\bin', 'claude.cmd'), 'on Windows the extensions of PATHEXT are tried');
+  eq(L.findProgram({ env: win, platform: 'win32', exists: has(['C:\\bin\\claude.cmd']), fallbacks: [] }), 'C:\\bin\\claude.cmd', 'on Windows the extensions of PATHEXT are tried');
   {
     const home = path.join(path.sep, 'h');
     const dirs = { [path.join(home, '.vscode', 'extensions')]: ['anthropic.claude-code-2.1.9-linux-x64', 'anthropic.claude-code-2.1.10-linux-x64', 'other.ext-1.0.0'],
@@ -847,7 +1004,7 @@ async function launchPart({ eq, root }) {
 /* The engine and its conversations, against the stand-in program */
 async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   const { createEngine } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
-  const { contentOf } = require(path.join(root, 'src', 'engines', 'claude', 'conversation.js'));
+  const { contentOf, DECLINED_BECAUSE, ANNOUNCE_WAIT_MS } = require(path.join(root, 'src', 'engines', 'claude', 'conversation.js'));
   const fakeDir = tmp('claude-fake');
   const fake = path.join(fakeDir, 'fake-claude.js');
   fs.writeFileSync(fake, `'use strict';\n(${fakeProgram.toString()})();\n`);
@@ -880,8 +1037,12 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const end = await withTimeout(c.send('hello'), 20000, 'the first message');
       const evs = since(0);
       const text = evs.filter((e) => e.type === 'text').map((e) => e.delta).join('');
-      eq([c.engine, end.type, end.reason, text, evs[0].type, evs.filter((e) => e.type === 'userMessage').map((e) => e.text)], ['claude', 'turnEnd', 'endTurn', 'echo: hello', 'turnStart', ['hello']],
+      /* What the program says as it starts (its commands, the options, what it waits for) comes before the turn. */
+      const turn = evs.filter((e) => !['commands', 'options', 'pending'].includes(e.type));
+      eq([c.engine, end.type, end.reason, text, turn[0].type, evs.filter((e) => e.type === 'userMessage').map((e) => e.text)], ['claude', 'turnEnd', 'endTurn', 'echo: hello', 'turnStart', ['hello']],
         'a message starts a turn, its echo is the user\'s message, the reply streams, and send() resolves with the turn\'s end');
+      eq([turn[0].modelId, turn[0].effort, c.options().find((o) => o.id === 'effort').values[0].name], ['claude/claude-fake-1', 'medium', 'Default (Medium)'],
+        'the first turn of a new conversation names the model and the effort the program runs with, none having been chosen, and the effort option\'s Default says that level');
       const s = starts()[0] || { args: [], env: {} };
       eq([s.args.slice(s.args.indexOf('--session-id'), s.args.indexOf('--session-id') + 2), s.env.CLAUDECODE, s.env.CLAUDE_CODE_SESSION_ID, s.env.FAKE_CHANNEL, s.cwd === fs.realpathSync(cwd)],
         [['--session-id', c.id], null, null, 'Fake', true], 'a new conversation starts the channel\'s program with the id chosen here, in its folder, without a parent conversation\'s variables');
@@ -914,6 +1075,58 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const result = evs.find((e) => e.type === 'toolResult');
       eq([evs.filter((e) => e.type === 'toolCall').map((e) => e.name), settled && settled.decision, result ? result.isError : null, evs.filter((e) => e.type === 'text').map((e) => e.delta).join(''), end && end.reason],
         [['Bash'], decision, isError, reply, reason], `${decision}: the tool call, the settled decision, the tool result, the reply and how the turn ends all follow the decision`);
+    }
+
+    /* A denial that says what to do instead goes on, as Claude Code's own No with a reason does. */
+    {
+      const n = events.length;
+      let request = null;
+      const off = c.on((ev) => { if (ev.type === 'permission') { request = ev.request; c.respondPermission(ev.requestId, 'deny', '  Use yarn test instead.  '); } });
+      const end = await withTimeout(c.send('tool: npm test'), 20000, 'the denial with what to do instead');
+      off();
+      const evs = since(n);
+      const result = evs.find((e) => e.type === 'toolResult');
+      const settled = evs.find((e) => e.type === 'permissionSettled');
+      eq([settled && settled.decision, result && result.isError, result && result.content, replyOf(evs), end && end.reason],
+        ['deny', true, `${DECLINED_BECAUSE}Use yarn test instead.`, 'it was denied', 'endTurn'],
+        'a denial with what to do instead gives the model those words in place of the call\'s result, and the turn goes on to its reply');
+      eq(request && request.allowSession, { label: 'Bash(npm test) for this session', rules: ['Bash(npm test)'], directories: [], destination: 'session', where: 'this session', file: '' },
+        'the request names what allowing it in the project grants: the program\'s rule, and where it is kept');
+    }
+
+    /* A command running in the foreground moves to the background, as Claude Code's own Run in background does. */
+    {
+      const n = events.length;
+      const moves = [];
+      const off = c.on((ev) => { if (ev.type === 'foreground') moves.push(c.runInBackground(ev.toolId)); });
+      const t0 = Date.now();
+      const end = await withTimeout(c.send('fg'), 20000, 'the foreground command');
+      const took = Date.now() - t0;
+      off();
+      await wait(800);
+      const evs = since(n);
+      const call = evs.find((e) => e.type === 'toolCall') || {};
+      const fg = evs.filter((e) => e.type === 'foreground');
+      eq([fg.map((e) => e.toolId === call.id), await Promise.all(moves), /^Command was manually backgrounded/.test((evs.find((e) => e.type === 'toolResult') || {}).content), replyOf(evs), end && end.reason, took < 6000],
+        [[true], ['moved'], true, 'it goes on in the background', 'endTurn', true],
+        'a call running in the foreground is named by a foreground event, runInBackground() moves it, its result says so at once and the turn goes on');
+      eq(evs.filter((e) => e.type === 'background').map((e) => e.status), ['running', 'done'], 'the command shows as background work until it ends');
+      eq([await c.runInBackground(call.id), await c.runInBackground('')], ['notFound', 'notFound'], 'a call that no longer runs in the foreground, or none, is not found');
+    }
+
+    /* What fills the context window, as Claude Code's own context usage box shows it. */
+    {
+      const u = await c.contextUsage();
+      eq(u && [u.model, u.totalTokens, u.maxTokens, u.percentage, u.autoCompactAt, u.categories.map((x) => [x.id, x.name, x.kind, x.tokens]), u.memoryFiles.map((f) => [path.basename(f.path), f.type, f.tokens]), u.agents],
+        ['claude-fake-1', 10000, 200000, 5, 167000, [['system_prompt', 'System prompt', 'used', 2400], ['system_tools_deferred', 'System tools (deferred)', 'deferred', 9000],
+          ['memory_files', 'Memory files', 'used', 1200], ['messages', 'Messages', 'used', 6400], ['autocompact_buffer', 'Autocompact buffer', 'buffer', 33000], ['free_space', 'Free space', 'free', 157000]],
+        [['CLAUDE.md', 'Project', 1200]], []],
+        'contextUsage() gives each category of the context window with its tokens and kind, the memory files, and where the program compacts');
+      const est = await c.contextUsage({ estimate: true });
+      const other = createEngine({ env, storageDir: tmp('claude-context-store'), channels: () => [channel('Fake')], log: () => {} });
+      const fresh = await other.createSession(cwd, {});
+      eq([est && est.memoryFiles[0].tokens, await fresh.contextUsage()], [190, null], 'an estimate is asked for as such, and a conversation whose program is not running has none');
+      await other.dispose();
     }
 
     {
@@ -1028,10 +1241,17 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const atHigh = events.length;
       await withTimeout(c.send('at high'), 20000, 'the turn at an effort');
       const started = events.slice(atHigh).find((e) => e.type === 'turnStart');
-      eq(started && started.effort, 'high', 'a turn starts with the effort chosen for the conversation, for the line under its reply');
+      eq([started && started.effort, c.options().find((o) => o.id === 'effort').values[0].name], ['high', 'Default'],
+        'a turn starts with the effort chosen for the conversation, for the line under its reply, and Default does not name a level while another is chosen');
       await c.setOption('effort', '');
-      eq([high, c.options().find((o) => o.id === 'effort').value, c.options().find((o) => o.id === 'effort').values[0]], ['high', '', { value: '', name: 'Default' }],
-        'an effort is chosen, and the program\'s own level, shown as Default, can be chosen again');
+      eq([high, c.options().find((o) => o.id === 'effort').value, c.options().find((o) => o.id === 'effort').values[0]], ['high', '', { value: '', name: 'Default (Medium)' }],
+        'an effort is chosen, and the program\'s own level, shown as Default with that level, can be chosen again');
+      const atDefault = events.length;
+      await withTimeout(c.send('at default'), 20000, 'the turn at the program\'s own effort');
+      const own = events.slice(atDefault).find((e) => e.type === 'turnStart');
+      const cleared = records().filter((r) => r.flags && Object.prototype.hasOwnProperty.call(r.flags, 'effortLevel')).pop();
+      eq([cleared && cleared.flags.effortLevel, own && own.effort], [null, 'medium'],
+        'choosing Default again clears the level in the running program at once, and the next turn runs at the program\'s own level');
       await c.setModel('claude/claude-fake-2');
     }
 
@@ -1096,9 +1316,10 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const end2 = await withTimeout(p2, 20000, 'the message that waited');
       const got = records().filter((r) => r.received === 'later' && r.at >= t0).pop();
       const evs = since(n);
-      eq([end1.reason, end2.reason, end1.turnId !== end2.turnId, !!got && got.at < ended1, shape(evs), evs.filter((e) => e.type === 'turnStart').map((e) => !!e.unsolicited)],
-        ['endTurn', 'endTurn', true, true, ['turnStart', 'user:pause', 'turnEnd', 'turnStart', 'user:later', 'turnEnd'], [false, false]],
-        'a message sent while the model writes reaches the program before the turn ends; the program begins the next turn with it, and send() ends with that turn');
+      const named = evs.filter((e) => e.type === 'turnStart').map((e) => e.turnId).join(' ') === evs.filter((e) => e.type === 'userMessage').map((e) => `turn-${e.messageId}`).join(' ');
+      eq([end1.reason, end2.reason, end1.turnId !== end2.turnId, !!got && got.at < ended1, shape(evs), evs.filter((e) => e.type === 'turnStart').map((e) => !!e.unsolicited), named],
+        ['endTurn', 'endTurn', true, true, ['turnStart', 'user:pause', 'turnEnd', 'turnStart', 'user:later', 'turnEnd'], [false, false], true],
+        'a message sent while the model writes reaches the program before the turn ends; the program begins the next turn with it, and send() ends with that turn; each turn is named after the uuid of the message that began it');
     }
 
     {
@@ -1239,6 +1460,91 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     fs.writeFileSync(path.join(own, 'sessions', `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: busy, kind: 'interactive', entrypoint: 'cli' }));
     eq(await e6.runningElsewhere(busy), 'a terminal', 'a process listed in that folder\'s sessions folder counts as running the conversation elsewhere');
     await e6.dispose();
+  }
+
+  {
+    /* An old conversation opened and read without a message: its times stay those of its transcript */
+    const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+    const home = tmp('claude-open-config');
+    const id = '77777777-4444-4444-8444-444444444444';
+    const pdir = path.join(home, 'projects', S.projectName(cwd));
+    fs.mkdirSync(pdir, { recursive: true });
+    const file = path.join(pdir, `${id}.jsonl`);
+    const at = (n) => Date.parse(`2026-12-04T08:00:0${n}.000Z`);
+    const written = [
+      JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'An old question' }] }, uuid: 'o1', timestamp: new Date(at(1)).toISOString(), cwd, sessionId: id }),
+      JSON.stringify({ type: 'assistant', message: { model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: 'An old answer' }] }, uuid: 'o2', timestamp: new Date(at(5)).toISOString(), cwd, sessionId: id }),
+      JSON.stringify({ type: 'ai-title', aiTitle: 'Old one', sessionId: id }),
+    ].join('\n') + '\n';
+    fs.writeFileSync(file, written);
+    fs.utimesSync(file, new Date(at(6)), new Date(at(6)));
+    const eO = createEngine({ env: { ...env, CLAUDE_CONFIG_DIR: home }, storageDir: tmp('claude-open-store'), channels: () => [channel('Fake')], log: () => {} });
+    const times = async () => { const r = (await eO.listSessions()).find((x) => x.id === id); return r ? [r.lastActiveAt, r.lastUserAt, r.lastReplyAt] : null; };
+    const before = await times();
+    const n = starts().length;
+    const d = await eO.session(id, { cwd });
+    const shown = (await d.history()).filter((x) => x.type === 'userMessage').map((x) => x.text);
+    await wait(200);
+    eq([before, await times(), d.lastActiveAt, shown, d.running(), starts().length - n, fs.readFileSync(file, 'utf8') === written, Math.abs(fs.statSync(file).mtimeMs - at(6)) < 2],
+      [[at(5), at(1), at(5)], [at(5), at(1), at(5)], at(5), ['An old question'], false, 0, true, true],
+      'an old conversation opened and read without a message keeps its times in the list and gives its last message\'s as its lastActiveAt, not the moment it opened; no program starts and its transcript is not touched');
+    const sentAt = Date.now();
+    const end = await withTimeout(d.send('again'), 20000, 'the message to the old conversation');
+    eq([end.reason, d.lastActiveAt >= sentAt], ['endTurn', true], 'once a message goes to it, the conversation\'s last activity is that message\'s or its reply\'s');
+    await eO.dispose();
+  }
+
+  {
+    /* Where other programs have a conversation open, on its list row */
+    const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+    const { createProcesses, startOf } = require(path.join(root, 'src', 'engines', 'claude', 'processes.js'));
+    const home = tmp('claude-where-config');
+    const store = tmp('claude-where-store');
+    const pdir = path.join(home, 'projects', S.projectName(cwd));
+    const sdir = path.join(home, 'sessions');
+    fs.mkdirSync(pdir, { recursive: true });
+    fs.mkdirSync(sdir, { recursive: true });
+    const W = (n) => `99999999-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}`;
+    const ids = { term: W(1), panel: W(2), desk: W(3), bg: W(4), aside: W(5), run: W(6), dead: W(7), reused: W(8), mine: W(9) };
+    for (const [name, sid] of Object.entries(ids)) {
+      fs.writeFileSync(path.join(pdir, `${sid}.jsonl`), [
+        JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: `Open in ${name}` }] }, uuid: `${name}-u`, timestamp: '2026-12-05T10:00:01.000Z', cwd, sessionId: sid }),
+        JSON.stringify({ type: 'assistant', message: { model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: 'Yes.' }] }, uuid: `${name}-a`, timestamp: '2026-12-05T10:00:02.000Z', cwd, sessionId: sid }),
+      ].join('\n') + '\n');
+    }
+    const kids = [];
+    const kid = () => { const k = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { stdio: 'ignore' }); kids.push(k); return k.pid; };
+    const record = (pid, sid, o) => fs.writeFileSync(path.join(sdir, `${pid}.json`), JSON.stringify({ pid, sessionId: sid, cwd, ...(startOf(pid) ? { procStart: startOf(pid) } : {}), ...o }));
+    const pids = {};
+    for (const name of ['term', 'panel', 'desk', 'bg', 'aside', 'run', 'reused', 'host']) pids[name] = kid();
+    try {
+      record(pids.term, ids.term, { kind: 'interactive', entrypoint: 'cli', status: 'busy' });
+      record(pids.panel, ids.panel, { kind: 'interactive', entrypoint: 'claude-vscode', status: 'idle' });
+      record(pids.desk, ids.desk, { kind: 'interactive', entrypoint: 'claude-desktop', status: 'idle' });
+      record(pids.bg, ids.bg, { kind: 'bg', entrypoint: 'cli', status: 'busy' });
+      record(pids.aside, ids.aside, { kind: 'interactive', entrypoint: 'sdk-cli', status: 'idle' });
+      record(pids.run, ids.run, { kind: 'interactive', entrypoint: 'sdk-cli', status: 'busy' });
+      record(2 ** 22 + 77, ids.dead, { kind: 'interactive', entrypoint: 'cli' });
+      if (process.platform === 'linux') record(pids.reused, ids.reused, { kind: 'interactive', entrypoint: 'cli', procStart: '1' });
+      /* The engine of another window (its extension host still running) started the process that has `aside` open. */
+      createProcesses({ dir: store, host: pids.host }).started(pids.aside, ids.aside);
+      const eW = createEngine({ env: { ...env, CLAUDE_CONFIG_DIR: home }, storageDir: store, channels: () => [channel('Fake')], log: () => {} });
+      const mine = await eW.session(ids.mine, { cwd });
+      await withTimeout(mine.send('hi'), 20000, 'the conversation open here');
+      record(mine.pid(), ids.mine, { kind: 'interactive', entrypoint: 'sdk-cli', status: 'idle' });
+      const rows = await eW.listSessions();
+      const where = (name) => { const r = rows.find((x) => x.id === ids[name]); return !r ? 'not listed' : (r.elsewhere || []).map((e) => [e.kind, e.label, e.running, e.detail[0]]); };
+      const at = (name, kind, label, running) => [[kind, label, running, `pid ${pids[name]}`]];
+      eq([where('term'), where('panel'), where('desk'), where('bg'), where('aside'), where('run'), where('dead'), where('mine'), process.platform === 'linux' ? where('reused') : []],
+        [at('term', 'terminal', 'a terminal', true), at('panel', 'other', 'Claude Code\'s panel', false), at('desk', 'desktop', 'Claude Desktop', false),
+          at('bg', 'exec', 'a claude --bg session', true), at('aside', 'vscode', 'another VS Code window', false), at('run', 'exec', 'a claude -p run', true), [], [], []],
+        'a list row says where other programs have the conversation open, from the processes Claude Code records: a terminal, Claude Code\'s panel, Claude Desktop, a claude --bg session, another window of the extension, a claude -p run; not a process that is gone, one that took a dead one\'s pid, or the one this engine runs');
+      eq([await eW.runningElsewhere(ids.aside), await eW.runningElsewhere(ids.desk), await eW.runningElsewhere(ids.mine)], ['another VS Code window', 'Claude Desktop', ''],
+        'runningElsewhere() names the same places');
+      await eW.dispose();
+    } finally {
+      for (const k of kids) { try { k.kill(); } catch (_) { /* gone */ } }
+    }
   }
 
   {
@@ -1478,6 +1784,43 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     const r2 = await argsAfter(e15, 'and again');
     eq([r2.model, r2.effort, r2.mode], ['', 'low', 'acceptEdits'], 'and used when it starts, the program\'s own model as no --model at all');
     await e15.dispose();
+  }
+
+  /* The model and effort the first turn names, with programs that say what they apply, do not, or are slow to start. */
+  {
+    const withEnv = (name, extra) => { const ch = channel(name); return { ...ch, env: { ...ch.env, ...extra } }; };
+    const firstTurn = async (ch, text = 'hi') => {
+      const e = createEngine({ env, storageDir: tmp(`claude-start-${ch.name}`), channels: () => [ch], log: () => {} });
+      const d = await e.createSession(cwd, {});
+      const seen = [];
+      let t0 = 0;
+      d.on((ev) => { if (ev.type === 'turnStart') seen.push({ ...ev, after: Date.now() - t0 }); });
+      t0 = Date.now();
+      const end = await withTimeout(d.send(text), 20000, `the first turn on ${ch.name}`);
+      const effortName = (d.options().find((o) => o.id === 'effort') || { values: [{}] }).values[0].name;
+      const model = d.getModel();
+      await e.dispose();
+      return { end, start: seen[0] || {}, effortName, model };
+    };
+    const chosen = await firstTurn(withEnv('Settings', { FAKE_SETTINGS_MODEL: 'claude-fake-3' }));
+    eq([chosen.start.modelId, chosen.model, chosen.end.reason], ['claude/claude-fake-3', 'claude/claude-fake-3', 'endTurn'],
+      'a model the user\'s settings choose, which the default model\'s entry does not know, is the one the first turn names');
+    const older = await firstTurn(withEnv('Older', { FAKE_NO_SETTINGS: '1' }));
+    eq([older.start.modelId, older.start.effort, older.effortName, older.end.reason], ['claude/claude-fake-1', undefined, 'Default', 'endTurn'],
+      'a program that does not say what it applies: the first turn names the default model and no effort, and Default names no level');
+    const slow = await firstTurn(withEnv('Slow', { FAKE_SLOW_INIT: String(ANNOUNCE_WAIT_MS + 1500) }));
+    eq([slow.start.after >= ANNOUNCE_WAIT_MS - 100 && slow.start.after < ANNOUNCE_WAIT_MS + 1000, slow.start.modelId, slow.end.reason], [true, undefined, 'endTurn'],
+      'a program slow to start: the turn begins after a short wait without naming the model, and goes on once the program answers');
+
+    const e = createEngine({ env, storageDir: tmp('claude-no-background'), channels: () => [withEnv('Foreground', { FAKE_NO_BACKGROUND: '1', FAKE_FG_MS: '600' })], log: () => {} });
+    const d = await e.createSession(cwd, {});
+    const moves = [];
+    const texts = [];
+    d.on((ev) => { if (ev.type === 'foreground') moves.push(d.runInBackground(ev.toolId)); if (ev.type === 'text') texts.push(ev.delta); });
+    const end = await withTimeout(d.send('fg'), 20000, 'the command that cannot move');
+    eq([await Promise.all(moves), texts.join(''), end.reason], [['disabled'], 'it finished', 'endTurn'],
+      'in a session that runs nothing in the background, moving a command says so, and the command runs to its end');
+    await e.dispose();
   }
 
   {

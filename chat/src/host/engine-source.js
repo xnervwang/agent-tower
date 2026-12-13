@@ -218,6 +218,12 @@ function toSession(row, here, { goal = null } = {}) {
   const lastReply = Math.max(Number(row.lastReplyAt) || 0, (here && Number(here.lastReplyAt)) || 0);
   if (lastUser) out.lastUserAt = lastUser;
   if (lastReply) out.lastReplyAt = lastReply;
+  /* Where other programs have the conversation open (src/engines/contract.js listSessions): the core dims the row and
+     names the place; it drops a 'vscode' entry for a window whose own entry it reads. */
+  if (Array.isArray(row.elsewhere) && row.elsewhere.length) {
+    out.elsewhere = row.elsewhere.slice(0, 8).map((e) => ({ kind: String(e.kind || 'other'), label: String(e.label || ''),
+      detail: Array.isArray(e.detail) ? e.detail.map(String) : [], running: e.running === true }));
+  }
   if (here) {
     const c = toConversation(here);
     out.activity = c.activity;

@@ -73,6 +73,25 @@ test('the registration of Claude Code Plus\'s plugin is gone when the record doe
   assert.deepEqual([none, broken, earlier, cw.legacyGone(config)], [true, false, false, true]);
 });
 
+test('oldTraces lists what of Claude Code Plus\'s work plan is on the machine, and a record that does not parse', () => {
+  const config = tmp();
+  const none = cw.oldTraces({ config });
+  write(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'agent-work-plan@agent-plus': [] } }));
+  write(path.join(config, 'settings.json'), JSON.stringify({ enabledPlugins: { 'agent-work-plan@agent-plus': true } }));
+  write(path.join(config, 'plugins', 'data', 'agent-work-plan-agent-plus', 'config.json'), '{}');
+  const own = cw.oldTraces({ config });
+  write(path.join(config, 'plugins', 'installed_plugins.json'), '{ broken');
+  write(path.join(config, 'settings.json'), JSON.stringify({ enabledPlugins: { 'agent-work-plan@claude-code-extras': false } }));
+  write(path.join(config, 'plugins', 'data', 'agent-work-plan-claude-code-extras', 'data-folder.json'), '{}');
+  write(path.join(config, 'agent-work-plan-plans-1700000000000', `${SID}.json`), '{}');
+  assert.deepEqual([none, own, cw.oldTraces({ config })], [[], [], [
+    'installed_plugins.json does not parse',
+    'agent-work-plan@claude-code-extras in settings.json',
+    'plugins/data/agent-work-plan-claude-code-extras',
+    'agent-work-plan-plans-1700000000000',
+  ]]);
+});
+
 test('precopy copies Claude Code Plus\'s data folder while the part is legacy, only what changed, and leaves out windows, bytecode and settings', () => {
   const config = tmp(), home = tmp();
   const old = legacyConfig(config);

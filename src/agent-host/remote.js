@@ -8,7 +8,7 @@
  * takes the options of src/engines/index.js createBackend and gives its calls, through that same router, with each
  * host engine replaced by a view of the host (engineView()) and the others loaded in the window as before. The chat
  * pages (chat/src/host/backend.js) use it in place of src/engines/index.js while agentPlus.chat.runInBackground is on.
- * Claude Code and Codex join HOST_ENGINES once their engines meet src/engines/contract.js's conditions for the host.
+ * Codex joins HOST_ENGINES once its engine meets src/engines/contract.js's conditions for the host.
  *
  * connectHost() is the host's side of it. The host starts on the first call that needs it. A conversation's events
  * come numbered; history() attaches with 0 and gets every event so far, and the events after it come as the
@@ -56,10 +56,10 @@ function statusLine(text) {
   try { require('vscode').window.setStatusBarMessage(text, 15000); } catch (_) { /* no window here */ }
 }
 
-/* The engines that run in the conversation host; the others run in the window. Claude Code stays in the window on
-   Windows, where its program is often a .cmd that the runner, which starts no shell, cannot start; the Codex engine
-   starts the codex.exe behind npm's codex.cmd (src/engines/codex/index.js cmdTarget). */
-const HOST_ENGINES = Object.freeze(process.platform === 'win32' ? ['opencode', 'codex'] : ['opencode', 'claude', 'codex']);
+/* The engines that run in the conversation host; the others run in the window. On Windows the programs of Claude Code
+   and Codex are often a .cmd, which the runner, starting no shell, could not start: each engine starts the program
+   behind it instead (src/engines/claude/shim.js, src/engines/codex/index.js cmdTarget). */
+const HOST_ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
 
 const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindStage', 'rewindCommit', 'rewindClear', 'userMessages',
   'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths', 'credentials', 'sessionStore'];
@@ -359,6 +359,7 @@ function connectHost(options = {}) {
       get waitingKind() { return String(p.snap.waitingKind || ''); },
       get lastUserAt() { return Number(p.snap.lastUserAt) || 0; },
       get lastReplyAt() { return Number(p.snap.lastReplyAt) || 0; },
+      get lastActiveAt() { return Number(p.snap.lastActiveAt) || 0; },
       on(fn) {
         if (typeof fn !== 'function') return () => {};
         listeners.add(fn);
@@ -425,11 +426,24 @@ function connectHost(options = {}) {
         return Array.isArray(rows) ? rows : [];
       },
       attachments() { return p.snap.attachments && typeof p.snap.attachments === 'object' ? p.snap.attachments : { images: false, files: true, selection: true }; },
-      respondPermission(requestId, decision, opts) {
+      /* `message`: what the user wrote with a Deny, for the agent to read instead of the tool's result. */
+      respondPermission(requestId, decision, message) {
         if (!open.has(requestId)) return false;
         open.delete(requestId);
-        c.request('respondPermission', { key: p.key, requestId, decision, ...(opts && typeof opts.message === 'string' ? { message: opts.message } : {}) }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        const words = typeof message === 'string' && message.trim() ? { message } : {};
+        c.request('respondPermission', { key: p.key, requestId, decision, ...words }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
         return true;
+      },
+      /* Moves a call running in the foreground to the background: 'moved', 'notFound', 'disabled' or 'failed'. */
+      async runInBackground(toolId) {
+        await p.live();
+        const r = await c.request('runInBackground', { key: p.key, toolId: String(toolId || '') }).catch(() => 'failed');
+        return typeof r === 'string' ? r : 'failed';
+      },
+      /* The context window's use by category from the engine's conversation, or null. */
+      async contextUsage(o) {
+        await p.live();
+        return c.request('contextUsage', { key: p.key, estimate: !!(o && o.estimate) }).catch(() => null);
       },
       respondQuestion(requestId, answer) {
         if (!open.has(requestId)) return false;

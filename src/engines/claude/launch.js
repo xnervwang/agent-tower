@@ -83,13 +83,15 @@ function npmPrefix({ env = process.env, home = os.homedir(), read = (f) => fs.re
 /*
  * The places Claude Code's installers put the program, for an editor started without them on PATH: the native
  * installer's ~/.local/bin, the older ~/.claude/local, npm's global bin (the prefix the user set, ~/.npm-global, the
- * newest Node of nvm), Volta, Bun, Homebrew and /usr/local/bin; on Windows npm's %APPDATA%\npm and the native
- * installer's %USERPROFILE%\.local\bin.
+ * newest Node of nvm), Volta, Bun, Homebrew and /usr/local/bin; on Windows the native installer's
+ * %USERPROFILE%\.local\bin, npm's global folder (the prefix the user set, %APPDATA%\npm), Bun's %USERPROFILE%\.bun\bin,
+ * and the launchers of Volta (%VOLTA_HOME%\bin, by default under %LOCALAPPDATA%) and pnpm (%PNPM_HOME%, the same).
  */
 function installedPrograms({ env = process.env, home = os.homedir(), platform = process.platform, readdir = (d) => fs.readdirSync(d), read } = {}) {
   if (platform === 'win32') {
     const p = path.win32;
     const appData = text(env.APPDATA) || p.join(home, 'AppData', 'Roaming');
+    const localAppData = text(env.LOCALAPPDATA) || p.join(home, 'AppData', 'Local');
     const profile = text(env.USERPROFILE) || home;
     const prefix = npmPrefix({ env, home, read });
     return [
@@ -97,7 +99,8 @@ function installedPrograms({ env = process.env, home = os.homedir(), platform = 
       ...(prefix ? [p.join(prefix, 'claude.cmd')] : []),
       p.join(appData, 'npm', 'claude.cmd'),
       p.join(profile, '.bun', 'bin', 'claude.exe'),
-      p.join(profile, '.volta', 'bin', 'claude.exe'),
+      p.join(text(env.VOLTA_HOME) || p.join(localAppData, 'Volta'), 'bin', 'claude.cmd'),
+      p.join(text(env.PNPM_HOME) || p.join(localAppData, 'pnpm'), 'claude.cmd'),
     ];
   }
   const prefix = npmPrefix({ env, home, read });
@@ -135,14 +138,16 @@ function extensionPrograms({ home = os.homedir(), platform = process.platform, r
 /*
  * The engine's own program: the first `claude` on PATH, else the first in the places its installers use
  * (installedPrograms), else the newest one inside Claude Code's VS Code extension; '' when there is none. `fallbacks`
- * replaces the last two lists.
+ * replaces the last two lists. On Windows PATH is looked in as cmd.exe does, with the extensions of PATHEXT, of those
+ * that start a program (.com, .exe, .bat, .cmd); a .cmd or .bat is started as the program it runs (link.js).
  */
 function findProgram({ env = process.env, platform = process.platform, exists = fileExists, fallbacks = null, home = os.homedir() } = {}) {
-  const sep = platform === 'win32' ? ';' : ':';
-  const exts = platform === 'win32' ? String(env.PATHEXT || '.EXE;.CMD;.BAT').split(';').filter(Boolean) : [''];
-  for (const dir of String(env.PATH || env.Path || '').split(sep).filter(Boolean)) {
+  const win = platform === 'win32';
+  const P = win ? path.win32 : path;
+  const exts = win ? String(env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').map((e) => e.trim().toLowerCase()).filter((e) => /^\.(com|exe|bat|cmd)$/.test(e)) : [''];
+  for (const dir of String(env.PATH || env.Path || '').split(win ? ';' : ':').map((d) => (win ? d.trim().replace(/^"(.*)"$/, '$1') : d)).filter(Boolean)) {
     for (const ext of exts) {
-      const p = path.join(dir, 'claude' + ext.toLowerCase());
+      const p = P.join(dir, 'claude' + ext);
       if (exists(p)) return p;
     }
   }

@@ -253,6 +253,10 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     rows = bare;
     eq((await codex.listSessions({ folders: ['/w'] })).sessions.map((s) => s.sessionId), [CX], 'rows without their engine are told apart by the engine the backend learned for each id');
     rows = saved;
+    rows[0].elsewhere = [{ kind: 'terminal', label: 'terminal pts/3', detail: ['pid 4242', 'in ~/w/app'], running: true }];
+    eq((await codex.listSessions({ folders: ['/w'] })).sessions[0].elsewhere, [{ kind: 'terminal', label: 'terminal pts/3', detail: ['pid 4242', 'in ~/w/app'], running: true }],
+      'where another program has the conversation open reaches the core with the row');
+    delete rows[0].elsewhere;
     snaps.set(CX, { sessionId: CX, title: 'Fix the parser', named: false, cwd: '/w/app', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'shell' }, unseen: false, lastActiveAt: 900, lastUserAt: 800, lastReplyAt: 850, running: true });
     const here = (await codex.listSessions({ folders: ['/w'] })).sessions[0];
     eq([here.activity, here.waitingFor, here.lastActiveAt, here.lastUserAt, here.running], ['waiting', { kind: 'permission', tool: 'shell' }, 900, 800, true],

@@ -396,9 +396,14 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
     out.push({ type: 'turnEnd', turnId: open.turnId, reason, at });
     open = null;
   };
-  /* `origin` names what began a turn the agent began on its own, '' for one begun with no message at all. */
-  const start = (at, offset, origin, unsolicited = !!origin) => {
-    open = { type: 'turnStart', turnId: `replay-${offset}`, at };
+  /* `origin` names what began a turn the agent began on its own, '' for one begun with no message at all. A turn begun
+     by a message the user wrote is named after its uuid, as the conversation names the turn it begins for a message
+     (conversation.js turnOf); a uuid seen before, and a turn begun otherwise, take the turn's place in the file. */
+  const named = new Set();
+  const start = (at, offset, origin, unsolicited = !!origin, uuid = '') => {
+    const id = uuid && !named.has(uuid) ? `turn-${uuid}` : `replay-${offset}`;
+    if (uuid) named.add(uuid);
+    open = { type: 'turnStart', turnId: id, at };
     if (unsolicited) open.unsolicited = true;
     if (origin) open.origin = origin;
     out.push(open);
@@ -431,7 +436,7 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
       const images = imagesOf(r);
       if (!shown.trim() && !images.length) continue;
       end('endTurn', before);
-      start(at, offset, '');
+      start(at, offset, '', false, typeof r.uuid === 'string' ? r.uuid : '');
       const ev = { type: 'userMessage', text: shown, at, messageId: r.uuid || undefined };
       if (images.length) ev.attachments = images;
       out.push(ev);

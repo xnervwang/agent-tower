@@ -37,8 +37,11 @@
  * which is kept in the engine's storage folder by model; a replayed turn of that model gets it.
  *
  * A conversation another process has open is not renamed, deleted or copied here; renaming one the engine runs goes
- * through its program. A copy (forkSession) is a new conversation with its own id that starts from the other one's
- * history, through the program's --fork-session; the original is not touched.
+ * through its program. Its list row says where in `elsewhere` (sessions.js openProcesses and placeOf): a terminal,
+ * Claude Code's panel, Claude Desktop, a `claude --bg` session, or a claude process another window of this extension
+ * drives, as the engine's processes file names it. A conversation opened here keeps the last activity of its
+ * transcript (`lastActiveAt`) until a message is sent or answered. A copy (forkSession) is a new conversation with its
+ * own id that starts from the other one's history, through the program's --fork-session; the original is not touched.
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
@@ -54,7 +57,7 @@ const { PROVIDER } = require('./mapper');
 const sessions = require('./sessions');
 const { baseModel } = require('./history');
 const { createUnsentIds } = require('../unsent-ids');
-const { createProcesses } = require('./processes');
+const { createProcesses, startOf, FILE: PROCESSES_FILE } = require('./processes');
 const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
 const { createChoices } = require('./choices');
@@ -190,6 +193,11 @@ function createEngine(ctx = {}) {
       program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
     });
     open.set(c.id, c);
+    /* When the conversation last had a message: its transcript's last one (`o.since`), or a later one sent or answered
+       here. A host that opens the conversation without sending takes this for its last activity, not the moment it
+       opened it; 0 for one with no message yet. */
+    const since = Number(o.since) || 0;
+    Object.defineProperty(c, 'lastActiveAt', { get: () => Math.max(since, Number(c.lastUserAt) || 0, Number(c.lastReplyAt) || 0), enumerable: true, configurable: true });
     /* What is chosen for the conversation is kept for its next start. */
     const setModel = c.setModel, setOption = c.setOption, history = c.history, reload = c.reload;
     c.setModel = async (m) => { await setModel(m); if (modelName(m)) choices.set(c.id, { model: keptModel(m) }); };
@@ -228,12 +236,42 @@ function createEngine(ctx = {}) {
     account.track(c);
   };
 
+  /*
+   * The pids of the claude processes another window's extension host drives: processes.js keeps the ones the engine
+   * starts in the storage folder, each with the extension host that started it and its start time. A process whose
+   * host is gone is one an earlier window left finishing a turn, which processes.left() gives as this window's.
+   */
+  const drivenElsewhere = () => {
+    const out = new Set();
+    if (!ctx.storageDir) return out;
+    let list = [];
+    try { list = JSON.parse(fs.readFileSync(path.join(ctx.storageDir, PROCESSES_FILE), 'utf8')); } catch (_) { return out; }
+    for (const e of Array.isArray(list) ? list : []) {
+      if (!e || !Number.isInteger(e.pid) || !Number.isInteger(e.host) || e.host === process.pid) continue;
+      if (sessions.isAlive(e.host) && sessions.isAlive(e.pid) && (!e.start || startOf(e.pid) === e.start)) out.add(e.pid);
+    }
+    return out;
+  };
+  /* Where other processes have each of `ids` open: a Map of id to the `elsewhere` entries of its list row
+     (sessions.js placeOf), read once from every Claude Code folder the channels use. `tty` names a terminal's. */
+  const placesOf = (ids, { tty } = {}) => {
+    const out = new Map();
+    if (!ids.size) return out;
+    const own = ownPids();
+    let driven = null;
+    const drivenBy = (pid) => (driven || (driven = drivenElsewhere())).has(pid);
+    for (const h of homes()) {
+      for (const [id, list] of sessions.openProcesses({ env: h.env, ownPids: own, ids })) {
+        const left = processes.left(id);
+        const places = list.filter((p) => !left.includes(p.pid)).map((p) => sessions.placeOf(p, { drivenElsewhere: drivenBy, ...(tty ? { tty } : {}) }));
+        if (places.length) out.set(id, (out.get(id) || []).concat(places));
+      }
+    }
+    return out;
+  };
   const elsewhereOf = (id) => {
-    let other = null;
-    const mine = ownPids().concat(processes.left(id));
-    for (const h of homes()) { other = sessions.openElsewhere(id, { env: h.env, ownPids: mine }); if (other) break; }
-    if (!other) return '';
-    return other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel' : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
+    const p = (placesOf(new Set([id]), { tty: () => '' }).get(id) || [])[0];
+    return p ? p.label : '';
   };
   /* The model, effort and permission mode a conversation starts with: those kept for it, else `fallback`'s. */
   const chosenFor = (id, fallback = {}) => {
@@ -255,7 +293,7 @@ function createEngine(ctx = {}) {
     if (l) unsent.drop(id);
     if (kept) return make(folderFor(cwd || kept.cwd, null), { sessionId: id, unsent: true, channel: kept.channel || undefined, ...chosenFor(id, kept) });
     const s = l ? sessions.summarize(l.file) : null;
-    return make(folderFor(cwd, s), { sessionId: id, channel: l ? l.home.channels[0] : undefined, ...chosenFor(id) });
+    return make(folderFor(cwd, s), { sessionId: id, channel: l ? l.home.channels[0] : undefined, since: s ? s.lastActiveAt : 0, ...chosenFor(id) });
   };
 
   /* The transcripts of `folder` in home `h`, most recently written first, at most LIST_MAX of those whose cwd is in the
@@ -328,6 +366,8 @@ function createEngine(ctx = {}) {
         row.lastReplyAt = Math.max(row.lastReplyAt || 0, c.lastReplyAt);
         row.channel = c.channel();
       }
+      const places = placesOf(new Set(out.map((r) => r.id)));
+      for (const r of out) if (places.has(r.id)) r.elsewhere = places.get(r.id);
       return out;
     },
     onDidChangeSessions(fn) { listeners.add(fn); return { dispose() { listeners.delete(fn); } }; },
