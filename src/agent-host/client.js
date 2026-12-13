@@ -26,7 +26,7 @@ function fail(code, message) { const e = new Error(message); e.code = code; retu
  * Connects to the entry `d.socket` and goes through the handshake. Resolves { sock, hello, take(fn) }: `take` gets
  * every line after the hello's answer. Rejects with a code from GONE when no host answers.
  */
-function handshake(d, { version = '', protocols = PROTOCOLS, timeoutMs = 10000 } = {}) {
+function handshake(d, { version = '', protocols = PROTOCOLS, timeoutMs = 10000, client = {} } = {}) {
   return new Promise((resolve, reject) => {
     const s = net.connect(d.socket);
     let stage = 0;
@@ -53,7 +53,7 @@ function handshake(d, { version = '', protocols = PROTOCOLS, timeoutMs = 10000 }
         if (!secret) { done(fail('noSecret', 'the conversation host left no secret to read')); return; }
         mine = crypto.randomBytes(16).toString('hex');
         stage = 1;
-        write(s, { id: 0, method: 'hello', params: { proof: proof(secret, m.params.nonce), nonce: mine, protocols, clientVersion: version, capabilities: [], client: { pid: process.pid } } });
+        write(s, { id: 0, method: 'hello', params: { proof: proof(secret, m.params.nonce), nonce: mine, protocols, clientVersion: version, capabilities: [], client: { ...client, pid: process.pid } } });
         return;
       }
       if (stage === 1) {
@@ -72,8 +72,9 @@ function handshake(d, { version = '', protocols = PROTOCOLS, timeoutMs = 10000 }
 }
 
 /*
- * deps: d (dirs.js dirs()), version; start() (optional: without it a host that does not answer is an error);
- * init(hello, direct) (optional); shouldReconnect(); log; connectMs (20 s), reconnectMs (2 s).
+ * deps: d (dirs.js dirs()), version; client (more fields of the hello's `client`: the window's build and when it
+ * loaded, handoff.js); start() (optional: without it a host that does not answer is an error); init(hello, direct)
+ * (optional); shouldReconnect(); log; connectMs (20 s), reconnectMs (2 s).
  */
 function createClient(deps) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
@@ -140,7 +141,7 @@ function createClient(deps) {
       for (;;) {
         let got = null;
         try {
-          got = await handshake(deps.d, { version: deps.version || '' });
+          got = await handshake(deps.d, { version: deps.version || '', client: deps.client || {} });
           const s = got.sock;
           sock = s;
           hello = got.hello;

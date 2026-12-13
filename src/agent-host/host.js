@@ -47,9 +47,14 @@
  *   info { key }                          the conversation's info() rows for its information box, or null
  *   accountInfo { engine, sessionId }     the engine's accountInfo(sessionId) (its part of Account & usage), or null
  *   stop                                  { stopped }: closes every conversation, stops the runners and exits
+ *   yield { build, loadedAt } or { now }  { yielding }: hands the host over to a newer build once it is quiet, or
+ *                                         at once with `now` (handoff.js); refused for a build that is not newer
+ *
+ * Until the runners an earlier host left have stopped (runners.js cleanup), the requests that may start a program
+ * wait, so that no conversation runs in two programs at once.
  *
  * Notifications: event { key, epoch, seq, ev, snap? }, snap { key, epoch, snap }, reset { key, epoch },
- * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser },
+ * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser, handoff },
  * accountChanged { engine } when that engine's onDidChangeAccountInfo fires.
  *
  * `snap` is what a window reads of a conversation without waiting: { title, status, waitingTool, waitingKind,
@@ -70,6 +75,7 @@ const { createState } = require('./state');
 const { privateDir, writeSecret, readJson, proof, sameProof, processAlive, removeAside } = require('./files');
 const { PROTOCOLS, instanceDirs } = require('./dirs');
 const { handshake } = require('./client');
+const { createHandoff, newer, readClaim } = require('./handoff');
 
 const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
 const IDLE_HOST_MS = 10 * 60 * 1000;
@@ -83,6 +89,8 @@ const CHECK_MS = 30000;
 const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindStage', 'rewindCommit', 'rewindClear',
   'userMessages', 'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths',
   'credentials', 'sessionStore']);
+/* The requests answered before the runners an earlier host left have stopped: none of them starts a program. */
+const UNGATED = new Set(['configure', 'conversations', 'stop', 'yield', 'detach']);
 /* The kinds a pending item may have (src/engines/contract.js). */
 const PENDING_KINDS = Object.freeze(['timer', 'loop', 'monitor', 'wakeUp', 'goal', 'command', 'subagent']);
 
@@ -137,6 +145,8 @@ function descendants(pid) {
  *                          whose count keeps the host up
  *   modules                optional: [(api) => ({ dispose }?)]
  *   version, log, now, descendants(pid)   descendants is a test seam
+ *   build                  the build this host runs (handoff.js), '' when not run from a copy
+ *   capabilities           what the hello answer names (test seam; by default ['yield'])
  *   idleConversationMs, idleHostMs, ringBytes
  *   onExit()               called once, after the host has closed
  */
@@ -150,7 +160,8 @@ function createHost(deps) {
   const countDescendants = deps.descendants || descendants;
   const instanceId = crypto.randomBytes(8).toString('hex');
   const inst = instanceDirs(d, instanceId);
-  const self = { instanceId, pid: process.pid, version: String(deps.version || ''), protocol: PROTOCOLS.max };
+  const self = { instanceId, pid: process.pid, version: String(deps.version || ''), protocol: PROTOCOLS.max, build: String(deps.build || '') };
+  const capabilities = Array.isArray(deps.capabilities) ? deps.capabilities.slice() : ['yield'];
   const leases = createLeases({ dir: d.leases, self, now });
   const state = createState({ file: inst.state, self, now, log });
   const runners = deps.runners || null;
@@ -170,6 +181,19 @@ function createHost(deps) {
   const eventListeners = new Set();
   let backendSub = null;
   const moduleSubs = [];
+  /* The runners an earlier host left: requests that may start a program wait until they have stopped. */
+  let leftStopped = Promise.resolve();
+  let leftDone = true;
+  /* Requests being answered, `send` aside (a turn that runs keeps its conversation busy instead). */
+  let inflight = 0;
+  /* When the newest window of this host's build loaded. */
+  let buildAt = 0;
+  const handoff = createHandoff({
+    log,
+    now,
+    quiet: () => !closing && !inflight && !opening.size && ![...records.values()].some((r) => stateOf(r) !== 'stopped'),
+    leave: () => { setImmediate(() => { close({ handoff: true }); }); },
+  });
 
   const authed = () => [...conns].filter((c) => c.authed);
   const send = (c, msg) => write(c.sock, msg, BUFFER_MAX);
@@ -239,6 +263,7 @@ function createHost(deps) {
     else if (rec.background.size) row.pending = [...rec.background.values()];
     state.set(rec.key, row);
     review(rec);
+    handoff.review();
   }
 
   /* Whether the conditions to close `rec` hold now, apart from the time since a window last attached and the
@@ -326,6 +351,7 @@ function createHost(deps) {
     for (const c of rec.clients) c.records.delete(rec);
     rec.clients.clear();
     reviewHost();
+    handoff.review();
   }
 
   const recordOut = (rec) => ({ key: rec.key, id: rec.id, engine: rec.engine, epoch: rec.epoch, seq: rec.ring.seq, snap: snapOf(rec) });
@@ -555,13 +581,28 @@ function createHost(deps) {
       setImmediate(() => { close({ byUser: true }); });
       return { stopped: n };
     },
+    yield(p) {
+      if (!capabilities.includes('yield')) throw new HostError('unsupported', 'no such request: yield');
+      const o = p || {};
+      if (o.now === true) return { yielding: handoff.want({ now: true }) };
+      if (!newer({ build: o.build, loadedAt: o.loadedAt }, { hostBuild: self.build, hostBuildAt: buildAt })) return { yielding: false, refused: 'notNewer' };
+      return { yielding: handoff.want({ build: o.build, loadedAt: o.loadedAt }) };
+    },
   };
   const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground']);
 
   function answer(c, id, method, params) {
+    if (!leftDone && !UNGATED.has(method)) {
+      inflight += 1;
+      leftStopped.then(() => { inflight -= 1; if (closing) send(c, { id, error: { message: 'the conversation host is stopping', code: 'stopping' } }); else answer(c, id, method, params); });
+      return;
+    }
+    const counted = method !== 'send' && method !== 'yield';
+    if (counted) inflight += 1;
     let r;
-    try { r = handlers[method](params || {}, c); } catch (e) { send(c, { id, error: errorOut(e) }); return; }
+    try { r = handlers[method](params || {}, c); } catch (e) { if (counted) inflight -= 1; send(c, { id, error: errorOut(e) }); handoff.review(); return; }
     const after = () => {
+      if (counted) { inflight -= 1; setImmediate(() => handoff.review()); }
       if (CONVERSATION_OPS.has(method)) { const rec = records.get(String((params && params.key) || '')); if (rec) pushSnap(rec); } else pushMeta();
     };
     if (r && typeof r.then === 'function') r.then((result) => { after(); send(c, { id, result }); }, (e) => { after(); send(c, { id, error: errorOut(e) }); });
@@ -585,11 +626,14 @@ function createHost(deps) {
     c.authed = true;
     c.protocol = protocol;
     c.pid = Number(p.client && p.client.pid) || 0;
+    c.build = String((p.client && p.client.build) || '');
+    if (c.build && c.build === self.build) buildAt = Math.max(buildAt, Number(p.client.loadedAt) || 0);
     clearTimeout(c.helloTimer);
     if (p.clientVersion && p.clientVersion !== self.version) log(`a window of version ${p.clientVersion} connected to this host of version ${self.version}`);
     reviewHost();
     metaJson = JSON.stringify(metaOf());
-    send(c, { id: 0, result: { protocol, hostVersion: self.version, instanceId, proof: proof(secret, p.nonce), capabilities: [], meta: JSON.parse(metaJson) } });
+    send(c, { id: 0, result: { protocol, hostVersion: self.version, instanceId, proof: proof(secret, p.nonce), capabilities, build: self.build, buildAt,
+      meta: JSON.parse(metaJson) } });
   }
 
   function onMessage(c, msg) {
@@ -678,6 +722,7 @@ function createHost(deps) {
       privateDir(d.instances);
       secret = writeSecret(inst.secret, { log });
       if (process.platform !== 'win32') { try { fs.unlinkSync(d.socket); } catch (_) { /* none left over */ } }
+      if (runners) leftDone = false;
       server = net.createServer(onConnection);
       await new Promise((resolve, reject) => {
         server.once('error', reject);
@@ -685,6 +730,7 @@ function createHost(deps) {
       });
     } catch (e) {
       server = null;
+      leftDone = true;
       releaseLock();
       try { fs.rmSync(inst.dir, { recursive: true, force: true }); } catch (_) { /* left */ }
       if (e && e.code === 'EADDRINUSE') return { listening: false };
@@ -693,9 +739,14 @@ function createHost(deps) {
     server.on('error', (e) => log(`the entry: ${e.message}`));
     if (process.platform !== 'win32') { try { fs.chmodSync(d.socket, 0o600); } catch (_) { /* the folder is 0700 anyway */ } }
     state.flush();
+    const claimed = readClaim(d);
+    if (claimed && self.build && claimed.build === self.build) buildAt = Math.max(buildAt, claimed.at);
     log(`listening on ${d.socket} (instance ${instanceId}, protocols ${PROTOCOLS.min}-${PROTOCOLS.max}, version ${self.version}, process ${self.pid})`);
     cleanupInstances();
-    if (runners) runners.cleanup().then((n) => { if (n) log(`stopped ${n} runner(s) an earlier host left`); reviewHost(); }, (e) => log(`cleaning up runners: ${e.message}`));
+    if (runners) {
+      leftStopped = runners.cleanup().then((n) => { if (n) log(`stopped ${n} runner(s) an earlier host left`); }, (e) => log(`cleaning up runners: ${e.message}`))
+        .then(() => { leftDone = true; reviewHost(); });
+    }
     /* An engine may learn that a background command ended only when asked (OpenCode looks for its process): with no
        window to ask, the host does, so that `pending` empties. */
     checkTimer = setInterval(() => {
@@ -730,11 +781,11 @@ function createHost(deps) {
   }
 
   /* Closes every conversation (stopping what runs), the runners, the entry and this instance's files, then onExit. */
-  function close({ byUser = false } = {}) {
+  function close({ byUser = false, handoff: handingOver = false } = {}) {
     if (closing) return closing;
     closing = (async () => {
       if (hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
-      broadcast('stopping', { byUser });
+      broadcast('stopping', { byUser, handoff: handingOver });
       for (const s of moduleSubs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
       for (const rec of [...records.values()]) closeRecord(rec, { abort: true });
       try { if (backendSub) backendSub.dispose(); } catch (_) { /* gone */ }
@@ -761,6 +812,7 @@ function createHost(deps) {
     get records() { return records; },
     /* For the tests. */
     busy: (key) => { const r = records.get(key); return !!r && busy(r); },
+    get leftStopped() { return leftStopped; },
     moduleApi,
   };
 }

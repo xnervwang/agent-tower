@@ -39,6 +39,11 @@ const KINDS = Object.freeze({
   'take-lead': Object.freeze({ tool: 'supervise_take_lead', text: false, fields: Object.freeze({ key: undefined, ask: false }) }),
   'hand-over': Object.freeze({ tool: 'supervise_hand_over', text: true, fields: Object.freeze({ key: undefined }) }),
   model: Object.freeze({ tool: 'supervise_model', text: false, fields: Object.freeze({ key: undefined, model: '', effort: '' }) }),
+  /* Only a Claude Code supervisor's steward-relay.py makes these; no tool does. */
+  close: Object.freeze({ tool: 'steward-relay.py', text: false, fields: Object.freeze({ to: undefined, confirmed: false }) }),
+  open: Object.freeze({ tool: 'steward-relay.py', text: true, fields: Object.freeze({ folder: undefined, temp: false }) }),
+  resume: Object.freeze({ tool: 'steward-relay.py', text: true, fields: Object.freeze({ to: undefined }) }),
+  handoff: Object.freeze({ tool: 'steward-relay.py', text: true, fields: Object.freeze({}) }),
 });
 /* Codex reports an MCP tool's call as <server>_<tool>. */
 const CODEX_SERVER = 'work_plan';

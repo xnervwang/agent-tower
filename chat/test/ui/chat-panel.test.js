@@ -302,3 +302,19 @@ test("a subagent's progress alone is posted at most every 200 ms, with its last 
   t.mock.timers.tick(1000);
   assert.equal(updates().length, n + 2, 'and no update follows');
 });
+
+test("the panel tells the view model the conversation's agent, and a rebuilt history keeps it", () => {
+  const { chat } = setup();
+  assert.equal(chat.state.engine, 'opencode', 'a conversation that names no engine is OpenCode\'s');
+  const vscode = createFakeVscode();
+  const claude = createFakeConversation({ turns: demoTurns() });
+  claude.engine = 'claude';
+  const panel = new ChatPanel({ vscode, panel: createFakePanel(), extensionUri: Uri.file(ROOT), conversation: claude, listModels: async () => MODELS, respond: () => {} });
+  assert.equal(panel.state.engine, 'claude');
+  panel.dispatch({ type: 'turnStart', turnId: 'o1', at: 10, unsolicited: true });
+  assert.match(panel.state.items[panel.state.items.length - 1].text, /^Claude Code started this turn on its own/);
+  panel.replaceHistory([{ type: 'turnStart', turnId: 'o2', at: 20, unsolicited: true }]);
+  assert.equal(panel.state.engine, 'claude');
+  assert.match(panel.state.items[0].text, /^Claude Code started/);
+  chat.dispose(); panel.dispose();
+});

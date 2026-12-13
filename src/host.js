@@ -244,9 +244,28 @@ function start(context, log, opts = {}) {
   /* Merges the sources' lists in registration order. A steward that several sources list appears once, with the title
      the first of them gives, and the list stops at sources.MAX_STEWARDS. The first steward a source marks as lead goes
      first; a lead that a later source marks is kept as an ordinary entry. */
+  /* While Agent Plus keeps the supervisors (src/supervisors/window.js sets host.supervisors), its own table answers
+     first, as a source listing 'stewardList' would. */
+  const ownStewards = (q) => {
+    const own = host.supervisors;
+    if (!own || typeof own.stewardsOf !== 'function') return [];
+    let list = [];
+    try { list = own.stewardsOf(q.sourceId, q.sessionId) || []; } catch (_) { list = []; }
+    const out = [];
+    for (const s of list) {
+      const p = s && typeof s.key === 'string' ? require('./supervisors/keys').parse(s.key) : null;
+      if (p) out.push({ sourceId: p.sourceId, sessionId: p.sessionId, title: String(s.title || '').trim().slice(0, sources.MAX_STEWARD_TITLE || 200), lead: s.lead === true });
+    }
+    return out;
+  };
   const joinedStewards = (q) => {
     const all = new Map();
     let lead = '';
+    for (const s of ownStewards(q)) {
+      const key = sources.keyPart(s.sourceId) + '/' + sources.keyPart(s.sessionId);
+      if (!lead && s.lead) lead = key;
+      if (!all.has(key)) all.set(key, s);
+    }
     for (const entry of registry.list()) {
       if (lead && all.size >= sources.MAX_STEWARDS) break;
       for (const s of sources.stewardsOf(entry.source, q.sourceId, q.sessionId)) {
@@ -299,6 +318,17 @@ function start(context, log, opts = {}) {
   const managedBy = (a, b) => {
     const q = stewardQuery(a, b);
     if (!q) return null;
+    const own = host.supervisors;
+    if (own && typeof own.managedBy === 'function') {
+      let got = null;
+      try { got = own.managedBy(q.sourceId, q.sessionId); } catch (_) { got = null; }
+      if (got) {
+        const keys = require('./supervisors/keys');
+        const withOpen = (list) => (list || []).map((s) => ({ p: keys.parse(s.key), title: String(s.title || '') })).filter((x) => x.p)
+          .map((x) => ({ sourceId: x.p.sourceId, sessionId: x.p.sessionId, title: x.title, open: shownAnywhere(x.p.sourceId, x.p.sessionId) }));
+        return { leads: withOpen(got.leads), observes: withOpen(got.observes) };
+      }
+    }
     for (const entry of registry.list()) {
       const got = sources.managedBy(entry.source, q.sourceId, q.sessionId);
       if (!got) continue;
@@ -307,13 +337,15 @@ function start(context, log, opts = {}) {
     }
     return null;
   };
-  const anyStewards = () => registry.list().some((entry) => sources.keepsStewards(entry.source));
+  const anyStewards = () => !!host.supervisors || registry.list().some((entry) => sources.keepsStewards(entry.source));
   /* For the views: the plan summaries and the session list's hovers show who supervises a conversation, and a
      supervisor's own summary the conversations it manages. */
   host.stewardsOf = stewardsOf;
   host.managedBy = managedBy;
   host.shownAnywhere = shownAnywhere;
   host.onStewards = (fn) => stewardChanges.event(fn);
+  /* For src/supervisors/window.js: its table changed. */
+  host.stewardsMoved = () => stewardsMoved();
 
   /* VS Code's webview request limit (src/request-limit.js), when the caller provides one. */
   const limit = typeof opts.limit === 'function' ? opts.limit(host, { home: opts.home }) : null;
@@ -321,7 +353,7 @@ function start(context, log, opts = {}) {
      earlier version left it. */
   let choice = null;
   if (typeof opts.tokenMode === 'function') {
-    try { choice = opts.tokenMode(host, { home: opts.home }); } catch (e) { say(`the token mode could not start: ${(e && e.stack) || e}`); choice = null; }
+    try { choice = opts.tokenMode(host, { home: opts.home, chat: !!opts.chat }); } catch (e) { say(`the token mode could not start: ${(e && e.stack) || e}`); choice = null; }
   }
 
   /* ── Whether anything uses this extension ── */

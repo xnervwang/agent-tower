@@ -519,6 +519,53 @@
     return `Could not attach ${shown}. Only images can be attached${atFiles ? '; use @ for a file in this project' : ''}.`;
   }
 
+  /* Whether a call runs a shell command, by its tool's name in OpenCode, Claude Code or Codex. */
+  const SHELLS = /^(bash|shell|exec_command|local_shell|run_terminal_cmd|terminal|command|exec)$/i;
+  const isShell = (name) => SHELLS.test(String(name || ''));
+
+  /* The non-zero exit code a shell call's output names on its first or last line, as the agents write it: "Exit code 2"
+     (Claude Code first, Codex last) or "Exit code: 2" (OpenCode, last); null for any other call or output. */
+  const EXIT_LINE = /^\s*(?:Error:\s*)?Exit code:?\s*(-?\d{1,6})\s*$/i;
+  function exitCode(name, text) {
+    if (!isShell(name)) return null;
+    const lines = String(text || '').split('\n').filter((l) => l.trim());
+    for (const line of [lines[0], lines[lines.length - 1]]) {
+      const m = line ? EXIT_LINE.exec(line) : null;
+      if (m && Number(m[1]) !== 0) return Number(m[1]);
+    }
+    return null;
+  }
+
+  /* A command's output longer than OUT_OVER lines shows its first OUT_HEAD and last OUT_TAIL lines, as the Claude Code
+     panel shows a long Bash output; { head, tail, hidden } or null when it shows whole. */
+  const OUT_OVER = 20, OUT_HEAD = 3, OUT_TAIL = 5;
+  function outputFold(text) {
+    const lines = String(text || '').replace(/\n$/, '').split('\n');
+    if (lines.length <= OUT_OVER) return null;
+    return { head: lines.slice(0, OUT_HEAD).join('\n'), tail: lines.slice(-OUT_TAIL).join('\n'), hidden: lines.length - OUT_HEAD - OUT_TAIL };
+  }
+
+  /* A path as the panel names a file on a row: its name, then the folder it is in. */
+  function pathParts(p) {
+    const t = String(p || '').replace(/[\\/]+$/, '');
+    const i = Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\'));
+    return i < 0 ? { name: t, dir: '' } : { name: t.slice(i + 1), dir: t.slice(0, i) || t.slice(0, 1) };
+  }
+
+  /* A call's input as its row shows it: a command as typed; arguments that are all one-line words as "name: value"
+     lines; anything else as its JSON. */
+  function inputText(raw) {
+    const text = String(raw || '');
+    let v;
+    try { v = JSON.parse(text); } catch (_) { return text; }
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return text;
+    if (typeof v.command === 'string') return v.command;
+    const entries = Object.entries(v);
+    const plain = (x) => x === null || typeof x === 'number' || typeof x === 'boolean' || (typeof x === 'string' && !x.includes('\n'));
+    if (!entries.length || !entries.every(([, x]) => plain(x))) return text;
+    return entries.map(([k, x]) => `${k}: ${x}`).join('\n');
+  }
+
   /* The callbacks Agent Plus's media/plan-bar.js runs on a click. onOpen gets `at.row` when the click was on a row
      named under a waiting one, and onSupervisor posts the same message as the supervisor badge. */
   function planBarCalls(post) {
@@ -530,7 +577,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, pathParts, inputText, OUT_OVER };
 }));
 
 (function () {
@@ -912,7 +959,9 @@
     const open = streaming(e) && P.openFence(e.text);
     filesSeen = e.paths = new Set();
     linksSeen = e.links = new Set();
-    renderMarkdown(e.body, e.text, open);
+    /* A quiet reply (only a dash or [[quiet]]) shows as written: as Markdown a lone dash would be an empty list. */
+    if (e.item && e.item.quiet === true) { e.body.textContent = e.text; e.body.classList.add('plain'); }
+    else { e.body.classList.remove('plain'); renderMarkdown(e.body, e.text, open); }
     filesSeen = null;
     linksSeen = null;
     e.rendered = e.text;
@@ -1219,19 +1268,23 @@
     }
   }
 
-  /* A call's input: a command as typed, anything else as its JSON. */
-  function inputShown(text) {
-    const raw = String(text || '');
-    try {
-      const v = JSON.parse(raw);
-      if (v && typeof v.command === 'string') return v.command;
-    } catch (_) { /* clipped or not JSON */ }
-    return raw;
-  }
-  /* inputShown(raw) for a tool row, cached on the entry until the raw input changes. */
+  /* P.inputText(raw) for a tool row, cached on the entry until the raw input changes. */
   function shownInput(entry, raw) {
-    if (entry.inputText === undefined || entry.inputRaw !== raw) { entry.inputRaw = raw; entry.inputText = inputShown(raw); }
+    if (entry.inputText === undefined || entry.inputRaw !== raw) { entry.inputRaw = raw; entry.inputText = P.inputText(raw); }
     return entry.inputText;
+  }
+  /* A command's output on its row, its middle folded away while it is long and the row has not been asked for all of
+     it. */
+  function showOutput(entry, result) {
+    const fold = P.isShell(entry.item && entry.item.name) && !entry.outAll ? P.outputFold(result) : null;
+    setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
+    entry.outMore.hidden = !fold;
+    entry.outTail.hidden = !fold;
+    if (fold) {
+      put(entry.outMore, `${fold.hidden} more line${fold.hidden === 1 ? '' : 's'}`);
+      entry.outMore.title = 'Show the whole output';
+      setText(entry, 'tailShown', entry.outTail, fold.tail);
+    }
   }
   /* Sets the text of `target` unless it is what was last set there through the entry's `key`, which spares
      comparing against or replacing a long text on every update. */
@@ -1400,9 +1453,13 @@
         entry.head.tabIndex = 0;
         entry.name = el('span', 'tool-name');
         entry.summary = el('span', 'tool-summary');
+        entry.dir = el('span', 'tool-dir');
+        entry.dir.hidden = true;
         entry.from = el('span', 'from-sub');
         entry.state = el('span', 'tool-state');
-        entry.head.append(entry.name, entry.summary, entry.from, entry.state, el('span', 'chev'));
+        entry.exit = el('span', 'exit-code');
+        entry.exit.hidden = true;
+        entry.head.append(entry.name, entry.summary, entry.dir, entry.from, entry.state, el('span', 'chev'), entry.exit);
         entry.bodyBox = el('div', 'tool-body');
         const inRow = toolRow('tool-in', 'IN');
         const outRow = toolRow('tool-out', 'OUT');
@@ -1410,6 +1467,15 @@
         entry.inPre = inRow.pre;
         entry.outBox = outRow.row;
         entry.outPre = outRow.pre;
+        /* A long command output folds its middle behind a button, with its last lines after it. */
+        entry.outMore = el('button', 'out-more');
+        entry.outMore.type = 'button';
+        entry.outMore.hidden = true;
+        entry.outTail = el('pre', 'out-tail');
+        entry.outTail.hidden = true;
+        const outWrap = el('div', 'out-wrap');
+        outRow.pre.replaceWith(outWrap);
+        outWrap.append(outRow.pre, entry.outMore, entry.outTail);
         entry.todoBox = el('div', 'todo-list');
         entry.diffBox = el('div', 'tool-diff');
         entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.inBox, entry.outBox);
@@ -1427,6 +1493,9 @@
         entry.desc = el('div', 'perm-desc');
         entry.detail = el('pre', 'perm-detail');
         entry.path = el('div', 'perm-path');
+        /* An edit's change shows in the request itself, as the Claude Code panel shows it in its question. */
+        entry.cardDiff = el('div', 'tool-diff perm-diff');
+        entry.cardDiff.hidden = true;
         entry.actions = el('div', 'perm-actions');
         const button = (decision, label, cls) => {
           const b = el('button', cls, label);
@@ -1445,7 +1514,7 @@
         entry.actions.append(...entry.decide, entry.diffBtn);
         entry.hint = el('div', 'prompt-hint', 'Press 1, 2 or 3 to answer · Esc stops the turn');
         entry.result = el('div', 'perm-result');
-        entry.el.append(meta, entry.heading, entry.what, entry.desc, entry.detail, entry.path, entry.actions, entry.hint, entry.result);
+        entry.el.append(meta, entry.heading, entry.what, entry.desc, entry.detail, entry.path, entry.cardDiff, entry.actions, entry.hint, entry.result);
         break;
       }
       case 'question': {
@@ -1518,6 +1587,7 @@
       host.meta.classList.add('with-figures');
       if (entry.el.parentElement !== host.meta) host.meta.appendChild(entry.el);
       if (entry.row) { entry.row.remove(); entry.row = null; }
+      replyActions(host);
       return;
     }
     if (!entry.row) {
@@ -1528,6 +1598,33 @@
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
 
+  /* Copy and Bookmark under a turn's reply, as the Claude Code panel has them under each of its replies. A bookmarked
+     reply is listed with your messages; the page's saved state keeps the bookmarks. */
+  let marked = new Set(Array.isArray(kept.bookmarks) ? kept.bookmarks.filter((x) => typeof x === 'string').slice(-200) : []);
+  function actButton(cls, name, label) {
+    const b = el('button', `reply-act ${cls}`);
+    b.type = 'button';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.append(icon(name));
+    return b;
+  }
+  function replyActions(host) {
+    if (!host.acts) {
+      host.acts = el('div', 'reply-acts');
+      host.copyBtn = actButton('reply-copy', 'copy', 'Copy the reply');
+      host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
+      host.acts.append(host.copyBtn, host.markBtn);
+      host.el.appendChild(host.acts);
+    }
+    paintMark(host);
+  }
+  function paintMark(host) {
+    const on = marked.has(host.item.id);
+    host.markBtn.classList.toggle('on', on);
+    host.markBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    host.markBtn.title = on ? 'Remove the bookmark' : 'Bookmark the reply; your bookmarks are listed with your messages';
+  }
   /* A narrow log shows only the badge's compass and name, and a click on the badge opens the conversation. */
   function paintSupervisor(entry) {
     const sup = entry.item && entry.item.supervisor;
@@ -1590,7 +1687,7 @@
       entry.peer = { box, pre, name, post };
     }
     const lang = supLang();
-    const w = P.senderWords(lang, s.title, supervises(s));
+    const w = P.senderWords(lang, senderTitle(s), supervises(s));
     const p = entry.peer;
     p.box.lang = lang === 'zh' ? 'zh-CN' : 'en';
     p.pre.textContent = w.pre;
@@ -1598,9 +1695,13 @@
     p.post.textContent = w.post;
     p.name.dataset.source = s.sourceId;
     p.name.dataset.session = s.sessionId;
-    p.name.title = w.tip;
+    /* A message Claude Code's SendMessage brought names its sender but no session to open, so its name is no link. */
+    if (s.sessionId) { p.name.setAttribute('href', '#'); p.name.title = w.tip; }
+    else { p.name.removeAttribute('href'); p.name.title = 'Sent from another Claude Code session with SendMessage'; }
     markSender(entry.el, s);
   }
+  /* A sender's title; a message Claude Code's SendMessage brought may name none. */
+  const senderTitle = (s) => (s && String(s.title || '').trim()) || (s && !s.sessionId ? 'another Claude Code session' : '');
   function paintSenders() {
     for (const entry of nodes.values()) if (entry.item && entry.item.sender) paintSender(entry);
     if (head) paintQueued(head);
@@ -1661,8 +1762,18 @@
         entry.el.hidden = !!item.questionItem && !asking;
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
         entry.name.textContent = asking ? 'Question' : item.name;
-        put(entry.summary, inFolder(item.summary || ''));
+        /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
+        const said = inFolder(item.summary || '');
+        const where = item.file && item.file.path ? inFolder(item.file.path) : '';
+        const parts = where && said.startsWith(where) ? { ...P.pathParts(where), rest: said.slice(where.length) } : null;
+        put(entry.summary, parts ? parts.name + parts.rest : said);
+        put(entry.dir, parts ? parts.dir : '');
+        entry.dir.hidden = !(parts && parts.dir);
         if (entry.summary.title !== (item.summary || '')) entry.summary.title = item.summary || '';
+        /* A shell command that ended with a non-zero exit code says which at the end of its row, in red. */
+        const code = item.state === 'error' ? P.exitCode(item.name, item.result) : null;
+        entry.exit.hidden = code == null;
+        put(entry.exit, code == null ? '' : `Exit code ${code}`);
         fromSubagent(entry.from, item.subagent);
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
         const result = item.result || '';
@@ -1681,6 +1792,8 @@
         /* A list is read at once, so its row starts open. */
         if (todos && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         if (change && !entry.shownOnce && item.state !== 'running') { entry.shownOnce = true; setOpen(entry, true); }
+        /* A command shows what it ran and its output from the start, as the Claude Code panel shows a Bash row. */
+        if (P.isShell(item.name) && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos;
         entry.outBox.hidden = !result || (!!todos && item.state !== 'error');
         /* A subagent's call shows the prompt it gave, on one line until opened, and the result it got back. */
@@ -1691,7 +1804,7 @@
         /* Any other closed row gets its input and output once it is opened. */
         if (entry.open || prompt != null) {
           setText(entry, 'inShown', entry.inPre, prompt != null ? prompt : shownInput(entry, item.input));
-          setText(entry, 'outShown', entry.outPre, result);
+          showOutput(entry, result);
         }
         if (item.child) {
           if (!entry.childC) { entry.childC = childBox(); entry.el.appendChild(entry.childC.box); }
@@ -1727,20 +1840,29 @@
         entry.desc.hidden = !lines.desc;
         entry.detail.textContent = lines.detail;
         entry.detail.hidden = !lines.detail;
-        entry.path.textContent = inFolder(req.path || '');
+        /* The file by its name, then the folder it is in. */
+        const asked = P.pathParts(inFolder(req.path || ''));
+        entry.path.replaceChildren(document.createTextNode(asked.name), ...(asked.dir ? [el('span', 'perm-dir', asked.dir)] : []));
+        entry.path.title = req.path || '';
         entry.path.hidden = !req.path || (req.summary || '').includes(req.path);
         for (const b of entry.decide) {
           b.hidden = decided;
           if (!decided && !entry.sent) b.disabled = false;
         }
         entry.diffBtn.hidden = !req.hasDiff;
+        /* The change of the call it asks for: the whole file's when the request brought its texts. */
+        const call = item.toolItem ? nodes.get(item.toolItem) : null;
+        const change = decided ? null : item.change || (call && call.item && call.item.change) || null;
+        if (entry.change !== change) { entry.change = change; drawChange(entry.cardDiff, change); }
+        entry.cardDiff.hidden = !change;
         entry.diffBtn.dataset.request = item.requestId;
         for (const b of entry.decide) b.dataset.request = item.requestId;
         entry.result.textContent = decided ? DECISION_WORDS[item.decision] || item.decision : '';
         entry.result.className = `perm-result decision-${item.decision || 'none'}`;
         entry.el.className = `permission${decided ? ` settled tl decision-${item.decision}` : ''}${folded ? ' folded' : ''}`;
-        /* An allowed request leaves no row of its own: the tool's row that follows shows what ran. A denied one stays. */
-        entry.el.hidden = decided && (item.decision === 'allowOnce' || item.decision === 'allowSession');
+        /* An answered request leaves no row of its own, as in the Claude Code panel: the call's row shows what ran, or
+           that it failed. One whose call has no row of its own stays, saying how it was answered. */
+        entry.el.hidden = decided && (item.decision === 'allowOnce' || item.decision === 'allowSession' || (!!item.toolItem && nodes.has(item.toolItem)));
         break;
       }
       case 'question': {
@@ -1972,13 +2094,15 @@
   function renderSide() {
     const entries = ordered;
     markDays(entries);
-    const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean));
+    const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean), marked);
     const users = rows.filter((r) => r.kind === 'user').length;
     rail.hidden = !users;
     navBtn.hidden = !rows.length;
     navBtn.setAttribute('aria-pressed', outlineOpen ? 'true' : 'false');
     navBtn.title = outlineOpen ? 'Hide the list of your messages' : 'Show a list of your messages';
     outlineEl.hidden = !(outlineOpen && rows.length);
+    /* While the list is open, the buttons on your messages move to their left end, out from under it. */
+    document.body.classList.toggle('outline-open', !outlineEl.hidden);
     /* The list is filled only while it is open. */
     if (outlineOpen) fillOutline(rows);
     const subs = entries.filter((e) => e.share).length;
@@ -1999,7 +2123,7 @@
   function fillOutline(rows) {
     const q = outlineFilter.value.trim().toLowerCase();
     const shown = q ? rows.filter((r) => {
-      const full = r.kind === 'user' ? (nodes.get(r.id) && nodes.get(r.id).item.text) || r.label : r.label;
+      const full = r.kind === 'user' || r.kind === 'bookmark' ? (nodes.get(r.id) && nodes.get(r.id).item.text) || r.label : r.label;
       return String(full).toLowerCase().includes(q);
     }) : rows;
     outlineList.replaceChildren(...shown.map((r) => {
@@ -2011,9 +2135,10 @@
         if (r.supervisor) text.prepend(compass(), ' ');
         if (r.sender) text.prepend(el('span', 'outline-from', `${r.sender}: `));
         row.append(el('span', 'outline-n', r.at ? stamp(r.at) : `${r.n}`), text);
-      }
-      else row.append(el('span', 'outline-text', r.label));
-      row.title = `${r.at ? `${stamp(r.at)}  ` : ''}${r.kind === 'user' ? (nodes.get(r.id) && nodes.get(r.id).item.text) || r.label : r.label}`;
+      } else if (r.kind === 'bookmark') {
+        row.append(el('span', 'outline-n', r.at ? stamp(r.at) : ''), icon('bookmark'), el('span', 'outline-text', r.label));
+      } else row.append(el('span', 'outline-text', r.label));
+      row.title = `${r.at ? `${stamp(r.at)}  ` : ''}${r.kind === 'bookmark' ? 'Bookmarked reply: ' : ''}${r.kind === 'user' ? (nodes.get(r.id) && nodes.get(r.id).item.text) || r.label : r.label}`;
       return row;
     }));
     if (!shown.length && rows.length) outlineList.appendChild(el('div', 'outline-none', 'No message matches'));
@@ -2049,6 +2174,17 @@
   };
   focusBtn.append(foldGlyph(true), foldGlyph(false));
   infoBtn.after(focusBtn);
+  /* The conversations of this folder, from the host's /history, as the Claude Code panel has a history button; shown
+     while the host offers that command. */
+  const historyBtn = el('button', 'tool-btn');
+  historyBtn.id = 'historyBtn';
+  historyBtn.type = 'button';
+  historyBtn.hidden = true;
+  historyBtn.title = 'Open another conversation of this folder';
+  historyBtn.setAttribute('aria-label', historyBtn.title);
+  historyBtn.append(icon('history'));
+  infoBtn.before(historyBtn);
+  historyBtn.addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'history' }));
   function paintFocus() {
     document.body.classList.toggle('focus-view', view.focus);
     focusBtn.hidden = !view.toggle;
@@ -2073,7 +2209,19 @@
   pinEl.title = 'Go to this message';
   const pinTime = el('span', 'time');
   const pinText = el('span', 'pinned-text');
-  pinEl.append(pinTime, pinText);
+  /* The pin shows two lines of the message, as the Claude Code panel's does; its arrow opens it to the fold's lines. */
+  const pinMore = el('button', 'pin-more');
+  pinMore.type = 'button';
+  pinMore.hidden = true;
+  pinMore.append(icon('chevron-down'));
+  let pinOpen = false;
+  pinEl.append(pinTime, pinText, pinMore);
+  pinMore.addEventListener('click', (e) => {
+    e.stopPropagation();
+    pinOpen = !pinOpen;
+    updatePin();
+  });
+  pinMore.addEventListener('keydown', (e) => e.stopPropagation());
   log.after(pinEl);
   let pinFrame = 0;
   let pinnedId = '';
@@ -2109,6 +2257,7 @@
     const fill = (e) => {
       pinTime.textContent = stamp(e.item.at);
       if (pinText.textContent !== e.item.text) pinText.textContent = e.item.text;
+      pinEl.classList.toggle('open', pinOpen && e.item.id === pinnedId);
       pinEl.classList.toggle('supervisor', !!e.item.supervisor);
       pinEl.classList.toggle('peer', !!e.item.sender);
       if (e.item.sender) markSender(pinEl, e.item.sender);
@@ -2123,12 +2272,17 @@
       return pinEl.offsetHeight + 8 + PIN_TURN_ROOM;
     };
     const i = P.pinIndex(rects, height);
-    if (i < 0) { pinEl.hidden = true; pinnedId = ''; return; }
+    if (i < 0) { pinEl.hidden = true; pinnedId = ''; pinOpen = false; return; }
     const e = users[i];
+    if (pinnedId !== e.item.id) pinOpen = false;
     pinnedId = e.item.id;
     fill(e);
     pinEl.dataset.item = e.item.id;
     pinEl.hidden = false;
+    /* The arrow shows only for a message longer than its two lines. */
+    pinMore.hidden = !pinOpen && pinText.scrollHeight <= pinText.clientHeight + 1;
+    pinMore.title = pinOpen ? 'Show two lines' : 'Show more of the message';
+    pinMore.setAttribute('aria-expanded', pinOpen ? 'true' : 'false');
   }
   log.addEventListener('scroll', schedulePin, { passive: true });
   pinEl.addEventListener('click', () => jumpTo(nodes.get(pinnedId)));
@@ -2174,6 +2328,12 @@
     return null;
   }
   navBtn.addEventListener('click', () => { outlineOpen = !outlineOpen; keep({ outline: outlineOpen }); renderSide(); if (outlineOpen) outlineFilter.focus(); });
+  function closeOutline() {
+    if (!outlineOpen) return;
+    outlineOpen = false;
+    keep({ outline: false });
+    renderSide();
+  }
   $('railTop').addEventListener('click', () => { showStaged(); log.scrollTop = 0; });
   $('railBottom').addEventListener('click', () => { scrollEnd(); stick = true; });
   $('railPrev').addEventListener('click', () => stepTo(-1));
@@ -2219,7 +2379,11 @@
       const b = el('button', 'recent-row');
       b.type = 'button';
       b.title = String(it.title || '');
-      b.append(el('span', 'recent-title', String(it.title || '(untitled)')), el('span', 'recent-meta', [it.agent, it.at ? stamp(it.at) : ''].filter(Boolean).join(' · ')));
+      /* How long ago, as the Claude Code panel lists its recent sessions; the hover has the time. */
+      const ago = it.at && KIT && typeof KIT.age === 'function' ? KIT.age(it.at, hostNow()) : '';
+      const meta = el('span', 'recent-meta', [it.agent, ago ? (ago === 'now' ? 'just now' : ago) : it.at ? stamp(it.at) : ''].filter(Boolean).join(' · '));
+      if (it.at) meta.title = stamp(it.at);
+      b.append(el('span', 'recent-title', String(it.title || '(untitled)')), meta);
       b.addEventListener('click', () => api.postMessage({ type: 'openRecent', id: String(it.id || '') }));
       box.append(b);
     }
@@ -2241,7 +2405,7 @@
         from.title = w.full;
         row.append(from);
       } else if (q.sender) {
-        const w = P.senderWords(supLang(), q.sender.title, supervises(q.sender));
+        const w = P.senderWords(supLang(), senderTitle(q.sender), supervises(q.sender));
         const from = el('span', 'chip-from', w.name);
         from.title = w.full;
         row.append(from);
@@ -2274,6 +2438,8 @@
     ring.title = pct != null
       ? `${pct}% of the context window used (${h.contextText})${costLine}`
       : `${h.contextText || 'Context usage shows after the first reply'}${costLine}`;
+    /* The context in use by kind of token, when the agent's counts say. */
+    if (typeof h.contextBreakdown === 'string' && h.contextBreakdown) ring.title += `\n\n${h.contextBreakdown}`;
 
     if (h.model && modelSel.dataset.current !== h.model.id) {
       modelSel.dataset.current = h.model.id;
@@ -2592,6 +2758,8 @@
   document.addEventListener('click', (e) => {
     if (!infoBox.hidden) closeInfo();
     if (bgEl.open && !bgEl.contains(e.target)) bgEl.open = false;
+    /* The list of your messages closes on a click anywhere else, as a popup does. */
+    if (outlineOpen && !outlineEl.contains(e.target) && !navBtn.contains(e.target)) closeOutline();
   });
 
   /* The open permission request the number keys answer: the oldest one still waiting, if any. */
@@ -2637,9 +2805,10 @@
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
     if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
-      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open, menu: !!menu, status: head ? head.status : 'idle' });
+      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle' });
       if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
+      else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
       else if (act === 'abort') { e.preventDefault(); stopTurn(); }
       return;
     }
@@ -2697,12 +2866,53 @@
   const modelOpen = new Set();
   let modelIndex = 0;
 
+  /* The thinking effort the conversation offers, as { values, value, name } of its 'effort' option, or null. */
+  function effortNow() {
+    const o = (lastOptions || []).find((x) => x && x.id === 'effort');
+    const values = o && Array.isArray(o.values) ? o.values.filter((v) => v && typeof v.value === 'string') : [];
+    if (!values.length) return null;
+    const value = values.some((v) => v.value === o.value) ? o.value : values[0].value;
+    const at = values.find((v) => v.value === value);
+    return { values, value, name: (at && (at.name || at.value)) || value };
+  }
+  /* The pill names the model and, after a dot, the effort, as the Claude Code panel's pill does; the effort is picked in
+     the model list's popup, under the models. */
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current);
-    modelSel.textContent = loading ? 'Loading models…' : current ? (known && known.name) || current.replace(/^(claude|codex)\//, '') : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
-    modelSel.title = `${current ? `Model: ${current}` : 'Model'}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
+    const name = loading ? 'Loading models…' : current ? (known && known.name) || current.replace(/^(claude|codex)\//, '') : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
+    const effort = loading ? null : effortNow();
+    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []));
+    modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
   }
+  /* The efforts under the model list, one button each, the current one lit. */
+  const effortBox = el('div', 'model-effort-box');
+  effortBox.setAttribute('role', 'group');
+  effortBox.setAttribute('aria-label', 'Effort');
+  modelMenu.appendChild(effortBox);
+  function renderEffort() {
+    const e = effortNow();
+    effortBox.hidden = !e;
+    if (!e) { effortBox.replaceChildren(); return; }
+    const label = el('span', 'model-effort-label');
+    label.append('Effort ', el('span', 'model-effort-now', `(${e.name})`));
+    const steps = el('div', 'model-effort-steps');
+    steps.append(...e.values.map((v) => {
+      const b = el('button', `effort-step${v.value === e.value ? ' current' : ''}`, v.name || v.value);
+      b.type = 'button';
+      b.dataset.effort = v.value;
+      b.setAttribute('aria-pressed', v.value === e.value ? 'true' : 'false');
+      if (v.description) b.title = v.description;
+      return b;
+    }));
+    effortBox.replaceChildren(label, steps);
+  }
+  effortBox.addEventListener('click', (e) => {
+    const b = e.target.closest('button.effort-step');
+    const now = effortNow();
+    if (!b || !now || b.dataset.effort === now.value) return;
+    api.postMessage({ type: 'setOption', id: 'effort', value: b.dataset.effort });
+  });
 
   function applyModels(m) {
     const list = Array.isArray(m.models) ? m.models : [];
@@ -2766,6 +2976,7 @@
     for (const g of groups) out.push(section(g.label, g.families.map((f) => familyEl(f, current, query))));
     if (query && !groups.length) out.push(el('div', 'menu-empty', 'No model matches'));
     modelList.replaceChildren(...out);
+    renderEffort();
     markModel();
   }
 
@@ -2904,6 +3115,10 @@
       const shown = values.find((v) => v.value === value);
       sel.title = `${o.name || id}: ${shown ? shown.name || shown.value : value}`;
     }
+    /* The effort is picked in the model list's popup and named on the model pill. */
+    optionSels.effort.hidden = true;
+    paintModelBtn(!lastModels);
+    if (!modelMenu.hidden) renderEffort();
   }
 
   for (const [id, sel] of Object.entries(optionSels)) {
@@ -3125,6 +3340,16 @@
   }
   const slashCommands = (query) => C.slashItems(commands, pageCommands(), query);
 
+  /* A row's name with the letters typed so far in bold, as the Claude Code panel shows its matches. */
+  function matchName(lead, name, query) {
+    const box = el('span', 'menu-name');
+    const n = String(name || '');
+    const q = String(query || '').toLowerCase();
+    const at = q ? n.toLowerCase().indexOf(q) : -1;
+    if (at < 0) { box.textContent = `${lead}${n}`; return box; }
+    box.append(`${lead}${n.slice(0, at)}`, el('b', 'menu-match', n.slice(at, at + q.length)), n.slice(at + q.length));
+    return box;
+  }
   function renderMenu() {
     if (!menu) { closeMenu(); return; }
     const rows = [];
@@ -3137,8 +3362,8 @@
       row.setAttribute('role', 'option');
       if (menu.kind === 'slash') {
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
-        row.append(el('span', 'menu-name', `/${it.name}`), el('span', 'menu-desc', it.description || ''));
-      } else row.append(icon('file'), el('span', 'menu-name', it.name), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
+        row.append(matchName('/', it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
+      } else row.append(icon('file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
     });
     if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : 'No file matches'));
@@ -3240,9 +3465,45 @@
     heldSaid = !!heldLine;
     api.postMessage({ type: 'held', on: heldSaid });
   }
+  /* The files picked with @ are marked in the box as the Claude Code panel marks its mentions: a layer under the
+     text, laid out as the text is, draws a tinted pill under each token still in the text. */
+  const inputWrap = el('div', 'input-wrap');
+  const inputMarks = el('div', 'input-marks');
+  inputMarks.setAttribute('aria-hidden', 'true');
+  input.replaceWith(inputWrap);
+  inputWrap.append(inputMarks, input);
+  let marksKey = '';
+  function paintMarks() {
+    const text = input.value;
+    const ranges = picked.length ? C.mentionRanges(text, picked) : [];
+    const key = ranges.length ? `${text}\n${ranges.map((r) => `${r.start}-${r.end}`).join(',')}` : '';
+    if (key !== marksKey) {
+      marksKey = key;
+      if (!ranges.length) inputMarks.replaceChildren();
+      else {
+        const parts = [];
+        let at = 0;
+        for (const r of ranges) {
+          if (r.start > at) parts.push(document.createTextNode(text.slice(at, r.start)));
+          parts.push(el('span', 'mention', text.slice(r.start, r.end)));
+          at = r.end;
+        }
+        parts.push(document.createTextNode(`${text.slice(at)}\n`));
+        inputMarks.replaceChildren(...parts);
+      }
+    }
+    inputWrap.classList.toggle('marked', !!ranges.length);
+    if (ranges.length) {
+      /* A box that scrolls is narrower by its scroll bar, so the layer is too. */
+      inputMarks.style.setProperty('--bar', `${Math.max(0, input.offsetWidth - input.clientWidth)}px`);
+      inputMarks.scrollTop = input.scrollTop;
+    }
+  }
+  input.addEventListener('scroll', () => { inputMarks.scrollTop = input.scrollTop; }, { passive: true });
   function saveDraft() {
     clearTimeout(draftTimer);
     draftTimer = 0;
+    paintMarks();
     tellHeld();
     api.setState({ ...(api.getState() || {}), draft: input.value, heldLine });
   }
@@ -3310,6 +3571,7 @@
   input.addEventListener('input', () => {
     saveDraftSoon();
     typedAt = performance.now();
+    paintMarks();
     paintSend();
     updateMenu();
   });
@@ -3425,6 +3687,30 @@
       if (holder) api.postMessage({ type: 'rewind', itemId: holder.dataset.id });
       return;
     }
+    const act = target.closest('button.reply-act');
+    if (act) {
+      const entry = nodes.get(act.closest('[data-id]').dataset.id);
+      if (!entry || !entry.item) return;
+      if (act.classList.contains('reply-copy')) {
+        api.postMessage({ type: 'copy', text: entry.item.text || '' });
+        act.classList.add('copied');
+        act.replaceChildren(icon('check'));
+        act.title = 'Copied';
+        setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = 'Copy the reply'; }, 1500);
+      } else {
+        if (marked.has(entry.item.id)) marked.delete(entry.item.id); else marked.add(entry.item.id);
+        keep({ bookmarks: [...marked].slice(-200) });
+        paintMark(entry);
+        renderSide();
+      }
+      return;
+    }
+    const more = target.closest('button.out-more');
+    if (more) {
+      const entry = nodes.get(more.closest('[data-id]').dataset.id);
+      if (entry && entry.item) { entry.outAll = true; showOutput(entry, entry.item.result || ''); }
+      return;
+    }
     /* A click on a folded prompt opens it; on an open one it does nothing, so the text can be selected. */
     const folded = target.closest('.tool.has-prompt:not(.open) > .tool-body > .tool-in');
     if (folded) {
@@ -3483,7 +3769,14 @@
   const gutter = () => document.body.style.setProperty('--sb', `${Math.max(0, log.offsetWidth - log.clientWidth)}px`);
   gutter();
   /* The bottom bar's height: the bar floats over the log, which keeps that much room below its last row. */
-  const floatH = () => document.body.style.setProperty('--float-h', `${bottom.offsetHeight}px`);
+  const floatH = () => {
+    document.body.style.setProperty('--float-h', `${bottom.offsetHeight}px`);
+    /* From the top of the message box to the bottom of the page: what the empty page's words are centred above, which a
+       list or the model popup opening over the box does not change. */
+    const b = bottom.getBoundingClientRect();
+    const f = form.getBoundingClientRect();
+    if (b.height && f.height) document.body.style.setProperty('--box-h', `${Math.round(b.bottom - f.top)}px`);
+  };
   floatH();
   /* When the log is resized, or the bottom bar grows (a list, attachments, a status line), a log scrolled to its end
      stays there. */
@@ -3630,6 +3923,7 @@
     } else if (m.type === 'commands') {
       commands = Array.isArray(m.commands) ? m.commands : [];
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];
+      historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
       placeholder();
       if (document.activeElement === input) updateMenu();
     } else if (m.type === 'caps') {

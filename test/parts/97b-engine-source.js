@@ -36,6 +36,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       return { accepted: true, code: '', reason: '', registration: { dispose: () => { registered.splice(registered.indexOf(s), 1); } } };
     },
   };
+  const switched = new Set();
   const engines = { [CX]: 'codex', [CX_OTHER]: 'codex', [CC]: 'claude', [OC]: 'opencode' };
   const calls = [];
   let rows = [
@@ -53,6 +54,8 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     deleteSession: async (id) => { calls.push(['delete', id]); },
   };
   const panels = new Map();
+  /* The conversation the chat pages' sidebar shows. */
+  let inSidebar = '';
   const snaps = new Map();
   const managerFired = [];
   const manager = {
@@ -65,8 +68,9 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   };
   const deps = {
     vscode, core, backend, manager,
-    open: async (id) => { calls.push(['open', id]); return true; },
-    create: async (engine) => { calls.push(['create', engine]); return engine === 'codex' ? CX : ''; },
+    open: async (id, where) => { calls.push(where === 'sidebar' ? ['open', id, where] : ['open', id]); return true; },
+    create: async (engine, where) => { calls.push(where === 'sidebar' ? ['create', engine, where] : ['create', engine]); return engine === 'codex' ? CX : ''; },
+    shownIn: (id) => (id === inSidebar ? 'sidebar' : 'tab'),
     isChatTab: (tab) => !!tab && tab.kind === 'chat',
     sessionOfUri: (uri) => (uri && uri.id) || '',
     folders: () => ['/w'],
@@ -74,6 +78,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     log: () => {},
     env: {},
     home: tmp('engine-source-home'),
+    switchRecord: { read: (part) => (switched.has(part) ? 'agent-plus' : 'legacy') },
   };
 
   /* ── which sources register ── */
@@ -228,20 +233,51 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq(fired, 1, 'the list changes when one of its conversations does, not for another engine\'s');
     d.dispose();
     const data = (agent, name) => path.join(deps.home, agent, 'plugins', 'data', name);
-    eq([codex.planPath(CX), claude.planDir()], [path.join(data('.codex', 'agent-work-plan-agent-plus'), `${CX}.json`), data('.claude', 'agent-work-plan-claude-code-plus')],
-      'with no plan folder yet, Codex\'s plans go in Agent Plus\'s own plugin folder, and Claude Code\'s in Claude Code Plus\'s while the switch record leaves them to it');
-    /* Claude Code's follow the machine's switch record (src/claude-workplan): Agent Plus's folder once the record gives
-       Agent Plus the claude part, and not before, even when that folder is there. */
-    fs.mkdirSync(data('.claude', 'agent-work-plan-agent-plus'), { recursive: true });
-    const beforeSwitch = claude.planDir();
-    fs.mkdirSync(path.join(deps.home, '.agent-plus'), { recursive: true });
-    fs.writeFileSync(path.join(deps.home, '.agent-plus', 'switch.json'), JSON.stringify({ format: 1, parts: { claude: { state: 'agent-plus', since: 1, by: 'host' } } }));
-    eq([beforeSwitch, claude.planDir()], [data('.claude', 'agent-work-plan-claude-code-plus'), data('.claude', 'agent-work-plan-agent-plus')],
-      'Claude Code\'s plans are read from Agent Plus\'s folder once the switch record gives Agent Plus the claude part');
-    fs.mkdirSync(data('.codex', 'agent-work-plan-codex-plus'), { recursive: true });
-    eq(codex.planDir(), data('.codex', 'agent-work-plan-codex-plus'), 'while only the Plus extension\'s plugin folder is there, plans are read from it');
-    fs.mkdirSync(data('.codex', 'agent-work-plan-agent-plus'), { recursive: true });
-    eq(codex.planDir(), data('.codex', 'agent-work-plan-agent-plus'), 'once Agent Plus\'s own folder is there, it is the one read');
+    eq([codex.planPath(CX), claude.planDir()], [path.join(data('.codex', 'agent-work-plan-codex-plus'), `${CX}.json`), data('.claude', 'agent-work-plan-claude-code-plus')],
+      'while the Plus extensions keep their parts, plans are in their plugins\' folders, there or not');
+    fs.mkdirSync(data('.codex', 'agent-work-plan-codex-extras'), { recursive: true });
+    eq(codex.planDir(), data('.codex', 'agent-work-plan-codex-extras'), 'and under the earlier name when only that folder is there');
+    switched.add('codex');
+    eq([codex.planDir(), claude.planDir()], [data('.codex', 'agent-work-plan-agent-plus'), data('.claude', 'agent-work-plan-claude-code-plus')],
+      'once the switch record gives Codex\'s part to Agent Plus, its plans are in Agent Plus\'s plugin folder; Claude Code\'s stay');
+    switched.delete('codex');
+  }
+
+  /* ── logos: the official extension's, else Agent Plus's own mark ── */
+  {
+    const { logoOf } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
+    const { logoFiles, tabIcons } = require(path.join(root, 'chat', 'src', 'host', 'logo.js'));
+    const uri = { file: (p) => ({ fsPath: p }) };
+    const none = { extensions: { getExtension: () => undefined }, Uri: uri };
+    const claudeAgent = AGENTS.find((a) => a.engine === 'claude');
+    const store = tmp('marks');
+    const mark = (engine) => { const f = logoFiles(root, store, engine); return f ? { light: uri.file(f.light), dark: uri.file(f.dark) } : null; };
+    const drawn = logoOf(claudeAgent, none, (p) => fs.existsSync(p), mark);
+    eq(drawn && [path.basename(drawn.light.fsPath), path.basename(drawn.dark.fsPath), fs.readFileSync(drawn.dark.fsPath, 'utf8').includes('#c5c5c5')],
+      ['claude-logo-light.svg', 'claude-logo-dark.svg', true], 'without the official extension the logo is Agent Plus\'s own mark, drawn in each theme\'s colour');
+    const ext = tmp('official');
+    fs.mkdirSync(path.join(ext, 'resources'), { recursive: true });
+    fs.writeFileSync(path.join(ext, 'resources', 'claude-logo.svg'), '<svg/>');
+    const official = logoOf(claudeAgent, { extensions: { getExtension: () => ({ extensionPath: ext }) }, Uri: uri }, (p) => fs.existsSync(p), mark);
+    eq(official && official.light.fsPath, path.join(ext, 'resources', 'claude-logo.svg'), 'with it installed, its own');
+    const tabs = ['opencode', 'claude', 'codex'].map((e) => tabIcons(root, store, e));
+    eq([tabs.every(Boolean), new Set(tabs.map((t) => fs.readFileSync(t.working.light, 'utf8'))).size], [true, 3],
+      'each agent\'s chat tabs get icons of their own drawing');
+  }
+
+  /* ── a stopped conversation with a plan is listed for the Conversations view ── */
+  {
+    const dir = claude.planDir();
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${CC}.json`), '{"nodes":[]}');
+    rows.find((r) => r.id === CC).status = 'idle';
+    await claude.listSessions({ folders: ['/w'] });
+    const listed = await claude.listConversations();
+    eq(listed.map((c) => [c.sessionId, c.running, c.activity]), [[CC, false, 'stopped']],
+      'a stopped Claude Code conversation of the last listing that has a plan file is listed, not running');
+    fs.unlinkSync(path.join(dir, `${CC}.json`));
+    eq((await claude.listConversations()).length, 0, 'and not once it has none');
+    rows.find((r) => r.id === CC).status = 'working';
   }
 
   /* ── conversations, tabs and focus ── */
@@ -262,6 +298,10 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq(codex.isFocused(CX), false, 'another tab in front puts it behind');
     panels.set(CX, { viewColumn: 1, reveal: () => calls.push(['reveal', CX]) });
     eq([await codex.reveal(CX), codex.shows(CX), await codex.reveal(CX_OTHER)], [true, true, false], 'reveal brings up a conversation shown in this window');
+    eq([codex.features.includes('shownIn'), codex.shownIn(CX), codex.shownIn(CX_OTHER)], [true, 'tab', ''], 'shownIn says a tab for a conversation shown here, nothing for one that is not');
+    inSidebar = CX;
+    eq(codex.shownIn(CX), 'sidebar', 'and the sidebar for the one the sidebar shows');
+    inSidebar = '';
   }
 
   /* ── actions and answers ── */
@@ -271,6 +311,12 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq([r.results, calls], [[{ sessionId: CX_OTHER, outcome: 'done', reason: '' }], [['open', CX_OTHER]]], 'the open action shows it in a chat tab in this window');
     eq((await codex.runSessionAction('create', [], { where: 'tab' })).results, [{ sessionId: CX, outcome: 'done', reason: '' }], 'create starts a Codex conversation and answers with its id');
     eq((await claude.runSessionAction('create', [], { where: 'tab' })).results[0], { sessionId: '', outcome: 'done', reason: '' }, 'Claude Code\'s create answers done with an empty id when the new id is not known yet');
+    eq([codex.sessionActions.open, codex.sessionActions.create, claude.sessionActions.open, claude.sessionActions.create], [['tab', 'sidebar'], ['tab', 'sidebar'], ['tab', 'sidebar'], ['tab', 'sidebar']],
+      'both open and start conversations in a tab or in the sidebar');
+    calls.length = 0;
+    await codex.runSessionAction('open', [CX_OTHER], { where: 'sidebar' });
+    await claude.runSessionAction('create', [], { where: 'sidebar' });
+    eq(calls, [['open', CX_OTHER, 'sidebar'], ['create', 'claude', 'sidebar']], 'with where sidebar the conversation opens or starts in the sidebar');
     await codex.runSessionAction('rename', [CX], { title: '  Parser   fix ', by: 'user' });
     eq(calls.filter((c) => c[0] === 'rename'), [['rename', CX, 'Parser fix']], 'rename gives the backend the title with its spaces tidied');
     const del = await codex.runSessionAction('delete', [CX, CX_OTHER], {});
@@ -288,6 +334,6 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
 
   all.dispose();
   eq(registered.length, 0, 'disposing registerAll\'s result removes both sources');
-  ok(AGENTS.every((a) => a.planDirs.length === 3 && a.planDirs[0] === 'agent-work-plan-agent-plus') ? 'each agent\'s plan folder is looked for under Agent Plus\'s plugin, then its Plus extension\'s plugin under its present and earlier names' : 'MISSING');
+  ok(AGENTS.every((a) => a.planDirs.length === 3 && a.planDirs[0] === 'agent-work-plan-agent-plus' && ['claude', 'codex'].includes(a.part)) ? 'each agent names Agent Plus\'s plugin folder, then its Plus extension\'s under its present and earlier names, and its part of the switch record' : 'MISSING');
   if (typeof createEngineSource !== 'function') bad('createEngineSource is not exported');
 };

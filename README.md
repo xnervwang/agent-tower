@@ -1,6 +1,6 @@
 # Agent Plus
 
-The part that Claude Code Plus, Codex Plus and OpenCode Agent Plus share: the work plan view, one list of every agent's conversations, and the notifications when a conversation needs you. You can also use Agent Plus on its own to run OpenCode, Claude Code and Codex conversations in editor tabs through its chat pages.
+The part that Claude Code Plus, Codex Plus and OpenCode Agent Plus share: the work plan view, one list of every agent's conversations, and the notifications when a conversation needs you. You can also use Agent Plus on its own to run OpenCode, Claude Code and Codex conversations in editor tabs or the sidebar through its chat pages.
 
 ![The Agent Plus sidebar, a Claude Code conversation with its plan bar, and the Conversations panel](images/shots/overview.png)
 
@@ -23,6 +23,7 @@ The part that Claude Code Plus, Codex Plus and OpenCode Agent Plus share: the wo
 - [Conversations panel](docs/conversations-panel.md): the questions your plans ask, the Answer view where you answer them, and each conversation's brief
 - [Notifications and the status bar](docs/notifications.md): the count of conversations that need you, and when and in which window a notification appears
 - [Messages between conversations](docs/messages.md): how a message arrives, who can be messaged, and the limit on messages in a row
+- [Supervisor panel](docs/supervisor.md): a conversation that looks after others for you, the panel where you choose them, and what it is told
 - [Skill search](docs/skill-search.md): a command the agent runs to find the skills its own list leaves out or cuts short
 - [VS Code's request limit](docs/request-limit.md): the limit that can leave a webview tab blank
 - [Settings and commands](docs/settings.md): every setting and command, with the chapter that explains it

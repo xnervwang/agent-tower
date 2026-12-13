@@ -189,6 +189,40 @@ function toolCallOf(item) {
   }
 }
 
+/* A sub-agent's state as Codex reports it, and as a subagent event gives it. */
+const AGENT_STATUS = Object.freeze({ pendingInit: 'running', running: 'running', completed: 'done', errored: 'failed', interrupted: 'stopped', shutdown: 'stopped', notFound: 'stopped' });
+const ACTIVITY_STATUS = Object.freeze({ started: 'running', interacted: 'running', completed: 'done', interrupted: 'stopped' });
+
+/*
+ * The subagent events an item gives: a collabAgentToolCall names the sub-agents it started or acted on, with each one's
+ * state, and a subAgentActivity says one started, was given input, was interrupted or finished. The spawning call is the
+ * sub-agent's toolId, so the page puts the sub-agent under it.
+ */
+function subagentEventsOf(item) {
+  if (!item || typeof item !== 'object') return [];
+  if (item.type === 'collabAgentToolCall') {
+    const states = item.agentsStates && typeof item.agentsStates === 'object' ? item.agentsStates : {};
+    const ids = [...new Set([...(Array.isArray(item.receiverThreadIds) ? item.receiverThreadIds : []), ...Object.keys(states)].map(String).filter(Boolean))];
+    /* Only the spawning call's prompt says what the sub-agent is for; an empty title keeps the one the page has. */
+    const title = item.tool === 'spawnAgent' ? clip(String(item.prompt || '').split('\n')[0].trim(), 80) || 'Subagent' : '';
+    const out = [];
+    for (const childId of ids) {
+      const st = states[childId] && typeof states[childId] === 'object' ? states[childId] : null;
+      const status = (st && AGENT_STATUS[st.status]) || (item.tool === 'spawnAgent' ? 'running' : '');
+      if (!status) continue;
+      out.push({ type: 'subagent', childId, title, status, ...(item.tool === 'spawnAgent' ? { toolId: String(item.id) } : {}),
+        ...(status === 'failed' && st && st.message ? { error: String(st.message) } : {}) });
+    }
+    return out;
+  }
+  if (item.type === 'subAgentActivity') {
+    const status = ACTIVITY_STATUS[item.kind];
+    if (!status || !item.agentThreadId) return [];
+    return [{ type: 'subagent', childId: String(item.agentThreadId), title: String(item.agentPath || '').split('/').filter(Boolean).pop() || '', status }];
+  }
+  return [];
+}
+
 function toolResultOf(item) {
   const call = toolCallOf(item);
   if (!call) return null;
@@ -238,12 +272,36 @@ function usageOf(tokenUsage) {
   return ev;
 }
 
-/* One mapper per conversation. */
-function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = () => '' } = {}) {
+/* The figures behind the context meter and the rollout's per-turn figures (src/engines/codex/page-info.js). */
+const page = require('./page-info');
+
+/* A Stop hook's prompt, which keeps Codex going: text for the model, marked as a hook's so the page can show it folded. */
+const hookTextOf = (item) => (item.fragments || []).map((f) => f && f.text).filter(Boolean).join('\n');
+
+/* What Codex has that the page has no event of its own for, as `other` rows (src/engines/codex/native.js). */
+const native = require('./native');
+
+/* A turn Codex runs inside another one, as it runs a review inside the turn that asked for it. */
+const innerTurn = (turn) => !!(turn && turn.rootTurnId && turn.id && String(turn.rootTurnId) !== String(turn.id));
+
+/*
+ * One mapper per conversation. `solicited(turnId)`, when given, says whether the conversation asked for the turn Codex
+ * starts; one it did not ask for, such as the next turn of an active goal, is marked unsolicited.
+ */
+function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = () => '', solicited = null } = {}) {
+  const tracker = native.createTracker();
   const streamed = new Set();
+  /* Reasoning items whose summary is streaming, and those whose own text streamed as the reasoning for want of one. */
+  const summarized = new Set();
+  const rawStreamed = new Set();
   const called = new Set();
+  /* Hook prompts already given, by item id: Codex reports one as started and again as completed. */
+  const hooked = new Set();
   let planSeq = 0;
   let turnId = '';
+  /* Whether this turn's compaction came as a contextCompaction item, which makes thread/compacted, the older notice of
+     the same compaction, a repeat. */
+  let compactedItem = false;
 
   const startTool = (item, at) => {
     const call = toolCallOf(item);
@@ -258,30 +316,46 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
     switch (item.type) {
       case 'agentMessage':
         if (phase === 'completed' && !streamed.has(id) && item.text) emit({ type: 'text', delta: String(item.text), at });
-        if (phase === 'completed') streamed.delete(id);
+        if (phase === 'completed') { streamed.delete(id); for (const ev of tracker.questions(item, at)) emit(ev); }
         return;
-      case 'reasoning':
-        if (phase === 'completed' && !streamed.has(id)) { const t = reasoningTextOf(item); if (t) emit({ type: 'reasoning', delta: t, at }); }
-        if (phase === 'completed') streamed.delete(id);
+      case 'reasoning': {
+        if (phase !== 'completed') return;
+        if (!streamed.has(id)) { const t = reasoningTextOf(item); if (t) emit({ type: 'reasoning', delta: t, at }); }
+        const raw = rawStreamed.has(id) ? null : tracker.rawReasoning(item, at);
+        if (raw) emit(raw);
+        streamed.delete(id);
+        summarized.delete(id);
+        rawStreamed.delete(id);
         return;
-      case 'hookPrompt':
-        if (phase === 'started') {
-          const text = (item.fragments || []).map((f) => f && f.text).filter(Boolean).join('\n');
-          if (text) emit({ type: 'userMessage', text, at, synthetic: true });
-        }
+      }
+      case 'hookPrompt': {
+        if (hooked.has(id)) return;
+        const text = hookTextOf(item);
+        if (!text) return;
+        hooked.add(id);
+        emit({ type: 'userMessage', text, at, synthetic: true, hook: true });
         return;
+      }
       case 'contextCompaction':
+        if (phase === 'completed') compactedItem = true;
         emit({ type: 'compaction', status: phase === 'started' ? 'running' : 'completed', id });
         return;
+      case 'subAgentActivity':
+        for (const ev of subagentEventsOf(item)) emit({ ...ev, at });
+        return;
       case 'userMessage':
+        return;
       case 'plan':
       case 'enteredReviewMode':
       case 'exitedReviewMode':
-      case 'subAgentActivity':
       case 'functionCallOutput':
+        for (const ev of tracker.item(item, phase, at)) emit(ev);
         return;
       default:
+        /* An item type nothing here knows is still a row, naming it. */
+        if (!toolCallOf(item)) { for (const ev of tracker.item(item, phase, at)) emit(ev); return; }
         startTool(item, at);
+        for (const ev of subagentEventsOf(item)) emit({ ...ev, at });
         if (phase === 'completed') {
           const r = toolResultOf(item);
           if (r) emit({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at });
@@ -293,10 +367,13 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
   function handle(method, p) {
     const at = now();
     switch (method) {
-      case 'turn/started':
+      case 'turn/started': {
         turnId = String((p.turn && p.turn.id) || '');
-        emit({ type: 'turnStart', turnId, at, ...(modelId() ? { modelId: modelId() } : {}), ...(effort() ? { effort: effort() } : {}) });
+        compactedItem = false;
+        const asked = innerTurn(p.turn) || typeof solicited !== 'function' || solicited(turnId);
+        emit({ type: 'turnStart', turnId, at, ...(modelId() ? { modelId: modelId() } : {}), ...(effort() ? { effort: effort() } : {}), ...(asked ? {} : { unsolicited: true }) });
         return true;
+      }
       case 'turn/completed': {
         const turn = p.turn || {};
         const reason = stopReasonOf(turn);
@@ -305,6 +382,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         turnId = '';
         streamed.clear();
         called.clear();
+        hooked.clear();
         emit(ev);
         return true;
       }
@@ -314,9 +392,15 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         if (p.itemId) streamed.add(String(p.itemId));
         if (p.delta) emit({ type: 'text', delta: String(p.delta) });
         return true;
+      /* The summary is the reasoning the page shows; the model's own text streams as it only while there is no summary,
+         and otherwise comes with the finished item as a row of its own. */
       case 'item/reasoning/summaryTextDelta':
+        if (p.itemId) { streamed.add(String(p.itemId)); summarized.add(String(p.itemId)); }
+        if (p.delta) emit({ type: 'reasoning', delta: String(p.delta) });
+        return true;
       case 'item/reasoning/textDelta':
-        if (p.itemId) streamed.add(String(p.itemId));
+        if (p.itemId && summarized.has(String(p.itemId))) return true;
+        if (p.itemId) { streamed.add(String(p.itemId)); rawStreamed.add(String(p.itemId)); }
         if (p.delta) emit({ type: 'reasoning', delta: String(p.delta) });
         return true;
       case 'item/reasoning/summaryPartAdded':
@@ -330,7 +414,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         return true;
       }
       case 'thread/tokenUsage/updated':
-        emit(usageOf(p.tokenUsage));
+        emit({ ...usageOf(p.tokenUsage), ...page.usageDetail(p.tokenUsage, p.threadId) });
         return true;
       case 'thread/name/updated':
         if (typeof p.threadName === 'string' && p.threadName) emit({ type: 'title', title: p.threadName });
@@ -339,10 +423,14 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         if (p.willRetry) emit({ type: 'retry', attempt: 1, error: errorOf(p.error), at });
         return true;
       case 'thread/compacted':
-        emit({ type: 'compaction', status: 'completed' });
+        if (!compactedItem) emit({ type: 'compaction', status: 'completed' });
         return true;
-      default:
-        return false;
+      default: {
+        const evs = tracker.notice(method, p || {}, at);
+        if (!evs) return false;
+        for (const ev of evs) emit(ev);
+        return true;
+      }
     }
   }
 
@@ -353,46 +441,99 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
  * Builds the AgentEvents that replay a stored thread (thread/read or thread/resume with its turns). Codex records times
  * for an item only in newer builds; an item without one gets `at: 0`, which the page shows without a time or a
  * duration. A user message without a time of its own takes the turn's start.
+ *
+ * The thread's rollout (`path`) gives each turn's model and effort, named on its turnStart, and the token count of its
+ * last model call, given as a usage event before its turnEnd: the line under a replayed reply then shows the context
+ * share, model and effort that turn had, and the last one fills the context meter before the next turn.
+ *
+ * A turn with items and no message from the user, such as the next turn of an active goal, is one Codex began itself
+ * and is marked unsolicited; one that only compacts, or runs a review, was asked for. Codex keeps a review's own turn
+ * before the turn that asked for it, ended as interrupted, with a prompt Codex wrote: its work replays inside that
+ * turn, after the review's start, as it came live, and its prompt and ends do not.
  */
 function historyEvents(thread) {
   const out = [];
+  const tracker = native.createTracker();
   const turns = thread && Array.isArray(thread.turns) ? thread.turns : [];
-  for (const turn of turns) {
-    const start = ms(turn.startedAt) ? secondsToMs(turn.startedAt) : 0;
-    out.push({ type: 'turnStart', turnId: String(turn.id || ''), at: start });
-    for (const item of Array.isArray(turn.items) ? turn.items : []) {
-      const at = ms(item.startedAtMs);
-      switch (item.type) {
-        case 'userMessage': {
-          const u = userInputOf(item.content);
-          out.push({ type: 'userMessage', text: u.text, at: at || start, ...(u.attachments.length ? { attachments: u.attachments } : {}), messageId: String(item.id) });
-          break;
-        }
-        case 'hookPrompt': {
-          const text = (item.fragments || []).map((f) => f && f.text).filter(Boolean).join('\n');
-          if (text) out.push({ type: 'userMessage', text, at: at || start, synthetic: true });
-          break;
-        }
-        case 'agentMessage':
-          if (item.text) out.push({ type: 'text', delta: String(item.text), at });
-          break;
-        case 'reasoning': {
-          const t = reasoningTextOf(item);
-          if (t) out.push({ type: 'reasoning', delta: t, at });
-          break;
-        }
-        case 'contextCompaction':
-          out.push({ type: 'compaction', status: 'completed', id: String(item.id) });
-          break;
-        default: {
-          const call = toolCallOf(item);
-          if (!call) break;
-          out.push({ type: 'toolCall', id: call.id, name: call.name, input: call.input, at });
-          const r = toolResultOf(item);
-          if (r) out.push({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at: ms(item.completedAtMs) });
-        }
+  const figures = turns.length ? page.turnFiguresOf(thread) : new Map();
+  const threadId = thread && thread.id;
+  const ids = new Set(turns.map((t) => String(t.id || '')));
+  const inner = new Map();
+  for (const t of turns) {
+    if (!innerTurn(t) || !ids.has(String(t.rootTurnId))) continue;
+    const key = String(t.rootTurnId);
+    inner.set(key, [...(inner.get(key) || []), t]);
+  }
+
+  function itemEvents(item, start) {
+    const at = ms(item.startedAtMs);
+    switch (item.type) {
+      case 'userMessage': {
+        const u = userInputOf(item.content);
+        out.push({ type: 'userMessage', text: u.text, at: at || start, ...(u.attachments.length ? { attachments: u.attachments } : {}), messageId: String(item.id) });
+        break;
+      }
+      case 'hookPrompt': {
+        const text = hookTextOf(item);
+        if (text) out.push({ type: 'userMessage', text, at: at || start, synthetic: true, hook: true });
+        break;
+      }
+      case 'agentMessage':
+        if (item.text) out.push({ type: 'text', delta: String(item.text), at });
+        out.push(...tracker.questions(item, at));
+        break;
+      case 'reasoning': {
+        const t = reasoningTextOf(item);
+        if (t) out.push({ type: 'reasoning', delta: t, at });
+        const raw = tracker.rawReasoning(item, at);
+        if (raw) out.push(raw);
+        break;
+      }
+      case 'contextCompaction':
+        out.push({ type: 'compaction', status: 'completed', id: String(item.id) });
+        break;
+      case 'subAgentActivity':
+        for (const ev of subagentEventsOf(item)) out.push({ ...ev, at });
+        break;
+      case 'plan':
+      case 'enteredReviewMode':
+      case 'exitedReviewMode':
+      case 'functionCallOutput':
+        out.push(...tracker.item(item, 'completed', at || ms(item.completedAtMs)));
+        break;
+      default: {
+        const call = toolCallOf(item);
+        if (!call) { out.push(...tracker.item(item, 'completed', ms(item.completedAtMs) || at)); break; }
+        out.push({ type: 'toolCall', id: call.id, name: call.name, input: call.input, at });
+        for (const ev of subagentEventsOf(item)) out.push({ ...ev, at });
+        const r = toolResultOf(item);
+        if (r) out.push({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at: ms(item.completedAtMs) });
       }
     }
+  }
+
+  for (const turn of turns) {
+    if (innerTurn(turn) && ids.has(String(turn.rootTurnId))) continue;
+    const start = ms(turn.startedAt) ? secondsToMs(turn.startedAt) : 0;
+    const fig = figures.get(String(turn.id || ''));
+    const items = Array.isArray(turn.items) ? turn.items : [];
+    const nested = inner.get(String(turn.id || '')) || [];
+    const unasked = items.length > 0 && !items.some((i) => i && (i.type === 'userMessage' || i.type === 'enteredReviewMode'))
+      && !items.every((i) => i && i.type === 'contextCompaction');
+    out.push({ type: 'turnStart', turnId: String(turn.id || ''), at: start, ...(fig && fig.model ? { modelId: `codex/${fig.model}` } : {}), ...(fig && fig.effort ? { effort: fig.effort } : {}),
+      ...(unasked ? { unsolicited: true } : {}) });
+    let nestedDone = !nested.length;
+    const replayNested = () => {
+      nestedDone = true;
+      for (const t of nested) for (const item of Array.isArray(t.items) ? t.items : []) if (item && item.type !== 'userMessage') itemEvents(item, start);
+    };
+    for (const item of items) {
+      if (!item) continue;
+      itemEvents(item, start);
+      if (item.type === 'enteredReviewMode' && !nestedDone) replayNested();
+    }
+    if (!nestedDone) replayNested();
+    if (fig && fig.tokenUsage) out.push({ ...usageOf(fig.tokenUsage), ...page.usageDetail(fig.tokenUsage, threadId) });
     if (turn.status !== 'inProgress') {
       const end = { type: 'turnEnd', turnId: String(turn.id || ''), reason: stopReasonOf(turn), at: secondsToMs(turn.completedAt) };
       if (end.reason === 'error') end.error = errorOf(turn.error);
@@ -402,27 +543,56 @@ function historyEvents(thread) {
   return out;
 }
 
+/*
+ * What started a thread, from its `source`: a person in Codex's terminal interface, an editor or an app-server client
+ * ('user'); a sub-agent another conversation spawned ('subagent', with that conversation as `parentId` and the nickname
+ * Codex gave it); or a run nobody watches ('background'): `codex exec`, and the threads Codex starts on its own to review
+ * an approval request, compact or review. Codex fills parentThreadId only in some of its listings; a spawned sub-agent
+ * names its parent inside the source too.
+ */
+function originOf(t) {
+  const src = t && t.source;
+  const sub = src && typeof src === 'object' ? src.subAgent : null;
+  const parent = String((t && t.parentThreadId) || '');
+  if (sub && typeof sub === 'object' && sub.thread_spawn) {
+    const spawn = sub.thread_spawn || {};
+    return { kind: 'subagent', parentId: parent || String(spawn.parent_thread_id || ''), nickname: String(t.agentNickname || spawn.agent_nickname || '') };
+  }
+  if (sub || src === 'exec') return { kind: 'background', parentId: parent, nickname: '' };
+  return { kind: 'user', parentId: '', nickname: '' };
+}
+
+/*
+ * A thread of thread/list as a row of the session list. `lastUserAt` is when its last turn started, which Codex keeps as
+ * recencyAt; when that turn's reply landed takes a request of its own (src/engines/codex/session-list.js fills
+ * `lastReplyAt`). `branch` is the one Codex recorded when the conversation started.
+ */
 function sessionInfoOf(t) {
   if (!t || !t.id) return null;
   const st = t.status || {};
   const flags = Array.isArray(st.activeFlags) ? st.activeFlags : [];
   const waiting = flags.includes('waitingOnApproval') ? 'permission' : flags.includes('waitingOnUserInput') ? 'question' : '';
   const status = st.type === 'active' ? (waiting ? 'waiting' : 'working') : 'idle';
+  const origin = originOf(t);
   const info = {
     id: String(t.id),
-    title: String(t.name || t.preview || '').split('\n')[0].slice(0, 200),
+    title: String(origin.nickname || t.name || t.preview || '').split('\n')[0].slice(0, 200),
     cwd: String(t.cwd || ''),
     createdAt: secondsToMs(t.createdAt),
     lastActiveAt: secondsToMs(t.recencyAt) || secondsToMs(t.updatedAt),
     status,
-    lastUserAt: 0,
+    lastUserAt: secondsToMs(t.recencyAt),
     lastReplyAt: 0,
+    kind: origin.kind,
   };
+  if (origin.parentId) info.parentId = origin.parentId;
+  const branch = t.gitInfo && typeof t.gitInfo.branch === 'string' ? t.gitInfo.branch : '';
+  if (branch) info.branch = branch.slice(0, 200);
   if (waiting) info.waitingFor = { kind: waiting, tool: '' };
   return info;
 }
 
-module.exports = {
+module.exports = { subagentEventsOf,
   errorOf, stopReasonOf, patchTextOf, applyUnifiedDiff, diffOfChange, todosOf, userInputOf, toolCallOf, toolResultOf, reasoningTextOf, usageOf,
   createLiveMapper, historyEvents, sessionInfoOf, secondsToMs,
 };

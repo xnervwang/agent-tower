@@ -30,7 +30,8 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { supervisorOf } = require('../ui/view-model');
+const { supervisorOf, senderOf, taskNoticeOf } = require('../ui/view-model');
+const { scriptRuns } = require('./shell-calls');
 const { notTyped } = require('../notices');
 const titles = require('./title-record');
 
@@ -39,8 +40,27 @@ const DIR = 'retitle';
 const REQUEST = /^([0-9a-z]{12,40})\.json$/;
 const LEFTOVER = /^[0-9a-z]{12,40}\.(?:result\.json|claimed|withdrawn|json\.\d+\.tmp)$/;
 const SESSION = /^ses_[0-9A-Za-z]{8,64}$/;
+const ANY_SESSION = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
 const TOOL = /(?:^|[_.:/-])set_title$/;
+/* Per engine: the agent's name in a request (plan_agent.AGENT), its conversation ids, and how it asks. A Claude Code
+   conversation runs retitle.py from its Bash tool; Codex reports the work plan server's tool as work_plan_set_title. */
+const ENGINES = Object.freeze({
+  opencode: { agent: 'OpenCode', session: SESSION },
+  claude: { agent: 'Claude Code', session: ANY_SESSION },
+  codex: { agent: 'Codex', session: ANY_SESSION },
+});
+
+/* The renames a Claude Code command asks for with retitle.py, as { title, asked, suggest }; --suggest asks no window. */
+function commandCalls(command) {
+  const out = [];
+  for (const r of scriptRuns(command, 'retitle.py')) {
+    const flags = r.args.filter((a) => a.startsWith('--'));
+    if (flags.some((f) => f !== '--asked') || r.stdin === null || r.stdin === undefined) continue;
+    out.push({ title: r.stdin.replace(/^[\s\u0085]+|[\s\u0085]+$/g, ''), asked: flags.includes('--asked'), suggest: false });
+  }
+  return out;
+}
 const POLL_MS = 1000;
 /* A call seen confirms a request for SEEN_MS; a request waits up to CONFIRM_MS for its call. OpenCode reports the call
    to this window at about the time the tool starts. */
@@ -72,11 +92,12 @@ function cleanTitle(title, strip) {
 }
 
 /* `synthetic` marks a message a plugin added. */
-const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true && !supervisorOf(ev.text) && !notTyped(ev.text);
+const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true && !supervisorOf(ev.text) && !notTyped(ev.text) && !senderOf(ev.text) && !taskNoticeOf(ev.text);
 
 /*
  * deps:
- *   dir()               the plans folder; requests are in its retitle/ folder
+ *   engine              optional: 'opencode' (the default), 'claude' or 'codex', whose conversations' requests this takes
+ *   dir()               that agent's plans folder; requests are in its retitle/ folder
  *   ids()               the conversations open in this window
  *   rename(id, title)   Promise: renames the conversation, in OpenCode and in this window
  *   records             title-record.js createTitleRecords over the same plans folder
@@ -91,6 +112,8 @@ function createRetitles(deps) {
   const pollMs = deps.pollMs || POLL_MS;
   const confirmMs = deps.confirmMs == null ? CONFIRM_MS : deps.confirmMs;
   const folder = () => path.join(deps.dir(), DIR);
+  const engine = Object.prototype.hasOwnProperty.call(ENGINES, deps.engine || 'opencode') ? (deps.engine || 'opencode') : 'opencode';
+  const spec = ENGINES[engine];
   /* id -> the set_title calls seen in it lately: [{ title, asked, suggest, at }], newest last. */
   const calls = new Map();
   /* id -> when the user last typed a message in it, from its history and its events. */
@@ -119,8 +142,14 @@ function createRetitles(deps) {
     const take = (ev) => {
       if (!ev || typeof ev !== 'object') return;
       if (typed(ev)) { noteTyped(id, Number(ev.at) || now()); return; }
-      if (ev.type !== 'toolCall' || !TOOL.test(String(ev.name || ''))) return;
+      if (ev.type !== 'toolCall') return;
+      const name = String(ev.name || '');
       const input = ev.input && typeof ev.input === 'object' ? ev.input : {};
+      if (engine === 'claude') {
+        if (name === 'Bash' && typeof input.command === 'string') for (const c of commandCalls(input.command)) saw(id, c);
+        return;
+      }
+      if (engine === 'codex' ? name !== 'work_plan_set_title' : !TOOL.test(name)) return;
       if (typeof input.title === 'string') saw(id, { title: input.title, asked: input.asked === true, suggest: input.suggest === true });
     };
     let off = null;
@@ -156,7 +185,7 @@ function createRetitles(deps) {
       asked: !!body && body.asked === true,
       suggest: !!body && body.suggest === true,
     };
-    if (!SESSION.test(id)) return refused('the request names no OpenCode conversation');
+    if (!spec.session.test(id)) return refused(`the request names no ${spec.agent} conversation`);
     for (let waited = 0; !called(id, want) && waited < confirmMs && !gone; waited += CONFIRM_POLL_MS) await sleep(CONFIRM_POLL_MS);
     if (!called(id, want)) return refused('this window did not see the conversation ask for that title itself');
     calls.set(id, (calls.get(id) || []).filter((c) => !same(c, want)));
@@ -191,7 +220,7 @@ function createRetitles(deps) {
 
     if (existing === title) return { outcome: 'done', reason: '', title };
     const source = titles.checkSource(record, now());
-    if (source.why === 'user') return refused(`${source.reason}. Record the suggestion first with set_title and suggest set to true`);
+    if (source.why === 'user') return refused(`${source.reason}. Record the suggestion first with ${engine === 'claude' ? 'retitle.py --suggest' : 'set_title and suggest set to true'}`);
     if (source.why) return refused(source.reason);
     const fault = titles.checkTitle(title);
     if (fault) return refused(fault);
@@ -204,7 +233,7 @@ function createRetitles(deps) {
     const dir = folder();
     let body = null;
     try { body = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch (_) { return; }
-    if (!body || body.format !== FORMAT || body.agent !== 'OpenCode' || !openIds().has(body.sessionId)) return;
+    if (!body || body.format !== FORMAT || body.agent !== spec.agent || !openIds().has(body.sessionId)) return;
     const claimed = path.join(dir, `${m[1]}.claimed`);
     busy.add(name);
     try {
@@ -260,4 +289,4 @@ function createRetitles(deps) {
   };
 }
 
-module.exports = { createRetitles, cleanTitle, DIR, ASKED_MS };
+module.exports = { createRetitles, commandCalls, cleanTitle, DIR, ASKED_MS };

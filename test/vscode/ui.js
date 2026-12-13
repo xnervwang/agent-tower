@@ -440,6 +440,20 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await open('alone', []);
   await step('alone', async () => {
     check(await noToast(ALONE, 15000), 'installed with nothing else that uses it, Agent Plus says nothing about being alone, as its chat pages use it', await toasts());
+    /* Its chat pages put the work plan plugin in their agents, so a first install asks for a token mode, once. The main
+       window below has the same profile, and does not ask again. */
+    const ask = await toastWith(ASK_TOKEN, 30000);
+    check(!!ask && sameList(ask.buttons, ['Choose a Mode...', 'Learn More']) && /Choose which Agent Plus features run/.test(ask.text),
+      'on a first install, with its chat pages alone, a notice asks for a token mode for Agent Plus\'s features, with one button for the list and one to learn more', ask || await toasts());
+    await look('token-mode-first-notice', { toasts: true, expect: 'A notification saying that some features add text to the agent\'s context and use tokens, asking which Agent Plus features run, with the buttons Choose a Mode... and Learn More. No other button, and no text cut off.' },
+      toastLoc(ASK_TOKEN));
+    await press(ASK_TOKEN, 'Choose a Mode...');
+    const rows = await pickRows();
+    check(!!rows && sameList(rows.map((x) => x.label), ['Interface features', 'Essential features', 'All features', 'Custom']),
+      'its button opens the list of the four modes', rows);
+    check(!!rows && /current/.test((rows.find((x) => x.label === 'All features') || {}).text || ''), 'with All features marked as the current one', rows);
+    await pick('All features');
+    check(await until(async () => (await userValue('agentPlus.tokenMode')) === 'all', 5000), 'choosing All features there writes it as the mode', await userValue('agentPlus.tokenMode'));
     const bar = await until(() => page.evaluate(() => {
       const labels = [...document.querySelectorAll('.activitybar .action-item .action-label')].map((a) => a.getAttribute('aria-label') || '').filter((t) => /^Agent Plus/.test(t));
       return labels.length >= 2 && labels;
@@ -461,21 +475,12 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('first-start', async () => {
     const r = await src('return src.result;');
     check(!!r && r.accepted, 'the stand-in source is registered with Agent Plus', r);
-    const ask = await toastWith(ASK_TOKEN, 30000);
-    check(!!ask && sameList(ask.buttons, ['Choose a Mode...', 'Learn More']),
-      'on a first install with an extension that uses it, a notice asks for a token mode, with one button for the list and one to learn more', ask || await toasts());
-    await look('token-mode-first-notice', { toasts: true, expect: 'A notification saying that some features add text to the agent\'s context and use tokens, asking which Codex Plus features run, with the buttons Choose a Mode... and Learn More. No other button, and no text cut off.' },
-      toastLoc(ASK_TOKEN));
-    await press(ASK_TOKEN, 'Choose a Mode...');
-    const rows = await pickRows();
-    check(!!rows && sameList(rows.map((x) => x.label), ['Interface features', 'Essential features', 'All features', 'Custom']),
-      'its button opens the list of the four modes', rows);
-    check(!!rows && /current/.test((rows.find((x) => x.label === 'All features') || {}).text || ''), 'with All features marked as the current one', rows);
-    await pick('All features');
-    check(await until(async () => (await userValue('agentPlus.tokenMode')) === 'all', 5000), 'choosing All features there writes it as the mode', await userValue('agentPlus.tokenMode'));
 
     check(swLimit() === 32, 'VS Code\'s service-worker.js starts with the request limit at 32', { appRoot, limit: swLimit() });
     const lim = await toastWith(ASK_LIMIT, 30000);
+    /* The token mode was asked for in the alone window, on the same profile. With that step left out, it may or may not
+       have been asked there before the window closed, so this window may ask. */
+    if (done.has('alone')) check(!(await toasts()).some((x) => x.text.includes(ASK_TOKEN)), 'the token mode is asked for once: this window, on the same profile as the alone one, does not ask again', await toasts());
     const want = linux ? ['Raise it this time', 'Leave it'] : ['Raise it, now and after updates', 'Raise it this time', 'Leave it'];
     check(!!lim && sameList(lim.buttons, want), `with agentPlus.webviewRequestLimit at ask, a notice asks whether to raise VS Code's request limit, with ${want.join(', ')}`, lim || await toasts());
     if (lim && linux) check(/too many open files can crash a window/.test(lim.text), 'on Linux it says why VS Code has the limit there', lim.text);
@@ -4593,6 +4598,68 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   /* Closing, reopening and archiving another agent's conversation (docs/protocol.md, closeConversation(),
      resumeConversation() and archive()). The step calls them through the interface, as a Claude Code Plus window does
      for a supervisor. */
+  /* The Supervisor panel (src/supervisors/view.js) once the machine's switch record has Agent Plus keep the supervisors:
+     the record is written in this run's home folder, which the window watches. The Codex stand-in offers its
+     conversations as supervisors for this step, so the conversation in front can supervise the others. */
+  await step('supervisor-panel', async () => {
+    needs('first-start');
+    const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus;';
+    const VIEW_ID = 'agentPlus.supervisor';
+    const record = path.join(profile.home, '.agent-plus', 'switch.json');
+    const part = (state) => ({ state, since: Date.now(), by: 'take-over' });
+    await src('return src.configure({ supervise: true, canDeliver: true, outcome: { outcome: "submitted" } });');
+    await conversations([conv('svp-lead', 'Release supervisor', 'idle', 'stopped'), conv('svp-a', 'Port the parser', 'working', 'working'),
+      conv('svp-b', 'Docs pass', 'idle', 'stopped')]);
+    await setting('agentPlus.takeOverFromPlusExtensions', true);
+    fs.mkdirSync(path.dirname(record), { recursive: true });
+    fs.writeFileSync(record, JSON.stringify({ format: 1, parts: { claude: part('agent-plus'), supervisors: part('agent-plus') } }, null, 2) + '\n');
+    const frameOf = (title) => until(async () => {
+      for (const f of page.frames()) {
+        try { if (await f.evaluate((t) => { const h = document.querySelector('#body h2'); return !!h && h.textContent === t; }, title)) return f; } catch (_) { /* not that frame */ }
+      }
+      return null;
+    }, 20000, 300);
+    let roomy = true;
+    try {
+      await openConv('svp-a');
+      await openConv('svp-b');
+      await openConv('svp-lead');
+      await frontIs('Release supervisor');
+      const entry = path.join(profile.shared, 'supervisors', 'windows', `${await call('return process.pid;')}.json`);
+      const kept = await until(() => fs.existsSync(entry), 90000, 500);
+      check(!!kept, 'once the switch record has the supervisors at agent-plus, the window keeps them in the shared folder and writes its entry beside the table', entry);
+      await exec(`${VIEW_ID}.focus`);
+      /* Room for the whole list in the pictures; put back at the end. */
+      roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
+      if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
+      const f = await frameOf('Supervisor: Release supervisor');
+      check(!!f, 'the Supervisor panel opens in the bottom panel about the conversation in front', f ? 'found' : 'no frame');
+      if (!f) return;
+      const rows = () => f.evaluate(() => [...document.querySelectorAll('li')].map((li) => ({ title: li.querySelector('.title').textContent,
+        ticked: li.querySelector('input').checked, role: (li.querySelector('.role') || { textContent: '' }).textContent })));
+      const before = await until(async () => { const r = await rows(); return r.length === 2 && r; }, 15000, 300);
+      check(!!before && before.every((r) => !r.ticked) && sameList(before.map((r) => r.title).sort(), ['Docs pass', 'Port the parser']),
+        'it lists the other two open conversations under their agent, none ticked', before);
+      await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its view starts with the heading Supervisor: Release supervisor, then two switches, All, including new ones and New conversations, both off, the buttons Select all and Clear, and a line Manages 0. Under a heading Codex are two rows, Docs pass and Port the parser, each with an unticked checkbox; Port the parser has a green dot before its title.' },
+        page.locator('#workbench\\.parts\\.panel'));
+      await f.click('input[data-key="codex:svp-a"]');
+      const after = await until(async () => { const r = await rows(); const a = r.find((x) => x.title === 'Port the parser'); return a && a.ticked && a.role === 'Lead' && r; }, 15000, 300);
+      const stewards = await call(`${API} return api.stewardsOf('codex', 'svp-a');`);
+      check(!!after && sameList((stewards || []).map((s) => [s.sessionId, s.lead, s.title]), [['svp-lead', true, 'Release supervisor']]),
+        'a tick in the panel makes the conversation in front its lead supervisor, which the core\'s stewardsOf() reports', { after, stewards });
+      const count = await f.evaluate(() => document.querySelector('.count').textContent);
+      check(/^Manages 1/.test(count), 'and the line under the switches counts it', count);
+      await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: Port the parser is now ticked and has a small Lead label after its dot; Docs pass is unticked; the line under the switches reads Manages 1.' },
+        page.locator('#workbench\\.parts\\.panel'));
+      await f.click('button[data-act="clear"]');
+      await until(async () => (await rows()).every((r) => !r.ticked), 15000, 300);
+    } finally {
+      if (!roomy) await exec('workbench.action.toggleMaximizedPanel');
+      await src('return src.configure({ supervise: false });');
+      try { fs.unlinkSync(record); } catch (_) { /* written by no one else */ }
+    }
+  });
+
   await step('conversation-actions', async () => {
     needs('first-start');
     const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus;';

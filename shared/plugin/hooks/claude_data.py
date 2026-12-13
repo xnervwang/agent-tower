@@ -32,6 +32,11 @@ claude part and that folder is there, it is the folder in use, ahead of both nam
 either of Claude Code Plus's names is still followed between those two only: the hooks of Claude Code Plus's plugin are
 handed their own folder, and the hooks of Agent Plus's plugin are handed AGENT_PLUS_NAME.
 
+Once the switch record says Agent Plus keeps the supervisors, their table, the relay folder and their window entries
+are in the folder SUPERVISORS of Agent Plus's shared folder (supervisors()); until then they stay in the folder of
+Claude Code Plus's two names in use. Claude Code deletes a plugin's data folder when the plugin is uninstalled, so Agent
+Plus moves the table out of Claude Code Plus's folder when it takes the supervisors over.
+
 Which folder is in use is worked out again on every call: the move can happen while a script runs, and some scripts run
 as long as a conversation. Only os and switch_record (which needs json alone) are imported, so that a hook can ask this
 before it decides whether it has anything to do.
@@ -48,6 +53,14 @@ NAMES = (NAME, EARLIER_NAME)
 MARK = "data-folder.json"
 # The data folder of the plugin as Agent Plus registers it.
 AGENT_PLUS_NAME = "agent-work-plan-agent-plus"
+# For tests only: names the folder of the supervisors' table outright. A long-running process keeps the environment it
+# was started with, so no running process takes the folder from it.
+SUPERVISORS_ENV = "AGENT_PLUS_SUPERVISORS"
+# The folder Agent Plus keeps the supervisors' table in, under its shared folder.
+SUPERVISORS = "supervisors"
+# The part of the switch record that says who keeps the supervisors' table; Agent Plus keeps it once the part is no
+# longer "legacy".
+SUPERVISORS_PART = "supervisors"
 
 
 def cc_plus_folder_in(parent):
@@ -74,6 +87,51 @@ def folder(env=None):
     """folder_in() for <config>/plugins/data, <config> being config_dir(env)."""
     return folder_in(os.path.join(config_dir(env), "plugins", "data"))
 
+
+def shared_home(env=None):
+    """Agent Plus's shared folder: AGENT_WORK_PLAN_HOME, else ~/.agent-work-plan (its src/files.js sharedHome)."""
+    env = os.environ if env is None else env
+    return env.get("AGENT_WORK_PLAN_HOME") or os.path.join(os.path.expanduser("~"), ".agent-work-plan")
+
+
+def legacy(part):
+    """Whether the Plus extension still keeps `part`, by the switch record."""
+    try:
+        return switch_record.is_legacy(part)
+    except Exception:
+        return True
+
+
+def kept_by_agent_plus(env=None):
+    """The folder of the supervisors' table when Agent Plus keeps the table, else "": once the switch record no longer
+    has SUPERVISORS_PART "legacy". SUPERVISORS_ENV, set in a test, names it outright."""
+    env = os.environ if env is None else env
+    given = env.get(SUPERVISORS_ENV, "")
+    if given and os.path.isabs(given):
+        return given
+    return "" if legacy(SUPERVISORS_PART) else os.path.join(shared_home(env), SUPERVISORS)
+
+
+def supervisors(data=None, env=None):
+    """The folder of the supervisors' table, the relay folder and the window entries that go with them: Agent Plus's
+    while it keeps them (kept_by_agent_plus); else `data` when given, the plugin data folder of the Claude Code
+    conversation asking, followed between Claude Code Plus's two names; else the one of those two in use. Given Agent
+    Plus's own plugin folder before Agent Plus keeps the table, the table is still in Claude Code Plus's folder beside it."""
+    kept = kept_by_agent_plus(env)
+    if kept:
+        return kept
+    if not data:
+        return cc_plus_folder_in(os.path.join(config_dir(env), "plugins", "data"))
+    data = os.path.normpath(data)
+    if os.path.basename(data) == AGENT_PLUS_NAME:
+        return cc_plus_folder_in(os.path.dirname(data))
+    return followed(data)
+
+
+def claude_plans(data=None, env=None):
+    """The folder of Claude Code's plans: `data` when given, the plugin data folder of the Claude Code conversation
+    asking, followed between Claude Code Plus's two names; else folder(env)."""
+    return followed(data) if data else folder(env)
 
 def followed(path):
     """`path` with a folder of either of Claude Code Plus's names in it replaced by the one of those two in use in the

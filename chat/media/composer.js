@@ -85,6 +85,25 @@
     return out;
   }
 
+  /* Where the picked files are named in `text`, for the marks drawn under them: [{ start, end }] in order, not
+     overlapping, for each token (as filesInText finds them) that starts the text or follows a space. */
+  function mentionRanges(text, files) {
+    const t = String(text || '');
+    const out = [];
+    for (const f of Array.isArray(files) ? files : []) {
+      if (!f || !f.rel) continue;
+      const token = f.token || `@${f.rel}`;
+      for (let i = t.indexOf(token); i >= 0; i = t.indexOf(token, i + 1)) {
+        const after = t.charAt(i + token.length);
+        if ((i === 0 || /\s/.test(t.charAt(i - 1))) && (after === '' || /[\s.,;:!?)]/.test(after))) out.push({ start: i, end: i + token.length });
+      }
+    }
+    out.sort((a, b) => a.start - b.start || b.end - a.end);
+    const kept = [];
+    for (const r of out) if (!kept.length || r.start >= kept[kept.length - 1].end) kept.push(r);
+    return kept;
+  }
+
   /* Puts the tokens of `refs` into `text` at `caret` (the end when it is not a number), each set off by spaces;
      returns the new text and caret. */
   function insertRefs(text, caret, refs) {
@@ -177,11 +196,12 @@
     return m ? { mediaType: m[1], data: m[2], bytes: Math.floor(m[2].length * 3 / 4) } : null;
   }
 
-  /* What Esc does: close the open box, else close the list, else stop a running turn. Null when there is nothing
-     to do. */
-  function escapeAction({ box = false, menu = false, status = 'idle' } = {}) {
+  /* What Esc does: close the open box, else close the list, else close the list of your messages, else stop a
+     running turn. Null when there is nothing to do. */
+  function escapeAction({ box = false, menu = false, outline = false, status = 'idle' } = {}) {
     if (box) return 'closeBox';
     if (menu) return 'closeMenu';
+    if (outline) return 'closeOutline';
     return status && status !== 'idle' ? 'abort' : null;
   }
 
@@ -234,9 +254,11 @@
 
   const COMPACTION_WORDS = { running: 'Compacting…', completed: 'Compacted', failed: 'Compacting failed', cancelled: 'Compacting cancelled' };
   const OUTLINE_CHARS = 80;
-  /* The outline beside the log: the user's messages, numbered, and the points where the conversation was compacted, in
-     the order of `items` ({ id, kind, text, at, status, hidden }). */
-  function outlineRows(items) {
+  /* The outline beside the log: the user's messages, numbered, the points where the conversation was compacted, and the
+     replies bookmarked (ids in `bookmarks`, a Set or an array), in the order of `items` ({ id, kind, text, at, status,
+     hidden }). A bookmark's label is the first line of its reply that has words. */
+  function outlineRows(items, bookmarks) {
+    const marks = bookmarks instanceof Set ? bookmarks : new Set(Array.isArray(bookmarks) ? bookmarks : []);
     const out = [];
     let n = 0;
     for (const it of Array.isArray(items) ? items : []) {
@@ -251,6 +273,9 @@
           label: words.length > OUTLINE_CHARS ? `${words.slice(0, OUTLINE_CHARS - 1)}…` : words || '(no text)' });
       } else if (it.kind === 'compaction') {
         out.push({ id: it.id, kind: 'compaction', at: it.at || 0, label: COMPACTION_WORDS[it.status] || 'Compacted' });
+      } else if (it.kind === 'text' && marks.has(it.id)) {
+        const line = String(it.text || '').split('\n').map((l) => l.replace(/^[#>*\-\s`]+/, '').replace(/\s+/g, ' ').trim()).find(Boolean) || '';
+        out.push({ id: it.id, kind: 'bookmark', at: it.at || 0, label: line.length > OUTLINE_CHARS ? `${line.slice(0, OUTLINE_CHARS - 1)}…` : line || '(bookmarked reply)' });
       }
     }
     return out;
@@ -343,5 +368,5 @@
   }
 
   return { slashToken, filterCommands, slashItems, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
-    commandTitle, outlineRows, subagentShare, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS };
+    commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS };
 }));

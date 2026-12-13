@@ -13,14 +13,16 @@
  * `said` is the user's latest messages, oldest first; `reply` is the text the conversation wrote after its latest
  * message (no reasoning, no tool output), its parts joined by a blank line and cut to its last MAX_REPLY_CHARS. Text a
  * plugin added for the model (a synthetic userMessage) is not the user's, nor is a message another conversation sent
- * through Agent Plus or a supervisor's notice or hand-off (src/notices.js), which starts a new reply but stays out of
- * `said` and `lastUserAt`.
+ * through Agent Plus or Claude Code's SendMessage (view-model.js senderOf), Claude Code's word that a background task
+ * ended, or a supervisor's notice or hand-off (src/notices.js), which starts a new reply but stays out of `said` and
+ * `lastUserAt`.
  * For a conversation opened from history the state is first built from its stored events, and written at once when
  * one of its turns has ended. Deleting the conversation deletes the file (src/workplan removePlan).
  */
 const fs = require('fs');
 const path = require('path');
 const { notTyped } = require('../notices');
+const { senderOf, taskNoticeOf } = require('../ui/view-model');
 
 const FORMAT = 1;
 const SUFFIX = '.reply.json';
@@ -44,7 +46,7 @@ function createReplyState() {
         if (ev.synthetic === true) return false;
         const at = Number(ev.at) || 0;
         const text = String(ev.text || '');
-        if (!notTyped(text)) {
+        if (!notTyped(text) && !senderOf(text) && !taskNoticeOf(text)) {
           st.said.push({ text: cutSaid(text), at });
           while (st.said.length > MAX_SAID) st.said.shift();
           st.lastUserAt = at;
@@ -72,12 +74,12 @@ function createReplyState() {
 
 /*
  * deps:
- *   dir()      the plans folder
+ *   dir(id)    the plans folder of conversation `id`
  *   log(line)  optional
  */
 function createReplyFiles(deps) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
-  const fileOf = (id) => path.join(deps.dir(), `${id}${SUFFIX}`);
+  const fileOf = (id) => path.join(deps.dir(id), `${id}${SUFFIX}`);
 
   function write(id, body) {
     const file = fileOf(id);

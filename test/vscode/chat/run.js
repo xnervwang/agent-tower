@@ -50,9 +50,10 @@
  * the call is confirmed; resumeConversation() then reopens the idle one with a message, and the conversation replies
  * (lib/conversation-actions.js). Agent Plus's setModel() moves a conversation to another model and effort: its picker
  * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). Last, the
- * Command Palette's commands no other step runs (lib/palette.js), and Deny and Allow in This Project in a diff's title
- * bar (lib/diff-answers.js). test/vscode/chat/ui-features.json lists what the steps cover, with each setting and
- * command of the chat pages, and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
+ * Command Palette's commands no other step runs (lib/palette.js), Deny and Allow in This Project in a diff's title
+ * bar (lib/diff-answers.js), and a conversation in the chat page in the side bar (lib/sidebar.js).
+ * test/vscode/chat/ui-features.json lists what the steps cover, with each setting, command and view of the chat pages,
+ * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
  * offers, and its tab offers Fork but not Rename. The plugin writes what it does to <out>/plugin.jsonl
  * (AGENT_PLUS_CHAT_PLAN_LOG). After its own steps, the fake run also goes through the OpenCode 2 steps: with
@@ -368,9 +369,18 @@ async function main() {
     await item.locator('.codicon-notifications-clear').first().dispatchEvent('click').catch(() => {});
     agentHostCleared++;
   };
+  /* A first install asks for a token mode a few seconds after the start (src/token-choice.js in Agent Plus), since the
+     chat pages put the work plan plugin in their agents. No step answers it, and it would sit over the chat pages in the
+     pictures, so it is closed with its own button, which leaves the mode at its default. */
+  const ASK_TOKEN = 'Some features add text to the agent\'s context and use tokens.';
+  const clearTokenAsk = async () => {
+    const item = page.locator('.notification-list-item').filter({ hasText: ASK_TOKEN }).first();
+    if (!await item.isVisible().catch(() => false)) return;
+    await item.locator('.codicon-notifications-clear').first().dispatchEvent('click').catch(() => {});
+  };
   const agentHostWatch = (async () => {
     while (agentHostWatching) {
-      try { await clearAgentHostNotice(); } catch (_) { /* the window is reloading */ }
+      try { await clearAgentHostNotice(); await clearTokenAsk(); } catch (_) { /* the window is reloading */ }
       /* Unreferenced, so that a run that fails before closeWindow() stops this loop still exits. */
       await new Promise((resolve) => setTimeout(resolve, 500).unref());
     }
@@ -916,7 +926,7 @@ async function main() {
         await chat.press('#input', 'Enter');
         const linked = await until(async () => { const l = await convLinks(chat); return l.filter((x) => x.session === forkId).length >= 2 ? l : null; }, 20000);
         const own = await ownSource();
-        check(!!linked && linked.every((x) => x.session === forkId && x.source === own) && linked.some((x) => /Agent Plus conversation ses_/.test(x.tip)),
+        check(!!linked && linked.every((x) => x.session === forkId && x.source === own) && linked.some((x) => /OpenCode conversation ses_/.test(x.tip)),
           "a reply naming another conversation by its title and by its id links both, not the page's own id, and a link's hover names the conversation", { linked: linked || await convLinks(chat) });
         await shot('04v-conversation-links', { features: ['links to other conversations'],
           expect: 'The last reply reads "The copy is 「Renamed in the fake run (fork)」, session ses_… ; this one is ses_…." where the fork\'s title inside the corner brackets and the first session id are links (link colour, dotted underline) and the second id, this conversation\'s own, is plain text. The outline of your messages is closed: nothing covers the top right of the log.',
@@ -2902,6 +2912,7 @@ async function main() {
     if (!real && step('palette')) await require('./lib/palette').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('diff-answers')) await require('./lib/diff-answers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
+    if (!real && step('sidebar')) await require('./lib/sidebar').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -1,0 +1,167 @@
+# BSD 3-Clause License
+# Copyright (c) 2026, Xnerv Wang
+# All rights reserved.
+
+# Every three hours, against the Codex npm is giving out now.
+#
+# This check can go red without anything in this repository having changed. The Codex engine runs whatever codex is on
+# PATH, and Codex changes its app-server most weeks: a method under a new name, a new type of item, a new flag for what a
+# thread waits on. Nothing in the engine fails then; the conversation just stops showing that part.
+# test/codex-against-latest.js takes the codex program of npm's @openai/codex (about 160 MB to download), has it write
+# its app-server protocol, and compares that with the lists in src/engines/codex/protocol-known.js.
+#
+# The exit code is left to fail the step. 1 is a request, notification, item type, status or question tool in no list, or
+# one the engine handles that the build no longer has; anything else is the check not having run at all, which is also
+# worth a red run, because a check that quietly stopped working reads the same as one that keeps passing.
+#
+# A difference (exit 1) also goes into an issue naming the Codex version and quoting the lines that failed, so it is
+# seen without anyone opening the runs. A version has at most one issue: a later failure reopens it if it was closed,
+# and a later pass against the same version closes it, naming the commit the check passed on. A check that could not
+# run (exit 2) leaves every issue as it is: it says nothing about the build. Run by hand with issue_preview, the workflow
+# only writes in the run's summary what it would do to the issue.
+#
+# What the engine does not handle yet, and what a build no longer has that the engine does not rely on, print as notes.
+name: codex-against-latest
+
+on:
+  schedule:
+    # 41 minutes past every third hour: a Codex release shows within three hours, and the scheduler is less busy away
+    # from the hour and the half hour, when runs are likeliest to be dropped.
+    - cron: '41 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The npm tag of @openai/codex to check
+        type: string
+        default: latest
+      issue_preview:
+        description: Say in the run's summary what this run would do to the issue of its Codex version, and do nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  codex-against-latest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: node test/codex-against-latest.js
+        id: latest
+        env:
+          CODEX_PROTOCOL_TAG: ${{ inputs.tag || 'latest' }}
+        run: |
+          set -o pipefail
+          code=0
+          node test/codex-against-latest.js 2>&1 | tee report.txt || code=$?
+          version=$(sed -n 's/^codex \([^ ]*\) from .*/\1/p' report.txt | head -n 1)
+          { echo "code=$code"; echo "version=$version"; } >> "${GITHUB_OUTPUT:-/dev/null}"
+          if [ "$code" -eq 0 ]; then exit 0; fi
+          if [ "$code" -eq 1 ]; then
+            echo "::error::Codex $version can send the Codex engine something its lists do not have, or no longer has something the engine handles. src/engines/codex/protocol-known.js and the engine need updating."
+          else
+            echo "::error::The check did not run (exit $code), so whether the engine still knows Codex's app-server is unknown."
+          fi
+          exit "$code"
+
+      - name: Put the report in the run summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## Against the latest Codex'
+            if [ "${{ steps.latest.outputs.code }}" != '0' ] && [ "${{ steps.latest.outputs.code }}" != '1' ]; then
+              echo 'The check could not run, so it says nothing about the build.'
+            fi
+            echo '```'
+            cat report.txt || echo 'the check produced no report'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open, or close, the issue of this Codex version
+        if: always() && (steps.latest.outputs.code == '0' || steps.latest.outputs.code == '1')
+        uses: actions/github-script@v9
+        env:
+          CODE: ${{ steps.latest.outputs.code }}
+          VERSION: ${{ steps.latest.outputs.version }}
+          PREVIEW: ${{ inputs.issue_preview }}
+        with:
+          script: |
+            const fs = require('fs');
+            const passed = process.env.CODE === '0';
+            const version = process.env.VERSION || '';
+            const preview = process.env.PREVIEW === 'true';
+            const repo = { owner: context.repo.owner, repo: context.repo.repo };
+            const commit = `[${context.sha.slice(0, 7)}](${context.serverUrl}/${repo.owner}/${repo.repo}/commit/${context.sha})`;
+            const title = `Codex ${version || 'an unknown build'} differs from the app-server protocol the Codex engine knows`;
+            const said = [];
+            const act = async (what, fn) => { said.push(what); core.info(what); if (!preview) await fn(); };
+            const done = async () => {
+              if (preview) await core.summary.addHeading('What this run does to the issue of this version', 3).addRaw(said.join('\n\n') || 'Nothing.').write();
+            };
+
+            // Closed issues are searched too: the check runs every three hours, and a version stays the newest for days.
+            const all = await github.paginate(github.rest.issues.listForRepo, { ...repo, state: 'all', per_page: 100 });
+            const already = all.find((i) => !i.pull_request && i.title === title);
+
+            if (passed) {
+              if (!version || !already || already.state !== 'open') {
+                said.push(version ? `No open issue is titled "${title}", so none is closed.` : 'The report names no version, so no issue is closed.');
+                return done();
+              }
+              await act(`Closes #${already.number}, saying the check passed on ${context.sha.slice(0, 7)} against Codex ${version}.`, async () => {
+                await github.rest.issues.createComment({ ...repo, issue_number: already.number, body: `The check passed on ${commit} against Codex ${version}.` });
+                await github.rest.issues.update({ ...repo, issue_number: already.number, state: 'closed', state_reason: 'completed' });
+              });
+              return done();
+            }
+
+            let report = 'the check produced no report';
+            try { report = fs.readFileSync('report.txt', 'utf8'); } catch (_) {}
+            // An issue body holds at most 65536 characters; the run's summary has the whole report.
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const LIMIT = 40000;
+            let failing = report.split('\n').filter((l) => /^FAIL\b|^codex /.test(l)).join('\n');
+            if (failing.length > LIMIT) failing = failing.slice(0, LIMIT) + '\n... cut here; the run summary has every line';
+
+            const body = [
+              // GitHub shows each newline of an issue body as a line break, so each paragraph is one string.
+              `The check of the Codex engine against the latest Codex failed on Codex **${version}**.`,
+              '',
+              'The Codex engine runs the codex on PATH and follows what its app-server sends: requests that wait for the user, '
+                + 'notifications, the types of a thread\'s items, and the statuses of a thread and a turn. When a build sends '
+                + 'something under a name the engine does not know, nothing fails: the conversation stops showing that part, or '
+                + 'stops saying it waits for the user.',
+              '',
+              '### What the check said',
+              '',
+              `The lines that failed are below; the whole report is in the summary of [the run](${run}).`,
+              '',
+              '```',
+              failing.trim() || report.trim().slice(-LIMIT),
+              '```',
+              '',
+              '### Where to look',
+              '',
+              'The lists, each entry saying where the engine handles it or why it does not, are in '
+                + '`src/engines/codex/protocol-known.js`; the engine is in `src/engines/codex/`. Run '
+                + '`node test/codex-against-latest.js` to reproduce.',
+            ].join('\n');
+
+            if (already && already.state === 'open') {
+              said.push(`#${already.number} is open for this version already, so it is left as it is.`);
+            } else if (already) {
+              await act(`Opens #${already.number} again, saying the check failed again on ${context.sha.slice(0, 7)}.`, async () => {
+                await github.rest.issues.update({ ...repo, issue_number: already.number, state: 'open' });
+                await github.rest.issues.createComment({ ...repo, issue_number: already.number,
+                  body: `The check failed again on ${commit} against Codex ${version}; the lines that failed are in the summary of [the run](${run}).` });
+              });
+            } else {
+              await act(`Opens "${title}":\n\n${'```'}markdown\n${body}\n${'```'}`, () => github.rest.issues.create({ ...repo, title, body }));
+            }
+            return done();

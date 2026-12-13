@@ -1594,6 +1594,12 @@ function create(host, opts = {}) {
     try { if (mailbox) mailbox.sweep(); } catch (e) { say('message: ' + ((e && e.message) || e)); }
   }, Number.isFinite(opts.refreshMs) ? opts.refreshMs : REFRESH_MS);
   if (opts.limit && trusted()) opts.limit.start();
+  /* The supervisors, once Agent Plus keeps them (src/supervisors/window.js), and the Supervisor panel. */
+  let supervisorsHere = null;
+  try {
+    supervisorsHere = keep(require('./supervisors/window').create({ vscode, host, showsHere, home: opts.home, record: opts.switchRecord,
+      view: opts.supervisorPanel !== false, front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }) }));
+  } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   claimTab(true);
   refreshPlans();
   paintBadge();
@@ -1618,7 +1624,7 @@ function create(host, opts = {}) {
     sessionList: sessionList.list,
     /* For tests. */
     _parts: { workplan, view, conversationsTree, conversationsView, statusEntry, needs, opener, answerView, focus, courier: () => courier,
-      mailbox: () => mailbox, messageIndex,
+      mailbox: () => mailbox, messageIndex, supervisors: () => supervisorsHere,
       deliveries: () => deliveries.size,
       plans: () => [...plans.keys()], summaries: () => [...summaries.values()].map((s) => [s.sourceId, s.sessionId]) },
     dispose() {

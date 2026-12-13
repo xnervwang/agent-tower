@@ -116,6 +116,13 @@ const HIGHLIGHT = ['..', 'node_modules', '@highlightjs', 'cdn-assets'];
 const MAX_PATHS = 200;
 /* Agent names by engine id (src/engines/contract.js). */
 const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+/* Each agent's mark on the empty page, as Agent Plus draws it beside the agent's conversations (images/sidebar.svg and
+   images/marks/), in the page's text colour. */
+const AGENT_MARKS = Object.freeze({
+  opencode: '<path d="M16 10V18H8V10H16Z" fill="currentColor" fill-opacity="0.35"/><path fill-rule="evenodd" clip-rule="evenodd" d="M20 22H4V2H20V22ZM16 6H8V18H16V6Z" fill="currentColor"/>',
+  claude: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="20" height="17" rx="3"/><path d="M6.5 9.5 L10 12 L6.5 14.5"/><path d="M12 15 H17"/></g>',
+  codex: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5 C5.8 3.5 5.5 4.6 5.5 6.5 V9.6 C5.5 11 4.8 11.6 3.5 12 C4.8 12.4 5.5 13 5.5 14.4 V17.5 C5.5 19.4 5.8 20.5 8 20.5"/><path d="M16 3.5 C18.2 3.5 18.5 4.6 18.5 6.5 V9.6 C18.5 11 19.2 11.6 20.5 12 C19.2 12.4 18.5 13 18.5 14.4 V17.5 C18.5 19.4 18.2 20.5 16 20.5"/></g><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
+});
 /* A file found is trusted for FILE_OK_MS and a missing one for FILE_MISS_MS, as a reply may name a file about to be written. */
 const FILE_OK_MS = 60000;
 const DETACHED_RECHECK_MS = require('../host/detached').RECHECK_MS;
@@ -314,6 +321,7 @@ class ChatPanel {
     this.detachedTimer = null;
 
     let state = Array.isArray(opts.history) ? vm.fromRecords(opts.history, { modelInfo: opts.modelInfo }) : vm.initialState();
+    state = vm.reduce(state, { type: 'ui.agent', engine: this.conversation.engine || 'opencode' });
     if (opts.model) state = vm.reduce(state, { type: 'ui.model', model: opts.model });
     this.state = state;
 
@@ -370,7 +378,8 @@ class ChatPanel {
       : '';
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
-    const agent = AGENT_NAMES[this.conversation && this.conversation.engine] || AGENT_NAMES.opencode;
+    const engine = this.conversation && AGENT_NAMES[this.conversation.engine] ? this.conversation.engine : 'opencode';
+    const agent = AGENT_NAMES[engine];
     /* The conversation's folder and, when it goes through a symbolic link, its real path: programs print either. */
     const cwd = (this.conversation && this.conversation.cwd) || '';
     let real = '';
@@ -399,7 +408,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}">
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none"><path d="M16 10V18H8V10H16Z" fill="currentColor" fill-opacity="0.35"/><path fill-rule="evenodd" clip-rule="evenodd" d="M20 22H4V2H20V22ZM16 6H8V18H16V6Z" fill="currentColor"/></svg><p>Ask ${agent} about this project, or tell it what to change.</p><div id="recent" hidden></div></div>
+<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>Ask ${agent} about this project, or tell it what to change.</p><div id="recent" hidden></div></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>
@@ -544,7 +553,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   replaceHistory(events, draft) {
     if (this.disposed) return;
     const model = this.state.model;
-    let state = vm.initialState();
+    let state = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: this.state.engine });
     if (model) state = vm.reduce(state, { type: 'ui.model', model });
     state = vm.reduceAll(Array.isArray(events) ? events : [], state, this.now());
     this.state = state;
@@ -570,7 +579,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     const last = items.length ? items[items.length - 1].at : 0;
     const figures = items.filter((it) => it.kind === 'figures').pop();
     this.state = {
-      ...vm.initialState(), seq: items.length, qseq: this.state.qseq, title: this.state.title, model: this.state.model,
+      ...vm.initialState(), seq: items.length, qseq: this.state.qseq, title: this.state.title, model: this.state.model, engine: this.state.engine,
       items, diffs, diffOrder, children: this.state.children, lastAt: typeof last === 'number' ? last : 0,
       contextUsed: figures && figures.contextUsed > 0 ? figures.contextUsed : 0,
       costUsd: figures && figures.costUsd != null ? figures.costUsd : 0,

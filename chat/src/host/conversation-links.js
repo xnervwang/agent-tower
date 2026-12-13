@@ -21,7 +21,8 @@
  */
 const ownId = require('./source-id');
 const ids = require('../shared/source-ids');
-const LABEL = 'Agent Plus';
+/* The agent's name on this extension's own entries, as on its source (src/host/agentplus-source.js). */
+const LABEL = 'OpenCode';
 const MAX_LISTED = 2000;
 const MAX_TITLE = 300;
 const COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan'];

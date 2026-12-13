@@ -22,13 +22,34 @@
  * belongs to. isChild() answers false for an id it has not asked about yet, asks the host, and reports a change of the
  * session list when the answer is yes.
  *
+ * When the host runs another build than this window's and this window loaded after that build's windows (handoff.js),
+ * the window claims its build and asks the host to hand over once no conversation is busy; the status bar says so,
+ * and again once the window reaches the host of its build. A request the host turns away because it is stopping is
+ * sent again to the next host.
+ *
  * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses.
  */
 const crypto = require('crypto');
+const path = require('path');
 const { dirs: dirsOf, home } = require('./dirs');
+const handoff = require('./handoff');
 const { createClient, GONE } = require('./client');
 const { pack, packOpenCode, windowEnv, LABELS } = require('./context');
 const { createBackend: createRouter, engineOfModel } = require('../engines/index');
+
+/* When this window loaded the extension, which says how new its build is (handoff.js). */
+const LOADED_AT = Date.now();
+let ownBuild = null;
+/* This window's build: the hash of the scripts a host would run from its copy (install.js). */
+function windowBuild() {
+  if (ownBuild === null) { try { ownBuild = require('./install').buildOf(path.join(__dirname, '..', '..')); } catch (_) { ownBuild = ''; } }
+  return ownBuild;
+}
+
+/* A short line in this window's status bar, where there is one. */
+function statusLine(text) {
+  try { require('vscode').window.setStatusBarMessage(text, 15000); } catch (_) { /* no window here */ }
+}
 
 /* The engines that run in the conversation host; the others run in the window. Claude Code stays in the window on
    Windows, where its program is often a .cmd that the runner, which starts no shell, cannot start. */
@@ -47,17 +68,18 @@ function modelValue(m) {
 /* The plain fields of a model or a value, as it can cross the line. */
 const plain = (v) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
 
-/* `method` (conversations, stop) on the host under `d` if one runs, over a connection that starts none; null when
-   none answers. */
-async function askHost(method, { d = dirsOf(home()), version = '', log = () => {}, makeClient = createClient } = {}) {
+/* `method` (conversations, stop, yield) with `params` on the host under `d` if one runs, over a connection that starts
+   none; null when none answers. */
+async function askHost(method, { d = dirsOf(home()), version = '', log = () => {}, makeClient = createClient, params } = {}) {
   const once = makeClient({ d, version, log, connectMs: 1 });
-  try { return await once.request(method); } catch (e) { if (e && GONE.has(e.code)) return null; throw e; } finally { once.close(); }
+  try { return await once.request(method, params); } catch (e) { if (e && GONE.has(e.code)) return null; throw e; } finally { once.close(); }
 }
 
 /*
  * options: { engines, log } as src/engines/index.js createBackend takes them; only the contexts of `hostEngines` go to
  * the host. Test seams: dirs (dirs.js dirs()), start() (in place of install.js and launch.js), makeClient(deps),
- * version, connectMs, reconnectMs.
+ * version, connectMs, reconnectMs, build and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
+ * install() (in place of install.js, for the claim), oldHostCheckMs.
  */
 function connectHost(options = {}) {
   const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
@@ -78,11 +100,27 @@ function connectHost(options = {}) {
   const accountViews = new Map();
   let stoppedByUser = false;
   let disposed = false;
+  const build = options.build !== undefined ? String(options.build || '') : windowBuild();
+  const loadedAt = Number(options.loadedAt) || LOADED_AT;
+  const notice = options.notice || statusLine;
+  const installCopy = options.install || (() => require('./install').install({ hostDir: d.host, version }));
+  /* While this window hands an older host over with `stop` (a host without `yield`), its stopping is not the user's. */
+  let handingOver = false;
+  /* Set once this window asked a host of another build to hand over; cleared at a host of its own build. */
+  let askedOver = false;
+  let oldTimer = null;
+  /* Set once the connected host said it is stopping: a message it was given before it went was taken there. */
+  let leaving = false;
 
   const start = options.start || (() => {
-    const { install } = require('./install');
     const { launch } = require('./launch');
-    const { main } = install({ hostDir: d.host, version });
+    /* The newest claimed build starts when its copy is there, even from a window of an older one. */
+    let main = handoff.claimedMain(d, { build, loadedAt });
+    if (!main) {
+      const copy = installCopy();
+      main = copy.main;
+      if (build) handoff.claim(d, { build, at: loadedAt, main });
+    }
     const pid = launch({ main, d, log });
     log(`started the conversation host (process ${pid || 'unknown'}) from ${main}`);
   });
@@ -91,15 +129,73 @@ function connectHost(options = {}) {
   const make = options.makeClient || createClient;
   const client = make({
     d, version, log,
+    client: { build, loadedAt },
     start: () => { stoppedByUser = false; return start(); },
     connectMs: options.connectMs, reconnectMs: options.reconnectMs,
     shouldReconnect: () => !disposed && !stoppedByUser && [...proxies.values()].some((p) => !p.disposed),
-    init: (hello, direct) => {
+    init: async (hello, direct) => {
       if (hello && hello.meta) meta = hello.meta;
       if (hello && hello.hostVersion && hello.hostVersion !== version) log(`the conversation host runs version ${hello.hostVersion}; this window is ${version}`);
-      return direct('configure', configuration());
+      await direct('configure', configuration());
+      considerHandover(hello, direct);
     },
   });
+
+  /* Asks a host of an older build to hand over to this window's (handoff.js). A host that cannot `yield` is from
+     before builds were compared, so older than any window that runs this. */
+  function considerHandover(hello, direct) {
+    const h = hello || {};
+    leaving = false;
+    if (!build) return;
+    if (h.build === build) {
+      if (askedOver) { askedOver = false; notice('Agent Plus: the background conversations now run on this version.'); }
+      return;
+    }
+    const canYield = Array.isArray(h.capabilities) && h.capabilities.includes('yield');
+    if (canYield && !handoff.newer({ build, loadedAt }, { hostBuild: h.build, hostBuildAt: h.buildAt })) return;
+    let copy;
+    try { copy = installCopy(); } catch (e) { log(`copying this window's host for the handover: ${(e && e.message) || e}`); return; }
+    if (!handoff.claim(d, { build, at: loadedAt, main: copy.main })) return;
+    askedOver = true;
+    if (!canYield) { stopOldWhenIdle(); return; }
+    direct('yield', { build, loadedAt }).then((r) => {
+      if (r && r.yielding) log('the conversation host hands over to this window\'s version now');
+      else if (r && r.refused) log(`the conversation host did not hand over: ${r.refused}`);
+      else { log('the conversation host hands over to this window\'s version once no conversation is busy'); notice('Agent Plus: background conversations move to this version once none is busy.'); }
+    }, (e) => log(`asking the conversation host to hand over: ${(e && e.message) || e}`));
+  }
+
+  /* A host without `yield`: stopped once every conversation it lists is stopped; looked at again every
+     oldHostCheckMs until then. */
+  function stopOldWhenIdle() {
+    if (oldTimer || disposed) return;
+    const again = () => {
+      oldTimer = setTimeout(() => { oldTimer = null; stopOldWhenIdle(); }, options.oldHostCheckMs > 0 ? options.oldHostCheckMs : 60000);
+      if (typeof oldTimer.unref === 'function') oldTimer.unref();
+    };
+    if (!client.connected || !askedOver) return;
+    const hello = client.hello || {};
+    if (hello.build === build || (Array.isArray(hello.capabilities) && hello.capabilities.includes('yield'))) return;
+    client.request('conversations').then(async (list) => {
+      if (!Array.isArray(list) || list.some((c) => c && c.state !== 'stopped')) { notice('Agent Plus: background conversations move to this version once none is busy.'); again(); return; }
+      handingOver = true;
+      log('stopping the older conversation host, which cannot hand over, while no conversation is busy');
+      try { await client.request('stop'); } catch (e) { log(`stopping the older conversation host: ${(e && e.message) || e}`); }
+      await gone(20000);
+      handingOver = false;
+      stoppedByUser = false;
+      if (!disposed) client.ensure().catch((e) => log(`starting the next conversation host: ${e.message}`));
+    }, () => again());
+  }
+
+  /* Resolves once the connection to the current host has dropped, or after `ms`. */
+  function gone(ms) {
+    return new Promise((resolve) => {
+      const end = Date.now() + ms;
+      const look = () => { if (!client.connected || Date.now() > end) resolve(); else setTimeout(look, 50); };
+      look();
+    });
+  }
   client.onNotification((method, params) => onNote(client, method, params));
   client.onReconnect(() => {
     for (const p of proxies.values()) if (!p.disposed && p.attached) p.resync();
@@ -119,7 +215,14 @@ function connectHost(options = {}) {
   function onNote(c, method, params) {
     if (method === 'meta') { meta = params; for (const v of accountViews.values()) v.changed(); return; }
     if (method === 'sessionsChanged') { fireSessions(params && params.sessionId ? { sessionId: params.sessionId } : {}); return; }
-    if (method === 'stopping') { if (params && params.byUser) stoppedByUser = true; return; }
+    if (method === 'stopping') {
+      leaving = true;
+      if (params && params.byUser && !handingOver) stoppedByUser = true;
+      /* The host this window asked to hand over leaves: the window starts the next one at once, whether or not it shows
+         a conversation, so that a window of an older build does not start its own. */
+      if (askedOver && !(params && params.byUser)) gone(20000).then(() => { if (!disposed) client.ensure().catch((e) => log(`starting the next conversation host: ${e.message}`)); });
+      return;
+    }
     if (method === 'accountChanged') { const v = accountViews.get(String((params && params.engine) || '')); if (v) v.changed(); return; }
     const p = params && proxies.get(params.key);
     if (!p || p.client !== c) return;
@@ -265,7 +368,9 @@ function connectHost(options = {}) {
             const r = await c.request('send', params());
             return (r && r.end) || null;
           } catch (e) {
-            if (i === 0 && e && e.code === 'disconnected') continue;
+            if (i === 0 && e && e.code === 'stopping') { await gone(20000); continue; }
+            /* A host that said it was stopping had the message; it went with the turn it started. */
+            if (i === 0 && e && e.code === 'disconnected' && !leaving) continue;
             log(`sending to ${p.id}: ${(e && e.message) || e}`);
             return null;
           }
@@ -346,10 +451,15 @@ function connectHost(options = {}) {
   /* `method` on the host if one runs, through this window's connection or one of its own that starts nothing. */
   const whenRunning = (method) => (client.connected ? client.request(method) : askHost(method, { d, version, log, makeClient: make }));
 
+  /* A request the host turned away because it is stopping did nothing there, and goes to the next host. */
   const request = (method, params) => {
     if (disposed) return Promise.reject(new Error('the agent backend was disposed'));
     stoppedByUser = false;
-    return client.request(method, params);
+    return client.request(method, params).catch(async (e) => {
+      if (!e || e.code !== 'stopping') throw e;
+      await gone(20000);
+      return client.request(method, params);
+    });
   };
 
   async function session(id, opts = {}) {
@@ -419,6 +529,7 @@ function connectHost(options = {}) {
     stop: () => whenRunning('stop'),
     dispose: async () => {
       disposed = true;
+      if (oldTimer) { clearTimeout(oldTimer); oldTimer = null; }
       for (const s of subs) { try { s.dispose(); } catch (_) { /* gone */ } }
       for (const p of [...proxies.values()]) p.conv.dispose();
       await new Promise((r) => setTimeout(r, 20));
@@ -534,4 +645,4 @@ function createBackend(options = {}) {
   });
 }
 
-module.exports = { createBackend, connectHost, askHost, HOST_ENGINES };
+module.exports = { createBackend, connectHost, askHost, windowBuild, HOST_ENGINES, LOADED_AT };

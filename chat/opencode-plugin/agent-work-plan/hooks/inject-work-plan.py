@@ -107,7 +107,7 @@ def managed(path, payload):
             return bool(key) and bool(steward_table.stewards_of(steward_table.read(os.path.dirname(path)), key))
         if steward_table is not None:
             key = steward_table.managed_id("%s:%s" % (plan_agent.SOURCE_ID, session))
-            if key and steward_table.stewards_of(steward_table.read(steward_table.claude_data_dir()), key):
+            if key and steward_table.stewards_of(steward_table.read(steward_table.supervisors_dir()), key):
                 return True
     except Exception:
         return False

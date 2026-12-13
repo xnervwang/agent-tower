@@ -1,0 +1,314 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The supervisors while Agent Plus keeps them: the table (src/supervisors/table.js), the requests (relay.js), the
+ * notices (notices.js), and what the Supervisor panel shows and changes. It runs where the conversations are run and
+ * touches no editor API: everything it knows of the conversations comes from the session table, and everything only a
+ * window can do comes in as a function (`deps`). In the extension host the window gives these (src/supervisors/window.js);
+ * the conversation host will give its own.
+ *
+ * deps:
+ *   dir                  the folder of the supervisors' table
+ *   sessions()           the session table: [{ key, sourceId, sessionId, label, title, cwd, activity, running, waitingFor,
+ *                        lastUserAt, lastActiveAt, plan, open, supervises }], `key` as src/supervisors/keys.js makes it,
+ *                        `activity` working, background, waiting or stopped, `plan` the plan file, `open` whether a
+ *                        window shows it, `supervises` whether its source gives it the supervisor's tools
+ *   actsFor(key)         whether this place acts for supervisor `key`: takes its requests, sends its notices and keeps
+ *                        its switches; in a window, whether the window shows it
+ *   deliver(key, text), rename(key, title, by), close(key, confirmed), resume(key, text), open(asker, folder, text, opts),
+ *   setModel(key, args), draft(key, row, text, from), archive(asker, keys), confirm(sourceId, sessionId, kind, text, details)
+ *                        as src/supervisors/relay.js takes them
+ *   pid, now(), log(line)
+ *
+ * The panel's actions (tick, setSwitch, selectAll, clear, leadFromHere, untickClosed) are those the user takes in the
+ * Supervisor panel; a supervisor's own requests to change its list come to list(). Each change fires onDidChange.
+ */
+const table = require('./table');
+const leads = require('./leads');
+const keys = require('./keys');
+const relay = require('./relay');
+const notices = require('./notices');
+
+/* How long a supervisor no window shows keeps its leads. */
+const DEAD_AFTER_MS = 10 * 60000;
+/* How long a conversation that All put on a list stays there once no window shows it. */
+const GONE_MS = 10 * 60000;
+/* A conversation keeps its place on a full list for this long after it joined. */
+const JUST_TICKED_MS = 60 * 60000;
+const MAX_TITLE = 200;
+
+function create(deps) {
+  const now = () => (deps.now ? deps.now() : Date.now());
+  const say = (l) => { try { if (deps.log) deps.log(l); } catch (_) { /* not logged */ } };
+  const dir = deps.dir;
+  const listeners = new Set();
+  const changed = () => { for (const fn of [...listeners]) { try { fn(); } catch (_) { /* the others still run */ } } };
+  const startedAt = now();
+  const seenOpen = new Map();
+  const lastSent = new Map();
+  let sessions = [], byKey = new Map();
+
+  const refresh = () => {
+    let list = [];
+    try { list = deps.sessions() || []; } catch (_) { list = []; }
+    sessions = list.filter((c) => c && typeof c.key === 'string' && c.key);
+    byKey = new Map(sessions.map((c) => [c.key, c]));
+    const at = now();
+    for (const c of sessions) if (c.open) seenOpen.set(c.key, at);
+  };
+  const titleOf = (k) => {
+    const c = byKey.get(k);
+    if (c && c.title) return c.title;
+    const t = table.read(dir);
+    if (t[k] && t[k].title) return t[k].title;
+    for (const e of Object.values(t)) if (e.names && e.names[k]) return e.names[k];
+    return '';
+  };
+  const namesOf = (list) => { const out = {}; for (const k of list) { const n = titleOf(k); if (n) out[k] = String(n).slice(0, MAX_TITLE); } return out; };
+  const pathsOf = (list) => { const out = {}; for (const k of list) { const c = byKey.get(k); if (c && keys.planFileOk(k, c.plan)) out[k] = c.plan; } return out; };
+  const openNow = (k) => { const c = byKey.get(k); return !!c && c.open === true; };
+
+  table.setLiveness({
+    alive: (s) => openNow(s),
+    gone: (s) => {
+      const at = seenOpen.get(s) || startedAt;
+      return openNow(s) || now() - at < DEAD_AFTER_MS ? false : 'dead';
+    },
+  });
+
+  /* The conversations on supervisor `s`'s list that may give up their place, the longest idle first. */
+  const roomOf = (s) => {
+    const t = table.read(dir)[s];
+    if (!t || t.all) return [];
+    const at = now();
+    return t.manages.filter((k) => {
+      const c = byKey.get(k);
+      if (at - (t.since[k] || 0) < JUST_TICKED_MS) return false;
+      return !c || (!c.open && c.activity !== 'working' && c.activity !== 'waiting' && c.activity !== 'background');
+    }).map((k) => ({ k, at: Number((byKey.get(k) || {}).lastActiveAt) || 0 })).sort((a, b) => a.at - b.at).map((x) => x.k);
+  };
+  const who = (k) => { const n = titleOf(k); return n && n !== k ? `"${n}" (${k})` : k; };
+
+  /* Ticks `key` for `s`: the panel, a supervisor's own --take, "New conversations" (`byNew`) or a conversation it opened. */
+  const tick = (s, key, opts = {}) => {
+    const t = table.read(dir)[s];
+    const r = table.tick(dir, s, key, { names: Object.assign(namesOf(t ? t.manages : []), namesOf([key])), paths: pathsOf([key]), title: titleOf(s),
+      room: t && table.fullReason(t) ? roomOf(s) : undefined, now: now(), opened: !!opts.opened, byNew: !!opts.byNew });
+    if (r.outcome === 'ticked') changed();
+    return r;
+  };
+  const untick = (s, key) => {
+    const t = table.read(dir)[s];
+    if (!t || !t.manages.includes(key)) return false;
+    const list = t.manages.filter((x) => x !== key);
+    table.setManaged(s, list, namesOf(list), { dir, paths: pathsOf(list), title: titleOf(s), now: now() });
+    changed();
+    return true;
+  };
+  const visible = () => sessions.filter((c) => c.open);
+
+  /* Keeps the switches of the supervisors this place acts for: All manages every conversation a window shows, and New
+     conversations takes in each one that was not listed when it was turned on. */
+  const syncSwitches = () => {
+    const at = now();
+    for (const [s, t] of Object.entries(table.read(dir))) {
+      if (!deps.actsFor(s)) continue;
+      if (t.all) {
+        const skip = new Set(t.allSkip || []);
+        const supervisors = table.read(dir);
+        const open = visible().map((c) => c.key).filter((k) => k !== s && !supervisors[k] && !skip.has(k));
+        const kept = t.manages.filter((k) => t.ticked.includes(k) || open.includes(k) || at - (seenOpen.get(k) || 0) < GONE_MS);
+        const list = [...new Set(kept.concat(open))];
+        if (list.length !== t.manages.length || list.some((k, i) => t.manages[i] !== k)) {
+          table.setManaged(s, list, namesOf(list), { dir, paths: pathsOf(list), title: titleOf(s), ticked: t.ticked, now: at });
+          changed();
+        }
+      }
+      if (t.newSince) {
+        const before = new Set(t.newBefore || []), skip = new Set(t.newSkip || []), former = new Set(table.former(dir));
+        for (const c of visible()) {
+          const k = c.key;
+          if (k === s || before.has(k) || skip.has(k) || former.has(k) || t.manages.includes(k)) continue;
+          const r = tick(s, k, { byNew: true });
+          if (r.outcome === 'ticked') say(`supervisor ${s}: New conversations added ${who(k)}`);
+        }
+      }
+    }
+  };
+
+  /* A supervisor's own change to its list; the relay has checked that the user asked for it there. */
+  const list = (s, action, target) => {
+    const refuse = (reason) => ({ outcome: 'refused', reason });
+    const t = table.read(dir);
+    if (!t[s]) return refuse(table.stewardsOf(t, s).length ? 'a supervisor manages this conversation' : 'this conversation is not a supervisor');
+    const me = t[s];
+    if (action === 'all' || action === 'new') {
+      const on = target === 'on', name = action === 'all' ? 'All, including new ones' : 'New conversations';
+      if ((action === 'all' ? me.all : !!me.newSince) === on) return { outcome: 'submitted', reason: `${name} was already ${target}` };
+      setSwitch(s, action, on);
+      return { outcome: 'submitted', reason: `${name} is now ${target} for this supervisor in the Supervisor panel` };
+    }
+    const named = String(target || '').trim();
+    let key = keys.managedId(named);
+    if (!key) {
+      const hits = sessions.filter((c) => c.title === named).map((c) => c.key).concat(me.manages.filter((k) => me.names[k] === named));
+      const found = [...new Set(hits)];
+      if (found.length !== 1) return refuse(found.length ? `${found.length} conversations have the title "${named}"; name one by its key` : `no conversation has the title "${named}"`);
+      key = found[0];
+    }
+    const label = who(key);
+    if (action === 'take') {
+      if (key === s) return refuse('a supervisor does not manage itself');
+      if (t[key]) return refuse(`${label} is a supervisor, so no supervisor can manage it`);
+      if (!keys.isClaude(key) && !keys.allowed(key)) return refuse(`a supervisor cannot manage ${keys.labelOf(key)} conversations`);
+      table.claim(dir, s, [key]);
+      if (me.manages.includes(key)) return { outcome: 'submitted', reason: `${label} was already ticked for this supervisor` };
+      if (me.all && !(me.allSkip || []).includes(key)) return { outcome: 'submitted', reason: `All, including new ones, is on, so this supervisor manages ${label} already` };
+      const r = tick(s, key);
+      if (r.outcome === 'already') return { outcome: 'submitted', reason: `${label} was already ticked for this supervisor` };
+      if (r.outcome !== 'ticked') return refuse(`${label} was not ticked: ${r.reason}${r.outcome === 'full' ? '; untick one first' : ''}`);
+      return { outcome: 'submitted', reason: `${label} is now ticked for this supervisor in the Supervisor panel${r.unticked ? `; to make room, ${who(r.unticked)}, the conversation on the list idle longest, was unticked` : ''}` };
+    }
+    if (me.all) return refuse('All, including new ones, is on, so this supervisor manages every conversation; turn it off first');
+    if (!me.manages.includes(key)) return refuse(`${label} is not on this supervisor's list`);
+    untick(s, key);
+    return { outcome: 'submitted', reason: `${label} is no longer ticked for this supervisor in the Supervisor panel` };
+  };
+
+  const setSwitch = (s, which, on) => {
+    const t = table.read(dir)[s];
+    const manages = t ? t.manages : [];
+    const opts = { dir, paths: pathsOf(manages), title: titleOf(s), now: now() };
+    if (which === 'all') opts.every = !!on;
+    else { opts.later = !!on; if (on) opts.before = sessions.map((c) => c.key); }
+    table.setManaged(s, manages, namesOf(manages), opts);
+    changed();
+    if (on) syncSwitches();
+  };
+
+  /* Ticks a conversation supervisor `s` has just opened; see relay.js tickOpened. */
+  const tickOpened = (s, key) => {
+    const t = table.read(dir)[s];
+    if (!t) return false;
+    if (t.manages.includes(key)) return true;
+    const r = tick(s, key, { opened: true });
+    if (r.unticked) return { unticked: r.unticked, title: titleOf(r.unticked) };
+    return r.outcome === 'ticked' ? true : (r.outcome === 'full' && table.manages(table.read(dir), s, key)) || r.reason || false;
+  };
+
+  /* The notice text for supervisor `s`. */
+  const notice = (s, text) => Promise.resolve(deps.deliver(s, text)).catch(() => ({ outcome: 'notReceived', reason: 'it could not be delivered' }));
+  /* A supervisor is told when it takes a conversation over from another lead, or as the user chose; not for the first
+     lead a conversation is given. */
+  const TOLD_WHY = new Set(['takeover', 'panel', 'handover', 'dead', 'dropped', 'archived']);
+  const tellLead = (c) => {
+    if (!c.to || !deps.actsFor(c.to) || !TOLD_WHY.has(c.why)) return;
+    const how = c.why === 'handover' ? 'it was moved to you' : c.why === 'panel' ? 'the user chose you in the Supervisor panel'
+      : c.why === 'takeover' ? 'the user agreed that you take it over' : c.why === 'opened' ? 'you opened it'
+        : c.from ? 'its lead supervisor is no longer open or no longer manages it' : 'it had no lead supervisor';
+    const tools = keys.isOther(c.to);
+    notice(c.to, `${table.NOTICE_HEAD}, not a message from the user: you now lead ${who(c.key)}, as ${how}. `
+      + `Before you go on with what the user asked, send it a message with ${tools ? 'supervise_relay' : 'steward-relay.py'}; Agent Plus starts that `
+      + 'message with a line saying how you came to lead it.');
+  };
+  const leadChanges = table.onLeadChange((list2) => { for (const c of list2) tellLead(c); changed(); });
+
+  const relayer = relay.create({
+    dir, pid: deps.pid || process.pid, now: deps.now, log: deps.log,
+    showsKey: (k) => deps.actsFor(k), shownAnywhere: openNow, gone: (k) => (openNow(k) ? false : now() - (seenOpen.get(k) || startedAt) >= DEAD_AFTER_MS ? 'dead' : false),
+    confirm: (...a) => deps.confirm(...a), userAt: (k) => Number((byKey.get(k) || {}).lastUserAt) || 0, titleOf,
+    deliver: (k, text) => deps.deliver(k, text), rename: (k, title, by) => deps.rename(k, title, by), close: (k, c) => deps.close(k, c),
+    resume: (k, text) => deps.resume(k, text), open: (a, folder, text, o) => deps.open(a, folder, text, o), setModel: (k, a) => deps.setModel(k, a),
+    draft: (k, row, text, from) => deps.draft(k, row, text, from), archive: (a, list2) => deps.archive(a, list2), list, tickOpened, notice,
+    sent: (s, k, at) => { if (k) lastSent.set(k, { s, at }); },
+  });
+  const noticer = notices.create({
+    dir, now: deps.now, log: deps.log, sessions: () => sessions, actsFor: (k) => deps.actsFor(k),
+    started: (k) => { const e = lastSent.get(k); return e ? e.s : ''; },
+    send: async (s, text) => { const r = await notice(s, text); return !!r && r.outcome === 'submitted'; },
+  });
+
+  let busy = false;
+  /* One pass: the session table read again, leads worked out, the switches kept, the requests taken and the notices
+     sent. */
+  async function pass() {
+    if (busy) return;
+    busy = true;
+    try {
+      refresh();
+      try { if (table.migrate(dir, { now: now() })) changed(); } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
+      try { syncSwitches(); } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
+      try { table.rename(Object.assign({}, ...sessions.map((c) => (c.title ? { [c.key]: c.title } : {}))), { dir }); } catch (_) { /* titles next pass */ }
+      await relayer.take();
+      await noticer.pass();
+    } finally { busy = false; }
+  }
+
+  /* What the core's stewardsOf() gives for conversation `key`: its supervisors, the lead first. */
+  const stewardsOf = (key) => {
+    const st = table.state(dir), t = st.table;
+    const all = table.stewardsOf(t, key);
+    const lead = leads.leadNow(t, st.leads, key, all);
+    return all.sort((a, b) => (a === lead ? -1 : b === lead ? 1 : 0)).map((s) => ({ key: s, title: titleOf(s) || (t[s] && t[s].title) || '', lead: s === lead }));
+  };
+  const managedBy = (s) => {
+    const st = table.state(dir);
+    const l = leads.listOf(st.table, st.leads, s);
+    if (!l) return null;
+    const one = (k) => ({ key: k, title: titleOf(k) });
+    return { leads: l.leads.map(one), observes: l.observes.map(one) };
+  };
+
+  /* ── What the user does in the Supervisor panel ── */
+  const panel = {
+    tick: (s, key, on) => {
+      const t = table.read(dir);
+      if (!t[s] && table.stewardsOf(t, s).length) return { outcome: 'refused', reason: 'a supervisor manages this conversation' };
+      table.claim(dir, s, [key]);
+      if (!on) return { outcome: untick(s, key) ? 'unticked' : 'already' };
+      if (t[s]) return tick(s, key);
+      /* The first tick makes the conversation a supervisor. */
+      table.setManaged(s, [key], namesOf([key]), { dir, paths: pathsOf([key]), title: titleOf(s), now: now() });
+      changed();
+      return { outcome: table.read(dir)[s] ? 'ticked' : 'refused', reason: '' };
+    },
+    setSwitch,
+    selectAll: (s, list2) => {
+      const t = table.read(dir)[s];
+      const all = [...new Set((t ? t.manages : []).concat(list2))];
+      table.setManaged(s, all, namesOf(all), { dir, paths: pathsOf(all), title: titleOf(s), now: now() });
+      changed();
+    },
+    clear: (s) => { const t = table.read(dir)[s]; if (!t) return; table.setManaged(s, [], {}, { dir, now: now(), title: titleOf(s) }); changed(); },
+    untickClosed: (s) => {
+      const t = table.read(dir)[s];
+      if (!t) return 0;
+      const keep = t.manages.filter((k) => openNow(k));
+      table.setManaged(s, keep, namesOf(keep), { dir, paths: pathsOf(keep), title: titleOf(s), now: now() });
+      changed();
+      return t.manages.length - keep.length;
+    },
+    /* Makes `s` the lead of `key`, the user having confirmed it; a live lead is asked to hand it over first. */
+    leadFromHere: (s, key) => {
+      const r = table.takeLead(dir, key, s, { by: 'panel', now: now() });
+      if (r.outcome === 'pending' && r.lead) {
+        notice(r.lead, `${table.NOTICE_HEAD}, not a message from the user: ${relay.handOverAsked(key, who(key), who(s), r.lead)}`);
+      }
+      changed();
+      return r;
+    },
+  };
+
+  return {
+    pass, take: () => relayer.take(), refresh, sessions: () => sessions, titleOf, roomOf, stewardsOf, managedBy, list, tickOpened, panel,
+    state: () => table.state(dir), dir,
+    onDidChange: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
+    release: () => relayer.release(), settled: () => relayer.settled(),
+    dispose: () => { leadChanges.dispose(); relayer.release(); listeners.clear(); },
+  };
+}
+
+module.exports = { create, DEAD_AFTER_MS, GONE_MS, JUST_TICKED_MS };

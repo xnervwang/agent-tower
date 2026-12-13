@@ -18,6 +18,7 @@ What Agent Plus adds to Claude Code Plus, Codex Plus and OpenCode Agent Plus, on
 - [Conversations panel](conversations-panel.md): the questions your plans ask, the Answer view where you answer them, and each conversation's brief
 - [Notifications and the status bar](notifications.md): the count of conversations that need you, and when and in which window a notification appears
 - [Messages between conversations](messages.md): how one conversation messages another, and the limit on messages in a row
+- [Supervisor panel](supervisor.md): a conversation that looks after others for you, the panel where you choose them, and what it is told
 - [Skill search](skill-search.md): a command the agent runs to find the skills its own list leaves out or cuts short
 - [VS Code's request limit](request-limit.md): raising the limit that can leave a webview tab blank
 

@@ -1,0 +1,440 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Codex engine's rows of the session list, read with thread/list (listSessions() in src/engines/codex/index.js
+ * hands the reading to this part). Besides the newest conversations on the machine, Codex is asked for every one whose
+ * folder is one of the window's folders or another working tree of a folder's repository (Codex filters by exact folder,
+ * matching a link and its target alike), for the `codex exec` runs and sub-agents there, and for the ones Codex
+ * archived, which Codex lists only when asked for them.
+ *
+ * Each row is SessionInfo (src/engines/contract.js) and these:
+ *   kind        'user', 'subagent' (with `parentId`, the conversation that spawned it, and its nickname as title), or
+ *               'background': `codex exec`, and the threads Codex starts on its own to review an approval request,
+ *               compact or review (mapper.js originOf)
+ *   parentId    as above, when Codex names it
+ *   branch      the branch Codex recorded when the conversation started
+ *   worktree    the name of the other working tree of a folder's repository that holds the conversation's folder
+ *   unseen      true while Codex holds the conversation as marked unread (its read receipt's first unread position is
+ *               the thread's start, as Mark as Unread here and in Codex's own app leave it). A receipt Codex opened by
+ *               itself at a turn's end does not count: no client of the app-server but Codex's own app ever closes those,
+ *               so nearly every conversation has one
+ * `cwd` is the folder's real path, as the session list compares folders: Codex records the folder it was given, which
+ * may be a link.
+ *
+ * lastReplyAt is when the last turn that ended did so, read with thread/turns/list for each conversation of the window's
+ * folders (not for the approval reviews and other runs Codex starts on its own). Codex's updatedAt is the end of a
+ * thread's last write, which a rename, a read mark or archiving does not move, so a reading is kept until updatedAt
+ * changes. Up to SYNC_READS conversations are read before the listing answers, newest first; the rest are read after it,
+ * and the list is told to read again once they are.
+ *
+ * A listing Codex read before a rename made in this window answers with the old title, and would put it back until the
+ * next one. So a title Codex reported renamed (thread/name/updated) after a listing began is the one that listing's row
+ * gets.
+ *
+ * Engine methods:
+ *   markSeen(ids, seen)       Promise of [{ sessionId, outcome: 'done' | 'skipped' | 'failed', reason }]: writes the
+ *                             session list's read mark to Codex's own receipt (thread/readState/update), read when `seen`
+ *                             is true, unread otherwise, so that Codex's app agrees with the list. A conversation Codex
+ *                             keeps no receipt for is skipped. Codex refuses a revision older than its receipt; the
+ *                             receipt is then read again and the mark written once more, the user having just looked at
+ *                             the conversation or chosen the mark.
+ *   importSessions({ folders })   Promise of { archived, groups, pinned, colors } for the session list's one-time import
+ *                             (docs/protocol.md importSessions), or null when Codex cannot list them yet: the conversations
+ *                             of the folders Codex archived, with `at` 0 since Codex does not say when; its sections as
+ *                             groups, in Codex's order; its built-in Pinned section as the pinned ones. `colors` is empty:
+ *                             the colours Codex Plus kept are in that extension's own storage.
+ *   unarchive(id)             Promise: takes the conversation out of Codex's archive, which thread/resume and
+ *                             thread/name/set refuse while it is there.
+ */
+const fs = require('fs');
+const path = require('path');
+const { realPath } = require('../../folders');
+const { sessionInfoOf, secondsToMs } = require('./mapper');
+
+const LIST_LIMIT = 100;
+/* Pages of the newest conversations on the machine. */
+const LIST_PAGES = 3;
+/* Pages of the conversations in the window's folders: at most this many hundred of them. */
+const FOLDER_PAGES = 20;
+/* Pages of the background runs and sub-agents in the window's folders, and of the newest spawned ones and exec runs. */
+const BACKGROUND_PAGES = 5;
+const NEWEST_BACKGROUND_PAGES = 1;
+/* Pages of the newest conversations Codex archived, for those in a folder below one of the window's folders. */
+const NEWEST_ARCHIVED_PAGES = 1;
+/* The source kinds of conversations a person started: Codex's terminal interface, an editor, and an app-server client
+   such as this one. */
+const LIST_SOURCES = Object.freeze(['cli', 'vscode', 'appServer']);
+/* Runs nobody watches: `codex exec`, and every kind of sub-agent, among them the reviews of approval requests. */
+const BACKGROUND_SOURCES = Object.freeze(['exec', 'subAgent', 'subAgentReview', 'subAgentCompact', 'subAgentThreadSpawn', 'subAgentOther']);
+const SPAWNED_SOURCES = Object.freeze(['exec', 'subAgentThreadSpawn']);
+const ALL_SOURCES = Object.freeze([...LIST_SOURCES, ...BACKGROUND_SOURCES]);
+/* The id of Codex's built-in Pinned section, the same in every Codex home. */
+const PINNED_SECTION = '01984de2-8f74-7c91-a3b2-5c5e937cf318';
+const SYNC_READS = 50;
+const READS_AT_ONCE = 8;
+/* How long the working trees of a repository are kept before git's files are read again. */
+const TREES_MS = 10000;
+const MAX_TREES = 200;
+const MAX_FOLDERS = 50;
+const MAX_WALK_UP = 64;
+/* What Codex answers to a read mark whose revision is not its receipt's. */
+const CHANGED = /read state changed/i;
+
+/* Whether `dir` is `folder` or below it; case-insensitive on Windows. Both are real paths. */
+function within(dir, folder, platform = process.platform) {
+  if (!dir || !folder) return false;
+  const P = platform === 'win32' ? path.win32 : path.posix;
+  const norm = (p) => {
+    let s = P.normalize(String(p)).replace(/[\\/]+$/, '');
+    if (platform === 'win32') s = s.replace(/\//g, '\\').toLowerCase();
+    return s;
+  };
+  const d = norm(dir), f = norm(folder), sep = platform === 'win32' ? '\\' : '/';
+  return !!f && (d === f || d.startsWith(f + sep));
+}
+
+const readText = (file) => { try { return fs.readFileSync(file, 'utf8').trim(); } catch (_) { return ''; } };
+
+/* The shared .git folder of the repository whose working tree holds `dir`, or ''. No git program is run. */
+function commonDirOf(dir) {
+  let d = path.resolve(dir);
+  for (let i = 0; i < MAX_WALK_UP; i++) {
+    const dotGit = path.join(d, '.git');
+    let st = null;
+    try { st = fs.statSync(dotGit); } catch (_) { st = null; }
+    if (st && st.isDirectory()) return dotGit;
+    if (st && st.isFile()) {
+      /* A linked working tree's .git names its folder under the repository's .git/worktrees/, whose commondir names
+         the repository's .git. */
+      const m = /^gitdir:\s*(.+?)\s*$/m.exec(readText(dotGit));
+      if (!m) return '';
+      const gitDir = path.resolve(d, m[1]);
+      const back = readText(path.join(gitDir, 'commondir'));
+      return back ? path.resolve(gitDir, back) : gitDir;
+    }
+    const up = path.dirname(d);
+    if (up === d) return '';
+    d = up;
+  }
+  return '';
+}
+
+/* Every working tree of the repository whose shared .git folder is `common`, as real paths: the main one, and each
+   linked one whose folder is still there, among the first MAX_TREES of .git/worktrees/. */
+function treesOf(common) {
+  const out = [];
+  if (path.basename(common) === '.git') out.push(path.dirname(common));
+  let names = [];
+  try { names = fs.readdirSync(path.join(common, 'worktrees')).slice(0, MAX_TREES); } catch (_) { names = []; }
+  for (const n of names) {
+    /* An absolute path, or one relative to this folder when worktree.useRelativePaths is set. */
+    const gitFile = readText(path.join(common, 'worktrees', n, 'gitdir'));
+    if (gitFile) out.push(path.dirname(path.resolve(common, 'worktrees', n, gitFile)));
+  }
+  return out.filter((d) => { try { return fs.statSync(d).isDirectory(); } catch (_) { return false; } }).map(realPath);
+}
+
+/*
+ * The window's folders as real paths, and the other working trees of their repositories as [{ dir, name }], `name`
+ * being the tree's folder name: every one but those that are, or hold, one of the folders. `dirs` is what Codex is asked
+ * for by folder.
+ */
+function scopeOf(folders, { trees: readTrees = treesOf, commonDir = commonDirOf } = {}) {
+  const real = [...new Set((Array.isArray(folders) ? folders : []).map(String).filter(Boolean).map(realPath))].slice(0, MAX_FOLDERS);
+  const trees = [];
+  const commons = new Set();
+  for (const f of real) {
+    const common = commonDir(f);
+    if (!common || commons.has(common)) continue;
+    commons.add(common);
+    for (const dir of readTrees(common)) {
+      if (real.some((x) => within(x, dir)) || trees.some((t) => t.dir === dir)) continue;
+      trees.push({ dir, name: path.basename(dir) });
+    }
+  }
+  const dirs = [...real, ...trees.map((t) => t.dir).filter((d) => !real.includes(d))].slice(0, MAX_FOLDERS);
+  return { folders: real, trees, dirs };
+}
+
+/* The working tree of `trees` that holds `cwd`; with one inside another, the innermost. */
+function treeOf(cwd, trees) {
+  let best = null;
+  for (const t of trees) if (within(cwd, t.dir) && (!best || t.dir.length > best.dir.length)) best = t;
+  return best;
+}
+
+/* Whether a conversation in `cwd` (a real path) belongs to the window: in or below one of its folders, or in another
+   working tree of their repositories. A window without folders lists every conversation. */
+function inScope(cwd, scope) {
+  if (!scope.folders.length) return true;
+  return scope.folders.some((f) => within(cwd, f)) || scope.trees.some((t) => within(cwd, t.dir));
+}
+
+/* The time the latest ended turn of thread/turns/list's answer `r` ended, or 0. */
+function lastEndOf(r) {
+  for (const turn of (r && r.data) || []) {
+    if (turn && turn.status !== 'inProgress' && turn.completedAt) return secondsToMs(turn.completedAt);
+  }
+  return 0;
+}
+
+/* The import from the threads of the window's folders (docs/protocol.md importSessions). `sections` is Codex's
+   sections in order, [{ id, name }]. */
+function importOf(threads, archivedIds, sections) {
+  const order = new Map((sections || []).map((s, i) => [String(s.id), i]));
+  const names = new Map((sections || []).map((s) => [String(s.id), String(s.name || '')]));
+  const archived = [];
+  const pinned = [];
+  const groups = new Map();
+  for (const t of threads) {
+    if (archivedIds.has(t.id)) archived.push({ sessionId: t.id, at: 0 });
+    const sec = t.section && t.section.id ? String(t.section.id) : '';
+    if (!sec) continue;
+    if (sec === PINNED_SECTION) { pinned.push(t.id); continue; }
+    const name = (names.get(sec) || String(t.section.name || '')).trim();
+    if (!name) continue;
+    if (!groups.has(sec)) groups.set(sec, { name, sessionIds: [] });
+    groups.get(sec).sessionIds.push(t.id);
+  }
+  const rank = (id) => (order.has(id) ? order.get(id) : order.size);
+  const list = [...groups].sort((a, b) => rank(a[0]) - rank(b[0])).map(([, g]) => g);
+  return { archived, groups: list, pinned, colors: {} };
+}
+
+function create(api) {
+  const log = (line) => api.log(`session list: ${line}`);
+  /* When the last reply of each conversation landed, as last read: id → { updatedAt, at }. */
+  const replies = new Map();
+  const reading = new Set();
+  let readingLater = null;
+  /* Codex's read receipts, from the listings and its notifications: id → { firstUnread, revision }. */
+  const receipts = new Map();
+  /* Titles Codex reported renamed: id → { name, at }. */
+  const renames = new Map();
+  let disposed = false;
+  /* The scope of the last folders asked for, kept TREES_MS: reading it is a few file reads per folder, and the list is
+     read every minute and after every change. */
+  let kept = { key: '', at: 0, scope: null };
+  const scopeFor = (folders) => {
+    const key = JSON.stringify(Array.isArray(folders) ? folders : []);
+    if (kept.scope && kept.key === key && Date.now() - kept.at < TREES_MS) return kept.scope;
+    kept = { key, at: Date.now(), scope: scopeOf(folders) };
+    return kept.scope;
+  };
+
+  /* Pages of thread/list with `params`, `max` pages at most. */
+  async function pages(s, max, params, readStates) {
+    const out = [];
+    let cursor = null;
+    for (let i = 0; i < max; i++) {
+      /* An empty modelProviders lists every provider's conversations: a conversation keeps the provider it ran on, and a
+         channel can run another. */
+      const r = await s.request('thread/list', { limit: LIST_LIMIT, sortKey: 'updated_at', modelProviders: [], ...params, ...(cursor ? { cursor } : {}) });
+      out.push(...((r && r.data) || []));
+      if (r && r.readStates && typeof r.readStates === 'object') Object.assign(readStates, r.readStates);
+      cursor = r && r.nextCursor;
+      if (!cursor) break;
+    }
+    return out;
+  }
+
+  /*
+   * The threads of the window, newest-first lists first, each once, with the ids of those Codex archived and the read
+   * receipts that came with them. When `strict` is false, only the list of the newest conversations failing fails the
+   * reading; another list that fails, as one an older Codex refuses would, is left out.
+   */
+  async function readThreads(s, scope, { strict = false } = {}) {
+    const readStates = {};
+    const archived = new Set();
+    const asked = [
+      { max: LIST_PAGES, params: { sourceKinds: LIST_SOURCES }, must: true },
+      { max: NEWEST_BACKGROUND_PAGES, params: { sourceKinds: SPAWNED_SOURCES } },
+      { max: NEWEST_ARCHIVED_PAGES, params: { sourceKinds: LIST_SOURCES, archived: true } },
+    ];
+    if (scope.dirs.length) {
+      const cwd = scope.dirs;
+      asked.push(
+        { max: FOLDER_PAGES, params: { sourceKinds: LIST_SOURCES, cwd } },
+        { max: BACKGROUND_PAGES, params: { sourceKinds: BACKGROUND_SOURCES, cwd } },
+        { max: FOLDER_PAGES, params: { sourceKinds: ALL_SOURCES, cwd, archived: true } },
+      );
+    }
+    const lists = await Promise.all(asked.map((a) => pages(s, a.max, a.params, readStates).then((list) => {
+      if (a.params.archived) for (const t of list) if (t && t.id) archived.add(String(t.id));
+      return list;
+    }, (e) => {
+      if (strict || a.must) throw e;
+      log(`thread/list ${JSON.stringify(a.params.sourceKinds)}${a.params.archived ? ' archived' : ''}: ${e.message}`);
+      return [];
+    })));
+    /* Codex names a background run's parent (parentThreadId) when asked by folder, and not in its other lists: a
+       thread listed twice keeps the parent either listing gave. */
+    const byId = new Map();
+    for (const t of [].concat(...lists)) {
+      if (!t || !t.id) continue;
+      const had = byId.get(t.id);
+      if (!had) byId.set(t.id, t);
+      else if (!had.parentThreadId && t.parentThreadId) byId.set(t.id, { ...had, parentThreadId: t.parentThreadId });
+    }
+    return { threads: [...byId.values()], archived, readStates };
+  }
+
+  /* Whether when its last reply landed is read for a row: the window's conversations, their sub-agents and exec runs. */
+  const wanted = (info, t, scope) => (info.kind !== 'background' || t.source === 'exec') && inScope(info.cwd, scope);
+
+  async function readReplies(s, threads) {
+    const queue = threads.slice();
+    const one = async () => {
+      for (let t = queue.shift(); t; t = queue.shift()) {
+        const id = String(t.id);
+        reading.add(id);
+        let at = 0;
+        try {
+          at = lastEndOf(await s.request('thread/turns/list', { threadId: id, limit: 2, itemsView: 'notLoaded' }));
+        } catch (e) { log(`thread/turns/list ${id}: ${e.message}`); }
+        reading.delete(id);
+        replies.set(id, { updatedAt: t.updatedAt, at });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(READS_AT_ONCE, queue.length) }, one));
+  }
+
+  /* Rows of the threads of the window's folders `opts.folders`: [{ info, thread }]. */
+  async function rows(s, opts = {}) {
+    const startedAt = Date.now();
+    const scope = scopeFor(opts && opts.folders);
+    const { threads, readStates } = await readThreads(s, scope);
+    for (const [id, rs] of Object.entries(readStates)) if (rs && typeof rs === 'object') receipts.set(id, rs);
+    const out = [];
+    for (const t of threads) {
+      const info = sessionInfoOf(t);
+      if (!info) continue;
+      if (info.cwd) info.cwd = realPath(info.cwd);
+      out.push({ info, thread: t });
+    }
+    const stale = out.filter(({ info, thread: t }) => wanted(info, t, scope) && !reading.has(info.id)
+      && (!replies.has(info.id) || replies.get(info.id).updatedAt !== t.updatedAt))
+      .sort((a, b) => (Number(b.thread.updatedAt) || 0) - (Number(a.thread.updatedAt) || 0))
+      .map((r) => r.thread);
+    await readReplies(s, stale.slice(0, SYNC_READS));
+    const later = stale.slice(SYNC_READS);
+    if (later.length && !readingLater) {
+      readingLater = readReplies(s, later).then(() => { readingLater = null; if (!disposed) api.fireSessions({}); }, () => { readingLater = null; });
+    }
+    const listed = new Set(out.map((r) => r.info.id));
+    for (const id of [...replies.keys()]) if (!listed.has(id) && !reading.has(id)) replies.delete(id);
+    for (const { info } of out) {
+      const r = replies.get(info.id);
+      if (r && r.at) {
+        info.lastReplyAt = r.at;
+        info.lastActiveAt = Math.max(info.lastActiveAt || 0, r.at);
+      }
+      const tree = info.cwd ? treeOf(info.cwd, scope.trees) : null;
+      if (tree) info.worktree = tree.name.slice(0, 100);
+      const rs = receipts.get(info.id);
+      if (rs && rs.firstUnread && rs.firstUnread.type === 'threadStart') info.unseen = true;
+      const named = renames.get(info.id);
+      if (named && named.at >= startedAt) info.title = String(named.name || info.title).split('\n')[0].slice(0, 200);
+      else if (named) renames.delete(info.id);
+    }
+    return out;
+  }
+
+  /* The receipt Codex has for `id` now, or null. */
+  async function receiptOf(s, id) {
+    for (const archived of [false, true]) {
+      const r = await s.request('thread/list', { limit: 1, modelProviders: [], sourceKinds: ALL_SOURCES, includedThreadIds: [id], ...(archived ? { archived } : {}) });
+      if (r && Array.isArray(r.data) && r.data.some((t) => t && t.id === id)) {
+        const rs = r.readStates && r.readStates[id];
+        if (rs) receipts.set(id, rs); else receipts.delete(id);
+        return rs || null;
+      }
+    }
+    return null;
+  }
+
+  async function markOne(s, id, seen) {
+    const skipped = { sessionId: id, outcome: 'skipped', reason: 'Codex keeps no read receipt for this conversation' };
+    let rs = receipts.get(id) || await receiptOf(s, id);
+    for (let tries = 0; rs; tries++) {
+      const unread = !!rs.firstUnread;
+      if (seen ? !unread : unread && rs.firstUnread.type === 'threadStart') return { sessionId: id, outcome: 'done', reason: '' };
+      try {
+        const r = await s.request('thread/readState/update', { threadId: id, expectedRevision: String(rs.revision || ''), operation: { type: seen ? 'read' : 'unread' } });
+        if (r && r.readState) receipts.set(id, r.readState);
+        api.fireSessions({ sessionId: id });
+        return { sessionId: id, outcome: 'done', reason: '' };
+      } catch (e) {
+        if (tries || !CHANGED.test(String((e && e.message) || ''))) return { sessionId: id, outcome: 'failed', reason: String((e && e.message) || e).slice(0, 300) };
+        rs = await receiptOf(s, id);
+      }
+    }
+    return skipped;
+  }
+
+  async function sectionsOf(s) {
+    const out = [];
+    let cursor = null;
+    for (let i = 0; i < 5; i++) {
+      const r = await s.request('threadSection/list', { limit: 100, ...(cursor ? { cursor } : {}) });
+      out.push(...((r && r.data) || []));
+      cursor = r && r.nextCursor;
+      if (!cursor) break;
+    }
+    return out;
+  }
+
+  return {
+    listing: { rows },
+    engine: {
+      async markSeen(ids, seen) {
+        const s = await api.server();
+        const out = [];
+        for (const id of Array.isArray(ids) ? ids : []) {
+          if (!id) continue;
+          try { out.push(await markOne(s, String(id), seen !== false)); } catch (e) { out.push({ sessionId: String(id), outcome: 'failed', reason: String((e && e.message) || e).slice(0, 300) }); }
+        }
+        return out;
+      },
+      async importSessions(opts = {}) {
+        try {
+          const s = await api.server();
+          const scope = scopeFor(opts && opts.folders);
+          const { threads, archived } = await readThreads(s, scope, { strict: true });
+          const mine = threads.filter((t) => inScope(realPath(String(t.cwd || '')), scope));
+          const sections = await sectionsOf(s).catch((e) => { log(`threadSection/list: ${e.message}`); return []; });
+          return importOf(mine, archived, sections);
+        } catch (e) {
+          log(`import: ${e.message}`);
+          return null;
+        }
+      },
+      async unarchive(id) {
+        const s = await api.server();
+        await s.request('thread/unarchive', { threadId: String(id) });
+        api.fireSessions({ sessionId: String(id) });
+      },
+    },
+    onNotification(method, p) {
+      const id = String((p && p.threadId) || '');
+      if (!id) return;
+      if (method === 'thread/readState/changed' && p.readState) {
+        const was = receipts.get(id);
+        const mark = (rs) => !!(rs && rs.firstUnread && rs.firstUnread.type === 'threadStart');
+        receipts.set(id, p.readState);
+        if (mark(was) !== mark(p.readState)) api.fireSessions({ sessionId: id });
+      } else if (method === 'thread/name/updated') {
+        renames.set(id, { name: String(p.threadName || ''), at: Date.now() });
+      } else if (method === 'turn/completed') {
+        replies.delete(id);
+      }
+    },
+    dispose() { disposed = true; },
+  };
+}
+
+module.exports = { create, scopeOf, treeOf, inScope, within, importOf, lastEndOf, commonDirOf, treesOf,
+  LIST_SOURCES, BACKGROUND_SOURCES, SPAWNED_SOURCES, ALL_SOURCES, PINNED_SECTION, LIST_LIMIT, LIST_PAGES, FOLDER_PAGES, SYNC_READS };

@@ -12,10 +12,12 @@
  *
  * Messages from another conversation, and the notices and hand-offs a supervisor gets (src/notices.js), are not the
  * user's: each leaves lastUserAt alone, and a turn that had such a message and none from the user ends with
- * lastTurnByUser false in the snapshot. A turn OpenCode starts on its own, with no message, counts as the user's.
+ * lastTurnByUser false in the snapshot. A turn the agent starts on its own, with no message or with Claude Code's
+ * message that a background task ended, counts as the user's. A message that comes before its turnStart, as Codex
+ * sends it, counts in that turn.
  */
 const { EventEmitter } = require('events');
-const { supervisorOf, senderOf } = require('../ui/view-model');
+const { supervisorOf, senderOf, taskNoticeOf } = require('../ui/view-model');
 const { isNotice } = require('../notices');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
@@ -143,9 +145,15 @@ function createSessionManager(deps) {
     const at = num(ev.at) || now();
     switch (ev.type) {
       case 'turnStart':
-        e.state = 'working'; e.lastActiveAt = at; e.turnUser = false; e.turnPeer = false; break;
+        e.state = 'working'; e.lastActiveAt = at;
+        if (e.early) e.early = false; else { e.turnUser = false; e.turnPeer = false; }
+        break;
       case 'userMessage': {
         if (ev.synthetic === true) return;
+        /* A message that comes before its turn starts, as Codex sends it, belongs to the turn that starts next. */
+        if (e.state === 'stopped' && !e.early) { e.early = true; e.turnUser = false; e.turnPeer = false; }
+        /* Claude Code's word to the model that a background task ended: the turn it starts stays the user's. */
+        if (taskNoticeOf(ev.text)) { e.lastActiveAt = at; break; }
         const peer = senderOf(ev.text);
         const notice = !peer && !supervisorOf(ev.text) && isNotice(ev.text);
         if (peer || notice) e.turnPeer = true;
@@ -174,7 +182,7 @@ function createSessionManager(deps) {
         break;
       case 'turnEnd':
         e.asking.clear(); e.waitingTool = ''; e.waitingKind = '';
-        e.state = 'stopped'; e.lastActiveAt = at;
+        e.state = 'stopped'; e.lastActiveAt = at; e.early = false;
         e.lastTurnByUser = !(e.turnPeer && !e.turnUser);
         if (ev.reason !== 'aborted') { e.lastReplyAt = at; e.unseen = !looking(e.id); }
         break;
@@ -224,7 +232,7 @@ function createSessionManager(deps) {
         title: typeof info.title === 'string' ? info.title : '',
         lastUserAt: num(info.lastUserAt), lastReplyAt: num(info.lastReplyAt),
         lastActiveAt: num(info.lastActiveAt) || num(info.createdAt) || now(),
-        lastTurnByUser: true, turnUser: false, turnPeer: false,
+        lastTurnByUser: true, turnUser: false, turnPeer: false, early: false,
         unsub: () => {},
       };
       e.unsub = subscribe(conversation, (ev) => onEvent(e, ev));

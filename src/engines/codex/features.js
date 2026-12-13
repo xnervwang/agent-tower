@@ -1,0 +1,41 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The parts of the Codex engine kept in files of their own. Each module here exports create(api) and returns an
+ * object with any of these:
+ *   engine                    methods added to the engine, when it has none of that name
+ *   conversation(conv)        an object of methods added to each Conversation the engine makes, when it has none of
+ *                             that name
+ *   onNotification(m, p, ch)  each notification from any of this window's app-servers, after the open conversation
+ *                             it is for has had it; ch is the name of the channel whose app-server sent it
+ *   sessionInfo(info, t)      fields added to the row a listed conversation gets, from Codex's thread `t`
+ *   status()                  lines for Show Status: a string, an array of strings, or a Promise of either, each line
+ *                             starting with what it is about ("Codex wake-ups: ..."); the engine's statusRows()
+ *                             (src/engines/codex/status.js) puts them after its own
+ *   held(id, holder)          the engine did not open conversation `id` because another process holds it (holder as
+ *                             holders.js holderOfThread gives it, or null when this system cannot name it)
+ *   pending(id)               PendingItems of its own for conversation `id`, which pending.js adds to the list it
+ *                             sends once a turn is over
+ *   dispose()                 when the engine is disposed
+ * `api` is { ctx, log, server(channel), open, fireSessions(ev), holderOf(id, s), subAgentsOf(s, id), codexHomeOf(s),
+ * ownServers(), pick(channel), features }: open is the Map of this window's open conversations by id, and features the
+ * list of the others' objects.
+ */
+module.exports = [
+  require('./temporary'),
+  require('./account'),
+  require('./goals'),
+  require('./wakeup'),
+  require('./page-info'),
+  require('./status'),
+  /* The work plan plugin in Codex: installing, checking, trusting, the token mode, and taking over Codex Plus's. */
+  require('./plugin'),
+  require('./elsewhere'),
+  require('./pending'),
+  require('./session-list'),
+  require('./background'),
+  require('./native'),
+];

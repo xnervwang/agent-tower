@@ -48,6 +48,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | `agentPlus.chat.focusView` | `false` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.runInBackground` | `true` | [Chat pages](chat.md#conversations-in-the-background) |
+| `agentPlus.takeOverFromPlusExtensions` | `false` | [Supervisors](supervisor.md#see-which-extension-keeps-your-supervisors) |
 | `agentPlus.chat.pinPrompt` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.conversationBrief` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.tellOpenCodeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |
@@ -86,6 +87,8 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **New OpenCode Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Codex Conversation** | yes | | [Chat pages](chat.md#commands) |
+| **New Conversation in the Sidebar** | yes | The plus button in the title bar of the Agent Plus Chat view | [Chat pages](chat.md#commands) |
+| **Close the Sidebar's Conversation** | yes, while the sidebar shows a conversation | The close button in the title bar of the Agent Plus Chat view | [Chat pages](chat.md#commands) |
 | **Open Conversation** | yes | `Open in Agent Plus Chat` in the menu of a Claude Code or Codex row in the Conversations sidebar | [Chat pages](chat.md#commands) |
 | **Rename Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title | [Chat pages](chat.md#commands) |
 | **Fork Conversation** | yes, with a chat tab in front | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
@@ -99,6 +102,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **Show MCP Servers** | yes | | [Chat pages](chat.md#commands) |
 | **Show Logs** | yes | | [Chat pages](chat.md#commands) |
 | **Stop Background Conversations** | yes | | [Chat pages](chat.md#conversations-in-the-background) |
+| **Restart Background Host** | yes | | [Chat pages](chat.md#conversations-in-the-background) |
 | **Toggle Focus View** | yes, with a chat tab in front | Ctrl+Alt+F in a chat tab; the **Focus** button under the message box | [Chat pages](chat.md#commands) |
 | **Connect a Model Provider** | yes | `Connect a provider…` in a chat tab's model list | [Chat pages](chat.md#commands) |
 | **Sign In to Claude Code or Codex** | yes | | [Chat pages](chat.md#commands) |

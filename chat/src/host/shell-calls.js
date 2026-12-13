@@ -171,12 +171,15 @@ const pyStrip = (s) => s.replace(/^[\s\u0085]+|[\s\u0085]+$/g, '');
 const pyWords = (s) => s.split(/[\s\u0085]+/).filter(Boolean).join(' ');
 
 /*
- * The supervisor request one run of steward-relay.py writes through supervising.py, as { kind, text, fields }, the way
- * its main() and model() read their arguments; null for a run that writes none of the five kinds or that the script
- * would refuse as wrongly used. `text` is null when the script read standard input from something other than a
+ * The supervisor request one run of steward-relay.py writes, as { kind, text, fields }, the way its main() and model()
+ * read their arguments: one of the five kinds it writes through supervising.py, or close, open, resume or handoff,
+ * which it writes itself with the fields its stamped() gives them. null for a run that writes none of these or that
+ * the script would refuse as wrongly used. `text` is null when the script read standard input from something other than a
  * here-document on its line.
  */
 function relayRequest(args, stdin) {
+  /* A resume's message is optional, and without a here-document the script reads none. */
+  if (args.includes('--resume') && stdin === null) stdin = '';
   if (stdin === undefined) return null;
   const read = () => (stdin === null ? null : pyStrip(stdin));
   if (args.includes('--model')) {
@@ -217,11 +220,16 @@ function relayRequest(args, stdin) {
     }
     if (!FLAGS.includes(a) && !MODIFIERS.includes(a)) rest.push(a);
   }
-  if (list.includes('--confirmed') || list.includes('--windows') || list.includes('--temp')) return null;
+  if (list.includes('--windows') || (list.includes('--confirmed') && action !== '--close') || (list.includes('--temp') && action !== '--open')) return null;
   const asking = list.includes('--ask');
   if (asking && action !== '--take-lead') return null;
   const switching = SWITCHES.includes(action);
   const naming = action === '--take' || action === '--drop';
+  /* A handoff names no conversation; any argument is the plugin data folder. */
+  if (action === '--handoff') {
+    if (rest.length > 1 || (rest.length && !isAbs(rest[0]))) return null;
+    return { kind: 'handoff', text: read(), fields: {} };
+  }
   const unnamed = naming && rest.every(isAbs);
   let named = '';
   if (unnamed) {
@@ -240,6 +248,9 @@ function relayRequest(args, stdin) {
   if (naming) return { kind: 'manage', text: '', fields: { op: action.slice(2), key: target, value: '' } };
   if (action === '--take-lead') return { kind: 'take-lead', text: '', fields: { key: target, ask: asking } };
   if (action === '--hand-over') return { kind: 'hand-over', text: read(), fields: { key: target } };
+  if (action === '--close') return { kind: 'close', text: '', fields: { to: target, confirmed: list.includes('--confirmed') } };
+  if (action === '--open') return isAbs(target) ? { kind: 'open', text: read(), fields: { folder: target, temp: list.includes('--temp') } } : null;
+  if (action === '--resume') return { kind: 'resume', text: read(), fields: { to: target } };
   if (action === '' || action === '--rename') {
     return { kind: 'relay', text: read(), fields: { to: target, action: action ? 'rename' : 'send', asked: saidAt } };
   }

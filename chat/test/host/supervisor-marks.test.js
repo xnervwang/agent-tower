@@ -30,16 +30,17 @@ test('a conversation is a supervisor only while its entry looks after a conversa
   assert.deepEqual([...supervisorsIn(table)].sort(), [X, Y, Z]);
 });
 
-test('only this extension\'s keys count, and a broken entry is left out', () => {
+test('the keys of all three agents these pages run count, other keys and a broken entry are left out', () => {
   const table = { version: 5, stewards: {
     [CLAUDE]: { manages: [key(Y)] },
     'codex:019a2b3c-0000-7000-8000-000000000001': { all: true },
+    'gemini:abc': { all: true },
     'opencode-plus:': { all: true },
     [key(X)]: null,
     [key(Y)]: 'all',
     [key(Z)]: { manages: 'not a list', newSince: '1764000000000' },
   } };
-  assert.deepEqual([...supervisorsIn(table)], []);
+  assert.deepEqual([...supervisorsIn(table)].sort(), [CLAUDE, '019a2b3c-0000-7000-8000-000000000001'].sort());
   assert.deepEqual([...supervisorsIn(null)], []);
   assert.deepEqual([...supervisorsIn({ version: 5 })], []);
 });

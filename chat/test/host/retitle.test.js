@@ -251,3 +251,32 @@ test("OpenCode's stored title is compared with the record before the checks: a t
   assert.match(a.reason, /^the user named this conversation/);
   assert.deepEqual([t.record().by, t.record().title], ['user', 'Renamed in the terminal']);
 });
+
+test('a Claude Code conversation renames itself with retitle.py from its Bash tool, and a Codex one with the work plan server\'s set_title', async () => {
+  const CC = '3f2b6c1e-0000-4000-8000-0000000000cc';
+  const CX = '019b0000-0000-7000-8000-0000000000c1';
+  const run = async (engine, id, agent, emit) => {
+    const plans = fs.mkdtempSync(path.join(os.tmpdir(), 'na-retitle-'));
+    fs.mkdirSync(path.join(plans, 'retitle'));
+    const renamed = [];
+    const records = createTitleRecords({ dir: () => plans });
+    const r = createRetitles({ engine, dir: () => plans, ids: () => [id], rename: async (i, title) => { renamed.push([i, title]); }, records, confirmMs: 200, pollMs: 60000 });
+    const conv = conversation();
+    r.track(id, conv);
+    emit(conv);
+    fs.writeFileSync(path.join(plans, 'retitle', `${KEY}.json`), JSON.stringify({ format: 1, key: KEY, agent, sessionId: id, title: 'Parser rewrite', at: Date.now(), via: 'command' }));
+    await r.take(`${KEY}.json`);
+    r.dispose();
+    const file = path.join(plans, 'retitle', `${KEY}.result.json`);
+    return [fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).outcome : null, renamed];
+  };
+  const bash = (command) => (conv) => conv.emit({ type: 'toolCall', id: 'b1', name: 'Bash', input: { command } });
+  const SCRIPT = 'python3 ~/.claude/plugins/marketplaces/agent-plus/agent-work-plan/hooks/retitle.py';
+  assert.deepEqual(await run('claude', CC, 'Claude Code', bash(`${SCRIPT} <<'EOF'\n  Parser rewrite\nEOF`)), ['done', [[CC, 'Parser rewrite']]]);
+  assert.deepEqual((await run('claude', CC, 'Claude Code', bash(`${SCRIPT} --asked <<'EOF'\nParser rewrite\nEOF`)))[0], 'refused', 'an --asked command does not confirm a request without asked');
+  assert.deepEqual((await run('claude', CC, 'Claude Code', (conv) => conv.emit({ type: 'toolCall', id: 't1', name: 'set_title', input: { title: 'Parser rewrite' } })))[0], 'refused',
+    'a Claude Code conversation does not rename itself with a tool of that name');
+  assert.deepEqual(await run('codex', CX, 'Codex', (conv) => conv.emit({ type: 'toolCall', id: 't1', name: 'work_plan_set_title', input: { title: 'Parser rewrite' } })), ['done', [[CX, 'Parser rewrite']]]);
+  assert.deepEqual(await run('codex', CX, 'OpenCode', (conv) => conv.emit({ type: 'toolCall', id: 't1', name: 'work_plan_set_title', input: { title: 'Parser rewrite' } })), [null, []],
+    'a request another agent\'s plugin wrote is left alone');
+});

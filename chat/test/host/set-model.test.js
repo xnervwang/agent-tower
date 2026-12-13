@@ -141,3 +141,22 @@ test('the notice in English and in Chinese, as the supervisor badge picks its la
     'Supervisor "Codex lead" changed the model of "Docs pass" to Model C, as you asked.');
   assert.deepEqual([languageOf('auto', 'zh-cn'), languageOf('auto', 'en'), languageOf('chinese', 'en'), languageOf('english', 'zh-tw')], ['zh', 'en', 'zh', 'en']);
 });
+
+test('a Claude Code conversation takes only Claude Code\'s models, named as the picker names them', async (t) => {
+  const CL = { id: 'claude/sonnet', invokeId: 'sonnet', name: 'Sonnet', providerId: 'claude' };
+  const CC = '3f2b6c1e-0000-4000-8000-0000000000cc';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-set-model-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const conv = conversation(A.id, '');
+  conv.modelName = 'claude/opus';
+  const files = createModelFiles({ dir: () => dir, models: () => [A, CL], now: () => 1765555200000 });
+  const s = createSetModel({ manager: { get: (id) => (id === CC ? { conversation: conv, state: 'stopped', title: 'Night desk' } : null) },
+    models: async () => [A, B, CL], engineOf: (id) => (id === CC ? 'claude' : 'opencode'), files, keep: async () => true, title: () => 'Night desk',
+    notify: () => {}, language: () => 'en', now: () => 1765555300000, log: () => {} });
+  const no = await s.setModel(CC, { model: A.id, by: BY });
+  assert.deepEqual([no.outcome, no.reason], ['refused', 'Claude Code does not offer amazon-bedrock/model-a; it can switch to: Sonnet (claude/sonnet)']);
+  EFFORTS[CL.id] = [];
+  const yes = await s.setModel(CC, { model: 'claude/sonnet', by: BY });
+  assert.deepEqual([yes.outcome, conv.calls[0]], ['set', ['setModel', 'claude/sonnet']]);
+  delete EFFORTS[CL.id];
+});

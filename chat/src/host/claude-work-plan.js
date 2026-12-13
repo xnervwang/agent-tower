@@ -27,6 +27,7 @@
  */
 const plan = require('../claude-workplan');
 const switchRecord = require('../shared/switch-record');
+const takeOver = require('../../../src/take-over');
 const tokenMode = require('../shared/token-mode');
 const hookSettings = require('../shared/hook-settings');
 const runtime = require('../shared/python-runtime');
@@ -55,6 +56,9 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   const trusted = () => vscode.workspace.isTrusted !== false;
   const program = () => (claude !== undefined ? claude : findProgram({ env }));
   const state = () => switchRecord.read('claude', { home });
+  /* Nothing here writes the switch record, Claude Code's plugin settings or the plans' folder unless the user turned the
+     take-over on (src/take-over.js). */
+  const allowed = () => takeOver.allowed(vscode);
 
   function runs(id) {
     const key = KEYS[id];
@@ -71,7 +75,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   };
 
   function writeSettings() {
-    if (!trusted() || state() !== 'agent-plus') return false;
+    if (!trusted() || !allowed() || state() !== 'agent-plus') return false;
     try {
       const wrote = hookSettings.writeHookSettings(plan.planDir(config), values(), { marker: storage });
       if (wrote) log(`Claude Code work plan settings: ${JSON.stringify(values())}`);
@@ -81,7 +85,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
 
   /* The reader's zone for tell-time-zone.py. */
   function writeZone(zone) {
-    if (!zone || !trusted() || state() !== 'agent-plus') return false;
+    if (!zone || !trusted() || !allowed() || state() !== 'agent-plus') return false;
     try { return hookSettings.writeClientZone(plan.planDir(config), zone); } catch (e) { log(`writing the time zone for Claude Code failed: ${e.message}`); return false; }
   }
 
@@ -103,7 +107,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
 
   /* One pass; a pass already running is waited for rather than run twice. */
   function sync({ by = 'host' } = {}) {
-    if (!trusted()) return Promise.resolve(null);
+    if (!trusted() || !allowed()) return Promise.resolve(null);
     if (running) return running;
     running = (async () => {
       if (!python) await locate();
@@ -139,7 +143,8 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
 
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (Object.values(KEYS).some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e)) writeSettings();
-    if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (state() === 'agent-plus') followMode().catch(() => {}); }
+    if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (allowed() && state() === 'agent-plus') followMode().catch(() => {}); }
+    if (takeOver.affects(e) && allowed()) { if (started) sync(); else start(); }
   }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));
 

@@ -15,17 +15,26 @@
  *   "fail"      fails with a context window error
  *   "edit <f>"  asks to change line 2 of file <f> and reports the change as applied or declined
  *   otherwise   reasons, replies with text, runs a command, changes a file, updates the plan and reports usage
+ * FAKE_CODEX_RESUME_POLICY is the JSON of the { approvalPolicy, sandbox } thread/resume reports.
  * FAKE_CODEX_THREAD_MODEL is the model thread/read and thread/resume give a thread it has not started (gpt-test
  * without it), and
- * FAKE_CODEX_SKILLS the JSON of config.toml's skills.config list that config/read gives.
+ * FAKE_CODEX_SKILLS the JSON of config.toml's skills.config list that config/read gives. FAKE_CODEX_CHILD is
+ * "<parent>:<child>", a sub-agent that thread/list gives for ancestorThreadId <parent>. Asked for the folder
+ * /old-project, thread/list gives one conversation that its list of the newest does not have.
  * FAKE_CODEX_HELD names a thread whose resume fails with the error Codex gives when another process holds it, and
  * FAKE_CODEX_RELEASING one whose first resume fails that way and whose next one succeeds, as when an exiting process lets
  * the lock go. FAKE_CODEX_UNKEPT names threads, separated by commas, that Codex has no record of, as one started by an
  * earlier app-server and sent no message.
+ * FAKE_CODEX_EXTRA names modules, separated by the path delimiter, that answer more methods before these do (one for
+ * each part of the engine that needs them, under test/fake-codex/): each exports handle(method, params, fake) and
+ * returns true when it answered. `fake` is { reply, fail, send, threads, thread, uuid, ask }.
  */
 const fs = require('fs');
+const path = require('path');
 
 const logFile = process.env.FAKE_CODEX_LOG || '';
+/* The approval policy and sandbox thread/start reports, and thread/resume unless FAKE_CODEX_RESUME_POLICY gives others. */
+const ASKING = Object.freeze({ approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
 const held = process.env.FAKE_CODEX_HELD || '';
 const releasing = process.env.FAKE_CODEX_RELEASING || '';
 let released = false;
@@ -98,11 +107,14 @@ async function runTurn(threadId, turnId, text) {
   n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
 }
 
+const extras = (process.env.FAKE_CODEX_EXTRA || '').split(path.delimiter).filter(Boolean).map((f) => require(f));
+
 function handle(msg) {
   const { id, method, params = {} } = msg;
   const reply = (result) => send({ id, result });
   const fail = (message) => send({ id, error: { code: -32600, message } });
   note(method, params);
+  for (const x of extras) if (x.handle(method, params, { reply, fail, send, threads, thread, uuid, ask })) return undefined;
   switch (method) {
     case 'initialize': return reply({ userAgent: 'fake/0.0.1', codexHome: process.env.CODEX_HOME || '/nowhere', platformFamily: 'unix', platformOs: 'linux' });
     case 'model/list': return reply({ data: [
@@ -112,7 +124,7 @@ function handle(msg) {
       { id: 'gpt-mini', model: 'gpt-mini', displayName: 'GPT Mini', isDefault: false, hidden: false, inputModalities: ['text'], defaultReasoningEffort: 'low',
         supportedReasoningEfforts: [{ reasoningEffort: 'low', description: '' }, { reasoningEffort: 'medium', description: '' }] },
     ], nextCursor: null });
-    case 'thread/start': { const t = thread(uuid(), params.cwd || '/w'); threads.set(t.id, t); return reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium' }); }
+    case 'thread/start': { const t = thread(uuid(), params.cwd || '/w'); threads.set(t.id, t); return reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...ASKING }); }
     case 'thread/resume': {
       if (params.threadId === held) return fail(`failed to acquire thread writer lock: thread ${held} already has an active writer`);
       if (params.threadId === releasing && !released) {
@@ -123,9 +135,20 @@ function handle(msg) {
       const t = thread(params.threadId, '/w', [{ id: 't0', status: 'completed', startedAt: 1797000000, completedAt: 1797000050, error: null,
         items: [{ type: 'userMessage', id: 'u0', content: [{ type: 'text', text: 'Earlier question', text_elements: [] }] }, { type: 'agentMessage', id: 'a0', text: 'Earlier answer' }] }]);
       threads.set(t.id, t);
-      return reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: process.env.FAKE_CODEX_THREAD_MODEL || 'gpt-test', modelProvider: 'test', reasoningEffort: 'high' });
+      return reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: process.env.FAKE_CODEX_THREAD_MODEL || 'gpt-test', modelProvider: 'test', reasoningEffort: 'high',
+        ...(process.env.FAKE_CODEX_RESUME_POLICY ? JSON.parse(process.env.FAKE_CODEX_RESUME_POLICY) : ASKING) });
     }
-    case 'thread/list': return reply({ data: [{ ...thread('01a2ffff-0000-7000-8000-000000000001', '/w'), name: 'Parser fix', status: { type: 'active', activeFlags: ['waitingOnApproval'] } }], nextCursor: null });
+    case 'thread/list': {
+      if (params.ancestorThreadId) {
+        const [parent, child] = (process.env.FAKE_CODEX_CHILD || '').split(':');
+        return reply({ data: parent && parent === params.ancestorThreadId ? [{ ...thread(child, '/w'), parentThreadId: parent }] : [], nextCursor: null });
+      }
+      if (params.cwd) {
+        const cwds = [].concat(params.cwd);
+        return reply({ data: cwds.includes('/old-project') ? [{ ...thread('01a2ffff-0000-7000-8000-0000000000f0', '/old-project'), name: 'From last year' }] : [], nextCursor: null });
+      }
+      return reply({ data: [{ ...thread('01a2ffff-0000-7000-8000-000000000001', '/w'), name: 'Parser fix', status: { type: 'active', activeFlags: ['waitingOnApproval'] } }], nextCursor: null });
+    }
     case 'thread/read':
       if (unkept.has(params.threadId)) return fail(`no rollout found for thread id ${params.threadId}`);
       return reply({ thread: threads.get(params.threadId) || { ...thread(params.threadId, '/w'), model: process.env.FAKE_CODEX_THREAD_MODEL || 'gpt-test' } });

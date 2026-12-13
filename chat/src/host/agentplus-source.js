@@ -7,7 +7,8 @@
  * This extension's conversations as a source of Agent Plus (xnervwang.agent-plus, protocol 1; its docs/protocol.md).
  *
  *   tabs            a chat tab is a custom editor of agentpluschat-session:/<session id> (src/host/chat-editor.js), so the
- *                   session id is in the tab itself and sessionForTab never has to answer '' for one of ours
+ *                   session id is in the tab itself and sessionForTab never has to answer '' for one of ours. The
+ *                   sidebar's conversation (src/host/chat-sidebar.js) is in no tab: shows() and shownIn() tell it
  *   conversations   the OpenCode ones open in this window (src/host/session-manager.js); one not open here is not
  *                   running; listAllConversations() adds those of the other windows on this machine
  *                   (src/host/window-states.js). src/host/engine-source.js lists the Claude Code and Codex ones, for
@@ -48,6 +49,10 @@ const CORE_ID = 'xnervwang.agent-plus';
 const VIEW_TYPE = `${brand.prefix}.chat`;
 const SCHEME = 'agentpluschat-session';
 const EXTENSION_ID = `${brand.publisher}.${brand.packageName}`;
+/* The source's label, which Agent Plus shows as the agent's name: in its notifications, the Work plan view, the
+   Conversations hovers and the New bar. The source's conversations are OpenCode's, as the Claude Code and Codex sources
+   are named after their agents (src/host/engine-source.js). */
+const LABEL = 'OpenCode';
 /* Agent Plus waits ten seconds for a prefill and takes no answer as 'uncertain'; this answers a little before that. */
 const PREFILL_MS = 9500;
 /* How long draft() may take to put a message in the box. */
@@ -134,12 +139,15 @@ function emitter() {
  *   deliver(sessionId, text)  optional: used instead of manager.send; it also has the conversation's pages show the
  *                      message queued while a turn runs
  *   planDir()          the plans folder (src/workplan planDir)
+ *   stoppedWithPlans() optional: Promise of [{ sessionId, title, cwd, lastActiveAt }], conversations not open here whose
+ *                      plan file exists, from the list already read
  *   planPath(id)       optional: src/workplan planPath
  *   brief()            optional: whether the conversations keep a brief in their plans now
  *   planNotice()       optional: null or the row Agent Plus shows above the plan (a missing Python, say)
  *   logo()             { light, dark } Uris, or null
- *   reveal(sessionId)  Promise<boolean>: bring its tab in this window to the front
+ *   reveal(sessionId)  Promise<boolean>: bring its tab, or the sidebar showing it, in this window to the front
  *   openHere(sessionId)  Promise<boolean>: open it in this window
+ *   shownIn(sessionId) optional: 'sidebar' for the conversation the sidebar shows (src/host/chat-sidebar.js), else 'tab'
  *   prefill(sessionId, text, deadline)  optional, and needed for the 'prefill' feature: Promise<{ outcome, reason? }>;
  *                      puts `text` in its message box without sending it, answering by `deadline`, a Date.now() value
  *   trusted()          whether the workspace is trusted
@@ -221,11 +229,11 @@ function createAgentPlusSource(deps) {
   const source = {
     protocol: PROTOCOL,
     get features() {
-      return ['shows', 'openHere', ...(briefOn() ? ['brief'] : []), ...(canPrefill ? ['prefill'] : []), ...(messages ? ['messages'] : []),
+      return ['shows', 'shownIn', 'openHere', ...(briefOn() ? ['brief'] : []), ...(canPrefill ? ['prefill'] : []), ...(messages ? ['messages'] : []),
         ...(supervise ? ['supervise'] : []), ...(typeof deps.setModel === 'function' ? ['setModel'] : []), ...(deps.sessions ? deps.sessions.features : [])];
     },
     id: ownId.current(),
-    label: brand.displayName,
+    label: LABEL,
     extensionId: EXTENSION_ID,
     get logo() { try { return deps.logo ? deps.logo() : null; } catch (_) { return null; } },
     planDir: () => deps.planDir(),
@@ -252,8 +260,21 @@ function createAgentPlusSource(deps) {
       return front === sessionId;
     },
 
+    /* The ones open here, and stopped ones with a plan file (deps.stoppedWithPlans): Agent Plus keeps those whose plans
+       have open rows in its Conversations view. */
     async listConversations() {
-      return own();
+      const here = own();
+      if (typeof deps.stoppedWithPlans !== 'function') return here;
+      let more = [];
+      try { more = await deps.stoppedWithPlans(); } catch (_) { more = []; }
+      const seen = new Set(here.map((c) => c.sessionId));
+      for (const c of Array.isArray(more) ? more : []) {
+        if (!c || typeof c.sessionId !== 'string' || seen.has(c.sessionId) || !ownsId(c.sessionId) || hiddenId(c.sessionId)) continue;
+        seen.add(c.sessionId);
+        here.push({ sessionId: c.sessionId, title: String(c.title || 'New conversation').slice(0, 200), cwd: String(c.cwd || ''), state: 'idle',
+          activity: 'stopped', unseen: false, running: false, lastActiveAt: Number(c.lastActiveAt) || 0 });
+      }
+      return here;
     },
 
     async listAllConversations() {
@@ -272,6 +293,11 @@ function createAgentPlusSource(deps) {
     },
 
     shows(sessionId) { return typeof sessionId === 'string' && !!deps.manager.panelOf(sessionId); },
+
+    shownIn(sessionId) {
+      if (!source.shows(sessionId)) return '';
+      try { return deps.shownIn ? deps.shownIn(sessionId) : 'tab'; } catch (_) { return ''; }
+    },
 
     openHere(sessionId) {
       if (!trusted() || !sessionOfUri(uriOf(String(sessionId || '')))) return Promise.resolve(false);

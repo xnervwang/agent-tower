@@ -108,6 +108,9 @@ function withModelChoice(inner, deps) {
       if (typeof inner.dispose === 'function') inner.dispose();
     },
   };
+  /* What only some engines' conversations offer (src/engines/contract.js): the information box's own rows, and
+     compacting the conversation now. Absent when the engine's conversation has none. */
+  for (const name of ['info', 'compact']) if (typeof inner[name] === 'function') facade[name] = (...a) => inner[name](...a);
   return facade;
 }
 

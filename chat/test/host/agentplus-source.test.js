@@ -45,9 +45,9 @@ test('identity members', () => {
   const { source } = make(fakeManager());
   assert.strictEqual(source.protocol, 1);
   assert.strictEqual(source.id, 'opencode-plus');
-  assert.strictEqual(source.label, 'Agent Plus');
+  assert.strictEqual(source.label, 'OpenCode');
   assert.strictEqual(source.extensionId, 'xnervwang.agent-plus');
-  assert.deepStrictEqual(source.features, ['shows', 'openHere']);
+  assert.deepStrictEqual(source.features, ['shows', 'shownIn', 'openHere']);
   assert.strictEqual(source.logo.light.fsPath, '/ext/l.svg');
   assert.strictEqual(source.planDir(), '/home/u/.agent-plus-chat/plans');
   assert.strictEqual(source.planPath(A), path.join('/home/u/.agent-plus-chat/plans', `${A}.json`));
@@ -62,7 +62,7 @@ test('setModel: listed with its feature, passed on, and always answered with eve
   let answer = async () => ({ outcome: 'set', reason: '', model: 'p/b', effort: 'high', label: 'B', from: { model: 'p/a', effort: 'low' } });
   let trusted = true;
   const { source } = make(fakeManager(), { trusted: () => trusted, setModel: (id, args) => { asked.push([id, args]); return answer(); } });
-  assert.deepStrictEqual(source.features, ['shows', 'openHere', 'setModel']);
+  assert.deepStrictEqual(source.features, ['shows', 'shownIn', 'openHere', 'setModel']);
   const args = { model: 'p/b', effort: 'high', by: { key: 'codex:s1', title: 'Lead' }, shown: true };
   assert.deepStrictEqual(await source.setModel(A, args), { outcome: 'set', reason: '', model: 'p/b', effort: 'high', label: 'B', from: { model: 'p/a', effort: 'low' } });
   assert.deepStrictEqual(asked, [[A, args]]);
@@ -266,9 +266,9 @@ test('plan members: planPath and planNotice from deps, and brief listed only whi
   const { source } = made;
   assert.strictEqual(source.planPath('ses_abcdefgh12'), '/p/ses_abcdefgh12.json');
   assert.strictEqual(source.planPath(A), null);
-  assert.deepStrictEqual(source.features, ['shows', 'openHere']);
+  assert.deepStrictEqual(source.features, ['shows', 'shownIn', 'openHere']);
   brief = true;
-  assert.deepStrictEqual(source.features, ['shows', 'openHere', 'brief']);
+  assert.deepStrictEqual(source.features, ['shows', 'shownIn', 'openHere', 'brief']);
   assert.strictEqual(source.planNotice(), null);
   let fired = 0;
   source.onDidChangePlanNotice(() => { fired++; });
@@ -277,6 +277,6 @@ test('plan members: planPath and planNotice from deps, and brief listed only whi
   assert.strictEqual(fired, 1);
   assert.strictEqual(source.planNotice().title, 'Work plans need Python 3');
   const broken = make(fakeManager(), { brief: () => { throw new Error('x'); }, planNotice: () => { throw new Error('y'); } }).source;
-  assert.deepStrictEqual(broken.features, ['shows', 'openHere']);
+  assert.deepStrictEqual(broken.features, ['shows', 'shownIn', 'openHere']);
   assert.strictEqual(broken.planNotice(), null);
 });

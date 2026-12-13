@@ -31,10 +31,12 @@
  *   owns(id)                   whether a conversation id is this engine's (a boolean or a Promise of one). Asked only
  *                              for an id the router has not seen listed or created, such as a tab VS Code restored,
  *                              which may be a conversation the engine started and that has had no message yet.
- *   listSessions()             Promise of the engine's conversations, each SessionInfo: { id, title, cwd, createdAt,
+ *   listSessions(opts)         Promise of the engine's conversations, each SessionInfo: { id, title, cwd, createdAt,
  *                              lastActiveAt, status: 'working' | 'waiting' | 'idle', waitingFor?: { kind: 'permission' |
  *                              'question', tool }, lastUserAt, lastReplyAt }, times in epoch milliseconds, plus
- *                              `channel`, the channel the conversation last ran on, if the engine knows
+ *                              `channel`, the channel the conversation last ran on, if the engine knows. opts, when
+ *                              given, is { folders }: the folders whose conversations the caller wants, which an engine
+ *                              that lists only its newest conversations lists in full
  *   onDidChangeSessions(fn)    { dispose }; fn({ sessionId }) when one changes, fn({}) when the list does
  *   createSession(cwd, opts)   Promise of a new Conversation. opts: { model?, channel?, effort? }, `model` without the
  *                              engine's prefix and `channel` a name from ctx.channels(). The program may start only
@@ -193,6 +195,12 @@
  *                    'running' until the process exits, then 'done'.
  *   pending          everything the conversation still waits for once its turn is over, each a PendingItem, sent whole
  *                    each time it changes and empty once nothing is left (see "In the conversation host" above).
+ *   other            something of the agent's own that no type above carries, kept rather than dropped: `kind` is the
+ *                    agent's own name for it (a Codex notification's method, for one), `title` one line for the user,
+ *                    `text` and `detail` (any JSON) what opening the row shows. An event with the `id` of an earlier one
+ *                    replaces it, so an item that changes (`status` running, then done or failed) stays one row. The
+ *                    page draws every kind it has no drawing of its own for as a plain row; agents list the kinds worth
+ *                    a drawing of their own with the page's owners.
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, attachments?: Attachment[], messageId?: string } |
@@ -214,7 +222,8 @@
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string } |
  *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent } |
  *   { type: 'background', id: string, kind: 'shell', title: string, status: 'running' | 'done', pid?: number, at: number } |
- *   { type: 'pending', items: PendingItem[] }
+ *   { type: 'pending', items: PendingItem[] } |
+ *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', at: number }
  * )} AgentEvent
  */
 

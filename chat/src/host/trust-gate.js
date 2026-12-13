@@ -5,13 +5,13 @@
 'use strict';
 /*
  * Restricted Mode. Until the workspace is trusted the extension starts no OpenCode and no conversation, writes no file
- * and registers no Agent Plus source. It registers stand-ins that tell the user to trust the workspace: its commands and
- * its chat editor. Once trust is granted they give way to the real ones without a reload, and a chat tab already open is
- * handed to the real chat editor. Agent Plus's session list shows its own note that some agents start only once the
- * workspace is trusted.
+ * and registers no Agent Plus source. It registers stand-ins that tell the user to trust the workspace: its commands, its
+ * chat editor and its sidebar view. Once trust is granted they give way to the real ones without a reload, and a chat
+ * tab or sidebar view already open is handed to the real one. Agent Plus's session list shows its own note that some
+ * agents start only once the workspace is trusted.
  *
- * The chat editor is registered here in every case, since VS Code takes one provider per view type; start() hands it
- * the real provider through useEditor().
+ * The chat editor and the sidebar view are registered here in every case, since VS Code takes one provider per view
+ * type and view id; start() hands them the real providers through useEditor() and useView().
  */
 const crypto = require('crypto');
 const brand = require('../brand');
@@ -44,10 +44,11 @@ document.getElementById('manage').addEventListener('click', () => vscode.postMes
  * deps:
  *   vscode
  *   viewType      agentPlus.chat.chat (the chat editor)
+ *   views         optional: the ids of the sidebar's webview views (src/host/chat-sidebar.js)
  *   commands      the ids of the commands package.json contributes
  *   log(line)     optional
  */
-function createTrustGate({ vscode, viewType, commands, log = () => {} }) {
+function createTrustGate({ vscode, viewType, views = [], commands, log = () => {} }) {
   const subs = [];
   let real = null;
   /* Chat tabs showing the Restricted Mode page: panel -> { document, off: [disposables] }. */
@@ -69,6 +70,24 @@ function createTrustGate({ vscode, viewType, commands, log = () => {} }) {
     },
   };
   subs.push(vscode.window.registerCustomEditorProvider(viewType, provider, { supportsMultipleEditorsPerDocument: false, webviewOptions: { retainContextWhenHidden: true } }));
+
+  /* The same for the sidebar's views: view -> [disposables] while one shows the Restricted Mode page. */
+  let realView = null;
+  const waitingViews = new Map();
+  const viewProvider = {
+    resolveWebviewView(view, ctx, token) {
+      if (realView) return realView.resolveWebviewView(view, ctx, token);
+      view.webview.options = { enableScripts: true };
+      view.webview.html = page();
+      const off = [
+        view.webview.onDidReceiveMessage((m) => { if (m && m.type === 'manageTrust') Promise.resolve(vscode.commands.executeCommand(TRUST_COMMAND)).catch(() => {}); }),
+        view.onDidDispose(() => { waitingViews.delete(view); for (const d of off) d.dispose(); }),
+      ];
+      waitingViews.set(view, off);
+      return undefined;
+    },
+  };
+  for (const id of views) subs.push(vscode.window.registerWebviewViewProvider(id, viewProvider, { webviewOptions: { retainContextWhenHidden: true } }));
 
   const trusted = () => vscode.workspace.isTrusted !== false;
   const tell = () => {
@@ -108,7 +127,17 @@ function createTrustGate({ vscode, viewType, commands, log = () => {} }) {
         Promise.resolve().then(() => real.resolveCustomEditor(document, panel)).catch((e) => log(`opening a chat tab once trusted: ${(e && e.message) || e}`));
       }
     },
+    useView(real) {
+      realView = real;
+      const shown = [...waitingViews];
+      waitingViews.clear();
+      for (const [view, off] of shown) {
+        for (const d of off) d.dispose();
+        Promise.resolve().then(() => realView.resolveWebviewView(view)).catch((e) => log(`opening the sidebar once trusted: ${(e && e.message) || e}`));
+      }
+    },
     waiting: () => waiting.size,
+    waitingViews: () => waitingViews.size,
     dispose() { for (const d of subs.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } } },
   };
 }
