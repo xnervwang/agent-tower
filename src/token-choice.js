@@ -62,9 +62,10 @@ const PLUGIN_NOTES = Object.freeze(['image note', 'supervisor note']);
 const SKILL_SEARCH_NAME = 'skill search';
 const skillSearchItem = (value) => (value === 'auto' ? `${SKILL_SEARCH_NAME} (auto)` : SKILL_SEARCH_NAME);
 
-/* Agent Plus's chat pages have a time-zone setting for each agent. Where the two differ, each is named with its agent,
+/* Agent Plus's chat pages have a time-zone setting for each agent. Where they differ, each is named with its agent,
    so the hover does not list Agent Plus both as adding the note and as leaving it out. */
-const CHAT_AGENT_OF = Object.freeze({ 'agentPlus.chat.tellOpenCodeYourTimeZone': 'OpenCode', 'agentPlus.chat.tellClaudeYourTimeZone': 'Claude Code' });
+const CHAT_AGENT_OF = Object.freeze({ 'agentPlus.chat.tellOpenCodeYourTimeZone': 'OpenCode', 'agentPlus.chat.tellClaudeYourTimeZone': 'Claude Code',
+  'agentPlus.chat.tellCodexYourTimeZone': 'Codex' });
 
 /*
  * What runs in `mode`, as [on, off] lists of feature names, for the extensions in `installed` (ids), or for all of them

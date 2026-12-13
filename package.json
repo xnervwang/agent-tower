@@ -1143,6 +1143,18 @@
           "scope": "application",
           "markdownDescription": "Skills Codex is to leave out of its list, and not run even when named with `$name`, in conversations started or opened here. Name a plugin's skill with its plugin in front, as `Plugin-name:skill-name`; the skill's own name alone does not match it. Codex's `config.toml` is not changed."
         },
+        "agentPlus.chat.codex.wakeUps": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Send each Codex conversation open in this window the wake-ups it set with the work plan's `set_wakeup` tool, each when it is due and the conversation is idle. Used only while `#agentPlus.tokenMode#` is Custom."
+        },
+        "agentPlus.chat.codex.detachedEndNotices": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Tell a Codex conversation open in this window, in a turn of its own, when a command it left running detached (with `nohup` or `setsid`, or a `codex exec`) is no longer running. Linux only. Used only while `#agentPlus.tokenMode#` is Custom."
+        },
         "agentPlus.chat.workPlan": {
           "type": "boolean",
           "default": true,
@@ -1230,6 +1242,12 @@
           "default": true,
           "scope": "application",
           "markdownDescription": "Tell Claude Code your time zone when it differs from that of the machine Claude Code runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentPlus.tokenMode#` is Custom."
+        },
+        "agentPlus.chat.tellCodexYourTimeZone": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Tell Codex your time zone when it differs from that of the machine Codex runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentPlus.tokenMode#` is Custom."
         }
       }
     },
