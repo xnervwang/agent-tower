@@ -337,8 +337,14 @@ function start(context, log, gate, channel, core) {
   subs.push(messageChecks);
   const superviseChecks = createSuperviseChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log });
   subs.push(superviseChecks);
-  const temps = temporary.createTemporary({ sourceId: ap.ID, log });
-  subs.push(temps);
+  /* Which conversations are temporary, under the source each belongs to: OpenCode's under this window's source id,
+     attached to Agent Plus once that source is registered (below); Claude Code's and Codex's under the ids of their
+     sources, attached now, whichever extension registers those sources. */
+  const temporaries = temporary.createTemporaries({ sources: { opencode: ap.ID, ...Object.fromEntries(engineAgents.AGENTS.map((a) => [a.engine, a.id])) },
+    engineOf: (id) => backend.engineOf(id), log });
+  subs.push(temporaries);
+  const temps = temporaries.of('opencode');
+  if (core) for (const a of engineAgents.AGENTS) temporaries.of(a.engine).attach(core);
   const crowns = createSupervisorMarks({ log });
   subs.push(crowns);
   crowns.check();
@@ -1011,7 +1017,10 @@ function start(context, log, gate, channel, core) {
 
   /*
    * Replaces a tab restored after a reload whose conversation its program never kept (an engine's notKept error, which
-   * Codex gives for one that had no message) with a new conversation of the same engine.
+   * Codex gives for one that had no message) with a new conversation of the same engine. The new one is temporary when
+   * Agent Plus still has the old one registered as temporary: the error's `temporary` says only how the old one was
+   * started, and Keep before its first message took it off Agent Plus's record. This window then registers the new one
+   * itself, as no create action answers its id to Agent Plus.
    */
   function replaceNotKept(id, e) {
     const tabs = chatTabs(id);
@@ -1020,7 +1029,9 @@ function start(context, log, gate, channel, core) {
     log(`${id} was never kept by ${e.engine || 'its program'}; starting a new conversation in its place`);
     setTimeout(async () => {
       try {
-        const next = await newConversationId({ engine: e.engine || '', temporary: e.temporary === true, where: inSidebar && !tabs.length ? 'sidebar' : 'tab' });
+        const temp = e.temporary === true && (e.engine ? temporaries.of(e.engine) : temporaries.forId(id)).registered(id);
+        const next = await newConversationId({ engine: e.engine || '', temporary: temp, where: inSidebar && !tabs.length ? 'sidebar' : 'tab' });
+        if (next && temp) temporaries.forId(next).answered(next);
         if (next) for (const t of chatTabs(id)) await vscode.window.tabGroups.close(t, true);
       } catch (err) { log(`replacing ${id} failed: ${(err && err.message) || err}`); }
     }, 0);
@@ -1038,6 +1049,9 @@ function start(context, log, gate, channel, core) {
     const engine = asked || setting;
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
+    /* Codex records which conversations it started as temporary (src/engines/codex/temporary.js); the other engines
+       ignore it. */
+    if (temp) opts.temporary = true;
     /* The tab opens once the agent has made the conversation, which in a window's first one waits for the agent's
        program to start; the status bar says so meanwhile. */
     const making = backend.createSession(folder(), opts);
@@ -1051,7 +1065,7 @@ function start(context, log, gate, channel, core) {
     noteVersion();
     titleRecords.noteCreated(s.id);
     made.set(s.id, s);
-    if (temp) temps.starting(s.id);
+    if (temp) temporaries.of(engine).starting(s.id);
     return (await openSession(s.id, where)) || temp ? s.id : '';
   }
   const newConversation = () => newConversationId().then((id) => !!id);
@@ -1129,19 +1143,19 @@ function start(context, log, gate, channel, core) {
     ownWindow: (id) => locks.ownWindow(id),
     label: (s) => {
       const t = marks.withMarks(s.title, { steward: crowns.has(s.sessionId), unseen: s.unseen, envelope: envelope.envelope(vscode) });
-      return temps.is(s.sessionId) ? marks.withTemporary(t) : t;
+      return temporaries.is(s.sessionId) ? marks.withTemporary(t) : t;
     },
     titleOf: (id) => {
       const t = titleOf(id);
       if (!t) return t;
       const crowned = crowns.has(id) ? marks.withMarks(t, { steward: true }) : t;
-      return temps.is(id) ? marks.withTemporary(crowned) : crowned;
+      return temporaries.is(id) ? marks.withTemporary(crowned) : crowned;
     },
     iconFor,
     /* While no turn runs, a change to the conversation's plan brings no event of the conversation; the plan bar's
        summary of it does, so the tab follows that too. */
     onDidChangeLook: (fn, id) => {
-      const theme = envelope.onEnvelopeChange(vscode, fn), temp = temps.onDidChange(() => fn()), crown = crowns.onDidChange(() => fn());
+      const theme = envelope.onEnvelopeChange(vscode, fn), temp = temporaries.onDidChange(() => fn()), crown = crowns.onDidChange(() => fn());
       const plan = planBar.follow(id, () => fn());
       return { dispose: () => { theme.dispose(); temp.dispose(); crown.dispose(); plan.dispose(); } };
     },
@@ -1176,6 +1190,8 @@ function start(context, log, gate, channel, core) {
     } catch (e) { log(`could not delete the scratch folder of ${id}: ${e.message}`); }
     nudge();
   });
+  /* What this window keeps in memory for a temporary conversation it has deleted, of any engine. */
+  const forgetDeleted = (id) => { drafts.delete(id); made.delete(id); titles.delete(id); folders.delete(id); autoEdit.set(id, false); unwatched.forget(id); nudge(); };
   /* The conversations a reply can link to are read again when an open conversation or OpenCode's list changes. */
   const listChanged = new vscode.EventEmitter();
   let soon = null;
@@ -1411,7 +1427,7 @@ function start(context, log, gate, channel, core) {
       removeScratch: (id) => workplan.removeScratch(id),
       lockFile: (id) => locks.file(id),
       held: (id) => !!locks.holder(id) || locks.held().includes(id),
-      forget: (id) => { drafts.delete(id); made.delete(id); titles.delete(id); folders.delete(id); autoEdit.set(id, false); unwatched.forget(id); nudge(); },
+      forget: (id) => forgetDeleted(id),
       log,
     }),
     tabbed: (id) => chatTabs(id).length > 0 || sidebar.current() === id,
@@ -1612,7 +1628,11 @@ function start(context, log, gate, channel, core) {
     try {
       engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, open: (id, where) => openSession(id, where),
         closeTabs: (id) => closeShown(id), shownIn,
-        create: (engine, where) => newConversationId({ engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
+        create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
+        /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this
+           window forgets of one it has deleted. */
+        temporary: (engine) => temporaries.of(engine),
+        forget: (id) => forgetDeleted(id),
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
         installed: (extensionId) => !!vscode.extensions.getExtension(extensionId),
         messages: {
@@ -1650,7 +1670,7 @@ function start(context, log, gate, channel, core) {
       stewardFile: (id) => stewards.fileOf(id), stewardsWatching: () => stewards.watching(),
       supervisors: () => crowns.list(),
       unwatched: { check: (at) => unwatched.check(at), file: (id) => unwatched.recordFile(id), timing: () => unwatched.timing() },
-      temporary: (id) => ({ supported: temps.supported(), marked: temps.is(id), registered: temps.registered(id) }),
+      temporary: (id) => { const t = temporaries.forId(id); return { supported: t.supported(), marked: temporaries.is(id), registered: t.registered(id) }; },
       told: () => told.slice(), sound: () => soundOn, links: () => links.list(), infoRows: (id) => infoRows(id), mcp: () => showMcp(), chats: () => chats.size,
       zoneFile: () => path.join(workplan.planDir(), 'client-time-zone.json'), plan: () => ({ values: plan.values(), python: plan.python, notice: plan.planNotice(), dir: workplan.planDir(), launch: plan.launch(settings.options()).env }),
       backendInfo: () => backend.info(), usesHost: () => backend.usesHost, downloadOffered: () => fetcher.offered,
