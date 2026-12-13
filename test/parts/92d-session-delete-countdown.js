@@ -5,7 +5,7 @@
 'use strict';
 /*
  * How long an archived conversation has before the list deletes it on its own (deletionOf in src/session-rules.js),
- * and how the Archived section shows it (src/session-list.js).
+ * and how the Archived section shows the time left (src/session-list.js).
  */
 const path = require('path');
 
@@ -19,7 +19,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const day = (ms) => { const d = new Date(ms); return `${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() === new Date(now0).getFullYear() ? '' : `, ${d.getFullYear()}`}`; };
   const RULE = '90 days after it was archived or last active, whichever is later';
-  /* An archived row whose deletion is `left` from now0, counted from when it was archived. */
+  /* An archived row deleted `left` ms after now0, archived 90 days before its deletion unless `o` says otherwise. */
   const due = (left, o = {}) => Object.assign({ archived: true, archivedAt: now0 + left - 90 * DAY, lastActiveAt: now0 + left - 100 * DAY }, o);
   const of = (row, o = {}) => R.deletionOf(row, Object.assign({ days: 90, now: now0 }, o));
 
@@ -31,13 +31,13 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([of(due(40 * 60e3)).left, of(due(40 * 60e3)).hover.includes('(in 40 minutes)'), of(due(20e3)).left, of(due(20e3)).hover.includes('(in less than a minute)')],
     ['40m', true, '0m', true], 'less than an hour left: minutes');
   eq([of(due(7 * DAY)).soon, of(due(6 * DAY)).soon, of(due(7.4 * DAY)).soon, of(due(7.6 * DAY)).soon, of(due(8 * DAY)).soon], [true, true, true, false, false],
-    'the warning colour from 7d left on');
+    'the warning colour at 7d left or less');
   eq([of(due(65 * DAY - 60e3)).left, of(due(4.99 * DAY)).left, of(due(23.6 * HOUR)).left, of(due(59.7 * 60e3)).left], ['65d', '5d', '23h', '59m'],
-    'rounded: one archived a moment ago shows the whole 65d, and hours and minutes stop at 23h and 59m');
+    'rounded: a minute short of 65 days shows 65d, and hours and minutes stop at 23h and 59m');
   eq([of(due(-HOUR)).left, of(due(-HOUR)).soon, of(due(-HOUR)).hover], ['0m', true, `Deleted on ${day(now0 - HOUR)} (now): ${RULE}`],
     'past due with nothing in the way: 0m left, and the hover says it goes now');
   eq(of(due(3 * DAY), { days: 1 }).hover.endsWith(': 1 day after it was archived or last active, whichever is later'), true,
-    'the hover gives the days from the setting, as 1 day');
+    'with days at 1, the hover says 1 day');
   const later = due(10 * DAY, { lastActiveAt: now0 - 70 * DAY, archivedAt: now0 - 85 * DAY });
   eq(of(later).left, '20d', 'the count starts at the later of when it was archived and its last activity');
 
@@ -48,7 +48,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(of(due(-2 * DAY, { here: true })), { left: '', soon: false,
     hover: `Deleted once it is closed or stops: it is open in this window\nDue on ${day(now0 - 2 * DAY)}: ${RULE}` },
   'past due but open: no countdown, and the hover says it goes once closed, then when it was due');
-  eq(of(due(-2 * DAY, { activity: 'working' })).hover.split('\n')[0], 'Deleted once it is closed or stops: it is running', 'past due but running: the same, naming why');
+  eq(of(due(-2 * DAY, { activity: 'working' })).hover.split('\n')[0], 'Deleted once it is closed or stops: it is running', 'past due but running: the first line of the hover says it is running');
   eq(of(due(2 * DAY, { here: true })).left, '2d', 'not yet due, an open conversation still counts down');
   eq([of({ archived: false, lastActiveAt: now0 }), of({ archived: true })], [null, null], 'nothing for a row that is not archived or has no time to count from');
 
@@ -78,8 +78,8 @@ module.exports = async ({ eq, tmp, root }) => {
   {
     const r = await archivedRows({});
     eq(['far', 'near', 'hours'].map((id) => [r[id].time, r[id].due, r[id].dueSoon]), [['23d left', true, false], ['5d left', true, true], ['5h left', true, true]],
-      'an archived row ends with how long is left, "23d left", or "5h left" under a day, in the warning colour within a week');
-    eq(r.far.hover.split('\n').includes(`Deleted on ${day(now0 + 23 * DAY)} (in 23 days): ${RULE}`), true, 'its hover has a line with the date and the rule');
+      'an archived row ends with how long is left, "23d left", or "5h left" under a day, in the warning colour at 7d left or less');
+    eq(r.far.hover.split('\n').includes(`Deleted on ${day(now0 + 23 * DAY)} (in 23 days): ${RULE}`), true, 'the row with 23d left has a hover line with the date and the rule');
   }
   {
     const r = await archivedRows({ deleteArchived: false });

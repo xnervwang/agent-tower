@@ -1124,7 +1124,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const per = { groups: new Set(groupOf.keys()),
       sources: new Map(entries().map((e) => [e.id, { caps: capsOf(e.source), label: sources.labelOf(e.source), temp: sources.supports(e.source, 'temporary') }])) };
     const parts = rules.sections(visible, { groups, recent: +s.recentlyClosed || 0, before: placed });
-    /* An archived row counts down to its deletion with the same rule and settings as the sweep (deleteDue). */
+    /* An archived row counts down to its deletion with the same rule and settings as sweep(), the hourly check. */
     const deleting = { days: +s.deleteAfterDays, on: s.deleteArchived !== false, now: now() };
     placed = rules.placesOf(parts);
     const sections = parts.map((p) => ({

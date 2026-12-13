@@ -364,8 +364,8 @@ function dimShare(fg, bg, least) {
       r._p.away.replaceChildren(icon(row.away === 'window' ? 'window' : 'terminal'));
       r._p.away.title = AWAY_WORDS[row.away] || '';
     }
-    /* The number in "closed 3m" (Recently closed) or "23d left" (Archived) goes in the fixed-width span, so that it
-       lines up with the times of the other rows. */
+    /* The duration with its unit, 3m in "closed 3m" (Recently closed) or 23d in "23d left" (Archived), goes in
+       .sl-time-n, the fixed-width span, so that it lines up with the times of the other rows. */
     if (r._p.time.textContent !== (row.time || '') || r._p.time.dataset.due !== (row.due ? '1' : '')) {
       const t = row.due ? /^(\S+)(\s.*)$/.exec(row.time || '') : /^(.*\s)(\S+)$/.exec(row.time || '');
       r._p.time.dataset.due = row.due ? '1' : '';

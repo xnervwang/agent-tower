@@ -35,7 +35,7 @@ You don't receive a notification. The **Agent Plus** channel of the **Output** p
 
 ### See when a conversation is deleted
 
-Rows in **Archived** end with the time left, such as `23d left`, and their details give the deletion date. If `agentPlus.sessions.deleteArchived` is off, the conversation is pinned, or deletion is due while it's open, running or waiting for you, the row shows the time since its last activity and the details say why.
+Rows in **Archived** end with the time left, such as `23d left`, and their [details](conversations.md#see-the-details-of-a-row) give the deletion date. If `agentPlus.sessions.deleteArchived` is off, the conversation is pinned, or deletion is due while it's open, running or waiting for you, the row shows the time since its last message and the details say why.
 
 ## Delete an archived conversation
 

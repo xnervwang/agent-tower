@@ -184,19 +184,18 @@ function deleteDue(row, { days, on = true, now = Date.now() } = {}) {
   return at !== null && now >= at && !deleteBlocker(row);
 }
 
-/* From 7d left on, the countdown is in the theme's warning colour. */
+/* deletionOf() marks a countdown of 7d left or less `soon`, for the theme's warning colour. */
 const SOON_MS = 7 * DAY_MS;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-/* As "Jan 5" in this machine's zone, or "Jan 5, 2027" outside the year of `now`. */
+/* As "Jan 5", in this machine's zone. */
 function dayOf(ms, now) {
   const d = new Date(ms);
   return `${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() === new Date(now).getFullYear() ? '' : `, ${d.getFullYear()}`}`;
 }
 
 /*
- * An archived row's countdown, worked out by the sweep's rule (deleteDueAt, deleteDue). `left` is '' when the row
- * shows its last activity instead, and `hover` then says why. Null when the row gets neither.
+ * An archived row's countdown. `left` is '' when the row shows its last activity instead, and `hover` then says why.
  */
 function deletionOf(row, { days, on = true, now = Date.now() } = {}) {
   if (!row || !row.archived) return null;
@@ -207,7 +206,7 @@ function deletionOf(row, { days, on = true, now = Date.now() } = {}) {
   const rule = `${plural(days, 'day')} after it was archived or last active, whichever is later`;
   const ms = at - now, why = deleteBlocker(row);
   if (ms <= 0 && why) return { left: '', soon: false, hover: `Deleted once it is closed or stops: ${why}\nDue on ${dayOf(at, now)}: ${rule}` };
-  /* Rounded, so that a conversation archived a moment ago shows the whole setting, such as 90d. */
+  /* Rounded, so that a conversation archived a moment ago shows the full `days`, such as 90d. */
   const d = ms >= DAY_MS ? Math.round(ms / DAY_MS) : 0;
   const h = !d && ms >= 3600e3 ? Math.min(23, Math.round(ms / 3600e3)) : 0;
   const m = !d && !h ? Math.min(59, Math.max(0, Math.round(ms / 60e3))) : 0;
