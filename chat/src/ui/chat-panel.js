@@ -82,6 +82,11 @@
  *              loads and when the setting changes; open() opens the supervisor's conversation for 'openSupervisor'
  *              { sessionId, title } and resolves to 'nowhere' when nothing lists it; of() gives the keys of the
  *              conversation's supervisors, sent as 'supervisors' { keys } when the page loads and on onDidChange
+ *   readOnly   { text, retry }: the page shows a history only, of a conversation another program has open. It draws
+ *              `text` in a banner above the log, with a Retry button when `retry` is set ('readOnly' { text, retry,
+ *              busy }), and its message box sends nothing. setReadOnly({ text, retry, busy }) changes the banner;
+ *              `busy` says the conversation is being opened again, and Retry waits meanwhile
+ *   retry      called when the banner's Retry is pressed ('retry')
  *
  * delivered(text) is called for a message that reaches the conversation without the page, such as one Agent Plus
  * delivers for a supervisor: while a turn runs, the page shows it queued, like a message sent from the box.
@@ -326,6 +331,8 @@ class ChatPanel {
     this.readRange = typeof opts.readRange === 'function' ? opts.readRange : null;
     this.supervisor = opts.supervisor && typeof opts.supervisor.badge === 'function' ? opts.supervisor : null;
     this.foldLines = typeof opts.foldLines === 'function' ? opts.foldLines : null;
+    this.readOnly = readOnlyOf(opts.readOnly);
+    this.retryOpen = typeof opts.retry === 'function' ? opts.retry : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
     this.waiting = [];
     this.prefills = new Map();
@@ -1077,6 +1084,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         }
         this.sendReset();
         this.postRecent();
+        this.postReadOnly();
+        break;
+      case 'retry':
+        if (this.readOnly && this.retryOpen) Promise.resolve().then(() => this.retryOpen()).catch((err) => this.showError(err));
         break;
       case 'openRecent': {
         const id = String(msg.id || '').slice(0, 200);
@@ -1084,6 +1095,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       }
       case 'send': {
+        if (this.readOnly) break;
         const text = String(msg.text || '');
         const extra = this.extraOf(msg);
         /* Without text, a message goes when the user attached something to it: images or a selection added with its
@@ -1324,6 +1336,19 @@ ${hl}<script src="${media('kit.js')}"></script>
     }, () => {});
   }
 
+  /* The banner of a page that shows a history only (the readOnly option); a page that has none is not given one. */
+  setReadOnly(info) {
+    if (this.disposed || !this.readOnly) return;
+    const next = readOnlyOf(info);
+    if (!next) return;
+    this.readOnly = next;
+    this.postReadOnly();
+  }
+
+  postReadOnly() {
+    if (this.ready && this.readOnly) this.post({ type: 'readOnly', ...this.readOnly });
+  }
+
   showError(err) {
     const text = (err && err.message) || String(err);
     Promise.resolve(noticeTime.error(this.vscode, text)).catch(() => {});
@@ -1356,6 +1381,12 @@ ${hl}<script src="${media('kit.js')}"></script>
 
 function toOff(disposable) {
   return () => disposable && disposable.dispose && disposable.dispose();
+}
+
+/* { text, retry, busy } from the readOnly option or setReadOnly(), or null without a text. */
+function readOnlyOf(info) {
+  if (!info || typeof info.text !== 'string' || !info.text.trim()) return null;
+  return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true };
 }
 
 module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, answerFromDiff };

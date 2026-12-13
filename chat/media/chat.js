@@ -65,6 +65,9 @@
  * opens to show its change as red and green lines, and a todowrite row opens to show its list. Focus view hides all but
  * your messages and the last reply of each turn; the message whose reply is being read stays pinned at the top of the
  * log.
+ *
+ * A tab whose conversation another program has open shows its history only: 'readOnly' { text, retry, busy } puts a
+ * banner above the log, whose Retry sends 'retry', and leaves the message box out of use.
  */
 
 /* The page's logic that needs no DOM, for the tests (require) and the page (window.ChatPage). */
@@ -4086,6 +4089,34 @@
     planBar.update(summary || null);
   }
 
+  /* ---------- a history shown while another program has the conversation ---------- */
+
+  /* 'readOnly' { text, retry, busy }: a banner above the log says where the conversation is open, with Retry, which
+     asks the extension to open it here ('retry') and waits while `busy`. The message box is out of use meanwhile; the
+     extension builds the page anew once the conversation opens here. */
+  let heldBar = null;
+  function applyReadOnly(m) {
+    if (!heldBar) {
+      heldBar = el('div', 'held-bar');
+      heldBar.id = 'heldBar';
+      heldBar.setAttribute('role', 'status');
+      const retry = el('button', 'secondary held-retry', 'Retry');
+      retry.type = 'button';
+      retry.title = 'Open this conversation here';
+      retry.addEventListener('click', () => { retry.disabled = true; api.postMessage({ type: 'retry' }); });
+      heldBar.append(icon('lock'), el('span', 'held-text'), retry);
+      document.body.insertBefore(heldBar, $('middle'));
+    }
+    heldBar.querySelector('.held-text').textContent = typeof m.text === 'string' ? m.text : '';
+    const retry = heldBar.querySelector('.held-retry');
+    retry.hidden = m.retry !== true;
+    retry.disabled = m.busy === true;
+    document.body.classList.add('read-only');
+    form.inert = true;
+    form.setAttribute('aria-disabled', 'true');
+    form.title = 'This conversation is open elsewhere, so this tab only shows its history.';
+  }
+
   /* ---------- messages from the extension ---------- */
 
   window.addEventListener('message', (e) => {
@@ -4146,6 +4177,8 @@
       renderAttachments();
     } else if (m.type === 'note') {
       showNote(typeof m.text === 'string' ? m.text : '');
+    } else if (m.type === 'readOnly') {
+      applyReadOnly(m);
     } else if (m.type === 'compose') {
       const refs = (Array.isArray(m.refs) ? m.refs : []).filter((r) => r && r.token && r.path);
       for (const r of refs) if (!picked.some((x) => x.token === r.token && x.path === r.path)) picked.push(r);

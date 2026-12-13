@@ -320,6 +320,16 @@ test('a conversation that fails to start gives its lock back', async () => {
   assert.ok(lines.some((l) => l.includes('no provider')));
 });
 
+test("a conversation open in another program reports the engine error's code, where it is open and whether to try again", async () => {
+  const held = (fields) => createSessionManager({ makeConversation: async () => { throw Object.assign(new Error('This conversation is open in a terminal'), fields); } });
+  assert.deepStrictEqual(await held({ code: 'elsewhere', engine: 'codex', retryable: true, where: 'the terminal interface on pts/3 in ~/proj' }).open(A),
+    { ok: false, pid: 0, error: 'This conversation is open in a terminal', code: 'elsewhere', engine: 'codex', retryable: true, where: 'the terminal interface on pts/3 in ~/proj' });
+  assert.deepStrictEqual(await held({ code: 'elsewhere' }).open(A),
+    { ok: false, pid: 0, error: 'This conversation is open in a terminal', code: 'elsewhere' }, "the router's error carries the code alone");
+  assert.deepStrictEqual(await held({ code: 7, where: { pid: 1 }, retryable: 'yes', engine: '' }).open(A),
+    { ok: false, pid: 0, error: 'This conversation is open in a terminal' }, 'fields of the wrong type are left out');
+});
+
 test('ids are checked', async () => {
   const { manager } = setup();
   assert.strictEqual(validId(A), true);

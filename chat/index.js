@@ -66,6 +66,7 @@ const { withModelChoice } = require('./src/host/model-choice');
 const { createProviderConfig } = require('./src/host/provider-config');
 const { historyFor } = require('./src/host/history');
 const { ChatEditorProvider } = require('./src/host/chat-editor');
+const { createHeldPage } = require('./src/host/held-page');
 const chatSidebar = require('./src/host/chat-sidebar');
 const { createInterrupted } = require('./src/host/interrupted');
 const { logoFiles, tabIcons } = require('./src/host/logo');
@@ -649,6 +650,29 @@ function start(context, log, gate, channel, core) {
     return chat;
   }
 
+  /* A tab's page for a conversation another program has open: its history, drawn as a chat page is, with nothing to
+     send it. */
+  const showHeld = createHeldPage({
+    backend,
+    folderOf: (id) => folders.get(id) || '',
+    makePanel: (opts) => new (require('./src/ui/chat-panel').ChatPanel)({
+      ...opts,
+      extensionUri: context.extensionUri,
+      loadImage: (src) => loadImage(src),
+      readRange: (file, from, to) => {
+        const doc = (vscode.workspace.textDocuments || []).find((d) => d.uri.scheme === 'file' && d.uri.fsPath === file);
+        return mentions.rangeText(file, from, to, { open: doc ? doc.getText() : null });
+      },
+      links,
+      supervisor,
+      foldLines,
+      view,
+      log,
+      vscode,
+    }),
+    log,
+  });
+
   /* The message box settings that every chat page uses. */
   const cfg = () => vscode.workspace.getConfiguration(brand.prefix);
   const composerSettings = () => ({ ctrlEnter: cfg().get('useCtrlEnterToSend') === true, attachFile: cfg().get('attachOpenFile') !== false,
@@ -937,17 +961,23 @@ function start(context, log, gate, channel, core) {
   });
 
   /* Brings the conversation's tab or the sidebar showing it in this window to the front, or opens it in a new tab or,
-     with `where` 'sidebar', in the sidebar. Returns false when another window has it open and does not let go. */
+     with `where` 'sidebar', in the sidebar. A tab or sidebar there that shows only why the conversation did not open
+     tries to open it again. Returns false when another window has it open and does not let go. */
   async function openSession(id, where = 'tab') {
     const panel = manager.panelOf(id);
     if (panel) { panel.reveal(panel.viewColumn); return true; }
     if (locks.holder(id) && !(await takeOver(id))) return false;
-    if (where === 'sidebar') return sidebar.open(id);
+    if (where === 'sidebar') {
+      const shown = await sidebar.open(id);
+      editor.reopen(id);
+      return shown;
+    }
     /* A tab restored after a reload and not shown since has no page yet, and its resource may carry an older title:
        that tab is brought to the front rather than a second one opened beside it. */
     const tab = chatTabs(id)[0];
     await vscode.commands.executeCommand('vscode.openWith', tab ? tab.input.uri : ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
       { preview: false, viewColumn: tab ? tab.group.viewColumn : chatColumn(vscode, ap.isChatTab) });
+    editor.reopen(id);
     return true;
   }
 
@@ -1132,6 +1162,10 @@ function start(context, log, gate, channel, core) {
     focus: (id) => { if (link) link.focus(id); },
     busy: (id) => takeOver(id),
     ownWindow: (id) => locks.ownWindow(id),
+    heldPage: (panel, held) => showHeld(panel, held),
+    /* The engine says when another program lets go of a conversation it refused to open for that reason. */
+    onReleased: (id, fn) => backend.onDidChangeSessions((e) => { if (e && e.sessionId === id && e.released === true) fn(); }),
+    engineOf: (id) => backend.engineOf(id),
     label: (s) => {
       const t = marks.withMarks(s.title, { steward: crowns.has(s.sessionId), unseen: s.unseen, envelope: envelope.envelope(vscode) });
       return temps.is(s.sessionId) ? marks.withTemporary(t) : t;
