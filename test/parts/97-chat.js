@@ -68,8 +68,13 @@ module.exports = async ({ ok, bad, note, tmp, root }) => {
   const files = [...testFiles(root, path.join(root, 'chat', 'test')), ...testFiles(root, path.join(root, 'test', 'vscode', 'chat'))];
   if (!files.length) { bad('no unit tests under chat/test'); return; }
   const temp = tmp('chat-temp');
+  /* A home folder of their own: activating the chat pages sets up Claude Code's work plan plugin, which reads and
+     writes ~/.agent-plus, ~/.claude and Claude Code's settings through the real claude command. */
+  const home = tmp('chat-home');
+  const homes = { HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: path.join(home, '.claude'), CODEX_HOME: path.join(home, '.codex'),
+    XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local', 'share'), XDG_CACHE_HOME: path.join(home, '.cache') };
   const child = cp.spawn(process.execPath, ['--test', '--test-reporter=tap', `--test-timeout=${FILE_LIMIT_MS}`, ...files], {
-    cwd: root, env: { ...process.env, TMPDIR: temp, TMP: temp, TEMP: temp }, detached: process.platform !== 'win32', windowsHide: true,
+    cwd: root, env: { ...process.env, TMPDIR: temp, TMP: temp, TEMP: temp, ...homes }, detached: process.platform !== 'win32', windowsHide: true,
   });
   const out = [];
   child.stdout.on('data', (d) => out.push(d));
