@@ -156,6 +156,10 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       fs.mkdirSync(path.join(proc, '4343'), { recursive: true });
       fs.writeFileSync(path.join(proc, '4343', 'cmdline'), '/usr/bin/codex\0app-server\0');
       fs.writeFileSync(path.join(proc, '4343', 'environ'), `${HOST_ENV}=4100\0`);
+      /* The other window's extension host runs: one that has gone is letting go, not holding (96h). */
+      fs.mkdirSync(path.join(proc, '4100'), { recursive: true });
+      fs.writeFileSync(path.join(proc, '4100', 'cmdline'), '/opt/code/code\0--type=extensionHost\0');
+      fs.writeFileSync(path.join(proc, '4100', 'stat'), '4100 (code) S 1 0 0');
       const b = await engine.deleteTemporary(id);
       eq([a.outcome, a.reason, b.outcome, b.reason, deletes().some((x) => x === id || x === kid)],
         ['refused', 'Not deleted: it is open in another Codex process (pid 4242). Close it there first.',

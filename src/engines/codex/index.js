@@ -171,6 +171,8 @@ function createEngine(ctx = {}) {
     const threadId = String(p.threadId || (p.thread && p.thread.id) || '');
     const conv = threadId && open.get(threadId);
     if (conv) conv._onNotification(method, p);
+    /* Codex writes a conversation down with its first turn, so from then on it is not one that was never sent. */
+    if (method === 'turn/started' && threadId && unsent.get(threadId)) unsent.drop(threadId);
     each('onNotification', method, p, channel);
     if (method === 'thread/started' || method === 'thread/status/changed' || method === 'thread/name/updated' || method === 'turn/completed'
       || method === 'thread/archived' || method === 'thread/deleted') fireSessions(threadId ? { sessionId: threadId } : {});

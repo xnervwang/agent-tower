@@ -414,7 +414,17 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const withEnv = (extra) => () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, CODEX_HOME: codexHome, ...extra } }];
     const first = createEngine({ channels: withEnv({}), env: process.env, storageDir: store, version: '9.9.9' });
     let unsentId = '';
-    try { unsentId = (await first.createSession('/w', {})).id; } finally { await first.dispose(); }
+    let sentFirst = '';
+    try {
+      unsentId = (await first.createSession('/w', {})).id;
+      const c = await first.createSession('/w', {});
+      await c.send('hello');
+      sentFirst = c.id;
+    } finally { await first.dispose(); }
+    const { createUnsentIds } = require(path.join(root, 'src', 'engines', 'unsent-ids.js'));
+    const record = createUnsentIds({ dir: store });
+    eq([!!record.get(unsentId), !!record.get(sentFirst)], [true, false],
+      'a conversation started here stays in the record of those never sent until its first turn starts, and leaves it then');
     const sent = '01a2eeee-0000-7000-8000-00000000000a';
     fs.writeFileSync(path.join(heldProc, 'locks'), `${lockLine(1, 4242, unsentId)}\n${lockLine(2, 4242, sent)}\n`);
     const restarted = createEngine({ channels: withEnv({ FAKE_CODEX_UNKEPT: unsentId }), env: { ...process.env, CODEX_HOME: codexHome }, storageDir: store, version: '9.9.9', proc: heldProc });
