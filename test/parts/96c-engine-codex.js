@@ -342,6 +342,19 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       } finally { await full.dispose(); }
     }
 
+    /* The token usage Codex sends right after answering thread/resume reaches the conversation it opened. */
+    {
+      const used = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_RESUME_USAGE: '1' } }], env: process.env });
+      try {
+        const again = await used.session('01a2dddd-0000-7000-8000-0000000000d2', { cwd: '/w' });
+        const seen = [];
+        again.on((ev) => { if (ev.type === 'usage') seen.push(ev.contextUsed); });
+        for (let i = 0; i < 50 && !seen.length; i++) await wait(10);
+        eq(seen, [250], 'a conversation opened again gets the token usage Codex sends with it, so the context in use shows at once');
+        again.dispose();
+      } finally { await used.dispose(); }
+    }
+
     /* A conversation closed on one channel stays loaded in that channel's app-server for a while; opening it again
        uses that app-server rather than calling it held elsewhere. */
     {
