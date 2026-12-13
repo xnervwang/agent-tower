@@ -1092,6 +1092,21 @@ body.vscode-high-contrast .exit-code {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+/* The change in an open edit request: the call's diff, kept short so the answers stay in sight. */
+.perm-diff {
+  margin-top: 8px;
+  border: 0.5px solid var(--box-edge);
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+  overflow: hidden;
+}
+.perm-diff .diff-rows {
+  max-height: 180px;
+}
+.perm-dir {
+  margin-left: 8px;
+  color: var(--faint);
+}
 .perm-actions {
   display: flex;
   flex-direction: column;

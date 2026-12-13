@@ -85,3 +85,10 @@ test('a quiet reply shows as written, a SendMessage sender is no link, and the r
   assert.match(CSS, /a\.peer-name:not\(\[href\]\) \{\n\s*color: var\(--vscode-foreground\);\n\s*cursor: default;/);
   assert.match(PAGE, /if \(typeof h\.contextBreakdown === 'string' && h\.contextBreakdown\) ring\.title \+= `\\n\\n\$\{h\.contextBreakdown\}`;/);
 });
+
+test("an open edit request shows the call's change in the card, and names the file and then its folder", () => {
+  assert.match(PAGE, /const change = decided \? null : item\.change \|\| \(call && call\.item && call\.item\.change\) \|\| null;/);
+  assert.match(PAGE, /entry\.el\.append\(meta, entry\.heading, entry\.what, entry\.desc, entry\.detail, entry\.path, entry\.cardDiff, entry\.actions,/, 'above the answers');
+  assert.match(CSS, /\.perm-diff \.diff-rows \{\n\s*max-height: 180px;/);
+  assert.match(PAGE, /const asked = P\.pathParts\(inFolder\(req\.path \|\| ''\)\);/);
+});

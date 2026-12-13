@@ -1493,6 +1493,9 @@
         entry.desc = el('div', 'perm-desc');
         entry.detail = el('pre', 'perm-detail');
         entry.path = el('div', 'perm-path');
+        /* An edit's change shows in the request itself, as the Claude Code panel shows it in its question. */
+        entry.cardDiff = el('div', 'tool-diff perm-diff');
+        entry.cardDiff.hidden = true;
         entry.actions = el('div', 'perm-actions');
         const button = (decision, label, cls) => {
           const b = el('button', cls, label);
@@ -1511,7 +1514,7 @@
         entry.actions.append(...entry.decide, entry.diffBtn);
         entry.hint = el('div', 'prompt-hint', 'Press 1, 2 or 3 to answer · Esc stops the turn');
         entry.result = el('div', 'perm-result');
-        entry.el.append(meta, entry.heading, entry.what, entry.desc, entry.detail, entry.path, entry.actions, entry.hint, entry.result);
+        entry.el.append(meta, entry.heading, entry.what, entry.desc, entry.detail, entry.path, entry.cardDiff, entry.actions, entry.hint, entry.result);
         break;
       }
       case 'question': {
@@ -1835,13 +1838,21 @@
         entry.desc.hidden = !lines.desc;
         entry.detail.textContent = lines.detail;
         entry.detail.hidden = !lines.detail;
-        entry.path.textContent = inFolder(req.path || '');
+        /* The file by its name, then the folder it is in. */
+        const asked = P.pathParts(inFolder(req.path || ''));
+        entry.path.replaceChildren(document.createTextNode(asked.name), ...(asked.dir ? [el('span', 'perm-dir', asked.dir)] : []));
+        entry.path.title = req.path || '';
         entry.path.hidden = !req.path || (req.summary || '').includes(req.path);
         for (const b of entry.decide) {
           b.hidden = decided;
           if (!decided && !entry.sent) b.disabled = false;
         }
         entry.diffBtn.hidden = !req.hasDiff;
+        /* The change of the call it asks for: the whole file's when the request brought its texts. */
+        const call = item.toolItem ? nodes.get(item.toolItem) : null;
+        const change = decided ? null : item.change || (call && call.item && call.item.change) || null;
+        if (entry.change !== change) { entry.change = change; drawChange(entry.cardDiff, change); }
+        entry.cardDiff.hidden = !change;
         entry.diffBtn.dataset.request = item.requestId;
         for (const b of entry.decide) b.dataset.request = item.requestId;
         entry.result.textContent = decided ? DECISION_WORDS[item.decision] || item.decision : '';
