@@ -351,8 +351,17 @@ function connectHost(options = {}) {
         off.dispose = off;
         return off;
       },
-      /* Every event so far; from then on the new ones come to on(). */
-      async history() { const events = await attach(0, false); return events || []; },
+      /* Every event so far; from then on the new ones come to on(). With { before }, the turns before an earlierHistory
+         event's place, which the host reads from its engine without attaching again. */
+      async history(opts) {
+        if (opts && Number.isInteger(opts.before)) {
+          await p.live();
+          const r = await c.request('history', { key: p.key, before: opts.before });
+          return Array.isArray(r && r.events) ? r.events : [];
+        }
+        const events = await attach(0, false);
+        return events || [];
+      },
       /* A message the connection lost on its way is sent again once, with the same operation id, which the host
          takes only once. */
       async send(text, extra) {
