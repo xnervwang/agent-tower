@@ -96,6 +96,7 @@ const LOCK_WAIT_MS = 10000;
 const LOCK_STALE_MS = 30000;
 const OPS_KEPT = 100;
 const CHECK_MS = 30000;
+const HANDOVER_WAIT_MS = 10000;
 
 /* The backend calls a window may make through `call`. */
 const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindStage', 'rewindCommit', 'rewindClear',
@@ -748,7 +749,7 @@ function createHost(deps) {
     reviewHost();
     metaJson = JSON.stringify(metaOf());
     send(c, { id: 0, result: { protocol, hostVersion: self.version, instanceId, proof: proof(secret, p.nonce), capabilities, build: self.build, buildAt,
-      meta: JSON.parse(metaJson) } });
+      stopping: !!closing, meta: JSON.parse(metaJson) } });
   }
 
   function onMessage(c, msg) {
@@ -818,12 +819,16 @@ function createHost(deps) {
       }
       const holder = readJson(path.join(d.lock, 'instance.json')) || {};
       const started = now();
+      let freed = false;
       for (;;) {
-        try { const h = await handshake(d, { version: self.version, timeoutMs: 2000 }); h.sock.end(); return false; } catch (_) { /* not answering yet */ }
+        /* A host that answers while it stops is waited for: its lock goes with it. */
+        try { const h = await handshake(d, { version: self.version, timeoutMs: 2000 }); h.sock.end(); if (!h.hello.stopping) return false; } catch (_) { /* not answering yet */ }
+        if (!fs.existsSync(d.lock)) { freed = true; break; }
         const waited = now() - started;
         if (waited >= LOCK_WAIT_MS && (!processAlive(Number(holder.pid)) || waited >= LOCK_STALE_MS)) break;
         await new Promise((r) => setTimeout(r, 300));
       }
+      if (freed) continue;
       log(`the lock of instance ${holder.instanceId || 'unknown'} (process ${holder.pid || 'unknown'}) is stale; taking it`);
       removeAside(d.lock);
     }
@@ -908,6 +913,9 @@ function createHost(deps) {
     if (closing) return closing;
     closing = (async () => {
       if (hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
+      /* Handing over, the requests being answered get their answers first (new ones are refused as stopping, and their
+         windows send them to the next host); for at most HANDOVER_WAIT_MS. */
+      if (handingOver) { const until = now() + HANDOVER_WAIT_MS; while (inflight > 0 && now() < until) await new Promise((r) => setTimeout(r, 50)); }
       broadcast('stopping', { byUser, handoff: handingOver });
       for (const s of moduleSubs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
       /* Handing over, an engine that can suspend() leaves its programs running for the next host. */

@@ -147,6 +147,23 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
     for (const h of hosts) if (!h.exited) await h.close();
   }
 
+  /* A newer window opens a conversation at once while the quiet host hands over to it: the reads go to the next host. */
+  {
+    const hq = makeHost({ build: 'b6' });
+    await hq.listen();
+    const wq = window('b6', 600);
+    const cq = await wq.createSession(base, {});
+    await cq.history();
+    await cq.send('hello');
+    const wn = window('b7', 700);
+    let got = null;
+    try { const again = await wn.session(cq.id); got = await again.history(); } catch (e) { got = e; }
+    eq([Array.isArray(got) && got.some((e) => e.type === 'turnEnd'), hq.exited === true], [true, true],
+      `a conversation the newer window opens while the host hands over reads whole on the next host${got instanceof Error ? `: ${got.message}` : ''}`);
+    await wq.dispose(); await wn.dispose();
+    for (const h of hosts) if (!h.exited) await h.close();
+  }
+
   /* ── An engine's Account & usage part through the host (backend.engine(id) in the chat pages) ── */
   {
     const ab = tmp('account');
@@ -284,6 +301,8 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       return c.pid;
     };
     const alive = (pid) => !gone(pid);
+    /* The host that holds the lock: a window may start one more that finds it there and leaves. */
+    const holder = () => { try { const pid = JSON.parse(fs.readFileSync(path.join(rd.lock, 'instance.json'), 'utf8')).pid; return started.includes(pid) && alive(pid) ? pid : 0; } catch (_) { return 0; } };
     const agents = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8' }).stdout || '').split('\n')
       .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-opencode.js acp') && m[2].includes(root)).map((m) => Number(m[1]));
     const resets = [];
@@ -304,7 +323,7 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       ok(perm ? `the turn waits on permission ${perm.requestId}` : 'no permission request came');
       const program = agents().filter((x) => !before.includes(x));
       eq(program.length, 1, 'one stand-in OpenCode runs, in a runner');
-      const h1 = started[started.length - 1];
+      const h1 = await until(holder, 5000);
       process.kill(h1, 'SIGKILL');
       await until(() => !alive(h1), 5000);
       const redrawn = await until(() => resets.find((r) => r.id === c.id), 20000);
@@ -326,7 +345,7 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       seen = [];
       const streaming = c.send('stream 30 60');
       await until(() => seen.filter((e) => e.type === 'text').length >= 5, 15000);
-      const h2 = started[started.length - 1];
+      const h2 = await until(() => { const x = holder(); return x && x !== h1 ? x : 0; }, 10000);
       process.kill(h2, 'SIGKILL');
       await until(() => !alive(h2), 5000);
       const redrawn2 = await until(() => resets.find((r) => r.id === c.id), 20000);
@@ -345,7 +364,7 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       const third = c.send('stream 20 60');
       await until(() => seen.filter((e) => e.type === 'text').length >= 3, 15000);
       const asks = [];
-      const h3 = started[started.length - 1];
+      const h3 = await until(() => { const x = holder(); return x && x !== h2 ? x : 0; }, 10000);
       const restarted = await background.restartBackground({ confirm: async (m) => { asks.push(m); return true; }, tell: () => {}, askHost: (method, params) => remote.askHost(method, { d: rd, params }) });
       eq([restarted, asks.length], [true, 0], 'restarting while OpenCode replies asks nothing: the program stays');
       await until(() => !alive(h3), 10000);

@@ -7,6 +7,7 @@
  * A window's connection to the conversation host (host.js, wire.js). It connects on the first request; when nothing
  * answers on the entry it calls start() once (install.js, launch.js) and tries again for up to connectMs. Each
  * connection goes through the challenge and hello of wire.js, then runs init(hello, direct) (the backend's configure)
+ * (a host that says it is stopping counts as none, and another is started START_AGAIN_MS after the last one)
  * before any other request goes; init's own requests go through `direct`. When the connection drops, the requests
  * waiting on it fail with code 'disconnected', and while shouldReconnect() says so it connects again every
  * reconnectMs, starting a host again if none answers; onReconnect(hello) follows each connection after the first.
@@ -17,8 +18,11 @@ const { lineReader, write, errorIn, settle, WINDOW_FRAME_MAX } = require('./wire
 const { readSecret, proof, sameProof } = require('./files');
 const { PROTOCOLS, instanceDirs } = require('./dirs');
 
-/* What says no host is there to answer (yet). */
-const GONE = new Set(['ENOENT', 'ECONNREFUSED', 'ENOTSOCK', 'EPIPE', 'ECONNRESET', 'noSecret', 'closed', 'timedOut']);
+/* What says no host is there to answer (yet): one that is stopping counts. */
+const GONE = new Set(['ENOENT', 'ECONNREFUSED', 'ENOTSOCK', 'EPIPE', 'ECONNRESET', 'noSecret', 'closed', 'timedOut', 'stopping']);
+/* How long after starting a host one is started again while none answers: the first may have found another one
+   still stopping, and left. */
+const START_AGAIN_MS = 3000;
 
 function fail(code, message) { const e = new Error(message); e.code = code; return e; }
 
@@ -136,12 +140,13 @@ function createClient(deps) {
     if (ready) return ready;
     ready = (async () => {
       const until = Date.now() + connectMs;
-      let started = false;
+      let startedAt = 0;
       let wait = 100;
       for (;;) {
         let got = null;
         try {
           got = await handshake(deps.d, { version: deps.version || '', client: deps.client || {} });
+          if (got.hello && got.hello.stopping) throw fail('stopping', 'the conversation host is stopping');
           const s = got.sock;
           sock = s;
           hello = got.hello;
@@ -155,8 +160,8 @@ function createClient(deps) {
         } catch (e) {
           if (got) { try { got.sock.destroy(); } catch (_) { /* gone */ } }
           if (!GONE.has(e && e.code) || Date.now() > until) throw e;
-          if (!started && deps.start) {
-            started = true;
+          if (deps.start && (!startedAt || Date.now() - startedAt >= START_AGAIN_MS)) {
+            startedAt = Date.now();
             try { await deps.start(); } catch (err) { log(`starting the conversation host: ${err.message}`); }
           } else if (!deps.start) throw e;
           await new Promise((r) => setTimeout(r, wait));

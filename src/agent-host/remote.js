@@ -112,7 +112,7 @@ function connectHost(options = {}) {
   /* Set once this window asked a host of another build to hand over; cleared at a host of its own build. */
   let askedOver = false;
   let oldTimer = null;
-  /* Set once the connected host said it is stopping: a message it was given before it went was taken there. */
+  /* Set once the connected host said it is stopping. */
   let leaving = false;
 
   const start = options.start || (() => {
@@ -312,17 +312,17 @@ function connectHost(options = {}) {
     async function attachOnce(since, redraw) {
       let r;
       try {
-        r = await c.request('attach', { key: p.key, since, epoch: p.epoch });
+        r = await onward(() => c.request('attach', { key: p.key, since, epoch: p.epoch }));
       } catch (e) {
         if (!e || e.code !== 'notOpen') throw e;
         /* The host closed it, or is another host now: open it again. */
-        const again = await c.request('open', { id: p.id, cwd: p.snap.cwd || '' });
+        const again = await onward(() => c.request('open', { id: p.id, cwd: p.snap.cwd || '' }));
         p.key = again.key;
         p.epoch = again.epoch;
         p.snap = again.snap || p.snap;
         proxies.delete(rec.key);
         proxies.set(p.key, p);
-        r = await c.request('attach', { key: p.key, since: 0, epoch: p.epoch });
+        r = await onward(() => c.request('attach', { key: p.key, since: 0, epoch: p.epoch }));
       }
       p.attached = true;
       p.gone = false;
@@ -391,8 +391,7 @@ function connectHost(options = {}) {
       },
       /* Every event so far; from then on the new ones come to on(). */
       async history() { const events = await attach(0, false); return events || []; },
-      /* A message the connection lost on its way is sent again once, with the same operation id, which the host
-         takes only once. */
+      /* A message the connection lost on its way is sent again once, with the same operation id. */
       async send(text, extra) {
         const op = crypto.randomBytes(8).toString('hex');
         const params = () => ({ key: p.key, text: String(text || ''), extra: Array.isArray(extra) ? { images: extra } : (extra || {}), op });
@@ -403,8 +402,9 @@ function connectHost(options = {}) {
             return (r && r.end) || null;
           } catch (e) {
             if (i === 0 && e && e.code === 'stopping') { await gone(20000); continue; }
-            /* A host that said it was stopping had the message; it went with the turn it started. */
-            if (i === 0 && e && e.code === 'disconnected' && !leaving) continue;
+            /* Sent again once with the same operation id, which a host takes only once, also one that came after a
+               host the message reached (its journal keeps the id). */
+            if (i === 0 && e && e.code === 'disconnected') continue;
             log(`sending to ${p.id}: ${(e && e.message) || e}`);
             return null;
           }
@@ -477,15 +477,22 @@ function connectHost(options = {}) {
   /* `method` on the host if one runs, through this window's connection or one of its own that starts nothing. */
   const whenRunning = (method) => (client.connected ? client.request(method) : askHost(method, { d, version, log, makeClient: make }));
 
-  /* A request the host turned away because it is stopping did nothing there, and goes to the next host. */
+  /*
+   * `run()` once more on the next host when this one did not take it: it turned it away because it is stopping, or the
+   * connection went after it said it was stopping (a host that leaves answers what it has taken first, so a request
+   * cut off then never reached it).
+   */
+  async function onward(run) {
+    try { return await run(); } catch (e) {
+      if (!e || !(e.code === 'stopping' || (e.code === 'disconnected' && leaving))) throw e;
+      await gone(20000);
+      return run();
+    }
+  }
   const request = (method, params) => {
     if (disposed) return Promise.reject(new Error('the agent backend was disposed'));
     stoppedByUser = false;
-    return client.request(method, params).catch(async (e) => {
-      if (!e || e.code !== 'stopping') throw e;
-      await gone(20000);
-      return client.request(method, params);
-    });
+    return onward(() => client.request(method, params));
   };
 
   async function session(id, opts = {}) {
