@@ -36,6 +36,15 @@ function logosNow(had, logos) {
   return had && had.sig === sig ? had : { sig, version: (had ? had.version : 0) + 1 };
 }
 
+/* The mark of a source that gives no logo: a grey disc with the first letter or digit of its name, as a data URI,
+   where an empty image would show as a broken one. */
+function letterLogo(label) {
+  const ch = (/[A-Za-z0-9]/.exec(String(label || '')) || ['?'])[0].toUpperCase();
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="#808080"/>'
+    + `<text x="8" y="11.5" font-family="sans-serif" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">${ch}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
 /* The index in `title` of the suffix an agent adds to a fork's title, " (fork)" from Claude Code or " (fork #2)" from
    OpenCode, or the title's length when it has none. The row keeps that suffix in view when it cuts the title short, so
    that a fork does not read like the conversation it came from. */
@@ -147,7 +156,7 @@ function dimShare(fg, bg, least) {
   const light = () => /\bvscode-(light|high-contrast-light)\b/.test(document.body.className);
   const logoOf = (sourceId) => { const l = model && model.logos && model.logos[sourceId]; return l ? (light() ? l.light : l.dark) || '' : ''; };
   const labelOf = (sourceId) => { const s = model && (model.sources || []).find((x) => x.id === sourceId); return s ? s.label : sourceId; };
-  const setLogo = (img, sourceId) => { const src = logoOf(sourceId); if (img.getAttribute('src') !== src) { if (src) img.setAttribute('src', src); else img.removeAttribute('src'); } img.alt = labelOf(sourceId); };
+  const setLogo = (img, sourceId) => { const src = logoOf(sourceId) || letterLogo(labelOf(sourceId)); if (img.getAttribute('src') !== src) img.setAttribute('src', src); img.alt = labelOf(sourceId); };
 
   /* ── the parts above the sections ── */
   const top = el('div', 'sl-top');

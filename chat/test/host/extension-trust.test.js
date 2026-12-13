@@ -126,7 +126,8 @@ test('once trust is granted it starts without a reload, and the chat tab already
   assert.deepStrictEqual(Object.keys(control.state.trees), [], 'and still no tree view');
   assert.ok(fs.existsSync(path.join(HOME, 'opencode-plugin', 'agent-work-plan', 'index.js')), 'the work plan plugin is copied now');
   await api.test.registered;
-  assert.strictEqual(sources.length, 1, 'registered with Agent Plus now');
+  assert.deepStrictEqual(sources.map((s) => s.id).slice(1), ['claude-code', 'codex'],
+    'registered with Agent Plus now: the OpenCode conversations, and Claude Code\'s and Codex\'s, whose own extensions are not installed');
   assert.strictEqual(sources[0], api.test.source);
 
   /* The tab that showed the Restricted Mode page now shows the chat page of its conversation. */
