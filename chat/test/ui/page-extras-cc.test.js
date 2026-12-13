@@ -129,3 +129,49 @@ test('the page steps with the keys as the rail arrows do, after Esc and not unde
   assert.match(PAGE, /\$\('railPrev'\)\.addEventListener\('click', \(\) => stepTo\(-1\)\);/);
   assert.match(PAGE, /entry\.el\.classList\.add\('flash'\);\n\s*setTimeout\(\(\) => entry\.el\.classList\.remove\('flash'\), 1200\);/, 'the message it lands on is marked for a moment');
 });
+
+/* ---------- a larger view of an image in a reply ---------- */
+
+test('an image drawn smaller than it is opens larger on a click; one drawn at its size does not', () => {
+  assert.equal(P.imageShrunk({ naturalWidth: 1600, naturalHeight: 1000, clientWidth: 640, clientHeight: 400 }), true);
+  assert.equal(P.imageShrunk({ naturalWidth: 600, naturalHeight: 900, clientWidth: 600, clientHeight: 480 }), true, 'cut to the height limit');
+  assert.equal(P.imageShrunk({ naturalWidth: 120, naturalHeight: 60, clientWidth: 120, clientHeight: 60 }), false);
+  assert.equal(P.imageShrunk({ naturalWidth: 121, naturalHeight: 60, clientWidth: 120, clientHeight: 60 }), false, 'a pixel of rounding is no shrinking');
+  assert.equal(P.imageShrunk({ naturalWidth: 0, naturalHeight: 0, clientWidth: 0, clientHeight: 0 }), false, 'not loaded yet');
+  assert.equal(P.imageShrunk(null), false);
+});
+
+test('the view opens over the page from a click on a reply\'s image, and Esc, a click or its button close it and give the focus back', () => {
+  assert.match(PAGE, /const shrunk = target\.closest\('\.md img'\);\n\s*if \(shrunk && shrunk\.getAttribute\('src'\) && P\.imageShrunk\(shrunk\)\) \{\n\s*e\.preventDefault\(\);\n\s*openImage\(shrunk\);/,
+    'before the link a linked image would follow');
+  assert.match(PAGE, /imageView\.shown\.src = img\.currentSrc \|\| img\.src;/, 'the same data: URL the reply shows');
+  assert.match(PAGE, /box\.setAttribute\('role', 'dialog'\);\n\s*box\.setAttribute\('aria-modal', 'true'\);/);
+  assert.match(PAGE, /close\.setAttribute\('aria-label', 'Close'\);/);
+  assert.match(PAGE, /box\.addEventListener\('click', \(e\) => \{ e\.stopPropagation\(\); closeImage\(\); \}\);/);
+  assert.match(PAGE, /if \(e\.key === 'Escape'\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); closeImage\(\); \}/, 'its Esc does not reach the handler that stops the turn');
+  assert.match(PAGE, /else if \(\/\^\[,\.123\]\$\/\.test\(e\.key\)\) e\.preventDefault\(\);\n\s*\}, true\);/, 'the page\'s keys wait while it is open');
+  assert.match(PAGE, /imageBack = document\.activeElement;/);
+  assert.match(PAGE, /back\.focus\(\{ preventScroll: true \}\);/);
+  assert.match(PAGE, /if \(img && e\.button === 0 && P\.imageShrunk\(img\)\) e\.preventDefault\(\);/, 'pressing the image does not move the focus');
+  assert.match(PAGE, /if \(e\.defaultPrevented \|\| e\.isComposing\) return;/, 'the page handler skips a key the view took');
+});
+
+test('the view is as large as the panel allows, on the editor background dimmed, with theme colours only, and the page policy stays as it was', () => {
+  const view = rule('#imageView');
+  assert.match(view, /position: fixed;\n\s*inset: 0;/);
+  assert.match(view, /background: color-mix\(in srgb, var\(--vscode-editor-background, var\(--page-bg\)\) 85%, transparent\);/);
+  assert.match(view, /padding: 24px;/);
+  const img = rule('.image-view-img');
+  assert.match(img, /max-width: 100%;\n\s*max-height: 100%;\n\s*object-fit: contain;/);
+  assert.match(img, /border: 1px solid var\(--vscode-contrastBorder, var\(--vscode-widget-border, var\(--rule\)\)\);/);
+  assert.match(img, /border-radius: 8px;/);
+  assert.match(rule('.image-view-close'), /top: 8px;\n\s*right: 8px;/);
+  assert.match(rule('.md img.zoomable'), /cursor: zoom-in;/);
+  const ours = CSS.slice(CSS.indexOf('/* An image drawn smaller than it is opens larger'), CSS.indexOf('.image-missing {'));
+  assert.doesNotMatch(ours, /#[0-9a-fA-F]{3,8}\b|rgba?\(/, 'no colour of its own');
+  const { ChatPanel } = require('../../src/ui/chat-panel');
+  const uri = (p) => ({ fsPath: p });
+  const html = ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
+    conversation: { engine: 'claude', cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
+  assert.match(html, /content="default-src 'none'; img-src x: data:; style-src x: 'unsafe-inline'; font-src x:; script-src x: 'nonce-[^']+';"/);
+});

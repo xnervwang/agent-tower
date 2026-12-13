@@ -45,7 +45,8 @@
  * Esc stops the turn when no list or box is open. A chime (Agent Plus's kit.js, the same three as Claude Code Plus)
  * sounds when a turn ends and when a permission request or a question arrives, unless the footer's button has muted
  * the chimes. A local image in a reply is read by the extension and comes back as a data: URL; one from the web is
- * shown as a link and never fetched, so an image URL in a reply cannot send data anywhere.
+ * shown as a link and never fetched, so an image URL in a reply cannot send data anywhere. A click on an image drawn
+ * smaller than it is shows it over the page, as large as the panel allows.
  *
  * Replies link the other conversations they mention by title or id (agentPlusKit's mentions); a click opens one.
  * When the list of conversations changes, a reply is drawn again only if it names or links a conversation that changed.
@@ -672,6 +673,13 @@
     return { head: lines.slice(0, OUT_HEAD).join('\n'), tail: lines.slice(-OUT_TAIL).join('\n'), hidden: lines.length - OUT_HEAD - OUT_TAIL };
   }
 
+  /* Whether an image is drawn smaller than it is, so that a click shows it larger, as Claude Code Plus opens one: an
+     <img>'s natural and drawn sizes, or an object with the same fields. */
+  function imageShrunk(img) {
+    if (!img || !(img.naturalWidth > 0)) return false;
+    return img.naturalWidth > img.clientWidth + 1 || img.naturalHeight > img.clientHeight + 1;
+  }
+
   /* A path as the panel names a file on a row: its name, then the folder it is in. */
   function pathParts(p) {
     const t = String(p || '').replace(/[\\/]+$/, '');
@@ -704,7 +712,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, pathParts, inputText, OUT_OVER };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, pathParts, inputText, OUT_OVER };
 }));
 
 (function () {
@@ -2152,6 +2160,60 @@
       drawImage(img, src);
     }
   }
+  /* A click on an image of a reply that is drawn smaller than it is shows it over the page, as large as the panel
+     allows, as Claude Code Plus does; it keeps the data: URL the image has, so the page's policy is unchanged. Esc, a
+     click on it or its close button closes it, and the focus goes back to where it was. While it is open the page's
+     own keys do nothing, and its Esc does not stop the turn. */
+  let imageView = null;
+  let imageBack = null;
+  function openImage(img) {
+    if (!imageView) {
+      const box = el('div');
+      box.id = 'imageView';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.hidden = true;
+      const shown = el('img', 'image-view-img');
+      const close = el('button', 'image-view-close');
+      close.type = 'button';
+      close.title = 'Close (Esc)';
+      close.setAttribute('aria-label', 'Close');
+      close.append(icon('close'));
+      box.append(shown, close);
+      box.addEventListener('click', (e) => { e.stopPropagation(); closeImage(); });
+      document.body.append(box);
+      imageView = { box, shown, close };
+    }
+    imageBack = document.activeElement;
+    imageView.shown.src = img.currentSrc || img.src;
+    imageView.shown.alt = img.alt || '';
+    imageView.box.setAttribute('aria-label', img.alt || 'Image');
+    imageView.box.hidden = false;
+    imageView.close.focus({ preventScroll: true });
+  }
+  function closeImage() {
+    if (!imageView || imageView.box.hidden) return;
+    imageView.box.hidden = true;
+    imageView.shown.removeAttribute('src');
+    const back = imageBack;
+    imageBack = null;
+    if (back && back !== document.body && back.isConnected && typeof back.focus === 'function') back.focus({ preventScroll: true });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (!imageView || imageView.box.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeImage(); }
+    else if (e.key === 'Tab') { e.preventDefault(); imageView.close.focus({ preventScroll: true }); }
+    else if (/^[,.123]$/.test(e.key)) e.preventDefault();
+  }, true);
+  log.addEventListener('mouseover', (e) => {
+    const img = e.target && e.target.closest ? e.target.closest('.md img') : null;
+    if (img) img.classList.toggle('zoomable', P.imageShrunk(img));
+  });
+  /* A press on such an image leaves the focus where it is, so that closing the view gives it back there. */
+  log.addEventListener('mousedown', (e) => {
+    const img = e.target && e.target.closest ? e.target.closest('.md img') : null;
+    if (img && e.button === 0 && P.imageShrunk(img)) e.preventDefault();
+  });
 
   function upsert(item) {
     let entry = nodes.get(item.id);
@@ -3832,6 +3894,12 @@
 
   log.addEventListener('click', (e) => {
     const target = e.target;
+    const shrunk = target.closest('.md img');
+    if (shrunk && shrunk.getAttribute('src') && P.imageShrunk(shrunk)) {
+      e.preventDefault();
+      openImage(shrunk);
+      return;
+    }
     const conv = target.closest('a.conv-link');
     if (conv) {
       e.preventDefault();
