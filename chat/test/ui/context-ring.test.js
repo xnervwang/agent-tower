@@ -82,9 +82,8 @@ test('a ring with a compaction point is outlined from 15% of the window before t
   assert.match(PAGE, /const early = R\.lowBeforeCompact\(h\);\n\s*ring\.classList\.toggle\('low', early != null \? early : C\.ringLow\(pct\)\);/);
 });
 
-test("the page writes the meter's lines over the plain hover, with the effort the conversation is set to, and loads the ring's script before its own", () => {
-  assert.match(PAGE, /ringPlain = ring\.title;\n\s*paintRing\(\);/, 'after the plain hover');
-  assert.match(PAGE, /const lines = R\.meterLines\(head, optionSels\.effort\.dataset\.current \|\| ''\);\n\s*const title = lines\.length \? `\$\{lines\.join\('\\n'\)\}[^\n]*: ringPlain;/);
+test("the page writes the meter's lines into the box over the ring, with the effort the conversation is set to, and loads the ring's script before its own", () => {
+  assert.match(PAGE, /for \(const line of R\.meterLines\(head, optionSels\.effort\.dataset\.current \|\| ''\)\) out\.push\(el\('div', 'ctx-meter', line\)\);/, 'in the box');
   assert.match(PAGE, /paintModelBtn\(!lastModels\);\n\s*paintRing\(\);/, 'again when the options change');
   assert.match(PANEL, /<script src="\$\{media\('kit\.js'\)\}"><\/script>\n<script src="\$\{media\('composer\.js'\)\}"><\/script>\n<script src="\$\{media\('context-ring\.js'\)\}"><\/script>\n<script src="\$\{media\('plan-bar\.js'\)\}"><\/script>/,
     'after the kit it uses');
@@ -98,15 +97,14 @@ test('the hover of a conversation that compacts from its ring says what a click 
   assert.equal(R.compactHint(undefined, 'idle'), '');
 });
 
-test('the page compacts from the ring by the caps it is given, never while a turn runs, and the ring then is dimmed', () => {
+test('a conversation that compacts on its own request does it from the box over the ring, never while a turn runs, and the ring then is dimmed', () => {
   const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-  assert.match(PAGE, /detached: m\.detached === true, compact: m\.compact === true \};\n\s*paintRing\(\);/, 'caps.compact from the host, painted at once');
-  assert.match(PAGE, /function compactFromRing\(\) \{\n\s*if \(!caps\.compact \|\| !head \|\| head\.status !== 'idle'\) return;\n\s*api\.postMessage\(\{ type: 'compact' \}\);/,
-    'a message of its own, not a send');
-  assert.match(PAGE, /ring\.addEventListener\('click', compactFromRing\);/);
-  assert.match(PAGE, /if \(e\.key !== 'Enter' && e\.key !== ' '\) return;\n\s*e\.preventDefault\(\);\n\s*compactFromRing\(\);/, 'and from the keyboard');
+  assert.match(PAGE, /denyMessage: m\.denyMessage === true, compact: m\.compact === true \};/, 'caps.compact from the host');
+  assert.match(PAGE, /compact: agentHas\('compact'\) \|\| caps\.compact,/, 'the box offers Compact now by the caps too');
+  assert.match(PAGE, /if \(caps\.compact\) api\.postMessage\(\{ type: 'compact' \}\);\n\s*else api\.postMessage\(\{ type: 'send', text: '\/compact' \}\);/,
+    'a message of its own for that agent, the slash command for the others');
+  assert.doesNotMatch(PAGE, /ring\.addEventListener\('click', compactFromRing\)/, 'a click on the ring itself only opens the box');
   assert.match(PAGE, /const busy = caps\.compact && head\.status !== 'idle';\n\s*ring\.classList\.toggle\('compactable', caps\.compact\);\n\s*ring\.classList\.toggle\('busy', busy\);/);
-  assert.match(PAGE, /ring\.setAttribute\('role', 'button'\);\n\s*ring\.tabIndex = 0;\n\s*ring\.setAttribute\('aria-disabled', String\(busy\)\);/);
   assert.match(CSS, /\.ring\.compactable \{\n\s*cursor: pointer;\n\}/);
   assert.match(CSS, /\.ring\.compactable\.busy \{\n\s*cursor: default;\n\s*opacity: 0\.5;\n\}/);
 });
