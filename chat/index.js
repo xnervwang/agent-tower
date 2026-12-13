@@ -111,6 +111,8 @@ const { createSessionSource } = require('./src/host/session-source');
 const { createGitInfo } = require('./src/host/git-info');
 const windowEntries = require('./src/shared/window-entries');
 const { writeAtomic } = require('./src/shared/files');
+/* The agents' names, by the engine id of src/engines. */
+const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 /* Display names of OpenCode's provider ids, for the Account & usage section. */
 const PROVIDER_NAMES = Object.freeze({ 'amazon-bedrock': 'Amazon Bedrock', anthropic: 'Anthropic', openai: 'OpenAI', opencode: 'OpenCode', google: 'Google',
   openrouter: 'OpenRouter', 'github-copilot': 'GitHub Copilot', xai: 'xAI', mistral: 'Mistral', deepseek: 'DeepSeek' });
@@ -472,6 +474,23 @@ function start(context, log, gate, channel, core) {
       conversation: conv,
       recent: () => recentConversations(conv.id),
       openRecent: (id) => openSession(id),
+      /* The slash commands this tab carries out here: a new conversation with the same agent, and renaming, forking
+         and OpenCode's MCP list where the conversation offers them. */
+      pageCommands: () => {
+        const engine = conv.engine || 'opencode';
+        const list = [{ name: 'new', description: `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' }];
+        if (backend.canRename(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
+        if (backend.canFork(entry.id)) list.push({ name: 'fork', description: 'Copy this conversation into a new one', icon: 'repo-forked' });
+        if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
+        return list;
+      },
+      runPageCommand: (name) => {
+        if (name === 'new') return newConversationId({ engine: conv.engine || 'opencode' });
+        if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id);
+        if (name === 'fork') return vscode.commands.executeCommand(`${brand.prefix}.forkConversation`, entry.id);
+        if (name === 'mcp') return showMcp();
+        return undefined;
+      },
       /* A conversation picks among its own engine's models. */
       listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
@@ -928,7 +947,6 @@ function start(context, log, gate, channel, core) {
    */
   /* This folder's conversations of every agent, the latest first: [{ id, title, agent, at }]. */
   async function folderConversations() {
-    const AGENTS = { opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' };
     const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
     const mine = real(folder());
     const inHere = (cwd) => !!cwd && (real(cwd) === mine || real(cwd).startsWith(mine + path.sep));

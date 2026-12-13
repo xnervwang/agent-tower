@@ -8,7 +8,8 @@
  *
  *   tabs            a chat tab is a custom editor of agentpluschat-session:/<session id> (src/host/chat-editor.js), so the
  *                   session id is in the tab itself and sessionForTab never has to answer '' for one of ours
- *   conversations   the ones open in this window (src/host/session-manager.js); one not open here is not running;
+ *   conversations   the OpenCode ones open in this window (src/host/session-manager.js; deps.isOwn tells a Claude Code
+ *                   or Codex conversation, which src/host/engine-source.js lists); one not open here is not running;
  *                   listAllConversations() adds those of the other windows on this machine (src/host/window-states.js)
  *   focus           reported by the chat editor when its panel comes to the front (focus())
  *   answers         sent as a user message; a turn in progress queues it, so it counts as submitted. One waiting for
@@ -207,7 +208,9 @@ function createAgentPlusSource(deps) {
   const briefOn = () => { try { return deps.brief ? deps.brief() === true : false; } catch (_) { return false; } };
   const hiddenId = (id) => { try { return deps.hidden ? deps.hidden(id) === true : false; } catch (_) { return false; } };
   const stewardOf = (id) => { try { return deps.steward ? deps.steward(id) === true : false; } catch (_) { return false; } };
-  const own = () => deps.manager.list().filter((x) => !hiddenId(x.sessionId)).map((x) => toConversation(x, stewardOf(x.sessionId)));
+  /* A Claude Code or Codex conversation open here (deps.isOwn false) is listed by that agent's source. */
+  const ownsId = (id) => { try { return typeof deps.isOwn !== 'function' || deps.isOwn(id) !== false; } catch (_) { return true; } };
+  const own = () => deps.manager.list().filter((x) => ownsId(x.sessionId) && !hiddenId(x.sessionId)).map((x) => toConversation(x, stewardOf(x.sessionId)));
   const crowned = (c) => {
     const out = { ...c };
     delete out.steward;
@@ -239,7 +242,7 @@ function createAgentPlusSource(deps) {
     sessionForTab(tab) {
       if (!isChatTab(tab)) return null;
       const id = sessionOfUri(tab.input.uri);
-      return typeof deps.isOwn === 'function' && id && !deps.isOwn(id) ? null : id;
+      return id && !ownsId(id) ? null : id;
     },
 
     isFocused(sessionId) {
@@ -257,7 +260,7 @@ function createAgentPlusSource(deps) {
     async listAllConversations() {
       if (!deps.allConversations) return own();
       const all = await deps.allConversations();
-      return (Array.isArray(all) ? all : []).filter((c) => c && !hiddenId(c.sessionId)).map(crowned);
+      return (Array.isArray(all) ? all : []).filter((c) => c && ownsId(c.sessionId) && !hiddenId(c.sessionId)).map(crowned);
     },
 
     timeZone() {

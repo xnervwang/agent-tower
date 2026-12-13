@@ -12,6 +12,9 @@ test('session info is read into one shape', () => {
     { id: 'ses_1', title: 'T', cwd: '/w', createdAt: 5, lastActiveAt: 1000, status: 'waiting', lastUserAt: 2, lastReplyAt: 3, waitingFor: { kind: 'permission', tool: 'bash' } });
   assert.deepStrictEqual(normInfo({ id: 'ses_3', status: 'waiting', waitingFor: { kind: 'question' } }).waitingFor, { kind: 'question', tool: '' }, 'waiting on an answer to a question');
   assert.deepStrictEqual(normInfo({ sessionId: 'ses_2', status: 'busy' }), { id: 'ses_2', title: '', cwd: '', createdAt: 0, lastActiveAt: 0, status: 'idle', lastUserAt: 0, lastReplyAt: 0 });
+  assert.deepStrictEqual([normInfo({ id: 'c1', engine: 'codex', channel: 'self' }).engine, normInfo({ id: 'c1', engine: 'codex', channel: 'self' }).channel], ['codex', 'self'],
+    'a row keeps the engine that lists it and its channel');
+  assert.strictEqual('engine' in normInfo({ id: 'c1', engine: '' }), false);
   assert.strictEqual(normInfo({ title: 'no id' }), null);
   assert.strictEqual(normInfo(null), null);
 });

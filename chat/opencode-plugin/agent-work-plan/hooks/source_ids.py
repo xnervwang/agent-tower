@@ -5,16 +5,16 @@
 
 """Resolve the source id for OpenCode conversations (Agent Plus's docs/protocol.md, "Source ids").
 
-Agent Plus registered its conversations under "opencode-plus", the extension's earlier name. The intended id,
+OpenCode Agent Plus registered its conversations under "opencode-plus", the extension's earlier name. The intended id,
 "opencode", names the agent, as "claude-code" and "codex" do. Existing transcripts, plans and title records still
 contain "opencode-plus", so readers must continue to treat both ids as one source.
 
-In a process started by Agent Plus, writers use the AGENT_PLUS_OPENCODE_ID environment variable if set.
+In a process started by OpenCode Agent Plus, writers use the AGENT_PLUS_OPENCODE_ID environment variable if set.
 Otherwise they use the id in the shared folder's source-ids.json, or "opencode-plus" if the file is missing or
 unreadable.
 
-Agent Plus writes source-ids.json only when Agent Plus declares in its package.json that it can read
-"opencode". Claude Code Plus and Codex Plus must each make the same declaration if installed in Agent Plus's
+OpenCode Agent Plus writes source-ids.json only when Agent Plus declares in its package.json that it can read
+"opencode". Claude Code Plus and Codex Plus must each make the same declaration if installed in OpenCode Agent Plus's
 extension host. The only id written to source-ids.json is "opencode".
 
 canonical_source() and canonical_key() map both OpenCode ids to the id writers use, so two keys of one conversation
@@ -30,7 +30,7 @@ OPENCODE_EARLIER = "opencode-plus"
 OPENCODE_IDS = (OPENCODE, OPENCODE_EARLIER)
 FILE = "source-ids.json"
 FORMAT = 1
-# Agent Plus sets this for the processes it starts, so that they write the id its window registered under even
+# OpenCode Agent Plus sets this for the processes it starts, so that they write the id its window registered under even
 # when the file, written by another window or another editor, says otherwise.
 ENV = "AGENT_PLUS_OPENCODE_ID"
 

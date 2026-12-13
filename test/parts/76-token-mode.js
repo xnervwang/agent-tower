@@ -17,6 +17,8 @@ const CODEX_KEYS = ['codexPlus.workPlan', 'codexPlus.tellCodexYourTimeZone', 'co
 const CLAUDE_KEYS = ['claudeCodePlus.workPlan', 'claudeCodePlus.tellClaudeYourTimeZone', 'claudeCodePlus.conversationBrief',
   'claudeCodePlus.detachedEndNotices'];
 const OPENCODE_KEYS = ['opencodeAgentPlus.workPlan', 'opencodeAgentPlus.tellOpenCodeYourTimeZone', 'opencodeAgentPlus.conversationBrief'];
+/* The same three of Agent Plus's own chat pages. */
+const CHAT_KEYS = ['agentPlus.chat.workPlan', 'agentPlus.chat.tellOpenCodeYourTimeZone', 'agentPlus.chat.conversationBrief'];
 
 /* A stand-in VS Code holding only settings, for the pure functions. */
 function settings(config = {}) {
@@ -48,7 +50,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(!!table && tm.MODES.every((m) => table.includes(`| ${m.label} |`)), true,
       'the token chapter has a table of what each feature adds, with a column for each of the four modes');
     /* Skill search follows Agent Plus's own setting in every mode but Interface, so its row names that setting instead. */
-    const named = [...table.matchAll(/`(\w+Plus\.\w+)`/g)].map((m) => m[1]).filter((k) => !k.startsWith('agentPlus.'));
+    const named = [...table.matchAll(/`(\w+Plus(?:\.chat)?\.\w+)`/g)].map((m) => m[1]).filter((k) => !k.startsWith('agentPlus.') || k.startsWith('agentPlus.chat.'));
     eq(named.sort(), tm.SWITCHES.map((sw) => sw.key).sort(), 'whose Custom column names each extension\'s setting for each feature, once');
     const skillRow = table.split('\n').find((l) => l.startsWith('| [Skill search](skill-search.md) |')) || '';
     eq(skillRow.split('|').slice(-5, -1).map((c) => c.trim()), ['Off', '`agentPlus.skillSearch`', '`agentPlus.skillSearch`', '`agentPlus.skillSearch`'],
@@ -114,8 +116,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([tm.modeNow(settings().vscode), tm.modeNow(settings({ 'agentPlus.tokenMode': 'max' }).vscode)], ['all', 'all'],
       'nothing set is All features, and so is a value no mode has');
     eq(MODES.map((m) => tm.unloadsPlugin(m)), [true, false, false, false], 'only Interface features takes the work plan plugin out of the agent');
-    eq(tm.SWITCHES.map((s) => s.key).sort(), [...CLAUDE_KEYS, ...CODEX_KEYS, ...OPENCODE_KEYS].sort(),
-      'the settings an earlier install is checked for are the twelve of the three extensions');
+    eq(tm.SWITCHES.map((s) => s.key).sort(), [...CLAUDE_KEYS, ...CODEX_KEYS, ...OPENCODE_KEYS, ...CHAT_KEYS].sort(),
+      'the settings an earlier install is checked for are the twelve of the three extensions and the three of the chat pages');
     eq(tm.SWITCHES.filter((s) => s.extension === 'xnervwang.opencode-agent-plus').map((s) => s.feature), ['workPlan', 'timeZone', 'conversationBrief'],
       'OpenCode Agent Plus has only the work plan, the time-zone note and the brief: no wake-ups or detached-command notices');
     eq(tm.SWITCHES.every((s) => s.default === true), true, 'each of them on by default');

@@ -11,7 +11,7 @@ state of each; for a managed conversation, name its lead, the one steward that a
     python3 steward.py --key <key> [--list] [<plugin data directory>]
 
 Claude Code runs it as a hook: it takes the conversation's session id from the hook's input and prints the hook's
-output. Codex Plus and Agent Plus run it with --key, the key of their conversation ("codex:<thread>",
+output. Codex Plus and OpenCode Agent Plus run it with --key, the key of their conversation ("codex:<thread>",
 "opencode:<session id>"; a Claude Code session id works too), and it prints the text alone, or nothing, for them to
 add to the turn. The table is then read from Claude Code Plus's plugin data directory (steward_table.claude_data_dir())
 and the directory given is that agent's own, where its plans and their compaction marks are. The words that name what a
@@ -100,7 +100,7 @@ STOPPED = "not running"
 HOOKS = os.path.dirname(os.path.abspath(__file__))
 RELAY = os.path.join(HOOKS, "steward-relay.py")
 # Where each agent's plugin keeps the supervisor skill: Claude Code's and Codex's beside the hooks folder
-# (<plugin>/skills/), Agent Plus's one folder further up, beside the folder that holds the hooks. A skill is
+# (<plugin>/skills/), OpenCode Agent Plus's one folder further up, beside the folder that holds the hooks. A skill is
 # named after its folder, and an older plugin shipped this one as "steward".
 SKILLS = [os.path.join(os.path.dirname(HOOKS), "skills", name, "SKILL.md") for name in ("supervisor", "steward")] \
     + [os.path.join(os.path.dirname(os.path.dirname(HOOKS)), "skills", "supervisor", "SKILL.md")]

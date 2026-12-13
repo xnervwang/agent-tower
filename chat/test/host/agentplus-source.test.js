@@ -157,6 +157,22 @@ test('listConversations and listAllConversations give a supervisor steward true 
   assert.deepStrictEqual(ap.toConversation({ sessionId: A, title: 'x' }, true).steward, true);
 });
 
+test('a Claude Code or Codex conversation open here is left to its own source: not listed, and its tab not claimed', async () => {
+  const CX = '01a26ee1-1181-70c0-8465-27c6fcc2d0d1';
+  const rows = {
+    [A]: { sessionId: A, title: 'OpenCode one', cwd: '/w', activity: 'stopped', unseen: false, lastActiveAt: 3, running: true },
+    [CX]: { sessionId: CX, title: 'Codex one', cwd: '/w', activity: 'stopped', unseen: false, lastActiveAt: 2, running: true },
+  };
+  const far = [{ sessionId: B, title: 'Elsewhere', cwd: '/w', state: 'idle' }, { sessionId: CX, title: 'Codex one', cwd: '/w', state: 'idle' }];
+  const { source } = make(fakeManager(rows), { isOwn: (id) => id !== CX, allConversations: async () => far });
+  assert.deepStrictEqual((await source.listConversations()).map((c) => c.sessionId), [A]);
+  assert.deepStrictEqual((await source.listAllConversations()).map((c) => c.sessionId), [B], 'nor from the other windows');
+  assert.strictEqual(source.sessionForTab(control.chatTab(CX)), null);
+  assert.strictEqual(source.sessionForTab(control.chatTab(A)), A);
+  const failing = make(fakeManager(rows), { isOwn: () => { throw new Error('no backend yet'); } }).source;
+  assert.strictEqual((await failing.listConversations()).length, 2, 'a check that fails keeps the conversation, as before there was one');
+});
+
 test('onDidChangeConversations fires on changed()', () => {
   const made = make(fakeManager());
   let n = 0;

@@ -665,3 +665,12 @@ test('files dropped from the Explorer or an editor tab become @ references in th
   assert.equal(asked.length, 2, 'addFiles is not called for paths that are not absolute');
   chat.dispose();
 });
+
+test('an answered question keeps only the choices picked, and Show all options brings back the others', () => {
+  assert.match(CSS, /\.question\.settled:not\(\.q-all\) \.q-option:has\(input:not\(:checked\):not\(\[data-bool\]\)\) \{\s*display: none;/,
+    'the choices not picked are hidden, but not a yes-or-no answered no');
+  assert.match(PAGE, /entry\.allBtn = el\('button', 'q-show-all'\);/);
+  assert.match(PAGE, /entry\.allBtn\.hidden = !unpicked;/, 'the button shows only when a choice is hidden');
+  assert.match(PAGE, /entry\.allOptions \? 'Show only the answer' : 'Show all options'/);
+  assert.match(PAGE, /\$\{decided && entry\.allOptions \? ' q-all' : ''\}/, 'redrawing the card keeps what was shown');
+});

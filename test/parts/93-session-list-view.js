@@ -84,6 +84,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const gone = page.logosNow(changed, undefined);
       eq([one.version, same === one, changed.version, gone.version], [1, true, 2, 3],
         'rows carry a logos version number, raised only when the logos change, in place of the data URIs');
+      const svgOf = (l) => decodeURIComponent(page.letterLogo(l).replace(/^data:image\/svg\+xml,/, ''));
+      eq([/^data:image\/svg\+xml,/.test(page.letterLogo('Codex')), />C<\/text>/.test(svgOf('Codex')), />C<\/text>/.test(svgOf('  claude code')),
+        />\?<\/text>/.test(svgOf('')), />B<\/text>/.test(svgOf('<b>')), /<b>/.test(svgOf('<b>')), />\?<\/text>/.test(svgOf('<>'))], [true, true, true, true, true, false, true],
+        'a source without a logo is drawn as a disc with the first letter of its name, never with markup taken from the name');
       const titles = ['Renamed by the window test (fork)', 'ALPHA reply instruction (fork #12)', 'A fork of (fork) the plan', '(fork)', 'Plain title', 'Not a fork (forked)'];
       eq(titles.map((t) => t.slice(page.forkEnd(t))), [' (fork)', ' (fork #12)', '', '', '', ''],
         'forkEnd() finds the " (fork)" or " (fork #n)" an agent adds at the end of a fork\'s title, and nothing in other titles');

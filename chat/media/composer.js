@@ -35,6 +35,15 @@
       .sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, limit).map((x) => x[2]);
   }
 
+  /* The slash menu for a query: the page's own commands that match, marked `page`, then the agent's. A page command
+     is left out when the agent has a command of the same name, so typing that name reaches the agent as before. */
+  function slashItems(agent, page, query) {
+    const named = (list) => (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name);
+    const taken = new Set(named(agent).map((c) => c.name.toLowerCase()));
+    const own = named(page).filter((c) => !taken.has(c.name.toLowerCase()));
+    return [...filterCommands(own, query).map((c) => ({ ...c, page: true })), ...filterCommands(agent, query).map((c) => ({ ...c, page: false }))];
+  }
+
   /* A file reference being typed: `@` at the start or after a space, then no space up to the caret. */
   function atToken(text, caret) {
     const t = String(text || '');
@@ -335,6 +344,6 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
+  return { slashToken, filterCommands, slashItems, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
     commandTitle, outlineRows, subagentShare, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS };
 }));

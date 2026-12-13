@@ -13,3 +13,12 @@ images/shots/**
 shared/**
 # The chat pages' unit tests.
 chat/test/**
+# The page libraries: only the files the chat pages load, the same ones build/pack.sh packs.
+node_modules/**
+!node_modules/markdown-it/package.json
+!node_modules/markdown-it/dist/browser/markdown-it.umd.min.js
+!node_modules/@vscode/codicons/package.json
+!node_modules/@vscode/codicons/dist/codicon.css
+!node_modules/@vscode/codicons/dist/codicon.ttf
+!node_modules/@highlightjs/cdn-assets/package.json
+!node_modules/@highlightjs/cdn-assets/highlight.min.js
