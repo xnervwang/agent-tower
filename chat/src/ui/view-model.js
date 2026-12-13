@@ -36,7 +36,8 @@
  * subagents not done yet, and shell commands the agent moved to the background (`background` events).
  *
  * A tool item may also carry `change` (changeOf: the rows of what an edit, write or patch changes, replaced by the whole
- * file's change once a permission request brings it), `todos` (todowrite's list), `file` (the file it reads or
+ * file's change once a permission request brings it; a permission item carries the same, or its call's change when the
+ * request brings no texts or only the strings the call already has), `todos` (todowrite's list), `file` (the file it reads or
  * writes, which the page links once the extension has found it) and `permissionItem` (the permission request it
  * waits on, while that request is open; the request's `toolItem` names the call back).
  *
@@ -713,6 +714,8 @@ function changeOf(name, input) {
   return null;
 }
 
+const sameRows = (a, b) => !!a && !!b && JSON.stringify(a.rows) === JSON.stringify(b.rows);
+
 /* A permission request's whole before and after texts, with line numbers and the unchanged runs folded. */
 function changeOfTexts(path, before, after) {
   const b = typeof before === 'string' ? before : '';
@@ -950,9 +953,17 @@ function reduce(s, ev, now) {
       const callId = named || (ev.toolId ? null : [...Object.values(s.turn.tools)].reverse().find((id) => { const it = s.items[indexOf(id)]; return it && it.state === 'running' && it.name === req.tool; }));
       const call = callId ? s.items[indexOf(callId)] : null;
       const asking = call && call.state === 'running' ? callId : null;
+      const texts = diff && typeof diff === 'object' && typeof diff.after === 'string';
+      /* A request whose texts are only the strings its call was given, as Claude Code's Edit asks, tells nothing more
+         than the call's input, and has no line numbers to show. */
+      const ownStrings = texts && call && call.change && call.change.kind === 'edit'
+        && sameRows(changeOf('edit', { oldString: typeof diff.before === 'string' ? diff.before : '', newString: diff.after }), call.change);
+      const whole = texts && !ownStrings ? changeOfTexts(diff.path || req.path, diff.before, diff.after) : null;
+      const change = whole || (call && call.change) || null;
       const r = append(s, {
         kind: 'permission', turn: s.turn.id, at, requestId: ev.requestId,
         request: { ...rest, hasDiff: !!(diff && typeof diff === 'object') }, decision: null,
+        ...(change ? { change } : {}),
         ...(asking ? { toolItem: asking } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
       });
@@ -961,7 +972,7 @@ function reduce(s, ev, now) {
       if (diff && typeof diff === 'object') {
         s = rememberDiff(s, ev.requestId, diff);
         /* The call's row shows the whole file's change, with line numbers, in place of what its input alone tells. */
-        if (callId && typeof diff.after === 'string') s = replace(s, callId, { change: changeOfTexts(diff.path || req.path, diff.before, diff.after) });
+        if (callId && whole) s = replace(s, callId, { change: whole });
       }
       return settle(s);
     }

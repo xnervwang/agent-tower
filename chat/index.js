@@ -498,8 +498,9 @@ function start(context, log, gate, channel, core) {
   };
 
   /* Shared by the chat tabs. A tab lists files only while @ is being typed, and follows the selection only while it is
-     open. */
-  const files = createFileSearch({ vscode });
+     open. The @ list puts first the file editor the selection tracker saw last, which is the one in front while the chat
+     tab has the focus. */
+  const files = createFileSearch({ vscode, current: () => selection.lastEditor() });
   const selection = createSelectionTracker({ vscode });
   subs.push(selection);
 
@@ -516,7 +517,8 @@ function start(context, log, gate, channel, core) {
       /* Slash commands the host runs for this tab. */
       pageCommands: () => {
         const engine = conv.engine || 'opencode';
-        const list = [{ name: 'new', description: `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' }];
+        const list = [{ name: 'new', description: `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
+          { name: 'history', description: 'Open another conversation of this folder', icon: 'history' }];
         if (backend.canRename(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
         if (backend.canFork(entry.id)) list.push({ name: 'fork', description: 'Copy this conversation into a new one', icon: 'repo-forked' });
         if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
@@ -524,6 +526,8 @@ function start(context, log, gate, channel, core) {
       },
       runPageCommand: (name) => {
         if (name === 'new') return newConversationId({ engine: conv.engine || 'opencode' });
+        /* The Command Palette's Open Conversation: this folder's conversations of every agent, filtered as you type. */
+        if (name === 'history') return pickConversation();
         if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id);
         if (name === 'fork') return vscode.commands.executeCommand(`${brand.prefix}.forkConversation`, entry.id);
         if (name === 'mcp') return showMcp();
@@ -1004,7 +1008,14 @@ function start(context, log, gate, channel, core) {
     const engine = asked || setting;
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
-    try { s = await backend.createSession(folder(), opts); } catch (e) { usedEngine(engine, e); fail('A new conversation could not be started', e); return ''; }
+    /* The tab opens once the agent has made the conversation, which in a window's first one waits for the agent's
+       program to start; the status bar says so meanwhile. */
+    const making = backend.createSession(folder(), opts);
+    if (typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation) {
+      Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Starting a new ${AGENTS[engine] || AGENTS.opencode} conversation` },
+        () => making.catch(() => null))).catch(() => {});
+    }
+    try { s = await making; } catch (e) { usedEngine(engine, e); fail('A new conversation could not be started', e); return ''; }
     usedEngine(engine);
     if (!s || !s.id) { fail('A new conversation could not be started', 'OpenCode returned no session'); return ''; }
     noteVersion();
