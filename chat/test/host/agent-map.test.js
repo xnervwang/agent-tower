@@ -6,7 +6,7 @@
 /* The agent map's model (src/host/agent-map.js), built from the session manager's snapshot and the last /proc scan. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { mapOf, NO_MAP, stopOf, find, STOP_BY_KIND, TYPE } = require('../../src/host/agent-map');
+const { mapOf, NO_MAP, stopOf, find, STOP_BY_KIND, ENGINE_STOPS, GOAL_ACTIONS, TYPE } = require('../../src/host/agent-map');
 
 const T0 = 1795590000000;
 const snap = (extra = {}) => ({ sessionId: 'ses_a', title: 'Fix the build', activity: 'background', background: [], detached: 0, ...extra });
@@ -99,4 +99,74 @@ test('find() looks an entry up by its key in any list', () => {
   assert.equal(find(m, ''), null);
   assert.equal(find(null, 'run:800:'), null);
   assert.equal(find(NO_MAP, 'run:800:'), null);
+});
+
+/* A Codex conversation's map (src/host/codex-map.js gives the goal, the wake-ups and the engine's stops). */
+const THREAD = '01a27100-0000-7000-8000-00000000c0de';
+const goal = (extra = {}) => ({ status: 'active', objective: 'Make the parser pass every test\nthen tidy up', tokensUsed: 12345, tokenBudget: 50000,
+  timeUsedSeconds: 60, createdAt: T0, updatedAt: T0 + 1, actions: ['pause', 'clear'], ...extra });
+const wakeup = (extra = {}) => ({ sessionId: THREAD, prompt: 'Check the build\nand report', everyMinutes: 10, setAt: T0, expiresAt: T0 + 7 * 86400e3,
+  firedAt: 0, nextAt: T0 + 600e3, paused: false, open: true, ...extra });
+
+test('a goal, a wake-up or a codex exec alone shows the map, each in a field of its own', () => {
+  const g = mapOf(snap({ title: 'Parser fix' }), null, { goal: goal() });
+  assert.equal(g.shown, true);
+  assert.deepEqual(g.goal, { key: 'goal', kind: 'goal', status: 'active', objective: 'Make the parser pass every test\nthen tidy up', tokensUsed: 12345,
+    tokenBudget: 50000, actions: ['pause', 'clear'] });
+  assert.deepEqual(Object.keys(g), ['type', 'shown', 'me', 'background', 'detached', 'runs', 'subagents', 'goal']);
+  const w = mapOf(snap(), null, { wakeups: [wakeup()] });
+  assert.deepEqual(w.wakeups, [{ key: `wakeup:${THREAD}`, kind: 'wakeup', id: THREAD, prompt: 'Check the build\nand report', everyMinutes: 10,
+    nextMs: T0 + 600e3, expiresMs: T0 + 7 * 86400e3, paused: false }]);
+  assert.deepEqual(Object.keys(w), ['type', 'shown', 'me', 'background', 'detached', 'runs', 'subagents', 'wakeups']);
+  const x = mapOf(snap(), { detached: [], runs: [], codexExec: [{ pid: 920, command: 'codex exec run the tests', startedAt: T0 + 3 }] }, { engine: true });
+  assert.deepEqual(x.codexExec, [{ key: 'codexExec:920:', kind: 'codexExec', id: '', pid: 920, command: 'codex exec run the tests', title: '', startMs: T0 + 3, stop: 'engine' }]);
+  assert.deepEqual(Object.keys(x), ['type', 'shown', 'me', 'background', 'detached', 'runs', 'subagents', 'codexExec']);
+  const all = mapOf(snap(), { codexExec: [{ pid: 920, command: 'codex exec x', startedAt: T0 }] }, { goal: goal(), wakeups: [wakeup()] });
+  assert.deepEqual(Object.keys(all).slice(-3), ['codexExec', 'wakeups', 'goal']);
+  assert.equal(mapOf(snap(), null, { goal: null, wakeups: [] }), NO_MAP);
+  assert.equal(mapOf(null, null, { goal: goal(), wakeups: [wakeup()] }), NO_MAP, 'no conversation, no map');
+  assert.equal(mapOf(snap(), { codexExec: [{ pid: 0, command: 'bad' }] }), NO_MAP, 'a codex exec without a pid is not listed');
+});
+
+test('the goal: its budget is 0 without one, only the actions the buttons know are kept, and a complete goal is still shown', () => {
+  assert.equal(mapOf(snap(), null, { goal: goal({ tokenBudget: null }) }).goal.tokenBudget, 0);
+  assert.deepEqual(mapOf(snap(), null, { goal: goal({ actions: ['clear', 'explode', 'resume', 'clear'] }) }).goal.actions, ['resume', 'clear'], 'in the order of GOAL_ACTIONS');
+  assert.deepEqual(GOAL_ACTIONS, ['pause', 'resume', 'clear']);
+  const done = mapOf(snap(), null, { goal: goal({ status: 'complete', actions: ['clear'] }) });
+  assert.deepEqual([done.shown, done.goal.status, done.goal.actions], [true, 'complete', ['clear']]);
+  const odd = mapOf(snap(), null, { goal: { status: 7, objective: null, tokensUsed: 'x', actions: 'pause' } }).goal;
+  assert.deepEqual(odd, { key: 'goal', kind: 'goal', status: '7', objective: '', tokensUsed: 0, tokenBudget: 0, actions: [] });
+  assert.equal(mapOf(snap(), null, { goal: goal({ objective: 'y'.repeat(20000) }) }).goal.objective.length, 10000);
+  assert.equal(mapOf(snap(), null, { goal: 'active' }), NO_MAP, 'a goal is an object');
+});
+
+test('the wake-ups: a paused one has no next time, one per conversation, and one without a prompt is left out', () => {
+  assert.deepEqual(mapOf(snap(), null, { wakeups: [wakeup({ paused: true, nextAt: 0 })] }).wakeups.map((w) => [w.paused, w.nextMs]), [[true, 0]]);
+  assert.equal(mapOf(snap(), null, { wakeups: [wakeup({ paused: true, nextAt: T0 })] }).wakeups[0].nextMs, 0);
+  assert.equal(mapOf(snap(), null, { wakeups: [wakeup(), wakeup({ prompt: 'again' })] }).wakeups.length, 1);
+  assert.equal(mapOf(snap(), null, { wakeups: [wakeup({ prompt: 5 }), wakeup({ sessionId: '' }), null, 'x'] }), NO_MAP);
+  assert.equal(mapOf(snap(), null, { wakeups: 'none' }), NO_MAP);
+});
+
+test('a conversation whose engine stops its own work: a command still running after its turn by its id, one that left the agent or a codex exec by pid', () => {
+  assert.deepEqual(ENGINE_STOPS, { command: 'id', detached: 'pid', codexExec: 'pid' });
+  assert.equal(stopOf('command', 0, false, true), 'engine', 'Codex gives no pid for a command it still runs');
+  assert.equal(stopOf('detached', 777, false, true), 'engine');
+  assert.equal(stopOf('codexExec', 920, true, true), 'engine', 'not by signal, even where signals could');
+  assert.equal(stopOf('detached', 0, true, true), '');
+  assert.equal(stopOf('subagent', 0, true, true), '');
+  assert.equal(stopOf('run', 800, true, true), '');
+  assert.equal(stopOf('codexExec', 920, true), '', 'without the engine, nothing stops a codex exec');
+  const m = mapOf(snap({ background: [{ kind: 'command', id: 'item_7', title: 'sleep 20; echo finished', pid: 0, since: T0 },
+    { kind: 'subagent', id: THREAD, title: 'Look', since: T0 }] }), { detached: [{ pid: 777, command: 'setsid sleep 20', startedAt: T0 }] }, { engine: true });
+  assert.deepEqual([...m.background, ...m.detached, ...m.subagents].map((e) => [e.key, e.stop]),
+    [['command:0:item_7', 'engine'], ['detached:777:', 'engine'], [`subagent:0:${THREAD}`, '']]);
+});
+
+test('find() looks up a codex exec, a wake-up and the goal too', () => {
+  const m = mapOf(snap(), { codexExec: [{ pid: 920, command: 'codex exec x', startedAt: T0 }] }, { engine: true, goal: goal(), wakeups: [wakeup()] });
+  assert.equal(find(m, 'codexExec:920:').pid, 920);
+  assert.equal(find(m, `wakeup:${THREAD}`).everyMinutes, 10);
+  assert.equal(find(m, 'goal').status, 'active');
+  assert.equal(find(mapOf(snap(), found), 'goal'), null);
 });
