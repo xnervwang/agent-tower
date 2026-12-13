@@ -467,6 +467,16 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
   }
 
   {
+    const E = '66666666-6666-4666-8666-666666666666';
+    const blob = rec({ type: 'api-request-blob', message: { role: 'user', content: 'x'.repeat(300 * 1024) } });
+    fs.writeFileSync(path.join(dir, `${E}.jsonl`), [user('Big one', 1), reply([{ type: 'text', text: 'ok' }], 2), blob, reply([{ type: 'text', text: 'later' }], 3)].join('\n') + '\n');
+    const s = S.summarize(path.join(dir, `${E}.jsonl`));
+    eq([new Date(s.lastUserAt).toISOString().slice(11, 16), new Date(s.lastReplyAt).toISOString().slice(11, 16), s.title], ['10:01', '10:03', 'Big one'],
+      'a transcript whose tail holds no typed message takes the user\'s last message from its head');
+    fs.unlinkSync(path.join(dir, `${E}.jsonl`));
+  }
+
+  {
     const long = path.join(path.sep, 'x'.repeat(240));
     const longDir = path.join(config, 'projects', S.projectName(long).slice(0, 200) + '-abc123');
     fs.mkdirSync(longDir, { recursive: true });
@@ -561,7 +571,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       eq([s.args.slice(s.args.indexOf('--session-id'), s.args.indexOf('--session-id') + 2), s.env.CLAUDECODE, s.env.CLAUDE_CODE_SESSION_ID, s.env.FAKE_CHANNEL, s.cwd === fs.realpathSync(cwd)],
         [['--session-id', c.id], null, null, 'Fake', true], 'a new conversation starts the channel\'s program with the id chosen here, in its folder, without a parent conversation\'s variables');
       eq([c.commands(), c.options().map((o) => [o.id, o.values.map((v) => v.value).join(',')]), c.getModel(), c.status],
-        [[{ name: 'review', description: 'Review the changes' }], [['effort', 'low,medium,high'], ['mode', 'default,acceptEdits,plan,auto,bypassPermissions']], 'claude/claude-fake-1', 'idle'],
+        [[{ name: 'review', description: 'Review the changes' }], [['effort', ',low,medium,high'], ['mode', 'default,acceptEdits,plan,auto,bypassPermissions']], 'claude/claude-fake-1', 'idle'],
         'the commands and models the program announced give the slash commands, the effort levels of the model and the permission modes; one channel offers no choice of it');
       const usage = evs.filter((e) => e.type === 'usage').pop();
       eq([usage.costUsd, usage.contextWindow], [0.01, 200000], 'the turn\'s cost and the model\'s context window are reported');
@@ -622,6 +632,13 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       await c.setOption('mode', 'acceptEdits');
       const err = await c.setOption('effort', 'huge').then(() => '', (e) => e.message);
       eq([c.options().find((o) => o.id === 'mode').value, err], ['acceptEdits', 'Unknown effort: huge'], 'the permission mode changes, and an effort the program does not take is refused');
+      await c.setModel('claude/default');
+      await c.setOption('effort', 'high');
+      const high = c.options().find((o) => o.id === 'effort').value;
+      await c.setOption('effort', '');
+      eq([high, c.options().find((o) => o.id === 'effort').value, c.options().find((o) => o.id === 'effort').values[0]], ['high', '', { value: '', name: 'Default' }],
+        'an effort is chosen, and the program\'s own level, shown as Default, can be chosen again');
+      await c.setModel('claude/claude-fake-2');
     }
 
     {

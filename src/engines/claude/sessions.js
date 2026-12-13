@@ -95,7 +95,7 @@ function summarize(file) {
     const size = fs.fstatSync(fd).size;
     const read = (at, len) => { const b = Buffer.alloc(len); const n = fs.readSync(fd, b, 0, len, at); return b.toString('utf8', 0, n); };
     const out = { id: path.basename(file, '.jsonl'), title: '', createdAt: 0, lastActiveAt: 0, lastUserAt: 0, lastReplyAt: 0, cwd: '' };
-    let first = '', custom = '', ai = '', messages = false;
+    let first = '', custom = '', ai = '', messages = false, headTyped = 0;
     const headLen = Math.min(size, HEAD_BYTES);
     const head = read(0, headLen).split('\n');
     if (headLen < size) head.pop();
@@ -105,7 +105,7 @@ function summarize(file) {
       if (!out.createdAt && timeOf(r)) out.createdAt = timeOf(r);
       if (!out.cwd && typeof r.cwd === 'string') out.cwd = r.cwd;
       if (isMessage(r)) messages = true;
-      if (!first && isTyped(r)) first = promptOf(r);
+      if (isTyped(r)) { if (!first) first = promptOf(r); headTyped = timeOf(r) || headTyped; }
     }
     const tailLen = Math.min(size, TAIL_BYTES);
     const tail = read(size - tailLen, tailLen).split('\n');
@@ -126,6 +126,9 @@ function summarize(file) {
       }
     }
     if (!messages) return null;
+    /* A transcript's records of requests can be long enough that its tail holds no typed message; the head's last one
+       is then the latest known. */
+    if (!out.lastUserAt) out.lastUserAt = headTyped;
     out.title = custom || ai || first;
     if (!out.lastActiveAt) out.lastActiveAt = out.createdAt;
     return out;

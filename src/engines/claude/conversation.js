@@ -313,7 +313,8 @@ function createConversation(opts) {
     if (chans.length > 1) out.push({ id: 'channel', name: 'Channel', value: pick(chans, channel).name, values: chans.map((c) => ({ value: c.name, name: c.name })) });
     if (!now_ || now_.supportsEffort !== false) {
       const levels = now_ && Array.isArray(now_.supportedEffortLevels) ? now_.supportedEffortLevels.filter((e) => EFFORTS.includes(e)) : EFFORTS.slice();
-      out.push({ id: 'effort', name: 'Effort', value: effort || '', values: levels.map((e) => ({ value: e, name: e[0].toUpperCase() + e.slice(1) })) });
+      /* '' is the program's own level, from its settings; the page shows it as Default until one is chosen. */
+      out.push({ id: 'effort', name: 'Effort', value: effort || '', values: [{ value: '', name: 'Default' }, ...levels.map((e) => ({ value: e, name: e[0].toUpperCase() + e.slice(1) }))] });
     }
     out.push({ id: 'mode', name: 'Permission mode', value: mode || 'default', values: MODES.map((m) => ({ value: m, name: MODE_NAMES[m] })) });
     return out;
@@ -321,8 +322,9 @@ function createConversation(opts) {
 
   conv.setOption = async (optionId, value) => {
     if (optionId === 'effort') {
-      if (!EFFORTS.includes(value)) throw new Error(`Unknown effort: ${value}`);
-      if (proto && !proto.closed) await proto.request('apply_flag_settings', { settings: { effortLevel: value } });
+      if (value !== '' && !EFFORTS.includes(value)) throw new Error(`Unknown effort: ${value}`);
+      /* Back to the program's own level takes effect when the program starts again. */
+      if (value && proto && !proto.closed) await proto.request('apply_flag_settings', { settings: { effortLevel: value } });
       effort = value;
     } else if (optionId === 'mode') {
       if (!MODES.includes(value)) throw new Error(`Unknown permission mode: ${value}`);
