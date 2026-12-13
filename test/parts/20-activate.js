@@ -40,6 +40,30 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     undo();
   }
 
+  /* The chat pages' handle for the window tests goes out with the interface, and nothing does when they give none. */
+  {
+    const { vscode } = fake.create();
+    const undo = fake.install(vscode);
+    fake.fresh(root);
+    const hostPath = require.resolve(path.join(root, 'src', 'host.js'));
+    const chatPath = require.resolve(path.join(root, 'chat', 'index.js'));
+    const real = require(hostPath);
+    const core = Object.freeze({ family: 'agent-plus' });
+    require.cache[hostPath].exports = Object.assign({}, real, { start: () => core });
+    let handle;
+    require.cache[chatPath] = { id: chatPath, filename: chatPath, loaded: true, exports: { activate: () => handle, deactivate() {} } };
+    const ext = require(path.join(root, 'extension.js'));
+    const context = () => ({ subscriptions: [], globalState: fake.memento(), extensionPath: root, extensionUri: vscode.Uri.file(root) });
+    const plain = ext.activate(context());
+    handle = { test: { restricted: () => false } };
+    const tested = ext.activate(context());
+    eq([Object.keys(plain), plain.agentPlus === core, Object.keys(tested), tested.chat === handle], [['agentPlus'], true, ['agentPlus', 'chat'], true],
+      "activate() returns the core's interface, and the chat pages' handle beside it only when they return one");
+    delete require.cache[hostPath];
+    delete require.cache[chatPath];
+    undo();
+  }
+
   /* With Codex Plus installed. */
   {
     const b = boot(root, tmp, { views: false });
@@ -151,6 +175,12 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     eq([c.control.state.context['agentPlus.alone'], c.control.state.said.length], [false, 0],
       'an untrusted window that can see a dependent shows the views, and still says nothing');
     c.close();
+    /* Its own chat pages use it, though in Restricted Mode they register nothing until the workspace is trusted. */
+    const d = boot(root, tmp, { extensions: [], trusted: false, views: false, noticeDelayMs: 0, chat: true });
+    await wait(20);
+    eq([d.control.state.context['agentPlus.alone'], d.control.state.said.length], [false, 0],
+      'with the chat pages and nothing else installed, an untrusted window shows the views and says nothing');
+    d.close();
   }
 
   /* The install buttons. */
