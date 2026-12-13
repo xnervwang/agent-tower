@@ -12,7 +12,7 @@ Agent Plus gives you a work plan, conversation lists and notifications in Claude
 
 Install one of the three extensions above from the Visual Studio Marketplace or Open VSX. VS Code installs Agent Plus with it.
 
-Agent Plus also has its own pages on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-plus) and [Open VSX](https://open-vsx.org/extension/xnervwang/agent-plus). If you install Agent Plus on its own, it starts its chat pages in a trusted workspace, and its [views](#what-you-see-after-installing) list conversations from those pages. In Restricted Mode, you see no Agent Plus views.
+Agent Plus also has its own pages on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-plus) and [Open VSX](https://open-vsx.org/extension/xnervwang/agent-plus). If you install Agent Plus on its own, it starts its chat pages in a trusted workspace, and its [views](#what-you-see-after-installing) list conversations from those pages. In Restricted Mode the views show, and the chat pages wait until you trust the workspace.
 
 If you install from `.vsix` files, start with Agent Plus, then the extension that uses it. To build a `.vsix` file, follow [the build instructions](../CONTRIBUTING.md).
 
@@ -50,7 +50,6 @@ Run **Agent Plus: Show Status** to see the report in the **Agent Plus** output c
 - Each registered agent, with the extension that registers it and where its plans are
 - Project shown in the **Conversations** sidebar, and whether the sidebar archives and deletes conversations on its own in this window
 
-If no extension in the window uses Agent Plus, the output says `The views are not built: nothing here uses this extension.`
 
 ## Updates
 

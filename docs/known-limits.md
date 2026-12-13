@@ -20,7 +20,7 @@ In an untrusted workspace, Agent Plus reads and displays information. In the [**
 
 Agent Plus does not send or accept answers or messages, archive or delete conversations automatically, or change VS Code's [request limit](request-limit.md). Agent Plus starts its [chat pages](chat.md) only once you trust the workspace.
 
-If VS Code disables the agent's extension in an untrusted window, Agent Plus shows no views and stays silent there until you trust the workspace.
+If VS Code disables the agent's extension in an untrusted window, Agent Plus shows its views without that agent's conversations until you trust the workspace.
 
 ## Languages
 
