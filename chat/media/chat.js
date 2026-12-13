@@ -53,8 +53,9 @@
  * shade lighter. A message another conversation sent through Agent Plus is a row of its own on a grey fill, with a
  * coloured bar and a label naming the sender, whose title opens that conversation.
  * The rail on the right edge moves between the user's messages, and its middle button opens a list of them and of the
- * compaction points; a click scrolls to one. The Subagents button hides what subagents did and folds their progress,
- * but a subagent's request that still waits for the user stays. Both choices live in the page's state.
+ * compaction points; a click scrolls to one. The , and . keys move as its arrows do, while the focus is in no text
+ * field. The Subagents button hides what subagents did and folds their progress, but a subagent's request that still
+ * waits for the user stays. Both choices live in the page's state.
  *
  * Code blocks that name a language are coloured by highlight.js with the theme's colours; one without a language stays
  * plain, as guessing goes wrong on logs and output. A reply that is streaming is drawn again at a pace its drawing cost
@@ -543,6 +544,16 @@
     if (!inTextField(active)) return true;
     return !!box && active === box && !listOpen && sinceTyped >= TYPING_MS;
   }
+  /* Which way a key steps between your messages, as Claude Code Plus's , and . do: -1 for ',', 1 for '.', and 0 for
+     any other key, for one held with a modifier or typed while composing, and while the focus `active` is in a text
+     field, where the key is typed. */
+  function stepKey(e, active) {
+    if (!e || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return 0;
+    if (e.key !== ',' && e.key !== '.') return 0;
+    if (inTextField(active)) return 0;
+    if (active && typeof active.closest === 'function' && active.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return 0;
+    return e.key === ',' ? -1 : 1;
+  }
 
   /* A map that holds at most `count` entries and `chars` characters of keys and values together, `sizeOf` giving a
      value's. Setting an entry forgets the oldest ones past either limit, never the one just set. */
@@ -693,7 +704,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, pathParts, inputText, OUT_OVER };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, pathParts, inputText, OUT_OVER };
 }));
 
 (function () {
@@ -3016,7 +3027,8 @@
     }, 100);
   }
 
-  /* Esc closes the open box or list, and otherwise stops the turn; 1, 2 and 3 answer a permission request. */
+  /* Esc closes the open box or list, and otherwise stops the turn; 1, 2 and 3 answer a permission request; , and .
+     go to your message before or after the one at the top, as the rail's arrows do. */
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
     if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
@@ -3029,6 +3041,8 @@
     }
     /* The agent map covers the page, so the keys of what is under it do nothing while it is open. */
     if (bgEl.open) return;
+    const step = P.stepKey(e, document.activeElement);
+    if (step) { e.preventDefault(); stepTo(step); return; }
     if (/^[123]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
       const entry = openPermission();
       const decision = Object.keys(KEYS).find((k) => KEYS[k] === e.key);

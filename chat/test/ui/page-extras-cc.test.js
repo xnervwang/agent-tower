@@ -103,3 +103,29 @@ test("the line is a row on the reply's line, a flex row of the count, the call a
   assert.doesNotMatch(ours, /#[0-9a-fA-F]{3,8}\b|rgba?\(/, 'no colour of its own');
   assert.match(PAGE, /const cls = `focus-line tl state-\$\{w\.state\}\$\{open \? ' open' : ''\}`;/, 'its dot takes the colour of a call that ran, failed or runs');
 });
+
+/* ---------- , and . step between your messages ---------- */
+
+test(', and . go to your message before and after, unless a modifier is held or the focus is in a text field', () => {
+  const key = (k, more = {}) => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...more });
+  const body = { tagName: 'BODY', isContentEditable: false, closest: () => null };
+  assert.equal(P.stepKey(key(','), body), -1);
+  assert.equal(P.stepKey(key('.'), body), 1);
+  assert.equal(P.stepKey(key('.'), null), 1, 'with nothing focused');
+  const button = { tagName: 'BUTTON', isContentEditable: false, closest: () => null };
+  assert.equal(P.stepKey(key(','), button), -1, 'a button is no text field');
+  for (const mod of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey']) assert.equal(P.stepKey(key(',', { [mod]: true }), body), 0, mod);
+  assert.equal(P.stepKey(key(',', { isComposing: true }), body), 0, 'while an input method composes');
+  assert.equal(P.stepKey(key(',', { defaultPrevented: true }), body), 0);
+  for (const k of ['a', '<', '>', 'Enter', '1']) assert.equal(P.stepKey(key(k), body), 0, k);
+  for (const tagName of ['TEXTAREA', 'INPUT', 'SELECT']) assert.equal(P.stepKey(key('.'), { tagName, isContentEditable: false }), 0, tagName);
+  assert.equal(P.stepKey(key('.'), { tagName: 'DIV', isContentEditable: true }), 0, 'an editable element');
+  assert.equal(P.stepKey(key('.'), { tagName: 'SPAN', isContentEditable: false, closest: (s) => (/contenteditable/.test(s) ? {} : null) }), 0, 'inside one');
+  assert.equal(P.stepKey(null, body), 0);
+});
+
+test('the page steps with the keys as the rail arrows do, after Esc and not under the agent map', () => {
+  assert.match(PAGE, /if \(bgEl\.open\) return;\n\s*const step = P\.stepKey\(e, document\.activeElement\);\n\s*if \(step\) \{ e\.preventDefault\(\); stepTo\(step\); return; \}/);
+  assert.match(PAGE, /\$\('railPrev'\)\.addEventListener\('click', \(\) => stepTo\(-1\)\);/);
+  assert.match(PAGE, /entry\.el\.classList\.add\('flash'\);\n\s*setTimeout\(\(\) => entry\.el\.classList\.remove\('flash'\), 1200\);/, 'the message it lands on is marked for a moment');
+});
