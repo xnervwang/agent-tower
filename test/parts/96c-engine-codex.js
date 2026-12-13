@@ -434,6 +434,10 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       fs.mkdirSync(path.join(heldProc, '4242'), { recursive: true });
       fs.writeFileSync(path.join(heldProc, '4242', 'cmdline'), '/usr/bin/codex\0app-server\0');
       fs.writeFileSync(path.join(heldProc, '4242', 'environ'), `${HOST_ENV}=4100\0`);
+      /* The other window's extension host runs: one that has gone is letting go (96h). */
+      fs.mkdirSync(path.join(heldProc, '4100'), { recursive: true });
+      fs.writeFileSync(path.join(heldProc, '4100', 'cmdline'), '/opt/code/code\0--type=extensionHost\0');
+      fs.writeFileSync(path.join(heldProc, '4100', 'stat'), '4100 (code) S 1 0 0');
       eq(await restarted.runningElsewhere(sent), 'Agent Plus in another window', 'a conversation another window\'s Agent Plus holds is said to be open there');
     } finally { await restarted.dispose(); }
     /* Deleting a conversation whose sub-agent another process has loaded. */
