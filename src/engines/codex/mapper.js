@@ -189,6 +189,40 @@ function toolCallOf(item) {
   }
 }
 
+/* A sub-agent's state as Codex reports it, and as a subagent event gives it. */
+const AGENT_STATUS = Object.freeze({ pendingInit: 'running', running: 'running', completed: 'done', errored: 'failed', interrupted: 'stopped', shutdown: 'stopped', notFound: 'stopped' });
+const ACTIVITY_STATUS = Object.freeze({ started: 'running', interacted: 'running', completed: 'done', interrupted: 'stopped' });
+
+/*
+ * The subagent events an item gives: a collabAgentToolCall names the sub-agents it started or acted on, with each one's
+ * state, and a subAgentActivity says one started, was given input, was interrupted or finished. The spawning call is the
+ * sub-agent's toolId, so the page puts the sub-agent under it.
+ */
+function subagentEventsOf(item) {
+  if (!item || typeof item !== 'object') return [];
+  if (item.type === 'collabAgentToolCall') {
+    const states = item.agentsStates && typeof item.agentsStates === 'object' ? item.agentsStates : {};
+    const ids = [...new Set([...(Array.isArray(item.receiverThreadIds) ? item.receiverThreadIds : []), ...Object.keys(states)].map(String).filter(Boolean))];
+    /* Only the spawning call's prompt says what the sub-agent is for; an empty title keeps the one the page has. */
+    const title = item.tool === 'spawnAgent' ? clip(String(item.prompt || '').split('\n')[0].trim(), 80) || 'Subagent' : '';
+    const out = [];
+    for (const childId of ids) {
+      const st = states[childId] && typeof states[childId] === 'object' ? states[childId] : null;
+      const status = (st && AGENT_STATUS[st.status]) || (item.tool === 'spawnAgent' ? 'running' : '');
+      if (!status) continue;
+      out.push({ type: 'subagent', childId, title, status, ...(item.tool === 'spawnAgent' ? { toolId: String(item.id) } : {}),
+        ...(status === 'failed' && st && st.message ? { error: String(st.message) } : {}) });
+    }
+    return out;
+  }
+  if (item.type === 'subAgentActivity') {
+    const status = ACTIVITY_STATUS[item.kind];
+    if (!status || !item.agentThreadId) return [];
+    return [{ type: 'subagent', childId: String(item.agentThreadId), title: String(item.agentPath || '').split('/').filter(Boolean).pop() || '', status }];
+  }
+  return [];
+}
+
 function toolResultOf(item) {
   const call = toolCallOf(item);
   if (!call) return null;
@@ -273,15 +307,18 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       case 'contextCompaction':
         emit({ type: 'compaction', status: phase === 'started' ? 'running' : 'completed', id });
         return;
+      case 'subAgentActivity':
+        for (const ev of subagentEventsOf(item)) emit({ ...ev, at });
+        return;
       case 'userMessage':
       case 'plan':
       case 'enteredReviewMode':
       case 'exitedReviewMode':
-      case 'subAgentActivity':
       case 'functionCallOutput':
         return;
       default:
         startTool(item, at);
+        for (const ev of subagentEventsOf(item)) emit({ ...ev, at });
         if (phase === 'completed') {
           const r = toolResultOf(item);
           if (r) emit({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at });
@@ -384,10 +421,14 @@ function historyEvents(thread) {
         case 'contextCompaction':
           out.push({ type: 'compaction', status: 'completed', id: String(item.id) });
           break;
+        case 'subAgentActivity':
+          for (const ev of subagentEventsOf(item)) out.push({ ...ev, at });
+          break;
         default: {
           const call = toolCallOf(item);
           if (!call) break;
           out.push({ type: 'toolCall', id: call.id, name: call.name, input: call.input, at });
+          for (const ev of subagentEventsOf(item)) out.push({ ...ev, at });
           const r = toolResultOf(item);
           if (r) out.push({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at: ms(item.completedAtMs) });
         }
@@ -422,7 +463,7 @@ function sessionInfoOf(t) {
   return info;
 }
 
-module.exports = {
+module.exports = { subagentEventsOf,
   errorOf, stopReasonOf, patchTextOf, applyUnifiedDiff, diffOfChange, todosOf, userInputOf, toolCallOf, toolResultOf, reasoningTextOf, usageOf,
   createLiveMapper, historyEvents, sessionInfoOf, secondsToMs,
 };

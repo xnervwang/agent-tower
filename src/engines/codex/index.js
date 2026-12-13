@@ -211,6 +211,8 @@ function createEngine(ctx = {}) {
     return models;
   }
 
+  /* The approval policy and sandbox an answer to thread/start or thread/resume reports. */
+  const policyOf = (r) => (r && r.approvalPolicy ? { approvalPolicy: r.approvalPolicy, sandbox: r.sandbox || null } : null);
   /* The model each conversation last ran with, as the list and the requests that opened it said. */
   const threadModels = new Map();
   const noteModel = (id, model) => { if (id && model) threadModels.set(String(id), String(model).replace(/^codex\//, '')); };
@@ -254,7 +256,7 @@ function createEngine(ctx = {}) {
 
   function wrap(s, channelName, thread, extra = {}) {
     const conv = createConversation({
-      server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, log, models: () => models,
+      server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, policy: extra.policy, log, models: () => models,
       channel: channelName,
       channels: () => channelsOf().map((c) => c.name),
       /* A conversation moves between turns. This window's app-server lets it go (stopping when nothing else of its
@@ -386,7 +388,7 @@ function createEngine(ctx = {}) {
       const config = await openConfig(s, model || (def ? String(def.model || def.id || '') : ''));
       const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(opts.ephemeral ? { ephemeral: true } : {}), ...(config ? { config } : {}) });
       noteModel(r.thread && r.thread.id, r.model || model);
-      const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '' });
+      const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '', policy: policyOf(r) });
       unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.ephemeral === true });
       fireSessions({ sessionId: conv.id });
       return conv;
@@ -410,7 +412,7 @@ function createEngine(ctx = {}) {
       }
       unsent.drop(id);
       noteModel(id, r.model);
-      return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '' });
+      return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r) });
     },
     async runningElsewhere(id) {
       if (open.has(id) || unsent.get(id)) return '';

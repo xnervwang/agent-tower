@@ -15,6 +15,7 @@
  *   "fail"      fails with a context window error
  *   "edit <f>"  asks to change line 2 of file <f> and reports the change as applied or declined
  *   otherwise   reasons, replies with text, runs a command, changes a file, updates the plan and reports usage
+ * FAKE_CODEX_RESUME_POLICY is the JSON of the { approvalPolicy, sandbox } thread/resume reports.
  * FAKE_CODEX_THREAD_MODEL is the model thread/read and thread/resume give a thread it has not started (gpt-test
  * without it), and
  * FAKE_CODEX_SKILLS the JSON of config.toml's skills.config list that config/read gives. FAKE_CODEX_CHILD is
@@ -28,6 +29,8 @@
 const fs = require('fs');
 
 const logFile = process.env.FAKE_CODEX_LOG || '';
+/* The approval policy and sandbox thread/start reports, and thread/resume unless FAKE_CODEX_RESUME_POLICY gives others. */
+const ASKING = Object.freeze({ approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
 const held = process.env.FAKE_CODEX_HELD || '';
 const releasing = process.env.FAKE_CODEX_RELEASING || '';
 let released = false;
@@ -114,7 +117,7 @@ function handle(msg) {
       { id: 'gpt-mini', model: 'gpt-mini', displayName: 'GPT Mini', isDefault: false, hidden: false, inputModalities: ['text'], defaultReasoningEffort: 'low',
         supportedReasoningEfforts: [{ reasoningEffort: 'low', description: '' }, { reasoningEffort: 'medium', description: '' }] },
     ], nextCursor: null });
-    case 'thread/start': { const t = thread(uuid(), params.cwd || '/w'); threads.set(t.id, t); return reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium' }); }
+    case 'thread/start': { const t = thread(uuid(), params.cwd || '/w'); threads.set(t.id, t); return reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...ASKING }); }
     case 'thread/resume': {
       if (params.threadId === held) return fail(`failed to acquire thread writer lock: thread ${held} already has an active writer`);
       if (params.threadId === releasing && !released) {
@@ -125,7 +128,8 @@ function handle(msg) {
       const t = thread(params.threadId, '/w', [{ id: 't0', status: 'completed', startedAt: 1797000000, completedAt: 1797000050, error: null,
         items: [{ type: 'userMessage', id: 'u0', content: [{ type: 'text', text: 'Earlier question', text_elements: [] }] }, { type: 'agentMessage', id: 'a0', text: 'Earlier answer' }] }]);
       threads.set(t.id, t);
-      return reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: process.env.FAKE_CODEX_THREAD_MODEL || 'gpt-test', modelProvider: 'test', reasoningEffort: 'high' });
+      return reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: process.env.FAKE_CODEX_THREAD_MODEL || 'gpt-test', modelProvider: 'test', reasoningEffort: 'high',
+        ...(process.env.FAKE_CODEX_RESUME_POLICY ? JSON.parse(process.env.FAKE_CODEX_RESUME_POLICY) : ASKING) });
     }
     case 'thread/list': {
       if (params.ancestorThreadId) {

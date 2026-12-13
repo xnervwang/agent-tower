@@ -28,6 +28,15 @@ const MODE_PARAMS = {
   'full-access': { approvalPolicy: 'never', sandboxPolicy: { type: 'dangerFullAccess' } },
 };
 const COMMANDS = Object.freeze([{ name: 'compact', description: 'Summarize the conversation to free context' }]);
+/* The mode whose settings are the approval policy and sandbox Codex reported for a conversation, 'default' for any
+   other: Codex keeps a conversation's last settings, so one opened again keeps the mode it ran in. */
+function modeOf(policy) {
+  const p = policy && typeof policy === 'object' ? policy : {};
+  const sandbox = p.sandbox && typeof p.sandbox === 'object' ? p.sandbox : {};
+  if (p.approvalPolicy === 'never' && sandbox.type === 'dangerFullAccess') return 'full-access';
+  if (p.approvalPolicy === 'on-request' && sandbox.type === 'readOnly' && !sandbox.networkAccess) return 'read-only';
+  return 'default';
+}
 const DECISION = { allowOnce: 'accept', allowSession: 'acceptForSession', deny: 'decline' };
 /* Codex's first protocol, which some builds still use for a few approvals. Its denial is an object carrying the text
    the model is told; a bare 'denied' is not one of its decisions. */
@@ -41,7 +50,8 @@ const readSmall = (file) => (fs.statSync(file).size > DIFF_FILE_MAX ? null : fs.
 const modelIdOf = (m) => (typeof m === 'string' ? m.replace(/^codex\//, '') : m && (m.invokeId || String(m.id || '').replace(/^codex\//, ''))) || '';
 
 /*
- * opts: server (the app-server handle), thread (the Thread of thread/start or thread/resume), existing (the thread was
+ * opts: server (the app-server handle), thread (the Thread of thread/start or thread/resume), policy (the
+ * { approvalPolicy, sandbox } the same answer gave), existing (the thread was
  * resumed, so Codex has it on disk), model, effort, models() (the entries of model/list), channel and channels() (the
  * channel it runs on and every channel's name), moveTo(name, { persisted }) (resolves with the new channel's handle,
  * or rejects), reattach() (resolves with a new handle after the app-server exited), onDispose(id), readFile(path), now,
@@ -59,7 +69,9 @@ function createConversation(opts) {
   const items = new Map();
   let model = modelIdOf(opts.model || thread.model || '');
   let effort = String(opts.effort || thread.reasoningEffort || '');
-  let mode = 'default';
+  /* The approval policy and sandbox Codex reported when the conversation started or was opened, or null. */
+  const policy = opts.policy && typeof opts.policy === 'object' && opts.policy.approvalPolicy ? opts.policy : null;
+  let mode = opts.existing && policy ? modeOf(policy) : 'default';
   let channel = String(opts.channel || '');
   const readFile = opts.readFile || readSmall;
   let title = String(thread.name || thread.preview || '').split('\n')[0];
@@ -376,6 +388,14 @@ function createConversation(opts) {
     preferEffort(value) { return setOption('effort', value); },
     options,
     setOption,
+    /* Whether Codex runs this conversation's tools without asking: as its mode sets, or for `default` as Codex reported
+       when the conversation started or was opened; null when Codex reported nothing. */
+    runsUnasked() {
+      if (mode === 'full-access') return true;
+      if (mode === 'read-only') return false;
+      if (!policy) return null;
+      return modeOf(policy) === 'full-access';
+    },
     commands: () => COMMANDS.map((c) => ({ ...c })),
     attachments: () => ({ images: true, files: true, selection: true }),
     respondPermission,
