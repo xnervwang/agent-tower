@@ -54,7 +54,7 @@ function stepLog({ page, call, logs, id }) {
     }
     const now = await call(`const e = vscode.extensions.getExtension(${JSON.stringify(id)});
       if (!e || !e.isActive) return null;
-      const api = e.exports && e.exports.test ? e.exports : globalThis.__agentPlusChatTest;
+      const api = e.exports && e.exports.chat;
       return api && api.test && typeof api.test.told === 'function' ? api.test.told() : null;`, undefined, 5000).catch(() => null);
     if (Array.isArray(now)) {
       for (const t of added(told, now)) lines.push(`notice from the extension: ${t}`);

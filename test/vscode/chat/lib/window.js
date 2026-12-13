@@ -17,12 +17,10 @@ const { spawn, spawnSync } = require('child_process');
 
 const HELPER = path.join(__dirname, '..', 'helper');
 /* For the body of a call(): Agent Plus active, with the chat pages' test handle in `api` (its members in api.test).
-   Agent Plus's exports carry no handle, so it comes from where helper/extension.js keeps it. */
+   Agent Plus's exports carry it as `chat` while AGENT_PLUS_CHAT_TEST_CONTROL is set (extension.js). */
 const CHAT = 'const e = vscode.extensions.getExtension("xnervwang.agent-plus"); const ex = e.isActive ? e.exports : await e.activate();'
-  + ' const api = ex && ex.test ? ex : globalThis.__agentPlusChatTest;'
-  + ' if (!api) throw new Error("no chat test handle in this extension host: Agent Plus started before test/vscode/chat/helper loaded,'
-  + ' for an activation event its package.json does not list, or the hook did not know chat/index.js: "'
-  + ' + JSON.stringify(globalThis.__agentPlusChatSeen || null));';
+  + ' const api = ex && ex.chat;'
+  + ' if (!api) throw new Error("Agent Plus\'s exports have no chat test handle: is AGENT_PLUS_CHAT_TEST_CONTROL set in the window?");';
 const FLAGS = ['--no-sandbox', '--disable-gpu-sandbox', '--disable-updates', '--skip-welcome', '--skip-release-notes',
   '--disable-workspace-trust', '--use-inmemory-secretstorage', ...(process.platform === 'linux' ? ['--password-store=basic'] : [])];
 const WINDOWS = process.platform === 'win32';
