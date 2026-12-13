@@ -4,27 +4,319 @@
 
 'use strict';
 /*
- * The Codex engine (src/engines/contract.js). Until it is written it offers no conversations and no models.
+ * The Codex engine (src/engines/contract.js): Codex's own `codex app-server`, driven as Codex's VS Code extension
+ * drives it. One app-server runs per channel and loads every conversation of that channel the window opens; it starts
+ * with the first request that needs it and starts again after it exits. Codex keeps its harness: AGENTS.md, skills,
+ * hooks and plugins load from its CODEX_HOME as in its own panel.
+ *
+ * A conversation another process has loaded (Codex's panel, the terminal interface, `codex exec`) holds Codex's writer
+ * lock, and only that process can drive it; session() refuses it with an `elsewhere` error rather than opening it a
+ * second time (src/engines/codex/holders.js).
  */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { startAppServer } = require('./app-server');
+const { createConversation } = require('./conversation');
+const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./mapper');
+const { lockHolders, holderKind, isHeldError } = require('./holders');
 const { EngineError } = require('../contract');
+const { launchOf, pick: pickChannel } = require('../channels');
 
-const NOT_YET = 'Codex conversations are not available yet';
+const ID = 'codex';
+const LABEL = 'Codex';
+const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const LIST_LIMIT = 100;
+const MODEL_PAGES = 5;
 
-function createEngine() {
+/* The codex program Codex's VS Code extension ships under bin/<platform>/ in `extensionPath`, or ''. */
+function bundledCodex(extensionPath, { platform = process.platform, arch = process.arch } = {}) {
+  if (!extensionPath) return '';
+  const bin = path.join(extensionPath, 'bin');
+  let dirs;
+  try { dirs = fs.readdirSync(bin); } catch (_) { return ''; }
+  const a = { x64: 'x86_64', arm64: 'aarch64' }[arch] || arch;
+  const p = { linux: 'linux', darwin: 'macos', win32: 'windows' }[platform] || platform;
+  const exe = platform === 'win32' ? 'codex.exe' : 'codex';
+  const want = dirs.find((d) => d.startsWith(p) && d.includes(a)) || dirs.find((d) => d.startsWith(p));
+  const file = want ? path.join(bin, want, exe) : '';
+  return file && fs.existsSync(file) ? file : '';
+}
+
+/* `codex` on PATH, or ''. */
+function onPath(env = process.env, platform = process.platform) {
+  const names = platform === 'win32' ? ['codex.exe', 'codex.cmd'] : ['codex'];
+  for (const dir of String(env.PATH || env.Path || '').split(path.delimiter)) {
+    for (const n of names) {
+      const f = dir && path.join(dir, n);
+      try { if (f && fs.statSync(f).isFile()) return f; } catch (_) { /* not here */ }
+    }
+  }
+  return '';
+}
+
+/* The newest installed Codex VS Code extension's folder under the usual extension folders, or ''. */
+function codexExtension(home = os.homedir()) {
+  const roots = ['.vscode-server', '.vscode', '.vscode-insiders', '.vscode-server-insiders', '.cursor', '.cursor-server']
+    .map((d) => path.join(home, d, 'extensions'));
+  const compare = (a, b) => {
+    for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0);
+    return 0;
+  };
+  let best = '';
+  let bestVersion = [];
+  for (const root of roots) {
+    let names;
+    try { names = fs.readdirSync(root); } catch (_) { continue; }
+    for (const n of names) {
+      const m = /^openai\.chatgpt-(\d+(?:\.\d+)*)/.exec(n);
+      if (!m) continue;
+      const v = m[1].split('.').map(Number);
+      if (!best || compare(v, bestVersion) > 0) { best = path.join(root, n); bestVersion = v; }
+    }
+  }
+  return best;
+}
+
+/* A model of model/list as a ModelInfo; `efforts` keeps the levels the conversation offers. */
+function modelInfoOf(m) {
+  const efforts = Array.isArray(m.supportedReasoningEfforts) ? m.supportedReasoningEfforts : [];
+  const modalities = Array.isArray(m.inputModalities) ? m.inputModalities : [];
   return {
-    id: 'codex',
-    label: 'Codex',
-    loginArgs: ['login'],
-    program: async () => '',
-    owns: () => false,
-    listSessions: async () => [],
-    onDidChangeSessions: () => ({ dispose() {} }),
-    createSession: async () => { throw new EngineError('notFound', NOT_YET); },
-    session: async () => { throw new EngineError('notFound', NOT_YET); },
-    runningElsewhere: async () => '',
-    listModels: async () => [],
-    dispose: async () => {},
+    id: `${ID}/${m.id}`,
+    invokeId: String(m.id),
+    name: String(m.displayName || m.id),
+    vendor: 'openai',
+    providerId: ID,
+    contextWindow: 0,
+    maxOutputTokens: 0,
+    supports: { tools: true, parallelTools: true, images: modalities.includes('image'), documents: false, temperature: false, promptCache: true, reasoning: efforts.length ? 'effort' : 'none' },
+    known: false,
+    efforts: efforts.map((e) => String(e.reasoningEffort)),
+    defaultEffort: String(m.defaultReasoningEffort || ''),
   };
 }
 
-module.exports = { createEngine };
+/*
+ * ctx: log, channels(), onDidChangeChannels(fn), storageDir, env (src/engines/contract.js); for tests also spawn,
+ * proc (the /proc folder), home, version.
+ */
+function createEngine(ctx = {}) {
+  const log = (line) => { try { if (ctx.log) ctx.log(`codex: ${line}`); } catch (_) { /* not logged */ } };
+  const baseEnv = ctx.env || process.env;
+  const channelsOf = () => {
+    const list = typeof ctx.channels === 'function' ? ctx.channels() : [];
+    return Array.isArray(list) && list.length ? list : [{ name: LABEL, program: '', args: [], env: {} }];
+  };
+  const pick = (name) => pickChannel(channelsOf(), name);
+  const version = ctx.version || (() => { try { return require('../../../package.json').version; } catch (_) { return '0'; } })();
+  const servers = new Map();
+  const open = new Map();
+  const sessionListeners = new Set();
+  let models = [];
+  let modelsAt = 0;
+
+  const fireSessions = (ev) => { for (const fn of [...sessionListeners]) { try { fn(ev); } catch (e) { log(`session listener: ${e.message}`); } } };
+
+  async function program() {
+    return onPath(baseEnv) || bundledCodex(codexExtension(ctx.home || os.homedir())) || '';
+  }
+
+  function route(method, p) {
+    const threadId = String(p.threadId || (p.thread && p.thread.id) || '');
+    const conv = threadId && open.get(threadId);
+    if (conv) conv._onNotification(method, p);
+    if (method === 'thread/started' || method === 'thread/status/changed' || method === 'thread/name/updated' || method === 'turn/completed'
+      || method === 'thread/archived' || method === 'thread/deleted') fireSessions(threadId ? { sessionId: threadId } : {});
+  }
+
+  async function routeRequest(method, p, rpcId) {
+    const threadId = String(p.threadId || p.conversationId || '');
+    const conv = threadId && open.get(threadId);
+    if (conv) return conv._onServerRequest(method, p, rpcId);
+    throw { code: -32601, message: `${method} is not handled for this conversation here` };
+  }
+
+  /* The app-server of channel `name`, started when needed. */
+  function server(name) {
+    const channel = pick(name);
+    const key = channel.name;
+    if (servers.has(key)) return servers.get(key).ready;
+    const entry = { channel, ready: null, handle: null };
+    entry.ready = (async () => {
+      const launch = launchOf(channel, { program: channel.program ? '' : await program(), args: ['app-server'], baseEnv });
+      if (!launch) throw new EngineError('notFound', 'Codex is not installed: no codex program on PATH or in Codex\'s VS Code extension');
+      const handle = await startAppServer({ program: launch.command, args: launch.args, env: launch.env }, {
+        clientInfo: { name: 'agent_plus', title: 'Agent Plus', version },
+        log,
+        spawn: ctx.spawn,
+        onNotification: route,
+        onRequest: routeRequest,
+        onExit: () => {
+          if (servers.get(key) === entry) servers.delete(key);
+          for (const [tid, c] of open) {
+            if (c._channel !== key || c.status === 'idle') continue;
+            c._onNotification('turn/completed', { threadId: tid, turn: { id: '', status: 'failed', error: { message: 'Codex stopped (codex app-server exited)' } } });
+          }
+        },
+      });
+      entry.handle = handle;
+      log(`app-server ${handle.pid} for channel ${key}: ${(handle.info && handle.info.userAgent) || ''}`);
+      return handle;
+    })();
+    entry.ready.catch(() => { if (servers.get(key) === entry) servers.delete(key); });
+    servers.set(key, entry);
+    return entry.ready;
+  }
+
+  async function modelList(s) {
+    if (models.length && Date.now() - modelsAt < 5 * 60 * 1000) return models;
+    const out = [];
+    let cursor = null;
+    for (let i = 0; i < MODEL_PAGES; i++) {
+      const r = await s.request('model/list', { limit: 100, ...(cursor ? { cursor } : {}) });
+      out.push(...((r && r.data) || []));
+      cursor = r && r.nextCursor;
+      if (!cursor) break;
+    }
+    models = out;
+    modelsAt = Date.now();
+    return models;
+  }
+
+  function wrap(s, channelName, thread, extra = {}) {
+    const conv = createConversation({
+      server: s, thread, model: extra.model, effort: extra.effort, log, models: () => models,
+      channel: channelName,
+      channels: () => channelsOf().map((c) => c.name),
+      /* A conversation stays on the app-server it was opened in: Codex gives a new conversation its id when it starts
+         it, so it cannot start again elsewhere under the same id before its first message, and moving a loaded one
+         would wait for the first app-server to let go of its lock. */
+      moveTo: async () => { throw new EngineError('unsupported', 'A Codex conversation stays on the channel it started on; start a new conversation on the other channel'); },
+      onDispose: (tid) => {
+        open.delete(tid);
+        s.request('thread/unsubscribe', { threadId: tid }).catch(() => {});
+      },
+    });
+    conv.engine = ID;
+    conv._channel = channelName;
+    open.set(conv.id, conv);
+    return conv;
+  }
+
+  /* Where another process has `id` loaded, or '' when none does or this system cannot tell before trying. */
+  function holderOf(id, s) {
+    const codexHome = (s && s.info && s.info.codexHome) || baseEnv.CODEX_HOME || '';
+    const held = lockHolders(id, { codexHome, proc: ctx.proc || '/proc', exclude: s ? [s.pid] : [] });
+    if (!held || !held.length) return '';
+    const kind = holderKind(held[0], { proc: ctx.proc || '/proc' });
+    return kind === 'panel' ? 'Codex\'s panel in VS Code' : kind === 'exec' ? '`codex exec`' : `another Codex process (pid ${held.join(', ')})`;
+  }
+
+  return {
+    id: ID,
+    label: LABEL,
+    loginArgs: ['login'],
+    program,
+    async owns(id) {
+      if (!THREAD_ID.test(String(id || ''))) return false;
+      if (open.has(id)) return true;
+      try { const s = await server(); await s.request('thread/read', { threadId: id, includeTurns: false }); return true; } catch (_) { return false; }
+    },
+    async listSessions() {
+      const s = await server();
+      const r = await s.request('thread/list', { limit: LIST_LIMIT, sortKey: 'updated_at' });
+      const channel = pick().name;
+      return ((r && r.data) || []).map(sessionInfoOf).filter(Boolean).map((info) => ({ ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel }));
+    },
+    onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
+    async createSession(cwd, opts = {}) {
+      const channel = pick(opts.channel);
+      const s = await server(channel.name);
+      await modelList(s).catch((e) => log(`model/list: ${e.message}`));
+      const model = opts.model ? String(opts.model).replace(/^codex\//, '') : '';
+      /* An ephemeral conversation is kept by Codex only while it is loaded: no history file, no row in its lists. */
+      const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(opts.ephemeral ? { ephemeral: true } : {}) });
+      const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '' });
+      fireSessions({ sessionId: conv.id });
+      return conv;
+    },
+    async session(id, opts = {}) {
+      if (open.has(id)) return open.get(id);
+      const channel = pick(opts.channel);
+      const s = await server(channel.name);
+      const elsewhere = holderOf(id, s);
+      if (elsewhere) throw new EngineError('elsewhere', `This conversation is open in ${elsewhere}`);
+      await modelList(s).catch((e) => log(`model/list: ${e.message}`));
+      let r;
+      try {
+        r = await s.request('thread/resume', { threadId: id, ...(opts.cwd ? { cwd: opts.cwd } : {}) }, { timeoutMs: 120000 });
+      } catch (e) {
+        if (isHeldError(e)) throw new EngineError('elsewhere', 'This conversation is open in another Codex process');
+        throw e;
+      }
+      return wrap(s, channel.name, r.thread, { model: r.model, effort: r.reasoningEffort || '' });
+    },
+    async runningElsewhere(id) {
+      if (open.has(id)) return '';
+      const entry = servers.get(pick().name);
+      return holderOf(id, entry && entry.handle);
+    },
+    async listModels() {
+      const s = await server();
+      return (await modelList(s)).map(modelInfoOf);
+    },
+    async defaultModel() {
+      const s = await server();
+      const list = await modelList(s);
+      const m = list.find((x) => x.isDefault);
+      return m ? modelInfoOf(m) : null;
+    },
+    canRename: () => true,
+    async renameSession(id, title) {
+      const s = await server();
+      await s.request('thread/name/set', { threadId: id, name: String(title || '') });
+      fireSessions({ sessionId: id });
+    },
+    async deleteSession(id) {
+      const s = await server();
+      const conv = open.get(id);
+      if (conv) conv.dispose();
+      await s.request('thread/delete', { threadId: id });
+      fireSessions({});
+    },
+    canFork: () => true,
+    async forkSession(id) {
+      const s = await server();
+      const r = await s.request('thread/fork', { threadId: id });
+      fireSessions({});
+      return { id: String(r.thread.id), cwd: String(r.thread.cwd || '') };
+    },
+    async userMessages(id) {
+      const s = await server();
+      const r = await s.request('thread/read', { threadId: id, includeTurns: true });
+      const out = [];
+      for (const turn of (r && r.thread && r.thread.turns) || []) {
+        for (const item of turn.items || []) {
+          if (item.type !== 'userMessage') continue;
+          out.push({ id: String(item.id), text: userInputOf(item.content).text, at: Number(item.startedAtMs) || secondsToMs(turn.startedAt) });
+        }
+      }
+      return out;
+    },
+    /* Replays a conversation without loading it, as for a tab whose conversation another process holds. */
+    async readHistory(id) {
+      const s = await server();
+      const r = await s.request('thread/read', { threadId: id, includeTurns: true });
+      return historyEvents(r && r.thread);
+    },
+    async dispose() {
+      for (const c of [...open.values()]) c.dispose();
+      const all = [...servers.values()];
+      servers.clear();
+      await Promise.all(all.map((e) => e.ready.then((h) => h.stop(), () => {})));
+    },
+  };
+}
+
+module.exports = { createEngine, modelInfoOf, bundledCodex, codexExtension, ID, LABEL };
