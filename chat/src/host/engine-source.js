@@ -23,7 +23,7 @@
  *                  call in its events (src/host/messages.js). A message from another conversation goes into the message
  *                  box unsent when the conversation runs tools without asking, or when that is not known yet
  *                  (runsUnasked() of the engine's conversation)
- *   supervise      'supervise', when deps.supervise is given: the five supervisor request kinds, confirmed from the
+ *   supervise      'supervise', when deps.supervise is given: the supervisor request kinds, confirmed from the
  *                  conversation's steward-relay.py commands or supervise_* calls (src/host/supervise.js)
  *   prefill        'prefill', when deps.prefill is given: a supervisor's suggested answer put in the message box
  *   close          the session list's close action closes the conversation's chat tab here
