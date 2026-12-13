@@ -96,3 +96,9 @@ test("the information box rows and whether it runs unasked come from the agent's
   const g = withModelChoice(inner(), { needsChoice: false, choose: async () => null, tell() {} });
   assert.deepStrictEqual([await g.info(), g.runsUnasked()], [[], undefined]);
 });
+
+test("the conversation's last activity and creation time come from the agent's conversation", () => {
+  const c = Object.assign(inner(), { lastActiveAt: 1234, createdAt: 99 });
+  const f = withModelChoice(c, { needsChoice: false, choose: async () => null, tell() {} });
+  assert.deepStrictEqual([f.lastActiveAt, f.createdAt], [1234, 99]);
+});

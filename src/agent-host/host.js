@@ -212,6 +212,7 @@ function createHost(deps) {
       waitingKind: c.waitingKind === 'question' || c.waitingKind === 'permission' ? c.waitingKind : '',
       lastUserAt: Number(c.lastUserAt) || 0,
       lastReplyAt: Number(c.lastReplyAt) || 0,
+      lastActiveAt: Number(c.lastActiveAt) || 0,
       cwd: String(c.cwd || ''),
       engine: rec.engine,
       model: read(() => (typeof c.getModel === 'function' ? String(c.getModel() || '') : ''), ''),

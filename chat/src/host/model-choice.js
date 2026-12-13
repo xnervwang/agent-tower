@@ -56,6 +56,10 @@ function withModelChoice(inner, deps) {
     get waitingKind() { return inner.waitingKind || ''; },
     get lastUserAt() { return inner.lastUserAt; },
     get lastReplyAt() { return inner.lastReplyAt; },
+    /* When the conversation last had a message, where its engine knows: the session manager starts from it instead of
+       the moment the conversation was opened. */
+    get lastActiveAt() { return inner.lastActiveAt; },
+    get createdAt() { return inner.createdAt; },
     get model() { return chosen; },
     /* As <provider>/<model>. */
     get modelName() {

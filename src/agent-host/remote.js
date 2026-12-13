@@ -344,6 +344,7 @@ function connectHost(options = {}) {
       get waitingKind() { return String(p.snap.waitingKind || ''); },
       get lastUserAt() { return Number(p.snap.lastUserAt) || 0; },
       get lastReplyAt() { return Number(p.snap.lastReplyAt) || 0; },
+      get lastActiveAt() { return Number(p.snap.lastActiveAt) || 0; },
       on(fn) {
         if (typeof fn !== 'function') return () => {};
         listeners.add(fn);
