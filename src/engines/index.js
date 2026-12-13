@@ -109,8 +109,8 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
   };
 
   return {
-    /* `opts` goes to each engine as it is: { folders } names the folders whose conversations the caller wants. */
-    listSessions: async (opts) => {
+    /* `opts.folders`: the window's folders, for an engine that lists by folder (Claude Code's). */
+    listSessions: async (opts = {}) => {
       const out = [];
       for (const [eid, l] of await gather('listSessions', 'conversations', opts)) {
         for (const s of l) {
