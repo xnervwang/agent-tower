@@ -507,12 +507,16 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
   eq([S.transcriptOf(A, { cwd, env }), S.transcriptOf(B, { env }), S.transcriptOf('nope', { env })], [path.join(dir, `${A}.jsonl`), path.join(dir, `${B}.jsonl`), ''],
     'a transcript is found by its session id, in the working folder\'s project folder or any other');
 
-  const evs = S.historyOf(path.join(dir, `${A}.jsonl`));
-  eq(evs.map((e) => [e.type, e.turnId || e.text || e.delta || e.name || e.content || e.status || e.title || '']),
-    [['turnStart', 'replay-1'], ['userMessage', 'List the files'], ['reasoning', 'ok'], ['toolCall', 'Bash'], ['toolResult', 'a.txt'], ['text', 'There is a.txt.'],
-      ['compaction', 'completed'], ['turnEnd', 'replay-1'], ['turnStart', 'replay-2'], ['userMessage', 'Now <b>bold</b> it'], ['text', 'Done.'], ['turnEnd', 'replay-2'], ['title', 'Files in the folder']],
+  /* A turn's id is that of the replay's turns: the first turn shown is "turn 1". */
+  const turnNo = (list) => { const ids = [...new Set(list.filter((e) => e.turnId).map((e) => e.turnId))]; return (e) => (e.turnId ? `turn ${ids.indexOf(e.turnId) + 1}` : ''); };
+  const evs = await S.historyOf(path.join(dir, `${A}.jsonl`));
+  const tA = turnNo(evs);
+  eq(evs.map((e) => [e.type, tA(e) || e.text || e.delta || e.name || e.content || e.status || e.title || '']),
+    [['turnStart', 'turn 1'], ['userMessage', 'List the files'], ['reasoning', 'ok'], ['toolCall', 'Bash'], ['toolResult', 'a.txt'], ['text', 'There is a.txt.'],
+      ['compaction', 'completed'], ['turnEnd', 'turn 1'], ['turnStart', 'turn 2'], ['userMessage', 'Now <b>bold</b> it'], ['text', 'Done.'], ['turnEnd', 'turn 2'], ['title', 'Files in the folder']],
     'the history replays each typed message as a turn with its replies and tools, leaves out model-only, subagent and interruption records, marks the compaction, and ends with the title');
-  eq([evs[0].modelId, evs[1].messageId], ['claude/claude-x', 'u-1'], 'the replay keeps the model of each turn and the id of each message');
+  eq([evs[0].modelId, evs[1].messageId, evs.filter((e) => e.type === 'turnStart').every((e) => /^replay-\d+$/.test(e.turnId))], ['claude/claude-x', 'u-1', true],
+    'the replay keeps the model of each turn and the id of each message, and names each turn by where it starts in the transcript');
 
   {
     const D = '55555555-5555-4555-8555-555555555555';
@@ -529,16 +533,16 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
       rec({ type: 'assistant', effort: 'high', message: { model: 'claude-y', role: 'assistant', content: [{ type: 'text', text: 'A square.' }], usage: { input_tokens: 5, cache_read_input_tokens: 900, cache_creation_input_tokens: 90, output_tokens: 5 } }, timestamp: '2026-12-01T10:08:00.000Z', cwd }),
       rec({ type: 'custom-title', customTitle: 'Counting' }),
     ].join('\n') + '\n');
-    const h = S.historyOf(path.join(dir, `${D}.jsonl`));
+    const h = await S.historyOf(path.join(dir, `${D}.jsonl`));
     eq(h.map((e) => [e.type, e.text || e.delta || e.reason || e.summary || e.title || (e.type === 'usage' ? e.contextUsed : '')]),
       [['turnStart', ''], ['userMessage', '/review the parser'], ['text', 'Looking.'], ['turnEnd', 'endTurn'], ['turnStart', ''], ['userMessage', 'Count to a million'], ['text', '1 2 3'],
-        ['turnEnd', 'aborted'], ['compaction', 'Summary: counted to three.'], ['turnStart', ''], ['userMessage', 'What is this?'], ['text', 'A square.'], ['turnEnd', 'endTurn'],
-        ['usage', 1000], ['title', 'Counting']],
-      'a slash command shows as typed without its output, a stopped turn ends as aborted, a compaction carries its summary, and the last call\'s usage and the title close the replay');
+        ['turnEnd', 'aborted'], ['compaction', 'Summary: counted to three.'], ['turnStart', ''], ['userMessage', 'What is this?'], ['text', 'A square.'], ['usage', 1000], ['turnEnd', 'endTurn'],
+        ['title', 'Counting']],
+      'a slash command shows as typed without its output, a stopped turn ends as aborted, a compaction carries its summary, a turn that called the model ends with its usage, and the title closes the replay');
     const img = h.find((e) => e.text === 'What is this?');
     const last = h.filter((e) => e.type === 'turnStart').pop();
     eq([img.attachments, last.modelId, last.effort], [[{ kind: 'image', name: 'image 1' }], 'claude/claude-y', 'high'], 'a message with an image lists it as an attachment, and a replayed turn names its model and effort');
-    eq(S.userMessagesOf(path.join(dir, `${D}.jsonl`)).map((m) => [m.messageId, m.text]), [['u-1', '/review the parser'], ['u-3', 'Count to a million'], ['u-img', 'What is this?']],
+    eq((await S.userMessagesOf(path.join(dir, `${D}.jsonl`))).map((m) => [m.messageId, m.text]), [['u-1', '/review the parser'], ['u-3', 'Count to a million'], ['u-img', 'What is this?']],
       'the user\'s messages are listed with their ids');
   }
 
@@ -550,6 +554,143 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     eq([new Date(s.lastUserAt).toISOString().slice(11, 16), new Date(s.lastReplyAt).toISOString().slice(11, 16), s.title], ['10:01', '10:03', 'Big one'],
       'a transcript whose tail holds no typed message takes the user\'s last message from its head');
     fs.unlinkSync(path.join(dir, `${E}.jsonl`));
+  }
+
+  {
+    /* Each turn's figures, and the messages the user did not type */
+    const F = '77777777-1111-4111-8111-111111111111';
+    const t = (n) => `2026-12-01T11:${String(n).padStart(2, '0')}:00.000Z`;
+    const u = (n, o) => rec({ type: 'user', timestamp: t(n), cwd, ...o });
+    const a = (n, id, blocks, usage, o = {}) => rec({ type: 'assistant', timestamp: t(n), cwd, message: { id, model: 'claude-x', role: 'assistant', content: blocks, usage, stop_reason: 'end_turn', ...(o.message || {}) }, ...o.rec });
+    const text = (s) => ({ role: 'user', content: [{ type: 'text', text: s }] });
+    /* Priced in input tokens (history.js WEIGHTS): use1 is 10 + 5 * 20 + 0.1 * 1000 + 1.25 * 100 = 335, use2 405. */
+    const use1 = { input_tokens: 10, output_tokens: 20, cache_read_input_tokens: 1000, cache_creation_input_tokens: 100 };
+    const use2 = { input_tokens: 5, output_tokens: 40, cache_read_input_tokens: 2000, cache_creation_input_tokens: 0 };
+    const big = { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 250000, cache_creation_input_tokens: 0 };
+    fs.writeFileSync(path.join(dir, `${F}.jsonl`), [
+      u(1, { message: text('One'), uuid: 'f-1' }),
+      a(2, 'msg_1', [{ type: 'thinking', thinking: 'hm' }], use1, { message: { stop_reason: 'tool_use' } }),
+      a(2, 'msg_1', [{ type: 'tool_use', id: 'tu_f1', name: 'Bash', input: { command: 'ls' } }], use1, { message: { stop_reason: 'tool_use' } }),
+      u(3, { message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu_f1', content: 'a.txt' }] } }),
+      a(4, 'msg_2', [{ type: 'text', text: 'Done one.' }], use2),
+      u(5, { origin: { kind: 'task-notification', producer: 'session-task' }, message: { role: 'user', content: '<task-notification><task-id>b1</task-id><status>completed</status></task-notification>' } }),
+      a(6, 'msg_3', [{ type: 'text', text: 'Noted.' }], use1, { rec: { requestedModel: 'claude-x[1m]' } }),
+      u(7, { isMeta: true, origin: { kind: 'peer', from: 'uds:/tmp/peer.sock', name: 'helper' }, message: { role: 'user', content: 'Status, please.' } }),
+      a(8, 'msg_4', [{ type: 'text', text: 'Fine.' }], big),
+      u(9, { message: text('Two'), uuid: 'f-2' }),
+      a(10, 'msg_5', [{ type: 'tool_use', id: 'tu_f2', name: 'Bash', input: { command: 'make' } }], use1, { message: { stop_reason: 'tool_use' } }),
+      u(11, { message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu_f2', content: 'built' }] } }),
+      u(11, { origin: { kind: 'task-notification' }, message: { role: 'user', content: '<task-notification><task-id>b2</task-id></task-notification>' } }),
+      a(12, 'msg_6', [{ type: 'text', text: 'Both done.' }], use2),
+      u(13, { isMeta: true, turnOrigin: 'scheduled', wakeupSource: 'schedule_wakeup', message: { role: 'user', content: 'Check the build.' } }),
+      a(14, 'msg_7', [{ type: 'text', text: 'Green.' }], use2, { message: { model: 'claude-y' } }),
+      rec({ type: 'cost-state', sessionId: F, totalCostUSD: 0.06, modelUsage: { 'global.anthropic.claude-x': { inputTokens: 1000, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0.002 } } }),
+    ].join('\n') + '\n');
+    const h = await S.historyOf(path.join(dir, `${F}.jsonl`));
+    const tF = turnNo(h);
+    let inTurn = '';
+    const said = (e) => (e.synthetic ? `${e.origin}${e.from ? ` from ${e.from}` : ''}${e.wakeup ? ` by ${e.wakeup}` : ''}` : e.text);
+    eq(h.filter((e) => !['text', 'reasoning', 'toolCall', 'toolResult', 'usage'].includes(e.type)).map((e) => {
+      if (e.type === 'turnStart') inTurn = tF(e);
+      return e.type === 'userMessage' ? `${inTurn}: ${said(e)}` : `${e.type} ${tF(e)}${e.unsolicited ? ` begun by ${e.origin}` : ''}`;
+    }),
+    ['turnStart turn 1', 'turn 1: One', 'turnEnd turn 1', 'turnStart turn 2 begun by task-notification', 'turn 2: task-notification', 'turnEnd turn 2',
+      'turnStart turn 3 begun by peer', 'turn 3: peer from helper', 'turnEnd turn 3', 'turnStart turn 4', 'turn 4: Two', 'turn 4: task-notification', 'turnEnd turn 4',
+      'turnStart turn 5 begun by scheduled', 'turn 5: scheduled by schedule_wakeup', 'turnEnd turn 5'],
+    'a finished task\'s notice, another conversation\'s message and a scheduled wake-up are not the user\'s: each is marked with what it is and begins a turn of its own, or goes into a turn still at work');
+    eq(h.filter((e) => e.type === 'usage').map((e) => [e.contextUsed, e.contextWindow || 0, e.costUsd === undefined ? 'no cost' : e.costUsd]),
+      [[0, 0, 0.006358], [2045, 0, 0.00148], [1130, 1000000, 0.00067], [250002, 1000000, 0.050012], [2045, 0, 0.00148], [2045, 0, 'no cost']],
+      'each turn ends with the context of its last call, a window of a million for a model named [1m] or a context past 200k, and its calls priced as the last cost-state record prices that model; what the turns do not account for of its total comes first');
+    eq([h[0].type, Math.round(h.reduce((n, e) => n + (e.type === 'usage' && e.costUsd ? e.costUsd : 0), 0) * 1e6) / 1e6], ['usage', 0.06],
+      'so the replay\'s costs add up to the session\'s total');
+    const before = h.findIndex((e) => e.type === 'turnEnd');
+    eq(h[before - 1].type, 'usage', 'a turn\'s usage comes just before its end, as a running turn reports it');
+    eq([(await S.userMessagesOf(path.join(dir, `${F}.jsonl`))).map((m) => m.text), typeof S.costSoFar === 'function' ? await S.costSoFar(path.join(dir, `${F}.jsonl`)) : 'no costSoFar'], [['One', 'Two'], 0.06],
+      'the user\'s messages leave the others out, and the cost so far is the last cost-state record\'s');
+    const s = S.summarize(path.join(dir, `${F}.jsonl`));
+    eq([s.title, s.lastUserAt], ['One', Date.parse(t(9))], 'nor do they count as the user\'s last message or give the title');
+    fs.unlinkSync(path.join(dir, `${F}.jsonl`));
+  }
+
+  {
+    /* A subagent's steps, from its own transcript beside the conversation's */
+    const H = '77777777-2222-4222-8222-222222222222';
+    const t = (n) => `2026-12-01T12:${String(n).padStart(2, '0')}:00.000Z`;
+    const sub = path.join(dir, H, 'subagents');
+    fs.mkdirSync(sub, { recursive: true });
+    const use = { input_tokens: 10, output_tokens: 20, cache_read_input_tokens: 1000, cache_creation_input_tokens: 100 };
+    const asst = (n, id, blocks, extra = {}) => rec({ type: 'assistant', timestamp: t(n), cwd, message: { id, model: 'claude-x', role: 'assistant', content: blocks, usage: use, stop_reason: 'end_turn' }, ...extra });
+    const res = (n, id, content, extra = {}) => rec({ type: 'user', timestamp: t(n), cwd, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content }] }, ...extra });
+    fs.writeFileSync(path.join(dir, `${H}.jsonl`), [
+      rec({ type: 'user', timestamp: t(1), cwd, uuid: 'h-1', message: { role: 'user', content: [{ type: 'text', text: 'Ask two helpers' }] } }),
+      asst(2, 'msg_h1', [{ type: 'tool_use', id: 'tu_a1', name: 'Agent', input: { description: 'Look it up', prompt: 'Find the delay', subagent_type: 'general-purpose' } },
+        { type: 'tool_use', id: 'tu_a2', name: 'Task', input: { description: 'Second look', prompt: 'Check again' } }]),
+      res(6, 'tu_a1', 'The delay is 5s.'),
+      res(7, 'tu_a2', 'Stopped.'),
+      asst(8, 'msg_h2', [{ type: 'text', text: 'Five seconds.' }]),
+      rec({ type: 'cost-state', sessionId: H, totalCostUSD: 1, modelUsage: { 'claude-x': { inputTokens: 1000, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0.002 } } }),
+    ].join('\n') + '\n');
+    const side = { isSidechain: true, agentId: 'a1' };
+    fs.writeFileSync(path.join(sub, 'agent-a1.jsonl'), [
+      rec({ type: 'user', isSidechain: true, timestamp: t(2), message: { role: 'user', content: 'Find the delay' } }),
+      asst(3, 'msg_s1', [{ type: 'text', text: 'Searching.' }, { type: 'tool_use', id: 'tu_s1', name: 'Grep', input: { pattern: 'delay' } }], side),
+      res(4, 'tu_s1', 'delay: 5s', side),
+      asst(5, 'msg_s2', [{ type: 'text', text: 'It is 5s.' }], side),
+    ].join('\n') + '\n');
+    fs.writeFileSync(path.join(sub, 'agent-a1.meta.json'), JSON.stringify({ agentType: 'general-purpose', description: 'Look it up', toolUseId: 'tu_a1', finished: true }));
+    fs.writeFileSync(path.join(sub, 'agent-a2.jsonl'), '');
+    fs.writeFileSync(path.join(sub, 'agent-a2.meta.json'), JSON.stringify({ description: 'Second look', toolUseId: 'tu_a2', finished: false }));
+    const h = await S.historyOf(path.join(dir, `${H}.jsonl`));
+    const show = (e) => (e.type === 'subagent' ? `subagent ${e.title} ${e.status}${e.event ? `: ${e.event.type} ${e.event.delta || e.event.name || e.event.content}` : ''}`
+      : `${e.type} ${e.name || e.content || e.delta || ''}`.trim());
+    eq(h.filter((e) => !['turnStart', 'turnEnd', 'userMessage', 'usage', 'title'].includes(e.type)).map(show),
+      ['toolCall Agent', 'subagent Look it up running', 'subagent Look it up running: text Searching.', 'subagent Look it up running: toolCall Grep',
+        'subagent Look it up running: toolResult delay: 5s', 'subagent Look it up running: text It is 5s.', 'toolCall Task', 'subagent Second look running',
+        'toolResult The delay is 5s.', 'subagent Look it up done', 'toolResult Stopped.', 'subagent Second look stopped', 'text Five seconds.'],
+      'a subagent\'s steps follow the call that started it as subagent events, and its call\'s result ends it, as stopped when it did not finish');
+    eq([h.filter((e) => e.type === 'subagent').every((e) => e.childId === e.toolId), h.filter((e) => e.type === 'usage').pop().costUsd], [true, Math.round(4 * 335 * 2e-6 * 1e6) / 1e6],
+      'a subagent is named by the call that started it, and its model calls count in the cost of the turn that started it');
+    fs.rmSync(path.join(dir, H), { recursive: true, force: true });
+    fs.unlinkSync(path.join(dir, `${H}.jsonl`));
+  }
+
+  {
+    /* A long transcript is read from its end, a few turns at a time, without stopping the extension host */
+    const G = '77777777-3333-4333-8333-333333333333';
+    const t = (n) => `2026-12-01T13:${String(n).padStart(2, '0')}:00.000Z`;
+    const H = require(path.join(root, 'src', 'engines', 'claude', 'history.js'));
+    const turn = (n, result) => [
+      rec({ type: 'user', timestamp: t(n * 4), cwd, uuid: `g-${n}`, message: { role: 'user', content: [{ type: 'text', text: `Q${n}` }] } }),
+      rec({ type: 'assistant', timestamp: t(n * 4 + 1), cwd, message: { id: `msg_g${n}`, model: 'claude-x', role: 'assistant', content: [{ type: 'tool_use', id: `tu_g${n}`, name: 'Bash', input: {} }], stop_reason: 'tool_use' } }),
+      rec({ type: 'user', timestamp: t(n * 4 + 2), cwd, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: `tu_g${n}`, content: result }] } }),
+      rec({ type: 'assistant', timestamp: t(n * 4 + 3), cwd, message: { id: `msg_r${n}`, model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: `A${n}` }], stop_reason: 'end_turn' } }),
+    ];
+    const mid = 'm'.repeat(H.CHUNK + 1000);
+    const huge = 'h'.repeat(H.LINE_MAX + 1000);
+    fs.writeFileSync(path.join(dir, `${G}.jsonl`), [...turn(1, 'r1'), ...turn(2, mid), ...turn(3, huge), ...turn(4, 'r4'), ...turn(5, 'r5'),
+      rec({ type: 'ai-title', aiTitle: 'Long one' })].join('\n') + '\n');
+    let yielded = false;
+    setImmediate(() => { yielded = true; });
+    const first = await S.historyOf(path.join(dir, `${G}.jsonl`), { turns: 2 });
+    const asked = (list) => list.filter((e) => e.type === 'userMessage').map((e) => e.text);
+    const second = await S.historyOf(path.join(dir, `${G}.jsonl`), { turns: 2, before: first[0].before });
+    const third = await S.historyOf(path.join(dir, `${G}.jsonl`), { turns: 2, before: second[0].before });
+    eq([yielded, first[0].type, asked(first), first[first.length - 1].title, second[0].type, asked(second), second.some((e) => e.type === 'title'), third[0].type, asked(third)],
+      [true, 'earlierHistory', ['Q4', 'Q5'], 'Long one', 'earlierHistory', ['Q2', 'Q3'], false, 'turnStart', ['Q1']],
+      'a long transcript gives its last turns first, with where the earlier ones end; asked for those, it gives the turns before, and the host goes on meanwhile');
+    const results = second.filter((e) => e.type === 'toolResult').map((e) => e.content);
+    eq([results[0] === mid, /^\[This result is about 16 MB; it is too long to show here\.\]$/.test(results[1])], [true, true],
+      'a record longer than a piece read is whole, and one too long to read is told by its size');
+    eq((await S.historyOf(path.join(dir, `${G}.jsonl`))).filter((e) => e.type === 'userMessage').length, 5, 'a transcript with fewer turns than the replay gives is given whole');
+    const many = [];
+    for (let i = 1; i <= H.TURNS + 1; i++) many.push(...turn(i, `r${i}`));
+    fs.writeFileSync(path.join(dir, `${G}.jsonl`), many.join('\n') + '\n');
+    const small = await S.historyOf(path.join(dir, `${G}.jsonl`));
+    fs.writeFileSync(path.join(dir, `${G}.jsonl`), [...turn(0, huge), ...many].join('\n') + '\n');
+    const large = await S.historyOf(path.join(dir, `${G}.jsonl`));
+    eq([small[0].type, asked(small).length, large[0].type, asked(large).length, asked(large)[0]], ['turnStart', H.TURNS + 1, 'earlierHistory', H.TURNS, 'Q2'],
+      'a transcript of up to WHOLE_MAX bytes is given whole, and of a longer one its last TURNS turns');
+    fs.unlinkSync(path.join(dir, `${G}.jsonl`));
   }
 
   {
@@ -636,6 +777,25 @@ async function launchPart({ eq, root }) {
     eq(got.map((p) => path.relative(home, p).split(path.sep).slice(0, 3).join('/')),
       ['.vscode/extensions/anthropic.claude-code-2.1.10-linux-x64', '.vscode/extensions/anthropic.claude-code-2.1.9-linux-x64', '.vscode-server/extensions/anthropic.claude-code-2.0.99-linux-x64'],
       'the programs inside Claude Code\'s VS Code extension are tried newest first');
+  }
+  {
+    /* Where Claude Code's installers put the program, for an editor started without them on PATH */
+    const home = path.join(path.sep, 'h');
+    const dirs = { [path.join(home, '.nvm', 'versions', 'node')]: ['v18.20.0', 'v22.11.0', 'v20.1.0', 'notes'] };
+    const readdir = (d) => { if (!dirs[d]) throw new Error('none'); return dirs[d]; };
+    const listed = (o) => (typeof L.installedPrograms === 'function' ? L.installedPrograms(o) : []);
+    const unixList = listed({ env: {}, home, platform: 'linux', readdir, read: () => 'color=true\nprefix = ~/npm-root\n' });
+    eq(unixList.map((p) => (p.startsWith(home) ? `~/${path.relative(home, p).split(path.sep).join('/')}` : p)),
+      ['~/.local/bin/claude', '~/.claude/local/claude', '~/npm-root/bin/claude', '~/.npm-global/bin/claude', '~/.nvm/versions/node/v22.11.0/bin/claude', '~/.volta/bin/claude',
+        '~/.bun/bin/claude', '/opt/homebrew/bin/claude', '/usr/local/bin/claude'],
+      'the native installer\'s place, npm\'s global bin (the prefix set in ~/.npmrc, ~/.npm-global, the newest Node of nvm), Volta, Bun and Homebrew are looked in');
+    const winList = listed({ env: { APPDATA: 'C:\\Users\\me\\AppData\\Roaming', USERPROFILE: 'C:\\Users\\me' }, home: 'C:\\Users\\me', platform: 'win32',
+      read: () => { throw new Error('none'); } });
+    eq(winList.slice(0, 2), ['C:\\Users\\me\\.local\\bin\\claude.exe', 'C:\\Users\\me\\AppData\\Roaming\\npm\\claude.cmd'],
+      'on Windows the native installer\'s %USERPROFILE%\\.local\\bin and npm\'s %APPDATA%\\npm are looked in');
+    eq([L.findProgram({ env: { PATH: '/nowhere', npm_config_prefix: '/opt/npm' }, platform: 'linux', home, exists: has(['/opt/npm/bin/claude', path.join(home, '.bun', 'bin', 'claude')]) }),
+      /agentPlus\.chat\.claude\.channels/.test(L.NOT_FOUND || '') && /"program"/.test(L.NOT_FOUND || '')], ['/opt/npm/bin/claude', true],
+    'with no claude on PATH the first of those places that has one is used, and when none has, the error says which setting names the program');
   }
   const a = L.argsFor({ session: { id: SID }, model: 'sonnet', effort: 'high', permissionMode: 'acceptEdits' });
   eq(a.slice(L.STREAM_ARGS.length), ['--session-id', SID, '--model', 'sonnet', '--effort', 'high', '--permission-mode', 'acceptEdits'],
@@ -818,9 +978,9 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       }
       const rows = await c.info();
       if (!hadTranscript) fs.rmSync(tfile, { force: true });
-      eq([rows.map((r) => r.label), /^pid \d+$/.test(rows[0].value), rows[1].value, hadTranscript || rows[2].value === '4 KB', c.programInfo() !== null],
-        [['Process', 'Transcripts', 'On disk'], true, proj, true, true],
-        'the information box gets the program\'s process, the folder of the transcript and its size, and the answer to initialize stays at hand');
+      eq([rows.map((r) => r.label), rows[0].value === `${process.execPath} (Claude Code 2.1.346)`, /^pid \d+$/.test(rows[1].value), rows[2].value, hadTranscript || rows[3].value === '4 KB', c.programInfo() !== null],
+        [['Program', 'Process', 'Transcripts', 'On disk'], true, true, proj, true, true],
+        'the information box gets the program and its version, its process, the folder of the transcript and its size, and the answer to initialize stays at hand');
       const fromInit = c.runsUnasked();
       await c.setOption('mode', 'bypassPermissions');
       const bypass = c.runsUnasked();
@@ -834,6 +994,10 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       await c.setModel('claude/default');
       await c.setOption('effort', 'high');
       const high = c.options().find((o) => o.id === 'effort').value;
+      const atHigh = events.length;
+      await withTimeout(c.send('at high'), 20000, 'the turn at an effort');
+      const started = events.slice(atHigh).find((e) => e.type === 'turnStart');
+      eq(started && started.effort, 'high', 'a turn starts with the effort chosen for the conversation, for the line under its reply');
       await c.setOption('effort', '');
       eq([high, c.options().find((o) => o.id === 'effort').value, c.options().find((o) => o.id === 'effort').values[0]], ['high', '', { value: '', name: 'Default' }],
         'an effort is chosen, and the program\'s own level, shown as Default, can be chosen again');
@@ -1181,6 +1345,96 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     const end = await withTimeout(h.send('hi'), 20000, 'the hosted turn');
     eq([end.reason, used], ['endTurn', ['fake-claude.js']], 'the engine starts the program with the spawn its context gives');
     await hosted.dispose();
+  }
+
+  {
+    /* The list of a folder: the transcripts in it and below it, under its own name and its real path's, up to LIST_MAX
+       of them however many other folders hold, background sessions left out before they count */
+    const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+    const { LIST_MAX } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
+    const home = tmp('claude-folders-config');
+    const envF = { ...env, CLAUDE_CONFIG_DIR: home };
+    const work = fs.realpathSync(tmp('claude-folders-work'));
+    const app = path.join(work, 'real', 'app'), sibling = path.join(work, 'real', 'app-old'), elsewhere = path.join(work, 'other');
+    for (const d of [path.join(app, 'sub'), sibling, elsewhere]) fs.mkdirSync(d, { recursive: true });
+    let linked = app;
+    if (process.platform !== 'win32') { fs.symlinkSync(path.join(work, 'real'), path.join(work, 'link')); linked = path.join(work, 'link', 'app'); }
+    const T0 = Date.parse('2026-12-04T10:00:00.000Z');
+    let n = 0;
+    const id = () => `aaaaaaaa-${String(++n).padStart(4, '0')}-4000-8000-000000000000`;
+    const write = (folder, text, minute, first = {}) => {
+      const sid = id();
+      const pdir = path.join(home, 'projects', S.projectName(folder));
+      fs.mkdirSync(pdir, { recursive: true });
+      const file = path.join(pdir, `${sid}.jsonl`);
+      const when = new Date(T0 + minute * 60000).toISOString();
+      fs.writeFileSync(file, [
+        JSON.stringify({ parentUuid: null, type: 'user', message: { role: 'user', content: [{ type: 'text', text }] }, uuid: `${sid}-u`, timestamp: when, cwd: folder, sessionId: sid,
+          version: '2.1.346', entrypoint: 'cli', origin: { kind: 'human' }, ...first }),
+        JSON.stringify({ parentUuid: `${sid}-u`, type: 'assistant', message: { model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: 'Done.' }] }, timestamp: when, cwd: folder, sessionId: sid }),
+      ].join('\n') + '\n');
+      fs.utimesSync(file, new Date(T0 + minute * 60000), new Date(T0 + minute * 60000));
+      return sid;
+    };
+    const appOne = write(app, 'In the app', 0), subOne = write(path.join(app, 'sub'), 'In a folder below', 1), oldOne = write(sibling, 'In a folder beside', 2);
+    for (let i = 0; i < LIST_MAX; i++) write(app, `Background ${i}`, 100 + i, { sessionKind: 'bg' });
+    const others = [];
+    for (let i = 0; i < LIST_MAX + 5; i++) others.push(write(elsewhere, `Elsewhere ${i}`, 1000 + i));
+    const e12 = createEngine({ env: envF, storageDir: tmp('claude-folders-store'), channels: () => [channel('Fake')], log: () => {} });
+    try {
+      const rows = await e12.listSessions({ folders: [linked] });
+      const row = (sid) => rows.find((r) => r.id === sid);
+      eq([!!row(appOne), row(appOne) && row(appOne).cwd, !!row(subOne), row(subOne) && row(subOne).cwd, !!row(oldOne), rows.length],
+        [true, linked, true, path.join(linked, 'sub'), false, 2],
+        'a folder\'s list has its conversations and those of the folders below it, found under its real path and named in its own form, and not a folder beside it whose name begins the same');
+      const both = await e12.listSessions({ folders: [linked, elsewhere] });
+      const legacy = (await e12.listSessions()).map((r) => r.id);
+      eq([both.some((r) => r.id === appOne), both.filter((r) => others.includes(r.id)).length, legacy.includes(appOne), legacy.length],
+        [true, LIST_MAX, false, LIST_MAX],
+        'each folder has LIST_MAX rows of its own, background sessions left out before they count, where the most recent anywhere would leave its older conversations out');
+    } finally {
+      await e12.dispose();
+    }
+  }
+
+  {
+    /* A conversation started again: in a folder that exists, with what was chosen for it */
+    const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+    const store = tmp('claude-choices-store');
+    const sid = '99999999-1111-4111-8111-111111111111';
+    const began = fs.realpathSync(tmp('claude-began-here'));
+    const gone = path.join(began, 'removed-worktree');
+    const pdir = path.join(config, 'projects', S.projectName(began));
+    fs.mkdirSync(pdir, { recursive: true });
+    fs.writeFileSync(path.join(pdir, `${sid}.jsonl`), [
+      JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'Started here' }] }, uuid: 'c1', timestamp: '2026-12-05T09:00:00.000Z', cwd: began }),
+      JSON.stringify({ type: 'assistant', message: { model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: 'Moved.' }] }, timestamp: '2026-12-05T09:00:05.000Z', cwd: gone }),
+    ].join('\n') + '\n');
+    const engineOf = () => createEngine({ env, storageDir: store, channels: () => [channel('Fake')], log: () => {} });
+    const argsAfter = async (e, text) => {
+      const d = await e.session(sid, {});
+      const before = starts().length;
+      const end = await withTimeout(d.send(text), 20000, text);
+      const s = starts()[before] || { args: [], cwd: '' };
+      const arg = (k) => (s.args.includes(k) ? s.args[s.args.indexOf(k) + 1] : '');
+      return { d, end, cwd: s.cwd, resume: arg('--resume'), model: arg('--model'), effort: arg('--effort'), mode: arg('--permission-mode') };
+    };
+    const e13 = engineOf();
+    const c = await e13.session(sid, {});
+    await c.setModel('claude/claude-fake-2');
+    await c.setOption('effort', 'high');
+    await c.setOption('mode', 'acceptEdits');
+    await e13.dispose();
+    const e14 = engineOf();
+    const r = await argsAfter(e14, 'again');
+    eq([c.cwd, r.end.reason, r.cwd, r.resume, r.model, r.effort, r.mode, r.d.getModel()], [began, 'endTurn', began, sid, 'claude-fake-2', 'high', 'acceptEdits', 'claude/claude-fake-2'],
+      'a conversation whose last folder is gone starts in the one it began in, and with the model, effort and permission mode last chosen for it');
+    await e14.dispose();
+    const e15 = engineOf();
+    eq(typeof e15.keepSupervisorChoice === 'function' && await e15.keepSupervisorChoice(sid, { model: 'claude/default', effort: 'low' }), true, 'a supervisor\'s choice is kept for a conversation not open here');
+    const r2 = await argsAfter(e15, 'and again');
+    eq([r2.model, r2.effort, r2.mode], ['', 'low', 'acceptEdits'], 'and used when it starts, the program\'s own model as no --model at all');
+    await e15.dispose();
   }
 
   {

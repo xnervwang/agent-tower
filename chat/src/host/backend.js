@@ -9,7 +9,7 @@
  * of src/agent-host/remote.js, whose engines run in the conversation host and go on when the window goes. This file is
  * the one place that knows those modules' names; the rest of src/host/ sees:
  *
- *   listSessions()               Promise<SessionInfo[]>
+ *   listSessions(opts?)          Promise<SessionInfo[]>; opts.folders, the window's folders, goes to the engines
  *   onDidChangeSessions(fn)      { dispose }
  *   createSession(cwd, opts)     Promise of the new session object
  *   renameSession(id, title)     Promise; OpenCode 1 refuses it
@@ -119,7 +119,7 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     get started() { return !!made; },
     get usesHost() { return host === true; },
     onDidReset(fn) { resets.add(fn); return { dispose: () => resets.delete(fn) }; },
-    listSessions: () => call('listSessions').then((l) => (Array.isArray(l) ? l.map(normInfo).filter(Boolean) : [])),
+    listSessions: (opts) => call('listSessions', opts).then((l) => (Array.isArray(l) ? l.map(normInfo).filter(Boolean) : [])),
     onDidChangeSessions(fn) {
       listeners.add(fn);
       if (made) hook();

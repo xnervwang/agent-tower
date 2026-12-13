@@ -378,8 +378,8 @@ function connectHost(options = {}) {
 
   const backend = {
     usesHost: true,
-    listSessions: async () => {
-      const rows = await request('listSessions');
+    listSessions: async (opts) => {
+      const rows = await request('listSessions', { opts: plain(opts) || {} });
       for (const r of Array.isArray(rows) ? rows : []) if (r && r.id && r.engine) owner.set(String(r.id), r.engine);
       return Array.isArray(rows) ? rows : [];
     },
@@ -487,7 +487,7 @@ function connectHost(options = {}) {
         if (e) owner.set(id, e);
         return e === eid;
       },
-      listSessions: async () => own(await backend.listSessions()),
+      listSessions: async (opts) => own(await backend.listSessions(opts)),
       onDidChangeSessions: backend.onDidChangeSessions,
       createSession: (cwd, opts = {}) => backend.createSession(cwd, { ...opts, engine: eid }),
       session: backend.session,

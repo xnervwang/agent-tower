@@ -27,7 +27,7 @@
  * Requests (params → result), after the handshake:
  *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
  *                                         one loads the engines
- *   listSessions                          SessionInfo[] with each row's engine
+ *   listSessions { opts }                 SessionInfo[] with each row's engine; opts.folders, the window's folders
  *   createSession { cwd, opts }, open { id, cwd }
  *                                         a record: { key, id, engine, epoch, seq, snap }
  *   attach { key, since, epoch }          { epoch, seq, snap, full, events }: with full, every event so far as plain
@@ -423,7 +423,7 @@ function createHost(deps) {
 
   const handlers = {
     configure(p) { configure(p); return { ok: true }; },
-    listSessions() { return backendOrThrow().listSessions(); },
+    listSessions(p) { return backendOrThrow().listSessions((p && p.opts) || {}); },
     async createSession(p) { return recordOut(await createRecord(String((p && p.cwd) || ''), p && p.opts)); },
     async open(p) { return recordOut(await openRecord(p && p.id, p && p.cwd)); },
     attach(p, c) {
