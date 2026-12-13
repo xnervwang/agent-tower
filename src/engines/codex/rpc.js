@@ -5,8 +5,8 @@
 'use strict';
 /*
  * JSON-RPC over the stdio of `codex app-server`, one JSON object per line. The app-server leaves out the "jsonrpc"
- * member and so does this side. Requests the app-server sends (approvals, questions, MCP forms) go to `onRequest`,
- * whose promise may stay pending for as long as the user takes to answer.
+ * member and so does this side. Approvals, questions and MCP forms that the app-server asks for go to `onRequest`,
+ * whose promise may stay pending until the user answers.
  */
 
 class CodexRpcError extends Error {
@@ -20,7 +20,7 @@ class CodexRpcError extends Error {
 }
 
 const METHOD_NOT_FOUND = -32601;
-/* Our own codes: no answer in time, and the process gone before it answered. */
+/* Our own codes: no answer in time, and the process gone. */
 const TIMED_OUT = -32001;
 const CLOSED = -32000;
 
@@ -68,8 +68,8 @@ function createRpc(child, opts = {}) {
     if (msg.error) p.reject(new CodexRpcError(msg.error, p.method)); else p.resolve(msg.result);
   }
 
-  /* Only the new chunk is searched for line ends; an unfinished line is kept as pieces and joined once it ends, so a
-     line of several megabytes (a long history) costs one join, not one search per chunk. */
+  /* A line can be several megabytes (a long history) and arrive in many chunks, so only each new chunk is searched for
+     line ends. */
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', (chunk) => {
     let from = 0;
@@ -98,7 +98,7 @@ function createRpc(child, opts = {}) {
   if (child.stdin && typeof child.stdin.on === 'function') child.stdin.on('error', (e) => log(`codex app-server stdin: ${e.message}`));
 
   return {
-    /* timeoutMs 0 waits as long as it takes. */
+    /* timeoutMs 0 means no time limit. */
     request(method, params, { timeoutMs = 60000 } = {}) {
       if (closed) return Promise.reject(new CodexRpcError({ code: CLOSED, message: 'codex app-server is not running' }, method));
       const id = nextId++;

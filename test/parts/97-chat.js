@@ -4,12 +4,11 @@
 
 'use strict';
 /*
- * The chat pages' own unit tests (chat/test/, every *.test.js under it), run by node's test runner in a child process
- * with its TAP reporter. Each test that fails is reported by name with its file and the first line of its error; a
- * test marked todo or skipped there is noted with its reason. A test file that leaves a conversation or a timer running
- * keeps its own process alive and the runner waits for it: the runner reports a file still running after FILE_LIMIT_MS
- * as timed out, by its name, and the whole run is stopped, with every process it started, after LIMIT_MS.
- * The temporary folders the tests make go into this suite's scratch folder, which is removed when the suite ends.
+ * Runs the chat pages' own unit tests (chat/test/). Each test that fails is reported by name with its file and the
+ * first line of its error. A test file that leaves a conversation or a timer running keeps its process alive, and the
+ * runner waits for it. After FILE_LIMIT_MS the runner reports such a file as timed out; after LIMIT_MS the whole run is
+ * stopped, along with every process it started. The temporary folders the tests make go into this suite's scratch
+ * folder, which is removed when the suite ends.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -18,7 +17,6 @@ const path = require('path');
 const FILE_LIMIT_MS = 240000;
 const LIMIT_MS = 600000;
 
-/* The test files under `dir`, relative to `root` with forward slashes, in name order. */
 function testFiles(root, dir) {
   const out = [];
   const walk = (d) => {
@@ -32,8 +30,6 @@ function testFiles(root, dir) {
   return out.sort();
 }
 
-/* The result of each test in node's TAP, with the file its location names and the first line of its error, and the
-   totals at the end. */
 function readTap(text) {
   const lines = text.split(/\r?\n/);
   const results = [];
@@ -58,7 +54,6 @@ function readTap(text) {
   return { results, totals };
 }
 
-/* Stops the runner and the process of each test file it started. */
 function stop(child) {
   try {
     if (process.platform === 'win32') cp.spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true });
@@ -97,11 +92,11 @@ module.exports = async ({ ok, bad, note, tmp, root }) => {
   let failed = 0;
   for (const r of results) {
     if (r.directive === 'TODO') note(`chat unit test marked todo${r.passed ? ', and it passes now' : ''}: ${r.name}: ${r.reason}`);
-    else if (r.directive === 'SKIP') note(`chat unit test skipped here: ${r.name}: ${r.reason}`);
+    else if (r.directive === 'SKIP') note(`chat unit test skipped: ${r.name}: ${r.reason}`);
     else if (!r.passed) { failed++; bad(`chat unit test: ${r.name}${where(r.file)}${r.error ? `: ${r.error}` : ''}`); }
   }
   if (late) bad(`the chat unit tests did not finish within ${LIMIT_MS / 1000} s and were stopped`);
   else if (code !== 0 && !failed) bad(`node --test on chat/test ended with ${code}: ${text.slice(-600)}`);
   else if (typeof totals.pass !== 'number') bad(`node --test on chat/test gave no totals: ${text.slice(-600)}`);
-  else if (!failed) ok(`the chat unit tests: ${totals.pass} of ${totals.tests} passed, in ${files.length} files`);
+  else if (!failed) ok(`${totals.pass} of ${totals.tests} chat unit tests passed, in ${files.length} files`);
 };

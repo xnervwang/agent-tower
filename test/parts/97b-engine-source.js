@@ -82,7 +82,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     one.dispose();
     eq(registered.length, 0, 'disposing takes the sources away again');
     const none = registerAll({ ...deps, installed: () => true });
-    eq(registered.length, 0, 'with both agents\' own extensions installed neither registers');
+    eq(registered.length, 0, 'with Claude Code Plus and Codex Plus both installed neither registers');
     none.dispose();
     eq(registerAll({ ...deps, core: null }) && registered.length, 0, 'without Agent Plus nothing registers and nothing throws');
   }
@@ -103,7 +103,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     fs.writeFileSync(path.join(cxDir, 'resources', 'blossom-black.svg'), '<svg/>');
     fs.writeFileSync(path.join(ccDir, 'resources', 'claude-logo.svg'), '<svg/>');
     installedExt.set('openai.chatgpt', cxDir).set('anthropic.claude-code', ccDir);
-    eq(codex.logo, null, 'a logo with one of its two files missing is none');
+    eq(codex.logo, null, 'Codex has no logo while one of its two files is missing');
     fs.writeFileSync(path.join(cxDir, 'resources', 'blossom-white.svg'), '<svg/>');
     eq([codex.logo, claude.logo], [
       { light: { fsPath: path.join(cxDir, 'resources', 'blossom-black.svg') }, dark: { fsPath: path.join(cxDir, 'resources', 'blossom-white.svg') } },
@@ -116,9 +116,9 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   {
     const listed = await codex.listSessions({ folders: ['/w'], cursor: null, limit: 500 });
     eq([listed.cursor, listed.sessions.map((s) => [s.sessionId, s.title, s.activity, s.running])], [null, [[CX, 'Fix the parser', 'stopped', false]]],
-      'Codex\'s list has its conversations in the window\'s folders only, one page, the stopped ones not running');
+      'Codex\'s list holds only its own conversations in the window\'s folders, all in one page');
     const cc = await claude.listSessions({ folders: ['/w'] });
-    eq(cc.sessions.map((s) => [s.sessionId, s.activity]), [[CC, 'working']], 'Claude Code\'s has its own, and one another process runs shows as working');
+    eq(cc.sessions.map((s) => [s.sessionId, s.activity]), [[CC, 'working']], 'Claude Code\'s list has its own conversations, and one running in another process is working');
     const bare = rows.map(({ engine, ...rest }) => rest);
     const saved = rows;
     rows = bare;
@@ -155,21 +155,21 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     vscode.window.tabGroups.activeTabGroup.activeTab = chatTab(CX);
     for (const fn of tabListeners) fn();
     for (const fn of tabListeners) fn();
-    eq([seen, codex.isFocused(CX), claude.isFocused(CX)], [[CX], true, false], 'bringing its tab to the front reports the conversation once, and it is in front');
+    eq([seen, codex.isFocused(CX), claude.isFocused(CX)], [[CX], true, false], 'bringing its tab to the front reports the conversation once and makes it the focused one');
     vscode.window.tabGroups.activeTabGroup.activeTab = { kind: 'text' };
     for (const fn of tabListeners) fn();
     eq(codex.isFocused(CX), false, 'another tab in front puts it behind');
     panels.set(CX, { viewColumn: 1, reveal: () => calls.push(['reveal', CX]) });
-    eq([await codex.reveal(CX), codex.shows(CX), await codex.reveal(CX_OTHER)], [true, true, false], 'a conversation shown here is revealed; one not shown is left to other windows');
+    eq([await codex.reveal(CX), codex.shows(CX), await codex.reveal(CX_OTHER)], [true, true, false], 'reveal brings up a conversation shown in this window');
   }
 
   /* ── actions and answers ── */
   {
     calls.length = 0;
     const r = await codex.runSessionAction('open', [CX_OTHER], { where: 'tab' });
-    eq([r.results, calls], [[{ sessionId: CX_OTHER, outcome: 'done', reason: '' }], [['open', CX_OTHER]]], 'open opens it in a chat tab here');
-    eq((await codex.runSessionAction('create', [], { where: 'tab' })).results, [{ sessionId: CX, outcome: 'done', reason: '' }], 'create starts a Codex conversation and names it');
-    eq((await claude.runSessionAction('create', [], { where: 'tab' })).results[0], { sessionId: '', outcome: 'done', reason: '' }, 'without the new id yet create answers done with no id');
+    eq([r.results, calls], [[{ sessionId: CX_OTHER, outcome: 'done', reason: '' }], [['open', CX_OTHER]]], 'the open action shows it in a chat tab in this window');
+    eq((await codex.runSessionAction('create', [], { where: 'tab' })).results, [{ sessionId: CX, outcome: 'done', reason: '' }], 'create starts a Codex conversation and answers with its id');
+    eq((await claude.runSessionAction('create', [], { where: 'tab' })).results[0], { sessionId: '', outcome: 'done', reason: '' }, 'Claude Code\'s create answers done with an empty id when the new id is not known yet');
     await codex.runSessionAction('rename', [CX], { title: '  Parser   fix ', by: 'user' });
     eq(calls.filter((c) => c[0] === 'rename'), [['rename', CX, 'Parser fix']], 'rename gives the backend the title with its spaces tidied');
     const del = await codex.runSessionAction('delete', [CX, CX_OTHER], {});

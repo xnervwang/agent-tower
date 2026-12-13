@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The Codex engine (src/engines/codex/): the line protocol, the mapping of Codex's events to the chat page's, the check
- * for a conversation another process holds, and whole turns against a stand-in app-server (test/fake-codex-app-server.js):
- * a reply with a command, an approval, a question, a stop, an error, and the conversation list.
+ * for a conversation another process holds, and whole conversations against a stand-in app-server
+ * (test/fake-codex-app-server.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -40,7 +40,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq(await a, { data: [] }, 'its answer comes back however the line is split');
     await wait(5);
     eq([notes, sent[1]], [[['turn/started', { threadId: 't' }]], { id: 7, result: { decision: 'accept' } }],
-      'a notification goes to its handler, and a request from the app-server is answered under its own id');
+      'a notification reaches its handler, and a request from the app-server is answered under the id it came with');
     const b = rpc.request('turn/start', {});
     child.emit('exit', 1, null);
     let err = null;
@@ -51,20 +51,20 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   /* ── events ── */
   {
     eq(mapper.toolCallOf({ type: 'commandExecution', id: 'c', command: 'ls', cwd: '/w' }), { id: 'c', name: 'shell', input: { command: 'ls', cwd: '/w' } },
-      'a command is a shell call with its command line');
+      'a command execution becomes a shell call with the command and its folder');
     const patch = mapper.toolCallOf({ type: 'fileChange', id: 'f', changes: [{ path: '/w/a', kind: { type: 'update', move_path: null }, diff: '@@ -1 +1 @@\n-x\n+y' }, { path: '/w/b', kind: { type: 'add' }, diff: 'new line' }] });
     eq([patch.name, patch.input.path, patch.input.patchText.split('\n')],
       ['apply_patch', '/w/a', ['*** Begin Patch', '*** Update File: /w/a', '@@ -1 +1 @@', '-x', '+y', '*** Add File: /w/b', '+new line', '*** End Patch']],
-      'a file change is an apply_patch call whose patch text has each file\'s diff, an added file\'s lines marked as added');
+      'a file change is an apply_patch call whose patch text has each file\'s diff, with a + before each line of an added file');
     eq(mapper.todosOf([{ step: 'A', status: 'completed' }, { step: 'B', status: 'inProgress' }, { step: '', status: 'pending' }]),
       [{ content: 'A', status: 'completed' }, { content: 'B', status: 'in_progress' }], 'update_plan\'s steps become todowrite\'s list, empty steps left out');
     eq([mapper.errorOf({ message: 'too long', codexErrorInfo: 'contextWindowExceeded' }).kind, mapper.errorOf({ message: 'x', codexErrorInfo: { httpConnectionFailed: { httpStatusCode: 502 } } }).kind,
       mapper.errorOf({ message: 'x', codexErrorInfo: 'unauthorized' }).kind, mapper.errorOf({ message: 'x', codexErrorInfo: 'somethingNew' }).kind],
-    ['contextTooLong', 'unavailable', 'auth', 'unavailable'], 'Codex\'s error codes become the chat page\'s error kinds, an unknown one as unavailable');
+    ['contextTooLong', 'unavailable', 'auth', 'unavailable'], 'each Codex error code maps to a chat page error kind, and an unknown code to unavailable');
     eq([mapper.applyUnifiedDiff('a\nb\nc', '@@ -1,2 +1,3 @@\n a\n+x\n b'), mapper.applyUnifiedDiff('a\nb', '@@ -1 +1 @@\n-z\n+y')], ['a\nx\nb\nc', null],
-      'a diff\'s hunks are applied to the file, and a hunk that does not match gives nothing');
+      'a diff\'s hunks are applied to the file, and a hunk that does not match gives null');
     eq([mapper.diffOfChange({ path: '/w/n', kind: { type: 'add' }, diff: '+one\n+two' }, () => null), mapper.diffOfChange({ path: '/w/g', kind: { type: 'update' }, diff: '@@ -1 +1 @@\n-x\n+y' }, () => { throw new Error('gone'); })],
-      [{ path: '/w/n', before: '', after: 'one\ntwo' }, null], 'an added file has its lines as the after text, and a file that cannot be read has no diff');
+      [{ path: '/w/n', before: '', after: 'one\ntwo' }, null], 'an added file\'s lines become the text after the change, and a file that cannot be read has no diff');
     const replay = mapper.historyEvents({ turns: [{ id: 't', status: 'completed', startedAt: 1797000000, completedAt: 1797000059, items: [
       { type: 'userMessage', id: 'u', content: [{ type: 'text', text: 'Why?' }] },
       { type: 'commandExecution', id: 'c', command: 'ls', status: 'completed', aggregatedOutput: 'a', exitCode: 0 },
@@ -73,18 +73,18 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     ] }] });
     eq(replay.map((e) => [e.type, e.at]), [['turnStart', 1797000000000], ['userMessage', 1797000000000], ['toolCall', 0], ['toolResult', 0], ['text', 0],
       ['toolCall', 1797000010000], ['toolResult', 1797000011000], ['turnEnd', 1797000059000]],
-    'a replayed item without a recorded time gets 0, shown without a time, while a user message keeps its turn\'s start and a recorded time is kept');
+    'a replayed item without a recorded time gets 0, while a user message keeps its turn\'s start');
     const failed = mapper.toolResultOf({ type: 'commandExecution', id: 'c', command: 'false', status: 'failed', aggregatedOutput: 'boom', exitCode: 2 });
-    eq(failed, { id: 'c', content: 'boom\nExit code 2', isError: true }, 'a failed command\'s result has its output and exit code and is an error');
+    eq(failed, { id: 'c', content: 'boom\nExit code 2', isError: true }, 'a failed command\'s result has its output and exit code and is marked as an error');
     const info = mapper.sessionInfoOf({ id: 'x', name: null, preview: 'First line\nsecond', cwd: '/w', createdAt: 1797000000, updatedAt: 1797000100, status: { type: 'active', activeFlags: ['waitingOnUserInput'] } });
     eq([info.title, info.createdAt, info.lastActiveAt, info.status, info.waitingFor], ['First line', 1797000000000, 1797000100000, 'waiting', { kind: 'question', tool: '' }],
-      'a listed thread has the first line of its preview as title, its times in milliseconds, and is waiting while it waits for an answer');
+      'a listed thread has the first line of its preview as title, its times in milliseconds, and the status waiting while a question to the user is open');
   }
 
   /* ── a conversation another process holds ── */
   {
     const text = '1: FLOCK  ADVISORY  WRITE 4242 103:02:777 0 EOF\n2: FLOCK  ADVISORY  WRITE 99 103:02:778 0 EOF\n2: -> FLOCK  ADVISORY  WRITE 55 103:02:777 0 EOF\n';
-    eq([...heldLocks(text).entries()], [['259:2:777', [4242]], ['259:2:778', [99]]], 'held write locks are read by device and inode, waiting ones left out');
+    eq([...heldLocks(text).entries()], [['259:2:777', [4242]], ['259:2:778', [99]]], 'held write locks are read by device and inode, and a line for a process waiting on a lock is skipped');
     const st = { dev: (259 << 8) | 2, ino: 777 };
     eq([lockHolders('A', { proc: '/p', readFile: () => text, stat: () => st }), lockHolders('A', { proc: '/p', readFile: () => text, stat: () => st, exclude: [4242] }),
       lockHolders('A', { proc: '/p', readFile: () => { throw new Error('no'); }, stat: () => st })],
@@ -102,7 +102,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     fakeProc(30, 1, ['bash']);
     fakeProc(31, 30, ['/usr/bin/codex']);
     eq([holderKind(11, { proc }), holderKind(20, { proc }), holderKind(31, { proc })], ['panel', 'exec', ''],
-      'a holder under an editor\'s extension host is Codex\'s panel, `codex exec` is named, and the terminal interface is just another process');
+      'a holder under an editor\'s extension host is Codex\'s panel, `codex exec` is named, and the terminal interface gets no name of its own');
     /* This window's app-server started through a launcher: the launcher's pid is the one known, its child holds the lock. */
     fakeProc(40, 10, ['/usr/local/bin/codex', 'app-server']);
     fakeProc(41, 40, ['/opt/codex/bin/codex', 'app-server']);
@@ -128,7 +128,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     conv.on((ev) => events.push(ev));
     eq([conv.engine, conv.getModel(), conv.cwd, conv.options().map((o) => [o.id, o.value, o.values.map((v) => v.value)])],
       ['codex', 'codex/gpt-test', '/w', [['effort', 'medium', ['low', 'medium', 'high']], ['mode', 'default', ['default', 'read-only', 'full-access']]]],
-      'a new conversation is the engine\'s, with its model, folder, and the model\'s effort levels and the modes as options');
+      'a new conversation belongs to the engine and has its model and folder, with the model\'s effort levels and the modes as options');
     const init = requests()[0];
     eq([init.method, init.params.clientInfo.name, init.params.clientInfo.version], ['initialize', 'agent_plus', '9.9.9'], 'the app-server is initialised with Agent Plus as its client');
 
@@ -136,10 +136,10 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq(end && [end.type, end.reason], ['turnEnd', 'endTurn'], 'a message resolves with the end of its turn');
     const kinds = events.map((e) => (e.type === 'toolCall' || e.type === 'toolResult' ? `${e.type}:${e.name || e.id}` : e.type));
     eq(kinds, ['userMessage', 'turnStart', 'reasoning', 'text', 'text', 'toolCall:shell', 'toolResult:c1', 'toolCall:apply_patch', 'toolResult:f1', 'toolCall:todowrite', 'toolResult:plan:turn-2:1', 'usage', 'turnEnd'],
-      'the page gets the message, the turn, reasoning and text as they stream, each tool call with its result, the plan, usage and the end, with no text twice');
+      'the page gets each event of the turn in order, and streamed text is not repeated when its item completes');
     const usage = events.find((e) => e.type === 'usage');
-    eq([usage.input, usage.cacheRead, usage.contextUsed, usage.contextWindow], [120, 100, 120, 400000], 'usage gives the last call\'s input as the context in use, with the window');
-    eq([conv.status, conv.lastUserAt > 0, conv.lastReplyAt > 0], ['idle', true, true], 'after the turn the conversation is idle, with the times of the message and the reply');
+    eq([usage.input, usage.cacheRead, usage.contextUsed, usage.contextWindow], [120, 100, 120, 400000], 'usage gives the last call\'s input as the context in use and the model\'s context window');
+    eq([conv.status, conv.lastUserAt > 0, conv.lastReplyAt > 0], ['idle', true, true], 'after the turn the conversation is idle');
 
     await conv.setOption('effort', 'high');
     await conv.setOption('mode', 'read-only');
@@ -169,7 +169,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const stopped = conv.send('wait');
     for (let i = 0; i < 100 && conv.status !== 'working'; i++) await wait(10);
     conv.abort();
-    eq((await stopped).reason, 'aborted', 'stopping a turn interrupts it');
+    eq((await stopped).reason, 'aborted', 'stopping a turn ends it as aborted');
     const file = path.join(tmp('codex-edit'), 'a.txt');
     fs.writeFileSync(file, 'one\ntwo\nthree\n');
     events.length = 0;
@@ -181,7 +181,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     conv.respondPermission(editAsk.requestId, 'deny');
     await edited;
     const declined = events.find((e) => e.type === 'toolResult' && e.id === 'f2');
-    eq(declined && [declined.isError, declined.content], [true, 'The change was declined.'], 'a declined change shows as declined');
+    eq(declined && [declined.isError, declined.content], [true, 'The change was declined.'], 'a declined change is an error result');
     const failedTurn = await conv.send('fail');
     eq([failedTurn.reason, failedTurn.error && failedTurn.error.kind], ['error', 'contextTooLong'], 'a failed turn ends with its error');
 
@@ -189,7 +189,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq(list.map((s) => [s.title, s.status, s.channel]), [['Parser fix', 'waiting', 'Test']], 'the conversation list comes from thread/list with each one\'s channel');
     const models = await engine.listModels();
     eq([models.map((m) => m.id), (await engine.defaultModel()).id, modelInfoOf({ id: 'm', supportedReasoningEfforts: [] }).supports.reasoning],
-      [['codex/gpt-test', 'codex/gpt-other', 'codex/gpt-mini'], 'codex/gpt-test', 'none'], 'models carry the engine\'s prefix and the default one is Codex\'s');
+      [['codex/gpt-test', 'codex/gpt-other', 'codex/gpt-mini'], 'codex/gpt-test', 'none'], 'models carry the engine\'s prefix, the default one is Codex\'s, and one without effort levels has no reasoning setting');
     const listed = requests().filter((r) => r.method === 'thread/list').pop();
     eq([listed.params.modelProviders, listed.params.sourceKinds], [[], ['cli', 'vscode', 'appServer']],
       'the list asks for every model provider\'s conversations from the terminal, editors and app-server clients, not `codex exec` runs or subagents');
@@ -209,16 +209,16 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     for (let i = 0; i < 100 && !conv._server.exited; i++) await wait(20);
     const again = await conv.send('hello');
     eq([again.reason, conv._server.pid !== pid, requests().filter((r) => r.method === 'thread/resume' && r.params.threadId === conv.id).length > 0],
-      ['endTurn', true, true], 'after Codex\'s app-server exits, the next message starts a new one, resumes the conversation in it and goes out');
+      ['endTurn', true, true], 'after Codex\'s app-server exits, the next message is sent through a new one');
     let refused = null;
     try { await engine.session(held, {}); } catch (e) { refused = e; }
-    eq(refused && [refused.code, /another Codex process/.test(refused.message)], ['elsewhere', true], 'a conversation another process holds is refused as elsewhere, not opened twice');
+    eq(refused && [refused.code, /another Codex process/.test(refused.message)], ['elsewhere', true], 'opening a conversation another process holds fails with an elsewhere error');
 
-    eq(await engine.runningElsewhere(held), '', 'without a lock held on this machine nothing is named as running elsewhere');
+    eq(await engine.runningElsewhere(held), '', 'runningElsewhere answers empty when no process on this machine holds the lock');
 
     conv.dispose();
     for (let i = 0; i < 50 && !requests().some((r) => r.method === 'thread/unsubscribe'); i++) await wait(10);
-    ok(requests().some((r) => r.method === 'thread/unsubscribe') ? 'closing a conversation unsubscribes from it, so that Codex can let it go' : 'MISSING');
+    ok(requests().some((r) => r.method === 'thread/unsubscribe') ? 'closing a conversation unsubscribes from it, which lets Codex release its lock' : 'MISSING');
     const logTwo = path.join(tmp('codex-fake-two'), 'requests.jsonl');
     const two = createEngine({ channels: () => [{ name: 'One', program: process.execPath, args: [fake], env: {} }, { name: 'Two', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: logTwo } }], env: process.env });
     try {

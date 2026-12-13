@@ -4,23 +4,21 @@
 
 'use strict';
 /*
- * Codex's app-server events and stored turns, as the AgentEvents of src/engines/contract.js that the chat page draws.
+ * Translates Codex's app-server events and stored turns into the AgentEvents of src/engines/contract.js that the chat
+ * page draws.
  *
  * Codex's items become the tool calls the page already knows: a command is `shell` with its command line, a file
- * change is `apply_patch` with the change as patch text, the plan Codex keeps with update_plan is `todowrite`, an MCP
- * call is `<server>_<tool>`. A tool call's result comes with the item's completion. Agent messages and reasoning arrive
- * as deltas; an item that completes without any delta gives its whole text then. Times are epoch milliseconds; Codex's
- * thread times are seconds.
+ * change is `apply_patch` with the change as patch text, update_plan's plan is `todowrite`, an MCP call is
+ * `<server>_<tool>`. Agent messages and reasoning arrive as deltas.
  */
 
 const TEXT_MAX = 200000;
 
 const clip = (s, n = TEXT_MAX) => (typeof s === 'string' && s.length > n ? `${s.slice(0, n)}…` : String(s == null ? '' : s));
 const ms = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
-/* Codex keeps a thread's createdAt and updatedAt in seconds, and an item's or a turn's times in milliseconds. */
+/* Thread and turn times from Codex are in seconds; item times (startedAtMs, completedAtMs) are in milliseconds. */
 const secondsToMs = (v) => { const n = ms(v); return n && n < 1e11 ? n * 1000 : n; };
 
-/* Codex's error codes, as the error kinds of src/engines/contract.js. */
 const ERROR_KIND = {
   contextWindowExceeded: 'contextTooLong',
   sessionBudgetExceeded: 'throttled',
@@ -48,14 +46,12 @@ const ERROR_KIND = {
   sandboxError: 'permission',
 };
 
-/* The code of a CodexErrorInfo, which is a string or an object with one key. */
 function errorCode(info) {
   if (typeof info === 'string') return info;
   if (info && typeof info === 'object') return Object.keys(info)[0] || '';
   return '';
 }
 
-/* A TurnError (or any error) as a ProviderError. */
 function errorOf(err) {
   if (!err) return { kind: 'unavailable', message: 'Codex reported an error' };
   const message = clip(String(err.message || err), 4000) + (err.additionalDetails ? `\n${clip(String(err.additionalDetails), 2000)}` : '');
@@ -63,7 +59,6 @@ function errorOf(err) {
   return { kind, message };
 }
 
-/* The stop reason of a finished turn. */
 function stopReasonOf(turn) {
   const st = turn && turn.status;
   if (st === 'interrupted') return 'aborted';
@@ -73,7 +68,6 @@ function stopReasonOf(turn) {
 
 const KIND_WORD = { add: 'Add', delete: 'Delete', update: 'Update' };
 
-/* A file change's per-file diffs as one patch text in the `*** Begin Patch` form the page reads. */
 function patchTextOf(changes) {
   const out = ['*** Begin Patch'];
   for (const c of Array.isArray(changes) ? changes : []) {
@@ -91,10 +85,7 @@ function patchTextOf(changes) {
   return out.join('\n');
 }
 
-/*
- * `before` with a unified diff's hunks applied, or null when a hunk does not match it. Codex's diff for an updated
- * file is its hunks alone, without file header lines.
- */
+/* Codex's diff for an updated file has no file header lines. */
 function applyUnifiedDiff(before, diff) {
   const src = String(before).split('\n');
   const lines = String(diff).split('\n');
@@ -126,10 +117,7 @@ function applyUnifiedDiff(before, diff) {
   return out.join('\n');
 }
 
-/*
- * A file change's whole text before and after, for the diff view of an approval: { path, before, after }, or null when
- * the file cannot be read or the diff does not apply to it. `read(path)` gives the file's text now.
- */
+/* `read(path)` gives the file's text now. */
 function diffOfChange(change, read) {
   if (!change || typeof change.path !== 'string') return null;
   const type = (change.kind && change.kind.type) || 'update';
@@ -145,12 +133,10 @@ function diffOfChange(change, read) {
 
 const TODO_STATE = { pending: 'pending', inProgress: 'in_progress', completed: 'completed' };
 
-/* update_plan's steps as todowrite's list. */
 const todosOf = (plan) => (Array.isArray(plan) ? plan : [])
   .filter((s) => s && typeof s.step === 'string' && s.step.trim())
   .map((s) => ({ content: s.step, status: TODO_STATE[s.status] || 'pending' }));
 
-/* The text of an MCP or dynamic tool's result content. */
 function contentText(items) {
   const out = [];
   for (const c of Array.isArray(items) ? items : []) {
@@ -162,7 +148,6 @@ function contentText(items) {
   return out.join('\n');
 }
 
-/* A user message's text and what was sent with it ({ kind, name, path } as src/engines/contract.js names them). */
 function userInputOf(content) {
   const text = [];
   const attachments = [];
@@ -176,10 +161,6 @@ function userInputOf(content) {
   return { text: text.join('\n'), attachments };
 }
 
-/*
- * The tool call an item stands for: { id, name, input }, or null for an item that is not one (messages, reasoning,
- * compaction).
- */
 function toolCallOf(item) {
   if (!item || typeof item !== 'object' || !item.id) return null;
   const id = String(item.id);
@@ -208,7 +189,6 @@ function toolCallOf(item) {
   }
 }
 
-/* The result of a completed tool item: { id, content, isError }, or null when the item is no tool call. */
 function toolResultOf(item) {
   const call = toolCallOf(item);
   if (!call) return null;
@@ -238,13 +218,12 @@ function toolResultOf(item) {
   }
 }
 
-/* The reasoning text of a completed reasoning item: its summary, else its raw content. */
 function reasoningTextOf(item) {
   const parts = Array.isArray(item.summary) && item.summary.length ? item.summary : Array.isArray(item.content) ? item.content : [];
   return parts.filter((p) => typeof p === 'string' && p).join('\n\n');
 }
 
-/* thread/tokenUsage/updated's figures as a usage event: the last model call's input is what the context holds. */
+/* The input of the last model call is what the context holds. */
 function usageOf(tokenUsage) {
   const last = (tokenUsage && tokenUsage.last) || {};
   const ev = {
@@ -259,10 +238,7 @@ function usageOf(tokenUsage) {
   return ev;
 }
 
-/*
- * Turns live app-server notifications of one thread into AgentEvents passed to `emit`. One mapper per conversation; it
- * keeps which items have streamed so that their completion does not repeat the text.
- */
+/* One mapper per conversation. */
 function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = () => '' } = {}) {
   const streamed = new Set();
   const called = new Set();
@@ -314,7 +290,6 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
     }
   }
 
-  /* Returns true for a notification of this thread that it handled. */
   function handle(method, p) {
     const at = now();
     switch (method) {
@@ -375,9 +350,9 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
 }
 
 /*
- * A stored thread (thread/read or thread/resume with its turns) as the AgentEvents of a replay. Codex records times
+ * Builds the AgentEvents that replay a stored thread (thread/read or thread/resume with its turns). Codex records times
  * for an item only in newer builds; an item without one gets `at: 0`, which the page shows without a time or a
- * duration. A user message keeps its turn's start, since the turn begins with it.
+ * duration. A user message without a time of its own takes the turn's start.
  */
 function historyEvents(thread) {
   const out = [];
@@ -427,7 +402,6 @@ function historyEvents(thread) {
   return out;
 }
 
-/* A thread from thread/list as the SessionInfo of src/engines/contract.js. */
 function sessionInfoOf(t) {
   if (!t || !t.id) return null;
   const st = t.status || {};

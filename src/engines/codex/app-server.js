@@ -4,15 +4,11 @@
 
 'use strict';
 /*
- * One `codex app-server` process for a window, as Codex's own VS Code extension runs one: every conversation the
- * window shows is loaded in it. start() spawns the program a channel names (src/engines/channels.js), sends
- * `initialize` and `initialized`, and resolves with the handle; it rejects when the process cannot start or does not
- * answer.
+ * Starts and stops a `codex app-server` process, as Codex's own VS Code extension does. The engine runs one for each
+ * channel and loads that channel's conversations in it (src/engines/codex/index.js).
  *
- * Notifications and the app-server's requests go to the handlers given to start(). When the process exits, pending
- * requests fail, onExit gets the code or signal with the end of its stderr, and the handle is closed for good: a new
- * start() makes a new process. The harness stays Codex's: AGENTS.md, skills, hooks and plugins load as Codex loads them
- * from its CODEX_HOME.
+ * Notifications and the app-server's requests go to the handlers given to startAppServer(). When the process exits,
+ * pending requests fail, onExit gets the code or signal with the end of its stderr, and the handle is closed for good.
  */
 const cp = require('child_process');
 const { createRpc } = require('./rpc');
@@ -23,7 +19,7 @@ const INIT_TIMEOUT_MS = 30000;
 const KILL_AFTER_MS = 3000;
 
 /*
- * launch: { program, args, env }, the whole command line and environment. opts: clientInfo { name, title, version },
+ * launch: { program, args, env }, with env as the child's whole environment. opts: clientInfo { name, title, version },
  * onNotification(method, params), onRequest(method, params, id), onExit({ code, signal, error, message, stderr }),
  * log(line), spawn (for tests), initTimeoutMs.
  */
