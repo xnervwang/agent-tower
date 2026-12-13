@@ -3345,3 +3345,36 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   border-radius: 4px;
   background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
 }
+
+/* A history shown while another program has the conversation (chat.js applyReadOnly): a banner above the log in the
+   theme's warning colours, with Retry at its end, and the message box dimmed, as it takes no input meanwhile. The
+   empty page's invitation to ask is left out. */
+.held-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 16px 0;
+  padding: 4px 8px;
+  color: var(--vscode-inputValidation-warningForeground, var(--vscode-foreground));
+  background: var(--vscode-inputValidation-warningBackground, var(--pill));
+  border-left: 3px solid var(--vscode-inputValidation-warningBorder, var(--vscode-editorWarning-foreground));
+  border-radius: 6px;
+}
+.held-bar > .codicon {
+  flex: none;
+  color: var(--vscode-editorWarning-foreground);
+}
+.held-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.held-retry {
+  flex: none;
+}
+body.read-only #composer {
+  opacity: 0.5;
+}
+body.read-only #welcome {
+  display: none;
+}
