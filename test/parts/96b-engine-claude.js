@@ -345,6 +345,29 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
   const feedAll = (m, msgs) => msgs.flatMap((x) => m.feed(x));
   const types = (evs) => evs.map((e) => e.type);
 
+  /* Two replies in one turn with nothing between them (a stop hook had the model write again), the usage of a call
+     whose message_delta gives only output tokens, and a tool error in its <tool_use_error> wrapper. */
+  {
+    const m = M.createMapper({ now: () => AT });
+    m.feed({ type: 'system', subtype: 'init', session_id: S, model: 'claude-x', permissionMode: 'default', tools: ['Bash'] });
+    m.startTurn('t0');
+    const evs = feedAll(m, [
+      se({ type: 'message_start', message: { model: 'claude-x', id: 'm7', usage: { input_tokens: 3, cache_read_input_tokens: 40000, cache_creation_input_tokens: 200, output_tokens: 1 } } }, 'm7'),
+      se({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Set in sync.yml.' } }, 'm7'),
+      se({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 9 } }, 'm7'),
+      assistant('m7', { type: 'text', text: 'Set in sync.yml.' }),
+      se({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Done.' } }, 'm8'),
+      assistant('m8', { type: 'text', text: 'Done.' }),
+      assistant('m9', { type: 'tool_use', id: 'tu9', name: 'Glob', input: { pattern: '*' } }),
+      { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu9', content: '<tool_use_error>Error: No such tool available: Glob</tool_use_error>', is_error: true }] }, session_id: S, parent_tool_use_id: null, uuid: 'u-9', timestamp: T },
+      assistant('m10', { type: 'text', text: 'Then by hand.' }),
+    ]);
+    const usage = evs.find((e) => e.type === 'usage');
+    eq([evs.filter((e) => e.type === 'text').map((e) => e.delta), usage && usage.contextUsed, (evs.find((e) => e.type === 'toolResult') || {}).content],
+      [['Set in sync.yml.', '\n\nDone.', 'Then by hand.'], 40212, 'Error: No such tool available: Glob'],
+      'a second reply in a turn starts a paragraph of its own (not after a tool call), a call\'s context counts the input message_start gave, and a tool error comes without its wrapper');
+  }
+
   /* A turn begun here: thinking, a tool call, its result, then text */
   {
     const m = M.createMapper({ now: () => AT });
@@ -868,7 +891,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
         [1, c.id, 'idle', 'Fake', true, true, true], 'the conversation is listed, onDidChangeSessions reports it and its changes, and the engine owns its id');
     }
 
-    for (const [decision, reply, isError] of [['allowOnce', 'ran it', false], ['allowSession', 'ran it and kept the rule', false], ['deny', 'it was denied', true]]) {
+    /* Deny stops the turn where it is, as Claude Code's own No does: no result for the call and no reply. */
+    for (const [decision, reply, isError, reason] of [['allowOnce', 'ran it', false, 'endTurn'], ['allowSession', 'ran it and kept the rule', false, 'endTurn'], ['deny', '', null, 'aborted']]) {
       const n = events.length;
       const off = c.on((ev) => {
         if (ev.type !== 'permission') return;
@@ -876,13 +900,13 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
         else bad(`${decision}: the prompt is ${JSON.stringify(ev)}, the conversation ${c.status}`);
         c.respondPermission(ev.requestId, decision);
       });
-      await withTimeout(c.send('tool: echo hi'), 20000, decision);
+      const end = await withTimeout(c.send('tool: echo hi'), 20000, decision);
       off();
       const evs = since(n);
       const settled = evs.find((e) => e.type === 'permissionSettled');
       const result = evs.find((e) => e.type === 'toolResult');
-      eq([evs.filter((e) => e.type === 'toolCall').map((e) => e.name), settled && settled.decision, result && result.isError, evs.filter((e) => e.type === 'text').map((e) => e.delta).join('')],
-        [['Bash'], decision, isError, reply], `${decision}: the tool call, the settled decision, the tool result and the reply all follow the decision`);
+      eq([evs.filter((e) => e.type === 'toolCall').map((e) => e.name), settled && settled.decision, result ? result.isError : null, evs.filter((e) => e.type === 'text').map((e) => e.delta).join(''), end && end.reason],
+        [['Bash'], decision, isError, reply, reason], `${decision}: the tool call, the settled decision, the tool result, the reply and how the turn ends all follow the decision`);
     }
 
     {

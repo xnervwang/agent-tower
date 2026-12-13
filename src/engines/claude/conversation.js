@@ -530,7 +530,8 @@ function createConversation(opts) {
     if (decision === 'allowSession') {
       return settle(requestId, decision, { behavior: 'allow', updatedInput: input, updatedPermissions: Array.isArray(ask.req.permission_suggestions) ? ask.req.permission_suggestions : [] });
     }
-    return settle(requestId, 'deny', { behavior: 'deny', message: DENIED });
+    /* As Claude Code's own No: the turn stops there and waits for what the user says next. */
+    return settle(requestId, 'deny', { behavior: 'deny', message: DENIED, interrupt: true });
   };
 
   conv.respondQuestion = (requestId, answer) => {
