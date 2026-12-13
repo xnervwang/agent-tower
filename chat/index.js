@@ -236,7 +236,13 @@ function start(context, log, gate, channel, core) {
      missing, only once a conversation started or opened here is OpenCode's, never because a list read in the
      background found no OpenCode. */
   let openCodeUsed = false;
+  /* The same for Codex: the session list says its program is missing (engine-source.js) once a conversation started or
+     opened here is Codex's. */
+  let codexUsed = false;
+  const codexUsedChanged = new vscode.EventEmitter();
+  subs.push(codexUsedChanged);
   const usedEngine = (engine, e) => {
+    if (engine === 'codex' && !codexUsed) { codexUsed = true; codexUsedChanged.fire(); }
     if (engine !== 'opencode') return;
     if (!openCodeUsed) { openCodeUsed = true; if (sessionListChanged) sessionListChanged(); }
     if (e && e.code === 'notFound') fetcher.offer(e);
@@ -1741,6 +1747,8 @@ function start(context, log, gate, channel, core) {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
           return { dispose() { for (const s of subs) s.dispose(); } };
         },
+        missingNoted: (engine) => engine !== 'codex' || codexUsed,
+        onDidChangeMissingNoted: (fn) => codexUsedChanged.event(fn),
         mark: (engine) => {
           const files = logoFiles(context.extensionPath, context.globalStorageUri.fsPath, engine);
           return files ? { light: vscode.Uri.file(files.light), dark: vscode.Uri.file(files.dark) } : null;

@@ -235,6 +235,57 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   eq(fired, 1, 'a conversation let go of elsewhere has the list read again, so that its row is no longer drawn as open there');
   d.dispose();
 
+  /* ── the row above the list while Codex's program is not found ── */
+  {
+    let program = '';
+    const plain = [{ name: 'Codex', program: '', args: [], env: {} }];
+    let channels = plain;
+    let engines = [{ id: 'codex', label: 'Codex', channels: () => channels, program: async () => program }, { id: 'claude', label: 'Claude Code', channels: () => [], program: async () => '' }];
+    let used = false;
+    const usedFns = new Set();
+    const lists = [];
+    const stub = { listSessions: async () => { lists.push(1); return []; }, onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => '', engine: () => null,
+      engines: () => engines };
+    const regs = [];
+    const two = registerAll({ vscode, core: { registerSource: (s) => { regs.push(s); return { accepted: true, registration: { dispose() {} } }; } }, backend: stub, manager,
+      open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], installed: () => false, log: () => {}, env: {},
+      home: tmp('codex-notice-home'), switchRecord: { read: () => 'legacy' }, missingNoted: (engine) => engine !== 'codex' || used,
+      onDidChangeMissingNoted: (fn) => { usedFns.add(fn); return { dispose: () => usedFns.delete(fn) }; } });
+    const cx = regs.find((s) => s.id === 'codex');
+    const cc = regs.find((s) => s.id === 'claude-code');
+    eq([cx.features.includes('sessionsNotice'), cc.features.includes('sessionsNotice'), typeof cc.sessionsNotice], [true, false, 'undefined'],
+      'the Codex source has a row above the list for its program; the Claude Code source none');
+    let told = 0;
+    cx.onDidChangeSessionsNotice(() => told++);
+    eq([cx.sessionsNotice(), lists.length], [null, 0], 'nothing is looked for before the list is read');
+    await cx.listSessions({ folders: ['/w'] });
+    eq([cx.sessionsNotice(), told], [null, 0], 'while no Codex conversation has been started or opened here, a missing Codex is not said');
+    used = true;
+    for (const fn of [...usedFns]) fn();
+    await new Promise((r) => setImmediate(r));
+    const want = {
+      text: 'Codex was not found. Install OpenAI\'s Codex extension, or codex with npm install -g @openai/codex, or set the program to start in agentPlus.chat.codex.channels.',
+      actions: [{ label: 'Show Codex Extension', command: 'extension.open', arguments: ['openai.chatgpt'] },
+        { label: 'Open Settings', command: 'workbench.action.openSettings', arguments: ['agentPlus.chat.codex.channels'] }],
+    };
+    eq([cx.sessionsNotice(), told], [want, 1],
+      'once one has been, the list says Codex was not found and how to install it, with buttons for Codex\'s extension and the channels setting');
+    channels = [{ name: 'Work', program: '/opt/codex/bin/codex', args: [], env: {} }];
+    await cx.listSessions({ folders: ['/w'] });
+    eq([cx.sessionsNotice(), told], [null, 2], 'a channel that names a program has no such row');
+    channels = plain;
+    await cx.listSessions({ folders: ['/w'] });
+    eq([cx.sessionsNotice() && cx.sessionsNotice().text, told], [want.text, 3], 'it comes back with the next list');
+    program = '/usr/local/bin/codex';
+    await cx.listSessions({ folders: ['/w'] });
+    eq([cx.sessionsNotice(), told], [null, 4], 'and goes once Codex is found on PATH or in Codex\'s extension');
+    program = '';
+    engines = [];
+    await cx.listSessions({ folders: ['/w'] });
+    eq([cx.sessionsNotice(), told], [null, 4], 'without the Codex engine nothing is known of its program, and nothing is said');
+    two.dispose();
+  }
+
   /* ── the commands in the manifest ── */
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const cmds = ['pause', 'resume', 'clear'].map((a) => pkg.contributes.commands.find((c) => c.command === `agentPlus.chat.${a}Goal`) || {});
