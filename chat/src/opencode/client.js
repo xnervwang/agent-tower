@@ -6,7 +6,12 @@
 /*
  * JSON-RPC 2.0 over a child's stdio, one JSON object per line: the transport the Agent Client Protocol uses. Requests
  * the agent sends us (session/request_permission, elicitation/create) go to `onRequest`, whose promise may stay pending
- * for as long as the user takes to answer.
+ * for as long as the user takes to answer; one that resolves NO_ANSWER is answered later with reply(), or not at all.
+ *
+ * `offset` is the byte of the child's output just past the last line taken, counted from opts.offset (where the child's
+ * stdout starts, for a program a host took on: src/agent-host/runners.js), and `lineStart` the byte the line being
+ * taken starts at. opts.nextId numbers the requests from there (after the ones an earlier connection sent), and
+ * expect(id) waits for the answer to a request it sent.
  */
 
 class RpcError extends Error {
@@ -20,19 +25,25 @@ class RpcError extends Error {
 }
 
 const METHOD_NOT_FOUND = -32601;
+/* What onRequest resolves for a request it answers later, or never. */
+const NO_ANSWER = Symbol('noAnswer');
 /* Our own code for a request that got no answer in time. */
 const TIMED_OUT = -32001;
 
 /*
- * opts.onRequest(method, params) -> result or Promise of it; throw { code, message } to answer with an error.
- * opts.onNotification(method, params), opts.onExit({ code, signal, error }), opts.log(line).
+ * opts.onRequest(method, params, id) -> result or Promise of it; throw { code, message } to answer with an error.
+ * opts.onNotification(method, params), opts.onExit({ code, signal, error }), opts.log(line), opts.afterLine() after
+ * each line is taken, opts.offset, opts.nextId.
  */
 function createConnection(child, opts = {}) {
   const log = (line) => { try { if (opts.log) opts.log(line); } catch (_) { /* not logged */ } };
   const pending = new Map();
-  let nextId = 1;
+  let nextId = opts.nextId > 0 ? Math.floor(opts.nextId) : 1;
   let buf = [];
   let closed = false;
+  let offset = Number(opts.offset) > 0 ? Math.floor(Number(opts.offset)) : (Number(child.outputStart) > 0 ? Math.floor(Number(child.outputStart)) : 0);
+  let lineStart = offset;
+  let inLine = false;
 
   function write(msg) {
     if (closed) return false;
@@ -43,7 +54,9 @@ function createConnection(child, opts = {}) {
     let reply;
     try {
       if (typeof opts.onRequest !== 'function') throw { code: METHOD_NOT_FOUND, message: `Method not found: ${msg.method}` };
-      reply = { jsonrpc: '2.0', id: msg.id, result: (await opts.onRequest(msg.method, msg.params || {})) ?? null };
+      const result = await opts.onRequest(msg.method, msg.params || {}, msg.id);
+      if (result === NO_ANSWER) return;
+      reply = { jsonrpc: '2.0', id: msg.id, result: result ?? null };
     } catch (e) {
       const code = e && typeof e.code === 'number' ? e.code : -32603;
       reply = { jsonrpc: '2.0', id: msg.id, error: { code, message: String((e && e.message) || e) } };
@@ -75,10 +88,15 @@ function createConnection(child, opts = {}) {
     let from = 0;
     for (let i = chunk.indexOf('\n'); i >= 0; i = chunk.indexOf('\n', from)) {
       buf.push(chunk.slice(from, i));
-      const line = buf.join('').trim();
+      const raw = buf.join('');
       buf = [];
       from = i + 1;
-      if (line) onLine(line);
+      lineStart = offset;
+      offset += Buffer.byteLength(raw) + 1;
+      const line = raw.trim();
+      inLine = true;
+      try { if (line) onLine(line); } finally { inLine = false; }
+      if (opts.afterLine) { try { opts.afterLine(); } catch (e) { log(`after a line: ${(e && e.stack) || e}`); } }
     }
     if (from < chunk.length) buf.push(chunk.slice(from));
   });
@@ -98,10 +116,12 @@ function createConnection(child, opts = {}) {
   if (child.stdin && typeof child.stdin.on === 'function') child.stdin.on('error', (e) => log(`acp stdin: ${e.message}`));
 
   return {
-    /* timeoutMs 0 waits as long as it takes (session/prompt runs for the whole turn). */
-    request(method, params, { timeoutMs = 60000 } = {}) {
+    /* timeoutMs 0 waits as long as it takes (session/prompt runs for the whole turn). onId(id) hears the request's id
+       before it is written. */
+    request(method, params, { timeoutMs = 60000, onId } = {}) {
       if (closed) return Promise.reject(new RpcError({ code: -32000, message: 'OpenCode is not running' }, method));
       const id = nextId++;
+      if (onId) { try { onId(id); } catch (_) { /* heard */ } }
       return new Promise((resolve, reject) => {
         const entry = { resolve, reject, method, timer: null };
         if (timeoutMs > 0) {
@@ -119,8 +139,20 @@ function createConnection(child, opts = {}) {
       });
     },
     notify(method, params) { write({ jsonrpc: '2.0', method, params }); },
+    /* The answer to request `id`, which an earlier connection to the same program sent. */
+    expect(id, method = '') {
+      if (closed) return Promise.reject(new RpcError({ code: -32000, message: 'OpenCode is not running' }, method));
+      return new Promise((resolve, reject) => { pending.set(id, { resolve, reject, method, timer: null }); });
+    },
+    /* Answers the agent's request `id` (one onRequest left with NO_ANSWER). */
+    reply(id, result) { return write({ jsonrpc: '2.0', id, result: result ?? null }); },
     get closed() { return closed; },
+    get offset() { return offset; },
+    get lineStart() { return lineStart; },
+    /* Where the turn a line starts begins: the line's own start while it is being taken, else past the last one. */
+    get turnFrom() { return inLine ? lineStart : offset; },
+    get nextId() { return nextId; },
   };
 }
 
-module.exports = { createConnection, RpcError, METHOD_NOT_FOUND, TIMED_OUT };
+module.exports = { createConnection, RpcError, METHOD_NOT_FOUND, TIMED_OUT, NO_ANSWER };

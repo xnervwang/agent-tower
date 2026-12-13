@@ -63,9 +63,11 @@ After 30 minutes without a window showing it, a conversation closes if it has no
 
 **Stop Background Conversations** shows the conversation count and names those working, waiting for you, or running background tasks. Confirm to stop the conversations and the process. The background process writes its log to `~/.agent-plus/run/<machine name>/host.log`.
 
-After you install a new build and reload a window, that window asks the background process to switch. The status bar shows when the switch is waiting and when the window is on the new build. Once no conversation is working, waiting for you, or running a background command or subagent, the new process replaces the old one. Open conversations reconnect and reopen from OpenCode's record. Other windows keep working without reloading.
+After you install a new Agent Plus build, reloading a window asks the background process to switch builds. The switch waits until no conversation is working, waiting for you, or running a background command or subagent. The status bar shows when the switch is waiting and when the window is on the new build. The new process takes over OpenCode without restarting it. Open conversations reconnect and continue where they left off. Windows you haven't reloaded keep working.
 
-**Restart Background Host** restarts the process now with the newest installed build. It asks first if any conversation is working, waiting for you, or running a background task. Confirming stops that activity. Each conversation reopens from OpenCode's record.
+**Restart Background Host** restarts the process now with the newest installed build. OpenCode keeps running. A turn continues, permission requests and questions stay open, and open chat tabs reconnect. You're asked to confirm only if the running build is too old to hand over OpenCode. Confirming then stops ongoing conversation activity.
+
+If the process stops unexpectedly, the next window that needs it starts another. It takes over OpenCode. A running turn continues. Its tab redraws the conversation, replaying the turn from its start, including activity the process missed. Pending permission requests and questions reopen. You lose any message queued behind the turn. Send it again.
 
 Without Node.js 20 or later on `PATH`, the process uses VS Code's executable. On Windows, stop it with the command before updating VS Code.
 
@@ -175,7 +177,7 @@ In the Command Palette, you see `Agent Plus: ` before each command title, as in 
 | **Show MCP Servers** | Shows the output of `opencode mcp list` |
 | **Show Logs** | Opens the **Agent Plus Chat** output channel |
 | **Stop Background Conversations** | Stops the conversations running in the background, after asking: [Conversations in the background](#conversations-in-the-background) |
-| **Restart Background Host** | Restarts the background process with the newest Agent Plus installed; asks first when a conversation is busy: [Conversations in the background](#conversations-in-the-background) |
+| **Restart Background Host** | Restarts the background process with the newest Agent Plus installed, while OpenCode keeps running: [Conversations in the background](#conversations-in-the-background) |
 | **Toggle Focus View** | Turns `agentPlus.chat.focusView` on or off |
 | **Focus the Message Box**, **Back to the Editor** | Moves between the editor and the message box of the chat tab you used last |
 | **Insert @-Mention Reference**, **Add to Conversation** | Inserts a reference to the file in the editor, with the lines you selected, in the message box of the chat tab you used last. **Add to Conversation** in the Explorer does the same for the files you right-click |

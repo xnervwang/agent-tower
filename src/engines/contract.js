@@ -77,9 +77,10 @@
  *                                signalCode, kill(), 'spawn', 'exit', 'close', 'error'). Every long-running program
  *                                starts through it, so that it outlives the host; a short command (a version check,
  *                                a listing) may still use child_process.
- *     env                        read when a program starts: the environment of the window that configured the
- *                                host last, without VS Code's own variables, SSH_AUTH_SOCK pointing at a link the host
- *                                keeps up to date
+ *     env                        read when a program starts: the environment of the window that created or last
+ *                                opened the conversation it starts for (of the window that configured the host last,
+ *                                for anything else), without VS Code's own variables, SSH_AUTH_SOCK pointing at a link
+ *                                the host keeps up to date
  *     dataDir                    a folder of the engine's own under ~/.agent-plus/engines/; storageDir is the first
  *                                window's storage folder
  *     log(line)                  the host's log; nothing a conversation says goes into it
@@ -100,11 +101,18 @@
  *   no window attached, without a time limit, until respondPermission() or respondQuestion() answers it; the first
  *   answer wins, and a later one gets false.
  *
- *   To come: a host that restarts takes over the runners of the one before it. For that an engine reads its state
- *   again from its program's kept output without emitting anything (a silent replay from the start of the turn that
- *   runs), and its events carry the id of their turn (turnId), so that a window can drop the events of a turn the
- *   history already holds. Until then a new host stops the runners an earlier one left, and their conversations open
- *   again from the engines' records.
+ *   A host that restarts, crashes or hands over to a newer build takes over the programs of the one before it. An
+ *   engine that can (OpenCode does) keeps a checkpoint with its program's runner (the spawned child's
+ *   checkpoint(state)) and offers:
+ *     adopt(children)            Promise of { conversations: [{ conv, replaysTurn }], start() }: of the runners an
+ *                                earlier host left, `children` (each with `kept`, the engine's last checkpoint, and
+ *                                follow(from) to read the program's output from byte `from`), it takes the one it
+ *                                checkpointed and stops the others. Each conversation comes back as an object;
+ *                                `replaysTurn` names the turn that was running, which start() tells again from its
+ *                                first event before the output is read on, and the host drops what it had logged of it
+ *     suspend()                  a last checkpoint, then the runners are let go of without stopping the programs
+ *   An engine without them has its programs stopped when the host goes, and its conversations open again from its
+ *   records.
  *
  *   Beyond the calls the window's proxies make for every engine, an engine may list remoteCalls (names of its own
  *   async methods a window may call: each goes to the host and its answer comes back) and remoteEvents (names of its

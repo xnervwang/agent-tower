@@ -14,6 +14,9 @@
  *                   base, so a reader that saw n must read everything again
  *   all()           base followed by every entry, as plain events
  *   seq             the last number given
+ *
+ * `start` is the number before the first event pushed, for a ring read back from the host's journal (journal.js),
+ * whose earlier events are in `base` already.
  */
 const MERGED = new Set(['text', 'reasoning']);
 const MAX_BYTES = 32 * 1024 * 1024;
@@ -25,13 +28,13 @@ function sizeOf(ev) {
   try { return JSON.stringify(ev).length; } catch (_) { return 0; }
 }
 
-function createRing({ maxBytes = MAX_BYTES, base = [] } = {}) {
+function createRing({ maxBytes = MAX_BYTES, base = [], start = 0 } = {}) {
   const entries = [];
   const history = Array.isArray(base) ? base.slice() : [];
-  let seq = 0;
+  let seq = Math.max(0, Math.floor(Number(start) || 0));
   let bytes = 0;
   /* The number of the last event moved into the history. */
-  let folded = 0;
+  let folded = seq;
 
   const eventOf = (e, from = 0) => (e.parts ? { type: e.ev.type, delta: e.parts.slice(from).join('') } : e.ev);
 

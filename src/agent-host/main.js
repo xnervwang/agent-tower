@@ -92,6 +92,8 @@ function main(argv = process.argv.slice(2)) {
       return createBackend({ engines: contexts.contexts(), log });
     },
     onConfigure: (params) => { contexts.update(params); },
+    currentEnv: () => contexts.lastEnv(),
+    withEnv: (env, fn) => contexts.withEnv(env, fn),
     onRestart: (o) => contexts.setOpenCode(o),
     modules: [require('./modules').create({ engines: require('./remote').HOST_ENGINES, log })],
     /* Whether OpenCode's conversations run tools without asking, from the options the windows gave it. */

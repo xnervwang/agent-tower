@@ -36,6 +36,17 @@
  * then commits it or clears it, which puts them back again. A shell command the model moved to the background is
  * reported as a `background` event while its process runs; OpenCode says nothing over ACP when it ends, so
  * checkBackground() looks for the process when a turn starts or ends and when the chat page asks.
+ *
+ * In the conversation host (src/agent-host/) OpenCode runs in a runner, which outlives the host. This module then keeps
+ * a checkpoint with the runner (opts.spawn's child.checkpoint()) each time a turn starts or ends, a request is asked or
+ * answered, and a conversation opens or closes: the connection's place in OpenCode's output and the next request id,
+ * and for each open conversation its state at the start of the turn it runs, that turn (its prompt's request id, or
+ * that OpenCode began it) and the requests asked in it with their answers. A host that starts later hands the runner
+ * to adopt(): the conversations come back from the checkpoint, the turn that ran starts again from its first event, and
+ * OpenCode's output is read again from where that turn began, so that the turn is told once more as it happened, with
+ * what OpenCode said while no host read it. A request asked in it is asked again only if it was open; one answered is
+ * shown answered and not answered again. suspend() keeps a last checkpoint and lets go of the runner without stopping
+ * OpenCode, for the host that comes next.
  */
 const fs = require('fs');
 const path = require('path');
@@ -44,13 +55,17 @@ const childProcess = require('child_process');
 const paths = require('../paths');
 const brand = require('../brand');
 const server = require('./server');
-const { createConnection, METHOD_NOT_FOUND, TIMED_OUT } = require('./client');
+const { createConnection, METHOD_NOT_FOUND, TIMED_OUT, NO_ANSWER } = require('./client');
 const mapper = require('./mapper');
 const quietWrites = require('./quiet-writes');
 const times = require('./times');
 const { notTyped } = require('../notices');
 
 const PROTOCOL_VERSION = 1;
+/* The checkpoint's format (adopt()), and how far past the last request id it saw a host that takes OpenCode on numbers
+   its own, past the requests sent after that checkpoint. */
+const CHECKPOINT_FORMAT = 1;
+const ID_GAP = 1000000;
 const NEW_SESSION_TIMEOUT_MS = 60000;
 const BEDROCK = 'amazon-bedrock';
 const CHILD_UPDATES = 'opencode/child-session-updates';
@@ -236,6 +251,8 @@ function createOpenCode(opts = {}) {
   let disposed = false;
   let permSeq = 0;
   let turnSeq = 0;
+  /* Set once suspend() has let go of OpenCode for the next host. */
+  let suspended = false;
   const handles = new Map();
   const commandsOf = new Map();
   let promptCaps = {};
@@ -374,6 +391,28 @@ function createOpenCode(opts = {}) {
     return lookingUp;
   }
 
+  /* ---------- the checkpoint a later host takes OpenCode on from ---------- */
+
+  const durable = (p) => !!(p && p.child && typeof p.child.checkpoint === 'function');
+  /* Writes the checkpoint now (see the top of this file). */
+  function save() {
+    const p = proc;
+    if (!durable(p) || suspended || disposed || !p.info) return;
+    const sessions = {};
+    for (const h of handles.values()) if (!h.disposed && h.loadedGen === p.gen) sessions[h.id] = h.durable();
+    p.child.checkpoint({ engine: 'opencode', format: CHECKPOINT_FORMAT, offset: p.conn.offset, nextId: p.conn.nextId, permSeq, turnSeq,
+      found: p.found, info: p.info, sessions });
+  }
+  let saveTimer = null;
+  /* For what changes between turns (a title, the commands, a background command ending). */
+  function saveSoon() {
+    if (saveTimer || !durable(proc)) return;
+    saveTimer = setTimeout(() => { saveTimer = null; save(); }, 500);
+    if (typeof saveTimer.unref === 'function') saveTimer.unref();
+  }
+  /* After an answer: the answer reaches OpenCode first, so that a later host asks again rather than never. */
+  const saveAfter = () => { if (durable(proc)) setImmediate(save); };
+
   /* ---------- the process ---------- */
 
   function armIdle() {
@@ -423,23 +462,31 @@ function createOpenCode(opts = {}) {
     stopProcess().then(p.stuck.resolve, p.stuck.resolve);
   }
 
-  async function onRequest(method, params) {
+  async function onRequest(method, params, rpcId) {
     if (method === 'session/request_permission') {
       const h = handles.get(params.sessionId);
       if (!h) return { outcome: { outcome: 'cancelled' } };
+      /* A request from before the turn this host took on was answered by the host before it. */
+      if (proc && h.before(proc.conn.lineStart)) return NO_ANSWER;
+      const known = h.knownAsk(rpcId);
+      if (known) return h.askAgain(known, params, rpcId);
       /* Only under our rules: with `permissions: false` every request goes to the user. */
       const quiet = settings.permissions ? quietWrites.answer(params, settings.quietFolder) : null;
       if (quiet) {
         log(`allowed without asking: ${(params.toolCall && params.toolCall.name) || 'a tool'} writing in the conversation's own folder`);
+        h.noteQuiet(rpcId);
         return quiet;
       }
-      return h.askPermission(params);
+      return h.askPermission(params, rpcId);
     }
     if (method === 'elicitation/create') {
       const h = handles.get(params.sessionId);
       const schema = params.requestedSchema;
       if (!h || params.mode !== 'form' || !schema || typeof schema !== 'object') return { action: 'decline' };
-      return h.askQuestion(params);
+      if (proc && h.before(proc.conn.lineStart)) return NO_ANSWER;
+      const known = h.knownAsk(rpcId);
+      if (known) return h.askAgain(known, params, rpcId);
+      return h.askQuestion(params, rpcId);
     }
     throw { code: METHOD_NOT_FOUND, message: `Method not found: ${method}` };
   }
@@ -450,7 +497,7 @@ function createOpenCode(opts = {}) {
       const parent = params ? String(params.parentSessionId || params.rootSessionId || '') : '';
       if (child && parent && !isChild(child)) { noteKinds([[child, parent]]); fireChanged(child); }
       const h = params && (handles.get(params.rootSessionId) || handles.get(params.parentSessionId));
-      if (!h) return;
+      if (!h || (proc && h.before(proc.conn.lineStart))) return;
       /* A subagent's permission request draws its tool in the parent; only these updates say how that tool ends. */
       if (params.type === 'update' && params.update) h.childTool(params.update);
       h.childUpdate(params);
@@ -465,7 +512,7 @@ function createOpenCode(opts = {}) {
       while (commandsOf.size > COMMANDS_KEPT) commandsOf.delete(commandsOf.keys().next().value);
     }
     const h = handles.get(params.sessionId);
-    if (h) h.onUpdate(u);
+    if (h && !(proc && h.before(proc.conn.lineStart))) h.onUpdate(u);
   }
 
   function ensure() {
@@ -631,6 +678,16 @@ function createOpenCode(opts = {}) {
       choiceKept: false,
       choiceSeq: 0,
       disposed: false,
+      /* For the checkpoint (save()): the state the turn that runs started from, the byte of OpenCode's output it began
+         at, and the requests asked in it by their JSON-RPC id. */
+      base: null,
+      turnFrom: 0,
+      turnAsks: new Map(),
+      /* Taken on from an earlier host (takeOver()): the lines before `skipBefore` were its, the requests of the turn
+         it ran by id, and that turn, started again by resumeTurn(). */
+      skipBefore: 0,
+      replayAsks: null,
+      taken: null,
     };
     let optionsKey = '[]';
 
@@ -643,6 +700,39 @@ function createOpenCode(opts = {}) {
         for (const fn of [...subs]) { try { fn(ev); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } }
       }
       if (moved) notePending();
+      if (evs.length && !h.running && !h.own) saveSoon();
+    }
+    /* What a later host needs to start the conversation again from here. */
+    function snapshotState() {
+      return { title: h.title, config: h.config, commandList: h.commandList, lastUserAt: h.lastUserAt, lastReplyAt: h.lastReplyAt, background: [...h.background],
+        children: [...children].map(([cid, c]) => [cid, { title: c.title, status: c.status, toolId: c.toolId, mapper: c.mapper.snapshot() }]), childTool: [...childTool],
+        optionsKey, pendingKey, mapper: m.snapshot() };
+    }
+    function restoreState(b) {
+      if (!b || typeof b !== 'object') return;
+      if (typeof b.title === 'string') h.title = b.title;
+      if (Array.isArray(b.config)) h.config = b.config;
+      if (Array.isArray(b.commandList)) h.commandList = b.commandList;
+      h.lastUserAt = Number(b.lastUserAt) || 0;
+      h.lastReplyAt = Number(b.lastReplyAt) || 0;
+      h.background = new Map(Array.isArray(b.background) ? b.background : []);
+      children.clear();
+      for (const [cid, c] of Array.isArray(b.children) ? b.children : []) {
+        const cm = mapper.createMapper({ now });
+        cm.restore(c && c.mapper);
+        children.set(cid, { title: String((c && c.title) || ''), status: (c && c.status) || 'running', toolId: String((c && c.toolId) || ''), mapper: cm });
+      }
+      childTool.clear();
+      for (const [cid, t] of Array.isArray(b.childTool) ? b.childTool : []) childTool.set(cid, t);
+      if (typeof b.optionsKey === 'string') optionsKey = b.optionsKey;
+      if (typeof b.pendingKey === 'string') pendingKey = b.pendingKey;
+      m.restore(b.mapper);
+    }
+    /* The end of a turn: nothing to start again from, and nothing asked in it any more. */
+    function turnOver() {
+      h.base = null;
+      h.turnAsks = new Map();
+      save();
     }
     /* What the conversation still waits for once its turn is over (src/engines/contract.js `pending`): its commands
        in the background and its subagents that run, sent again whenever that list changes. */
@@ -689,9 +779,9 @@ function createOpenCode(opts = {}) {
       if (typeof item.stopTimer.unref === 'function') item.stopTimer.unref();
     }
     function cancelAsks() {
-      for (const a of asks.values()) a.resolve({ outcome: { outcome: 'cancelled' } });
+      for (const a of asks.values()) { a.resolve({ outcome: { outcome: 'cancelled' } }); const k = h.turnAsks.get(a.rpcId); if (k) k.cancelled = true; }
       asks.clear();
-      for (const q of questions.values()) q.resolve({ action: 'cancel' });
+      for (const q of questions.values()) { q.resolve({ action: 'cancel' }); const k = h.turnAsks.get(q.rpcId); if (k) k.cancelled = true; }
       questions.clear();
     }
 
@@ -755,11 +845,16 @@ function createOpenCode(opts = {}) {
 
     function ownBegin() {
       if (h.running || h.own || h.disposed) return;
+      /* It begins with the line being taken, which a later host reads again. */
+      h.base = snapshotState();
+      h.turnFrom = proc ? proc.conn.turnFrom : 0;
+      h.turnAsks = new Map();
       const turnId = `t${now().toString(36)}-${++turnSeq}`;
-      h.own = { turnId, timer: null, afterText: false, tools: new Set(), retrying: false };
+      h.own = { turnId, at: now(), model: h.model || undefined, effort: effortNow() || undefined, timer: null, afterText: false, tools: new Set(), retrying: false };
       setStatus('working');
-      emit(m.beginOwn(turnId, now(), h.model || undefined, effortNow() || undefined));
+      emit(m.beginOwn(turnId, h.own.at, h.own.model, h.own.effort));
       checkBackground();
+      save();
     }
     function ownArm() {
       const own = h.own;
@@ -806,6 +901,7 @@ function createOpenCode(opts = {}) {
       if (endEv && endEv.reason !== 'aborted') h.lastReplyAt = endEv.at;
       settleStatus();
       checkBackground();
+      turnOver();
       const p = proc;
       if (p && !p.conn.closed && !error) refreshTitle(p);
     }
@@ -956,12 +1052,15 @@ function createOpenCode(opts = {}) {
       /* A message from the user ends the turn OpenCode started on its own; on OpenCode's side the message joins that
          turn or starts the next one. */
       if (h.own) ownEnd();
+      h.base = snapshotState();
+      h.turnAsks = new Map();
       h.running = item;
       const turnId = `t${now().toString(36)}-${++turnSeq}`;
       const sentAt = now();
+      Object.assign(item, { turnId, sentAt, model: h.model || undefined, effort: effortNow() || undefined });
       if (!notTyped(item.text)) h.lastUserAt = sentAt;
       setStatus('working');
-      emit(m.begin(turnId, item.text, sentAt, h.model || undefined, effortNow() || undefined, item.attachments));
+      emit(m.begin(turnId, item.text, sentAt, item.model, item.effort, item.attachments));
       let p = null;
       let result;
       let error;
@@ -982,12 +1081,20 @@ function createOpenCode(opts = {}) {
           item.sent = true;
           /* Skipped when something was picked while this turn ran: that choice is not in this message. */
           const choiceAt = h.choiceSeq;
-          result = await Promise.race([p.conn.request('session/prompt', { sessionId: id, prompt: item.prompt }, { timeoutMs: 0 }), item.givenUp]);
+          const conn = p.conn;
+          const prompting = conn.request('session/prompt', { sessionId: id, prompt: item.prompt }, { timeoutMs: 0, onId: (rid) => { item.promptId = rid; h.turnFrom = conn.offset; } });
+          save();
+          result = await Promise.race([prompting, item.givenUp]);
           if (h.choiceSeq === choiceAt) forgetChoice();
         }
       } catch (e) {
         error = e;
       }
+      finish(item, p, result, error);
+    }
+
+    /* The end of the turn of `item`, once its prompt has its answer (`result`) or failed (`error`). */
+    function finish(item, p, result, error) {
       if (item.stopTimer) clearTimeout(item.stopTimer);
       cancelAsks();
       if (item.aborted && error && error.code !== 'stuck') error = { message: 'aborted', code: 0 };
@@ -1000,6 +1107,7 @@ function createOpenCode(opts = {}) {
       h.running = null;
       settleStatus();
       checkBackground();
+      turnOver();
       item.done(endEv || null);
       if (p && !error) refreshTitle(p);
     }
@@ -1056,6 +1164,7 @@ function createOpenCode(opts = {}) {
             else watchStop(h.running);
           }
           if (proc && !proc.conn.closed) proc.conn.notify('session/cancel', { sessionId: id });
+          save();
         }
         if (h.own) ownEnd(null, true);
       },
@@ -1104,9 +1213,12 @@ function createOpenCode(opts = {}) {
           : decision === 'allowOnce' ? ['allow_once'] : ['reject_once', 'reject_always'];
         const opt = kinds.map((k) => a.options.find((o) => o && o.kind === k)).find(Boolean);
         a.resolve(opt ? { outcome: { outcome: 'selected', optionId: opt.optionId } } : { outcome: { outcome: 'cancelled' } });
+        const k = h.turnAsks.get(a.rpcId);
+        if (k) k.decision = decision;
         emit(m.settled(requestId, decision));
         settleStatus();
         ownArm();
+        saveAfter();
         return true;
       },
       /*
@@ -1121,9 +1233,12 @@ function createOpenCode(opts = {}) {
         const action = answer && (answer.action === 'accept' || answer.action === 'decline') ? answer.action : 'cancel';
         const content = answer && answer.content && typeof answer.content === 'object' && !Array.isArray(answer.content) ? answer.content : {};
         q.resolve(action === 'accept' ? { action, content } : { action });
+        const k = h.turnAsks.get(q.rpcId);
+        if (k) { k.action = action; if (action === 'accept') k.content = content; }
         emit([{ type: 'questionSettled', requestId, action }]);
         settleStatus();
         ownArm();
+        saveAfter();
         return true;
       },
       /* The slash commands OpenCode offers this conversation, as it last listed them: [{ name, description }]. */
@@ -1147,24 +1262,30 @@ function createOpenCode(opts = {}) {
       },
       /* A subagent running in the background asks through its parent, possibly while the parent's turn is over. Its
          tool call id starts with the subagent's session id. */
-      askPermission(params) {
+      /* `rpcId` is the request's JSON-RPC id; `again` the requestId it had under an earlier host (askAgain()). */
+      askPermission(params, rpcId, again = '') {
         return new Promise((resolve) => {
           if (!h.running && !h.own) ownBegin();
-          const requestId = `p${++permSeq}`;
+          const seq = again ? permSeq : ++permSeq;
+          const requestId = again || `p${seq}`;
           const r = m.permission(requestId, params.toolCall);
           const from = subagentOf(params.toolCall && params.toolCall.toolCallId);
           if (from) for (const ev of r.events) if (ev.type === 'permission' || ev.type === 'toolCall') ev.subagent = from;
-          asks.set(requestId, { resolve, options: Array.isArray(params.options) ? params.options : [], tool: r.tool, kind: 'permission', seq: permSeq });
+          asks.set(requestId, { resolve, rpcId, options: Array.isArray(params.options) ? params.options : [], tool: r.tool, kind: 'permission', seq });
+          if (rpcId !== undefined) h.turnAsks.set(rpcId, { rpcId, requestId, kind: 'permission' });
           ownArm();
           setStatus('waiting', r.tool, 'permission');
           emit(r.events);
+          save();
         });
       },
-      askQuestion(params) {
+      askQuestion(params, rpcId, again = '') {
         return new Promise((resolve) => {
           if (!h.running && !h.own) ownBegin();
-          const requestId = `q${++permSeq}`;
-          questions.set(requestId, { resolve, tool: 'question', kind: 'question', seq: permSeq });
+          const seq = again ? permSeq : ++permSeq;
+          const requestId = again || `q${seq}`;
+          questions.set(requestId, { resolve, rpcId, tool: 'question', kind: 'question', seq });
+          if (rpcId !== undefined) h.turnAsks.set(rpcId, { rpcId, requestId, kind: 'question' });
           ownArm();
           setStatus('waiting', 'question', 'question');
           const ev = { type: 'question', requestId, message: String(params.message || ''), schema: params.requestedSchema };
@@ -1172,7 +1293,89 @@ function createOpenCode(opts = {}) {
           const from = subagentOf(params.toolCallId);
           if (from) ev.subagent = from;
           emit([ev]);
+          save();
         });
+      },
+      /* Whether a line of OpenCode's output from byte `at` came before the turn this host took on. */
+      before(at) { return h.skipBefore > at; },
+      /* The request with JSON-RPC id `rpcId` as the earlier host saw it, once. */
+      knownAsk(rpcId) {
+        if (!h.replayAsks || !h.replayAsks.has(rpcId)) return null;
+        const k = h.replayAsks.get(rpcId);
+        h.replayAsks.delete(rpcId);
+        return k;
+      },
+      /* A request asked in the turn taken on, read again: asked again if it was open, shown as it was answered
+         otherwise, without answering OpenCode a second time. */
+      askAgain(k, params, rpcId) {
+        if (k.quiet) { h.turnAsks.set(rpcId, k); return NO_ANSWER; }
+        const answered = k.decision || k.action || k.cancelled;
+        if (!answered) return k.kind === 'question' ? h.askQuestion(params, rpcId, k.requestId) : h.askPermission(params, rpcId, k.requestId);
+        h.turnAsks.set(rpcId, k);
+        if (k.kind === 'question') {
+          const ev = { type: 'question', requestId: k.requestId, message: String(params.message || ''), schema: params.requestedSchema };
+          if (typeof params.toolCallId === 'string' && params.toolCallId) ev.toolId = params.toolCallId;
+          emit(k.action ? [ev, { type: 'questionSettled', requestId: k.requestId, action: k.action }] : [ev]);
+        } else {
+          const r = m.permission(k.requestId, params.toolCall);
+          const from = subagentOf(params.toolCall && params.toolCall.toolCallId);
+          if (from) for (const ev of r.events) if (ev.type === 'permission' || ev.type === 'toolCall') ev.subagent = from;
+          emit(k.decision ? [...r.events, ...m.settled(k.requestId, k.decision)] : r.events);
+        }
+        return NO_ANSWER;
+      },
+      /* A request answered under our rules without asking. */
+      noteQuiet(rpcId) { if (rpcId !== undefined) { h.turnAsks.set(rpcId, { rpcId, quiet: true }); saveAfter(); } },
+      /* What the checkpoint keeps of this conversation (save()). Between turns its state is taken as it is now. */
+      durable() {
+        if ((!h.running && !h.own) || !h.base) { h.base = snapshotState(); h.turnFrom = proc ? proc.conn.offset : 0; }
+        const out = { id, cwd: h.cwd, model: h.model, effortChoice: h.effortChoice, chosen: [...h.chosen], pendingOptions: [...h.pendingOptions], choiceKept: h.choiceKept,
+          base: h.base, turnFrom: h.turnFrom, turn: null, asks: [...h.turnAsks.values()] };
+        const r = h.running;
+        if (r && r.promptId) out.turn = { kind: 'user', turnId: r.turnId, promptId: r.promptId, text: r.text, sentAt: r.sentAt, attachments: r.attachments || [], model: r.model, effort: r.effort, aborted: r.aborted === true };
+        else if (h.own) out.turn = { kind: 'own', turnId: h.own.turnId, at: h.own.at, model: h.own.model, effort: h.own.effort };
+        return out;
+      },
+      /* Takes the conversation on from the checkpoint `s` of an earlier host, in the program `p` now reads. */
+      takeOver(s, p) {
+        restoreState(s.base);
+        h.model = String(s.model || '');
+        h.effortChoice = String(s.effortChoice || '');
+        h.chosen = new Map(Array.isArray(s.chosen) ? s.chosen : []);
+        h.pendingOptions = new Map(Array.isArray(s.pendingOptions) ? s.pendingOptions : []);
+        h.choiceKept = s.choiceKept === true;
+        h.loadedGen = p.gen;
+        h.modelGen = p.gen;
+        h.skipBefore = Number(s.turnFrom) || 0;
+        h.turnFrom = h.skipBefore;
+        h.taken = s.turn && typeof s.turn === 'object' && s.turn.turnId ? s.turn : null;
+        h.base = h.taken ? s.base : null;
+        h.replayAsks = new Map((Array.isArray(s.asks) ? s.asks : []).filter((k) => k && k.rpcId !== undefined).map((k) => [k.rpcId, k]));
+      },
+      /* Tells the turn taken on again from its first event; its prompt's answer, or what OpenCode says, ends it. */
+      resumeTurn(p) {
+        const t = h.taken;
+        h.taken = null;
+        if (!t || h.disposed) return;
+        h.turnAsks = new Map();
+        if (t.kind === 'user' && t.promptId !== undefined) {
+          let giveUp;
+          const givenUp = new Promise((_, reject) => { giveUp = reject; });
+          givenUp.catch(() => {});
+          const item = { text: String(t.text || ''), extra: {}, prompt: [], attachments: Array.isArray(t.attachments) ? t.attachments : [], done: () => {}, aborted: t.aborted === true,
+            sent: true, givenUp, giveUp, promptId: t.promptId, turnId: t.turnId, sentAt: Number(t.sentAt) || now(), model: t.model, effort: t.effort };
+          h.running = item;
+          setStatus('working');
+          emit(m.begin(item.turnId, item.text, item.sentAt, item.model, item.effort, item.attachments));
+          Promise.race([p.conn.expect(t.promptId, 'session/prompt'), givenUp]).then((result) => finish(item, p, result, undefined), (e) => finish(item, p, undefined, e))
+            .then(() => drain());
+          if (item.aborted) watchStop(item);
+        } else {
+          h.own = { turnId: t.turnId, at: Number(t.at) || now(), model: t.model, effort: t.effort, timer: null, afterText: false, tools: new Set(), retrying: false };
+          setStatus('working');
+          emit(m.beginOwn(h.own.turnId, h.own.at, h.own.model, h.own.effort));
+          ownArm();
+        }
       },
       onUpdate(u) {
         if (u && u.sessionUpdate === 'config_option_update') noteConfig(u.configOptions);
@@ -1244,6 +1447,7 @@ function createOpenCode(opts = {}) {
         h.disposed = true;
         subs.clear();
         handles.delete(id);
+        save();
         const p = proc;
         if (p && !p.conn.closed && sessionCaps(p).close) p.conn.request('session/close', { sessionId: id }).catch(() => {});
         fireChanged(id);
@@ -1365,6 +1569,7 @@ function createOpenCode(opts = {}) {
       throw e;
     }
     fireChanged(id);
+    save();
     return h;
   }
 
@@ -1446,6 +1651,7 @@ function createOpenCode(opts = {}) {
       armIdle();
       if (model) await h.setModel(model);
       fireChanged(h.id);
+      save();
       return h;
     },
 
@@ -1690,6 +1896,68 @@ function createOpenCode(opts = {}) {
       };
       lastAuthError = null;
       await stopProcess();
+    },
+
+    /*
+     * Takes on an OpenCode an earlier conversation host left running (see the top of this file): `children` are the
+     * runners it left (src/agent-host/runners.js inventory()); the one whose checkpoint this module wrote is taken,
+     * the others are stopped. Resolves { conversations: [{ conv, replaysTurn }], start() }: each conversation of the
+     * checkpoint, with the id of the turn it ran, which start() tells again from its first event before OpenCode's
+     * output is read on.
+     */
+    async adopt(children = []) {
+      const list = Array.isArray(children) ? children : [];
+      const mine = list.find((c) => c && c.kept && c.kept.engine === 'opencode' && c.kept.format === CHECKPOINT_FORMAT && typeof c.follow === 'function'
+        && c.kept.info && c.kept.found);
+      for (const c of list) if (c !== mine) { try { c.stop(3000); } catch (_) { /* gone */ } }
+      if (!mine) return { conversations: [] };
+      if (proc || disposed) { try { mine.stop(3000); } catch (_) { /* gone */ } return { conversations: [] }; }
+      const st = mine.kept;
+      const saved = (st.sessions && typeof st.sessions === 'object' ? Object.values(st.sessions) : []).filter((s) => s && SESSION_ID.test(String(s.id || '')));
+      const from = Math.min(Number(st.offset) || 0, ...saved.map((s) => Number(s.turnFrom) || 0));
+      const g = ++gen;
+      const conn = createConnection(mine, { log, onRequest, onNotification, onExit: (info) => onExit(g, info), offset: from, nextId: (Number(st.nextId) || 1) + ID_GAP });
+      const p = { gen: g, conn, child: mine, stderrTail: () => '', found: st.found, info: st.info, ready: null, adopted: true };
+      p.ready = Promise.resolve(p);
+      proc = p;
+      knownSessionCaps = (st.info.capabilities && st.info.capabilities.sessionCapabilities) || {};
+      const pc = st.info.capabilities && st.info.capabilities.promptCapabilities;
+      promptCaps = pc && typeof pc === 'object' ? pc : {};
+      permSeq = Math.max(permSeq, Number(st.permSeq) || 0);
+      turnSeq = Math.max(turnSeq, Number(st.turnSeq) || 0);
+      const out = [];
+      for (const s of saved) {
+        if (handles.has(s.id)) continue;
+        const h = makeHandle(s.id, String(s.cwd || ''), '');
+        h.takeOver(s, p);
+        handles.set(h.id, h);
+        out.push({ conv: h, replaysTurn: h.taken ? String(h.taken.turnId) : '' });
+      }
+      log(`took on the OpenCode an earlier host left (process ${mine.pid}), with ${out.length} conversation(s), reading its output again from byte ${from}`);
+      armIdle();
+      return {
+        conversations: out,
+        start: () => {
+          for (const x of out) x.conv.resumeTurn(p);
+          mine.follow(from);
+          save();
+        },
+      };
+    },
+
+    /* Keeps a last checkpoint and lets go of OpenCode without stopping it, for the conversation host that comes
+       next; this module does nothing more. */
+    async suspend() {
+      if (disposed) return;
+      save();
+      suspended = true;
+      disposed = true;
+      if (idleTimer) clearTimeout(idleTimer);
+      if (saveTimer) clearTimeout(saveTimer);
+      changed.clear();
+      const p = proc;
+      proc = null;
+      if (p && typeof p.child.detach === 'function') p.child.detach();
     },
 
     info() {

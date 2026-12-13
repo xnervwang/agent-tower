@@ -9,9 +9,12 @@
  * and 'spawn', 'exit', 'close', 'error'), so that an engine written for child_process works unchanged with this as
  * ctx.spawn (src/engines/contract.js). The program's output reaches it through the runner's socket, from byte 0.
  *
- * A host that finds runners left by a host that stopped (cleanup()) cannot take them over: that needs the engines to
- * read their own state again from the kept output, which they do not do yet. So it stops each one and removes its
- * folder, and a conversation it ran opens again from the engine's record.
+ * An engine keeps what it needs to take its program on again in the runner's folder (child.checkpoint(state),
+ * checkpoint.json beside the runner's own files, which the runner never reads). A host that starts finds the runners an
+ * earlier one left (inventory()): each whose program still runs and has a checkpoint comes back as a RunnerChild on a
+ * new connection, `kept` holding the checkpoint, that reads nothing until the engine calls follow(from) with the byte
+ * of the output it goes on from. The others are stopped and their folders removed. A host that hands over calls
+ * detach() on each: the connection closes and the program goes on.
  */
 const childProcess = require('child_process');
 const crypto = require('crypto');
@@ -25,6 +28,7 @@ const { privateDir, readJson, writeAtomic } = require('./files');
 
 const START_MS = 15000;
 const STOP_GRACE_MS = 10000;
+const CHECKPOINT_FORMAT = 1;
 
 /* Copies runner.js to d.runner unless the same file is there; returns its path. */
 function installRunner(d, source = path.join(__dirname, 'runner.js')) {
@@ -83,6 +87,13 @@ class RunnerChild extends EventEmitter {
     this.runnerId = '';
     this.queue = [];
     this.conn = null;
+    /* The byte of the program's output that stdout starts at, and the one it has reached. */
+    this.outputStart = 0;
+    this.position = 0;
+    /* What the engine checkpointed of the program, for a child an earlier host left; null otherwise. */
+    this.kept = null;
+    this.detached = false;
+    this.checkpointFile = '';
     this.stdout = new PassThrough();
     this.stderr = new PassThrough();
     const self = this;
@@ -103,6 +114,68 @@ class RunnerChild extends EventEmitter {
 
   /* Ends the program as the runner does: standard input closed, then the process group stopped. */
   stop(graceMs = STOP_GRACE_MS) { this.out({ t: 'stop', graceMs }); }
+
+  /* Keeps `state` (JSON) with the runner, for a host that takes the program on later (`kept`). */
+  checkpoint(state) {
+    if (!this.checkpointFile || this.detached) return false;
+    try { writeAtomic(this.checkpointFile, JSON.stringify({ format: CHECKPOINT_FORMAT, at: Date.now(), state })); return true; } catch (_) { return false; }
+  }
+
+  /* Lets go of the program without stopping it: the next host takes it on. */
+  detach() {
+    if (this.detached) return;
+    this.detached = true;
+    this.queue.length = 0;
+    if (this.conn) { try { this.conn.sock.end(); } catch (_) { /* gone */ } }
+  }
+}
+
+/* Wires `child` to the runner connection `conn`: its output comes to stdout and stderr, its exit to 'exit' and 'close'
+   (then the runner is released), and a connection lost before that is taken as the program gone, unless the child was
+   detached. */
+function wire(child, conn, { log, onGone, name }) {
+  child.conn = conn;
+  child.pid = conn.ready.pid || undefined;
+  let expected = -1;
+  conn.onMessage((m) => {
+    if (m.t === 'out') {
+      const buf = Buffer.from(String(m.data || ''), 'base64');
+      if (expected >= 0 && m.at !== expected) child.emit('gap', { from: expected, at: m.at });
+      expected = m.at + buf.length;
+      child.position = expected;
+      child.stdout.write(buf);
+    } else if (m.t === 'gap') {
+      child.emit('gap', { from: expected, at: m.from });
+      expected = m.from;
+    } else if (m.t === 'err') child.stderr.write(Buffer.from(String(m.data || ''), 'base64'));
+    else if (m.t === 'exit') {
+      child.exitCode = m.code === null || m.code === undefined ? null : m.code;
+      child.signalCode = m.signal || null;
+      onGone();
+      child.stdout.end();
+      child.stderr.end();
+      child.emit('exit', child.exitCode, child.signalCode);
+      child.emit('close', child.exitCode, child.signalCode);
+      conn.send({ t: 'release' });
+    }
+  });
+  conn.sock.on('close', () => {
+    if (child.exitCode !== null || child.signalCode) return;
+    onGone();
+    if (child.detached) return;
+    log(`the runner of ${name} (process ${child.pid}) went away`);
+    child.signalCode = 'SIGKILL';
+    child.stdout.end();
+    child.stderr.end();
+    child.emit('exit', null, 'SIGKILL');
+    child.emit('close', null, 'SIGKILL');
+  });
+  return (from) => {
+    expected = Math.max(0, Number(from) || 0);
+    child.outputStart = expected;
+    child.position = expected;
+    conn.send({ t: 'follow', from: expected });
+  };
 }
 
 /*
@@ -118,6 +191,7 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     const id = crypto.randomBytes(8).toString('hex');
     const rd = runnerDirs(d, id);
     child.runnerId = id;
+    child.checkpointFile = rd.checkpoint;
     const key = crypto.randomBytes(32).toString('hex');
     const fail = (e) => {
       live.delete(id);
@@ -149,33 +223,8 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
       if (exitNow && !meta) { fail(new Error(`${path.basename(String(command))} did not start: ${String(exitNow.stderr || '').trim().split('\n').pop() || 'no reason given'}`)); return; }
       if (!meta || !meta.socket) { if (Date.now() > until) fail(new Error('the runner did not start')); else setTimeout(attempt, 50); return; }
       connectRunner(meta.socket, key).then((conn) => {
-        child.conn = conn;
-        child.pid = conn.ready.pid || undefined;
-        conn.onMessage((m) => {
-          if (m.t === 'out') child.stdout.write(Buffer.from(String(m.data || ''), 'base64'));
-          else if (m.t === 'err') child.stderr.write(Buffer.from(String(m.data || ''), 'base64'));
-          else if (m.t === 'exit') {
-            child.exitCode = m.code === null || m.code === undefined ? null : m.code;
-            child.signalCode = m.signal || null;
-            live.delete(id);
-            child.stdout.end();
-            child.stderr.end();
-            child.emit('exit', child.exitCode, child.signalCode);
-            child.emit('close', child.exitCode, child.signalCode);
-            conn.send({ t: 'release' });
-          }
-        });
-        conn.sock.on('close', () => {
-          if (child.exitCode !== null || child.signalCode) return;
-          log(`the runner of ${path.basename(String(command))} (process ${child.pid}) went away`);
-          live.delete(id);
-          child.signalCode = 'SIGKILL';
-          child.stdout.end();
-          child.stderr.end();
-          child.emit('exit', null, 'SIGKILL');
-          child.emit('close', null, 'SIGKILL');
-        });
-        conn.send({ t: 'follow', from: 0 });
+        const follow = wire(child, conn, { log, onGone: () => live.delete(id), name: path.basename(String(command)) });
+        follow(0);
         for (const msg of child.queue.splice(0)) conn.send(msg);
         child.emit('spawn');
       }, (e) => { if (Date.now() > until) fail(e); else setTimeout(attempt, 100); });
@@ -207,6 +256,41 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     return false;
   }
 
+  /*
+   * The runners a host that is gone left behind: [{ engine, child }] for each whose program runs and whose engine
+   * checkpointed it (`child` a RunnerChild with `kept` and follow(from), counted as this host's), all at once; the
+   * others are stopped and their folders removed.
+   */
+  async function inventory() {
+    let names = [];
+    try { names = fs.readdirSync(d.runners); } catch (_) { return []; }
+    const found = await Promise.all(names.filter((name) => !live.has(name)).map(async (name) => {
+      const rd = runnerDirs(d, name);
+      const meta = readJson(rd.meta);
+      const cp = readJson(rd.checkpoint);
+      const state = cp && cp.format === CHECKPOINT_FORMAT && cp.state && typeof cp.state === 'object' ? cp.state : null;
+      let key = '';
+      try { key = fs.readFileSync(rd.key, 'utf8').trim(); } catch (_) { key = ''; }
+      if (!state || typeof state.engine !== 'string' || !meta || !meta.socket || !key) { await stopLeft(name).catch(() => false); return null; }
+      let conn;
+      try { conn = await connectRunner(meta.socket, key, { timeoutMs: 1500 }); } catch (_) { await stopLeft(name).catch(() => false); return null; }
+      if (conn.ready.exit) { conn.send({ t: 'release' }); conn.sock.end(); return null; }
+      const child = new RunnerChild();
+      child.runnerId = name;
+      child.checkpointFile = rd.checkpoint;
+      child.kept = state;
+      const follow = wire(child, conn, { log, onGone: () => live.delete(name), name: String(meta.command || 'program') });
+      child.following = false;
+      child.follow = (from) => { child.following = true; follow(from); for (const msg of child.queue.splice(0)) conn.send(msg); };
+      /* Stopping one that reads nothing yet: it reads from the end, so that its exit comes and it is released. */
+      child.stop = (graceMs) => { if (!child.following) child.follow(Number.MAX_SAFE_INTEGER); RunnerChild.prototype.stop.call(child, graceMs); };
+      live.set(name, child);
+      log(`found the runner an earlier host left of ${meta.command} (process ${conn.ready.pid}), checkpointed by ${state.engine}`);
+      return { engine: state.engine, child };
+    }));
+    return found.filter(Boolean);
+  }
+
   /* Stops the runners a host that is gone left behind, all at once, and removes their folders; resolves how many
      answered. */
   async function cleanup() {
@@ -219,6 +303,7 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
   return {
     spawn,
     cleanup,
+    inventory,
     /* The runners this host started that still run. */
     count: () => live.size,
     list: () => [...live.values()].map((c) => ({ id: c.runnerId, pid: c.pid || 0 })),
@@ -226,4 +311,4 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
   };
 }
 
-module.exports = { createRunners, installRunner, connectRunner, RunnerChild };
+module.exports = { createRunners, installRunner, connectRunner, RunnerChild, CHECKPOINT_FORMAT };

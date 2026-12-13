@@ -14,7 +14,9 @@
  *   run/<host>/host.lock/            the single-instance lock: a folder made with mkdir, holding the instance id
  *   run/<host>/instances/<id>/       one running host: its secret (0600), state.json and log
  *   run/<host>/leases/               one file per open conversation (leases.js)
- *   run/<host>/runners/<id>/         one runner (runner.js): its socket, key, output segments and exit record
+ *   run/<host>/runners/<id>/         one runner (runner.js): its socket, key, output segments and exit record, and
+ *                                    the engine's checkpoint of its program (runners.js)
+ *   run/<host>/conversations/<hash>/ the events, history and open requests of each open conversation (journal.js)
  *   run/<host>/ssh-agent.sock        a link to the SSH agent socket of the window that connected last
  *   run/<host>/build.json            the newest build a window claimed, which windows start (handoff.js)
  *   host/<version>-<hash>/           the copy of the scripts a host of that version runs (install.js)
@@ -72,6 +74,7 @@ function dirs(base = home(), platform = process.platform) {
     instances: path.join(run, 'instances'),
     leases: path.join(run, 'leases'),
     runners: path.join(run, 'runners'),
+    conversations: path.join(run, 'conversations'),
     sshAgent: path.join(run, 'ssh-agent.sock'),
     host: path.join(base, 'host'),
     runner: path.join(base, 'runner', String(RUNNER_PROTOCOL)),
@@ -89,7 +92,7 @@ function instanceDirs(d, id) {
 function runnerDirs(d, id, platform = process.platform) {
   const dir = path.join(d.runners, id);
   return { dir, socket: socketAt(path.join(dir, 'runner.sock'), 'runner', platform), key: path.join(dir, 'key'), exit: path.join(dir, 'exit.json'),
-    meta: path.join(dir, 'runner.json'), stderr: path.join(dir, 'stderr.log') };
+    meta: path.join(dir, 'runner.json'), stderr: path.join(dir, 'stderr.log'), checkpoint: path.join(dir, 'checkpoint.json') };
 }
 
 module.exports = { PROTOCOLS, RUNNER_PROTOCOL, home, dirs, instanceDirs, runnerDirs, hashOf, hostName, socketAt, SOCKET_PATH_MAX };
