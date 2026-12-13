@@ -67,7 +67,9 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       { create: () => ({ status: () => new Promise(() => {}) }) },
       { create: () => ({ status: () => { heard.push('asked'); return [42, 'Codex last: kept']; } }) },
     ];
-    features.push(...parts);
+    /* Only status.js and these parts: the engine's other parts (wake-ups and the rest) would add their lines too. */
+    const own = features.splice(0, features.length);
+    features.push(status, ...parts);
     const engine = createEngine({ channels, env: { PATH: bin }, home: tmp('codex-status-userhome'), version: '9.9.9', statusWaitMs: 50 });
     try {
       const before = await engine.statusRows();
@@ -96,7 +98,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       conv.dispose();
     } finally {
       await engine.dispose();
-      for (const p of parts) features.splice(features.indexOf(p), 1);
+      features.splice(0, features.length, ...own);
     }
     eq(heard, ['asked', 'asked'], 'each part is asked once each time');
   }
