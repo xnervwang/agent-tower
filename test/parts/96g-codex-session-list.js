@@ -100,14 +100,14 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         ['subagent', U1, 'Hubble', 'background', U1, 'background', U1, 'user', true],
         'the folder\'s sub-agents, `codex exec` runs, approval reviews and the conversations Codex archived are listed with the rest, each run under the conversation Codex names for it, though only its listing by folder names it');
       eq([r(WT).worktree, r(WT).branch, r(U1).worktree, r(WT).cwd],
-        ['proj-side', 'side-branch', undefined, side],
+        ['proj-side', 'side-branch', undefined, fs.realpathSync.native(side)],
         'a conversation in another worktree of the folder\'s repository is listed with that worktree\'s name; one in the folder itself has none');
-      if (linked) eq(r(LK).cwd, proj, 'a conversation Codex recorded under a link to the folder is listed under the folder\'s real path');
+      if (linked) eq(r(LK).cwd, fs.realpathSync.native(proj), 'a conversation Codex recorded under a link to the folder is listed under the folder\'s real path');
       eq([r(U1).lastReplyAt, r(U1).lastUserAt, r(U1).lastActiveAt, r(UN).unseen, r(U1).unseen],
         [1797000300000, 1797000290000, 1797000300000, true, undefined],
         'a row carries when its last turn ended and when it started; Codex\'s explicit unread mark makes it unseen, a receipt Codex opened by itself at a turn\'s end does not');
       const lists = requests().filter((q) => q.method === 'thread/list');
-      const real = fs.realpathSync(side);
+      const real = fs.realpathSync.native(side);
       eq([lists.some((q) => q.params.cwd && [].concat(q.params.cwd).includes(real)), lists.some((q) => q.params.archived === true),
         lists.some((q) => (q.params.sourceKinds || []).includes('exec') && (q.params.sourceKinds || []).includes('subAgentThreadSpawn'))],
       [true, true, true], 'Codex is asked for the other worktree\'s folder, for its archived conversations, and for background runs and sub-agents');

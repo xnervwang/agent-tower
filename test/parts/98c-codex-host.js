@@ -12,8 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ eq, note, tmp, root, wait }) => {
-  if (process.platform === 'win32') { note('the Codex engine in the conversation host is checked on Linux and macOS only'); return; }
+module.exports = async ({ eq, tmp, root, wait }) => {
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
   const { createHost } = H('host.js');
@@ -63,7 +62,9 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       put(5000, ['/usr/bin/node', '/home/u/.agent-plus/host/1.0.0-0123456789ab/src/agent-host/main.js', '--home', '/home/u/.agent-plus']);
       put(5050, ['/usr/bin/node', '/home/u/.agent-plus/runner/1/runner.js'], { ppid: 5000 });
       put(5100, ['/usr/bin/codex', 'app-server'], { ppid: 5050, env: [`${HOST_ENV}=5000`] });
-      eq([holderKind(5100, { proc, hostPid: 4000 }), holderKind(5100, { proc, hostPid: 5000 }), server ? holderKind(server.pid, { hostPid: process.pid }) : 'agentPlusHere'],
+      /* The host's own app-server is read from the real /proc, which only Linux has; elsewhere the host records say it. */
+      const own = server && process.platform === 'linux' ? holderKind(server.pid, { hostPid: process.pid }) : 'agentPlusHere';
+      eq([holderKind(5100, { proc, hostPid: 4000 }), holderKind(5100, { proc, hostPid: 5000 }), own],
         ['agentPlus', 'agentPlusHere', 'agentPlusHere'],
         'an app-server the conversation host started in a runner is a live Agent Plus one to another process, and its own to the host');
     }

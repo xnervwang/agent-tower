@@ -17,7 +17,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
   const { createRpc } = require(path.join(dir, 'rpc.js'));
   const mapper = require(path.join(dir, 'mapper.js'));
-  const { heldLocks, lockHolders, holderKind, isHeldError, HOST_ENV } = require(path.join(dir, 'holders.js'));
+  const { heldLocks, lockHolders, holderKind, isHeldError, seesLocks, HOST_ENV } = require(path.join(dir, 'holders.js'));
   const { createConversation } = require(path.join(dir, 'conversation.js'));
   const codexConfig = require(path.join(dir, 'codex-config.js'));
   const { createEngine, modelInfoOf } = require(path.join(dir, 'index.js'));
@@ -245,7 +245,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       [['codex/gpt-test', 'codex/gpt-other', 'codex/gpt-mini'], 'codex/gpt-test', 'none'], 'models carry the engine\'s prefix, the default one is Codex\'s, and one without effort levels has no reasoning setting');
     const inOld = await engine.listSessions({ folders: ['/old-project', '/w'] });
     eq([inOld.map((x) => x.title), requests().filter((r) => r.method === 'thread/list' && r.params.cwd).pop().params.cwd],
-      [['Parser fix', 'From last year'], ['/old-project', '/w']],
+      [['Parser fix', 'From last year'], [path.resolve('/old-project'), path.resolve('/w')]],
       'asked for its folders, the list has every conversation in them besides the newest, which Codex filters by exact folder');
     const listed = requests().filter((r) => r.method === 'thread/list' && !r.params.cwd && !r.params.ancestorThreadId && !r.params.archived
       && (r.params.sourceKinds || []).includes('cli')).pop();
@@ -271,10 +271,22 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     let refused = null;
     try { await engine.session(held, {}); } catch (e) { refused = e; }
     eq(refused && [refused.code, /another Codex process/.test(refused.message)], ['elsewhere', true], 'opening a conversation another process holds fails with an elsewhere error');
-    const back = await engine.session(releasing, {}).catch((e) => e);
-    eq([back && back.id, requests().filter((r) => r.method === 'thread/resume' && r.params.threadId === releasing).length], [releasing, 2],
-      'a conversation whose lock is let go a moment later, as by the app-server of the window before a reload, opens on the next try');
-    back.dispose();
+    /* Linux lists the held locks, so a lock no process holds is waited for; elsewhere the first refusal is taken at once
+       (holders.js), with nothing to name, and the conversation opens when it is asked for again. */
+    const resumes = () => requests().filter((r) => r.method === 'thread/resume' && r.params.threadId === releasing).length;
+    if (seesLocks()) {
+      const back = await engine.session(releasing, {}).catch((e) => e);
+      eq([back && back.id, resumes()], [releasing, 2],
+        'a conversation whose lock is let go a moment later, as by the app-server of the window before a reload, opens on the next try');
+      if (back && back.dispose) back.dispose();
+    } else {
+      const first = await engine.session(releasing, {}).catch((e) => e);
+      const firstTry = [first && first.code, first && first.retryable, first && /which this system cannot name/.test(first.message), resumes()];
+      const back = await engine.session(releasing, {}).catch((e) => e);
+      eq([firstTry, back && back.id, resumes()], [['elsewhere', true, true, 1], releasing, 2],
+        'with no lock list, a conversation whose lock is let go a moment later is refused at Codex\'s first refusal, as held by a process this system cannot name, and opens when asked again');
+      if (back && back.dispose) back.dispose();
+    }
 
     eq(await engine.runningElsewhere(held), '', 'runningElsewhere answers empty when no process on this machine holds the lock');
 

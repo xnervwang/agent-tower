@@ -242,9 +242,11 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     /* A marketplace of the same name staged elsewhere, by another build, is pointed here again. */
     const elsewhere = path.join(tmp('codex-stage-elsewhere'), 'codex');
     await engine.installPlugin({ source: tree, python: S, stage: elsewhere });
-    const there = /source = "([^"]+)"/.exec(config().split('[marketplaces.agent-plus]')[1])[1];
+    /* The source as a TOML basic string, whose backslashes (every one in a Windows path) are escaped. */
+    const sourceNow = () => JSON.parse(/source = ("(?:[^"\\]|\\.)*")/.exec(config().split('[marketplaces.agent-plus]')[1])[1]);
+    const there = sourceNow();
     await engine.installPlugin({ source: tree, python: S });
-    const here = /source = "([^"]+)"/.exec(config().split('[marketplaces.agent-plus]')[1])[1];
+    const here = sourceNow();
     eq([there === elsewhere, here === names.stageDir(aph)], [true, true],
       'a marketplace of this name registered from another folder is registered again from the Agent Plus folder');
 
