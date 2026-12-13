@@ -1701,14 +1701,18 @@ function start(context, log, gate, channel, core) {
   return undefined;
 }
 
-/* Without the conversation host, running turns are stopped: a window going away should not leave a turn waiting for an
-   answer nobody can give. VS Code waits for the promise, so OpenCode's process is gone with the window. */
+/* Without the conversation host, running OpenCode and Codex turns are stopped: their program goes with the window, so a
+   turn would end half done or wait for an answer nobody can give. VS Code waits for the promise, so OpenCode's process
+   is gone with the window. A Claude Code turn is not stopped: closing the conversation ends the claude program's input,
+   and the program finishes the turn it is in before it exits (src/engines/claude/conversation.js stop()), as it does
+   when Claude Code's own panel goes with a window. */
 function deactivate() {
   if (!running) return undefined;
   const { manager, backend, registration } = running;
   running = null;
   /* In the conversation host they go on, and the next window shows them again. */
-  try { manager.disposeAll({ abort: !backend.usesHost }); } catch (_) { /* the window is going anyway */ }
+  const abort = backend.usesHost ? false : (id) => { try { return backend.engineOf(id) !== 'claude'; } catch (_) { return true; } };
+  try { manager.disposeAll({ abort }); } catch (_) { /* the window is going anyway */ }
   try { if (registration) registration.dispose(); } catch (_) { /* Agent Plus is going too */ }
   return backend.dispose();
 }

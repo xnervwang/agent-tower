@@ -115,6 +115,21 @@ test('focus reports and refocus fire onDidFocus', () => {
   assert.deepStrictEqual(got, [A, B]);
 });
 
+test('a page of another engine\'s conversation in front is not reported, nor focused, as this source\'s', () => {
+  const made = make(fakeManager(), { isOwn: (id) => id !== B });
+  const got = [];
+  made.source.onDidFocus((e) => got.push(e.sessionId));
+  made.focus(B);
+  control.setTabs([control.chatTab(B)], 0);
+  made.refocus();
+  assert.deepStrictEqual(got, [], 'its page coming forward and a refocus report nothing');
+  assert.strictEqual(made.source.isFocused(B), false);
+  control.setTabs([], -1);
+  assert.strictEqual(made.source.isFocused(B), false, 'nor is it the conversation in front once no tab is');
+  made.focus(A);
+  assert.deepStrictEqual(got, [A], 'its own conversation is still reported');
+});
+
 test('listConversations gives the protocol fields', async () => {
   const rows = {
     [A]: { sessionId: A, title: 'Fix the build', cwd: '/w', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'bash' }, unseen: true,
