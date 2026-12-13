@@ -147,13 +147,16 @@ const recordFile = (dir, pid, host) => path.join(recordFolder(dir, host), `${Num
    a window of a build that still writes them rewrites its record each time it opens or closes a conversation. */
 const FLAT_RECORD_MS = 86400e3;
 
-/* A record as written, or null: { pid, host, at, open: [thread id], closed: { thread id: when let go }, stopping }. */
+/* A record as written, or null: { pid, host, at, open: [thread id], closed: { thread id: when let go }, stopping,
+   servers }. `servers` are the pids of the app-servers the window started, null in a record of a build that did not
+   name them. */
 function tidyRecord(rec) {
   if (!rec || typeof rec !== 'object' || !Number.isInteger(rec.pid) || rec.pid <= 0) return null;
   const open = Array.isArray(rec.open) ? rec.open.filter((x) => typeof x === 'string').map((x) => x.toLowerCase()) : [];
   const closed = {};
   for (const [k, v] of Object.entries(rec.closed && typeof rec.closed === 'object' ? rec.closed : {})) if (Number.isFinite(v)) closed[k.toLowerCase()] = v;
-  return { pid: rec.pid, host: typeof rec.host === 'string' ? rec.host : '', at: Number(rec.at) || 0, open, closed, stopping: rec.stopping === true };
+  const servers = Array.isArray(rec.servers) ? rec.servers.map(Number).filter((p) => Number.isInteger(p) && p > 0) : null;
+  return { pid: rec.pid, host: typeof rec.host === 'string' ? rec.host : '', at: Number(rec.at) || 0, open, closed, stopping: rec.stopping === true, servers };
 }
 
 /* Machine `host`'s record of extension host `pid`, or null. One that names another machine is not that machine's,

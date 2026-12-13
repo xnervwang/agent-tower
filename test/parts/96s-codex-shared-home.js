@@ -97,9 +97,10 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     return e;
   };
   try {
-    /* Another machine's window 4700 and an earlier window 4800 of this machine: neither runs here. */
+    /* Another machine's window 4700 and an earlier window 4800 of this machine, whose app-server has gone too: neither
+       runs here. */
     H.writeHostRecord(hosts, { pid: 4700, open: [X] }, { host: OTHER });
-    H.writeHostRecord(hosts, { pid: 4800, open: [Y] });
+    H.writeHostRecord(hosts, { pid: 4800, open: [Y], servers: [4801] });
     /* Records of the layout before machines were kept apart, one not written for two days. */
     fs.writeFileSync(path.join(hosts, '4900.json'), JSON.stringify({ pid: 4900, open: [X], closed: {}, at: 1 }));
     const twoDays = (Date.now() - 2 * 86400e3) / 1000;
@@ -113,8 +114,35 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const rec = H.readHostRecord(hosts, 10);
     eq([rec && rec.open.includes(c.id), rec && rec.host, (H.readHostRecord(hosts, 4700, { host: OTHER }) || {}).open], [true, ME, [X]],
       'this window\'s record is filed under this machine, with its name in it, beside the other machine\'s');
+    eq([rec && Array.isArray(rec.servers) && rec.servers.length, rec && rec.servers && rec.servers.every((p) => Number.isInteger(p) && p > 0)], [1, true],
+      'and it names the app-server the window started, so that after a reload the next window can tell whether that one still runs');
     c.dispose();
   } catch (e) { bad(`the engine and another machine's records: ${(e && e.stack) || e}; log: ${lines.slice(-5).join(' | ')}`); }
+
+  /* ── after a reload, where there is no lock list ── */
+  try {
+    /* The window before the reload (extension host 4600) has gone, and its app-server 4601 still runs for a moment;
+       window 4650 has gone with its app-server; window 4660 is of a build that did not name its app-servers. */
+    const procOff = tmp('sh-proc-reload');
+    const store2 = tmp('sh-store-reload');
+    const hosts2 = path.join(store2, 'hosts');
+    const R = '01a2cccc-0000-7000-8000-0000000000c1';
+    H.writeHostRecord(hosts2, { pid: 4600, open: [R], servers: [4601] });
+    H.writeHostRecord(hosts2, { pid: 4650, open: [X], servers: [4651] });
+    H.writeHostRecord(hosts2, { pid: 4660, open: [Y] });
+    const e = make({ FAKE_CODEX_RELEASING: R }, { proc: procOff, storageDir: store2, alive: (pid) => pid === 4601, goneRecordMs: 60000 });
+    eq([!!H.readHostRecord(hosts2, 4600), !!H.readHostRecord(hosts2, 4650), !!H.readHostRecord(hosts2, 4660)], [true, false, true],
+      'with no lock list, a window starting keeps the record of the window before a reload while its app-server runs, and one whose app-server is not named, and drops one whose app-server has gone');
+    const c = await e.session(R, {}).catch((x) => x);
+    eq(c && c.id, R, 'so a tab restored after the reload waits for that app-server to let the conversation go, and opens');
+    if (c && c.dispose) c.dispose();
+    await e.dispose();
+    /* Once the minute Codex keeps a lock has passed, the records of windows still gone are dropped. */
+    H.writeHostRecord(hosts2, { pid: 4600, open: [R], servers: [4601] });
+    make({}, { proc: procOff, storageDir: store2, alive: (pid) => pid === 4601, goneRecordMs: 50 });
+    const dropped = await until(() => !H.readHostRecord(hosts2, 4600) && !H.readHostRecord(hosts2, 4660));
+    eq(dropped, true, 'the records kept for a reload are dropped once Codex has let go, whether or not their app-server was named');
+  } catch (e) { bad(`after a reload with no lock list: ${(e && e.stack) || e}; log: ${lines.slice(-5).join(' | ')}`); }
 
   /* ── a conversation another machine holds ── */
   try {
