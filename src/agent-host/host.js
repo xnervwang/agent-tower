@@ -797,7 +797,7 @@ function createHost(deps) {
       log,
       conversations: () => handlers.conversations(),
       open: async (id) => recordOut(await openRecord(id, '')),
-      send: (key, text) => { const rec = records.get(String(key || '')); return withEnv(rec && rec.env, () => handlers.send({ key, text })); },
+      send: (key, text) => handlers.send({ key, text }),
       onEvent(fn) { eventListeners.add(fn); return { dispose: () => eventListeners.delete(fn) }; },
       windows: () => authed().length,
     };
