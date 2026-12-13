@@ -28,7 +28,8 @@
  * session id and, where the system gives one, the start time of the process (procStart). A conversation named in the
  * file of a live process is open in that process (a terminal or Claude Code's own panel) and is not started again here:
  * two processes writing one transcript interleave their records. A live process whose start time is not the one in
- * the file is a later process given the same pid, and the conversation is not open in it.
+ * the file is a later process given the same pid, and the conversation is not open in it. The file's entry point and
+ * session kind say what the process is (placeOf), and its status whether a turn runs in it.
  */
 const fs = require('fs');
 const os = require('os');
@@ -390,27 +391,76 @@ function removeTranscript(file) {
 }
 
 /*
- * The process that has `sessionId` open now, { pid, kind, entrypoint }, or null. `alive(pid)` says whether a process
- * runs, and `start(pid)` gives its start time in the form of procStart, '' where it cannot be read (then the pid alone
- * decides); `ownPids` are the processes started here, which do not count.
+ * The live processes that have a conversation open, by session id: a Map of id to [{ pid, kind, entrypoint, status,
+ * cwd }], in the order of their pids, read from the sessions folder. `kind` is 'interactive', 'bg' or a daemon's,
+ * `status` 'busy' while a turn runs in it. `alive(pid)` says whether a process runs, and `start(pid)` gives its start
+ * time in the form of procStart, '' where it cannot be read (then the pid alone decides); `ownPids` are the processes
+ * started here, which do not count. `ids`, when given, are the only conversations looked for.
  */
-function openElsewhere(sessionId, { env = process.env, alive = isAlive, start = startOf, ownPids = [] } = {}) {
+function openProcesses({ env = process.env, alive = isAlive, start = startOf, ownPids = [], ids = null } = {}) {
   const dir = path.join(claudeDir(env), 'sessions');
+  const out = new Map();
   let names;
-  try { names = fs.readdirSync(dir); } catch (_) { return null; }
+  try { names = fs.readdirSync(dir); } catch (_) { return out; }
+  const found = [];
   for (const n of names) {
     if (!/^\d+\.json$/.test(n)) continue;
     const rec = parse((() => { try { return fs.readFileSync(path.join(dir, n), 'utf8'); } catch (_) { return ''; } })());
-    if (!rec || rec.sessionId !== sessionId) continue;
+    if (!rec || typeof rec.sessionId !== 'string' || !rec.sessionId || (ids && !ids.has(rec.sessionId))) continue;
     const pid = Number(rec.pid || n.slice(0, -5));
     if (!pid || ownPids.includes(pid) || !alive(pid)) continue;
     if (rec.procStart !== undefined && rec.procStart !== null && rec.procStart !== '') {
       const now = start(pid);
       if (now && String(now) !== String(rec.procStart)) continue;
     }
-    return { pid, kind: String(rec.kind || ''), entrypoint: String(rec.entrypoint || '') };
+    found.push({ sessionId: rec.sessionId, pid, kind: String(rec.kind || ''), entrypoint: String(rec.entrypoint || ''), status: String(rec.status || ''),
+      cwd: typeof rec.cwd === 'string' ? rec.cwd : '' });
   }
-  return null;
+  for (const { sessionId, ...p } of found.sort((a, b) => a.pid - b.pid)) {
+    if (!out.has(sessionId)) out.set(sessionId, []);
+    out.get(sessionId).push(p);
+  }
+  return out;
+}
+
+/* The process that has `sessionId` open now, { pid, kind, entrypoint }, or null; the options as openProcesses()'s. */
+function openElsewhere(sessionId, opts = {}) {
+  const p = (openProcesses({ ...opts, ids: new Set([sessionId]) }).get(sessionId) || [])[0];
+  return p ? { pid: p.pid, kind: p.kind, entrypoint: p.entrypoint } : null;
+}
+
+/* The terminal a process reads from, such as "pts/3" (Linux), or ''. */
+function ttyOf(pid, { platform = process.platform, proc = '/proc' } = {}) {
+  if (platform !== 'linux') return '';
+  try {
+    const m = /^\/dev\/((?:pts\/|tty)\w+)$/.exec(fs.readlinkSync(path.join(proc, String(pid), 'fd', '0')));
+    return m ? m[1] : '';
+  } catch (_) { return ''; }
+}
+
+/*
+ * Where a process of openProcesses() has the conversation open, as a session list row's `elsewhere` entry: { kind,
+ * label, detail, running }, `label` a few words that read after "open in". `kind` is 'vscode' for a process that
+ * another window of this extension drives (`drivenElsewhere(pid)`), whose window the session list can bring forward;
+ * Claude Code's own panel is 'other', since that window's session list does not show it; then 'desktop' for Claude
+ * Desktop, 'exec' for a `claude --bg` session, a daemon, a `claude -p` run or another Agent SDK program, and
+ * 'terminal' for claude run in a terminal, named by its terminal where `tty(pid)` reads one.
+ */
+function placeOf(p, { drivenElsewhere = () => false, tty = ttyOf, home = os.homedir() } = {}) {
+  const e = String(p.entrypoint || ''), k = String(p.kind || '');
+  const at = (kind, label) => {
+    const folder = p.cwd && home && (p.cwd === home || p.cwd.startsWith(home + path.sep)) ? `~${p.cwd.slice(home.length)}` : p.cwd;
+    return { kind, label, detail: [`pid ${p.pid}`, ...(folder ? [`in ${folder}`] : [])], running: p.status === 'busy' };
+  };
+  if (drivenElsewhere(p.pid)) return at('vscode', 'another VS Code window');
+  if (e === 'claude-vscode') return at('other', 'Claude Code\'s panel');
+  if (e.startsWith('claude-desktop') || e === 'local-agent') return at('desktop', 'Claude Desktop');
+  if (k === 'bg') return at('exec', 'a claude --bg session');
+  if (k === 'daemon' || k === 'daemon-worker') return at('exec', 'a Claude Code daemon');
+  if (e === 'sdk-cli') return at('exec', 'a claude -p run');
+  if (SDK.test(e)) return at('exec', 'an Agent SDK program');
+  if (e === 'cli') { const t = tty(p.pid); return at('terminal', t ? `terminal ${t}` : 'a terminal'); }
+  return at('other', 'another Claude Code process');
 }
 
 function isAlive(pid) {
@@ -419,4 +469,4 @@ function isAlive(pid) {
 
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf,
   summarize, list, recentTranscripts, kindOf, isBackground, historyOf, userMessagesOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
-  openElsewhere, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS };
+  openProcesses, openElsewhere, placeOf, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS };

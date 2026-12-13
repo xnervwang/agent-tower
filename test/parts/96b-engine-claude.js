@@ -752,6 +752,46 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
   }
 
   {
+    /* Where each conversation is open, for its list row */
+    const sessionsDir = path.join(config, 'sessions');
+    fs.mkdirSync(sessionsDir, { recursive: true });
+    const home = require('os').homedir();
+    const recs = {
+      101: { sessionId: A, kind: 'interactive', entrypoint: 'cli', cwd: path.join(home, 'proj'), status: 'busy' },
+      102: { sessionId: A, kind: 'interactive', entrypoint: 'claude-vscode', cwd: path.join(path.sep, 'srv', 'x'), status: 'idle' },
+      103: { sessionId: B, kind: 'bg', entrypoint: 'cli' },
+      104: { sessionId: B, kind: 'interactive', entrypoint: 'claude-desktop' },
+      105: { sessionId: C, kind: 'interactive', entrypoint: 'sdk-cli', procStart: '7' },
+      106: { sessionId: C, kind: 'interactive', entrypoint: 'sdk-ts' },
+      107: { sessionId: C, kind: 'interactive', entrypoint: 'sdk-cli' },
+    };
+    for (const [pid, r] of Object.entries(recs)) fs.writeFileSync(path.join(sessionsDir, `${pid}.json`), JSON.stringify({ pid: Number(pid), ...r }));
+    const alive = (pid) => pid >= 101 && pid <= 107 && pid !== 106;
+    const start = (pid) => (pid === 105 ? '8' : '');
+    const open = S.openProcesses({ env, alive, start });
+    const places = (id) => (open.get(id) || []).map((p) => S.placeOf(p, { tty: (pid) => (pid === 101 ? 'pts/3' : ''), drivenElsewhere: (pid) => pid === 107, home }));
+    eq([places(A), places(B), places(C)], [
+      [{ kind: 'terminal', label: 'terminal pts/3', detail: ['pid 101', `in ~${path.sep}proj`], running: true },
+        { kind: 'other', label: 'Claude Code\'s panel', detail: ['pid 102', `in ${path.join(path.sep, 'srv', 'x')}`], running: false }],
+      [{ kind: 'exec', label: 'a claude --bg session', detail: ['pid 103'], running: false }, { kind: 'desktop', label: 'Claude Desktop', detail: ['pid 104'], running: false }],
+      [{ kind: 'vscode', label: 'another VS Code window', detail: ['pid 107'], running: false }]],
+      'each live process that names a conversation is a place it is open: a terminal by its tty and folder, Claude Code\'s panel, a claude --bg session, Claude Desktop, and a process another window of the extension drives; a dead one and a later process with the same pid are none, and a busy one runs a turn');
+    eq([[...S.openProcesses({ env, alive, start, ids: new Set([B]) }).keys()], ['sdk-cli', 'sdk-ts', 'mystery'].map((e) => S.placeOf({ pid: 9, entrypoint: e }).label),
+      S.placeOf({ pid: 9, entrypoint: 'cli' }, { tty: () => '' }).label],
+      [[B], ['a claude -p run', 'an Agent SDK program', 'another Claude Code process'], 'a terminal'],
+      'openProcesses() can look for some conversations only; a claude -p run, another Agent SDK program and an unknown process are named, and a terminal whose tty cannot be read too');
+    if (process.platform === 'linux') {
+      const proc = tmp('claude-fake-proc');
+      fs.mkdirSync(path.join(proc, '5', 'fd'), { recursive: true });
+      fs.mkdirSync(path.join(proc, '6', 'fd'), { recursive: true });
+      fs.symlinkSync('/dev/pts/9', path.join(proc, '5', 'fd', '0'));
+      fs.symlinkSync('/dev/null', path.join(proc, '6', 'fd', '0'));
+      eq([S.ttyOf(5, { proc }), S.ttyOf(6, { proc }), S.ttyOf(7, { proc })], ['pts/9', '', ''], 'on Linux a process\'s terminal is where its standard input leads');
+    }
+    for (const pid of Object.keys(recs)) fs.unlinkSync(path.join(sessionsDir, `${pid}.json`));
+  }
+
+  {
     /* Who started a session, from the first records of its transcript as Claude Code writes them */
     const kcwd = path.join(path.sep, 'work', 'kinds');
     const kdir = path.join(config, 'projects', S.projectName(kcwd));
@@ -1239,6 +1279,91 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     fs.writeFileSync(path.join(own, 'sessions', `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: busy, kind: 'interactive', entrypoint: 'cli' }));
     eq(await e6.runningElsewhere(busy), 'a terminal', 'a process listed in that folder\'s sessions folder counts as running the conversation elsewhere');
     await e6.dispose();
+  }
+
+  {
+    /* An old conversation opened and read without a message: its times stay those of its transcript */
+    const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+    const home = tmp('claude-open-config');
+    const id = '77777777-4444-4444-8444-444444444444';
+    const pdir = path.join(home, 'projects', S.projectName(cwd));
+    fs.mkdirSync(pdir, { recursive: true });
+    const file = path.join(pdir, `${id}.jsonl`);
+    const at = (n) => Date.parse(`2026-12-04T08:00:0${n}.000Z`);
+    const written = [
+      JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'An old question' }] }, uuid: 'o1', timestamp: new Date(at(1)).toISOString(), cwd, sessionId: id }),
+      JSON.stringify({ type: 'assistant', message: { model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: 'An old answer' }] }, uuid: 'o2', timestamp: new Date(at(5)).toISOString(), cwd, sessionId: id }),
+      JSON.stringify({ type: 'ai-title', aiTitle: 'Old one', sessionId: id }),
+    ].join('\n') + '\n';
+    fs.writeFileSync(file, written);
+    fs.utimesSync(file, new Date(at(6)), new Date(at(6)));
+    const eO = createEngine({ env: { ...env, CLAUDE_CONFIG_DIR: home }, storageDir: tmp('claude-open-store'), channels: () => [channel('Fake')], log: () => {} });
+    const times = async () => { const r = (await eO.listSessions()).find((x) => x.id === id); return r ? [r.lastActiveAt, r.lastUserAt, r.lastReplyAt] : null; };
+    const before = await times();
+    const n = starts().length;
+    const d = await eO.session(id, { cwd });
+    const shown = (await d.history()).filter((x) => x.type === 'userMessage').map((x) => x.text);
+    await wait(200);
+    eq([before, await times(), d.lastActiveAt, shown, d.running(), starts().length - n, fs.readFileSync(file, 'utf8') === written, Math.abs(fs.statSync(file).mtimeMs - at(6)) < 2],
+      [[at(5), at(1), at(5)], [at(5), at(1), at(5)], at(5), ['An old question'], false, 0, true, true],
+      'an old conversation opened and read without a message keeps its times in the list and gives its last message\'s as its lastActiveAt, not the moment it opened; no program starts and its transcript is not touched');
+    const sentAt = Date.now();
+    const end = await withTimeout(d.send('again'), 20000, 'the message to the old conversation');
+    eq([end.reason, d.lastActiveAt >= sentAt], ['endTurn', true], 'once a message goes to it, the conversation\'s last activity is that message\'s or its reply\'s');
+    await eO.dispose();
+  }
+
+  {
+    /* Where other programs have a conversation open, on its list row */
+    const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+    const { createProcesses, startOf } = require(path.join(root, 'src', 'engines', 'claude', 'processes.js'));
+    const home = tmp('claude-where-config');
+    const store = tmp('claude-where-store');
+    const pdir = path.join(home, 'projects', S.projectName(cwd));
+    const sdir = path.join(home, 'sessions');
+    fs.mkdirSync(pdir, { recursive: true });
+    fs.mkdirSync(sdir, { recursive: true });
+    const W = (n) => `99999999-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}`;
+    const ids = { term: W(1), panel: W(2), desk: W(3), bg: W(4), aside: W(5), run: W(6), dead: W(7), reused: W(8), mine: W(9) };
+    for (const [name, sid] of Object.entries(ids)) {
+      fs.writeFileSync(path.join(pdir, `${sid}.jsonl`), [
+        JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: `Open in ${name}` }] }, uuid: `${name}-u`, timestamp: '2026-12-05T10:00:01.000Z', cwd, sessionId: sid }),
+        JSON.stringify({ type: 'assistant', message: { model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: 'Yes.' }] }, uuid: `${name}-a`, timestamp: '2026-12-05T10:00:02.000Z', cwd, sessionId: sid }),
+      ].join('\n') + '\n');
+    }
+    const kids = [];
+    const kid = () => { const k = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { stdio: 'ignore' }); kids.push(k); return k.pid; };
+    const record = (pid, sid, o) => fs.writeFileSync(path.join(sdir, `${pid}.json`), JSON.stringify({ pid, sessionId: sid, cwd, ...(startOf(pid) ? { procStart: startOf(pid) } : {}), ...o }));
+    const pids = {};
+    for (const name of ['term', 'panel', 'desk', 'bg', 'aside', 'run', 'reused', 'host']) pids[name] = kid();
+    try {
+      record(pids.term, ids.term, { kind: 'interactive', entrypoint: 'cli', status: 'busy' });
+      record(pids.panel, ids.panel, { kind: 'interactive', entrypoint: 'claude-vscode', status: 'idle' });
+      record(pids.desk, ids.desk, { kind: 'interactive', entrypoint: 'claude-desktop', status: 'idle' });
+      record(pids.bg, ids.bg, { kind: 'bg', entrypoint: 'cli', status: 'busy' });
+      record(pids.aside, ids.aside, { kind: 'interactive', entrypoint: 'sdk-cli', status: 'idle' });
+      record(pids.run, ids.run, { kind: 'interactive', entrypoint: 'sdk-cli', status: 'busy' });
+      record(2 ** 22 + 77, ids.dead, { kind: 'interactive', entrypoint: 'cli' });
+      if (process.platform === 'linux') record(pids.reused, ids.reused, { kind: 'interactive', entrypoint: 'cli', procStart: '1' });
+      /* The engine of another window (its extension host still running) started the process that has `aside` open. */
+      createProcesses({ dir: store, host: pids.host }).started(pids.aside, ids.aside);
+      const eW = createEngine({ env: { ...env, CLAUDE_CONFIG_DIR: home }, storageDir: store, channels: () => [channel('Fake')], log: () => {} });
+      const mine = await eW.session(ids.mine, { cwd });
+      await withTimeout(mine.send('hi'), 20000, 'the conversation open here');
+      record(mine.pid(), ids.mine, { kind: 'interactive', entrypoint: 'sdk-cli', status: 'idle' });
+      const rows = await eW.listSessions();
+      const where = (name) => { const r = rows.find((x) => x.id === ids[name]); return !r ? 'not listed' : (r.elsewhere || []).map((e) => [e.kind, e.label, e.running, e.detail[0]]); };
+      const at = (name, kind, label, running) => [[kind, label, running, `pid ${pids[name]}`]];
+      eq([where('term'), where('panel'), where('desk'), where('bg'), where('aside'), where('run'), where('dead'), where('mine'), process.platform === 'linux' ? where('reused') : []],
+        [at('term', 'terminal', 'a terminal', true), at('panel', 'other', 'Claude Code\'s panel', false), at('desk', 'desktop', 'Claude Desktop', false),
+          at('bg', 'exec', 'a claude --bg session', true), at('aside', 'vscode', 'another VS Code window', false), at('run', 'exec', 'a claude -p run', true), [], [], []],
+        'a list row says where other programs have the conversation open, from the processes Claude Code records: a terminal, Claude Code\'s panel, Claude Desktop, a claude --bg session, another window of the extension, a claude -p run; not a process that is gone, one that took a dead one\'s pid, or the one this engine runs');
+      eq([await eW.runningElsewhere(ids.aside), await eW.runningElsewhere(ids.desk), await eW.runningElsewhere(ids.mine)], ['another VS Code window', 'Claude Desktop', ''],
+        'runningElsewhere() names the same places');
+      await eW.dispose();
+    } finally {
+      for (const k of kids) { try { k.kill(); } catch (_) { /* gone */ } }
+    }
   }
 
   {

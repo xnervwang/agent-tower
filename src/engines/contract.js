@@ -34,7 +34,12 @@
  *   listSessions(opts)         Promise of the engine's conversations, each SessionInfo: { id, title, cwd, createdAt,
  *                              lastActiveAt, status: 'working' | 'waiting' | 'idle', waitingFor?: { kind: 'permission' |
  *                              'question', tool }, lastUserAt, lastReplyAt }, times in epoch milliseconds, plus
- *                              `channel`, the channel the conversation last ran on, if the engine knows. opts, when
+ *                              `channel`, the channel the conversation last ran on, if the engine knows, and
+ *                              `elsewhere` while other programs have it open: [{ kind, label, detail, running }] as a
+ *                              session's `elsewhere` in docs/protocol.md, `kind` 'vscode' only for a program another
+ *                              window of this extension drives, 'terminal', 'desktop', 'exec' (a background run) or
+ *                              'other' (such as the agent's own panel), `label` a few words that read after "open in",
+ *                              `detail` lines for the hover and `running` true while a turn runs there. opts, when
  *                              given, is { folders }: the folders whose conversations the caller wants, which an engine
  *                              that lists only its newest conversations lists in full
  *   onDidChangeSessions(fn)    { dispose }; fn({ sessionId }) when one changes, fn({}) when the list does
