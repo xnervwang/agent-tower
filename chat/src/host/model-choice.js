@@ -98,7 +98,8 @@ function withModelChoice(inner, deps) {
       return typeof inner.respond === 'function' ? inner.respond(requestId, decision, ...more) : false;
     },
     respondPermission(requestId, decision, opts) { return facade.respond(requestId, decision, opts); },
-    history: () => (typeof inner.history === 'function' ? inner.history() : []),
+    /* With { before }, the turns before an earlierHistory event's place. */
+    history: (...a) => (typeof inner.history === 'function' ? inner.history(...a) : []),
     reload: () => (typeof inner.reload === 'function' ? Promise.resolve().then(() => inner.reload()) : Promise.reject(new Error("This agent doesn't support reloading a conversation."))),
     checkBackground: pass('checkBackground'),
     dispose() {

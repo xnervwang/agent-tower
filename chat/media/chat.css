@@ -163,6 +163,43 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   display: none;
 }
 
+/* Load earlier messages, first in a long conversation's log: a quiet button like a call's "show more", centred. */
+.earlier {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 4px;
+}
+.earlier-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  font-size: var(--small);
+  line-height: 16px;
+  color: var(--muted);
+  border-radius: 6px;
+}
+.earlier-btn:not(:disabled):hover {
+  color: var(--vscode-foreground);
+  background: var(--pill);
+}
+body.vscode-high-contrast .earlier-btn:not(:disabled):hover {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+}
+.earlier-btn .codicon {
+  font-size: 12px;
+}
+.earlier-note {
+  font-size: var(--small);
+  color: var(--vscode-errorForeground);
+}
+/* While rows go in above the one being read, chat.js keeps that row in place itself (holdRow). */
+#log.holding {
+  overflow-anchor: none;
+}
+
 /* Your first message of each day starts with the date between two wavy lines, in Claude Code's colour and spacing.
    The waves are a mask over the text colour, so they follow the theme. */
 .day-line {

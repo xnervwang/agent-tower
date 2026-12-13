@@ -77,6 +77,14 @@
  *              { sessionId, title } and resolves to 'nowhere' when nothing lists it; of() gives the keys of the
  *              conversation's supervisors, sent as 'supervisors' { keys } when the page loads and on onDidChange
  *
+ * A long transcript's replay begins with an earlierHistory event (view-model's `earlier`); the page then offers Load
+ * earlier messages ('loadEarlier'), when the conversation has history(). The panel keeps the events its view was
+ * built from while that is so (this.events), reads the turns before the earliest one with history({ before }), and
+ * builds the view again from those followed by the events it had (src/host/history.js withEarlier): every item keeps
+ * the place its id gives it, and the page gets the view whole, its reset carrying `shift`, how many items came in
+ * above the ones it had. A failure goes to the page as 'earlier' { ok: false, error }. onEarlier(older, before),
+ * optional, gets the turns read, so that the host can keep them for a tab opened again.
+ *
  * delivered(text) is called for a message that reaches the conversation without the page, such as one Agent Plus
  * delivers for a supervisor: while a turn runs, the page shows it queued, like a message sent from the box.
  *
@@ -100,6 +108,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const vm = require('./view-model');
 const pageRebuild = require('./page-rebuild');
+const { historyFor, withEarlier } = require('../host/history');
 const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
 const { PERMISSION_DECISIONS } = require('../contracts');
@@ -214,6 +223,9 @@ function subscribe(conversation, listener) {
 
 const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\r\n]/.test(p) ? p : '');
 
+/* A text or reasoning delta with nothing beside its text and time. */
+const bareDelta = (ev) => typeof ev.delta === 'string' && ev.delta !== '' && Object.keys(ev).every((k) => k === 'type' || k === 'delta' || k === 'at');
+
 /* The regular file `ref` names: an absolute path as it is, a relative one inside one of `roots` without leaving it. '' when
    there is none. */
 async function findFile(ref, roots) {
@@ -254,7 +266,7 @@ class ChatPanel {
    *   conversation: { on(listener: (ev: object) => void): (Function|{dispose(): void}), send(text: string, extra?: object): unknown,
    *     abort(): unknown, setModel(model: object): unknown, options?(): object[], setOption?(id: string, value: string): unknown,
    *     commands?(): object[], attachments?(): object, respondQuestion?(requestId: string, answer: object): unknown,
-   *     checkBackground?(): unknown, id?: string },
+   *     checkBackground?(): unknown, history?(opts?: { before: number }): unknown, id?: string },
    *   listModels: () => Promise<object[]>,
    *   respond: (requestId: string, decision: string, opts?: { message: string }) => unknown,
    *   history?: object[],
@@ -276,6 +288,7 @@ class ChatPanel {
    *   vscode?: object,
    *   now?: () => number,
    *   log?: (line: string) => void,
+   *   onEarlier?: (older: object[], before: number) => void,
    * }} opts
    */
   constructor(opts) {
@@ -343,6 +356,11 @@ class ChatPanel {
     state = vm.reduce(state, { type: 'ui.agent', engine: this.conversation.engine || 'opencode' });
     if (opts.model) state = vm.reduce(state, { type: 'ui.model', model: opts.model });
     this.state = state;
+    /* The events the view was built from, kept while it has earlier turns to load (keepEvent); null otherwise. A view
+       drawn from session records has none. */
+    this.events = Array.isArray(opts.history) && opts.history.length ? null : [];
+    this.loadingEarlier = null;
+    this.onEarlier = typeof opts.onEarlier === 'function' ? opts.onEarlier : null;
 
     const webview = this.panel.webview;
     const mdDir = vscode.Uri.joinPath(this.extensionUri, ...MARKDOWN_IT);
@@ -491,7 +509,9 @@ ${hl}<script src="${media('kit.js')}"></script>
       if (this.ready) this.postCommands();
       return;
     }
-    this.state = vm.reduce(this.state, ev, this.now());
+    const now = this.now();
+    this.state = vm.reduce(this.state, ev, now);
+    if (this.events) this.keepEvent(ev, now);
     if (ev && (ev.type === 'permissionSettled' || ev.type === 'turnEnd')) forgetDiffs(this, ev.type === 'turnEnd' ? undefined : ev.requestId);
     if (ev && (ev.type === 'turnStart' || ev.type === 'turnEnd')) this.lookForDetached(ev.type === 'turnStart' ? 3000 : 500);
     const key = `${this.state.status}\n${this.state.title}`;
@@ -502,6 +522,64 @@ ${hl}<script src="${media('kit.js')}"></script>
       } catch (e) { /* the caller's listener must not break the panel */ }
     }
     this.schedule(ev && ev.type === 'subagent' ? CHILD_FLUSH_MS : FLUSH_MS);
+  }
+
+  /* Adds an event just reduced to this.events, with the time it was reduced at when it has none of its own, so that
+     the view built again from them is the same. They go once the conversation's first event is not earlierHistory:
+     there is nothing before it to load. Consecutive text or reasoning deltas are kept as one, which reduces the same. */
+  keepEvent(ev, now) {
+    if (!ev || typeof ev.type !== 'string') return;
+    if (!this.state.earlier && !ev.type.startsWith('ui.')) { this.events = null; return; }
+    const kept = typeof ev.at === 'number' && isFinite(ev.at) ? ev : { ...ev, at: now };
+    const list = this.events;
+    const last = list[list.length - 1];
+    if ((kept.type === 'text' || kept.type === 'reasoning') && last && last.type === kept.type && bareDelta(last) && bareDelta(kept)) {
+      list[list.length - 1] = { ...last, delta: last.delta + kept.delta };
+      return;
+    }
+    list.push(kept);
+  }
+
+  /* The view built from `events` alone, with the agent and the model this one has. */
+  rebuilt(events) {
+    let state = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: this.state.engine });
+    if (this.state.model) state = vm.reduce(state, { type: 'ui.model', model: this.state.model });
+    return vm.reduceAll(events, state, this.now());
+  }
+
+  /*
+   * Loads the turns before the earliest one shown ('loadEarlier' from the page) and builds the view again with them in
+   * front. Turns read after the view was drawn again from other events go before those only if they still begin
+   * where the turns end. Resolves once done; a failure is told to the page.
+   */
+  loadEarlier() {
+    if (this.disposed) return Promise.resolve();
+    if (this.loadingEarlier) return this.loadingEarlier;
+    const fail = (text) => { if (this.ready && !this.disposed) this.post({ type: 'earlier', ok: false, error: text }); };
+    const mark = this.state.earlier;
+    if (!mark || !this.events || typeof this.conversation.history !== 'function') {
+      fail('This conversation cannot load its earlier messages.');
+      return Promise.resolve();
+    }
+    const before = mark.before;
+    this.loadingEarlier = Promise.resolve()
+      .then(() => this.conversation.history({ before }))
+      .then((got) => {
+        if (this.disposed) return;
+        const older = historyFor(got).events;
+        if (!older.length) throw new Error('No earlier messages could be read.');
+        if (!this.state.earlier || this.state.earlier.before !== before || !this.events) return;
+        const events = withEarlier(older, this.events);
+        if (!events) return;
+        const had = this.state.items.length;
+        this.state = this.rebuilt(events);
+        this.events = this.state.earlier ? events : null;
+        try { if (this.onEarlier) this.onEarlier(older, before); } catch (_) { /* the caller's */ }
+        if (this.ready) this.sendReset(Math.max(0, this.state.items.length - had));
+      })
+      .catch((err) => fail((err && err.message) || String(err)))
+      .then(() => { this.loadingEarlier = null; });
+    return this.loadingEarlier;
   }
 
   /* Posts what changed `ms` from now, unless a post is already due before then. */
@@ -560,22 +638,23 @@ ${hl}<script src="${media('kit.js')}"></script>
     Promise.resolve(this.panel.webview.postMessage({ ...msg, now: this.now() })).catch(() => {});
   }
 
-  /* Shows the view of another page of the same conversation. The pages can share the state because a view's state is
-     replaced, never changed in place. */
-  adopt(state) {
+  /* Shows the view of another page of the same conversation, and keeps the events it was built from (that page's
+     `events`). The pages can share the state because a view's state is replaced, never changed in place. */
+  adopt(state, events) {
     if (this.disposed || !state) return;
     this.state = state;
+    this.events = state.earlier && Array.isArray(events) ? events.slice() : null;
     if (this.ready) this.sendReset();
   }
 
   /* After a rewind: rebuilds the view from `events`, sends it whole, and offers `draft` for the input. */
   replaceHistory(events, draft) {
     if (this.disposed) return;
-    const model = this.state.model;
-    let state = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: this.state.engine });
-    if (model) state = vm.reduce(state, { type: 'ui.model', model });
-    state = vm.reduceAll(Array.isArray(events) ? events : [], state, this.now());
-    this.state = state;
+    const now = this.now();
+    const list = (Array.isArray(events) ? events : []).filter((e) => e && typeof e.type === 'string')
+      .map((e) => (typeof e.at === 'number' && isFinite(e.at) ? e : { ...e, at: now }));
+    this.state = this.rebuilt(list);
+    this.events = this.state.earlier ? list : null;
     forgetDiffs(this);
     if (this.ready) this.sendReset();
     if (typeof draft === 'string' && draft) this.post({ type: 'draft', text: draft });
@@ -585,11 +664,12 @@ ${hl}<script src="${media('kit.js')}"></script>
      keep what OpenCode's history does not hold (permission requests and how they were answered). The context in use and
      the cost so far come from the figures of the last turn kept, the values the conversation shows when it is drawn
      again from OpenCode's history. An item's id gives its place in the list (view-model's indexOf), so the count of ids
-     goes back to the rows kept. Falls back to replaceHistory(`events`) when that message is no longer shown. */
+     goes back to the rows kept. Falls back to replaceHistory(`events`) when that message is no longer shown, and for a
+     view with earlier turns to load, whose rows cannot be built again from the events of the rows kept. */
   rewindView(itemId, events, draft) {
     if (this.disposed) return;
     const at = this.state.items.findIndex((it) => it.kind === 'user' && it.id === itemId);
-    if (at < 0) { this.replaceHistory(events, draft); return; }
+    if (at < 0 || this.state.earlier) { this.replaceHistory(events, draft); return; }
     const items = this.state.items.slice(0, at);
     const shown = new Set(items.filter((it) => it.kind === 'permission').map((it) => it.requestId));
     const diffOrder = this.state.diffOrder.filter((k) => shown.has(k));
@@ -610,9 +690,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (typeof draft === 'string' && draft) this.post({ type: 'draft', text: draft });
   }
 
-  sendReset() {
+  /* `shift`: how many items came in above the ones the page had (loadEarlier). */
+  sendReset(shift = 0) {
     this.posted = this.state;
-    this.post({ type: 'reset', ...vm.toView(this.state) });
+    this.post({ type: 'reset', ...vm.toView(this.state), ...(shift > 0 ? { shift } : {}) });
     this.postSound();
     this.postOptions();
     this.postCommands();
@@ -798,7 +879,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     const a = this.read('attachments', {});
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
       rewind: !!this.rewind, info: !!this.info, replyImages: !!this.loadImage, connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
-      detached: !!this.detached, denyMessage: this.denyMessages() });
+      detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function' });
   }
 
   /* Whether the conversation's agent takes words with a denial (DENY_MESSAGE_ENGINES). */
@@ -1061,6 +1142,9 @@ ${hl}<script src="${media('kit.js')}"></script>
       }
       case 'question':
         this.answerQuestion(msg);
+        break;
+      case 'loadEarlier':
+        this.loadEarlier();
         break;
       case 'rewind': {
         const found = this.rewind && this.userItem(String(msg.itemId || ''));

@@ -9,18 +9,19 @@
  * survives the page being unloaded while hidden, and the attachments waiting for the next message (images,
  * selections, files picked with @), which do not.
  *
- * Messages in:  reset { items, head }, update { items, head }, models { models, current, error },
+ * Messages in:  reset { items, head, shift? }, update { items, head }, models { models, current, error },
  *               options { options: [{ id, name, value, values: [{ value, name, description? }] }] },
  *               commands { commands: [{ name, description }] },
- *               caps { images, files, selection, rewind, info, replyImages, connect, forkFrom, detached, denyMessage },
+ *               caps { images, files, selection, rewind, info, replyImages, connect, forkFrom, detached, denyMessage,
+ *               earlier },
  *               selection { label, context: { selection, file } }, selectionAdded { item }, files { seq, query, items },
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
  *               { ctrlEnter, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
  *               prefill { id, text }, draftMessage { id, text }, focus, agentMap { shown, me, background, detached, runs,
  *               subagents }, stopWork { key, ok }, view { focus, pin, toggle }, userColor { color },
- *               paths { results: [{ path, ok }] }, supervisorBadge { mode, ui }, supervisors { keys }, note { text }; each
- *               carries the extension host's `now`.
+ *               paths { results: [{ path, ok }] }, supervisorBadge { mode, ui }, supervisors { keys }, note { text },
+ *               earlier { ok, error }; each carries the extension host's `now`.
  * Messages out: ready { tz }, send { text, images?, files?, ranges?, selections?, context? }, abort, permission
  *               { requestId, decision, message? }, question { requestId, action, values }, viewDiff, setModel,
  *               setOption, reloadModels, connectProvider, copy,
@@ -29,7 +30,7 @@
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
- *               dropFiles { paths }.
+ *               dropFiles { paths }, loadEarlier.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -66,6 +67,9 @@
  * opens to show its change as red and green lines, and a todowrite row opens to show its list. Focus view hides all but
  * your messages and the last reply of each turn; the message whose reply is being read stays pinned at the top of the
  * log.
+ *
+ * A long conversation shows its latest turns first; Load earlier messages at the top of the log brings the turns
+ * before them, which go in above while the row being read stays where it is on the screen.
  */
 
 /* The page's logic that needs no DOM, for the tests (require) and the page (window.ChatPage). */
@@ -712,6 +716,27 @@
     return entries.map(([k, x]) => `${k}: ${x}`).join('\n');
   }
 
+  /* An item's id once `shift` items have come in before it: item i<n> sits at place n (view-model's indexOf). */
+  function shiftedId(id, shift) {
+    const m = /^i(\d+)$/.exec(String(id || ''));
+    return m && shift > 0 ? `i${Number(m[1]) + shift}` : id;
+  }
+
+  /* The row being read: the first of `rows` ({ id, top, bottom }, in the log's order, measured from the log's top)
+     that reaches below the log's top, with how far below the top it starts; null when none does. */
+  function readingRow(rows) {
+    for (const r of Array.isArray(rows) ? rows : []) if (r && r.bottom > 0) return { id: r.id, offset: r.top };
+    return null;
+  }
+
+  /* What Load earlier messages shows for { busy, error }: its words, whether it is disabled, and the line under it
+     after a failure, whose tooltip names the reason. */
+  function earlierView(s) {
+    const busy = !!(s && s.busy);
+    const error = !busy && s && typeof s.error === 'string' ? s.error : '';
+    return { text: busy ? 'Loading…' : 'Load earlier messages', disabled: busy, note: error ? "Couldn't load earlier messages." : '', reason: error };
+  }
+
   /* The callbacks Agent Plus's media/plan-bar.js runs on a click. onOpen gets `at.row` when the click was on a row
      named under a waiting one, and onSupervisor posts the same message as the supervisor badge. */
   function planBarCalls(post) {
@@ -723,7 +748,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, ownColor, pathParts, inputText, OUT_OVER };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -820,6 +845,19 @@
      a slice at a time, so that no frame lays out or draws all of a long conversation. */
   const staged = document.createElement('div');
   const SLICE_MS = 25;
+  /* A long conversation's transcript is read from its end. While there are turns before the first one shown
+     (head.earlier) and the extension can read them (caps.earlier), the log starts with Load earlier messages, which
+     asks for them ('loadEarlier'). They come back in a reset with `shift`, and a failure as 'earlier' { ok: false,
+     error }. Staged rows go in after it. */
+  const earlierEl = el('div', 'earlier');
+  const earlierBtn = el('button', 'earlier-btn');
+  earlierBtn.type = 'button';
+  const earlierNote = el('div', 'earlier-note');
+  earlierEl.append(earlierBtn, earlierNote);
+  let earlierAsk = { busy: false, error: '' };
+  /* After a reset with `shift`, the row the reader was on ({ el }): the rows staged above it go in a slice at a time,
+     and the log scrolls by what each adds, so that it stays where it is on the screen. */
+  let held = null;
   function lastEntry(ok) {
     for (let i = ordered.length - 1; i >= 0; i--) if (ok(ordered[i])) return ordered[i];
     return null;
@@ -837,7 +875,7 @@
   let endTop = -1;
 
   /* Page features the extension turned on (caps). */
-  let caps = { images: false, files: false, selection: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false };
+  let caps = { images: false, files: false, selection: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false };
   let lastModels = null;
   let composerSet = { ctrlEnter: false, attachFile: true, attachSelection: true };
   /* What the editor offers ({ selection, file }), and the keys of what the user removed from this message. */
@@ -1156,7 +1194,7 @@
       run = [];
     };
     for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
-      if (!shown(n)) continue;
+      if (n === earlierEl || !shown(n)) continue;
       const row = n.classList.contains('tl');
       if (before) next(before, row ? (n.classList.contains('reply') ? 'reply' : 'row') : '');
       before = n;
@@ -1178,11 +1216,14 @@
       if (e && toRender.has(e)) { drawEntry(e); toRender.delete(e); }
       if (e && e.clip) folds.push(e);
     } while (row !== through && staged.lastChild && (until === undefined || performance.now() < until));
-    log.prepend(slice);
+    const was = held && log.contains(held.el) ? held.el.getBoundingClientRect().top : null;
+    if (earlierEl.parentNode === log) earlierEl.after(slice); else log.prepend(slice);
     markLines();
     /* Fold them now, before the frame's layout. If foldWatch folded them after it, the whole log would be laid out
        and prepainted a second time. */
     paintFolds(folds);
+    if (was !== null) log.scrollTop += held.el.getBoundingClientRect().top - was;
+    if (held && !staged.lastChild) letGo();
     if (!frame && (staged.lastChild || toRender.size)) frame = requestAnimationFrame(drawFrame);
     schedulePin();
     return true;
@@ -1199,6 +1240,57 @@
     pace.flush();
     for (const e of plainOpen) scheduleRender(e);
     plainOpen.clear();
+  }
+
+  /* ---------- earlier messages ---------- */
+
+  let earlierShown = '';
+  function paintEarlier() {
+    if (!(head && head.earlier === true && caps.earlier === true)) { earlierEl.remove(); earlierShown = ''; return; }
+    if (log.firstChild !== earlierEl) log.prepend(earlierEl);
+    const v = P.earlierView(earlierAsk);
+    const key = JSON.stringify(v);
+    if (key === earlierShown) return;
+    earlierShown = key;
+    earlierBtn.replaceChildren(...(v.disabled ? [] : [icon('chevron-up')]), el('span', 'earlier-words', v.text));
+    earlierBtn.disabled = v.disabled;
+    earlierNote.textContent = v.note;
+    earlierNote.title = v.reason;
+    earlierNote.hidden = !v.note;
+  }
+  earlierBtn.addEventListener('click', () => {
+    if (earlierAsk.busy) return;
+    earlierAsk = { busy: true, error: '' };
+    paintEarlier();
+    api.postMessage({ type: 'loadEarlier' });
+  });
+  /* The row at the top of the log, the one being read, and how far below the log's top it starts. */
+  function readingAt() {
+    const top = log.getBoundingClientRect().top;
+    for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
+      if (!nodes.has(n.dataset.id) || !n.getClientRects().length) continue;
+      const r = n.getBoundingClientRect();
+      const got = P.readingRow([{ id: n.dataset.id, top: r.top - top, bottom: r.bottom - top }]);
+      if (got) return got;
+    }
+    return null;
+  }
+  /* Puts `entry`'s row, and the rows after it, in the log `offset` below its top, then holds it there while the rows
+     staged above it go in. Without its row among the staged ones, the log goes to its end as after any reset. */
+  function holdRow(entry, offset) {
+    let row = entry.el;
+    while (row && row.parentNode !== staged) row = row.parentNode;
+    if (!row) return false;
+    showStaged(undefined, row);
+    held = { el: entry.el };
+    log.classList.add('holding');
+    log.scrollTop += entry.el.getBoundingClientRect().top - log.getBoundingClientRect().top - offset;
+    showStaged(performance.now() + SLICE_MS);
+    return true;
+  }
+  function letGo() {
+    held = null;
+    log.classList.remove('holding');
   }
 
   /* ---------- items ---------- */
@@ -2738,6 +2830,7 @@
     paintQueued(h);
 
     showRewinds();
+    paintEarlier();
     renderBackground(h.background);
     chimeFor(h);
     renderStatus();
@@ -4071,8 +4164,9 @@
     if (stick && log.scrollTop === endTop) return;
     if (!observed || `${log.clientWidth}x${log.clientHeight}` === seenSize) stick = atBottom();
     /* At the top of the log the browser keeps no row in place as a slice goes in above it, so it would show each new
-       slice in turn: the rest go in at once and the log stays at the first message, as with the top button. */
-    if (log.scrollTop === 0 && staged.lastChild) { showStaged(); log.scrollTop = 0; }
+       slice in turn: the rest go in at once and the log stays at the first message, as with the top button. A row held
+       after earlier turns came in keeps its place by itself (holdRow). */
+    if (log.scrollTop === 0 && staged.lastChild && !held) { showStaged(); log.scrollTop = 0; }
   });
   /* The scrollbar's width, which the rail and an open request allow for. */
   const gutter = () => document.body.style.setProperty('--sb', `${Math.max(0, log.offsetWidth - log.clientWidth)}px`);
@@ -4123,6 +4217,16 @@
     const m = e.data || {};
     if (typeof m.now === 'number') skew = m.now - Date.now();
     if (m.type === 'reset') {
+      /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
+         reader is on stays where it is, and the bookmarks follow their replies. */
+      const shift = Number.isInteger(m.shift) && m.shift > 0 ? m.shift : 0;
+      const reading = shift && !stick ? readingAt() : null;
+      if (held) letGo();
+      earlierAsk = { busy: false, error: '' };
+      if (shift && marked.size) {
+        marked = new Set([...marked].map((id) => P.shiftedId(id, shift)));
+        keep({ bookmarks: [...marked].slice(-200) });
+      }
       heard = null;
       foldWatch.disconnect();
       nodes.clear();
@@ -4141,9 +4245,16 @@
       try { for (const item of m.items || []) upsert(item); } finally { resetting = false; }
       if (m.head) applyHead(m.head);
       noteAsks();
-      stick = true;
-      showStaged(performance.now() + SLICE_MS);
-      scrollEnd();
+      const at = reading && nodes.get(P.shiftedId(reading.id, shift));
+      /* The date lines and Focus view's marks change the rows' heights, so they are drawn now rather than a frame
+         later, when nothing would keep the row in place. */
+      if (at) renderSide();
+      if (at && holdRow(at, reading.offset)) stick = false;
+      else {
+        stick = true;
+        showStaged(performance.now() + SLICE_MS);
+        scrollEnd();
+      }
     } else if (m.type === 'update') {
       const wasAtBottom = stick;
       for (const item of m.items || []) upsert(item);
@@ -4151,6 +4262,9 @@
       if (wasAtBottom) scheduleEnd();
       if ((m.items || []).some((it) => it && (it.kind === 'permission' || it.kind === 'question'))) noteAsks();
       markLines();
+    } else if (m.type === 'earlier') {
+      earlierAsk = { busy: false, error: m.ok === false ? String(m.error || 'unknown') : '' };
+      paintEarlier();
     } else if (m.type === 'models') {
       lastModels = m;
       applyModels(m);
@@ -4238,7 +4352,8 @@
       if (document.activeElement === input) updateMenu();
     } else if (m.type === 'caps') {
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
-        connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, denyMessage: m.denyMessage === true };
+        connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, denyMessage: m.denyMessage === true,
+        earlier: m.earlier === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       renderAttachments();
       if (lastModels) applyModels(lastModels);
@@ -4246,6 +4361,7 @@
       placeholder();
       applySelection(selectionLabel);
       showRewinds();
+      paintEarlier();
     } else if (m.type === 'sound') {
       sound = { shown: m.shown === true, on: m.on === true };
       paintSound();

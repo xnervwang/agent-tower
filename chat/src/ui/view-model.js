@@ -64,6 +64,11 @@
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
  * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself),
  * not a user item, and leaves whose turn it is as it was.
+ *
+ * The replay of a long transcript holds only its latest turns and begins with { type: 'earlierHistory', before }: the
+ * state keeps it as `earlier` ({ before }), and head().earlier is true while it has one, for the page's Load earlier
+ * messages. Only an earlierHistory event that comes before any item counts; the panel builds the view again from the
+ * turns before `before` followed by the events it had (src/host/history.js withEarlier).
  */
 const messageLine = require('../shared/message-line');
 const supervisorLine = require('../shared/supervisor-line');
@@ -116,6 +121,7 @@ function initialState() {
     engine: 'opencode',
     loose: null,
     usage: null,
+    earlier: null,
   };
 }
 
@@ -1116,6 +1122,11 @@ function reduce(s, ev, now) {
     case 'title':
       return { ...s, title: String(ev.title || '') };
 
+    /* The transcript holds turns before the first one replayed; `before` is where they end, for history({ before }). */
+    case 'earlierHistory':
+      if (s.items.length || !Number.isInteger(ev.before) || ev.before < 0) return s;
+      return { ...s, earlier: { before: ev.before } };
+
     case 'ui.agent':
       return ENGINES.includes(ev.engine) && ev.engine !== s.engine ? { ...s, engine: ev.engine } : s;
 
@@ -1272,6 +1283,7 @@ function head(s) {
     background: backgroundOf(s),
     waitingFor: Object.keys(s.pending).some((k) => (s.items[indexOf(s.pending[k])] || {}).kind === 'question') ? 'question' : 'permission',
     byMessage: s.turnBy === 'message',
+    earlier: !!s.earlier,
   };
 }
 
