@@ -475,8 +475,20 @@ function createConversation(opts) {
       }, (e) => {
         if (failed) return;
         failed = true;
-        reject(Object.assign(new Error(stderrTail() || e.message), { code: 'initialize' }));
-        conv.stop();
+        /* A program that exits at once can close its output before its error output has been read: what it said is
+           taken once it has exited (link.js reads both to their end first), or after EXIT_WAIT_MS. */
+        let done = false;
+        const fail = () => {
+          if (done) return;
+          done = true;
+          reject(Object.assign(new Error(stderrTail() || e.message), { code: 'initialize' }));
+          conv.stop();
+        };
+        if (e && e.code === 'closed') {
+          child.onExit(fail);
+          const t = setTimeout(fail, EXIT_WAIT_MS);
+          if (t.unref) t.unref();
+        } else fail();
       });
     });
     record();

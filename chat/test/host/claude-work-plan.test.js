@@ -15,6 +15,8 @@ const { createClaudeWorkPlan, KEYS } = require('../../src/host/claude-work-plan'
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-claude-wp-')));
 const PY = async () => ({ launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' });
 const json = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
+/* What a pass does in the background, the claude commands among it: on Windows each starts cmd.exe and Node. */
+const until = async (fn) => { const end = Date.now() + 10000; while (!fn() && Date.now() < end) await new Promise((r) => setTimeout(r, 50)); return fn(); };
 
 /* A stand-in claude program that keeps the records the real one keeps for install and disable; on Windows a
    claude.cmd that starts Node, as npm's launcher does. */
@@ -120,12 +122,10 @@ test('the token mode decides what config.json says, and in Custom the chat\'s ow
   t.control.setConfig(KEYS.timeZone, false);
   assert.deepEqual([json(path.join(dir, 'config.json')).brief, json(path.join(dir, 'config.json')).tellTimeZone], [true, false]);
   t.control.setConfig('agentPlus.tokenMode', 'interface');
-  await new Promise((r) => setTimeout(r, 300));
-  assert.ok(t.calls().includes(`plugin disable ${cw.REF}`));
+  assert.ok(await until(() => t.calls().includes(`plugin disable ${cw.REF}`)));
   assert.equal(json(path.join(dir, 'config.json')).enabled, false);
   t.control.setConfig('agentPlus.tokenMode', 'all');
-  await new Promise((r) => setTimeout(r, 300));
-  assert.ok(t.calls().includes(`plugin enable ${cw.REF}`));
+  assert.ok(await until(() => t.calls().includes(`plugin enable ${cw.REF}`)));
   assert.equal(KEYS.timeZone, 'agentPlus.chat.tellClaudeYourTimeZone');
   t.plan.dispose();
 });
@@ -136,8 +136,7 @@ test('in Restricted Mode nothing runs until the workspace is trusted', async () 
   await t.plan.start();
   assert.deepEqual([fs.existsSync(path.join(t.home, 'switch.json')), t.calls()], [false, []]);
   t.control.grantTrust();
-  await new Promise((r) => setTimeout(r, 1500));
-  assert.equal(json(path.join(t.home, 'switch.json')).parts.claude.state, 'agent-plus');
+  assert.ok(await until(() => ((json(path.join(t.home, 'switch.json')) || {}).parts || {}).claude?.state === 'agent-plus'));
   t.plan.dispose();
 });
 
