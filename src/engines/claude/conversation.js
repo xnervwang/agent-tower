@@ -38,6 +38,8 @@
 const childProcess = require('child_process');
 const { startLink } = require('./link');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const { launchOf, pick } = require('../channels');
 const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID } = require('./launch');
 const { createProtocol } = require('./protocol');
@@ -108,10 +110,14 @@ function questionForm(input) {
  *                    the conversation waits for a process an earlier window left finishing a turn of it
  *   onChange()       hears a change of status
  *   onModels(models) gets the models from the program's answer to initialize
- *   spawn, now       for checks
+ *   spawn            optional: starts the program as child_process.spawn does; else ctx.spawn, which the conversation
+ *                    host gives so that a runner of its own holds the program's input and output, else
+ *                    child_process.spawn
+ *   now              for checks
  */
 function createConversation(opts) {
-  const { ctx = {}, cwd, spawn = childProcess.spawn, now = Date.now, program = async () => '', onChange = () => {} } = opts;
+  const { ctx = {}, cwd, now = Date.now, program = async () => '', onChange = () => {} } = opts;
+  const spawn = opts.spawn || (typeof ctx.spawn === 'function' ? ctx.spawn : childProcess.spawn);
   const env = ctx.env || process.env;
   const channelsOf = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
   const envOf = (name) => ({ ...env, ...(pick(channelsOf(), name).env || {}) });
@@ -124,6 +130,8 @@ function createConversation(opts) {
   let model = modelName(opts.model || '');
   let effort = EFFORTS.includes(opts.effort) ? opts.effort : '';
   let mode = MODES.includes(opts.permissionMode) ? opts.permissionMode : '';
+  /* The permission mode the program's init message gives, for runsUnasked() while none was asked for here. */
+  let initMode = '';
   let channel = (opts.channel && channelsOf().some((c) => c.name === opts.channel)) ? opts.channel : '';
   let filed = existing && opts.unsent !== true;
   let proc = null, proto = null, starting = null, info = null, commands = [];
@@ -315,6 +323,7 @@ function createConversation(opts) {
         onMessage: (msg) => {
           if (msg.type === 'system' && msg.subtype === 'init') {
             filed = true;
+            if (typeof msg.permissionMode === 'string') initMode = msg.permissionMode;
             if (pendingTitle) { const t = pendingTitle; pendingTitle = ''; proto.request('rename_session', { title: t, source: 'host', session_id: id }).catch(() => {}); }
           }
           /* The program says when it starts on a message it was sent; that one is in the turn from then on. */
@@ -447,6 +456,17 @@ function createConversation(opts) {
     return out;
   };
 
+  /*
+   * Whether the program runs tools without asking (contract.js): true in bypassPermissions; null in plan mode, which can
+   * lead into bypassing once the plan is accepted where the program's settings allow that, and null before the mode is
+   * known; false in the other modes.
+   */
+  conv.runsUnasked = () => {
+    const m = mode || initMode;
+    if (!m || m === 'plan') return null;
+    return m === 'bypassPermissions';
+  };
+
   conv.setOption = async (optionId, value) => {
     if (optionId === 'effort') {
       if (value !== '' && !EFFORTS.includes(value)) throw new Error(`Unknown effort: ${value}`);
@@ -541,7 +561,30 @@ function createConversation(opts) {
   conv.stopped = () => (proc ? new Promise((resolve) => proc.onExit(() => resolve())) : Promise.resolve());
   conv.dispose = () => { disposed = true; conv.stop(); listeners.clear(); };
   /* The program's answer to initialize (models, account, version), or null before it. */
-  conv.info = () => info;
+  conv.programInfo = () => info;
+  /*
+   * The rows of the conversation's information box (contract.js info): the program's process, the folder that keeps
+   * the transcript, and the size on disk of the transcript with the conversation's folder beside it (its subagents and
+   * tool results).
+   */
+  conv.info = async () => {
+    const file = transcript();
+    const size = (p) => {
+      let st;
+      try { st = fs.statSync(p); } catch (_) { return 0; }
+      if (!st.isDirectory()) return st.size;
+      let n = 0;
+      try { for (const e of fs.readdirSync(p)) n += size(path.join(p, e)); } catch (_) { /* unreadable */ }
+      return n;
+    };
+    const bytes = file ? size(file) + size(file.replace(/\.jsonl$/, '')) : 0;
+    const shown = bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return [
+      { label: 'Process', value: proc ? `pid ${proc.pid}` : 'not running' },
+      { label: 'Transcripts', value: file ? path.dirname(file) : 'none yet' },
+      { label: 'On disk', value: file ? shown : 'nothing yet' },
+    ];
+  };
   conv.running = () => !!proc;
   conv.pid = () => (proc ? proc.pid : 0);
   conv.channel = () => pick(channelsOf(), channel).name;

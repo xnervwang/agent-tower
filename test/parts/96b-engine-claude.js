@@ -735,7 +735,27 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       eq([c.getModel(), c.options().map((o) => o.id)], ['claude/claude-fake-2', ['mode']], 'a model is changed in the running program, and a model without effort levels gets no effort option');
       const refused = await c.setModel('restricted').then(() => '', (e) => e.message);
       eq([refused.includes('restricted by your organization'), c.getModel()], [true, 'claude/claude-fake-2'], 'when the program refuses a model, the one in use stays and the error says why');
+      const proj = path.join(config, 'projects', require(path.join(root, 'src', 'engines', 'claude', 'sessions.js')).projectName(cwd));
+      const tfile = path.join(proj, `${c.id}.jsonl`);
+      const hadTranscript = fs.existsSync(tfile);
+      if (!hadTranscript) {
+        fs.mkdirSync(path.join(proj, c.id, 'subagents'), { recursive: true });
+        fs.writeFileSync(tfile, 'x'.repeat(2048));
+        fs.writeFileSync(path.join(proj, c.id, 'subagents', 'a.jsonl'), 'y'.repeat(2048));
+      }
+      const rows = await c.info();
+      if (!hadTranscript) fs.rmSync(tfile, { force: true });
+      eq([rows.map((r) => r.label), /^pid \d+$/.test(rows[0].value), rows[1].value, hadTranscript || rows[2].value === '4 KB', c.programInfo() !== null],
+        [['Process', 'Transcripts', 'On disk'], true, proj, true, true],
+        'the information box gets the program\'s process, the folder of the transcript and its size, and the answer to initialize stays at hand');
+      const fromInit = c.runsUnasked();
+      await c.setOption('mode', 'bypassPermissions');
+      const bypass = c.runsUnasked();
+      await c.setOption('mode', 'plan');
+      const plan = c.runsUnasked();
       await c.setOption('mode', 'acceptEdits');
+      eq([fromInit, bypass, plan, c.runsUnasked()], [false, true, null, false],
+        'runsUnasked() follows the permission mode: the init message\'s default asks, bypassPermissions does not, plan may lead into it, acceptEdits asks');
       const err = await c.setOption('effort', 'huge').then(() => '', (e) => e.message);
       eq([c.options().find((o) => o.id === 'mode').value, err], ['acceptEdits', 'Unknown effort: huge'], 'the permission mode changes, and an unknown effort is refused');
       await c.setModel('claude/default');
@@ -1056,6 +1076,18 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       'the list leaves out claude -p runs and claude --bg sessions; a conversation a message was sent in from here is listed, though its transcript reads like a claude -p run');
     await e10.dispose();
     await e11.dispose();
+  }
+
+  /* A host that holds the program's pipes in a runner of its own gives the engine its spawn, which then starts every
+     program. */
+  {
+    const used = [];
+    const hosted = createEngine({ env, storageDir: tmp('claude-storage-hosted'), channels: () => [channel('Hosted')], log: () => {},
+      spawn: (command, args, o) => { used.push(path.basename(String(args[0] || command))); return require('child_process').spawn(command, args, o); } });
+    const h = await hosted.createSession(cwd, {});
+    const end = await withTimeout(h.send('hi'), 20000, 'the hosted turn');
+    eq([end.reason, used], ['endTurn', ['fake-claude.js']], 'the engine starts the program with the spawn its context gives');
+    await hosted.dispose();
   }
 
   {
