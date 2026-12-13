@@ -166,6 +166,13 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
       if (table) { const c = candidates(sessionId); if (c.some((e) => table.peek(e.pid) === undefined)) ask(c).then(prune, () => {}); }
       return left(sessionId).map((e) => e.pid);
     },
+    /* On Windows, asks PowerShell about the processes in question for `sessionId` that it has told nothing fresh about,
+       so that left() answers from what runs now; elsewhere there is nothing to ask. */
+    async look(sessionId) {
+      if (!file || !sessionId || !table) return;
+      const c = candidates(sessionId);
+      if (c.length) { await ask(c); prune(); }
+    },
     /*
      * Waits until no process an earlier window left runs `sessionId`, for at most settleMs. `waiting(pids)` hears once
      * that there is one to wait for. Resolves to the pids still running then, [] when none. On Windows a process in

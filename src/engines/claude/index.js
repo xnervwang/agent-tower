@@ -265,6 +265,12 @@ function createEngine(ctx = {}) {
     const p = (placesOf(new Set([id]), { tty: () => '' }).get(id) || [])[0];
     return p ? p.label : '';
   };
+  /* elsewhereOf() once what runs now is known: on Windows a process an earlier window left is told from one that holds
+     the conversation only after PowerShell has said what it runs (processes.js look()). */
+  const elsewhereNow = async (id) => {
+    if (typeof processes.look === 'function') { try { await processes.look(id); } catch (_) { /* as far as known */ } }
+    return elsewhereOf(id);
+  };
   /* The model, effort and permission mode a conversation starts with: those kept for it, else `fallback`'s. */
   const chosenFor = (id, fallback = {}) => {
     const k = choices.get(id);
@@ -370,18 +376,18 @@ function createEngine(ctx = {}) {
       return c;
     },
     session: async (id, o = {}) => conversationOf(id, o.cwd),
-    runningElsewhere: async (id) => elsewhereOf(id),
+    runningElsewhere: async (id) => elsewhereNow(id),
     canRename: () => true,
     canFork: () => true,
     renameSession: async (id, title) => {
-      const where = elsewhereOf(id);
+      const where = await elsewhereNow(id);
       if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; rename it there.`);
       const c = open.get(id) || (await conversationOf(id));
       await c.rename(title);
       changed({ sessionId: id });
     },
     deleteSession: async (id) => {
-      const where = elsewhereOf(id);
+      const where = await elsewhereNow(id);
       if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; close it there first.`);
       const c = open.get(id);
       if (c) {
@@ -397,7 +403,7 @@ function createEngine(ctx = {}) {
       changed({});
     },
     forkSession: async (id) => {
-      const where = elsewhereOf(id);
+      const where = await elsewhereNow(id);
       if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; copy it there.`);
       const l = located(id);
       if (!l) throw new EngineError('notFound', 'This conversation has no transcript to copy yet.');

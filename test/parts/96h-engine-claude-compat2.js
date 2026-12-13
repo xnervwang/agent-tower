@@ -105,6 +105,11 @@ async function windowsPart({ eq, tmp, root, wait }) {
       'on Windows left() gives what the last PowerShell run said: nothing before a run has answered, which it starts in the background for that conversation\'s processes only, and the process an earlier window left once one has');
   }
   {
+    const { procs, runs } = setup('win-look', { reply: answer([{ p: 5100, c: line, s: ft(at) }]) });
+    await procs.look(SID);
+    eq([procs.left(SID), runs.length], [[5100], 1], 'look() asks PowerShell first, so that left() at once names the process an earlier window left');
+  }
+  {
     const { procs, live, runs } = setup('win-settle', { reply: answer([{ p: 5100, c: line, s: ft(at) }]) });
     let heard = null;
     setTimeout(() => live.delete(5100), 150);
