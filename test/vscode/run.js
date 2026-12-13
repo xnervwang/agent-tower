@@ -39,12 +39,14 @@ const NO_PROXY_TO = 'http://127.0.0.1:9';
    VS Code, ELECTRON_RUN_AS_NODE would start the test VS Code as plain Node and VSCODE_IPC_HOOK_CLI would send its
    installs to the outer one, so both go, and so does LD_LIBRARY_PATH: VS Code brings its own libraries.
    AGENT_PLUS_CHAT_TEST_CONTROL has the chat pages hand ui.js their test handle (exports.chat), through which they give
-   up their OpenCode source for the stand-in of OpenCode Agent Plus. */
+   up their OpenCode source for the stand-in of OpenCode Agent Plus. Claude Code's and Codex's folders follow HOME too:
+   CLAUDE_CONFIG_DIR goes and CODEX_HOME is set, so that a window that registers a plugin, or a codex on PATH, writes
+   into the temporary root and not into the folders of the user running this. */
 function cleanEnv(root, extra = {}) {
   const env = { ...process.env };
-  for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_|AGENT_WORK_PLAN_)/.test(k) || k === 'LD_LIBRARY_PATH') delete env[k];
+  for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_|AGENT_WORK_PLAN_)/.test(k) || k === 'LD_LIBRARY_PATH' || k === 'CLAUDE_CONFIG_DIR') delete env[k];
   const home = path.join(root, 'home');
-  Object.assign(env, { HOME: home, AGENT_PLUS_UI_PLANS: path.join(root, 'plans'), AGENT_PLUS_CHAT_TEST_CONTROL: '1' }, extra);
+  Object.assign(env, { HOME: home, CODEX_HOME: path.join(home, '.codex'), AGENT_PLUS_UI_PLANS: path.join(root, 'plans'), AGENT_PLUS_CHAT_TEST_CONTROL: '1' }, extra);
   if (process.platform === 'win32') Object.assign(env, { USERPROFILE: home, APPDATA: path.join(home, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(home, 'AppData', 'Local') });
   if (process.platform === 'linux') Object.assign(env, { XDG_CONFIG_HOME: path.join(home, '.config'), XDG_CACHE_HOME: path.join(home, '.cache'), XDG_DATA_HOME: path.join(home, '.local', 'share') });
   return env;
