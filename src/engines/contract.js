@@ -195,6 +195,12 @@
  *                    'running' until the process exits, then 'done'.
  *   pending          everything the conversation still waits for once its turn is over, each a PendingItem, sent whole
  *                    each time it changes and empty once nothing is left (see "In the conversation host" above).
+ *   other            something of the agent's own that no type above carries, kept rather than dropped: `kind` is the
+ *                    agent's own name for it (a Codex notification's method, for one), `title` one line for the user,
+ *                    `text` and `detail` (any JSON) what opening the row shows. An event with the `id` of an earlier one
+ *                    replaces it, so an item that changes (`status` running, then done or failed) stays one row. The
+ *                    page draws every kind it has no drawing of its own for as a plain row; agents list the kinds worth
+ *                    a drawing of their own with the page's owners.
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, attachments?: Attachment[], messageId?: string } |
@@ -216,7 +222,8 @@
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string } |
  *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent } |
  *   { type: 'background', id: string, kind: 'shell', title: string, status: 'running' | 'done', pid?: number, at: number } |
- *   { type: 'pending', items: PendingItem[] }
+ *   { type: 'pending', items: PendingItem[] } |
+ *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', at: number }
  * )} AgentEvent
  */
 
