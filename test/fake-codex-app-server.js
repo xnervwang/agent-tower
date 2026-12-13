@@ -18,7 +18,8 @@
  * FAKE_CODEX_THREAD_MODEL is the model thread/read and thread/resume give a thread it has not started (gpt-test
  * without it), and
  * FAKE_CODEX_SKILLS the JSON of config.toml's skills.config list that config/read gives. FAKE_CODEX_CHILD is
- * "<parent>:<child>", a sub-agent that thread/list gives for ancestorThreadId <parent>.
+ * "<parent>:<child>", a sub-agent that thread/list gives for ancestorThreadId <parent>. Asked for the folder
+ * /old-project, thread/list gives one conversation that its list of the newest does not have.
  * FAKE_CODEX_HELD names a thread whose resume fails with the error Codex gives when another process holds it, and
  * FAKE_CODEX_RELEASING one whose first resume fails that way and whose next one succeeds, as when an exiting process lets
  * the lock go. FAKE_CODEX_UNKEPT names threads, separated by commas, that Codex has no record of, as one started by an
@@ -130,6 +131,10 @@ function handle(msg) {
       if (params.ancestorThreadId) {
         const [parent, child] = (process.env.FAKE_CODEX_CHILD || '').split(':');
         return reply({ data: parent && parent === params.ancestorThreadId ? [{ ...thread(child, '/w'), parentThreadId: parent }] : [], nextCursor: null });
+      }
+      if (params.cwd) {
+        const cwds = [].concat(params.cwd);
+        return reply({ data: cwds.includes('/old-project') ? [{ ...thread('01a2ffff-0000-7000-8000-0000000000f0', '/old-project'), name: 'From last year' }] : [], nextCursor: null });
       }
       return reply({ data: [{ ...thread('01a2ffff-0000-7000-8000-000000000001', '/w'), name: 'Parser fix', status: { type: 'active', activeFlags: ['waitingOnApproval'] } }], nextCursor: null });
     }

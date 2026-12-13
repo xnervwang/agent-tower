@@ -221,7 +221,11 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const models = await engine.listModels();
     eq([models.map((m) => m.id), (await engine.defaultModel()).id, modelInfoOf({ id: 'm', supportedReasoningEfforts: [] }).supports.reasoning],
       [['codex/gpt-test', 'codex/gpt-other', 'codex/gpt-mini'], 'codex/gpt-test', 'none'], 'models carry the engine\'s prefix, the default one is Codex\'s, and one without effort levels has no reasoning setting');
-    const listed = requests().filter((r) => r.method === 'thread/list').pop();
+    const inOld = await engine.listSessions({ folders: ['/old-project', '/w'] });
+    eq([inOld.map((x) => x.title), requests().filter((r) => r.method === 'thread/list' && r.params.cwd).pop().params.cwd],
+      [['Parser fix', 'From last year'], ['/old-project', '/w']],
+      'asked for its folders, the list has every conversation in them besides the newest, which Codex filters by exact folder');
+    const listed = requests().filter((r) => r.method === 'thread/list' && !r.params.cwd && !r.params.ancestorThreadId).pop();
     eq([listed.params.modelProviders, listed.params.sourceKinds], [[], ['cli', 'vscode', 'appServer']],
       'the list asks for every model provider\'s conversations from the terminal, editors and app-server clients, not `codex exec` runs or subagents');
     await conv.setOption('effort', 'high');

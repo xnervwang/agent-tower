@@ -81,8 +81,8 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     return e[name](id, ...args);
   }
 
-  async function gather(name, what) {
-    const lists = await Promise.all([...loaded].map(([eid, e]) => Promise.resolve().then(() => e[name]()).then(
+  async function gather(name, what, ...args) {
+    const lists = await Promise.all([...loaded].map(([eid, e]) => Promise.resolve().then(() => e[name](...args)).then(
       (l) => [eid, Array.isArray(l) ? l : []],
       (err) => {
         log(`listing ${labelOf(eid)} ${what} failed: ${(err && err.message) || err}`);
@@ -109,9 +109,10 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
   };
 
   return {
-    listSessions: async () => {
+    /* `opts` goes to each engine as it is: { folders } names the folders whose conversations the caller wants. */
+    listSessions: async (opts) => {
       const out = [];
-      for (const [eid, l] of await gather('listSessions', 'conversations')) {
+      for (const [eid, l] of await gather('listSessions', 'conversations', opts)) {
         for (const s of l) {
           const id = s && String(s.id || s.sessionId || '');
           if (!id) continue;
