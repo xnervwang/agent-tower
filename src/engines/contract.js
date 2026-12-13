@@ -120,6 +120,8 @@
  *                    note. `attachments` names what was sent with the text. A replayed one carries `messageId`, the
  *                    agent's id of that message (rewinding goes by it).
  *   text, reasoning  a replayed one may carry the `at` of its message.
+ *   at               in a replayed event, 0 says the engine does not know when it happened, and its row shows no time;
+ *                    a replayed event without `at` takes the time of the event before it.
  *   permission       `toolId` names the call that asked.
  *   usage            when the agent reports `contextWindow`, the share in use can be shown before the model list knows
  *                    the window.
