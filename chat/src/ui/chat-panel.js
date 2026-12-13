@@ -453,6 +453,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
+<script src="${media('context-ring.js')}"></script>
 <script src="${media('plan-bar.js')}"></script>
 <script src="${media('chat.js')}"></script>
 </body>

@@ -1,0 +1,58 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The context ring's words that need no DOM, so the tests can require it. The page loads it as window.ChatRing, after
+ * Agent Plus's kit (window.agentPlusKit), whose token and share formats it uses.
+ *
+ * meterLines() is the hover of a conversation whose agent says where it compacts on its own (head().compactAt; Codex
+ * does), in the layout of Codex Plus's context box: the model and the share in use, the window, what is in it and what
+ * is free, where the agent compacts and how far off that is, and the conversation's tokens so far. A conversation
+ * without that point keeps the ring's plain hover.
+ */
+(function (root, factory) {
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('./kit.js') : root.agentPlusKit);
+  if (node) module.exports = api;
+  else root.ChatRing = api;
+}(typeof self !== 'undefined' ? self : this, (kit) => {
+  const kfmt = kit && typeof kit.kfmt === 'function' ? kit.kfmt : (n) => String(Math.round(n));
+  const pct = kit && typeof kit.pct === 'function' ? kit.pct : () => '';
+  const num = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
+  /* What sets the compaction point (view-model.js head().compactSource), as Codex Plus words it. */
+  const SOURCES = Object.freeze({ limit: 'model_auto_compact_token_limit in config.toml', window: "90% of the model's full window" });
+
+  /* A row of the box: its name, the count, and the count's share of the window when there is one. */
+  const row = (name, n, window) => {
+    const share = window ? pct(n, window) : '';
+    return `${name}: ${kfmt(n)}${share ? ` (${share})` : ''}`;
+  };
+
+  /* The hover's lines for a head (view-model.js head()) with a compaction point and a window, `effort` being the effort
+     the conversation is set to ('' for none); [] without either. */
+  function meterLines(h, effort) {
+    const at = h ? num(h.compactAt) : 0;
+    const window = h ? num(h.contextWindow) : 0;
+    if (!at || !window) return [];
+    const used = num(h.contextUsed);
+    const share = Math.round(Math.max(0, Math.min(100, (100 * used) / window)));
+    const model = h.model ? h.model.short || h.model.name || h.model.id || '' : '';
+    const who = [model, typeof effort === 'string' ? effort : ''].filter(Boolean).join(' ');
+    const figures = `${kfmt(used)} / ${kfmt(window)} tokens (${share}%)`;
+    const lines = [who ? `${who} · ${figures}` : figures, '',
+      row('Context window', window), row('In context', used, window), row('Free', Math.max(0, window - used), window),
+      row('Auto-compact at', at, window)];
+    const source = SOURCES[h.compactSource] || '';
+    lines.push([used < at ? `${kfmt(at - used)} to go` : 'reached', source].filter(Boolean).join(' · '));
+    const t = h.totals;
+    if (t && typeof t === 'object') {
+      lines.push('', 'This conversation', row('Input', num(t.input)), row('Cached input', num(t.cacheRead)), row('Output', num(t.output)),
+        row('Reasoning', num(t.reasoning)), row('Total', num(t.total)));
+    }
+    return lines;
+  }
+
+  return { meterLines, SOURCES };
+}));

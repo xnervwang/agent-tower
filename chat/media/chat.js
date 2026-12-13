@@ -588,6 +588,7 @@
   const api = shared ? shared() : acquireVsCodeApi();
   const C = window.ChatComposer;
   const P = window.ChatPage;
+  const R = window.ChatRing;
   const HL = window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
   /* The coloured HTML of the latest code blocks, since a reply that is still streaming is drawn again as it grows; the
      block it is still writing stays plain until it is closed (drawEntry). */
@@ -2416,6 +2417,17 @@
     }));
   }
 
+  /* The ring's hover as applyHead writes it for every agent. */
+  let ringPlain = '';
+  /* The ring's hover for a conversation whose agent says where it compacts (context-ring.js meterLines, Codex): the
+     window, that point and the conversation's tokens, in place of the plain one. It names the effort the conversation is
+     set to, so a change of the options paints it again. */
+  function paintMeter() {
+    if (!head) return;
+    const lines = R.meterLines(head, optionSels.effort.dataset.current || '');
+    ring.title = lines.length ? `${lines.join('\n')}${head.costText ? `\nCost so far: ${head.costText}` : ''}` : ringPlain;
+  }
+
   function applyHead(h) {
     head = h;
     if (h.status === 'idle') turnEnded();
@@ -2440,6 +2452,8 @@
       : `${h.contextText || 'Context usage shows after the first reply'}${costLine}`;
     /* The context in use by kind of token, when the agent's counts say. */
     if (typeof h.contextBreakdown === 'string' && h.contextBreakdown) ring.title += `\n\n${h.contextBreakdown}`;
+    ringPlain = ring.title;
+    paintMeter();
 
     if (h.model && modelSel.dataset.current !== h.model.id) {
       modelSel.dataset.current = h.model.id;
@@ -3118,6 +3132,7 @@
     /* The effort is picked in the model list's popup and named on the model pill. */
     optionSels.effort.hidden = true;
     paintModelBtn(!lastModels);
+    paintMeter();
     if (!modelMenu.hidden) renderEffort();
   }
 
