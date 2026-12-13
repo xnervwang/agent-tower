@@ -37,6 +37,7 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { readWhole } = require('./history-read');
+const { MODE_SETTINGS } = require('./conversation');
 const { EngineError } = require('../contract');
 
 /* Codex's panel numbers a fork "<title> (n)", n from 2, the whole at most TITLE_MAX characters. */
@@ -159,11 +160,18 @@ function create(api) {
     return turn;
   }
 
+  /* The approval settings of the open conversation `id` in a mode of its own: a fork takes them, as Codex's panel
+     gives a fork the source's when it opens it; Codex would give it config.toml's. */
+  const modeSettingsOf = (id) => {
+    const open = api.open.get(id);
+    const m = open && typeof open.options === 'function' ? ((open.options() || []).find((o) => o && o.id === 'mode') || {}).value : '';
+    return MODE_SETTINGS[m] || null;
+  };
   /* thread/fork of `id` at `at` ({ lastTurnId } or { beforeTurnId }), named after the source as Codex's panel names a
      fork: { id, cwd, title }. */
   async function fork(s, id, at, { title = '', cwd = '' } = {}) {
     const config = await api.openConfig(s, await api.modelOf(s, id));
-    const r = await s.request('thread/fork', { threadId: id, ...at, excludeTurns: true, ...(cwd ? { cwd } : {}), ...(config ? { config } : {}) });
+    const r = await s.request('thread/fork', { threadId: id, ...at, excludeTurns: true, ...(cwd ? { cwd } : {}), ...(config ? { config } : {}), ...(modeSettingsOf(id) || {}) });
     const t = (r && r.thread) || {};
     const newId = String(t.id || '');
     if (!newId) throw new Error('Codex did not return the new conversation.');

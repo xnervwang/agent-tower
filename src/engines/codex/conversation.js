@@ -11,8 +11,12 @@
  * own extension, and when Codex refuses to steer, the message waits and starts the next turn. send() resolves with the
  * turnEnd of the turn that took the message and never rejects.
  *
- * The model, effort and mode chosen here go with the next turn/start; a mode of `default` leaves Codex's own approval
- * and sandbox settings. Approval requests and questions from the app-server wait for
+ * The model and effort chosen here go with the next turn/start. The approval modes are those of Codex's own panel (MODES),
+ * each a permission profile with an approval policy and a reviewer of approvals: a conversation is started in one
+ * (index.js), a change of mode goes to Codex's settings for the conversation with thread/settings/update, which Codex
+ * keeps with it, and a conversation opened again is in the mode its settings give (modeOf), as Codex reports them;
+ * settings that match none of the modes are Custom, as config.toml or another client set them. An app-server without
+ * thread/settings/update gets the mode with each turn/start instead. Approval requests and questions from the app-server wait for
  * respondPermission() and respondQuestion(); serverRequest/resolved settles one that was answered elsewhere.
  *
  * A command Codex runs through its unified exec can outlive its turn: when the model stops waiting on it, the turn ends
@@ -32,24 +36,56 @@ const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, too
 const { commandChoicesOf, fileChoicesOf, questionWaitOf } = require('./native');
 const { readWhole } = require('./history-read');
 
+/* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
-  { value: 'default', name: 'Codex settings', description: 'Uses Codex\'s own approval and sandbox settings' },
-  { value: 'read-only', name: 'Read only', description: 'Asks before any change' },
-  { value: 'full-access', name: 'Full access', description: 'Runs everything without asking' },
+  { value: 'ask', name: 'Ask for approval', description: 'Always ask to edit external files and use the internet' },
+  { value: 'auto-review', name: 'Approve for me', description: 'Only ask for actions detected as potentially unsafe' },
+  { value: 'full-access', name: 'Full access', description: 'Unrestricted access to the internet and any file on your computer' },
 ]);
-const MODE_PARAMS = {
-  'read-only': { approvalPolicy: 'on-request', sandboxPolicy: { type: 'readOnly', networkAccess: false } },
-  'full-access': { approvalPolicy: 'never', sandboxPolicy: { type: 'dangerFullAccess' } },
-};
+/* Offered while the conversation's settings match none of MODES. */
+const CUSTOM = Object.freeze({ value: 'custom', name: 'Custom (config.toml)', description: 'Uses permissions defined in config.toml' });
+/* Each mode's settings, as Codex's panel sends them: `permissions` names one of Codex's built-in permission profiles.
+   Codex keeps a profile given so with the conversation, and a legacy sandbox given instead only while it is loaded. */
+const MODE_SETTINGS = Object.freeze({
+  ask: Object.freeze({ permissions: ':workspace', approvalPolicy: 'on-request', approvalsReviewer: 'user' }),
+  'auto-review': Object.freeze({ permissions: ':workspace', approvalPolicy: 'on-request', approvalsReviewer: 'auto_review' }),
+  'full-access': Object.freeze({ permissions: ':danger-full-access', approvalPolicy: 'never', approvalsReviewer: 'user' }),
+});
+const PROFILE_SANDBOX = Object.freeze({
+  ':read-only': { type: 'readOnly', networkAccess: false },
+  ':workspace': { type: 'workspaceWrite', writableRoots: [], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false },
+  ':danger-full-access': { type: 'dangerFullAccess' },
+});
 const COMMANDS = Object.freeze([{ name: 'compact', description: 'Summarize the conversation to free context' }]);
-/* The mode whose settings are the approval policy and sandbox Codex reported for a conversation, 'default' for any
-   other: Codex keeps a conversation's last settings, so one opened again keeps the mode it ran in. */
+/* Codex's reviewer that approves for the user; guardian_subagent is its earlier name. */
+const autoReviewer = (r) => r === 'auto_review' || r === 'guardian_subagent';
+/* The settings a mode gives, as a policy (policyOf in index.js). */
+const policyOfMode = (m) => {
+  const s = MODE_SETTINGS[m];
+  return s ? { approvalPolicy: s.approvalPolicy, sandbox: { ...PROFILE_SANDBOX[s.permissions] }, approvalsReviewer: s.approvalsReviewer, profile: s.permissions } : null;
+};
+/*
+ * The mode of a conversation whose settings Codex reports as `policy` ({ approvalPolicy, sandbox, approvalsReviewer,
+ * profile }), as Codex's panel reads them: a built-in profile, or a sandbox of the same reach, with the policy and
+ * reviewer of a mode. A read-only sandbox is shown as Ask for approval, as Codex's panel shows it. Settings of no mode
+ * are 'custom'; no policy at all is null.
+ */
 function modeOf(policy) {
-  const p = policy && typeof policy === 'object' ? policy : {};
-  const sandbox = p.sandbox && typeof p.sandbox === 'object' ? p.sandbox : {};
-  if (p.approvalPolicy === 'never' && sandbox.type === 'dangerFullAccess') return 'full-access';
-  if (p.approvalPolicy === 'on-request' && sandbox.type === 'readOnly' && !sandbox.networkAccess) return 'read-only';
-  return 'default';
+  if (!policy || typeof policy !== 'object' || !policy.approvalPolicy) return null;
+  const p = policy;
+  const s = p.sandbox && typeof p.sandbox === 'object' ? p.sandbox : {};
+  const profile = typeof p.profile === 'string' ? p.profile : '';
+  const reach = profile === ':workspace' || profile === ':read-only' || profile === ':danger-full-access' ? profile
+    : profile ? 'other'
+      : s.type === 'dangerFullAccess' ? ':danger-full-access'
+        : s.type === 'readOnly' && !s.networkAccess ? ':read-only'
+          : s.type === 'workspaceWrite' && !s.networkAccess && !s.excludeSlashTmp && !s.excludeTmpdirEnvVar && !(Array.isArray(s.writableRoots) && s.writableRoots.length) ? ':workspace'
+            : 'other';
+  const auto = autoReviewer(p.approvalsReviewer);
+  if (reach === ':danger-full-access' && p.approvalPolicy === 'never' && !auto) return 'full-access';
+  if (reach === ':workspace' && p.approvalPolicy === 'on-request') return auto ? 'auto-review' : 'ask';
+  if (reach === ':read-only' && p.approvalPolicy === 'on-request' && !auto) return 'ask';
+  return 'custom';
 }
 const SANDBOX_WORDS = Object.freeze({ readOnly: 'read only', workspaceWrite: 'workspace write', dangerFullAccess: 'full access', externalSandbox: 'external sandbox' });
 /* A policy as the user reads it: 'on-request, workspace write' and the like; '' for none. */
@@ -145,9 +181,12 @@ function createConversation(opts) {
   const items = new Map();
   let model = modelIdOf(opts.model || thread.model || '');
   let effort = String(opts.effort || thread.reasoningEffort || '');
-  /* The approval policy and sandbox Codex reported when the conversation started or was opened, or null. */
-  const policy = opts.policy && typeof opts.policy === 'object' && opts.policy.approvalPolicy ? opts.policy : null;
-  let mode = opts.existing && policy ? modeOf(policy) : 'default';
+  /* The approval settings Codex last reported for the conversation (as it started or was opened, or as its settings
+     changed), or null; and its mode (modeOf), null while Codex has reported none. */
+  let policy = opts.policy && typeof opts.policy === 'object' && opts.policy.approvalPolicy ? { ...opts.policy } : null;
+  let mode = modeOf(policy);
+  /* The mode's settings for each turn/start, where the app-server cannot keep them in the conversation's settings. */
+  let turnSettings = null;
   let channel = String(opts.channel || '');
   const readFile = opts.readFile || readSmall;
   let title = String(thread.name || thread.preview || '').split('\n')[0];
@@ -375,6 +414,30 @@ function createConversation(opts) {
     return input;
   }
 
+  /*
+   * The context a message carries for the model, as Codex's additionalContext: a map of a source's key to { kind:
+   * 'application' | 'untrusted', value, name? }, which replaces the set Codex holds when the message is delivered; {}
+   * clears it, and without one Codex keeps the set it has. Codex gives the model an entry when it is new or its value
+   * has changed: an application entry as a developer message in a tag named by its key, an untrusted one as the
+   * output of a tool of its name. send's extra gives it as
+   *   ideContext          the IDE's state as text (the open file, its selection, the open tabs), which goes as the
+   *                       untrusted entry ide_context, as Codex's panel sends it
+   *   additionalContext   entries of the map as they are
+   */
+  function contextOf(extra) {
+    const x = extra && !Array.isArray(extra) ? extra : {};
+    const given = x.additionalContext && typeof x.additionalContext === 'object' && !Array.isArray(x.additionalContext) ? x.additionalContext : null;
+    const ide = typeof x.ideContext === 'string' && x.ideContext.trim() ? x.ideContext : '';
+    if (!given && !ide) return {};
+    const out = {};
+    for (const [key, e] of Object.entries(given || {})) {
+      if (!key || !e || typeof e !== 'object' || typeof e.value !== 'string') continue;
+      out[key] = { kind: e.kind === 'untrusted' ? 'untrusted' : 'application', value: e.value, ...(typeof e.name === 'string' && e.name ? { name: e.name } : {}) };
+    }
+    if (ide) out.ide_context = { kind: 'untrusted', name: 'ide_context', value: ide };
+    return { additionalContext: out };
+  }
+
   function attachmentsOf(input) {
     return userInputOf(input).attachments.concat(input.filter((c) => c.type === 'image').map(() => ({ kind: 'image', name: 'image' })));
   }
@@ -394,8 +457,9 @@ function createConversation(opts) {
     return server;
   }
 
-  async function startTurn(input) {
-    const params = { threadId: id, input, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(MODE_PARAMS[mode] || {}) };
+  /* `more` holds the fields of this message alone (contextOf). */
+  async function startTurn(input, more = {}) {
+    const params = { threadId: id, input, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(turnSettings || {}), ...more };
     const end = waitTurnEnd();
     starting++;
     asking++;
@@ -420,7 +484,7 @@ function createConversation(opts) {
   function startQueued() {
     if (!queued.length || turnId) return;
     const next = queued.shift();
-    startTurn(next.input).then(next.resolve);
+    startTurn(next.input, next.more).then(next.resolve);
   }
 
   async function compact() {
@@ -436,16 +500,17 @@ function createConversation(opts) {
     if (disposed) return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'unavailable', message: 'The conversation is closed' } };
     if (/^\/compact\s*$/.test(String(text || ''))) return compact();
     const input = inputOf(text, extra);
+    const more = contextOf(extra);
     lastUserAt = now();
     const attachments = attachmentsOf(input);
     emit({ type: 'userMessage', text: String(text == null ? '' : text), at: lastUserAt, ...(attachments.length ? { attachments } : {}) });
     /* A notice's turn is starting: the message goes after it rather than racing it for the thread. */
-    if (noticeText !== null && !turnId) return new Promise((resolve) => queued.push({ input, resolve }));
+    if (noticeText !== null && !turnId) return new Promise((resolve) => queued.push({ input, more, resolve }));
     if (turnId) {
       try {
         const end = waitTurnEnd();
         try {
-          await (await live()).request('turn/steer', { threadId: id, input, expectedTurnId: turnId });
+          await (await live()).request('turn/steer', { threadId: id, input, expectedTurnId: turnId, ...more });
         } catch (e) {
           waiters = waiters.filter((w) => w !== end.resolve);
           throw e;
@@ -453,10 +518,10 @@ function createConversation(opts) {
         return end.promise;
       } catch (e) {
         log(`codex could not add the message to turn ${turnId}: ${e.message}`);
-        if (turnId) return new Promise((resolve) => queued.push({ input, resolve }));
+        if (turnId) return new Promise((resolve) => queued.push({ input, more, resolve }));
       }
     }
-    return startTurn(input);
+    return startTurn(input, more);
   }
 
   /* Starts a turn with `text`, which begins with NOTICE_HEAD, when no turn runs and nothing waits: resolves with the
@@ -624,12 +689,20 @@ function createConversation(opts) {
       mapper.handle(method, { ...p, tokenUsage: { ...p.tokenUsage, modelContextWindow: now || null } });
       return;
     }
-    /* Codex's own panel, or another client, changed the conversation's model or effort. */
+    /* Codex's own panel, or another client, or this conversation, changed the conversation's settings. */
     if (method === 'thread/settings/updated') {
       const t = p.threadSettings && typeof p.threadSettings === 'object' ? p.threadSettings : {};
       const m = typeof t.model === 'string' ? modelIdOf(t.model) : model;
       const e = typeof t.effort === 'string' ? t.effort : effort;
-      if (m !== model || e !== effort) { model = m; effort = e; emit({ type: 'options', options: options() }); }
+      let changed = m !== model || e !== effort;
+      model = m; effort = e;
+      if (t.approvalPolicy) {
+        const next = { approvalPolicy: t.approvalPolicy, sandbox: t.sandboxPolicy || (policy && policy.sandbox) || null,
+          approvalsReviewer: t.approvalsReviewer || (policy && policy.approvalsReviewer) || 'user',
+          ...(t.activePermissionProfile && t.activePermissionProfile.id ? { profile: String(t.activePermissionProfile.id) } : {}) };
+        if (JSON.stringify(next) !== JSON.stringify(policy)) { policy = next; mode = modeOf(policy); changed = true; }
+      }
+      if (changed) emit({ type: 'options', options: options() });
       return;
     }
     mapper.handle(method, p);
@@ -646,11 +719,42 @@ function createConversation(opts) {
       out.push({ id: 'effort', name: 'Effort', value: effort || String(current.defaultReasoningEffort || ''),
         values: efforts.map((e) => ({ value: String(e.reasoningEffort), name: String(e.reasoningEffort), ...(e.description ? { description: e.description } : {}) })) });
     }
-    /* The `default` mode says what Codex's own settings are for this conversation, when Codex reported them. */
+    /* Custom is offered while it is the conversation's mode, saying what its settings are; Ask for approval says when
+       Codex runs the conversation read only, as config.toml gives a conversation started elsewhere. */
     const own = policyWords(policy);
-    out.push({ id: 'mode', name: 'Mode', value: mode,
-      values: MODES.map((m) => (m.value === 'default' && own ? { ...m, description: `${m.description}: ${own}` } : { ...m })) });
+    const readOnly = mode === 'ask' && policy && policy.sandbox && policy.sandbox.type === 'readOnly';
+    const values = MODES.map((m) => (m.value === 'ask' && readOnly ? { ...m, description: `${m.description}. Codex runs this conversation read only now; choose it to let Codex edit the workspace` } : { ...m }));
+    if (mode === 'custom') values.push({ ...CUSTOM, ...(own ? { description: `${CUSTOM.description}: ${own}` } : {}) });
+    out.push({ id: 'mode', name: 'Mode', value: mode || '', values });
     return out;
+  }
+
+  /* Puts the conversation in mode `m` of MODES: Codex's settings for it, and with a turn running, its reviewer for that
+     turn too. A conversation not sent a message yet gives its mode to the conversations started after it
+     (opts.keepMode), as Codex's panel keeps the mode picked for a new conversation. */
+  async function setMode(m) {
+    const want = MODE_SETTINGS[m];
+    if (!want) return false;
+    const target = policyOfMode(m);
+    if (!persisted && typeof opts.keepMode === 'function') { try { opts.keepMode(m); } catch (e) { log(`keeping the mode ${m}: ${e.message}`); } }
+    if (mode === m && JSON.stringify({ ...target, sandbox: null }) === JSON.stringify({ ...(policy || {}), sandbox: null }) && !turnSettings) return false;
+    if (settingsKept) {
+      try {
+        const s = await live();
+        await s.request('thread/settings/update', { threadId: id, ...want });
+        if (turnId && (!policy || policy.approvalsReviewer !== want.approvalsReviewer)) {
+          await s.request('turn/settings/update', { threadId: id, turnId, approvalsReviewer: want.approvalsReviewer }).catch((e) => log(`codex turn/settings/update of ${id}: ${e.message}`));
+        }
+        turnSettings = null;
+      } catch (e) {
+        if (!unknownMethod(e)) throw e;
+        settingsKept = false;
+      }
+    }
+    if (!settingsKept) turnSettings = { ...want };
+    policy = target;
+    mode = m;
+    return true;
   }
 
   async function setOption(optionId, value) {
@@ -663,8 +767,9 @@ function createConversation(opts) {
     } else if (optionId === 'effort') {
       effort = String(value || '');
       keepSettings();
-    } else if (optionId === 'mode' && MODES.some((m) => m.value === value)) mode = value;
-    else return;
+    } else if (optionId === 'mode' && MODE_SETTINGS[value]) {
+      if (!(await setMode(value))) return;
+    } else return;
     emit({ type: 'options', options: options() });
   }
 
@@ -695,24 +800,21 @@ function createConversation(opts) {
     preferEffort(value) { return setOption('effort', value); },
     options,
     setOption,
-    /* Whether Codex runs this conversation's tools without asking: as its mode sets, or for `default` as Codex reported
-       when the conversation started or was opened; null when Codex reported nothing. */
+    /* Whether Codex runs this conversation's tools without asking: in Full access, or in settings of its own that never
+       ask with full access; null while Codex has reported no settings. Approve for me asks Codex's reviewer. */
     runsUnasked() {
-      if (mode === 'full-access') return true;
-      if (mode === 'read-only') return false;
       if (!policy) return null;
-      return modeOf(policy) === 'full-access';
+      return mode === 'full-access';
     },
-    /* The approval policy and sandbox the next turn runs with, { approvalPolicy, sandbox } as Codex writes them: its
-       mode's own for 'read-only' and 'full-access', and for 'default' what Codex reported when the conversation started
-       or was opened; null when it reported nothing. */
+    /* The approval settings the next turn runs with, as Codex writes them: { approvalPolicy, sandbox, approvalsReviewer,
+       profile? } (profile: the permission profile's id, when there is one); null while Codex has reported none. */
     policy() {
-      const own = MODE_PARAMS[mode];
-      if (own) return { approvalPolicy: own.approvalPolicy, sandbox: { ...own.sandboxPolicy } };
-      return policy ? { approvalPolicy: policy.approvalPolicy, sandbox: policy.sandbox || null } : null;
+      return policy ? { approvalPolicy: policy.approvalPolicy, sandbox: policy.sandbox ? { ...policy.sandbox } : null, approvalsReviewer: policy.approvalsReviewer || 'user',
+        ...(policy.profile ? { profile: policy.profile } : {}) } : null;
     },
     commands: () => COMMANDS.map((c) => ({ ...c })),
-    attachments: () => ({ images: true, files: true, selection: true }),
+    /* ideContext: a message may carry the IDE's state for the model (contextOf). */
+    attachments: () => ({ images: true, files: true, selection: true, ideContext: true }),
     respondPermission,
     respondQuestion,
     /* A conversation opened again may have commands that its earlier opening left running in this app-server; they
@@ -758,4 +860,4 @@ function createConversation(opts) {
   };
 }
 
-module.exports = { createConversation, MODES, modelIdOf, scriptOf, markNotices, NOTICE_HEAD };
+module.exports = { createConversation, MODES, MODE_SETTINGS, CUSTOM, modeOf, modelIdOf, scriptOf, markNotices, NOTICE_HEAD };

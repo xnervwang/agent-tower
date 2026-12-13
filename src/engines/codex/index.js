@@ -25,7 +25,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { startAppServer } = require('./app-server');
-const { createConversation } = require('./conversation');
+const { createConversation, MODE_SETTINGS } = require('./conversation');
 const { readWhole } = require('./history-read');
 const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./mapper');
 const { lockHolders, holderOfThread, isUnder, isHeldError, seesLocks, pidAlive, HOST_ENV, HOSTS_DIR } = require('./holders');
@@ -64,6 +64,10 @@ const NO_RECORD = /no rollout found/i;
 const ARCHIVED = /\bis archived\b/i;
 /* What thread/name/set answers for a thread Codex keeps nothing of on disk. */
 const NO_METADATA = /does not support metadata updates/i;
+/* The approval mode picked for a new conversation, kept in the engine's storage folder for the next one. */
+const MODE_FILE = 'codex-mode.json';
+/* The keys of config.toml that set how Codex asks for approval: with any of them, a new conversation takes them. */
+const APPROVAL_KEYS = Object.freeze(['approval_policy', 'sandbox_mode', 'approvals_reviewer', 'default_permissions']);
 /* How long a listing waits for the fields a part reads for a row it has not read before (a goal, say); what comes
    later reaches the list with the next onDidChangeSessions. */
 const ROW_FIELDS_WAIT_MS = 1500;
@@ -337,8 +341,41 @@ function createEngine(ctx = {}) {
     return { ...info, contextWindow: w.ofModel(id, windowFor(settings.contextWindow, id)) || 0 };
   }
 
-  /* The approval policy and sandbox an answer to thread/start or thread/resume reports. */
-  const policyOf = (r) => (r && r.approvalPolicy ? { approvalPolicy: r.approvalPolicy, sandbox: r.sandbox || null } : null);
+  /* The approval settings an answer to thread/start, thread/resume or thread/fork reports: { approvalPolicy, sandbox,
+     approvalsReviewer, profile? }. */
+  const policyOf = (r) => (r && r.approvalPolicy ? { approvalPolicy: r.approvalPolicy, sandbox: r.sandbox || null, approvalsReviewer: r.approvalsReviewer || 'user',
+    ...(r.activePermissionProfile && r.activePermissionProfile.id ? { profile: String(r.activePermissionProfile.id) } : {}) } : null);
+  /* The mode picked last in a conversation not yet sent a message, or ''. */
+  const modeFile = ctx.storageDir ? path.join(ctx.storageDir, MODE_FILE) : '';
+  let keptMode = null;
+  const readMode = () => {
+    if (keptMode !== null) return keptMode;
+    keptMode = '';
+    try { const d = JSON.parse(fs.readFileSync(modeFile, 'utf8')); if (d && MODE_SETTINGS[d.mode]) keptMode = d.mode; } catch (_) { /* none kept */ }
+    return keptMode;
+  };
+  const keepMode = (m) => {
+    if (!MODE_SETTINGS[m] || readMode() === m) return;
+    keptMode = m;
+    if (!modeFile) return;
+    try { fs.mkdirSync(path.dirname(modeFile), { recursive: true }); fs.writeFileSync(modeFile, JSON.stringify({ mode: m })); } catch (e) { log(`the mode for new conversations could not be kept: ${e.message}`); }
+  };
+  /*
+   * The approval settings a new conversation in `cwd` starts with, as Codex's panel picks them: the mode picked last for
+   * a new conversation; else none, when config.toml sets how Codex asks (Codex then applies it); else Ask for approval.
+   */
+  async function startSettings(s, cwd) {
+    const kept = readMode();
+    if (kept) return MODE_SETTINGS[kept];
+    /* Read once for each app-server and folder: a project's .codex/config.toml can set its own. */
+    if (!s._approvalConfig) s._approvalConfig = new Map();
+    if (!s._approvalConfig.has(cwd)) {
+      s._approvalConfig.set(cwd, s.request('config/read', cwd ? { cwd } : {}).then((r) => (r && r.config) || null, (e) => { log(`config/read for the approval settings: ${e.message}`); return null; }));
+    }
+    const config = await s._approvalConfig.get(cwd);
+    if (config && APPROVAL_KEYS.some((k) => config[k] != null)) return null;
+    return MODE_SETTINGS.ask;
+  }
   /* The model each conversation last ran with, as the list and the requests that opened it said. */
   const threadModels = new Map();
   const noteModel = (id, model) => { if (id && model) threadModels.set(String(id), String(model).replace(/^codex\//, '')); };
@@ -394,6 +431,7 @@ function createEngine(ctx = {}) {
     const conv = createConversation({
       server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, policy: extra.policy, log, models: () => models,
       windowSent: windowSentOf(extra.config),
+      keepMode,
       windowNow: () => { const w = windows(); return w ? w.now(conv) : 0; },
       channel: channelName,
       channels: () => channelsOf().map((c) => c.name),
@@ -568,7 +606,8 @@ function createEngine(ctx = {}) {
          sent no message says it was started as one. */
       const def = models.find((m) => m && m.isDefault);
       const config = await openConfig(s, model || (def ? String(def.model || def.id || '') : ''));
-      const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(config ? { config } : {}) });
+      const approval = await startSettings(s, cwd);
+      const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(config ? { config } : {}), ...(approval || {}) });
       noteModel(r.thread && r.thread.id, r.model || model);
       const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '', policy: policyOf(r), config });
       unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.temporary === true });
