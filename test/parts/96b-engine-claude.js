@@ -1,0 +1,677 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Claude Code engine (src/engines/claude/): what it starts the program with, the stream-json protocol, the
+ * program's messages as agent events, Claude Code's transcripts, and the engine's conversations against a stand-in
+ * program (fakeProgram below, run by Node). The messages are shaped like those of Claude Code 2.1.346 run with
+ * --include-partial-messages and --replay-user-messages, with made-up ids.
+ */
+const fs = require('fs');
+const path = require('path');
+const { PassThrough } = require('stream');
+
+/*
+ * The stand-in for the claude program, written to a file and run by Node. It answers the control requests the engine
+ * sends and plays one turn per user message, chosen by the message's text:
+ *
+ *   tool: <command>   a Bash call that asks for permission; allowed it prints <command>'s words, denied it fails
+ *   ask               an AskUserQuestion call; the reply names the answer it was given
+ *   subagent          a Task call whose subagent replies, then the call's result
+ *   slow              text every 100 ms until interrupted
+ *   fail              a turn that ends with a throttling error
+ *   crash             the process exits in the middle of the turn, with a word on stderr
+ *   anything else     the reply "echo: <text>", streamed in two parts
+ *
+ * Its arguments, its folder and a few variables are appended to FAKE_CLAUDE_LOG as one JSON line per start.
+ */
+function fakeProgram() {
+  const fs = require('fs');
+
+  const args = process.argv.slice(2);
+  const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : ''; };
+  const sessionId = opt('--resume') || opt('--session-id') || '00000000-0000-4000-8000-000000000000';
+  let model = opt('--model') || 'claude-fake-1';
+  if (process.env.FAKE_CLAUDE_LOG) {
+    const env = {};
+    for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'FAKE_CHANNEL']) env[k] = process.env[k] === undefined ? null : process.env[k];
+    fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, args, env, cwd: process.cwd() }) + '\n');
+  }
+
+  let seq = 0, cost = 0, interrupted = false;
+  const id = (p) => `${p}_fake_${++seq}`;
+  const out = (m) => process.stdout.write(JSON.stringify(m) + '\n');
+  const base = () => ({ session_id: sessionId, uuid: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}` });
+  const pendingAnswers = new Map();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /* Asks the adapter; a denial that also interrupts (as the adapter sends when a turn is stopped) stops the turn. */
+  function ask(request) {
+    const requestId = id('perm');
+    out({ type: 'control_request', request_id: requestId, request });
+    return new Promise((resolve) => pendingAnswers.set(requestId, resolve)).then((r) => { if (r && r.interrupt) interrupted = true; return r; });
+  }
+
+  function streamText(msgId, index, text, parent = null) {
+    out({ type: 'stream_event', event: { type: 'content_block_start', index, content_block: { type: 'text', text: '' } }, parent_tool_use_id: parent, api_message_id: msgId, ...base() });
+    const half = Math.ceil(text.length / 2);
+    for (const part of [text.slice(0, half), text.slice(half)]) {
+      if (part) out({ type: 'stream_event', event: { type: 'content_block_delta', index, delta: { type: 'text_delta', text: part } }, parent_tool_use_id: parent, api_message_id: msgId, ...base() });
+    }
+    out({ type: 'assistant', message: { model, id: msgId, type: 'message', role: 'assistant', content: [{ type: 'text', text }] }, parent_tool_use_id: parent, ...base() });
+    out({ type: 'stream_event', event: { type: 'content_block_stop', index }, parent_tool_use_id: parent, api_message_id: msgId, ...base() });
+  }
+
+  function call(msgId, stop, usage = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 }) {
+    out({ type: 'stream_event', event: { type: 'message_delta', delta: { stop_reason: stop }, usage }, parent_tool_use_id: null, api_message_id: msgId, ...base() });
+    out({ type: 'stream_event', event: { type: 'message_stop' }, parent_tool_use_id: null, api_message_id: msgId, ...base() });
+  }
+
+  function result(fields = {}) {
+    cost += 0.01;
+    out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: Number(cost.toFixed(4)),
+      usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 },
+      modelUsage: { [model]: { contextWindow: 200000, costUSD: cost } }, num_turns: 1, result: '', ...base(), ...fields });
+  }
+
+  async function turn(text) {
+    out({ type: 'system', subtype: 'init', model, permissionMode: 'default', tools: ['Bash', 'Task', 'AskUserQuestion'], cwd: process.cwd(), ...base() });
+    interrupted = false;
+    const msgId = id('msg');
+    out({ type: 'stream_event', event: { type: 'message_start', message: { model, id: msgId, role: 'assistant', content: [] } }, parent_tool_use_id: null, api_message_id: msgId, ...base() });
+    if (text.startsWith('tool:')) {
+      const command = text.slice(5).trim();
+      const toolId = id('toolu');
+      out({ type: 'assistant', message: { model, id: msgId, role: 'assistant', content: [{ type: 'tool_use', id: toolId, name: 'Bash', input: { command, description: 'Run the command' } }] }, parent_tool_use_id: null, ...base() });
+      call(msgId, 'tool_use');
+      const r = await ask({ subtype: 'can_use_tool', tool_name: 'Bash', display_name: 'Bash', input: { command, description: 'Run the command' }, description: 'Run the command',
+        permission_suggestions: [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: command }], behavior: 'allow', destination: 'session' }], tool_use_id: toolId });
+      if (interrupted) return interruptedEnd();
+      const allowed = r && r.behavior === 'allow';
+      out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: allowed ? command.replace(/^echo\s+/, '') : String(r && r.message || 'denied'), is_error: !allowed }] },
+        parent_tool_use_id: null, ...base(), tool_use_result: { stdout: allowed ? command : '' } });
+      const next = id('msg');
+      streamText(next, 0, allowed ? `ran it${r.updatedPermissions && r.updatedPermissions.length ? ' and kept the rule' : ''}` : 'it was denied');
+      call(next, 'end_turn');
+      return result();
+    }
+    if (text === 'ask') {
+      const toolId = id('toolu');
+      const questions = [{ question: 'Which colour?', header: 'Colour', options: [{ label: 'Red', description: 'warm' }, { label: 'Blue', description: 'cold' }], multiSelect: false }];
+      out({ type: 'assistant', message: { model, id: msgId, role: 'assistant', content: [{ type: 'tool_use', id: toolId, name: 'AskUserQuestion', input: { questions } }] }, parent_tool_use_id: null, ...base() });
+      const r = await ask({ subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: { questions }, tool_use_id: toolId });
+      if (interrupted) return interruptedEnd();
+      const answer = r && r.behavior === 'allow' && r.updatedInput && r.updatedInput.answers ? r.updatedInput.answers['Which colour?'] : 'none';
+      out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: `answer: ${answer}`, is_error: !(r && r.behavior === 'allow') }] }, parent_tool_use_id: null, ...base() });
+      const next = id('msg');
+      streamText(next, 0, `you chose ${answer}`);
+      call(next, 'end_turn');
+      return result();
+    }
+    if (text === 'subagent') {
+      const toolId = id('toolu');
+      out({ type: 'assistant', message: { model, id: msgId, role: 'assistant', content: [{ type: 'tool_use', id: toolId, name: 'Task', input: { description: 'Look around', prompt: 'look', subagent_type: 'general-purpose' } }] }, parent_tool_use_id: null, ...base() });
+      call(msgId, 'tool_use');
+      const sub = id('msg');
+      streamText(sub, 0, 'found two files', toolId);
+      out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: [{ type: 'text', text: 'two files' }] }] }, parent_tool_use_id: null, ...base() });
+      const next = id('msg');
+      streamText(next, 0, 'the subagent found two files');
+      call(next, 'end_turn');
+      return result();
+    }
+    if (text === 'slow') {
+      out({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, parent_tool_use_id: null, api_message_id: msgId, ...base() });
+      for (let i = 1; i <= 100 && !interrupted; i++) {
+        out({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: `${i} ` } }, parent_tool_use_id: null, api_message_id: msgId, ...base() });
+        await sleep(100);
+      }
+      return interruptedEnd();
+    }
+    if (text === 'fail') {
+      return result({ subtype: 'error_during_execution', is_error: true, stop_reason: null, terminal_reason: 'api_error', api_error_status: 429, errors: ['Too many requests'] });
+    }
+    if (text === 'crash') {
+      process.stderr.write('fake: lost the connection to the model\n');
+      process.exit(3);
+    }
+    streamText(msgId, 0, `echo: ${text}`);
+    call(msgId, 'end_turn');
+    return result();
+  }
+
+  function interruptedEnd() {
+    out({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: '[Request interrupted by user]' }] }, parent_tool_use_id: null, ...base() });
+    result({ subtype: 'error_during_execution', is_error: true, stop_reason: null, terminal_reason: 'aborted_streaming' });
+  }
+
+  let busy = Promise.resolve();
+  function onControl(m) {
+    const req = m.request || {};
+    const ok = (response) => out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
+    if (req.subtype === 'initialize') {
+      ok({ commands: [{ name: 'review', description: 'Review the changes', argumentHint: '' }],
+        models: [{ value: 'default', resolvedModel: 'claude-fake-1', displayName: 'Default', description: 'The default model', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high'] },
+          { value: 'claude-fake-2', resolvedModel: 'claude-fake-2', displayName: 'Fake Two', description: 'Another model', supportsEffort: false }],
+        current_permission_mode: 'default', account: { apiProvider: 'firstParty' }, claude_code_version: '2.1.346', pid: process.pid });
+    } else if (req.subtype === 'set_model') {
+      if (req.model === 'restricted') out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: 'Model "restricted" is restricted by your organization\'s settings.', error_code: 'restricted_by_org' } });
+      else { model = req.model; ok({}); }
+    } else if (req.subtype === 'interrupt') {
+      interrupted = true;
+      for (const [rid, resolve] of pendingAnswers) { pendingAnswers.delete(rid); out({ type: 'control_cancel_request', request_id: rid }); resolve(null); }
+      ok({ still_queued: [] });
+    } else if (req.subtype === 'apply_flag_settings' || req.subtype === 'set_permission_mode') ok({});
+    else out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: `Unsupported: ${req.subtype}` } });
+  }
+
+  let buf = '';
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', (d) => {
+    buf += d;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i); buf = buf.slice(i + 1);
+      if (!line.trim()) continue;
+      const m = JSON.parse(line);
+      if (m.type === 'control_request') onControl(m);
+      else if (m.type === 'control_response') {
+        const resolve = pendingAnswers.get(m.response.request_id);
+        if (resolve) { pendingAnswers.delete(m.response.request_id); resolve(m.response.response); }
+      } else if (m.type === 'user') {
+        const text = (m.message.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+        out({ type: 'user', message: m.message, parent_tool_use_id: null, ...base(), isReplay: true });
+        busy = busy.then(() => turn(text));
+      }
+    }
+  });
+  process.stdin.on('end', () => { busy.then(() => process.exit(0)); });
+}
+
+/* The stream-json protocol */
+async function protocolPart({ eq, ok, bad, tmp, wait, root }) {
+  const { createProtocol } = require(path.join(root, 'src', 'engines', 'claude', 'protocol.js'));
+  const pair = (extra = {}) => {
+    const output = new PassThrough(), input = new PassThrough();
+    const sent = [], messages = [], noise = [];
+    let closed = 0;
+    input.setEncoding('utf8');
+    input.on('data', (d) => { for (const l of String(d).split('\n')) if (l) sent.push(JSON.parse(l)); });
+    const p = createProtocol({ output, input, onMessage: (m) => messages.push(m), onNoise: (l) => noise.push(l), onClose: () => { closed++; }, ...extra });
+    return { p, output, sent, messages, noise, closedCount: () => closed };
+  };
+
+  /* Lines */
+  {
+    const t = pair();
+    t.output.write('{"type":"system","subtype":"init","session_id"');
+    t.output.write(':"s1"}\n{"type":"assistant"}\r\n not json\n');
+    await wait(10);
+    eq([t.messages.map((m) => m.type), t.noise], [['system', 'assistant'], ['not json']], 'a message split across chunks is read whole, CRLF is fine, and a line that is not JSON is noise');
+  }
+
+  /* Requests from here */
+  {
+    const t = pair();
+    const a = t.p.request('initialize', { hooks: null });
+    const b = t.p.request('set_model', { model: 'x' });
+    await wait(10);
+    eq(t.sent.map((m) => [m.type, m.request.subtype]), [['control_request', 'initialize'], ['control_request', 'set_model']], 'each request goes out as a control_request');
+    const [ia, ib] = t.sent.map((m) => m.request_id);
+    t.output.write(JSON.stringify({ type: 'control_response', response: { subtype: 'error', request_id: ib, error: 'Model "x" is restricted', error_code: 'restricted_by_org', model: 'y' } }) + '\n');
+    t.output.write(JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: ia, response: { models: [1] } } }) + '\n');
+    const got = await a;
+    const err = await b.catch((e) => e);
+    eq([got, err.message, err.code, err.model, ia !== ib, t.p.waiting], [{ models: [1] }, 'Model "x" is restricted', 'restricted_by_org', 'y', true, 0],
+      'a success resolves with its response and an error rejects with its words, code and fields, whatever the order');
+    const slow = await t.p.request('interrupt', {}, { timeout: 30 }).catch((e) => e.code);
+    eq(slow, 'timeout', 'a request with no answer in time is rejected');
+  }
+
+  /* Requests from the program */
+  {
+    const t = pair();
+    let seen = null;
+    t.p.handle('can_use_tool', async (req, ctx) => { seen = [req.tool_name, ctx.requestId]; return { behavior: 'allow', updatedInput: req.input }; });
+    t.p.handle('slow_one', (req, ctx) => new Promise((resolve) => ctx.signal.addEventListener('abort', () => resolve({ late: true }))));
+    t.p.handle('broken', () => { throw new Error('no good'); });
+    for (const [rid, subtype] of [['r1', 'can_use_tool'], ['r2', 'unknown_thing'], ['r3', 'broken'], ['r4', 'slow_one']]) {
+      t.output.write(JSON.stringify({ type: 'control_request', request_id: rid, request: { subtype, tool_name: 'Bash', input: { command: 'ls' } } }) + '\n');
+    }
+    t.output.write(JSON.stringify({ type: 'control_cancel_request', request_id: 'r4' }) + '\n');
+    await wait(20);
+    const answers = t.sent.map((m) => [m.response.request_id, m.response.subtype, m.response.response || m.response.error]).sort((x, y) => (x[0] < y[0] ? -1 : 1));
+    eq([seen, answers], [['Bash', 'r1'], [['r1', 'success', { behavior: 'allow', updatedInput: { command: 'ls' } }], ['r2', 'error', 'Unsupported control request: unknown_thing'], ['r3', 'error', 'no good']]],
+      'a handler\'s result is the success response; an unknown subtype and a handler that throws get an error; a cancelled one gets nothing');
+  }
+
+  /* The end */
+  {
+    const t = pair();
+    const pending = t.p.request('initialize');
+    t.output.end();
+    const e = await pending.catch((x) => x.code);
+    const after = await t.p.request('interrupt').catch((x) => x.code);
+    eq([e, after, t.p.closed, t.closedCount(), t.p.send({ type: 'user' })], ['closed', 'closed', true, 1, false],
+      'when the output ends, pending requests are rejected, new ones fail, nothing more is sent, and onClose runs once');
+  }
+}
+
+/* Messages as agent events */
+async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
+  const M = require(path.join(root, 'src', 'engines', 'claude', 'mapper.js'));
+  const S = '5b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+  const T = '2026-12-01T10:00:00.000Z', AT = Date.parse(T);
+  const se = (event, msgId, parent = null) => ({ type: 'stream_event', event, session_id: S, parent_tool_use_id: parent, api_message_id: msgId });
+  const assistant = (msgId, block, parent = null) => ({ type: 'assistant', message: { model: 'claude-x', id: msgId, role: 'assistant', content: [block] }, parent_tool_use_id: parent, session_id: S, timestamp: T });
+  const feedAll = (m, msgs) => msgs.flatMap((x) => m.feed(x));
+  const types = (evs) => evs.map((e) => e.type);
+
+  /* A turn begun here: thinking, a tool call, its result, then text */
+  {
+    const m = M.createMapper({ now: () => AT });
+    m.feed({ type: 'system', subtype: 'init', session_id: S, model: 'claude-x', permissionMode: 'default', tools: ['Bash'] });
+    m.startTurn('t1');
+    const evs = feedAll(m, [
+      { type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'run it' }] }, session_id: S, parent_tool_use_id: null, uuid: 'u-1', timestamp: T, isReplay: true },
+      se({ type: 'message_start', message: { model: 'claude-x', id: 'm1' } }, 'm1'),
+      se({ type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } }, 'm1'),
+      se({ type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'Let me ' } }, 'm1'),
+      se({ type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'run it.' } }, 'm1'),
+      se({ type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'sig' } }, 'm1'),
+      assistant('m1', { type: 'thinking', thinking: 'Let me run it.', signature: 'sig' }),
+      se({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'tu1', name: 'Bash', input: {} } }, 'm1'),
+      se({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"command":"ls"}' } }, 'm1'),
+      assistant('m1', { type: 'tool_use', id: 'tu1', name: 'Bash', input: { command: 'ls', description: 'List' } }),
+      se({ type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { input_tokens: 2, cache_read_input_tokens: 1000, cache_creation_input_tokens: 50, output_tokens: 8 } }, 'm1'),
+      { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu1', content: 'a.txt', is_error: false }] }, session_id: S, parent_tool_use_id: null, uuid: 'u-2', timestamp: T },
+      se({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, 'm2'),
+      se({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'There is ' } }, 'm2'),
+      se({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'a.txt.' } }, 'm2'),
+      assistant('m2', { type: 'text', text: 'There is a.txt.' }),
+      se({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { input_tokens: 3, cache_read_input_tokens: 1100, cache_creation_input_tokens: 0, output_tokens: 6 } }, 'm2'),
+      { type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: 0.25, session_id: S,
+        usage: { input_tokens: 5, output_tokens: 14, cache_read_input_tokens: 2100, cache_creation_input_tokens: 50 }, modelUsage: { 'claude-x': { contextWindow: 200000 } } },
+    ]);
+    eq(types(evs), ['userMessage', 'reasoning', 'reasoning', 'toolCall', 'usage', 'toolResult', 'text', 'text', 'usage', 'usage', 'turnEnd'],
+      'reasoning and text come from the deltas and not again from the whole blocks, the tool call from the whole block, its result from the user message');
+    const by = (t) => evs.filter((e) => e.type === t);
+    eq([by('userMessage')[0], by('toolCall')[0], by('toolResult')[0]],
+      [{ type: 'userMessage', text: 'run it', at: AT, messageId: 'u-1' }, { type: 'toolCall', id: 'tu1', name: 'Bash', input: { command: 'ls', description: 'List' }, at: AT },
+        { type: 'toolResult', id: 'tu1', content: 'a.txt', isError: false, at: AT }],
+      'the echoed message keeps its id, and the tool call and result carry the call\'s id');
+    const last = by('usage').pop();
+    eq([by('usage')[0].contextUsed, last.costUsd, last.contextUsed, last.contextWindow, by('turnEnd')[0]],
+      [1060, 0.25, 1109, 200000, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: AT }],
+      'usage gives the context each call took, and the result the cost and the model\'s context window; the turn ends with its own id');
+    const second = feedAll(m, [{ type: 'result', subtype: 'success', stop_reason: 'end_turn', total_cost_usd: 0.4, usage: {}, session_id: S }]);
+    eq([second.find((e) => e.type === 'usage').costUsd.toFixed(2), second[0].type, second[0].unsolicited],
+      ['0.15', 'turnStart', true], 'the next result\'s cost is what the turn added; a turn the program began itself starts as unsolicited');
+  }
+
+  /* Without partial messages the whole blocks are the text */
+  {
+    const m = M.createMapper({ now: () => AT });
+    m.startTurn('t2');
+    const evs = feedAll(m, [assistant('m9', { type: 'text', text: 'Hello' }), assistant('m9', { type: 'thinking', thinking: 'hm' })]);
+    eq(evs.map((e) => [e.type, e.delta]), [['text', 'Hello'], ['reasoning', 'hm']], 'a message that streamed no deltas gives its whole blocks');
+  }
+
+  /* Endings */
+  {
+    const m = M.createMapper({ now: () => AT });
+    m.startTurn('t3');
+    m.interrupted();
+    const a = feedAll(m, [
+      { type: 'user', message: { role: 'user', content: [{ type: 'text', text: '[Request interrupted by user]' }] }, session_id: S, parent_tool_use_id: null },
+      { type: 'result', subtype: 'error_during_execution', is_error: true, stop_reason: null, terminal_reason: 'aborted_streaming', total_cost_usd: 0, usage: {} },
+    ]);
+    eq([types(a), a.pop().reason], [['usage', 'turnEnd'], 'aborted'], 'a stopped turn leaves no message for its note and ends as aborted');
+    const end = (fields) => { const x = M.createMapper({ now: () => AT }); x.startTurn('t'); return feedAll(x, [{ type: 'result', usage: {}, ...fields }]).pop(); };
+    eq([end({ subtype: 'success', stop_reason: 'max_tokens' }).reason, end({ subtype: 'success', stop_reason: 'refusal' }).reason,
+      end({ subtype: 'success', terminal_reason: 'aborted_tools' }).reason],
+    ['maxTokens', 'refused', 'aborted'], 'the stop reason maps to the turn\'s end, and an aborted ending is aborted whoever stopped it');
+    const kinds = [
+      { api_error_status: 429, errors: ['Too many requests'] }, { api_error_status: 401, result: 'Invalid credentials' }, { api_error_status: 400, result: 'prompt is too long: 300000 tokens' },
+      { api_error_status: 400, result: 'bad field' }, { api_error_status: 529, result: 'Overloaded' }, { result: 'Not logged in · Please run /login' },
+    ].map((f) => { const e = end({ subtype: 'error_during_execution', is_error: true, ...f }); return [e.reason, e.error.kind]; });
+    eq(kinds, [['error', 'throttled'], ['error', 'auth'], ['error', 'contextTooLong'], ['error', 'badRequest'], ['error', 'unavailable'], ['error', 'auth']],
+      'a failed turn names the kind of error by the status of the model call and the program\'s words');
+  }
+
+  /* A subagent */
+  {
+    const m = M.createMapper({ now: () => AT });
+    m.startTurn('t4');
+    const evs = feedAll(m, [
+      assistant('m1', { type: 'tool_use', id: 'task1', name: 'Task', input: { description: 'Find files', prompt: 'find', subagent_type: 'general-purpose' } }),
+      se({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'found 2' } }, 's1', 'task1'),
+      assistant('s2', { type: 'tool_use', id: 'inner', name: 'Glob', input: { pattern: '*' } }, 'task1'),
+      { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'task1', content: [{ type: 'text', text: 'two files' }] }] }, session_id: S, parent_tool_use_id: null },
+    ]);
+    eq(evs.map((e) => [e.type, e.childId || e.id, e.status || '', e.event ? e.event.type : '']),
+      [['toolCall', 'task1', '', ''], ['subagent', 'task1', 'running', ''], ['subagent', 'task1', 'running', 'text'], ['subagent', 'task1', 'running', 'toolCall'],
+        ['toolResult', 'task1', '', ''], ['subagent', 'task1', 'done', '']],
+    'a Task call starts a subagent titled by its description; its own text and calls are its events; its result ends it');
+    eq(evs[1].title, 'Find files', 'the subagent is titled by the call\'s description');
+  }
+
+  /* System messages */
+  {
+    const m = M.createMapper({ now: () => AT });
+    const evs = feedAll(m, [
+      { type: 'system', subtype: 'commands_changed', commands: [{ name: 'review', description: 'Review', argumentHint: '' }, { description: 'nameless' }] },
+      { type: 'system', subtype: 'status', status: 'compacting' }, { type: 'system', subtype: 'status', status: 'requesting' },
+      { type: 'system', subtype: 'compact_boundary', uuid: 'cb1' },
+      { type: 'system', subtype: 'api_retry', attempt: 2, retry_delay_ms: 4000, error_status: 529, timestamp: T },
+      { type: 'system', subtype: 'informational', content: 'Model "x" is restricted. Using y instead.', level: 'warning', timestamp: T },
+      { type: 'system', subtype: 'hook_started', hook_name: 'SessionStart:startup' },
+    ]);
+    eq(evs, [{ type: 'commands', commands: [{ name: 'review', description: 'Review' }] }, { type: 'compaction', status: 'running' },
+      { type: 'compaction', status: 'completed', id: 'cb1' }, { type: 'retry', attempt: 2, at: AT, waitMs: 4000, error: { kind: 'unavailable', message: 'Claude Code ended the turn with an error.' } },
+      { type: 'notice', level: 'warning', text: 'Model "x" is restricted. Using y instead.', at: AT }],
+    'commands, compaction, retries and the program\'s warnings become events, and hook messages none');
+  }
+
+  /* Permission requests */
+  {
+    const kinds = [
+      { tool_name: 'Write', input: { file_path: '/w/a.txt', content: 'hi' }, description: 'a.txt' },
+      { tool_name: 'Edit', input: { file_path: '/w/b.js', old_string: 'x', new_string: 'y' } },
+      { tool_name: 'Bash', input: { command: 'rm -rf build', description: 'Remove the build' }, decision_reason: 'Not in the allow list' },
+      { tool_name: 'Read', input: { file_path: '/etc/hosts' }, blocked_path: '/etc/hosts' },
+      { tool_name: 'WebFetch', input: { url: 'https://example.com' } },
+    ].map(M.permissionOf);
+    eq(kinds.map((k) => [k.kind, k.path || k.command || '', k.summary]),
+      [['write', '/w/a.txt', 'a.txt'], ['edit', '/w/b.js', 'Edit'], ['command', 'rm -rf build', 'Remove the build'], ['read-outside', '/etc/hosts', 'Read'], ['other', '', 'WebFetch']],
+      'a write, an edit, a command, a read outside the folder and anything else are told apart, with their path or command');
+    eq([kinds[1].diff, kinds[4].detail], [{ path: '/w/b.js', before: 'x', after: 'y' }, '{"url":"https://example.com"}'], 'an edit carries its change and any other request its input');
+  }
+}
+
+/* Transcripts and other processes */
+async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
+  const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+  const config = tmp('claude-config');
+  const env = { CLAUDE_CONFIG_DIR: config };
+  const cwd = path.join(path.sep, 'work', 'my project.v2');
+  const dir = path.join(config, 'projects', S.projectName(cwd));
+  fs.mkdirSync(dir, { recursive: true });
+  const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222', C = '33333333-3333-4333-8333-333333333333';
+  const rec = (o) => JSON.stringify(o);
+  const user = (text, t, extra = {}) => rec({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] }, uuid: `u-${t}`, timestamp: `2026-12-01T10:0${t}:00.000Z`, cwd, ...extra });
+  const reply = (blocks, t) => rec({ type: 'assistant', message: { model: 'claude-x', role: 'assistant', content: blocks }, uuid: `a-${t}`, timestamp: `2026-12-01T10:0${t}:00.000Z`, cwd });
+  const result = (id, text, t) => rec({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text }] }, uuid: `r-${t}`, timestamp: `2026-12-01T10:0${t}:00.000Z`, cwd });
+  fs.writeFileSync(path.join(dir, `${A}.jsonl`), [
+    rec({ type: 'queue-operation', operation: 'enqueue', timestamp: '2026-12-01T10:00:00.000Z' }),
+    user('Context the model gets', 1, { isMeta: true }),
+    user('List the files', 1),
+    reply([{ type: 'thinking', thinking: 'ok' }, { type: 'tool_use', id: 'tu1', name: 'Bash', input: { command: 'ls' } }], 2),
+    result('tu1', 'a.txt', 3),
+    reply([{ type: 'text', text: 'There is a.txt.' }], 4),
+    rec({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'sub' }] }, isSidechain: true, timestamp: '2026-12-01T10:05:00.000Z' }),
+    rec({ type: 'system', subtype: 'compact_boundary', uuid: 'cb', timestamp: '2026-12-01T10:05:00.000Z' }),
+    user('[Request interrupted by user]', 5),
+    user('Now <b>bold</b> it', 6),
+    reply([{ type: 'text', text: 'Done.' }], 7),
+    rec({ type: 'ai-title', aiTitle: 'Files in the folder' }),
+  ].join('\n') + '\n');
+  fs.writeFileSync(path.join(dir, `${B}.jsonl`), [user('Second one', 8), reply([{ type: 'text', text: 'Hi' }], 9),
+    rec({ type: 'ai-title', aiTitle: 'Old title' }), rec({ type: 'custom-title', customTitle: 'Renamed' })].join('\n') + '\n');
+  fs.writeFileSync(path.join(dir, `${C}.jsonl`), rec({ type: 'queue-operation', operation: 'enqueue' }) + '\n');
+  fs.writeFileSync(path.join(dir, 'not-a-session.jsonl'), user('x', 1) + '\n');
+
+  eq(S.projectName(cwd), cwd.replace(/[^a-zA-Z0-9]/g, '-'), 'the project folder is named after the working folder, every other character a dash');
+  const listed = S.list(cwd, { env });
+  eq(listed.map((s) => [s.id, s.title, new Date(s.createdAt).toISOString().slice(11, 16), new Date(s.lastActiveAt).toISOString().slice(11, 16)]),
+    [[B, 'Renamed', '10:08', '10:09'], [A, 'Files in the folder', '10:00', '10:07']],
+    'the list has the conversations with messages, the last active first, started at their first record, titled by a rename, else the title Claude Code gave, else the first prompt');
+  eq([S.transcriptOf(A, { cwd, env }), S.transcriptOf(B, { env }), S.transcriptOf('nope', { env })], [path.join(dir, `${A}.jsonl`), path.join(dir, `${B}.jsonl`), ''],
+    'a transcript is found by its session id, in the working folder\'s project folder or any other');
+
+  const evs = S.historyOf(path.join(dir, `${A}.jsonl`));
+  eq(evs.map((e) => [e.type, e.turnId || e.text || e.delta || e.name || e.content || e.status || '']),
+    [['turnStart', 'replay-1'], ['userMessage', 'List the files'], ['reasoning', 'ok'], ['toolCall', 'Bash'], ['toolResult', 'a.txt'], ['text', 'There is a.txt.'],
+      ['compaction', 'completed'], ['turnEnd', 'replay-1'], ['turnStart', 'replay-2'], ['userMessage', 'Now <b>bold</b> it'], ['text', 'Done.'], ['turnEnd', 'replay-2']],
+    'the history replays each typed message as a turn with its replies and tools, leaves out model-only, subagent and interruption records, and marks the compaction');
+  eq([evs[0].modelId, evs[1].messageId], ['claude/claude-x', 'u-1'], 'a replayed turn names its model, and a message keeps its id');
+
+  {
+    const long = path.join(path.sep, 'x'.repeat(240));
+    const longDir = path.join(config, 'projects', S.projectName(long).slice(0, 200) + '-abc123');
+    fs.mkdirSync(longDir, { recursive: true });
+    eq(S.projectFolders(long, { env }), [longDir], 'a working folder whose name is too long is found by the first 200 characters and the hash after them');
+  }
+
+  {
+    const sessionsDir = path.join(config, 'sessions');
+    fs.mkdirSync(sessionsDir, { recursive: true });
+    fs.writeFileSync(path.join(sessionsDir, `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: A, kind: 'interactive', entrypoint: 'claude-vscode' }));
+    fs.writeFileSync(path.join(sessionsDir, '999999.json'), JSON.stringify({ pid: 999999, sessionId: B }));
+    eq([S.openElsewhere(A, { env }), S.openElsewhere(B, { env, alive: () => false }), S.openElsewhere(A, { env, ownPids: [process.pid] }), S.openElsewhere(C, { env })],
+      [{ pid: process.pid, kind: 'interactive', entrypoint: 'claude-vscode' }, null, null, null],
+      'a conversation is open elsewhere while a live process other than ours names it in the sessions folder');
+  }
+}
+
+/* Launching */
+async function launchPart({ eq, root }) {
+  const L = require(path.join(root, 'src', 'engines', 'claude', 'launch.js'));
+  const { launchOf } = require(path.join(root, 'src', 'engines', 'channels.js'));
+  const SID = '3f6c1a52-7d0e-4b8a-9c41-5e2d8b7a6f10';
+  const unix = { PATH: ['/opt/a', '/opt/b'].join(':') };
+  const has = (set) => (p) => set.includes(p);
+  eq([L.findProgram({ env: unix, platform: 'linux', exists: has([path.join('/opt/b', 'claude')]), fallbacks: [] }),
+    L.findProgram({ env: unix, platform: 'linux', fallbacks: ['/ext/claude'], exists: has(['/ext/claude']) }),
+    L.findProgram({ env: unix, platform: 'linux', exists: has([]), fallbacks: [] })],
+  [path.join('/opt/b', 'claude'), '/ext/claude', ''], 'the program is the first claude on PATH, else the one inside Claude Code\'s extension, else none');
+  const win = { PATH: ['C:\\tools', 'C:\\bin'].join(';'), PATHEXT: '.COM;.EXE;.CMD' };
+  eq(L.findProgram({ env: win, platform: 'win32', exists: has([path.join('C:\\bin', 'claude.cmd')]), fallbacks: [] }), path.join('C:\\bin', 'claude.cmd'), 'on Windows the extensions of PATHEXT are tried');
+  {
+    const home = path.join(path.sep, 'h');
+    const dirs = { [path.join(home, '.vscode', 'extensions')]: ['anthropic.claude-code-2.1.9-linux-x64', 'anthropic.claude-code-2.1.10-linux-x64', 'other.ext-1.0.0'],
+      [path.join(home, '.vscode-server', 'extensions')]: ['anthropic.claude-code-2.0.99-linux-x64'] };
+    const got = L.extensionPrograms({ home, platform: 'linux', readdir: (d) => { if (!dirs[d]) throw new Error('none'); return dirs[d]; } });
+    eq(got.map((p) => path.relative(home, p).split(path.sep).slice(0, 3).join('/')),
+      ['.vscode/extensions/anthropic.claude-code-2.1.10-linux-x64', '.vscode/extensions/anthropic.claude-code-2.1.9-linux-x64', '.vscode-server/extensions/anthropic.claude-code-2.0.99-linux-x64'],
+      'the programs inside Claude Code\'s VS Code extension are tried newest first');
+  }
+  const a = L.argsFor({ session: { id: SID }, model: 'sonnet', effort: 'high', permissionMode: 'acceptEdits' });
+  eq(a.slice(L.STREAM_ARGS.length), ['--session-id', SID, '--model', 'sonnet', '--effort', 'high', '--permission-mode', 'acceptEdits'],
+    'a new conversation starts with its session id, the model, effort and permission mode');
+  eq(L.argsFor({ session: { resume: SID, id: SID }, effort: 'huge', permissionMode: 'yolo' }).slice(L.STREAM_ARGS.length), ['--resume', SID],
+    'an existing conversation is resumed, and an effort or mode the program does not take is left out');
+  eq(['--include-partial-messages', '--permission-prompt-tool=stdio', '--setting-sources=user,project,local', '--replay-user-messages'].every((x) => L.STREAM_ARGS.includes(x)), true,
+    'the program streams partial messages, asks permission over stdio, reads the user\'s, project\'s and local settings, and echoes messages back');
+  const base = { PATH: '/bin', CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: SID, CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_CODE_USE_BEDROCK: '1', AWS_PROFILE: 'work' };
+  const clean = L.cleanEnv(base);
+  eq([clean.CLAUDECODE, clean.CLAUDE_CODE_SESSION_ID, clean.CLAUDE_CODE_ENTRYPOINT, clean.CLAUDE_CODE_USE_BEDROCK, clean.AWS_PROFILE], [undefined, undefined, undefined, '1', 'work'],
+    'the variables of a parent conversation are not passed on, and the rest are');
+  const l = launchOf({ name: 'Mine', program: '/opt/wrap', args: ['--aws-profile', 'test'], env: { AWS_REGION: 'us-west-2', AWS_PROFILE: 'other' } },
+    { program: '/found/claude', args: L.argsFor({ session: { resume: SID } }), baseEnv: clean });
+  eq([l.command, l.args.slice(0, 3), l.args.slice(-2), l.env.AWS_REGION, l.env.AWS_PROFILE], ['/opt/wrap', ['--aws-profile', 'test', '--output-format'], ['--resume', SID], 'us-west-2', 'other'],
+    'a channel\'s program, arguments (before the engine\'s) and variables (over the extension\'s) are used');
+}
+
+/* The engine and its conversations, against the stand-in program */
+async function enginePart({ eq, ok, bad, tmp, wait, root }) {
+  const { createEngine } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
+  const { contentOf } = require(path.join(root, 'src', 'engines', 'claude', 'conversation.js'));
+  const fakeDir = tmp('claude-fake');
+  const fake = path.join(fakeDir, 'fake-claude.js');
+  fs.writeFileSync(fake, `'use strict';\n(${fakeProgram.toString()})();\n`);
+  const config = tmp('claude-conv-config');
+  const log = path.join(tmp('claude-conv-log'), 'starts.jsonl');
+  const channel = (name) => ({ name, program: process.execPath, args: [fake], env: { FAKE_CLAUDE_LOG: log, FAKE_CHANNEL: name } });
+  let chans = [channel('Fake')];
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: config, CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: '99999999-9999-4999-8999-999999999999' };
+  const storageDir = tmp('claude-storage');
+  const engine = createEngine({ env, storageDir, channels: () => chans, log: () => {} });
+  const cwd = tmp('claude-conv-cwd');
+  const starts = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((x) => JSON.parse(x)) : []);
+  const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} timed out`)), ms))]);
+
+  eq([engine.id, engine.label, engine.loginArgs, (await engine.listModels()).map((m) => [m.id, m.providerId, m.known])],
+    ['claude', 'Claude Code', ['auth', 'login'], [['claude/default', 'claude', false], ['claude/opus', 'claude', false], ['claude/sonnet', 'claude', false], ['claude/haiku', 'claude', false]]],
+    'before any conversation has started, the models are the program\'s aliases, not known');
+  const changes = [];
+  const sub = engine.onDidChangeSessions((x) => changes.push(x));
+  const c = await engine.createSession(cwd, {});
+  const events = [];
+  c.on((ev) => events.push(ev));
+  const since = (n) => events.slice(n);
+  try {
+    {
+      const end = await withTimeout(c.send('hello'), 20000, 'the first message');
+      const evs = since(0);
+      const text = evs.filter((e) => e.type === 'text').map((e) => e.delta).join('');
+      eq([c.engine, end.type, end.reason, text, evs[0].type, evs.filter((e) => e.type === 'userMessage').map((e) => e.text)], ['claude', 'turnEnd', 'endTurn', 'echo: hello', 'turnStart', ['hello']],
+        'a message starts a turn, its echo is the user\'s message, the reply streams, and send() resolves with the turn\'s end');
+      const s = starts()[0] || { args: [], env: {} };
+      eq([s.args.slice(s.args.indexOf('--session-id'), s.args.indexOf('--session-id') + 2), s.env.CLAUDECODE, s.env.CLAUDE_CODE_SESSION_ID, s.env.FAKE_CHANNEL, s.cwd === fs.realpathSync(cwd)],
+        [['--session-id', c.id], null, null, 'Fake', true], 'a new conversation starts the channel\'s program with the id chosen here, in its folder, without a parent conversation\'s variables');
+      eq([c.commands(), c.options().map((o) => [o.id, o.values.map((v) => v.value).join(',')]), c.getModel(), c.status],
+        [[{ name: 'review', description: 'Review the changes' }], [['effort', 'low,medium,high'], ['mode', 'default,acceptEdits,plan,auto,bypassPermissions']], 'claude/claude-fake-1', 'idle'],
+        'the commands and models the program announced give the slash commands, the effort levels of the model and the permission modes; one channel offers no choice of it');
+      const usage = evs.filter((e) => e.type === 'usage').pop();
+      eq([usage.costUsd, usage.contextWindow], [0.01, 200000], 'the turn\'s cost and the model\'s context window are reported');
+      const models = await engine.listModels();
+      eq(models.map((m) => [m.id, m.name, m.known, m.supports.reasoning]), [['claude/default', 'Default', true, 'effort'], ['claude/claude-fake-2', 'Fake Two', true, 'none']],
+        'once a conversation has started, the models are those the program announced, kept for later');
+      const listed = await engine.listSessions();
+      eq([listed.length, listed[0].id, listed[0].status, listed[0].channel, changes.some((x) => !x.sessionId), changes.some((x) => x.sessionId === c.id), await engine.owns(c.id)],
+        [1, c.id, 'idle', 'Fake', true, true, true], 'the conversation is listed, the list hears of it and of its changes, and the engine owns its id');
+    }
+
+    for (const [decision, reply, isError] of [['allowOnce', 'ran it', false], ['allowSession', 'ran it and kept the rule', false], ['deny', 'it was denied', true]]) {
+      const n = events.length;
+      const off = c.on((ev) => {
+        if (ev.type !== 'permission') return;
+        if (ev.request.kind === 'command' && ev.request.command === 'echo hi' && ev.request.tool === 'Bash' && ev.toolId && c.status === 'waiting' && c.waitingKind === 'permission') ok(`${decision}: the prompt names the command, the tool by its own name and the call, with the conversation waiting`);
+        else bad(`${decision}: the prompt is ${JSON.stringify(ev)}, the conversation ${c.status}`);
+        c.respondPermission(ev.requestId, decision);
+      });
+      await withTimeout(c.send('tool: echo hi'), 20000, decision);
+      off();
+      const evs = since(n);
+      const settled = evs.find((e) => e.type === 'permissionSettled');
+      const result = evs.find((e) => e.type === 'toolResult');
+      eq([evs.filter((e) => e.type === 'toolCall').map((e) => e.name), settled && settled.decision, result && result.isError, evs.filter((e) => e.type === 'text').map((e) => e.delta).join('')],
+        [['Bash'], decision, isError, reply], `${decision}: the tool call shows, the answer goes back, and the reply follows from it`);
+    }
+
+    {
+      const n = events.length;
+      const off = c.on((ev) => { if (ev.type === 'question') c.respondQuestion(ev.requestId, { action: 'accept', content: { q0: 'Blue' } }); });
+      await withTimeout(c.send('ask'), 20000, 'the question');
+      off();
+      const q = since(n).find((e) => e.type === 'question');
+      eq([q && q.message, q && q.schema.properties.q0.enum, since(n).filter((e) => e.type === 'text').map((e) => e.delta).join('')], ['Which colour?', ['Red', 'Blue'], 'you chose Blue'],
+        'AskUserQuestion is a question whose options are the form\'s choices, and the answer reaches the program');
+    }
+
+    {
+      const n = events.length;
+      await withTimeout(c.send('subagent'), 20000, 'the subagent');
+      eq(since(n).filter((e) => e.type === 'subagent').map((e) => [e.status, e.event ? e.event.type : '']), [['running', ''], ['running', 'text'], ['running', 'text'], ['done', '']],
+        'a subagent shows while it runs, with its own reply as it streams, and ends with its call');
+    }
+
+    {
+      const n = events.length;
+      const off = c.on((ev) => { if (ev.type === 'text' && c.status === 'working') { off(); c.abort(); } });
+      const end = await withTimeout(c.send('slow'), 20000, 'the stopped turn');
+      eq([end.reason, since(n).filter((e) => e.type === 'userMessage').length], ['aborted', 1], 'abort() stops the turn and it ends as aborted, without a message for the note it leaves');
+    }
+
+    {
+      await c.setModel('claude/claude-fake-2');
+      eq([c.getModel(), c.options().map((o) => o.id)], ['claude/claude-fake-2', ['mode']], 'a model is changed in the running program, and one without effort levels offers none');
+      const refused = await c.setModel('restricted').then(() => '', (e) => e.message);
+      eq([refused.includes('restricted by your organization'), c.getModel()], [true, 'claude/claude-fake-2'], 'a model the program refuses keeps the one in use and says why');
+      await c.setOption('mode', 'acceptEdits');
+      const err = await c.setOption('effort', 'huge').then(() => '', (e) => e.message);
+      eq([c.options().find((o) => o.id === 'mode').value, err], ['acceptEdits', 'Unknown effort: huge'], 'the permission mode changes, and an effort the program does not take is refused');
+    }
+
+    {
+      const end = await withTimeout(c.send('fail'), 20000, 'the failed turn');
+      eq([end.reason, end.error && end.error.kind], ['error', 'throttled'], 'a turn the model call failed ends with the kind of error');
+      const before = starts().length;
+      const crash = await withTimeout(c.send('crash'), 20000, 'the crash');
+      eq([crash.reason, crash.error && crash.error.message, c.running()], ['error', 'fake: lost the connection to the model', false],
+        'a program that dies in a turn ends the turn with what it wrote on stderr');
+      const again = await withTimeout(c.send('after'), 20000, 'the restart');
+      const s = starts().slice(before).pop() || { args: [] };
+      eq([again.reason, s.args.includes('--resume') && s.args[s.args.indexOf('--resume') + 1] === c.id, s.args[s.args.indexOf('--permission-mode') + 1], s.args[s.args.indexOf('--model') + 1]],
+        ['endTurn', true, 'acceptEdits', 'claude-fake-2'], 'the next message starts the program again on the same session, with the model and mode chosen');
+    }
+
+    {
+      chans = [channel('Fake'), channel('Other')];
+      eq(c.options()[0], { id: 'channel', name: 'Channel', value: 'Fake', values: [{ value: 'Fake', name: 'Fake' }, { value: 'Other', name: 'Other' }] },
+        'with more than one channel, the conversation offers the choice of it');
+      const before = starts().length;
+      await c.setOption('channel', 'Other');
+      await wait(300);
+      const end = await withTimeout(c.send('moved'), 20000, 'the change of channel');
+      const s = starts().slice(before).pop() || { args: [], env: {} };
+      eq([end.reason, s.env.FAKE_CHANNEL, s.args[s.args.indexOf('--resume') + 1] === c.id, c.channel()], ['endTurn', 'Other', true, 'Other'],
+        'a change of channel after the first message resumes the same conversation on the other channel');
+    }
+
+    {
+      const n = events.length;
+      const [a, b] = await withTimeout(Promise.all([c.send('one'), c.send('two')]), 20000, 'two messages');
+      eq([a.reason, b.reason, since(n).filter((e) => e.type === 'text').map((e) => e.delta).join('')], ['endTurn', 'endTurn', 'echo: oneecho: two'], 'a message sent while a turn runs waits for it');
+    }
+    eq([await engine.session(c.id, { cwd }) === c, await engine.runningElsewhere(c.id)], [true, ''], 'the engine hands out the conversation it runs, which is not running elsewhere');
+  } finally {
+    sub.dispose();
+    await engine.dispose();
+  }
+  await wait(300);
+  eq(c.running(), false, 'dispose() ends the engine\'s processes');
+
+  {
+    const other = '44444444-4444-4444-8444-444444444444';
+    fs.mkdirSync(path.join(config, 'sessions'), { recursive: true });
+    fs.writeFileSync(path.join(config, 'sessions', `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: other, kind: 'interactive', entrypoint: 'claude-vscode' }));
+    const e2 = createEngine({ env, storageDir, channels: () => [channel('Fake')] });
+    eq(await e2.runningElsewhere(other), 'Claude Code\'s panel', 'a conversation another process has open is named where it runs');
+    const before = starts().length;
+    const d = await e2.session(other, { cwd });
+    const end = await withTimeout(d.send('hi'), 10000, 'the refused start');
+    eq([end.reason, end.error && end.error.kind, /open in Claude Code's panel/.test(end.error && end.error.message), starts().length - before], ['error', 'permission', true, 0],
+      'and one that was handed out before is not started either, and its turn says why');
+    await e2.dispose();
+  }
+
+  {
+    const e3 = createEngine({ env, storageDir, channels: () => [{ name: 'Missing', program: path.join(cwd, 'no-such-claude'), args: [], env: {} }] });
+    const d = await e3.createSession(cwd, {});
+    const ends = [];
+    d.on((ev) => { if (ev.type === 'turnEnd') ends.push(ev); });
+    const end = await withTimeout(d.send('hi'), 10000, 'the missing program');
+    await wait(100);
+    eq([end.reason, /could not be started/.test(end.error && end.error.message), ends.length], ['error', true, 1], 'a program that does not start ends the turn once, with why');
+    await e3.dispose();
+  }
+
+  {
+    const m = contentOf('look', { images: [{ mediaType: 'image/png', data: 'AAA', name: 'shot.png' }], files: [{ path: '/w/a.js' }, { path: '/w/b.js', text: 'x = 1', startLine: 3, endLine: 4 }] });
+    eq([m.blocks.map((b) => b.type), m.blocks[0].text, m.attachments.map((x) => [x.kind, x.name])],
+      [['text', 'image'], 'look\n\n@/w/a.js\n\n/w/b.js:3-4:\n```\nx = 1\n```', [['image', 'shot.png'], ['file', 'a.js'], ['selection', 'b.js']]],
+      'images go as image blocks, a file as its path for the program to read, and a selection with its lines');
+  }
+}
+
+module.exports = async (h) => {
+  await launchPart(h);
+  await protocolPart(h);
+  await mapperPart(h);
+  await sessionsPart(h);
+  await enginePart(h);
+};
