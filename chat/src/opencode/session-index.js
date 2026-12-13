@@ -136,6 +136,18 @@ function createSessionIndex(deps) {
   /* Address, process and modification time of the service.json whose service did not answer. */
   let deadKey = '';
   const left = new Map();
+  /* The real path of each folder a session was started in. Agent Plus asks with the real paths of the workspace
+     folders, and OpenCode keeps the path the folder was opened by, which a symbolic link can make another. */
+  const reals = new Map();
+  const realOf = (dir) => {
+    if (!reals.has(dir)) {
+      let r = dir;
+      try { r = typeof fs.realpathSync === 'function' ? fs.realpathSync(dir) : dir; } catch (_) { r = dir; }
+      if (reals.size >= 500) reals.delete(reals.keys().next().value);
+      reals.set(dir, r);
+    }
+    return reals.get(dir);
+  };
 
   function readsLeft() {
     if (deps.readsFile) {
@@ -333,7 +345,7 @@ function createSessionIndex(deps) {
     /* The records of the sessions in `folders` (real paths) or folders below them. */
     async list({ folders = [], fresh = false } = {}) {
       const rows = await all({ fresh });
-      return rows.filter((r) => folders.some((f) => within(r.cwd, f, platform)));
+      return rows.filter((r) => folders.some((f) => within(r.cwd, f, platform)) || (!!r.cwd && folders.some((f) => within(realOf(r.cwd), f, platform))));
     },
     all,
     /* Session `id`'s record from the rows read last, or read at once when they do not have it; null when OpenCode has no
