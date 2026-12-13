@@ -9,8 +9,8 @@
  *   engine                    methods added to the engine, when it has none of that name
  *   conversation(conv)        an object of methods added to each Conversation the engine makes, when it has none of
  *                             that name
- *   onNotification(m, p)      each notification from any of this window's app-servers, after the open conversation
- *                             it is for has had it
+ *   onNotification(m, p, ch)  each notification from any of this window's app-servers, after the open conversation
+ *                             it is for has had it; ch is the name of the channel whose app-server sent it
  *   sessionInfo(info, t)      fields added to the row a listed conversation gets, from Codex's thread `t`
  *   dispose()                 when the engine is disposed
  * `api` is { ctx, log, server(channel), open, fireSessions(ev), holderOf(id, s), subAgentsOf(s, id), codexHomeOf(s),

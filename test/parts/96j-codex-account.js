@@ -230,18 +230,16 @@ module.exports = async ({ eq, tmp, root }) => {
       eq([rowsOf(two), barsOf(two).length, reads(logs.One, 'account/read'), reads(logs.Two, 'account/read')],
         [['Channel: Two', 'Email: someone@example.com', 'Plan: Pro', 'Tokens today: 123.5K', 'Tokens in all: 52.3M'], 3, 1, 1],
         'with a conversation of another channel in front, the part is that channel\'s account, read from its own app-server');
-      /* Both app-servers run, and a notification does not say whose it is. */
+      /* Both app-servers run: a notification is merged into the reading of the channel whose app-server sent it. */
       await c1._server.request('fake/account', { account: { account: { type: 'amazonBedrock' }, requiresOpenaiAuth: false } });
       await c2._server.request('fake/account', { rateLimits: { ...chatgpt.rateLimits, rateLimits: { ...main, primary: { usedPercent: 60, windowDurationMins: 300, resetsAt: 1797200000 } } } });
       clock += account.DIRTY_MS;
       changed = next(engine);
       await c2._server.request('fake/notify', { method: 'account/rateLimits/updated', params: { rateLimits: { limitId: 'codex', primary: { usedPercent: 99, windowDurationMins: 300, resetsAt: 1797200000 } } } });
       eq(await changed, 'changed', 'a rate-limit update with two app-servers running changes the part');
-      eq(barsOf(engine.accountInfo(c2.id))[0], '5h 60% 1797200000000',
-        'but is merged into no channel\'s reading: the channel in front is read again instead');
-      let one = engine.accountInfo('');
-      if (rowsOf(one)[1] !== 'Sign-in: Amazon Bedrock') { await next(engine); one = engine.accountInfo(''); }
-      eq(rowsOf(one), ['Channel: One', 'Sign-in: Amazon Bedrock'], 'and so is every other channel whose app-server runs');
+      eq(barsOf(engine.accountInfo(c2.id))[0], '5h 99% 1797200000000',
+        'and is merged into the reading of the channel that sent it, without reading it again');
+      eq(rowsOf(engine.accountInfo('')), ['Channel: One', 'Sign-in: API key'], 'while the other channel keeps its own reading');
       c1.dispose(); c2.dispose();
     } finally { await engine.dispose(); }
   }

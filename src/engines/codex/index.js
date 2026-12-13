@@ -160,11 +160,12 @@ function createEngine(ctx = {}) {
     return onPath(baseEnv) || bundledCodex(codexExtension(ctx.home || os.homedir())) || '';
   }
 
-  function route(method, p) {
+  /* `channel` is the name of the channel whose app-server sent it. */
+  function route(method, p, channel) {
     const threadId = String(p.threadId || (p.thread && p.thread.id) || '');
     const conv = threadId && open.get(threadId);
     if (conv) conv._onNotification(method, p);
-    each('onNotification', method, p);
+    each('onNotification', method, p, channel);
     if (method === 'thread/started' || method === 'thread/status/changed' || method === 'thread/name/updated' || method === 'turn/completed'
       || method === 'thread/archived' || method === 'thread/deleted') fireSessions(threadId ? { sessionId: threadId } : {});
   }
@@ -189,7 +190,7 @@ function createEngine(ctx = {}) {
         clientInfo: { name: 'agent_plus', title: 'Agent Plus', version },
         log,
         spawn: ctx.spawn,
-        onNotification: route,
+        onNotification: (method, p) => route(method, p, key),
         onRequest: routeRequest,
         onExit: () => {
           if (servers.get(key) === entry) servers.delete(key);

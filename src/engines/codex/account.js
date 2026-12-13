@@ -309,7 +309,7 @@ function create(api) {
     return gone;
   }
 
-  function onNotification(method, p) {
+  function onNotification(method, p, channel) {
     if (method === 'thread/tokenUsage/updated') {
       const id = String((p && p.threadId) || '');
       const u = p && p.tokenUsage;
@@ -324,7 +324,7 @@ function create(api) {
     if (!ACCOUNT_NOTES.has(method) || !p) return;
     if (method === 'account/gatewayOAuth/changed' && p.status !== 'succeeded' && p.status !== 'failed') return;
     const running = live();
-    const name = running.length === 1 ? running[0].name : '';
+    const name = channel && running.some((r) => r.name === channel) ? channel : running.length === 1 ? running[0].name : '';
     const st = name ? stateOf(name) : null;
     if (method === 'account/rateLimits/updated') {
       if (!p.rateLimits || typeof p.rateLimits !== 'object') return;
