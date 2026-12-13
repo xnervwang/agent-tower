@@ -22,6 +22,20 @@ In the Conversations sidebar, right-click any Claude Code or Codex row and choos
 
 To keep two programs from running the same conversation at once, you can't open a Claude Code or Codex conversation in a chat tab while another process has it open. This includes either agent's own panel, a terminal running Claude Code, `codex exec`, or another process running the same agent. The chat tab says: `This conversation is open in <where>. Close it there to continue it here.`
 
+## Open a conversation in the sidebar
+
+The Agent Plus Chat view shows one OpenCode, Claude Code or Codex conversation at a time, using the same chat page as a chat tab. In VS Code 1.106 and later, you'll find the view in the secondary side bar; in earlier versions, it has its own activity bar container named Agent Plus Chat. The view's title bar shows the conversation's title after the view's name.
+
+- To start a conversation from the [Conversations sidebar](conversations.md), click `New in sidebar` on the New bar.
+- To open an existing conversation, right-click its row in the Conversations sidebar and select `Open in Sidebar`.
+- Run **New Conversation in the Sidebar** or click the `+` button in the Agent Plus Chat title bar. Both start a conversation with the same agent as **New Conversation** (see [Start a conversation](#start-a-conversation)).
+
+Opening a different conversation in the view closes the previous one just as closing its chat tab would, stopping any turn it was running. A conversation has only one page per window: if it's already open in a tab, that tab comes to the front; if it's open in the sidebar, opening it again brings it to the front there, including when you use **Open Conversation** or follow a link in a reply. If another VS Code window has the conversation open, the view offers to take it over, just as a chat tab does.
+
+To close the conversation, click the close button in the view's title bar or run **Close the Sidebar's Conversation**; the conversation stops in this window and stays in the Conversations sidebar. The empty view says "No conversation in the sidebar." and has a `New Conversation` button.
+
+The view remembers its conversation for the workspace and reopens it when you show the view after a reload. Hiding the view stops its conversation; showing it again reopens the conversation.
+
 ## Choose how each program starts
 
 `agentPlus.chat.claude.channels` and `agentPlus.chat.codex.channels` list the ways to start each program. Set `name` to the channel name and `program` to the program to start, or leave `program` empty to let Agent Plus find it. Use `args` for arguments that go before Agent Plus's own and `env` for environment variables. New conversations use the first channel in the list.
@@ -83,6 +97,8 @@ In the Command Palette, you see `Agent Plus: ` before each command title, as in 
 | --- | --- |
 | **New Conversation** (also the button with the OpenCode mark in an editor's title bar) | Starts a conversation with the agent [Start a conversation](#start-a-conversation) describes |
 | **New OpenCode Conversation**, **New Claude Code Conversation**, **New Codex Conversation** | Starts a conversation with that agent |
+| **New Conversation in the Sidebar** (also the plus button in the title bar of the Agent Plus Chat view) | Starts a conversation in the [sidebar](#open-a-conversation-in-the-sidebar) with the agent [Start a conversation](#start-a-conversation) describes |
+| **Close the Sidebar's Conversation** (also the close button in the title bar of the Agent Plus Chat view) | Closes the conversation the sidebar shows |
 | **Open Conversation** | [Open a conversation](#open-a-conversation) |
 | **Rename Conversation** | Renames the conversation of the active chat tab |
 | **Fork Conversation** | Starts a copy of the conversation of the active chat tab |

@@ -1,6 +1,6 @@
 # Token costs
 
-Some features of Claude Code Plus, Codex Plus and OpenCode Agent Plus add text to your agent's context and use tokens. The text comes from the work plan plugin that each of these extensions sets up for its agent. You choose which features run with one Agent Plus setting, the token mode. Nothing the extensions show in VS Code uses tokens.
+Some features of Claude Code Plus, Codex Plus and OpenCode Agent Plus use tokens because the work plan plugin each extension sets up for its agent adds text to your agent's context. Agent Plus's own chat pages set up the same plugin for OpenCode conversations and for Claude Code conversations when you don't have Claude Code Plus installed; they set up nothing for Codex conversations. You choose which features run in the extensions and on the chat pages with one Agent Plus setting, the token mode; nothing the extensions show in VS Code uses tokens.
 
 ![The list of token modes, with All features current](../images/shots/token-mode.png)
 
@@ -8,13 +8,14 @@ Some features of Claude Code Plus, Codex Plus and OpenCode Agent Plus add text t
 
 The token mode entry in the status bar shows your current mode. Hover over it to see what that mode adds, or click it to choose another.
 
-The entry appears next to **Conversations** while an extension that uses Agent Plus is installed. Look for a dashboard icon beside the short name of your current mode, such as `All`.
+The entry appears next to **Conversations**. Look for a dashboard icon beside the short name of your current mode, such as `All`.
 
-When you hover over the entry, you see features only from extensions you have installed. The `Left out: <features>` line appears only in a mode that turns something off.
+When you hover over the token mode entry, you see the features of the extensions you have installed and of Agent Plus's chat pages, which add the work plan, the time-zone note and the conversation brief but have no wake-ups or detached-command notices. The `Left out: <features>` line appears only in a mode that turns something off. If you don't have Codex Plus installed, `Agent Plus adds none of these to Codex conversations.` appears only in a mode that adds something.
 
 - `Token mode: <mode>`
 - `Adds to the agent's context: <features>`
 - `Left out: <features>`
+- `Agent Plus adds none of these to Codex conversations.`
 - `What the extensions show in VS Code costs no tokens.`
 - `Click to choose another mode.`
 
@@ -33,9 +34,11 @@ The features are described in [What each feature adds](#what-each-feature-adds).
 
 ## The first time
 
-When you first install an extension that uses Agent Plus, a trusted window shows this notice once:
+When you first install Agent Plus or an extension that uses it, a trusted window shows this notice once:
 
 `Some features add text to the agent's context and use tokens. Choose which <extensions> features run. You can change this later from the token mode entry in the status bar.`
+
+If you have only Agent Plus installed, the notice reads `Choose which Agent Plus features run.` If you have other extensions that use Agent Plus installed, it names them and Agent Plus, as in `Choose which Claude Code Plus and Agent Plus features run.`
 
 **Choose a Mode...** opens the list of modes, and **Learn More** opens this chapter. If you close the notice, **All features** stays selected and the notice does not appear again.
 
