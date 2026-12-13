@@ -1,9 +1,5 @@
 # FAQ
 
-### Why does Agent Plus do nothing on its own?
-
-Agent Plus shows the views for Claude Code Plus, Codex Plus and OpenCode Agent Plus. If you don't have one of those extensions installed, Agent Plus has no conversations and hides its views. It tells you once which extensions use it; you can find them in the [installation instructions](getting-started.md#install).
-
 ### A conversation is missing from the Conversations sidebar. Where is it?
 
 Check the chips (`All`, `Open`, `Running`, `Needs you`, `Pinned`), the search box and the agent filter in the **Conversations** sidebar. The list leaves out temporary conversations and, by default, background runs, sub-agents and empty conversations. Look in **Archived**, which is collapsed, or check another workspace. Each agent's extension decides [which conversations belong to this workspace](conversations.md#what-the-list-shows).

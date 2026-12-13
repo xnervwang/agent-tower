@@ -36,8 +36,8 @@ function logosNow(had, logos) {
   return had && had.sig === sig ? had : { sig, version: (had ? had.version : 0) + 1 };
 }
 
-/* The mark of a source that gives no logo: a grey disc with the first letter or digit of its name, as a data URI,
-   where an empty image would show as a broken one. */
+/* A grey disc with the first letter or digit of a source's name, as a data URI, for a source that gives no logo: an
+   empty image would show as a broken one. */
 function letterLogo(label) {
   const ch = (/[A-Za-z0-9]/.exec(String(label || '')) || ['?'])[0].toUpperCase();
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="#808080"/>'

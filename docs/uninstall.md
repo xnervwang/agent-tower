@@ -14,8 +14,6 @@ Agent Plus has no uninstall script. In a remote window, an uninstall script woul
 
 Uninstall Claude Code Plus, Codex Plus and OpenCode Agent Plus first.
 
-Agent Plus then shows this notice: `Agent Plus does nothing on its own, and no extension that uses it is installed here any more. You can uninstall it in the Extensions view.` If the request limit is still raised, the notice also says so and offers **Put Back the Request Limit**.
-
 Then uninstall Agent Plus in the **Extensions** view.
 
 ## What stays on disk

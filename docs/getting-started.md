@@ -1,18 +1,18 @@
 # Getting started
 
-Agent Plus gives you a work plan, conversation lists and notifications in Claude Code Plus, Codex Plus and OpenCode Agent Plus.
+Agent Plus gives you a work plan, conversation lists and notifications in Claude Code Plus, Codex Plus and OpenCode Agent Plus. You can run OpenCode, Claude Code and Codex conversations in Agent Plus's own [chat pages](chat.md), which open as editor tabs.
 
 ## What you need
 
 - VS Code 1.96 or later on Linux, macOS or Windows.
-- At least one of [Claude Code Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.claude-code-plus), [Codex Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.codex-plus) or [OpenCode Agent Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.opencode-agent-plus), with its agent (Claude Code, Codex or OpenCode).
-- If you use Remote-SSH, install both Agent Plus and the extension that uses it on the remote machine. Both run there.
+- At least one of [Claude Code Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.claude-code-plus), [Codex Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.codex-plus) or [OpenCode Agent Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.opencode-agent-plus), with its agent (Claude Code, Codex or OpenCode). To use only the chat pages, you need Agent Plus and the agent's program (OpenCode, `claude` or `codex`), without the matching Plus extension.
+- If you use Remote-SSH, install Agent Plus on the remote machine, and the extension that uses it if you have one. They run there.
 
 ## Install
 
 Install one of the three extensions above from the Visual Studio Marketplace or Open VSX. VS Code installs Agent Plus with it.
 
-Agent Plus also has its own pages on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-plus) and [Open VSX](https://open-vsx.org/extension/xnervwang/agent-plus). If you install Agent Plus on its own, no view appears. You see this notice once, with an **Install One...** button that lists the extensions it names, so you can pick one to install: `Agent Plus is used by Claude Code Plus, Codex Plus and OpenCode Agent Plus, which install it themselves. On its own it does nothing.`
+Agent Plus also has its own pages on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-plus) and [Open VSX](https://open-vsx.org/extension/xnervwang/agent-plus). If you install Agent Plus on its own, it starts its chat pages in a trusted workspace, and its [views](#what-you-see-after-installing) list conversations from those pages. In Restricted Mode, you see no Agent Plus views.
 
 If you install from `.vsix` files, start with Agent Plus, then the extension that uses it. To build a `.vsix` file, follow [the build instructions](../CONTRIBUTING.md).
 

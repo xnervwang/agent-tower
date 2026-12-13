@@ -70,6 +70,7 @@ Right-click a row to open its menu. In [Restricted Mode](conversations.md#restri
 | Item | When it is there |
 | --- | --- |
 | `Open in Tab`, `Open in Sidebar` | The conversation is not open in this window, and its agent can open it in a tab or in the sidebar, as the item says |
+| `Open in Agent Plus Chat` | It is a Claude Code or Codex conversation that is not open in this window; it opens in a [chat page](chat.md) |
 | `Rename` | Its agent can rename conversations |
 | `Title Color` | Always, except in Restricted Mode |
 | `Pin`, `Unpin` | `Pin` when it is neither pinned nor archived; `Unpin` when it is pinned |

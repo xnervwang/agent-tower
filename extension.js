@@ -27,8 +27,8 @@ function refusing(error) {
 }
 
 /*
- * The chat pages (chat/index.js) start after the core, with their own folder as the extension's: their page, images and
- * plugin are under chat/. A failure there leaves the core running.
+ * The chat pages (chat/index.js) start after the core, with chat/ as their extension folder, where their page, images
+ * and plugin are. A failure there leaves the core running.
  */
 function startChat(context, agentPlus, log) {
   try {
