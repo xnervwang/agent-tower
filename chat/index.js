@@ -1384,9 +1384,22 @@ function start(context, log, gate, channel, core) {
       unwatched.attach(r.core);
       /* Agent Plus reads the features again with the next list it builds. */
       if (temps.attach(r.core)) sessionSource.changed();
+    } else if (core) {
+      /* Without a source of its own here, the pages still show the plans and links that other sources give. */
+      planBar.attach(core);
+      links.attach(core);
     }
     return vscode.commands.executeCommand('setContext', CONTEXT_AGENT_PLUS, r.accepted);
   }).catch((e) => log(`Agent Plus registration failed: ${(e && e.message) || e}`));
+  /* The Claude Code and Codex conversations of these pages, for Agent Plus's lists where no other extension lists them. */
+  if (core) {
+    try {
+      subs.push(require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, open: (id) => openSession(id),
+        create: (engine) => newConversationId({ engine }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
+        folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
+        installed: (extensionId) => !!vscode.extensions.getExtension(extensionId), log }));
+    } catch (e) { log(`registering the Claude Code and Codex conversations failed: ${(e && e.message) || e}`); }
+  }
 
   running = { manager, backend, registration: null };
   log(`activated ${context.extension ? context.extension.packageJSON.version : ''}`.trim());
