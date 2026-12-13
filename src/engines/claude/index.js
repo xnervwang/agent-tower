@@ -37,6 +37,7 @@ const { findProgram, SESSION_ID } = require('./launch');
 const { PROVIDER } = require('./mapper');
 const sessions = require('./sessions');
 const { createUnsentIds } = require('../unsent-ids');
+const { createProcesses } = require('./processes');
 
 const LIST_MAX = 200;
 const MODELS_FILE = 'claude-models.json';
@@ -66,6 +67,9 @@ function createEngine(ctx = {}) {
   const listeners = new Set();
   const summaries = new Map();
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
+  /* The claude processes this engine starts; a process an earlier window left finishing a turn is not "elsewhere": the
+     conversation waits for it before it starts (processes.js). */
+  const processes = ctx.processes || createProcesses({ dir: ctx.storageDir, log });
   let found = null;
 
   /* The Claude Code folders the channels use, each listed once with the names of its channels. */
@@ -113,7 +117,7 @@ function createEngine(ctx = {}) {
   const make = (cwd, o) => {
     const c = createConversation({
       ctx: { ...ctx, env, channels }, cwd, sessionId: o.sessionId, unsent: o.unsent, forkFrom: o.forkFrom, model: o.model, effort: o.effort, channel: o.channel,
-      program, ownPids, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
+      program, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
     });
     open.set(c.id, c);
     let first = !o.sessionId || o.unsent === true;
@@ -127,7 +131,8 @@ function createEngine(ctx = {}) {
 
   const elsewhereOf = (id) => {
     let other = null;
-    for (const h of homes()) { other = sessions.openElsewhere(id, { env: h.env, ownPids: ownPids() }); if (other) break; }
+    const mine = ownPids().concat(processes.left(id));
+    for (const h of homes()) { other = sessions.openElsewhere(id, { env: h.env, ownPids: mine }); if (other) break; }
     if (!other) return '';
     return other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel' : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
   };

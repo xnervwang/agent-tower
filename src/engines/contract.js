@@ -48,6 +48,12 @@
  *   defaultModel()             optional: Promise of the model new conversations get, or null for the program's own
  *   renameSession(id, title), deleteSession(id), forkSession(id), userMessages(id)   optional, with canRename(),
  *                              canFork() saying whether they work
+ *   accountInfo(sessionId)     optional: the engine's part of the session list's Account & usage section, returned at
+ *                              once, in the shape of a source's accountInfo() in docs/protocol.md ({ rows, bars, links,
+ *                              conversation }), or null; `sessionId` is the engine's conversation in front, or ''.
+ *                              The chat pages pass it on as their source's accountInfo() for Claude Code and Codex
+ *   onDidChangeAccountInfo(fn) optional, with accountInfo: fn() whenever accountInfo() would answer differently; returns
+ *                              { dispose }
  *   dispose()                  Promise; stops every process the engine started
  *
  * Each Conversation has an `engine` field with its engine's id. Among its options() are { id: 'channel', name:
@@ -193,6 +199,10 @@
  *   commands         its slash commands as the agent last offered them.
  *   respondQuestion  answers a `question` event; false when that request is no longer open.
  *   reload           used after a rewind.
+ *   runsUnasked      optional: true when the conversation runs tools without asking first (Claude Code's
+ *                    bypassPermissions mode, Codex's never-ask approval with full access, OpenCode with its permission
+ *                    prompts off), false when it asks, null while that is not known. A message from another conversation
+ *                    to one that answers true or null goes into its message box unsent, for the user to send.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
  *   waitingKind: '' | 'permission' | 'question',
@@ -211,6 +221,7 @@
  *   history(): Promise<AgentEvent[]>,
  *   reload(): Promise<AgentEvent[]>,
  *   checkBackground(): void,
+ *   runsUnasked?(): boolean | null,
  *   dispose(): void
  * }} Conversation
  */

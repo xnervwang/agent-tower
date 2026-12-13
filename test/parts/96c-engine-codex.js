@@ -19,6 +19,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const mapper = require(path.join(dir, 'mapper.js'));
   const { heldLocks, lockHolders, holderKind, isHeldError, HOST_ENV } = require(path.join(dir, 'holders.js'));
   const { createConversation } = require(path.join(dir, 'conversation.js'));
+  const codexConfig = require(path.join(dir, 'codex-config.js'));
   const { createEngine, modelInfoOf } = require(path.join(dir, 'index.js'));
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
 
@@ -298,6 +299,33 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
           'a conversation still loaded in this window\'s app-server of another channel opens there, and is not open elsewhere');
         if (again && again.dispose) again.dispose();
       } finally { await three.dispose(); }
+    }
+
+    /* The contextWindow, skillsListBudget and disabledSkills settings go with each request that opens a conversation. */
+    {
+      const logCfg = path.join(tmp('codex-fake-config'), 'requests.jsonl');
+      const userSkills = [{ name: 'Mine:two', enabled: false }, { name: 'Plug:one', enabled: true }];
+      const settings = { contextWindow: { 'gpt-test': '400K', 'openai.gpt-mini': '2M' }, skillsListBudget: 5000, disabledSkills: ['Plug:one', ' Plug:one '] };
+      const cfgEngine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: logCfg, FAKE_CODEX_THREAD_MODEL: 'gpt-mini', FAKE_CODEX_SKILLS: JSON.stringify(userSkills) } }],
+        env: process.env, codexSettings: () => settings });
+      try {
+        const c1 = await cfgEngine.createSession('/w', {});
+        const old = await cfgEngine.session('01a2dddd-0000-7000-8000-0000000000c1', { cwd: '/w' });
+        await cfgEngine.forkSession('01a2dddd-0000-7000-8000-0000000000c1');
+        const sent = fs.readFileSync(logCfg, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+        const skills = { max_context_tokens: 5000, config: [{ name: 'Mine:two', enabled: false }, { name: 'Plug:one', enabled: false }] };
+        eq([sent.find((r) => r.method === 'thread/start').params.config, sent.find((r) => r.method === 'thread/resume').params.config, sent.find((r) => r.method === 'thread/fork').params.config],
+          [{ model_context_window: 400000, skills }, { model_context_window: 2000000, skills }, { model_context_window: 2000000, skills }],
+          'a new conversation gets the window set for the default model; one opened again or forked gets its own model\'s, read from Codex; each gets the skills budget and config.toml\'s skill entries with the turned-off one');
+        eq(sent.filter((r) => r.method === 'config/read').length, 1, 'config.toml\'s skill entries are read once for the app-server');
+        c1.dispose(); old.dispose();
+      } finally { await cfgEngine.dispose(); }
+      eq(requests().filter((r) => r.method === 'thread/start').every((r) => r.params.config === undefined), true, 'with none of the settings a conversation opens with no config of its own');
+      eq([codexConfig.windowFor({ 'openai.gpt-6.1-sol': '1.05M' }, 'gpt-6.1-sol'), codexConfig.windowFor({ 'gpt-6.1-sol': '2M' }, 'gpt-6.1-sol'),
+        codexConfig.windowFor({ 'gpt-6.1-sol': '100K' }, 'gpt-6.1-sol'), codexConfig.windowFor({ m: '512K' }, 'm'), codexConfig.windowFor({ m: 'lots' }, 'm'),
+        codexConfig.configFor({}, 'm'), codexConfig.configFor({ skillsListBudget: 99999 }, 'm')],
+        [921000, 921000, 0, 512000, 0, null, { skills: { max_context_tokens: 10000 } }],
+        'a published window loses the model\'s output and stays under the largest input Bedrock takes, one too small for that is none, another model gets the value as written, and the budget is at most 10,000');
     }
 
     /* A conversation started with no message is gone once its app-server stops: after a restart the engine still owns

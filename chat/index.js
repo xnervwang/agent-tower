@@ -237,7 +237,10 @@ function start(context, log, gate, channel, core) {
       engines: {
         opencode: { ...engineContext('opencode', 'OpenCode'), opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) },
         claude: engineContext('claude', 'Claude Code'),
-        codex: engineContext('codex', 'Codex'),
+        codex: { ...engineContext('codex', 'Codex'), codexSettings: () => {
+          const c = vscode.workspace.getConfiguration(brand.prefix);
+          return { contextWindow: c.get('codex.contextWindow'), skillsListBudget: c.get('codex.skillsListBudget'), disabledSkills: c.get('codex.disabledSkills') };
+        } },
       },
     }),
   });
@@ -307,9 +310,10 @@ function start(context, log, gate, channel, core) {
   const modelFiles = createModelFiles({ dir: () => workplan.planDir(), models: (current) => models.shown(current),
     told: (id, change, rec) => { if (modelChanges) modelChanges.told(id, change, rec); }, log });
   /* The plugin's message_conversation calls, for Agent Plus's madeRequest(). */
-  const messageChecks = createMessageChecks({ isOpen: (id) => !!manager && manager.has(id), log });
+  const engineOfId = (id) => { try { return backend.engineOf(id) || 'opencode'; } catch (_) { return 'opencode'; } };
+  const messageChecks = createMessageChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log });
   subs.push(messageChecks);
-  const superviseChecks = createSuperviseChecks({ isOpen: (id) => !!manager && manager.has(id), log });
+  const superviseChecks = createSuperviseChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log });
   subs.push(superviseChecks);
   const temps = temporary.createTemporary({ sourceId: ap.ID, log });
   subs.push(temps);
@@ -1450,7 +1454,14 @@ function start(context, log, gate, channel, core) {
         closeTabs: async (id) => { for (const t of chatTabs(id)) await vscode.window.tabGroups.close(t, true); },
         create: (engine) => newConversationId({ engine }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
-        installed: (extensionId) => !!vscode.extensions.getExtension(extensionId), log });
+        installed: (extensionId) => !!vscode.extensions.getExtension(extensionId),
+        messages: {
+          madeRequest: (id, kind, text, details) => messageChecks.madeRequest(id, kind, text, details),
+          draft: (id, text, deadline) => draftMessage(id, text, deadline),
+        },
+        supervise: { madeRequest: (id, kind, text, details) => superviseChecks.madeRequest(id, kind, text, details) },
+        prefill: (id, text, deadline) => prefill(id, text, deadline),
+        log });
     } catch (e) { log(`registering the Claude Code and Codex conversations failed: ${(e && e.message) || e}`); engineSources = null; }
     return !!engineSources;
   };
