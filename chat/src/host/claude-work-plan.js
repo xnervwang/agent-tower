@@ -57,8 +57,9 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   const program = () => (claude !== undefined ? claude : findProgram({ env }));
   const state = () => switchRecord.read('claude', { home });
   /* Nothing here writes the switch record, Claude Code's plugin settings or the plans' folder unless the user turned the
-     take-over on (src/take-over.js). */
-  const allowed = () => takeOver.allowed(vscode);
+     take-over on (src/take-over.js), or nothing of Claude Code Plus's work plan is on the machine: then registering
+     this plugin takes nothing over, and the switch record's claude part moves to agent-plus with nothing to merge. */
+  const allowed = () => takeOver.allowed(vscode) || !plan.oldTraces({ config }).length;
 
   function runs(id) {
     const key = KEYS[id];
