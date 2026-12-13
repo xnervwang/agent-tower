@@ -591,6 +591,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.state = {
       ...vm.initialState(), seq: items.length, qseq: this.state.qseq, title: this.state.title, model: this.state.model, engine: this.state.engine,
       items, diffs, diffOrder, children: this.state.children, lastAt: typeof last === 'number' ? last : 0,
+      others: Object.fromEntries(Object.entries(this.state.others || {}).filter(([, id]) => Number(String(id).slice(1)) <= items.length)),
       contextUsed: figures && figures.contextUsed > 0 ? figures.contextUsed : 0,
       costUsd: figures && figures.costUsd != null ? figures.costUsd : 0,
       costKnown: !!figures && figures.costUsd != null,
