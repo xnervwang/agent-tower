@@ -210,12 +210,21 @@ async function run(t) {
   const h = sessionList.create({ page, call, until, sleep });
   await h.show();
   const noteGone = h.sl && await until(async () => !(await h.notice()).some((n) => /Restricted Mode/.test(n.text)), 30000);
-  /* With the chat's source the only one, the New bar's agent button is named after it (displayName in
-     chat/src/brand.js). */
+  /* The New bar is back, and its agent menu lists the chat's source by its name (displayName in chat/src/brand.js)
+     beside the sources of the chat's Claude Code and Codex conversations, which may come first. */
   const label = (await ext('return api.test.source.label;').catch(() => '')) || 'Agent Plus';
-  const agents = h.sl && await until(() => h.sl.evaluate((l) => { const b = document.querySelector('.sl-new-agent'), name = b && (b.getAttribute('aria-label') || b.title);
-    return name && name.includes(`start in ${l}.`) && name; }, label), 30000);
-  check(!!noteGone && !!agents, "the session list drops its Restricted Mode note, and its New bar starts the chat's OpenCode conversations now", { noteGone, agents, label });
+  const bar = h.sl && await until(() => h.sl.evaluate(() => { const b = document.querySelector('.sl-new-agent'), name = b && b.getClientRects().length && (b.getAttribute('aria-label') || b.title);
+    return name && /^New conversations start in /.test(name) && name; }), 30000);
+  let agents = null;
+  if (bar) {
+    /* The Workspace Trust editor, still open over the window, would take the click. */
+    await closeTrustEditor().catch(() => {});
+    await until(async () => !(await trustEditor()).editor, 10000);
+    await h.sl.locator('.sl-new-agent').click().catch(() => {});
+    agents = await h.menu();
+    await page.keyboard.press('Escape');
+  }
+  check(!!noteGone && !!agents && agents.includes(label), "the session list drops its Restricted Mode note, and its New bar can start the chat's OpenCode conversations now", { noteGone, bar, agents, label });
   const handed = await until(async () => {
     const still = await frameWith(page, '#restricted', 1000);
     const waiting = await ext('return api.test.waitingTabs();');

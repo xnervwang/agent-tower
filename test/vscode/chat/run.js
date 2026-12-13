@@ -378,6 +378,14 @@ async function main() {
     console.log(`  step  ${name}`);
     return true;
   };
+  /* Runs `body`, the steps whose stand-ins of Claude Code Plus's and Codex Plus's sources register as claude-code and
+     codex, with those ids free: the chat's own sources for its Claude Code and Codex conversations hold them while
+     neither extension is installed (chat/src/host/engine-source.js), and give them up for these steps and take them
+     back after. */
+  const withStandIns = async (body) => {
+    await ext('return api.test.engineSources.dispose();');
+    try { return await body(); } finally { await ext('return api.test.engineSources.start();').catch(() => {}); }
+  };
   /* Closes the window after the failures are saved, then copies VS Code's logs. */
   const closeWindow = async () => {
     agentHostWatching = false;
@@ -452,6 +460,17 @@ async function main() {
     await page.fill('.quick-input-widget input', title);
     await page.keyboard.press('Enter');
     return { items, renamed: true };
+  };
+
+  /* A request's diff opens beside the conversation, which keeps the focus (openDiff in chat/src/ui/chat-panel.js), and
+     VS Code draws an editor's title bar buttons only in the active group while workbench.editor.alwaysShowEditorActions
+     is off, as it is by default. This makes the diff's group the active one, as a click into the diff would. */
+  const GROUP_FOCUS = ['First', 'Second', 'Third', 'Fourth'].map((n) => `workbench.action.focus${n}EditorGroup`);
+  const focusDiff = async () => {
+    const column = await until(() => call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => /proposed change/.test(x.label)); return t ? t.group.viewColumn : null;'), 15000);
+    if (!column || !GROUP_FOCUS[column - 1]) return false;
+    await call(`await vscode.commands.executeCommand(${JSON.stringify(GROUP_FOCUS[column - 1])}); return true;`).catch(() => {});
+    return true;
   };
 
   /* ---------- steps the fake and the real runs share ---------- */
@@ -598,7 +617,7 @@ async function main() {
     try {
       await w.hostUp();
       await until(() => ext('return !!(api && api.test);'), 60000);
-      await stewarding.run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, plans: path.join(p.agentHome, 'plans'), planLog });
+      await withStandIns(() => stewarding.run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, plans: path.join(p.agentHome, 'plans'), planLog }));
     } catch (e) {
       check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
       try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
@@ -787,10 +806,11 @@ async function main() {
              notification can cover the request's buttons. */
           await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
           await chat.click('#log .permission:not(.settled) button.diff');
+          await focusDiff();
           const allow = await page.waitForSelector('.editor-actions [aria-label="Allow Once"]', { timeout: 15000 }).catch(() => null);
           if (allow) {
             await shot('03b-diff-title-bar', { features: ['diff title bar answers'],
-              expect: 'A diff editor "sum.js (proposed change)" is open, the old line on the left and the new one on the right; its title bar, at the right end of the tab row, has a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny) before the usual editor actions.' });
+              expect: 'A diff editor "sum.js (proposed change)" is open in a group to the right of the conversation, the old line and the new one; its title bar, at the right end of its tab row, has a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny) before the usual editor actions.' });
             /* VS Code redraws the title bar as context keys change, so the button is looked up at the moment it is clicked. */
             await page.locator('.editor-actions [aria-label="Allow Once"]').first().click();
             /* The chat page was hidden behind the diff, so VS Code drew it again when the diff closed. */
@@ -2038,10 +2058,11 @@ async function main() {
               if (!card) return;
               titled = 'opened';
               await card.click();
+              await focusDiff();
               const allow = await page.waitForSelector('.editor-actions [aria-label="Allow Once"]', { timeout: 15000 }).catch(() => null);
               if (!allow) return;
               await shot('16-diff-title-bar', { features: ['diff title bar answers'],
-                expect: 'A diff editor "… (proposed change)" for rewind-me.txt or notes.txt is open; at the right end of the tab row, before the usual editor actions, a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny).' });
+                expect: 'A diff editor "… (proposed change)" for rewind-me.txt or notes.txt is open in a group to the right of the conversation; at the right end of its tab row, before the usual editor actions, a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny).' });
               /* VS Code redraws the title bar as context keys change, so the button is looked up at the moment it is clicked. */
               await page.locator('.editor-actions [aria-label="Allow Once"]').first().click();
               viaTitle = await until(() => call('return !vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => /proposed change/.test(t.label));'), 10000);
@@ -2812,11 +2833,11 @@ async function main() {
     if (step('model-groups')) await require('./lib/model-groups').run({ page, call, check, until, sleep, shot, frameWith, real });
     if (step('prefill')) await require('./lib/prefill').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris, front, real });
     if (step('supervisor-message')) await require('./lib/supervisor-message').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris, front, real });
-    if (!real && step('unwatched-wait')) await require('./lib/unwatched').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, plans: plansDir });
+    if (!real && step('unwatched-wait')) await withStandIns(() => require('./lib/unwatched').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, plans: plansDir }));
     if (step('temp-conversation')) await require('./lib/temporary').run({ page, call, ext, check, shot, until, sleep });
     if (step('page-rebuild')) await require('./lib/page-rebuild').run({ page, call, ext, check, shot, until, sleep, exts: p.exts, logs: path.join(p.user, 'logs') });
-    if (!real && step('messages')) await require('./lib/messages').run({ page, call, ext, check, shot, until, sleep, frameWith, front, folder: p.folder, home: p.agentHome });
-    if (!real && step('supervisors')) await require('./lib/supervisors').run({ page, call, ext, check, shot, until, sleep, frameWith, front, folder: p.folder, home: p.agentHome });
+    if (!real && step('messages')) await withStandIns(() => require('./lib/messages').run({ page, call, ext, check, shot, until, sleep, frameWith, front, folder: p.folder, home: p.agentHome }));
+    if (!real && step('supervisors')) await withStandIns(() => require('./lib/supervisors').run({ page, call, ext, check, shot, until, sleep, frameWith, front, folder: p.folder, home: p.agentHome }));
     if (!real && step('conversation-actions')) await require('./lib/conversation-actions').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris, front });
     if (!real && step('supervisor-model')) await require('./lib/supervisor-model').run({ page, call, ext, check, shot, until, sleep, frameWith });
   } catch (e) {
