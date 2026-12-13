@@ -111,6 +111,7 @@ const noticeTime = require('./src/shared/notice-time');
 /* src/opencode/ is loaded only once OpenCode is needed (Restricted Mode loads none of it). */
 const loginLaunch = (o) => require('./src/opencode/login').loginLaunch(o);
 const mentions = require('./src/host/mentions');
+const archiving = require('./src/host/archive-here');
 const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-actions');
 const autoEditing = require('./src/host/auto-edit');
 const detaching = require('./src/host/detached');
@@ -581,6 +582,7 @@ function start(context, log, gate, channel, core) {
           { name: 'history', description: 'Open another conversation of this folder', icon: 'history' }];
         if (canRenameHere(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
         if (backend.canFork(entry.id)) list.push({ name: 'fork', description: 'Copy this conversation into a new one', icon: 'repo-forked' });
+        if (archiving.canArchive(core)) list.push({ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' });
         if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
         return list;
       },
@@ -590,6 +592,7 @@ function start(context, log, gate, channel, core) {
         if (name === 'history') return pickConversation();
         if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id);
         if (name === 'fork') return vscode.commands.executeCommand(`${brand.prefix}.forkConversation`, entry.id);
+        if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
         if (name === 'mcp') return showMcp();
         return undefined;
       },
@@ -1308,6 +1311,18 @@ function start(context, log, gate, channel, core) {
       folders.set(f.id, f.cwd);
       log(`forked ${id} as ${f.id}`);
       return openSession(f.id);
+    }),
+    /* Archive, as the conversation list's button does (src/host/archive-here.js): the tab stays open, and a turn that
+       runs goes on. */
+    vscode.commands.registerCommand(`${brand.prefix}.archiveConversation`, async (arg) => {
+      const id = conversationOf(arg);
+      const engine = id ? backend.engineOf(id) : '';
+      const agent = engineAgents.AGENTS.find((a) => a.engine === engine);
+      const r = await archiving.archiveHere(core, agent ? agent.id : ap.ID, id);
+      if (r.outcome === 'archived') log(`archived ${id}`);
+      const words = archiving.archiveWords(r, id ? titleOf(id) : '');
+      if (words.error) fail("Couldn't archive the conversation", new Error(r.reason)); else tell(words.text);
+      return r.outcome === 'archived';
     }),
     /* Pause, Resume and Clear Goal: the Codex conversation named, or the one of the chat tab in front
        (engine-source.js changeGoal). Codex refusing says why in its own words. */
