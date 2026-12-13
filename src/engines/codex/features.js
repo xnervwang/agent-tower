@@ -27,4 +27,6 @@ module.exports = [
   require('./wakeup'),
   require('./page-info'),
   require('./status'),
+  /* The work plan plugin in Codex: installing, checking, trusting, the token mode, and taking over Codex Plus's. */
+  require('./plugin'),
 ];
