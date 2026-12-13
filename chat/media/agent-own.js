@@ -53,9 +53,16 @@
   /* Whether the row's text is drawn as Markdown rather than as it is. */
   const otherMarkdown = (item) => !!item && MARKDOWN.has(String(item.otherKind || ''));
   /* Whether the row starts open. */
-  const otherOpens = (item) => !!item && OPEN.has(String(item.otherKind || '')) && !!item.text;
-  /* Whether opening the row shows anything. */
-  const otherHasBody = (item) => !!item && !!(item.text || item.detail || item.change);
+  const otherOpens = (item) => !!item && OPEN.has(String(item.otherKind || '')) && !!otherText(item);
+  /* The text opening the row shows: none when it only repeats the title, as a warning's does. */
+  const otherText = (item) => {
+    const text = item && typeof item.text === 'string' ? item.text : '';
+    return text.trim() && text.trim() !== String((item && item.title) || '').trim() ? text : '';
+  };
+  /* Whether opening the row shows anything. A whole turn's diff shows its change, which names its files, so its
+     detail (the same files with their counts) is left out. */
+  const otherDetail = (item) => (item && item.detail && !item.change ? String(item.detail) : '');
+  const otherHasBody = (item) => !!item && !!(otherText(item) || otherDetail(item) || item.change);
 
   /* The answers a request offers in the agent's order, [{ id, label, description }], or null for the common three. */
   function choicesOf(req) {
@@ -85,5 +92,5 @@
     return first ? `${label}: ${first.length > 200 ? `${first.slice(0, 200)}…` : first}` : label;
   }
 
-  return { otherHead, otherMarkdown, otherOpens, otherHasBody, choicesOf, choiceWords, asideLine, MAX_CHOICES };
+  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, choicesOf, choiceWords, asideLine, MAX_CHOICES };
 }));

@@ -3358,6 +3358,10 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 .tool.other.other-warn .tool-name {
   color: var(--vscode-editorWarning-foreground);
 }
+/* Its rows are labelled TEXT and DETAIL, wider than IN and OUT. */
+.tool.other .tool-row-label {
+  width: 6ch;
+}
 .tool.other .other-md {
   padding: 8px 12px;
 }

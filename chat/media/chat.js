@@ -1437,7 +1437,9 @@
     }
     const h = O.otherHead(item);
     const body = O.otherHasBody(item);
-    const markdown = O.otherMarkdown(item) && !!item.text;
+    const text = O.otherText(item);
+    const detail = O.otherDetail(item);
+    const markdown = O.otherMarkdown(item) && !!text;
     if (!entry.shownOnce && O.otherOpens(item)) { entry.shownOnce = true; entry.open = true; }
     /* A row that failed opens to say why, as a failed call does. */
     if (item.state === 'error' && (!prev || prev.state !== 'error') && body) entry.open = true;
@@ -1451,16 +1453,16 @@
     if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
     entry.diffBox.hidden = !change;
     entry.body.hidden = !markdown;
-    entry.textBox.hidden = markdown || !item.text || !!change;
-    entry.detailBox.hidden = !item.detail;
+    entry.textBox.hidden = markdown || !text || !!change;
+    entry.detailBox.hidden = !detail;
     entry.chev.hidden = !body;
     entry.head.setAttribute('aria-expanded', entry.open && body ? 'true' : 'false');
     entry.head.title = !body ? item.title || '' : entry.open ? 'Hide the details' : 'Show the details';
     /* A closed row gets its text once it is opened. */
     if (entry.open && body) {
-      if (markdown && item.text !== entry.text) { entry.text = item.text; scheduleRender(entry); }
-      if (!markdown && !change) setText(entry, 'textShown', entry.textPre, item.text || '');
-      setText(entry, 'detailShown', entry.detailPre, item.detail || '');
+      if (markdown && text !== entry.text) { entry.text = text; scheduleRender(entry); }
+      if (!markdown && !change) setText(entry, 'textShown', entry.textPre, text);
+      setText(entry, 'detailShown', entry.detailPre, detail);
     }
   }
 

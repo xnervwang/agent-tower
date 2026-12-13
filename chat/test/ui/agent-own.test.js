@@ -193,6 +193,9 @@ test("an other row's name and line come from its title, a message of its own und
   assert.ok(O.otherOpens({ otherKind: 'plan', text: '1. a' }), 'a proposed plan is open from the start');
   assert.ok(!O.otherOpens({ otherKind: 'plan', text: '' }) && !O.otherOpens({ otherKind: 'turn/diff/updated', text: 'd' }));
   assert.ok(O.otherHasBody({ detail: '{}' }) && !O.otherHasBody({ title: 'x' }));
+  assert.ok(!O.otherHasBody({ title: 'Hook timeout was cut', text: ' Hook timeout was cut
+' }), 'a text that only repeats the title opens to nothing');
+  assert.equal(O.otherDetail({ detail: '{"files":[]}', change: { rows: [] } }), '', "a turn's diff shows its change, not its file list again");
 });
 
 test('the answers a request offers are taken in order, at most nine and each once, and a settled one is named by its label', () => {
