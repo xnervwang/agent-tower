@@ -7,16 +7,25 @@
  * Conversations open in another process (src/engines/codex/holders.js), the Codex engine's part kept in a file of its
  * own (src/engines/codex/features.js):
  *
- *   host record        this window's record in <storage folder>/hosts: the conversations open here, the ones closed
- *                      here in the last minutes, and `stopping` once the engine is disposed, so that another window
- *                      can tell this one is letting a conversation go rather than keeping it open. Written each time a
- *                      conversation opens or closes here; records of extension hosts that have gone are removed.
+ *   host record        this window's record in <storage folder>/hosts/<machine>: the conversations open here, the
+ *                      ones closed here in the last minutes, and `stopping` once the engine is disposed, so that
+ *                      another window can tell this one is letting a conversation go rather than keeping it open.
+ *                      Written each time a conversation opens or closes here, with the pids of this window's
+ *                      app-servers. Another machine's records are left alone: machines that share a home folder share
+ *                      the storage folder, and its process ids mean nothing here (holders.js).
+ *                      When the engine starts, the records of this machine's extension hosts that have gone are
+ *                      removed once their app-servers have gone too. Where there is no lock list such a record is the
+ *                      only sign that the app-server of the window before a reload still holds a conversation for a
+ *                      moment, so one whose app-server still runs, or a record that names none, is kept for LET_GO_MS
+ *                      (ctx.goneRecordMs) and removed then if its extension host is still gone.
  *   held(id, holder)   called by the engine when it does not open `id` because another process holds it. The id is
  *                      watched, and once nothing else holds it, onDidChangeSessions gets { sessionId: id, released:
  *                      true }, for a tab showing it to open it now. Watched every 2 seconds for the first 2 minutes,
- *                      then every 15, for at most 8 hours. Without a lock list (off Linux) only a holder a host record
- *                      names can be followed: the id is released once that window has let it go for the minute Codex
- *                      keeps the lock.
+ *                      then every 15, for at most 8 hours. Only a holder that was named can be followed: one in this
+ *                      machine's lock list, or, without a lock list (off Linux), one a host record names, released
+ *                      once that window has let it go for the minute Codex keeps the lock. A holder no lock list here
+ *                      shows while Codex refuses the conversation runs where this machine cannot see, as on another
+ *                      machine sharing CODEX_HOME, and its letting go cannot be seen either.
  *   listed rows        each listed conversation another process holds gets `elsewhere`, one place: { kind, label,
  *                      detail, running } (docs/protocol.md Session). A holder letting go is left out. While the list has
  *                      been read in the last 10 minutes, the holders of its conversations are read again every 15
@@ -26,7 +35,8 @@
  *                      work plan and wake-up in `planDir` when the caller, which removes those, gives it, and a word
  *                      when it or a sub-agent is open elsewhere and so cannot be deleted now.
  *
- * ctx, besides what the engine reads: watchMs (in place of the 2-second watch), listScanMs (in place of 15 seconds).
+ * ctx, besides what the engine reads: watchMs (in place of the 2-second watch), listScanMs (in place of 15 seconds),
+ * goneRecordMs (in place of LET_GO_MS for the records kept after a reload).
  */
 const fs = require('fs');
 const os = require('os');
@@ -53,6 +63,11 @@ function create(api) {
   const hosts = ctx.storageDir ? path.join(ctx.storageDir, H.HOSTS_DIR) : '';
   const sees = () => { try { return fs.existsSync(path.join(proc, 'locks')); } catch (_) { return false; } };
   const alive = (pid) => (sees() ? H.hostAlive(pid, { proc }) : (ctx.alive || H.pidAlive)(pid));
+  /* Whether a process runs, any process: from /proc where there is one, there and not a zombie. */
+  const running = (pid) => {
+    if (!sees()) return (ctx.alive || H.pidAlive)(pid);
+    try { const st = fs.readFileSync(path.join(proc, String(pid), 'stat'), 'utf8'); return !/^[ZXx]$/.test(st.slice(st.lastIndexOf(')') + 2).split(' ')[0]); } catch (_) { return false; }
+  };
   const optsFor = (s, extra = {}) => ({ codexHome: api.codexHomeOf(s || (api.ownServers()[0] || null)), proc, hostPid, hosts, home: ctx.home,
     alive: ctx.alive || H.pidAlive, exclude: api.ownServers().map((o) => o.pid).concat(s && s.pid ? [s.pid] : []), ...extra });
   let stopped = false;
@@ -63,9 +78,26 @@ function create(api) {
   let stopping = false;
   const writeRecord = () => {
     if (!hosts) return;
-    if (!H.writeHostRecord(hosts, { pid: hostPid, open: [...openHere], closed: closedHere, stopping })) log(`the host record in ${hosts} could not be written`);
+    const servers = typeof api.ownServers === 'function' ? api.ownServers().map((o) => Number(o.pid)).filter((p) => p > 0) : [];
+    if (!H.writeHostRecord(hosts, { pid: hostPid, open: [...openHere], closed: closedHere, stopping, servers })) log(`the host record in ${hosts} could not be written`);
   };
-  for (const rec of H.readHostRecords(hosts)) if (rec.pid !== hostPid && !alive(rec.pid)) H.dropHostRecord(hosts, rec.pid);
+  /* The records of windows gone before this one started: dropped now once their app-servers have gone, the rest when
+     Codex has let go of what those app-servers held. */
+  const kept = new Set();
+  for (const rec of H.readHostRecords(hosts)) {
+    if (rec.pid === hostPid || alive(rec.pid)) continue;
+    if (rec.servers && !rec.servers.some(running)) H.dropHostRecord(hosts, rec.pid);
+    else kept.add(rec.pid);
+  }
+  let keptTimer = null;
+  if (kept.size) {
+    keptTimer = setTimeout(() => {
+      keptTimer = null;
+      for (const pid of kept) if (!alive(pid)) H.dropHostRecord(hosts, pid);
+    }, Number.isFinite(ctx.goneRecordMs) ? ctx.goneRecordMs : H.LET_GO_MS);
+    if (keptTimer.unref) keptTimer.unref();
+  }
+  H.dropFlatRecords(hosts);
   if (hosts && H.readHostRecord(hosts, hostPid)) writeRecord();
 
   /* ── watching conversations held elsewhere ── */
@@ -87,8 +119,13 @@ function create(api) {
       const h = H.holderOfThread(id, optsFor(null, text === null ? {} : { text, locks: H.heldLocks(text) }));
       if (h) { w.known = true; continue; }
       watched.delete(id);
-      /* Without a lock list, a holder no record named stays unknown, and its letting go cannot be seen. */
-      if (text === null && !w.known) { log(`${id}: its holder cannot be followed on this system`); continue; }
+      /* A holder that was never named stays unknown, and its letting go cannot be seen: without a lock list, one no
+         record names; with one, a holder it does not list, which Codex's refusal showed is there. */
+      if (!w.known) {
+        log(text === null ? `${id}: its holder cannot be followed on this system`
+          : `${id}: no process in this machine's lock list holds it, as when another machine sharing its Codex home has it open, so its holder cannot be followed from here`);
+        continue;
+      }
       log(`${id} is no longer held elsewhere: it can be opened here`);
       api.fireSessions({ sessionId: id, released: true });
     }
@@ -201,7 +238,8 @@ function create(api) {
       writeRecord();
       if (watchTimer) clearTimeout(watchTimer);
       if (scanTimer) clearTimeout(scanTimer);
-      watchTimer = scanTimer = null;
+      if (keptTimer) clearTimeout(keptTimer);
+      watchTimer = scanTimer = keptTimer = null;
       watched.clear();
     },
   };

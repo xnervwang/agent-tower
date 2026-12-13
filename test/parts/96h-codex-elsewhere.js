@@ -69,7 +69,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     const old = Date.now() - 10 * 60 * 1000;
     const wrote = H.writeHostRecord(hosts, { pid: 77, open: ['01A2ABCD-0000-7000-8000-000000000001'], closed: { '01a2abcd-0000-7000-8000-000000000002': Date.now(), '01a2abcd-0000-7000-8000-000000000003': old }, stopping: false });
     const rec = H.readHostRecord(hosts, 77);
-    eq([wrote, rec.open, Object.keys(rec.closed), rec.stopping, fs.readdirSync(hosts)],
+    eq([wrote, rec.open, Object.keys(rec.closed), rec.stopping, fs.readdirSync(H.recordFolder(hosts))],
       [true, ['01a2abcd-0000-7000-8000-000000000001'], ['01a2abcd-0000-7000-8000-000000000002'], false, ['77.json']],
       'a host record keeps the conversations open and those let go lately, in lower case, written whole with no file left beside it');
   } catch (e) { bad(`host records: ${(e && e.stack) || e}`); }
@@ -134,12 +134,12 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     const minor = (st.dev & 0xffn) | ((st.dev >> 12n) & ~0xffn);
     return `${n}: FLOCK  ADVISORY  WRITE ${pid} ${major.toString(16)}:${minor.toString(16).padStart(2, '0')}:${st.ino} 0 EOF`;
   };
-  /* Host records as another window writes them (holders.js writeHostRecord), and this window's as read. */
+  /* Host records as another window of this machine writes them (holders.js writeHostRecord), and this window's as read. */
   const record = (rec) => {
-    fs.mkdirSync(hosts, { recursive: true });
-    fs.writeFileSync(path.join(hosts, `${rec.pid}.json`), JSON.stringify({ open: [], closed: {}, stopping: false, ...rec, at: Date.now() }));
+    fs.mkdirSync(H.recordFolder(hosts), { recursive: true });
+    fs.writeFileSync(path.join(H.recordFolder(hosts), `${rec.pid}.json`), JSON.stringify({ open: [], closed: {}, stopping: false, ...rec, at: Date.now() }));
   };
-  const readRecord = (pid) => { try { return JSON.parse(fs.readFileSync(path.join(hosts, `${pid}.json`), 'utf8')); } catch (_) { return null; } };
+  const readRecord = (pid) => { try { return JSON.parse(fs.readFileSync(path.join(H.recordFolder(hosts), `${pid}.json`), 'utf8')); } catch (_) { return null; } };
   const locks = (...lines) => fs.writeFileSync(path.join(proc, 'locks'), lines.length ? `${lines.join('\n')}\n` : '');
   fakeProc(proc, 10, 1, HOST);
   fakeProc(proc, 4501, 1, ['/usr/bin/codex', 'app-server'], { env: [`${HOST_ENV}=4500`] });

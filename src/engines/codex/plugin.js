@@ -21,8 +21,9 @@
  * { skipped } without sending a request or writing a file.
  *
  * The marketplace is staged in <home>/.agent-plus/marketplace/codex/, one folder for every editor on the machine, since
- * config.toml is one for all of them. Codex copies the plugin into its cache when it installs it, and keeps the
- * marketplace's path in config.toml.
+ * config.toml is one for all of them; machines that share the home folder share it too, as they share config.toml and
+ * Codex's cache. Codex copies the plugin into its cache when it installs it, and keeps the marketplace's path in
+ * config.toml.
  *
  * Whether Codex holds the plugin as it is here is a matter of its files, not of its version: the version goes up only at
  * a release. The staged copy carries a digest of the plugin's files and the Python it was fitted to, Codex copies it into
@@ -35,6 +36,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { hostName } = require('../../agent-host/dirs');
 const switchRecord = require('../../switch-record');
 const tokenMode = require('../../token-mode');
 const hookSettings = require('../../../chat/src/shared/hook-settings');
@@ -233,30 +235,35 @@ function stageMarketplace(stage, { source = SOURCE, python = SHIPPED_PYTHON } = 
 }
 
 /*
- * One install at a time per staging folder, across the editor's windows: another window's staging would replace the
- * folder Codex is copying from. The lock is a folder beside it, made with mkdir, holding the process id of its taker.
- * One whose holder has exited is taken over at once, and one older than STAGE_LOCK_STALE_MS whatever it holds, since an
- * install is bounded by the app-server's timeout and the id may belong to another process by then.
+ * One install at a time per staging folder, across the editor's windows and the machines sharing the folder: another
+ * window's staging would replace the folder Codex is copying from. The lock is a folder beside it, made with mkdir,
+ * holding OWNER, { pid, host, at }: its taker's process id and machine (src/agent-host/dirs.js hostName()). One taken
+ * on this machine by a process that has exited is taken over at once; one taken on another machine, or by an earlier
+ * build that wrote no machine, is judged by its age alone, since a process id says nothing off the machine that gave it.
+ * Any lock older than STAGE_LOCK_STALE_MS is taken over whatever it holds, since an install is bounded by the
+ * app-server's timeout and the id may belong to another process by then.
  */
 const STAGE_LOCK_STALE_MS = 120000;
 const STAGE_LOCK_WAIT_MS = 130000;
 const STAGE_LOCK_POLL_MS = 200;
-const HOLDER = 'pid';
+const OWNER = 'owner.json';
 function holderGone(lock) {
-  let pid = 0;
-  try { pid = Number(fs.readFileSync(path.join(lock, HOLDER), 'utf8').trim()); } catch (_) { return false; }
-  if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid) return false;
+  let owner = null;
+  try { owner = JSON.parse(fs.readFileSync(path.join(lock, OWNER), 'utf8')); } catch (_) { return false; }
+  const pid = owner && Number(owner.pid);
+  if (!owner || owner.host !== hostName() || !Number.isInteger(pid) || pid <= 0 || pid === process.pid) return false;
   try { process.kill(pid, 0); return false; } catch (e) { return !!e && e.code === 'ESRCH'; }
 }
-async function stageLock(stage) {
+/* opts.waitMs, for the checks: how long to wait for another holder, in place of STAGE_LOCK_WAIT_MS. */
+async function stageLock(stage, { waitMs = STAGE_LOCK_WAIT_MS } = {}) {
   const lock = `${stage}.lock`;
   fs.mkdirSync(path.dirname(stage), { recursive: true });
-  const until = Date.now() + STAGE_LOCK_WAIT_MS;
+  const until = Date.now() + waitMs;
   const drop = () => { try { fs.rmSync(lock, { recursive: true, force: true }); } catch (_) { /* taken by another */ } };
   for (;;) {
     try {
       fs.mkdirSync(lock);
-      try { fs.writeFileSync(path.join(lock, HOLDER), String(process.pid)); } catch (_) { /* held by age alone */ }
+      try { fs.writeFileSync(path.join(lock, OWNER), JSON.stringify({ pid: process.pid, host: hostName(), at: Date.now() })); } catch (_) { /* held by age alone */ }
       return drop;
     } catch (e) {
       if (!e || e.code !== 'EEXIST') throw e;
