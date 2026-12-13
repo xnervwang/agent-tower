@@ -588,6 +588,7 @@
   const api = shared ? shared() : acquireVsCodeApi();
   const C = window.ChatComposer;
   const P = window.ChatPage;
+  const O = window.ChatOwn;
   const HL = window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
   /* The coloured HTML of the latest code blocks, since a reply that is still streaming is drawn again as it grows; the
      block it is still writing stays plain until it is closed (drawEntry). */
@@ -1323,16 +1324,16 @@
     target.replaceChildren(...parts.flatMap((p, i) => (i ? [document.createTextNode(' '), p] : [p])));
   }
 
-  /* A todowrite call's list, a row per item. */
+  /* A todowrite call's list, a row per item, and under it the explanation Codex gives with its plan update. */
   const TODO_ICONS = { pending: 'circle-large-outline', in_progress: 'circle-large-filled', completed: 'pass-filled', cancelled: 'circle-slash' };
   const TODO_WORDS = { pending: 'To do', in_progress: 'In progress', completed: 'Done', cancelled: 'Cancelled' };
-  function drawTodos(box, todos) {
+  function drawTodos(box, todos, note) {
     box.replaceChildren(...(todos || []).map((t) => {
       const row = el('div', `todo todo-${t.status}`);
       row.title = TODO_WORDS[t.status] || '';
       row.append(icon(TODO_ICONS[t.status] || TODO_ICONS.pending), el('span', 'todo-text', t.content));
       return row;
-    }));
+    }), ...(note ? [el('div', 'todo-note', note)] : []));
   }
 
   function toolRow(cls, label) {
@@ -1386,6 +1387,130 @@
     document.body.style.setProperty('--fold-lines', String(foldAt));
     paintFolds(ordered.filter((e) => e.clip));
     schedulePin();
+  }
+
+  /* ---------- what is the agent's own, folded asides, wake-ups and offered answers (media/agent-own.js) ---------- */
+
+  /* An other row is drawn as a tool call: its name and line, a dot for its state, and a body that opens to its change,
+     its text and its detail. Raw reasoning is drawn folded, as Thinking is. */
+  function createOther(entry, item) {
+    if (item.otherKind === 'reasoning') {
+      entry.el = el('details', 'reasoning other-raw tl');
+      const summary = el('summary');
+      entry.time = el('span', 'time');
+      entry.label = el('span', 'label');
+      summary.append(entry.time, entry.label);
+      entry.body = el('div', 'md');
+      entry.el.append(summary, entry.body);
+      entry.raw = true;
+      return;
+    }
+    entry.el = el('div', 'tool other tl');
+    const { meta, time } = metaRow();
+    entry.time = time;
+    entry.head = el('div', 'tool-head');
+    entry.head.setAttribute('role', 'button');
+    entry.head.tabIndex = 0;
+    entry.name = el('span', 'tool-name');
+    entry.summary = el('span', 'tool-summary');
+    entry.state = el('span', 'tool-state');
+    entry.chev = el('span', 'chev');
+    entry.head.append(entry.name, entry.summary, entry.state, entry.chev);
+    entry.bodyBox = el('div', 'tool-body');
+    entry.diffBox = el('div', 'tool-diff');
+    entry.body = el('div', 'md other-md');
+    const textRow = toolRow('tool-out other-text', 'TEXT');
+    const detailRow = toolRow('tool-in other-detail', 'DETAIL');
+    entry.textBox = textRow.row;
+    entry.textPre = textRow.pre;
+    entry.detailBox = detailRow.row;
+    entry.detailPre = detailRow.pre;
+    entry.bodyBox.append(entry.diffBox, entry.body, entry.textBox, entry.detailBox);
+    entry.el.append(meta, entry.head, entry.bodyBox);
+  }
+  function fillOther(entry, item, prev) {
+    stampIn(entry.time, item, item.doneAt && item.doneAt !== item.at ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
+    if (entry.raw) {
+      put(entry.label, item.title || 'Raw reasoning');
+      if (item.text !== entry.text) { entry.text = item.text || ''; scheduleRender(entry); }
+      return;
+    }
+    const h = O.otherHead(item);
+    const body = O.otherHasBody(item);
+    const markdown = O.otherMarkdown(item) && !!item.text;
+    if (!entry.shownOnce && O.otherOpens(item)) { entry.shownOnce = true; entry.open = true; }
+    /* A row that failed opens to say why, as a failed call does. */
+    if (item.state === 'error' && (!prev || prev.state !== 'error') && body) entry.open = true;
+    entry.el.className = `tool other tl state-${item.state}${entry.open && body ? ' open' : ''}${h.warn ? ' other-warn' : ''}${body ? '' : ' other-bare'}`;
+    put(entry.name, h.name);
+    put(entry.summary, h.summary);
+    if (entry.summary.title !== (item.title || '')) entry.summary.title = item.title || '';
+    const change = item.change || null;
+    if (change) changeLabel(entry.state, change);
+    else put(entry.state, TOOL_STATE_WORDS[item.state] || '');
+    if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
+    entry.diffBox.hidden = !change;
+    entry.body.hidden = !markdown;
+    entry.textBox.hidden = markdown || !item.text || !!change;
+    entry.detailBox.hidden = !item.detail;
+    entry.chev.hidden = !body;
+    entry.head.setAttribute('aria-expanded', entry.open && body ? 'true' : 'false');
+    entry.head.title = !body ? item.title || '' : entry.open ? 'Hide the details' : 'Show the details';
+    /* A closed row gets its text once it is opened. */
+    if (entry.open && body) {
+      if (markdown && item.text !== entry.text) { entry.text = item.text; scheduleRender(entry); }
+      if (!markdown && !change) setText(entry, 'textShown', entry.textPre, item.text || '');
+      setText(entry, 'detailShown', entry.detailPre, item.detail || '');
+    }
+  }
+
+  /* A hook's feedback or a notice Agent Plus sent the agent: one grey line that opens to the whole text. */
+  function createAside(entry) {
+    entry.el = el('details', 'reasoning aside tl');
+    const summary = el('summary');
+    entry.time = el('span', 'time');
+    entry.label = el('span', 'label');
+    summary.append(entry.time, entry.label);
+    entry.body = el('div', 'aside-text');
+    entry.el.append(summary, entry.body);
+  }
+  function fillAside(entry, item) {
+    stampIn(entry.time, item);
+    put(entry.label, O.asideLine(item));
+    put(entry.body, item.text || '');
+  }
+
+  /* The badge on a message a scheduled wake-up sent, in VS Code's display language. */
+  function paintWakeup(entry, item) {
+    if (!item.wakeup) {
+      if (entry.wake) { entry.wake.remove(); entry.wake = null; }
+      return;
+    }
+    if (!entry.wake) { entry.wake = el('span', 'wake-badge'); entry.meta.appendChild(entry.wake); }
+    const zh = P.badgeLanguage('auto', supBadge.ui) === 'zh';
+    entry.wake.lang = zh ? 'zh-CN' : 'en';
+    put(entry.wake, zh ? '定时唤醒' : 'Scheduled wake-up');
+    entry.wake.title = zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
+  }
+
+  /* The answers a request offers beyond the common three, in the agent's order, each on a button of its own that the
+     keys 1 to 9 press; without them the three buttons made with the request stay. */
+  function paintChoices(entry, req) {
+    const list = O.choicesOf(req);
+    const key = list ? JSON.stringify(list) : '';
+    if (key === (entry.choiceKey || '')) return;
+    entry.choiceKey = key;
+    if (!list) return;
+    entry.decide = list.map((c, i) => {
+      const b = el('button', i === 0 ? 'primary' : '', c.label);
+      b.type = 'button';
+      b.dataset.decision = c.id;
+      b.dataset.key = String(i + 1);
+      if (c.description) b.title = c.description;
+      return b;
+    });
+    entry.actions.replaceChildren(...entry.decide, entry.diffBtn);
+    put(entry.hint, `Press 1 to ${list.length} to answer · Esc stops the turn`);
   }
 
   function create(item) {
@@ -1567,6 +1692,12 @@
       case 'figures':
         entry.el = el('span', 'figures');
         break;
+      case 'other':
+        createOther(entry, item);
+        break;
+      case 'aside':
+        createAside(entry);
+        break;
       default:
         entry.el = el('div', 'notice');
         break;
@@ -1657,6 +1788,7 @@
   }
   function paintSupervisors() {
     for (const entry of nodes.values()) if (entry.sup || (entry.item && entry.item.supervisor)) paintSupervisor(entry);
+    for (const entry of userEntries) if (entry.wake) paintWakeup(entry, entry.item);
     paintSenders();
   }
 
@@ -1741,6 +1873,7 @@
         }
         entry.att.replaceChildren(...(item.attachments || []).map((a) => el('span', `att att-${a.kind}`, a.kind === 'image' ? 'Image' : a.kind === 'selection' ? `Selection ${a.name}` : a.name)));
         entry.att.hidden = !(item.attachments && item.attachments.length);
+        paintWakeup(entry, item);
         if (!resetting) paintFold(entry);
         break;
       case 'text':
@@ -1787,7 +1920,7 @@
         else changeLabel(entry.state, change);
         if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
         entry.diffBox.hidden = !change;
-        if (entry.todos !== todos) { entry.todos = todos; drawTodos(entry.todoBox, todos); }
+        if (entry.todos !== todos || entry.todoNote !== (item.explanation || '')) { entry.todos = todos; entry.todoNote = item.explanation || ''; drawTodos(entry.todoBox, todos, entry.todoNote); }
         entry.todoBox.hidden = !todos;
         /* A list is read at once, so its row starts open. */
         if (todos && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
@@ -1845,6 +1978,14 @@
         entry.path.replaceChildren(document.createTextNode(asked.name), ...(asked.dir ? [el('span', 'perm-dir', asked.dir)] : []));
         entry.path.title = req.path || '';
         entry.path.hidden = !req.path || (req.summary || '').includes(req.path);
+        /* A command with no file of its own names the folder it runs in, when the agent says. */
+        if (!req.path && req.cwd && req.command && !decided) {
+          const cwd = P.pathParts(inFolder(req.cwd));
+          entry.path.replaceChildren(document.createTextNode(`in ${cwd.name}`), ...(cwd.dir ? [el('span', 'perm-dir', cwd.dir)] : []));
+          entry.path.title = req.cwd;
+          entry.path.hidden = false;
+        }
+        paintChoices(entry, req);
         for (const b of entry.decide) {
           b.hidden = decided;
           if (!decided && !entry.sent) b.disabled = false;
@@ -1857,7 +1998,7 @@
         entry.cardDiff.hidden = !change;
         entry.diffBtn.dataset.request = item.requestId;
         for (const b of entry.decide) b.dataset.request = item.requestId;
-        entry.result.textContent = decided ? DECISION_WORDS[item.decision] || item.decision : '';
+        entry.result.textContent = decided ? O.choiceWords(req, item.choice) || DECISION_WORDS[item.decision] || item.decision : '';
         entry.result.className = `perm-result decision-${item.decision || 'none'}`;
         entry.el.className = `permission${decided ? ` settled tl decision-${item.decision}` : ''}${folded ? ' folded' : ''}`;
         /* An answered request leaves no row of its own, as in the Claude Code panel: the call's row shows what ran, or
@@ -1922,6 +2063,12 @@
         placeFigures(entry, item);
         break;
       }
+      case 'other':
+        fillOther(entry, item, prev);
+        break;
+      case 'aside':
+        fillAside(entry, item);
+        break;
       default:
         entry.el.className = `notice level-${item.level || 'info'}`;
         entry.el.textContent = item.text || '';
@@ -2006,7 +2153,8 @@
       nodes.set(item.id, entry);
       ordered.push(entry);
       if (item.kind === 'user') userEntries.push(entry);
-      else if (item.kind !== 'figures') turnLast.set(item.turn, entry);
+      /* A row of the agent's own or an aside after the reply (a turn's diff, a hook) leaves the reply its figures. */
+      else if (item.kind !== 'figures' && item.kind !== 'other' && item.kind !== 'aside') turnLast.set(item.turn, entry);
       if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);
     }
     fill(entry, item);
@@ -2814,10 +2962,11 @@
     }
     /* The agent map covers the page, so the keys of what is under it do nothing while it is open. */
     if (bgEl.open) return;
-    if (/^[123]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
+    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
       const entry = openPermission();
-      const decision = Object.keys(KEYS).find((k) => KEYS[k] === e.key);
-      if (entry && decision) { e.preventDefault(); answer(entry, decision); }
+      /* The button the key is written on: one of the three, or of the answers the agent offers. */
+      const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
+      if (pressed) { e.preventDefault(); answer(entry, pressed.dataset.decision); }
     }
   });
 

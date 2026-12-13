@@ -524,7 +524,7 @@ test("the line on a turn the agent started by itself names the conversation's ag
   assert.equal(own('').text, 'OpenCode started this turn on its own, for a background subagent or command.', 'OpenCode without the action');
   assert.equal(own('opencode').text, 'OpenCode started this turn on its own, for a background subagent or command.');
   assert.equal(own('claude').text, 'Claude Code started this turn on its own, for a background task or a scheduled prompt.');
-  assert.equal(own('codex').text, 'Codex started this turn on its own.');
+  assert.equal(own('codex').text, 'Codex started this turn on its own, to keep working on its goal.');
   assert.equal(own('claude').unsolicited, true, 'the page can tell the line from other notices');
   assert.equal(vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'other' }).engine, 'opencode', 'an unknown agent changes nothing');
 });

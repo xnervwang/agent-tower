@@ -61,6 +61,18 @@
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
  * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself),
  * not a user item, and leaves whose turn it is as it was.
+ *
+ * Two kinds of synthetic message are drawn rather than dropped, each as an `aside` item { label, text } that the page
+ * folds to one line: a hook's feedback that makes the agent carry on (`hook: true`), and a notice Agent Plus sent the
+ * agent about work the conversation left running (NOTICE_HEAD). Neither is the user's, so neither changes whose turn it
+ * is or leaves the queue. A message a scheduled wake-up sent (WAKEUP_LINE) is a user item with `wakeup: true` and the
+ * prompt as its text, and the turn it starts is nobody's.
+ *
+ * An `other` event, something of the agent's own that no event type carries, is an `other` item: `otherKind` is the
+ * agent's name for it, `title` its line, `text` and `detail` (as JSON) what opening it shows, and `state` 'running',
+ * 'done' or 'error' as on a tool item. A later event with the same `id` replaces the item in place. A whole turn's diff
+ * (Codex's turn/diff/updated) also carries the `change` an edit row draws. A permission request may carry `choices`,
+ * the answers the agent offers beyond the common three, in its order; the settled item keeps the `choice` taken.
  */
 const messageLine = require('../shared/message-line');
 const supervisorLine = require('../shared/supervisor-line');
@@ -74,12 +86,18 @@ const CHILD_TEXT = 4000;
 const ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
 /* Shown on a turn the agent starts by itself (an `unsolicited` turnStart). OpenCode starts one after a background task
    finishes, or when a background subagent asks for permission; Claude Code after a background task it waited for has
-   finished, or for a scheduled prompt. Codex begins none. */
+   finished, or for a scheduled prompt. Codex starts one to keep working on the conversation's goal. */
 const OWN_TURN_NOTES = Object.freeze({
   opencode: 'OpenCode started this turn on its own, for a background subagent or command.',
   claude: 'Claude Code started this turn on its own, for a background task or a scheduled prompt.',
-  codex: 'Codex started this turn on its own.',
+  codex: 'Codex started this turn on its own, to keep working on its goal.',
 });
+/* How a notice Agent Plus sends a Codex conversation begins (src/engines/codex/conversation.js NOTICE_HEAD). */
+const NOTICE_HEAD = 'Agent Plus notice, not a message from the user:';
+/* The first line of a message a scheduled wake-up sends (src/engines/codex/wakeup.js PREFIX). */
+const WAKEUP_LINE = /^\[Wake-up set in this conversation:[^\]\n]*\][ \t]*\r?\n/;
+/* Codex's name for the event that brings a whole turn's diff. */
+const TURN_DIFF = 'turn/diff/updated';
 /* The agents that drop the messages queued behind a turn the user stops. OpenCode does; Claude Code keeps those it was
    sent and runs them after the stop, and Codex gives each message's userMessage as soon as it is sent, which takes it
    out of the queue at once. */
@@ -113,6 +131,7 @@ function initialState() {
     engine: 'opencode',
     loose: null,
     usage: null,
+    others: {},
   };
 }
 
@@ -407,6 +426,7 @@ function startTurn(s, id, at, effort) {
       modelId: model ? model.id : '',
       contextWindow: model ? model.contextWindow || 0 : 0,
       tools: {},
+      others: [],
       costUsd: 0,
       costKnown: false,
       contextUsed: null,
@@ -461,7 +481,14 @@ function endTurn(s, ev, at) {
   const turn = s.turn;
   for (const toolItemId of Object.values(turn.tools)) {
     const item = s.items[indexOf(toolItemId)];
-    if (item && item.state === 'running') s = replace(s, toolItemId, { state: 'aborted', doneAt: at });
+    /* A command the agent left running past the turn's end keeps running until its result comes. */
+    const left = item && item.toolId && s.background[item.toolId];
+    if (item && item.state === 'running' && !(left && left.status === 'running')) s = replace(s, toolItemId, { state: 'aborted', doneAt: at });
+  }
+  const stopped = ev.reason === 'aborted' || ev.reason === 'error';
+  for (const otherId of turn.others || []) {
+    const item = s.items[indexOf(otherId)];
+    if (item && item.state === 'running') s = replace(s, otherId, { state: stopped ? 'aborted' : 'done', doneAt: at });
   }
   for (const itemId of Object.values(s.pending)) s = replace(unwait(s, itemId), itemId, { decision: 'cancelled' });
   s = { ...s, pending: {} };
@@ -846,6 +873,46 @@ function formContent(fields, values) {
   return { content, errors };
 }
 
+/* ---------- what is the agent's own, and synthetic messages worth a line ---------- */
+
+/* { label, text } for a synthetic message the page shows folded: a hook's feedback, or a notice Agent Plus sent the
+   agent; null for any other, such as a work-plan line a plugin added. */
+function asideOf(ev) {
+  const text = String(ev.text || '');
+  if (ev.hook === true) return text.trim() ? { label: 'Hook feedback', text: clip(text.trim()) } : null;
+  if (text.startsWith(NOTICE_HEAD)) return { label: 'Agent Plus notice', text: clip(text.slice(NOTICE_HEAD.length).trim()) };
+  return null;
+}
+
+/* Appends an aside to the turn in progress or, before any, to what the next turn takes; whose turn it is stays. */
+function addAside(s, aside, at) {
+  if (!aside) return s;
+  const r = append({ ...s, lastAt: at }, { kind: 'aside', turn: s.turn ? s.turn.id : null, at, label: aside.label, text: aside.text });
+  return s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose ? s.loose.by : '' } };
+}
+
+const OTHER_STATES = { running: 'running', done: 'done', failed: 'error' };
+
+function onOther(s, ev, at) {
+  const otherKind = String(ev.kind || '');
+  const title = oneLine(ev.title || otherKind || 'Event', 300);
+  if (!title) return s;
+  const state = OTHER_STATES[ev.status] || 'done';
+  const text = typeof ev.text === 'string' ? clip(ev.text) : '';
+  const patch = { otherKind, title, text, detail: ev.detail === undefined || ev.detail === null ? '' : inputText(ev.detail), state, doneAt: state === 'running' ? null : at };
+  if (otherKind === TURN_DIFF && text) {
+    const p = patchOps(text);
+    if (p.rows.length) patch.change = changeView('patch', p.path, p.rows);
+  }
+  const id = typeof ev.id === 'string' ? ev.id : '';
+  const known = id ? s.others[id] : '';
+  if (known && s.items[indexOf(known)]) return { ...replace(s, known, patch), lastAt: at };
+  const r = append(s, { kind: 'other', turn: s.turn ? s.turn.id : null, at, ...patch });
+  s = id ? { ...r.s, others: { ...r.s.others, [id]: r.id } } : r.s;
+  if (s.turn && state === 'running') s = { ...s, turn: { ...s.turn, others: [...(s.turn.others || []), r.id] } };
+  return { ...s, lastAt: at };
+}
+
 /* ---------- the reducer ---------- */
 
 function reduce(s, ev, now) {
@@ -871,8 +938,9 @@ function reduce(s, ev, now) {
       return s;
 
     case 'userMessage': {
-      /* Text a plugin added for the model to read, not something the user wrote. */
-      if (ev.synthetic === true) return s;
+      /* Text a plugin added for the model to read, not something the user wrote; a hook's feedback and a notice about
+         work left running are drawn folded. */
+      if (ev.synthetic === true) return addAside(s, asideOf(ev), at);
       const text = String(ev.text || '');
       let queued = s.queued;
       const qi = queued.findIndex((q) => (q.sent != null ? q.sent : q.text).trim() === text.trim());
@@ -884,9 +952,11 @@ function reduce(s, ev, now) {
         const r = append({ ...s, queued, lastAt: at }, { kind: 'notice', turn: s.turn ? s.turn.id : null, at, level: 'info', text: taskNoticeText(task), unsolicited: true });
         return s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose ? s.loose.by : '' } };
       }
-      const from = supervisorOf(text);
-      const peer = from ? null : senderOf(text);
-      const item = { kind: 'user', turn: s.turn ? s.turn.id : null, at, text: from ? from.body : peer ? peer.body : text };
+      const woke = WAKEUP_LINE.exec(text);
+      const from = woke ? null : supervisorOf(text);
+      const peer = from || woke ? null : senderOf(text);
+      const item = { kind: 'user', turn: s.turn ? s.turn.id : null, at, text: woke ? text.slice(woke[0].length) : from ? from.body : peer ? peer.body : text };
+      if (woke) item.wakeup = true;
       if (from) item.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
       if (peer) item.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
       if (typeof ev.messageId === 'string' && ev.messageId) item.messageId = ev.messageId;
@@ -894,7 +964,8 @@ function reduce(s, ev, now) {
       if (shown.length) item.attachments = shown;
       /* A message that comes before its turn starts, as Codex sends it, belongs to the turn that starts next. */
       const before = s.turn ? s.turnBy : s.loose ? s.loose.by : '';
-      const by = (peer || (!from && isNotice(text))) && before !== 'user' ? 'message' : 'user';
+      /* A wake-up's message is nobody's, like a turn the agent starts by itself. */
+      const by = woke ? before : (peer || (!from && isNotice(text))) && before !== 'user' ? 'message' : 'user';
       const r = append({ ...s, queued, lastAt: at }, item);
       if (s.turn) return { ...r.s, turnBy: by };
       return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
@@ -935,6 +1006,9 @@ function reduce(s, ev, now) {
         itemId = found && found.id;
       }
       if (itemId) {
+        /* Codex's plan update gives its explanation as the call's result. */
+        const found = s.items[indexOf(itemId)];
+        if (s.engine === 'codex' && found && found.todos && typeof ev.content === 'string' && ev.content.trim()) patch.explanation = clip(ev.content.trim(), 4000);
         s = replace(s, itemId, patch);
         const asked = s.items[indexOf(itemId)].questionItem;
         if (asked) s = replace(s, asked, { doneAt: at });
@@ -1045,8 +1119,12 @@ function reduce(s, ev, now) {
       if (!itemId) return s;
       const pending = { ...s.pending };
       delete pending[ev.requestId];
-      return settle({ ...replace(unwait(s, itemId), itemId, { decision: ev.decision }), pending });
+      const choice = typeof ev.choice === 'string' && ev.choice ? { choice: ev.choice } : {};
+      return settle({ ...replace(unwait(s, itemId), itemId, { decision: ev.decision, ...choice }), pending });
     }
+
+    case 'other':
+      return onOther(s, ev, at);
 
     case 'usage': {
       const cost = typeof ev.costUsd === 'number' && isFinite(ev.costUsd) ? ev.costUsd : null;

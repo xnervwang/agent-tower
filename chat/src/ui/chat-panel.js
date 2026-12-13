@@ -454,9 +454,19 @@ ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
 <script src="${media('plan-bar.js')}"></script>
+<script src="${media('agent-own.js')}"></script>
 <script src="${media('chat.js')}"></script>
 </body>
 </html>`;
+  }
+
+  /* Whether the open permission request `requestId` offers the answer `choice` among its own (`request.choices`). */
+  offers(requestId, choice) {
+    if (typeof choice !== 'string' || !choice) return false;
+    const itemId = this.state.pending[requestId];
+    const item = itemId ? this.state.items.find((it) => it.id === itemId) : null;
+    const list = item && item.request && Array.isArray(item.request.choices) ? item.request.choices : [];
+    return list.some((c) => c && c.id === choice);
   }
 
   /* Applies one AgentEvent or ui.* action and schedules a post. */
@@ -1155,7 +1165,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       }
       case 'permission':
-        if (PERMISSION_DECISIONS.includes(msg.decision) && msg.requestId) {
+        if (msg.requestId && (PERMISSION_DECISIONS.includes(msg.decision) || this.offers(String(msg.requestId), msg.decision))) {
           Promise.resolve().then(() => this.respond(String(msg.requestId), msg.decision)).catch((err) => this.showError(err));
         }
         break;

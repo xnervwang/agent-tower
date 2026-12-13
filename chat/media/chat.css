@@ -3345,3 +3345,51 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   border-radius: 4px;
   background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
 }
+
+/* ---------- what is the agent's own (media/agent-own.js), folded asides, wake-ups ---------- */
+
+/* A row of the agent's own is a tool row; one with nothing to open has no chevron and no hand. */
+.tool.other.other-bare > .tool-head {
+  cursor: default;
+}
+.tool.other.other-warn::before {
+  background: var(--vscode-editorWarning-foreground);
+}
+.tool.other.other-warn .tool-name {
+  color: var(--vscode-editorWarning-foreground);
+}
+.tool.other .other-md {
+  padding: 8px 12px;
+}
+.tool.other .other-md + .tool-row {
+  border-top: 1px solid var(--rule);
+}
+/* A hook's feedback or an Agent Plus notice: a grey line, as Thinking is, that opens to the text as it was sent. */
+details.reasoning.aside .aside-text {
+  margin-top: 4px;
+  font-size: 0.95em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+details.reasoning.aside > summary .label {
+  overflow-wrap: anywhere;
+}
+/* The badge on a message a scheduled wake-up sent. */
+.wake-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  font-size: var(--small);
+  line-height: 18px;
+  color: var(--muted);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+/* The explanation Codex gives with a plan update, under its list. */
+.todo-note {
+  margin-top: 4px;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
