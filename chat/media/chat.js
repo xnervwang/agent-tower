@@ -787,6 +787,7 @@
   const O = window.ChatOwn;
   const A = window.ChatAsks;
   const R = window.ChatRing;
+  const X = window.ChatExtras;
   const HL = window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
   /* The coloured HTML of the latest code blocks, since a reply that is still streaming is drawn again as it grows; the
      block it is still writing stays plain until it is closed (drawEntry). */
@@ -1147,14 +1148,17 @@
       target.classList.add('plain');
       return;
     }
+    const wrappedBlocks = wrappedCodeBlocks(target);
     target.innerHTML = P.markdownHtml(md, C.driveSlashes(text), plainOpen);
     placeImages(target);
     linkConversations(target);
     linkFiles(target);
+    let block = 0;
     for (const pre of target.querySelectorAll('pre')) {
       const wrap = el('div', 'code');
       pre.replaceWith(wrap);
       wrap.appendChild(pre);
+      addWrapButton(wrap, wrappedBlocks.has(block++));
       const btn = el('button', 'copy');
       btn.type = 'button';
       btn.title = 'Copy code';
@@ -1165,6 +1169,29 @@
       const lang = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
       if (lang) wrap.appendChild(el('span', 'code-lang', lang[1]));
     }
+  }
+
+  /* A code block's Wrap button, left of its copy button as on the Codex page: pressed, the block's long lines break at
+     the edge of the panel instead of scrolling sideways; pressed again, they scroll. The blocks of `target` that have it
+     pressed (by their place in the reply) stay so when the reply is drawn again, as it is while it streams. */
+  function wrappedCodeBlocks(target) {
+    const on = new Set();
+    target.querySelectorAll('.code').forEach((c, i) => { if (c.classList.contains('wrapped')) on.add(i); });
+    return on;
+  }
+  function addWrapButton(wrap, on) {
+    const btn = el('button', 'wrap-code');
+    btn.type = 'button';
+    btn.appendChild(icon('word-wrap'));
+    wrap.appendChild(btn);
+    setCodeWrap(wrap, btn, on);
+  }
+  function setCodeWrap(wrap, btn, on) {
+    wrap.classList.toggle('wrapped', on);
+    const words = X.codeWrapTitle(on);
+    btn.title = words;
+    btn.setAttribute('aria-label', words);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
 
   /* The reply the running turn is writing: the last entry, while the conversation is not idle. */
@@ -4886,6 +4913,11 @@
     if (link) {
       e.preventDefault();
       api.postMessage({ type: 'openLink', href: link.getAttribute('href') });
+      return;
+    }
+    const wrapCode = target.closest('button.wrap-code');
+    if (wrapCode) {
+      setCodeWrap(wrapCode.parentElement, wrapCode, !wrapCode.parentElement.classList.contains('wrapped'));
       return;
     }
     const copy = target.closest('button.copy');

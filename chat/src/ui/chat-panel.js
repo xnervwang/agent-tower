@@ -520,6 +520,7 @@ ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
 <script src="${media('context-ring.js')}"></script>
+<script src="${media('page-extras.js')}"></script>
 <script src="${media('plan-bar.js')}"></script>
 <script src="${media('agent-own.js')}"></script>
 <script src="${media('asks.js')}"></script>
