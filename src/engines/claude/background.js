@@ -44,6 +44,9 @@
  * while its process runs ~/.claude/sessions/<pid>.json says { kind: 'bg', jobId, status }. Its cost is the last
  * cost-state row ({ totalCostUSD }) of its transcript, written as its process ends. A session whose record says it
  * still works but that has no process and has not been updated for DEAD_AFTER_MS has died.
+ *
+ * Stopping. createWork's stoppable(id) says what stopping one of these items stops, a task of the program's own or a
+ * `claude --bg` session, and stop.js stops it.
  */
 const fs = require('fs');
 const path = require('path');
@@ -296,6 +299,8 @@ function createJobs({ dir, now = Date.now, isAlive = alive } = {}) {
     },
     /* The sessions that have not ended. */
     running: () => [...watched.values()].filter((j) => !j.ended),
+    /* Whether session `id` is watched and has not ended. */
+    isRunning: (id) => { const j = watched.get(String(id || '')); return !!j && !j.ended; },
     /* Whether check() can still learn something. */
     watching: () => [...watched.values()].some((j) => !j.ended || (j.costUsd === null && now() - j.endedAt <= COST_WAIT_MS)),
   };
@@ -496,6 +501,22 @@ function createWork({ now = Date.now, jobs = null } = {}) {
 
     /* Whether tool call `toolId` runs as a background task. */
     isBackground(toolId) { const t = byTool(String(toolId || '')); return !!t && (t.background || t.listed) && !t.ended; },
+
+    /*
+     * What stopping item `id` stops (stop.js): a task of the program's own in the background, named by the id of its
+     * `background` event (its call's id, or its task's id) or, for a subagent, by its call's id, as { kind: 'task',
+     * taskId, type } with `type` 'shell', 'monitor' or 'agent'; a `claude --bg` session, named by its job id, as
+     * { kind: 'session', jobId }; null for one that has ended, that runs in the foreground of a turn, or that the
+     * conversation does not have.
+     */
+    stoppable(id) {
+      const key = String(id || '');
+      if (!key) return null;
+      const t = tasks.get(key) || byTool(key);
+      if (t && !t.ended && (t.background || t.listed)) return { kind: 'task', taskId: t.taskId, type: kindOf(t) };
+      if (jobs && typeof jobs.isRunning === 'function' && jobs.isRunning(key)) return { kind: 'session', jobId: key };
+      return null;
+    },
 
     /* A scheduled prompt has fired: `source` is the command_lifecycle message's wakeup_source. */
     fired(source) {
