@@ -35,4 +35,7 @@ module.exports = [
   require('./plugin'),
   require('./elsewhere'),
   require('./pending'),
+  require('./session-list'),
+  require('./background'),
+  require('./native'),
 ];

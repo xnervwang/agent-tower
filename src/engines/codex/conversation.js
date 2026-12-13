@@ -14,9 +14,22 @@
  * The model, effort and mode chosen here go with the next turn/start; a mode of `default` leaves Codex's own approval
  * and sandbox settings. Approval requests and questions from the app-server wait for
  * respondPermission() and respondQuestion(); serverRequest/resolved settles one that was answered elsewhere.
+ *
+ * A command Codex runs through its unified exec can outlive its turn: when the model stops waiting on it, the turn ends
+ * with the command's item started and not completed, and its item/completed comes when the process exits, with the
+ * turnId of the turn that is over. Such a command is a `background` event, 'running' just before its turn's turnEnd and
+ * 'done' once it exits; its late end is the toolResult of the call already drawn, never a new call, which would start a
+ * turn on the page that no turnEnd closes. Codex lists these commands with thread/backgroundTerminals/list and stops one
+ * with thread/backgroundTerminals/terminate (backgroundWork(), checkBackground(), stopBackground()). They run inside
+ * the app-server, so one that exits takes them with it.
+ *
+ * sendNotice(text) starts a turn the user did not ask for, to tell the model something an extension saw, such as a
+ * detached command's end (src/engines/codex/background.js): its turnStart is `unsolicited`, and its text a `synthetic`
+ * userMessage, live and when the conversation is replayed.
  */
 const fs = require('fs');
-const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange } = require('./mapper');
+const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf } = require('./mapper');
+const { commandChoicesOf } = require('./native');
 
 const MODES = Object.freeze([
   { value: 'default', name: 'Codex settings', description: 'Uses Codex\'s own approval and sandbox settings' },
@@ -48,6 +61,49 @@ const DIFF_FILE_MAX = 2 * 1024 * 1024;
 const readSmall = (file) => (fs.statSync(file).size > DIFF_FILE_MAX ? null : fs.readFileSync(file, 'utf8'));
 
 const modelIdOf = (m) => (typeof m === 'string' ? m.replace(/^codex\//, '') : m && (m.invokeId || String(m.id || '').replace(/^codex\//, ''))) || '';
+
+/* How the text of a notice from sendNotice() begins, so that a replay tells it from a message the user wrote. */
+const NOTICE_HEAD = 'Agent Plus notice, not a message from the user:';
+/* The turns kept as ended, against items that come after their turn/completed, and the commands kept as ended, against
+   a list of background terminals Codex wrote before one of them exited. */
+const ENDED_KEPT = 50;
+const GONE_KEPT = 200;
+/* Pages of thread/backgroundTerminals/list read at most. */
+const TERMINAL_PAGES = 5;
+/* An app-server that does not have a method answers with one of these. */
+const UNKNOWN_METHOD = /unknown (?:method|variant)|method not found/i;
+const unknownMethod = (e) => !!e && (e.code === -32601 || UNKNOWN_METHOD.test(String(e.message || '')));
+const posMs = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+
+/* The script of a command line Codex wraps in a shell, `/bin/bash -lc '<script>'`, as Codex's own list of background
+   terminals shows it; any other command line as it is. */
+function scriptOf(command) {
+  const cmd = String(command || '');
+  const single = /^(?:\S*\/)?(?:bash|sh|zsh|dash) -l?c '((?:[^']|'\\'')*)'$/.exec(cmd);
+  if (single) return single[1].replace(/'\\''/g, '\'');
+  const double = /^(?:\S*\/)?(?:bash|sh|zsh|dash) -l?c "((?:[^"\\]|\\.)*)"$/.exec(cmd);
+  if (double) return double[1].replace(/\\(["\\$`])/g, '$1');
+  return cmd;
+}
+
+/* A replay's notices from sendNotice(): the user message that begins with NOTICE_HEAD is synthetic, and the turn it
+   starts is unsolicited, as they were live. */
+function markNotices(events) {
+  const out = events.slice();
+  let start = -1;
+  let first = false;
+  for (let i = 0; i < out.length; i++) {
+    const ev = out[i];
+    if (ev.type === 'turnStart') { start = i; first = true; continue; }
+    if (ev.type !== 'userMessage' || ev.synthetic) continue;
+    if (typeof ev.text === 'string' && ev.text.startsWith(NOTICE_HEAD)) {
+      out[i] = { ...ev, synthetic: true };
+      if (first && start >= 0) out[start] = { ...out[start], unsolicited: true };
+    }
+    first = false;
+  }
+  return out;
+}
 
 /*
  * opts: server (the app-server handle), thread (the Thread of thread/start or thread/resume), policy (the
@@ -83,32 +139,165 @@ function createConversation(opts) {
   let turnId = '';
   let waiters = [];
   let queued = [];
-  /* Turns that ended, so that a turn/start answer arriving after its own turn/completed does not mark it running. */
+  /* Turns that ended, so that a turn/start answer arriving after its own turn/completed does not mark it running, and
+     an item that comes after its turn's turnEnd is not taken for the start of another turn. */
   const ended = new Set();
-  let replay = thread.turns && thread.turns.length ? historyEvents(thread) : null;
+  const endTurnId = (tid) => {
+    ended.add(tid);
+    while (ended.size > ENDED_KEPT) ended.delete(ended.values().next().value);
+  };
+  /* The commands of the running turn that have started and not ended, and the commands Codex still runs after their
+     turn ended, each by item id as { id, title, processId, cwd, startedMs, pid }. */
+  const commands = new Map();
+  const left = new Map();
+  const gone = new Set();
+  const noteGone = (key) => {
+    gone.delete(key);
+    gone.add(key);
+    while (gone.size > GONE_KEPT) gone.delete(gone.values().next().value);
+  };
+  /* Whether this app-server lists background terminals; false once it has answered that it has no such method. */
+  let terminals = true;
+  /* Set while a turn from sendNotice() is starting: its turnStart is the next one. */
+  let noticeText = null;
+  /* The turn/start requests on their way, before their answer says which turn they began. */
+  let starting = 0;
+  let historyRead = false;
+  let replay = thread.turns && thread.turns.length ? markNotices(historyEvents(thread)) : null;
+  /* The turns this conversation asked Codex for, so that one Codex starts on its own is told apart: `asking` counts
+     requests (turn/start, thread/compact/start) whose turn has not yet started, `asked` holds the ids turn/start
+     answered with before their turn/started came, and `begun` the turns that started before their answer. */
+  let asking = 0;
+  const asked = new Set();
+  const begun = new Set();
+  function solicited(tid) {
+    if (asked.delete(tid)) return true;
+    if (asking > 0) { asking--; begun.add(tid); return true; }
+    return false;
+  }
+  /* A request's answer: '' when it failed, so no turn of its own will start. */
+  function answered(tid) {
+    if (tid && begun.delete(tid)) return;
+    asking = Math.max(0, asking - 1);
+    if (tid) asked.add(tid);
+  }
   let disposed = false;
 
   const emit = (ev) => {
     if (ev.type === 'text' || ev.type === 'toolCall') lastReplyAt = now();
     for (const fn of [...listeners]) { try { fn(ev); } catch (e) { log(`codex listener failed: ${(e && e.stack) || e}`); } }
   };
+  const backgroundEvent = (c, st) => ({ type: 'background', id: c.id, kind: 'shell', title: c.title, status: st, at: st === 'running' ? c.startedMs : now(),
+    ...(c.pid ? { pid: c.pid } : {}) });
   const mapper = createLiveMapper((ev) => {
-    if (ev.type === 'turnStart') { turnId = ev.turnId; status = 'working'; }
+    if (ev.type === 'turnStart') {
+      turnId = ev.turnId; status = 'working';
+      if (noticeText !== null) {
+        const text = noticeText;
+        noticeText = null;
+        emit({ ...ev, unsolicited: true });
+        emit({ type: 'userMessage', text, at: ev.at, synthetic: true });
+        return;
+      }
+    }
     if (ev.type === 'title') title = ev.title;
     if (ev.type === 'turnEnd') {
-      if (ev.turnId) ended.add(ev.turnId);
+      if (ev.turnId) endTurnId(ev.turnId);
       turnId = '';
       status = 'idle';
       settleAll('cancel');
+      /* A command whose item is still open is one Codex runs on after the turn, unless the app-server has exited, which
+         stops them all. */
+      const still = [...commands.values()];
+      commands.clear();
+      if (!server.exited) for (const c of still) { left.set(c.id, c); emit(backgroundEvent(c, 'running')); }
       emit(ev);
       const done = waiters;
       waiters = [];
       for (const w of done) w(ev);
       startQueued();
+      if (still.length && !server.exited) checkBackground();
       return;
     }
     emit(ev);
-  }, { now, modelId: () => (model ? `codex/${model}` : ''), effort: () => effort });
+  }, { now, modelId: () => (model ? `codex/${model}` : ''), effort: () => effort, solicited });
+
+  /* The commands Codex still runs, as listed now; the end of one it no longer lists. Without the list, what the items
+     said stands. */
+  async function checkBackground() {
+    if (disposed) return;
+    if (server.exited) { settleLeft(); return; }
+    if (!terminals) return;
+    const listed = new Map();
+    try {
+      let cursor = null;
+      for (let i = 0; i < TERMINAL_PAGES; i++) {
+        const r = await server.request('thread/backgroundTerminals/list', { threadId: id, ...(cursor ? { cursor } : {}) });
+        for (const t of (r && Array.isArray(r.data) ? r.data : [])) if (t && t.itemId) listed.set(String(t.itemId), t);
+        cursor = r && r.nextCursor;
+        if (!cursor) break;
+      }
+    } catch (e) {
+      if (unknownMethod(e)) terminals = false;
+      else log(`codex thread/backgroundTerminals/list of ${id}: ${e.message}`);
+      return;
+    }
+    if (disposed) return;
+    for (const [itemId, c] of [...left]) {
+      if (listed.has(itemId)) continue;
+      left.delete(itemId);
+      emit(backgroundEvent(c, 'done'));
+    }
+    for (const [itemId, t] of listed) {
+      if (commands.has(itemId) || gone.has(itemId)) continue;
+      const known = left.get(itemId);
+      const c = { id: itemId, title: String(t.command || (known && known.title) || ''), processId: String(t.processId || (known && known.processId) || ''),
+        cwd: String(t.cwd || (known && known.cwd) || ''), startedMs: known ? known.startedMs : now(), pid: posMs(t.osPid) || (known ? known.pid : 0) };
+      if (known && known.title === c.title && known.pid === c.pid && known.processId === c.processId) continue;
+      left.set(itemId, c);
+      emit(backgroundEvent(c, 'running'));
+    }
+  }
+
+  /* Every command left running is over, as after its app-server exited. */
+  function settleLeft() {
+    for (const c of [...left.values()]) { left.delete(c.id); emit(backgroundEvent(c, 'done')); }
+  }
+
+  async function stopBackground(itemId) {
+    const c = left.get(String(itemId || ''));
+    if (!c) return { ok: false, said: 'It has already ended.' };
+    if (!c.processId) return { ok: false, said: 'Codex named no process for this command, so it cannot be stopped from here.' };
+    try {
+      const r = await (await live()).request('thread/backgroundTerminals/terminate', { threadId: id, processId: c.processId });
+      if (r && r.terminated) return { ok: true, said: '' };
+    } catch (e) {
+      return { ok: false, said: unknownMethod(e) ? 'This Codex cannot stop a command it left running.' : `Codex could not stop it: ${e.message}` };
+    }
+    await checkBackground();
+    return { ok: false, said: 'It had already ended.' };
+  }
+
+  /* An item of a turn that has ended: a command left running ends with its call's result and the end of its
+     background work; any other item gives at most its call's result. Either way no new call is drawn. */
+  function lateItem(method, p) {
+    const item = p.item || {};
+    const key = String(item.id || '');
+    if (method !== 'item/completed') return;
+    const r = toolResultOf(item);
+    if (r) emit({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at: posMs(p.completedAtMs) || now() });
+    noteGone(key);
+    const c = left.get(key);
+    if (c) { left.delete(key); emit(backgroundEvent(c, 'done')); }
+  }
+
+  function noteCommand(method, p) {
+    const item = p.item || {};
+    const key = String(item.id || '');
+    if (method === 'item/completed') { commands.delete(key); noteGone(key); return; }
+    commands.set(key, { id: key, title: scriptOf(item.command), processId: String(item.processId || ''), cwd: String(item.cwd || ''),
+      startedMs: posMs(p.startedAtMs) || posMs(item.startedAtMs) || now(), pid: 0 });
+  }
 
   function refreshWaiting() {
     const open = [...pending.values()];
@@ -161,18 +350,25 @@ function createConversation(opts) {
     if (!server.exited) return server;
     if (typeof opts.reattach !== 'function') throw new Error('Codex stopped (codex app-server exited)');
     server = await opts.reattach();
+    settleLeft();
     return server;
   }
 
   async function startTurn(input) {
     const params = { threadId: id, input, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(MODE_PARAMS[mode] || {}) };
     const end = waitTurnEnd();
+    starting++;
+    asking++;
     try {
       const r = await (await live()).request('turn/start', params, { timeoutMs: 120000 });
+      starting--;
       persisted = true;
       const started = r && r.turn && r.turn.id ? String(r.turn.id) : '';
+      if (started) answered(started);
       if (started && !turnId && !ended.has(started)) { turnId = started; status = 'working'; }
     } catch (e) {
+      starting--;
+      answered('');
       const ev = { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(e) };
       waiters = waiters.filter((w) => w !== end.resolve);
       emit(ev);
@@ -188,7 +384,9 @@ function createConversation(opts) {
   }
 
   async function compact() {
+    asking++;
     try { await (await live()).request('thread/compact/start', { threadId: id }); } catch (e) {
+      answered('');
       emit({ type: 'compaction', status: 'failed', error: e.message });
     }
     return null;
@@ -201,6 +399,8 @@ function createConversation(opts) {
     lastUserAt = now();
     const attachments = attachmentsOf(input);
     emit({ type: 'userMessage', text: String(text == null ? '' : text), at: lastUserAt, ...(attachments.length ? { attachments } : {}) });
+    /* A notice's turn is starting: the message goes after it rather than racing it for the thread. */
+    if (noticeText !== null && !turnId) return new Promise((resolve) => queued.push({ input, resolve }));
     if (turnId) {
       try {
         const end = waitTurnEnd();
@@ -217,6 +417,18 @@ function createConversation(opts) {
       }
     }
     return startTurn(input);
+  }
+
+  /* Starts a turn with `text`, which begins with NOTICE_HEAD, when no turn runs and nothing waits: resolves with the
+     turn's turnEnd, or with null when the notice was not sent. */
+  async function sendNotice(text) {
+    if (disposed || turnId || starting || pending.size || queued.length || noticeText !== null) return null;
+    const body = String(text || '');
+    noticeText = body;
+    const ev = await startTurn(inputOf(body));
+    /* The turn never started: a message that waited for it goes now. */
+    if (noticeText === body) { noticeText = null; startQueued(); }
+    return ev;
   }
 
   function abort() {
@@ -239,10 +451,18 @@ function createConversation(opts) {
         const legacy = method === 'execCommandApproval';
         const command = legacy ? (Array.isArray(p.command) ? p.command.join(' ') : String(p.command || '')) : String(p.command || '');
         const network = !legacy && p.networkApprovalContext;
+        /* The choices Codex offers beyond the common three, its rules among them; respondPermission() takes their ids. */
+        const choices = legacy ? null : commandChoicesOf(p);
         const request = network
           ? { kind: 'other', tool: 'shell', summary: 'Allow network access', detail: [p.reason, command].filter(Boolean).join('\n') }
           : { kind: 'command', tool: 'shell', summary: command || 'Run a command', command, ...(p.reason ? { detail: String(p.reason) } : {}) };
-        add({ kind: 'permission', tool: 'shell', answerFor: (d) => (legacy ? { decision: d === 'cancel' ? 'abort' : LEGACY_DECISION[d] || LEGACY_DENIED } : { decision: d === 'cancel' ? 'cancel' : DECISION[d] || 'decline' }) },
+        if (!legacy && p.cwd) request.cwd = String(p.cwd);
+        if (choices) request.choices = choices.map((c) => ({ id: c.id, label: c.label, ...(c.description ? { description: c.description } : {}) }));
+        add({ kind: 'permission', tool: 'shell', choices, answerFor: (d) => {
+          const choice = choices && choices.find((c) => c.id === d);
+          if (choice) return { decision: choice.answer };
+          return legacy ? { decision: d === 'cancel' ? 'abort' : LEGACY_DECISION[d] || LEGACY_DENIED } : { decision: d === 'cancel' ? 'cancel' : DECISION[d] || 'decline' };
+        } },
           { type: 'permission', requestId: key, request, ...(p.itemId || p.callId ? { toolId: String(p.itemId || p.callId) } : {}) });
         return;
       }
@@ -299,13 +519,16 @@ function createConversation(opts) {
     });
   }
 
+  /* `decision` is a PermissionDecision, or the id of one of the request's `choices`, which settles as the common
+     decision closest to it and names the choice. */
   function respondPermission(requestId, decision) {
     const p = pending.get(String(requestId));
     if (!p || p.kind !== 'permission') return false;
     pending.delete(String(requestId));
     p.resolve(p.answerFor(decision));
     refreshWaiting();
-    emit({ type: 'permissionSettled', requestId: String(requestId), decision });
+    const choice = p.choices && p.choices.find((c) => c.id === decision);
+    emit({ type: 'permissionSettled', requestId: String(requestId), decision: choice ? choice.decision : decision, ...(choice ? { choice: choice.id } : {}) });
     return true;
   }
 
@@ -321,6 +544,12 @@ function createConversation(opts) {
   }
 
   function onNotification(method, p) {
+    if ((method === 'item/started' || method === 'item/completed') && p.item) {
+      const key = String(p.item.id || '');
+      const of = String(p.turnId || '');
+      if (left.has(key) || (of && of !== turnId && ended.has(of))) { lateItem(method, p); return; }
+      if (p.item.type === 'commandExecution' && key) noteCommand(method, p);
+    }
     if ((method === 'item/started' || method === 'item/completed') && p.item && p.item.type === 'fileChange') items.set(String(p.item.id), p.item);
     if (method === 'serverRequest/resolved') {
       const key = String(p.requestId);
@@ -403,17 +632,28 @@ function createConversation(opts) {
     attachments: () => ({ images: true, files: true, selection: true }),
     respondPermission,
     respondQuestion,
+    /* A conversation opened again may have commands that its earlier opening left running in this app-server; they
+       are looked for once its history has been read. */
     async history() {
+      if (opts.existing && !historyRead) { historyRead = true; Promise.resolve().then(checkBackground).catch(() => {}); }
       if (replay) return replay.slice();
       if (!persisted) return [];
       return this.reload();
     },
     async reload() {
       const r = await (await live()).request('thread/read', { threadId: id, includeTurns: true });
-      replay = historyEvents(r && r.thread);
+      replay = markNotices(historyEvents(r && r.thread));
       return replay.slice();
     },
-    checkBackground() {},
+    checkBackground,
+    /* The commands Codex still runs after their turn, oldest first: { id (the call's item id), command, cwd,
+       processId (Codex's id for stopBackground), startedMs, pid (only where Codex gives one) }. */
+    backgroundWork: () => [...left.values()].sort((a, b) => a.startedMs - b.startedMs)
+      .map((c) => ({ id: c.id, command: c.title, cwd: c.cwd, processId: c.processId, startedMs: c.startedMs, ...(c.pid ? { pid: c.pid } : {}) })),
+    /* Stops the command of backgroundWork() whose id is `itemId`: Promise of { ok, said }, `said` a sentence for the user
+       when nothing was stopped. */
+    stopBackground,
+    sendNotice,
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -429,4 +669,4 @@ function createConversation(opts) {
   };
 }
 
-module.exports = { createConversation, MODES, modelIdOf };
+module.exports = { createConversation, MODES, modelIdOf, scriptOf, markNotices, NOTICE_HEAD };
