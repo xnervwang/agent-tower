@@ -533,6 +533,13 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
   /* A turn's id is that of the replay's turns: the first turn shown is "turn 1". */
   const turnNo = (list) => { const ids = [...new Set(list.filter((e) => e.turnId).map((e) => e.turnId))]; return (e) => (e.turnId ? `turn ${ids.indexOf(e.turnId) + 1}` : ''); };
   const evs = await S.historyOf(path.join(dir, `${A}.jsonl`));
+  {
+    /* A turn ends at its last record, not when the next message is sent. */
+    const two = path.join(tmp('claude-two-turns'), 'aaaaaaaa-1111-4222-8333-444444444444.jsonl');
+    fs.writeFileSync(two, [user('First', 1), reply([{ type: 'text', text: 'One.' }], 2), user('Second', 6), reply([{ type: 'text', text: 'Two.' }], 7)].join('\n') + '\n');
+    const ends = (await S.historyOf(two)).filter((e) => e.type === 'turnEnd').map((e) => new Date(e.at).toISOString().slice(11, 16));
+    eq(ends, ['10:02', '10:07'], 'a replayed turn ends at its own last record, not when the next message was sent: its duration is its own');
+  }
   const tA = turnNo(evs);
   eq(evs.map((e) => [e.type, tA(e) || e.text || e.delta || e.name || e.content || e.status || e.title || '']),
     [['turnStart', 'turn 1'], ['userMessage', 'List the files'], ['reasoning', 'ok'], ['toolCall', 'Bash'], ['toolResult', 'a.txt'], ['text', 'There is a.txt.'],

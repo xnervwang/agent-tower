@@ -178,6 +178,8 @@ function createConversation(opts) {
     /* The program's warnings (`notice`, mapper.js) go to the log, not to the chat page. */
     if (ev.type === 'notice') { try { if (ctx.log) ctx.log(`Claude Code: ${ev.text}`); } catch (_) { /* not logged */ } return; }
     if (ev.type === 'userMessage' && !ev.synthetic) conv.lastUserAt = ev.at || now();
+    /* Until Claude Code names the conversation, its first message does, as Claude Code's own list shows it. */
+    if (ev.type === 'userMessage' && !ev.synthetic && !conv.title && typeof ev.text === 'string' && ev.text.trim()) conv.title = ev.text.trim().split('\n')[0].slice(0, 80);
     if (ev.type === 'text') conv.lastReplyAt = ev.at || now();
     if (ev.type === 'turnStart') {
       /* The effort chosen for the conversation, for the line under its reply; none when the model's own applies. */
@@ -331,7 +333,10 @@ function createConversation(opts) {
     let child;
     try { child = startLink(l, { cwd, spawn }); } catch (e) { throw Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }); }
     proc = child;
-    if (opts.processes && Number.isInteger(child.pid)) opts.processes.started(child.pid, id);
+    /* Recorded once the process has its pid, which a runner's child gets only after it started. */
+    let recorded = false;
+    const record = () => { if (!recorded && opts.processes && Number.isInteger(child.pid)) { recorded = true; opts.processes.started(child.pid, id); } };
+    record();
     await new Promise((resolve, reject) => {
       let failed = false;
       child.onError((e) => {
@@ -392,6 +397,7 @@ function createConversation(opts) {
         conv.stop();
       });
     });
+    record();
   };
 
   conv.start = () => {
