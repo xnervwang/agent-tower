@@ -1467,7 +1467,17 @@
         entry.hint = el('div', 'prompt-hint', 'Esc stops the turn');
         /* How it ended goes under the title and above the form, as on Claude Code's Question row. */
         entry.result = el('div', 'perm-result');
-        entry.el.append(meta, entry.heading, entry.result, entry.form, entry.errors, entry.actions, entry.hint);
+        /* Once answered, the form keeps only the choices picked; this shows the others again. */
+        entry.allBtn = el('button', 'q-show-all');
+        entry.allBtn.type = 'button';
+        entry.allBtn.hidden = true;
+        entry.allBtn.addEventListener('click', () => {
+          entry.allOptions = !entry.allOptions;
+          entry.el.classList.toggle('q-all', entry.allOptions);
+          entry.allBtn.textContent = entry.allOptions ? 'Show only the answer' : 'Show all options';
+          entry.allBtn.setAttribute('aria-expanded', entry.allOptions ? 'true' : 'false');
+        });
+        entry.el.append(meta, entry.heading, entry.result, entry.form, entry.allBtn, entry.errors, entry.actions, entry.hint);
         break;
       }
       case 'compaction': {
@@ -1760,7 +1770,11 @@
         const words = decided ? DECISION_WORDS[item.decision] || item.decision : '';
         entry.result.textContent = item.decision === 'answered' && entry.answerText ? `${words}: ${entry.answerText}` : words;
         entry.result.className = `perm-result decision-${item.decision || 'none'}`;
-        entry.el.className = `question${decided ? ` settled tl decision-${item.decision}` : ''}`;
+        entry.el.className = `question${decided ? ` settled tl decision-${item.decision}` : ''}${decided && entry.allOptions ? ' q-all' : ''}`;
+        const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool])').length : 0;
+        entry.allBtn.hidden = !unpicked;
+        entry.allBtn.textContent = entry.allOptions ? 'Show only the answer' : 'Show all options';
+        entry.allBtn.setAttribute('aria-expanded', entry.allOptions ? 'true' : 'false');
         for (const e of nodes.values()) if (e.item && e.item.kind === 'tool' && e.item.questionItem === item.id) fill(e, e.item);
         break;
       }

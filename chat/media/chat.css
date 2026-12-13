@@ -1284,6 +1284,38 @@ details.reasoning .md {
   opacity: 0.55;
 }
 
+/* An answered question keeps the choices picked, as Claude Code's does; Show all options brings back the others. */
+.question.settled:not(.q-all) .q-option:has(input:not(:checked):not([data-bool])) {
+  display: none;
+}
+.q-show-all {
+  margin: 4px 0 0 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+.q-show-all:hover {
+  color: var(--vscode-foreground);
+}
+.q-show-all::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 0 2px 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.question.q-all .q-show-all::after {
+  margin-bottom: -1px;
+  transform: rotate(-135deg);
+}
+
 /* ---------- notices, compaction ---------- */
 
 .notice {
