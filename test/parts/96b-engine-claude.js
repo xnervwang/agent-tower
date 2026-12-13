@@ -838,7 +838,7 @@ async function launchPart({ eq, root }) {
     L.findProgram({ env: unix, platform: 'linux', exists: has([]), fallbacks: [] })],
   [path.join('/opt/b', 'claude'), '/ext/claude', ''], 'the program is the first claude on PATH, else the one inside Claude Code\'s extension, else none');
   const win = { PATH: ['C:\\tools', 'C:\\bin'].join(';'), PATHEXT: '.COM;.EXE;.CMD' };
-  eq(L.findProgram({ env: win, platform: 'win32', exists: has([path.join('C:\\bin', 'claude.cmd')]), fallbacks: [] }), path.join('C:\\bin', 'claude.cmd'), 'on Windows the extensions of PATHEXT are tried');
+  eq(L.findProgram({ env: win, platform: 'win32', exists: has(['C:\\bin\\claude.cmd']), fallbacks: [] }), 'C:\\bin\\claude.cmd', 'on Windows the extensions of PATHEXT are tried');
   {
     const home = path.join(path.sep, 'h');
     const dirs = { [path.join(home, '.vscode', 'extensions')]: ['anthropic.claude-code-2.1.9-linux-x64', 'anthropic.claude-code-2.1.10-linux-x64', 'other.ext-1.0.0'],

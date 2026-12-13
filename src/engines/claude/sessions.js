@@ -25,17 +25,18 @@
  * entry point sdk-cli and prompts marked as given to the SDK, so a caller says which of those to list all the same.
  *
  * Every Claude Code process that has a conversation open keeps a file in the sessions folder, <pid>.json, naming its
- * session id and, where the system gives one, the start time of the process (procStart). A conversation named in the
- * file of a live process is open in that process (a terminal or Claude Code's own panel) and is not started again here:
- * two processes writing one transcript interleave their records. A live process whose start time is not the one in
- * the file is a later process given the same pid, and the conversation is not open in it. The file's entry point and
- * session kind say what the process is (placeOf), and its status whether a turn runs in it.
+ * session id and, where the system gives one, the start time of the process (procStart; on Linux the clock ticks since
+ * boot of /proc/<pid>/stat). A conversation named in the file of a live process is open in that process (a terminal or
+ * Claude Code's own panel) and is not started again here: two processes writing one transcript interleave their
+ * records. A live process whose start time is not the one in the file is a later process given the same pid, and the
+ * conversation is not open in it. The file's entry point and session kind say what the process is (placeOf), and its
+ * status whether a turn runs in it.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { userText } = require('./mapper');
-const { startOf } = require('./processes');
+const { startOf, sameStart, isAlive: processAlive } = require('./processes');
 const history = require('./history');
 
 const { originOf, shownText } = history;
@@ -394,10 +395,12 @@ function removeTranscript(file) {
  * The live processes that have a conversation open, by session id: a Map of id to [{ pid, kind, entrypoint, status,
  * cwd }], in the order of their pids, read from the sessions folder. `kind` is 'interactive', 'bg' or a daemon's,
  * `status` 'busy' while a turn runs in it. `alive(pid)` says whether a process runs, and `start(pid)` gives its start
- * time in the form of procStart, '' where it cannot be read (then the pid alone decides); `ownPids` are the processes
+ * time (processes.js startOf), '' where it cannot be read; a live process whose start time is not its record's
+ * procStart (processes.js sameStart) is a later one with the same pid, and where the two cannot be compared (Windows,
+ * which gives no start time here, or a procStart in a form not read) the pid alone decides. `ownPids` are the processes
  * started here, which do not count. `ids`, when given, are the only conversations looked for.
  */
-function openProcesses({ env = process.env, alive = isAlive, start = startOf, ownPids = [], ids = null } = {}) {
+function openProcesses({ env = process.env, alive = isAlive, start = startOf, ownPids = [], ids = null, platform = process.platform } = {}) {
   const dir = path.join(claudeDir(env), 'sessions');
   const out = new Map();
   let names;
@@ -409,10 +412,8 @@ function openProcesses({ env = process.env, alive = isAlive, start = startOf, ow
     if (!rec || typeof rec.sessionId !== 'string' || !rec.sessionId || (ids && !ids.has(rec.sessionId))) continue;
     const pid = Number(rec.pid || n.slice(0, -5));
     if (!pid || ownPids.includes(pid) || !alive(pid)) continue;
-    if (rec.procStart !== undefined && rec.procStart !== null && rec.procStart !== '') {
-      const now = start(pid);
-      if (now && String(now) !== String(rec.procStart)) continue;
-    }
+    const kept = rec.procStart;
+    if (kept !== undefined && kept !== null && kept !== '' && sameStart(start(pid), kept, platform) === false) continue;
     found.push({ sessionId: rec.sessionId, pid, kind: String(rec.kind || ''), entrypoint: String(rec.entrypoint || ''), status: String(rec.status || ''),
       cwd: typeof rec.cwd === 'string' ? rec.cwd : '' });
   }
@@ -463,9 +464,8 @@ function placeOf(p, { drivenElsewhere = () => false, tty = ttyOf, home = os.home
   return at('other', 'another Claude Code process');
 }
 
-function isAlive(pid) {
-  try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === 'EPERM'; }
-}
+/* Whether process `pid` runs (EPERM: it runs as another user). */
+const isAlive = processAlive;
 
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf,
   summarize, list, recentTranscripts, kindOf, isBackground, historyOf, userMessagesOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
