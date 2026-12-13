@@ -101,11 +101,18 @@
  *   no window attached, without a time limit, until respondPermission() or respondQuestion() answers it; the first
  *   answer wins, and a later one gets false.
  *
- *   To come: a host that restarts takes over the runners of the one before it. For that an engine reads its state
- *   again from its program's kept output without emitting anything (a silent replay from the start of the turn that
- *   runs), and its events carry the id of their turn (turnId), so that a window can drop the events of a turn the
- *   history already holds. Until then a new host stops the runners an earlier one left, and their conversations open
- *   again from the engines' records.
+ *   A host that restarts, crashes or hands over to a newer build takes over the programs of the one before it. An
+ *   engine that can (OpenCode does) keeps a checkpoint with its program's runner (the spawned child's
+ *   checkpoint(state)) and offers:
+ *     adopt(children)            Promise of { conversations: [{ conv, replaysTurn }], start() }: of the runners an
+ *                                earlier host left, `children` (each with `kept`, the engine's last checkpoint, and
+ *                                follow(from) to read the program's output from byte `from`), it takes the one it
+ *                                checkpointed and stops the others. Each conversation comes back as an object;
+ *                                `replaysTurn` names the turn that was running, which start() tells again from its
+ *                                first event before the output is read on, and the host drops what it had logged of it
+ *     suspend()                  a last checkpoint, then the runners are let go of without stopping the programs
+ *   An engine without them has its programs stopped when the host goes, and its conversations open again from its
+ *   records.
  *
  *   One process per conversation, still. The host holds a lease on each conversation it opens; runningElsewhere()
  *   still answers for the programs outside Agent Plus (the official panels, a terminal), and the router refuses those

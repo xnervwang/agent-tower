@@ -14,9 +14,20 @@
  * process named in the lock is gone, or LOCK_STALE_MS has passed) the lock is moved aside and taken.
  *
  * Each conversation the host has open is a record: its Conversation object, its events numbered in a ring (ring.js)
- * after the history it had when it opened, the windows attached to it, and a lease (leases.js). A window attaches with
- * the last number it saw and gets the events after it, then each new one as it comes; when those have left the ring it
- * gets everything again, marked full.
+ * after the history it had when it opened, the windows attached to it, and a lease (leases.js). Each event goes into
+ * the record's journal (journal.js) before any window gets it. A window attaches with the last number it saw and gets
+ * the events after it, then each new one as it comes; when those have left the ring it gets everything again, marked
+ * full.
+ *
+ * Programs outlive their host. A host that starts finds the runners an earlier one left (runners.js inventory()):
+ * those whose program its engine checkpointed are offered to that engine's adopt() at the first configure, the others
+ * are stopped. A conversation an engine takes on gets its record back from its journal, under the same epoch, so that
+ * a window catches up from the number it last saw; when the engine says a turn was running (replaysTurn), the logged
+ * events of that turn are dropped, the engine sends them again, and the record goes on under a new epoch, which its
+ * windows read whole. Until this is over, the requests that may start a program wait.
+ *
+ * A host that hands over (handoff.js) or restarts leaves its programs running: each engine that can suspend() writes
+ * its checkpoint and lets go of its runners, the journals stay, and the next host takes them on.
  *
  * Conversations are not closed by default. One is closed (its object disposed, so the engine lets go of it) only when
  * all four hold: its engine reports `pending` (reportsPending), the latest `pending` it sent is empty, the program that
@@ -44,7 +55,8 @@
  *   ownerOf { id }                        the engine a conversation belongs to
  *   restart { opencode }                  OpenCode starts again with these options (context.js pack)
  *   accountInfo { engine, sessionId }     that engine's accountInfo(sessionId) (src/engines/contract.js), or null
- *   conversations                         [{ key, id, engine, title, state, waitingFor, attached }]
+ *   conversations                         [{ key, id, engine, title, state, waitingFor, attached, keeps }]: `keeps`
+ *                                         says that its engine leaves its program running for the next host
  *   stop                                  { stopped }: closes every conversation, stops the runners and exits
  *   yield { build, loadedAt } or { now }  { yielding }: hands the host over to a newer build once it is quiet, or
  *                                         at once with `now` (handoff.js); refused for a build that is not newer
@@ -69,6 +81,7 @@ const net = require('net');
 const path = require('path');
 const { lineReader, write, errorOut, settle, FRAME_MAX, BUFFER_MAX } = require('./wire');
 const { createRing } = require('./ring');
+const { createJournal } = require('./journal');
 const { createLeases } = require('./leases');
 const { createState } = require('./state');
 const { privateDir, writeSecret, readJson, proof, sameProof, processAlive, removeAside } = require('./files');
@@ -143,8 +156,8 @@ function descendants(pid) {
  *   withEnv(env, fn)       optional: runs fn with `env` as the engines' ctx.env (context.js withEnv)
  *   onRestart(opencode)    optional: the packed OpenCode options of a window's restart(); returns the options for the
  *                          backend's restart()
- *   runners                optional: runners.js createRunners(), whose leftovers are cleaned up at the start and
- *                          whose count keeps the host up
+ *   runners                optional: runners.js createRunners(), whose leftovers are offered to the engines or
+ *                          stopped at the start, and whose count keeps the host up
  *   modules                optional: [(api) => ({ dispose }?)]
  *   version, log, now, descendants(pid)   descendants is a test seam
  *   build                  the build this host runs (handoff.js), '' when not run from a copy
@@ -166,6 +179,9 @@ function createHost(deps) {
   const capabilities = Array.isArray(deps.capabilities) ? deps.capabilities.slice() : ['yield'];
   const withEnv = typeof deps.withEnv === 'function' ? deps.withEnv : (env, fn) => fn();
   const leases = createLeases({ dir: d.leases, self, now });
+  const journal = createJournal({ dir: d.conversations, log, maxBytes: deps.journalBytes > 0 ? deps.journalBytes : undefined });
+  /* The runners an earlier host left that an engine may take on, until the first configure offers them. */
+  let kept = [];
   const state = createState({ file: inst.state, self, now, log });
   const runners = deps.runners || null;
 
@@ -185,9 +201,13 @@ function createHost(deps) {
   let backendSub = null;
   const accountSubs = [];
   const moduleSubs = [];
-  /* The runners an earlier host left: requests that may start a program wait until they have stopped. */
+  /* The runners an earlier host left: requests that may start a program wait until they have been stopped or taken
+     on (adoptLeft). */
   let leftStopped = Promise.resolve();
   let leftDone = true;
+  /* Resolves once the first configure has offered the runners and journals an earlier host left to the engines. */
+  let adopted = null;
+  let adoptedDone = () => {};
   /* Requests being answered, `send` aside (a turn that runs keeps its conversation busy instead). */
   let inflight = 0;
   /* When the newest window of this host's build loaded. */
@@ -311,6 +331,8 @@ function createHost(deps) {
   function onEvent(rec, ev) {
     if (!ev || typeof ev !== 'object' || records.get(rec.key) !== rec) return;
     const seq = rec.ring.push(ev);
+    rec.journal.append(seq, ev);
+    if (ev.type === 'turnEnd') for (const fn of rec.endWaiters.splice(0)) fn(ev);
     rec.lastActiveAt = now();
     track(rec, ev);
     const snap = freshSnap(rec);
@@ -321,15 +343,31 @@ function createHost(deps) {
     for (const fn of [...eventListeners]) { try { fn({ key: rec.key, id: rec.id, engine: rec.engine, seq, ev }); } catch (e) { log(`a host module's listener failed: ${(e && e.message) || e}`); } }
   }
 
-  async function makeRecord(engine, conv) {
+  /* A record of `conv`; with `saved` (journal.js load), the one an earlier host had, under its epoch and numbers. */
+  async function makeRecord(engine, conv, { saved = null } = {}) {
     const id = String(conv.id);
     const key = keyOf(engine, id);
     let base = [];
-    try { const h = await conv.history(); base = Array.isArray(h) ? h : []; } catch (e) { log(`history of ${key}: ${(e && e.message) || e}`); }
-    const rec = { key, id, engine, conv, epoch: `${instanceId}.${++gen}`, ring: createRing({ maxBytes: ringBytes, base }), clients: new Set(), background: new Map(),
-      pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), unsub: () => {} };
+    let ring;
+    let epoch;
+    let writer;
+    if (saved) {
+      base = saved.base;
+      ring = createRing({ maxBytes: ringBytes, base, start: saved.start });
+      for (const x of saved.events) ring.push(x.ev);
+      epoch = saved.meta.epoch;
+      writer = saved.writer();
+    } else {
+      try { const h = await conv.history(); base = Array.isArray(h) ? h : []; } catch (e) { log(`history of ${key}: ${(e && e.message) || e}`); }
+      epoch = `${instanceId}.${++gen}`;
+      ring = createRing({ maxBytes: ringBytes, base });
+      writer = journal.start(key, { engine, id, cwd: conv.cwd, epoch, base });
+    }
+    const rec = { key, id, engine, conv, epoch, ring, journal: writer, clients: new Set(), background: new Map(),
+      pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {} };
     /* What the history says still runs counts as background work until an event says otherwise. */
     for (const ev of base) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) track(rec, ev);
+    if (saved) for (const x of saved.events) if (x.ev && (x.ev.type === 'background' || x.ev.type === 'subagent' || x.ev.type === 'pending')) track(rec, x.ev);
     records.set(key, rec);
     const off = conv.on((ev) => onEvent(rec, ev));
     rec.unsub = typeof off === 'function' ? off : () => { if (off && typeof off.dispose === 'function') off.dispose(); };
@@ -340,16 +378,24 @@ function createHost(deps) {
     return rec;
   }
 
-  function closeRecord(rec, { abort = false } = {}) {
+  /* With `keep` the conversation goes on in its program for the next host: its object is let go of, not disposed, and
+     its journal stays. */
+  function closeRecord(rec, { abort = false, keep = false } = {}) {
     if (records.get(rec.key) !== rec) return;
     records.delete(rec.key);
     if (rec.idleTimer) { clearTimeout(rec.idleTimer); rec.idleTimer = null; }
-    if (abort && busy(rec)) { try { rec.conv.abort(); } catch (_) { /* stopped already */ } }
+    if (abort && !keep && busy(rec)) { try { rec.conv.abort(); } catch (_) { /* stopped already */ } }
     try { rec.unsub(); } catch (_) { /* gone */ }
-    try { if (typeof rec.conv.dispose === 'function') rec.conv.dispose(); } catch (e) { log(`closing ${rec.key}: ${(e && e.message) || e}`); }
+    if (keep) rec.journal.close();
+    else {
+      try { if (typeof rec.conv.dispose === 'function') rec.conv.dispose(); } catch (e) { log(`closing ${rec.key}: ${(e && e.message) || e}`); }
+      rec.journal.remove();
+    }
+    for (const fn of rec.endWaiters.splice(0)) fn(null);
     leases.release(rec.engine, rec.id);
     state.drop(rec.key);
-    notify(rec, 'closed', { key: rec.key, epoch: rec.epoch });
+    /* One kept goes on in the next host, where its windows catch up. */
+    if (!keep) notify(rec, 'closed', { key: rec.key, epoch: rec.epoch });
     for (const c of rec.clients) c.records.delete(rec);
     rec.clients.clear();
     reviewHost();
@@ -410,6 +456,10 @@ function createHost(deps) {
     if (c && typeof deps.currentEnv === 'function') c.env = deps.currentEnv() || null;
     if (backend) return;
     backend = deps.makeBackend((params && params.engines) || {});
+    if (adopted && !adopted.started) {
+      adopted.started = true;
+      adopted.inventory.then(() => adoptLeft()).catch((e) => log(`taking on what an earlier host left: ${(e && e.stack) || e}`)).then(() => adoptedDone());
+    }
     if (backend && typeof backend.onDidChangeSessions === 'function') {
       backendSub = backend.onDidChangeSessions((e) => {
         const sid = e && e.sessionId;
@@ -425,6 +475,58 @@ function createHost(deps) {
         if (sub) accountSubs.push(typeof sub === 'function' ? { dispose: sub } : sub);
       } catch (err) { log(`following the account of ${x.id}: ${(err && err.message) || err}`); }
     }
+  }
+
+  /*
+   * Offers the runners an earlier host left (kept) to their engines' adopt(children), which resolves
+   * { conversations: [{ conv, replaysTurn }], start() }: each conversation gets its record back from its journal, and
+   * start() lets the engine read its programs' output on. Runners no engine took and journals no conversation came
+   * back for are let go of.
+   */
+  async function adoptLeft() {
+    const folders = new Map();
+    for (const f of journal.list()) { const m = readJson(path.join(d.conversations, f, 'meta.json')); if (m && m.key) folders.set(m.key, f); }
+    const taken = new Set();
+    const byEngine = new Map();
+    for (const k of kept.splice(0)) { if (!byEngine.has(k.engine)) byEngine.set(k.engine, []); byEngine.get(k.engine).push(k.child); }
+    const ids = typeof backend.engines === 'function' ? backend.engines().map((x) => x.id) : [];
+    for (const eid of ids) {
+      const e = typeof backend.engine === 'function' ? backend.engine(eid) : null;
+      const children = byEngine.get(eid) || [];
+      byEngine.delete(eid);
+      if (!e || typeof e.adopt !== 'function') { for (const c of children) c.stop(3000); continue; }
+      let r = null;
+      try { r = await e.adopt(children); } catch (err) { log(`${eid} did not take on what an earlier host left: ${(err && err.message) || err}`); for (const c of children) c.stop(3000); continue; }
+      let n = 0;
+      for (const x of (r && Array.isArray(r.conversations) ? r.conversations : [])) {
+        const conv = x && x.conv ? x.conv : x;
+        if (!conv || !conv.id) continue;
+        const key = keyOf(eid, String(conv.id));
+        const folder = folders.get(key);
+        const saved = folder ? journal.load(folder, x.replaysTurn ? { cutAt: String(x.replaysTurn), epoch: `${instanceId}.${++gen}` } : {}) : null;
+        if (folder) taken.add(folder);
+        try { await lease(eid, String(conv.id)); } catch (err) { log(`the lease of ${key}: ${err.message}`); }
+        const rec = await makeRecord(eid, conv, { saved });
+        /* A turn the journal shows begun that the engine does not run: its message never reached the program. */
+        const open = saved && !x.replaysTurn && conv.status === 'idle' ? openTurnOf(saved.events) : '';
+        if (open) onEvent(rec, { type: 'turnEnd', turnId: open, reason: 'error', at: now(), error: { kind: 'unavailable', message: 'The background host stopped before this message reached the agent. Send it again.' } });
+        n += 1;
+      }
+      log(`${eid} took on ${n} conversation(s) and ${children.length} program(s) an earlier host left`);
+      if (r && typeof r.start === 'function') { try { r.start(); } catch (err) { log(`${eid} could not go on reading its programs: ${(err && err.message) || err}`); } }
+    }
+    for (const children of byEngine.values()) for (const c of children) c.stop(3000);
+    for (const f of journal.list()) if (!taken.has(f)) journal.remove(f);
+  }
+
+  /* The turnId of the last turn `events` ([{ ev }]) begin and do not end, or ''. */
+  function openTurnOf(events) {
+    for (let i = events.length - 1; i >= 0; i--) {
+      const ev = events[i].ev;
+      if (ev && ev.type === 'turnEnd') return '';
+      if (ev && ev.type === 'turnStart') return String(ev.turnId || '');
+    }
+    return '';
   }
 
   /* What a window reads without asking: each engine's abilities, OpenCode's running program, the engines loaded. */
@@ -466,7 +568,7 @@ function createHost(deps) {
       const tail = same && since > 0 ? rec.ring.since(since) : null;
       /* The windows already attached hear of a change first; this one gets the snap with its answer. */
       pushSnap(rec);
-      const out = { epoch: rec.epoch, seq: rec.ring.seq, snap: snapOf(rec), full: !tail, events: tail || rec.ring.all() };
+      const out = { epoch: rec.epoch, seq: rec.ring.seq, snap: snapOf(rec), full: !tail, events: tail || rec.ring.all(), pending: rec.journal.pending().open };
       rec.clients.add(c);
       c.records.add(rec);
       noteState(rec);
@@ -481,6 +583,9 @@ function createHost(deps) {
       const rec = recordOrThrow(p && p.key);
       const op = typeof p.op === 'string' && p.op ? p.op : '';
       if (op && rec.ops.has(op)) return rec.ops.get(op);
+      /* A message an earlier host took: answered with the end of the turn that runs, if one does, not sent again. */
+      if (op && rec.journal.hasOp(op)) return rec.conv.status === 'idle' ? { end: null } : new Promise((resolve) => rec.endWaiters.push((end) => resolve({ end: end || null })));
+      if (op) rec.journal.noteOp(op);
       const extra = p.extra && typeof p.extra === 'object' && Object.keys(p.extra).length ? p.extra : undefined;
       rec.lastActiveAt = now();
       const r = Promise.resolve(extra ? rec.conv.send(String(p.text || ''), extra) : rec.conv.send(String(p.text || ''))).then((end) => ({ end: end || null }), () => ({ end: null }));
@@ -516,6 +621,8 @@ function createHost(deps) {
       const events = await rec.conv.reload();
       rec.ring = createRing({ maxBytes: ringBytes, base: Array.isArray(events) ? events : [] });
       rec.epoch = `${instanceId}.${++gen}`;
+      rec.journal.close();
+      rec.journal = journal.start(rec.key, { engine: rec.engine, id: rec.id, cwd: rec.conv.cwd, epoch: rec.epoch, base: Array.isArray(events) ? events : [] });
       for (const o of rec.clients) if (o !== c) send(o, { method: 'reset', params: { key: rec.key, epoch: rec.epoch } });
       return { epoch: rec.epoch, seq: rec.ring.seq, events: rec.ring.all() };
     },
@@ -571,7 +678,9 @@ function createHost(deps) {
     },
     conversations() {
       return [...records.values()].map((rec) => {
-        const o = { key: rec.key, id: rec.id, engine: rec.engine, title: String(rec.conv.title || ''), state: stateOf(rec), attached: rec.clients.size };
+        const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
+        const o = { key: rec.key, id: rec.id, engine: rec.engine, title: String(rec.conv.title || ''), state: stateOf(rec), attached: rec.clients.size,
+          keeps: !!e && typeof e.suspend === 'function' };
         if (o.state === 'waiting') o.waitingFor = { kind: rec.conv.waitingKind === 'question' ? 'question' : 'permission', tool: String(rec.conv.waitingTool || '') };
         return o;
       });
@@ -726,7 +835,7 @@ function createHost(deps) {
       privateDir(d.instances);
       secret = writeSecret(inst.secret, { log });
       if (process.platform !== 'win32') { try { fs.unlinkSync(d.socket); } catch (_) { /* none left over */ } }
-      if (runners) leftDone = false;
+      if (runners || journal.list().length) leftDone = false;
       server = net.createServer(onConnection);
       await new Promise((resolve, reject) => {
         server.once('error', reject);
@@ -747,9 +856,17 @@ function createHost(deps) {
     if (claimed && self.build && claimed.build === self.build) buildAt = Math.max(buildAt, claimed.at);
     log(`listening on ${d.socket} (instance ${instanceId}, protocols ${PROTOCOLS.min}-${PROTOCOLS.max}, version ${self.version}, process ${self.pid})`);
     cleanupInstances();
-    if (runners) {
-      leftStopped = runners.cleanup().then((n) => { if (n) log(`stopped ${n} runner(s) an earlier host left`); }, (e) => log(`cleaning up runners: ${e.message}`))
-        .then(() => { leftDone = true; reviewHost(); });
+    if (!leftDone) {
+      /* The runners an earlier host left whose program an engine checkpointed wait for the first configure; the others
+         are stopped now. */
+      const inventory = (runners && typeof runners.inventory === 'function' ? runners.inventory() : (runners ? runners.cleanup().then(() => []) : Promise.resolve([])))
+        .then((list) => { kept = Array.isArray(list) ? list : []; }, (e) => { log(`looking at the runners an earlier host left: ${e.message}`); kept = []; });
+      const waiting = new Promise((resolve) => { adoptedDone = resolve; });
+      adopted = { inventory, started: false };
+      leftStopped = inventory.then(() => {
+        if (!kept.length && !journal.list().length) adoptedDone();
+        return waiting;
+      }).then(() => { leftDone = true; reviewHost(); });
     }
     /* An engine may learn that a background command ended only when asked (OpenCode looks for its process): with no
        window to ask, the host does, so that `pending` empties. */
@@ -791,10 +908,26 @@ function createHost(deps) {
       if (hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
       broadcast('stopping', { byUser, handoff: handingOver });
       for (const s of moduleSubs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
-      for (const rec of [...records.values()]) closeRecord(rec, { abort: true });
+      /* Handing over, an engine that can suspend() leaves its programs running for the next host. */
+      const suspended = new Set();
+      if (handingOver && backend) {
+        for (const x of typeof backend.engines === 'function' ? backend.engines() : []) {
+          const e = typeof backend.engine === 'function' ? backend.engine(x.id) : null;
+          if (!e || typeof e.suspend !== 'function') continue;
+          try { await e.suspend(); suspended.add(x.id); } catch (err) { log(`${x.id} could not leave its programs running: ${(err && err.message) || err}`); }
+        }
+      }
+      for (const rec of [...records.values()]) closeRecord(rec, { abort: true, keep: suspended.has(rec.engine) });
       try { if (backendSub) backendSub.dispose(); } catch (_) { /* gone */ }
       for (const s of accountSubs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
-      if (backend && typeof backend.dispose === 'function') { try { await backend.dispose(); } catch (e) { log(`stopping the engines: ${(e && e.message) || e}`); } }
+      if (backend && suspended.size) {
+        for (const x of backend.engines()) {
+          if (suspended.has(x.id)) continue;
+          const e = backend.engine(x.id);
+          try { if (e && typeof e.dispose === 'function') await e.dispose(); } catch (err) { log(`stopping ${x.id}: ${(err && err.message) || err}`); }
+        }
+      } else if (backend && typeof backend.dispose === 'function') { try { await backend.dispose(); } catch (e) { log(`stopping the engines: ${(e && e.message) || e}`); } }
+      for (const k of kept.splice(0)) { try { k.child.stop(3000); } catch (_) { /* gone */ } }
       if (runners) runners.stopAll();
       leases.releaseAll();
       state.close();

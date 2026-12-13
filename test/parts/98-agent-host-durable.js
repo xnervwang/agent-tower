@@ -7,8 +7,13 @@
  * The conversation host across hosts (src/agent-host/): a new host answers no conversation request before the runners
  * an earlier one left have stopped; a window of a newer build has the host hand over once no conversation is busy,
  * and starts the claimed build; a window of an older build does not; a host from before handing over is stopped once
- * idle; the restart command. In temporary folders, with the fake engine of test/fake-host-engine.js.
+ * idle; the restart command; an engine's accountInfo and each conversation's environment through the host; the
+ * journal. In temporary folders, with the fake engine of test/fake-host-engine.js. Then real hosts, each a process of
+ * its own, running the OpenCode module on test/fake-opencode.js through runners: one is killed while a turn waits on a
+ * permission request and the next takes the program on, the request still open; one is killed in the middle of a reply
+ * and the next tells the reply whole; a restart leaves the turn running; the program is the same throughout.
  */
+const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -207,6 +212,32 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
     await h.close();
   }
 
+  /* ── The journal: numbers that run on, turns trimmed whole, a turn cut to be told again ── */
+  {
+    const { createJournal } = H('journal.js');
+    const jd = tmp('journal');
+    const j = createJournal({ dir: jd, maxBytes: 3000 });
+    const w = j.start('opencode:ses_j', { engine: 'opencode', id: 'ses_j', cwd: '/w', epoch: 'e1', base: [{ type: 'userMessage', text: 'old' }] });
+    let seq = 0;
+    for (let t = 1; t <= 6; t++) {
+      w.append(++seq, { type: 'turnStart', turnId: `t${t}` });
+      for (let i = 0; i < 5; i++) w.append(++seq, { type: 'text', delta: 'x'.repeat(200) });
+      if (t === 6) w.append(++seq, { type: 'permission', requestId: 'p1', request: { kind: 'command', tool: 'bash', summary: 'ls' } });
+      else w.append(++seq, { type: 'turnEnd', turnId: `t${t}`, reason: 'endTurn' });
+    }
+    w.noteOp('op-1');
+    w.close();
+    const folder = j.list()[0];
+    const back = j.load(folder);
+    eq([back.meta.epoch, back.base.length > 1, back.events[back.events.length - 1].seq, back.start + back.events.length], ['e1', true, seq, seq],
+      'read back, the trimmed turns are in the history and the numbers run on to the last event');
+    eq(back.base.length - 1 + back.events.length, seq, 'no event is lost or doubled between the history and the log');
+    eq([back.writer().pending().open.map((e) => e.requestId), back.writer().hasOp('op-1')], [['p1'], true], 'the open request and the message sent are kept');
+    const cut = j.load(folder, { cutAt: 't6', epoch: 'e2' });
+    eq([cut.meta.epoch, cut.events.some((x) => x.ev.turnId === 't6'), cut.start], ['e2', false, back.start],
+      'cut at the turn that ran, the log keeps what came before it, under a new epoch');
+  }
+
   /* ── A new host waits for the runners an earlier one left ── */
   if (process.platform === 'win32') note('the runner checks use sh and run on Linux and macOS');
   else {
@@ -231,5 +262,110 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
     eq([goneAtCreate, !!c.id], [true, true], `a new conversation waits until the program an earlier host left has stopped (${Date.now() - t0} ms)`);
     await w.dispose();
     await h.close();
+  }
+
+  /* ── Real hosts on a stand-in OpenCode: killed, restarted, and the program taken on each time ── */
+  if (process.platform === 'win32') note('the real hosts run on Linux and macOS here');
+  else {
+    const rb = tmp('real');
+    const rd = dirs(path.join(rb, 'agent-plus'));
+    const chatHome = path.join(rb, 'chat');
+    fs.mkdirSync(chatHome, { recursive: true });
+    const agentLog = path.join(rb, 'agent.log');
+    const exe = path.join(rb, 'opencode');
+    fs.writeFileSync(exe, `#!/bin/sh\nexec "${process.execPath}" "${path.join(root, 'test', 'fake-opencode.js')}" "$@"\n`, { mode: 0o755 });
+    const env = { ...process.env, FAKE_OPENCODE_LOG: agentLog, AGENT_PLUS_CHAT_TEST_BACKEND: '' };
+    delete env.AGENT_PLUS_CHAT_TEST_BACKEND;
+    const started = [];
+    const spawnHost = () => {
+      const c = cp.spawn(process.execPath, [path.join(root, 'src', 'agent-host', 'main.js'), '--home', rd.base], { detached: true, stdio: 'ignore', env, cwd: rb });
+      c.unref();
+      started.push(c.pid);
+      return c.pid;
+    };
+    const alive = (pid) => !gone(pid);
+    const agents = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8' }).stdout || '').split('\n')
+      .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-opencode.js acp') && m[2].includes(root)).map((m) => Number(m[1]));
+    const resets = [];
+    const w = remote.createBackend({ dirs: rd, version: 't', build: '', start: spawnHost, reconnectMs: 100, connectMs: 15000, env: { ...process.env, FAKE_OPENCODE_LOG: agentLog },
+      engines: { opencode: { channels: () => [], storageDir: chatHome, opencode: () => ({ binaryPath: exe, root: chatHome, permissions: true }) } } });
+    let seen = [];
+    /* Each read again, with where the window's events stood then: what comes after follows it. */
+    w.onDidReset((e) => resets.push({ ...e, at: seen.length }));
+    const nowOf = (r) => [...r.events, ...seen.slice(r.at)];
+    const before = agents();
+    try {
+      const c = await w.createSession(chatHome, {});
+      await c.history();
+      c.on((ev) => seen.push(ev));
+      /* A turn waits on a permission request; its host is killed. */
+      const asked = c.send('ask');
+      const perm = await until(() => seen.find((e) => e.type === 'permission'), 15000);
+      ok(perm ? `the turn waits on permission ${perm.requestId}` : 'no permission request came');
+      const program = agents().filter((x) => !before.includes(x));
+      eq(program.length, 1, 'one stand-in OpenCode runs, in a runner');
+      const h1 = started[started.length - 1];
+      process.kill(h1, 'SIGKILL');
+      await until(() => !alive(h1), 5000);
+      const redrawn = await until(() => resets.find((r) => r.id === c.id), 20000);
+      eq(!!redrawn && started.length >= 2, true, 'a second host starts and the window reads the conversation again');
+      const again = redrawn ? await until(() => nowOf(redrawn).find((e) => e.type === 'permission'), 10000) : null;
+      eq([again && again.requestId, redrawn && !nowOf(redrawn).some((e) => e.type === 'permissionSettled'), c.status], [perm && perm.requestId, true, 'waiting'],
+        'the request is open again with its id: the turn was told again from its start');
+      eq(c.respondPermission(perm.requestId, 'allowOnce'), true, 'and the window answers it there');
+      await asked;
+      const ended = await until(() => seen.slice(seen.indexOf(again) >= 0 ? 0 : 0).find((e) => e.type === 'turnEnd'), 15000);
+      const said = seen.filter((e) => e.type === 'text').map((e) => e.delta).join('');
+      eq([!!ended, said.includes('allowed')], [true, true], 'OpenCode gets the answer and the turn ends allowed');
+      const replies = fs.readFileSync(agentLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.result && m.result.outcome);
+      eq(replies.length, 1, 'OpenCode was answered once');
+      eq(agents().filter((x) => !before.includes(x)), program, 'the same program ran on, taken on by the second host');
+
+      /* A reply under way; its host is killed in the middle. */
+      resets.length = 0;
+      seen = [];
+      const streaming = c.send('stream 30 60');
+      await until(() => seen.filter((e) => e.type === 'text').length >= 5, 15000);
+      const h2 = started[started.length - 1];
+      process.kill(h2, 'SIGKILL');
+      await until(() => !alive(h2), 5000);
+      const redrawn2 = await until(() => resets.find((r) => r.id === c.id), 20000);
+      eq(!!redrawn2, true, 'a third host starts and the window reads the conversation again');
+      await streaming;
+      await until(() => seen.some((e) => e.type === 'turnEnd' && e.turnId === (redrawn2.events.filter((x) => x.type === 'turnStart').pop() || {}).turnId), 15000);
+      await wait(300);
+      const all2 = nowOf(redrawn2);
+      const text = all2.slice(all2.map((e) => e.type).lastIndexOf('turnStart')).filter((e) => e.type === 'text').map((e) => e.delta).join('');
+      eq(text, Array.from({ length: 30 }, (_, i) => `${i},`).join(''), 'the reply comes whole after the kill, each part once, with what OpenCode said while no host read it');
+      eq(agents().filter((x) => !before.includes(x)).join(), program.join(), 'still the same program');
+
+      /* The restart command while a reply runs: the turn goes on. */
+      resets.length = 0;
+      seen = [];
+      const third = c.send('stream 20 60');
+      await until(() => seen.filter((e) => e.type === 'text').length >= 3, 15000);
+      const asks = [];
+      const h3 = started[started.length - 1];
+      const restarted = await background.restartBackground({ confirm: async (m) => { asks.push(m); return true; }, tell: () => {}, askHost: (method, params) => remote.askHost(method, { d: rd, params }) });
+      eq([restarted, asks.length], [true, 0], 'restarting while OpenCode replies asks nothing: the program stays');
+      await until(() => !alive(h3), 10000);
+      await third;
+      const redrawn3 = await until(() => resets.find((r) => r.id === c.id), 20000);
+      await until(() => seen.some((e) => e.type === 'turnEnd') || (redrawn3 && redrawn3.events.slice(-1)[0].type === 'turnEnd'), 15000);
+      await wait(300);
+      const all3 = redrawn3 ? nowOf(redrawn3) : seen;
+      const last3 = all3.map((e) => e.type).lastIndexOf('turnStart');
+      const text3 = all3.slice(last3).filter((e) => e.type === 'text').map((e) => e.delta).join('');
+      eq([!alive(h3), !!redrawn3, text3, agents().filter((x) => !before.includes(x)).join()], [true, true, Array.from({ length: 20 }, (_, i) => `${i},`).join(''), program.join()],
+        'the host restarts, the reply comes whole, each part once, and the same program runs on');
+    } catch (e) {
+      ok(`(the real hosts check stopped: ${(e && e.stack) || e})`);
+      eq(true, false, 'the real hosts check ran to its end');
+    }
+    await remote.askHost('stop', { d: rd }).catch(() => null);
+    await w.dispose();
+    await until(() => started.every((pid) => !alive(pid)) && !agents().filter((x) => !before.includes(x)).length, 20000);
+    eq([started.filter(alive), agents().filter((x) => !before.includes(x))], [[], []], 'after Stop no host and no stand-in OpenCode is left');
+    try { ok(`host log: ${fs.readFileSync(path.join(rd.run, 'host.log'), 'utf8').split('\n').filter((l) => /took on|stopped|handing|restart|found the runner|leave|suspend|could not/.test(l)).map((l) => l.replace(/^\S+ /, '')).join(' | ').slice(0, 2500)}`); } catch (_) { /* no log */ }
   }
 };

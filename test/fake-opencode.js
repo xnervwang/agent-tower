@@ -1,0 +1,103 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A stand-in for the opencode program, for test/parts/98-agent-host-durable.js: `--version` prints 2.4.1, `api ...`
+ * prints an empty list, and `acp` speaks enough of the Agent Client Protocol over its standard input and output for
+ * the conversation host to run conversations in it. A prompt's text says what the turn does:
+ *
+ *   "ask"              asks permission for a command, then says "allowed" or "denied" as answered
+ *   "stream <n> <ms>"  n text deltas "0," "1," ... <ms> apart
+ *   anything else      one reply "you said <text>"
+ *
+ * session/cancel ends the turn that runs as cancelled. Each line it reads is appended to FAKE_OPENCODE_LOG, when set.
+ */
+const fs = require('fs');
+
+const args = process.argv.slice(2);
+if (args[0] === '--version') { process.stdout.write('2.4.1\n'); process.exit(0); }
+if (args[0] === 'api') { process.stdout.write('{"data":[]}\n'); process.exit(0); }
+if (args[0] !== 'acp') { process.stderr.write(`fake opencode: ${args.join(' ')} is not here\n`); process.exit(1); }
+
+const sessions = new Map();
+const waiting = new Map();
+let agentId = 9000;
+let n = 0;
+const send = (msg) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...msg })}\n`);
+const update = (sessionId, u) => send({ method: 'session/update', params: { sessionId, update: u } });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const ask = (method, params) => new Promise((resolve) => { const id = agentId++; waiting.set(id, resolve); send({ id, method, params }); });
+
+async function prompt(id, p) {
+  const s = sessions.get(p.sessionId);
+  const text = (Array.isArray(p.prompt) ? p.prompt : []).map((b) => (b && b.type === 'text' ? b.text : '')).join('');
+  s.cancelled = false;
+  s.turns.push({ user: text, reply: '' });
+  const say = (t) => { s.turns[s.turns.length - 1].reply += t; update(p.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: t } }); };
+  const m = /^stream (\d+) (\d+)$/.exec(text);
+  if (text === 'ask') {
+    const toolCall = { toolCallId: `call_${++n}`, title: 'echo hi', kind: 'execute', status: 'pending', rawInput: { command: 'echo hi' } };
+    update(p.sessionId, { sessionUpdate: 'tool_call', ...toolCall });
+    const r = await ask('session/request_permission', { sessionId: p.sessionId, toolCall, options: [{ optionId: 'once', kind: 'allow_once', name: 'Allow once' }, { optionId: 'no', kind: 'reject_once', name: 'Reject' }] });
+    const yes = r && r.outcome && r.outcome.outcome === 'selected' && r.outcome.optionId === 'once';
+    update(p.sessionId, { sessionUpdate: 'tool_call_update', toolCallId: toolCall.toolCallId, status: yes ? 'completed' : 'failed', content: [{ type: 'content', content: { type: 'text', text: yes ? 'hi' : 'rejected' } }] });
+    say(yes ? 'allowed' : 'denied');
+  } else if (m) {
+    for (let i = 0; i < Number(m[1]) && !s.cancelled; i++) { say(`${i},`); await wait(Number(m[2])); }
+  } else say(`you said ${text}`);
+  send({ id, result: { stopReason: s.cancelled ? 'cancelled' : 'end_turn' } });
+}
+
+function onMessage(msg) {
+  if (msg.id !== undefined && !msg.method) { const w = waiting.get(msg.id); if (w) { waiting.delete(msg.id); w(msg.result); } return; }
+  const p = msg.params || {};
+  switch (msg.method) {
+    case 'initialize':
+      send({ id: msg.id, result: { protocolVersion: 1, agentInfo: { name: 'fake-opencode', version: '2.4.1' }, authMethods: [],
+        agentCapabilities: { loadSession: true, promptCapabilities: {}, sessionCapabilities: { list: {}, close: {} } } } });
+      return;
+    case 'session/new': {
+      const sessionId = `ses_fake${String(++n).padStart(6, '0')}`;
+      sessions.set(sessionId, { cwd: p.cwd || '', turns: [], cancelled: false });
+      send({ id: msg.id, result: { sessionId, configOptions: [] } });
+      return;
+    }
+    case 'session/list':
+      send({ id: msg.id, result: { sessions: [...sessions].map(([sessionId, s]) => ({ sessionId, cwd: s.cwd, title: s.turns.length ? s.turns[0].user : '', updatedAt: new Date().toISOString() })) } });
+      return;
+    case 'session/load': {
+      const s = sessions.get(p.sessionId);
+      if (!s) { send({ id: msg.id, error: { code: -32602, message: 'no such session' } }); return; }
+      s.turns.forEach((t, i) => {
+        update(p.sessionId, { sessionUpdate: 'user_message_chunk', messageId: `msg_${i}`, content: { type: 'text', text: t.user } });
+        if (t.reply) update(p.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: t.reply } });
+      });
+      send({ id: msg.id, result: { configOptions: [] } });
+      return;
+    }
+    case 'session/prompt': prompt(msg.id, p); return;
+    case 'session/cancel': { const s = sessions.get(p.sessionId); if (s) s.cancelled = true; return; }
+    case 'session/close': case 'session/set_config_option': send({ id: msg.id, result: { configOptions: [] } }); return;
+    default:
+      if (msg.id !== undefined) send({ id: msg.id, error: { code: -32601, message: `Method not found: ${msg.method}` } });
+  }
+}
+
+let buf = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (d) => {
+  buf += d;
+  let i;
+  while ((i = buf.indexOf('\n')) >= 0) {
+    const line = buf.slice(0, i);
+    buf = buf.slice(i + 1);
+    if (!line.trim()) continue;
+    if (process.env.FAKE_OPENCODE_LOG) { try { fs.appendFileSync(process.env.FAKE_OPENCODE_LOG, `${line}\n`); } catch (_) { /* not logged */ } }
+    let msg;
+    try { msg = JSON.parse(line); } catch (_) { continue; }
+    onMessage(msg);
+  }
+});
+process.stdin.on('end', () => process.exit(0));

@@ -328,6 +328,8 @@ function connectHost(options = {}) {
       p.gone = false;
       p.epoch = r.epoch;
       p.snap = r.snap || p.snap;
+      /* The requests the host still has open, whatever this window saw of them. */
+      for (const ev of Array.isArray(r.pending) ? r.pending : []) if (ev && ev.requestId) open.add(ev.requestId);
       if (r.full) {
         p.seq = r.seq;
         const events = Array.isArray(r.events) ? r.events : [];
