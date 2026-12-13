@@ -376,8 +376,8 @@ class Registry {
     return this.entries.includes(entry);
   }
 
-  /* A source is found under the id it registered with, and OpenCode's under either of its ids (src/source-ids.js): a
-     request, a plan row or a link written before the switch names the other one. */
+  /* OpenCode's source is found under either of its ids (src/source-ids.js): a request, a plan row or a link may carry
+     the other one. */
   get(id) {
     const e = this.entry(id);
     return e ? e.source : null;

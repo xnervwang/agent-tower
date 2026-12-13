@@ -5,11 +5,8 @@
 'use strict';
 /*
  * OpenCode's two source ids in the shared Python (shared/plugin/hooks/source_ids.py): "opencode-plus", the extension's
- * earlier name, and "opencode". Every reader takes them as one source and gives both as the one in use, which
- * source-ids.json in the shared folder names, or AGENT_PLUS_OPENCODE_ID for a process OpenCode Agent Plus started.
- * Covered: the id in use with and without the file, keys and file names, a stewards table written with the old id
- * read after the switch, files kept for a key moved to the name in use, the attention files read for a key in either
- * form, and OpenCode's plan_agent.SOURCE_ID.
+ * earlier name, and "opencode". Every reader treats them as one source and maps both to the id in use: the one
+ * source-ids.json in the shared folder names, or AGENT_PLUS_OPENCODE_ID in a process OpenCode Agent Plus started.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -54,7 +51,7 @@ print(json.dumps([s.opencode_id(), s.canonical_source("opencode"), s.canonical_s
   eq(py(probe, home(SWITCHED)), ['opencode', 'opencode', 'opencode', 'codex', NEW, NEW, 'codex:t1', LEAD, null],
     'once source-ids.json names "opencode", both give the new id');
   for (const [bad, why] of [['{"format": 1, "opencode": "oc"}', 'an unknown id'], ['{"format": 2, "opencode": "opencode"}', 'another format'],
-    ['not json', 'a file that is not JSON'], ['[]', 'a file that is no object']]) {
+    ['not json', 'a file that is not JSON'], ['[]', 'a file whose JSON is not an object']]) {
     eq(py(probe, home(bad))[0], 'opencode-plus', `source-ids.json with ${why} counts as the earlier id`);
   }
   eq(py(probe, home(SWITCHED), { AGENT_PLUS_OPENCODE_ID: 'opencode-plus' })[0], 'opencode-plus',
@@ -82,10 +79,10 @@ print(json.dumps([first, s.opencode_id()]))`, h);
 import plan_agent as A, plan_common as C
 print(json.dumps([A.SOURCE_ID, C.own_key("/plans/ses_Own09.json"), C.conversation_key("${OLD}"), C.conversation_key("${NEW}")]))`;
   eq(py(own, home(), {}, opencode), ['opencode-plus', 'opencode-plus:ses_Own09', OLD, OLD],
-    "before the switch OpenCode's plan_agent.SOURCE_ID is the earlier id, and a key given in either form reads as it");
+    "before the move OpenCode's plan_agent.SOURCE_ID is the earlier id, and a key given in either form reads as it");
   eq(py(own, home(SWITCHED), {}, opencode), ['opencode', 'opencode:ses_Own09', NEW, NEW], 'after it, the new id');
 
-  /* ── A stewards table written before the switch, read after it ── */
+  /* ── A stewards table written before the move, read after it ── */
   {
     const d = tmp('ids-table');
     fs.writeFileSync(path.join(d, 'stewards.json'), JSON.stringify({ version: 5,
@@ -107,11 +104,11 @@ print(json.dumps([sorted(table), e["manages"], e["names"], e["paths"], e["since"
     const before = py(read, home(), {}, hooks, [d]);
     eq(before, [[S(1), OLD_SUP].sort(), [OLD], { [OLD]: 'Old form' }, { [OLD]: '/plans/ses_Managed07.json' }, { [OLD]: 5 }, LEAD, LEAD, 3, OLD_SUP,
       [`${OLD_SUP} ${OLD}`], `"Written before" (${OLD_SUP})`, OLD, OLD_SUP, 'opencode-plus__ses_Managed07', 'OpenCode Agent Plus', true, true],
-    'before the switch the table reads every key with the earlier id; one written with the new id is the same conversation, and of two entries for one supervisor the one under the key in use is kept');
+    'before the move the table reads every key with the earlier id; one written with the new id is the same conversation, and of two entries for one supervisor the one under the key in use is kept');
     const after = py(read, home(SWITCHED), {}, hooks, [d]);
     eq(after, [[S(1), NEW_SUP].sort(), [NEW], { [NEW]: 'Old form' }, { [NEW]: '/plans/ses_Managed07.json' }, { [NEW]: 5 }, LEAD, LEAD, 3, NEW_SUP,
       [`${NEW_SUP} ${NEW}`], `"Written after" (${NEW_SUP})`, NEW, NEW_SUP, 'opencode__ses_Managed07', 'OpenCode Agent Plus', true, true],
-    'after it, the same table reads with the new id in every place a key can stand, and the entry written after the switch is kept');
+    'after it, the same table reads with the new id in every place a key can stand, and the entry written after the move is kept');
   }
 
   /* ── Files kept for a key move to the name in use ── */
@@ -123,7 +120,7 @@ import steward_table as t
 p = t.kept_path(sys.argv[1], "opencode-plus:ses_Kept10", ".steward-seen")
 print(json.dumps([os.path.basename(p), sorted(os.listdir(sys.argv[1])), open(p).read()]))`;
     eq(py(kept, home(), {}, hooks, [d]), ['opencode-plus__ses_Kept10.steward-seen', ['opencode-plus__ses_Kept10.steward-seen'], '{"written": "before"}'],
-      'before the switch a kept file stays under the earlier name');
+      'before the move a kept file stays under the earlier name');
     eq(py(kept, home(SWITCHED), {}, hooks, [d]), ['opencode__ses_Kept10.steward-seen', ['opencode__ses_Kept10.steward-seen'], '{"written": "before"}'],
       'after it, the file is moved to the new name the first time it is looked for, its content kept');
     fs.writeFileSync(path.join(d, 'opencode-plus__ses_Kept10.steward-seen'), '{"written": "by an older build"}');
@@ -146,7 +143,7 @@ import steward, steward_table as t
 table = t.read(sys.argv[1])
 print(json.dumps(steward.managed_note(sys.argv[2], "${S(6)}", table, "")))`, home(SWITCHED), {}, hooks, [data, own]);
     eq(typeof r === 'string' && !/is now/.test(r) && r.length > 0, true,
-      'after the switch a told record naming the lead with the earlier id is the same lead: the conversation is not told its lead changed');
+      'after the move a told record that names the lead with the earlier id does not tell the conversation its lead changed');
   }
 
   /* ── The attention files list a conversation under either id ── */

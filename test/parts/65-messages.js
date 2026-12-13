@@ -174,7 +174,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   answer = { outcome: 'submitted' };
   const other = await send('ses-a', 'opencode:ses_B1', 'By the new id.');
   eq([other && other.outcome, other && other.to, other && /have sent each other 2 messages in a row/.test(other.reason)], ['refused', 'opencode-plus:ses_B1', true],
-    'a key with OpenCode\'s other id names the conversation of the source registered under the earlier one: the answer names it by the registered id, and the messages in a row count as the same pair\'s');
+    'a key with OpenCode\'s other id names the conversation of the source registered as opencode-plus: the answer names it by the registered id, and the messages in a row count as the same pair\'s');
 
   const liar = await send('liar', 'opencode-plus:ses_B1');
   eq([liar && liar.outcome, liar && /found no record that this conversation asked/.test(liar.reason)], ['refused', true],

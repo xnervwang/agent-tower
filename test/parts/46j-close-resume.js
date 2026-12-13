@@ -128,7 +128,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(await b.api.closeConversation({ sourceId: 'opencode-plus', sessionId: 'o-1' }), { outcome: 'refused', reason: 'OpenCode cannot close conversations from here' },
       'a source without sessionActions.close is not asked, and the call is refused');
     eq(await b.api.closeConversation({ sourceId: 'opencode', sessionId: 'o-1' }), { outcome: 'refused', reason: 'OpenCode cannot close conversations from here' },
-      'a call naming OpenCode\'s source with its other id reaches the source registered under the earlier one');
+      'a call naming OpenCode\'s source with its other id reaches the source registered as opencode-plus');
     eq(await close('r-open'), { outcome: 'notShown', reason: 'no VS Code window on this machine shows it' }, 'a conversation no window shows comes back notShown');
     eq(await Promise.all([{ sourceId: 'codex' }, null, { sourceId: 'codex', sessionId: ' x' }].map((x) => b.api.closeConversation(x))),
       [0, 1, 2].map(() => ({ outcome: 'refused', reason: 'the target has no usable sourceId and sessionId' })), 'an unusable target is refused');

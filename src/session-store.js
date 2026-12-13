@@ -39,7 +39,7 @@ const COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'c
 
 const keyOf = (sourceId, sessionId) => JSON.stringify([String(sourceId), String(sessionId)]);
 /* Where the file keeps a conversation: OpenCode's under the id in use, whichever of its two ids is asked for
-   (src/source-ids.js). A key keyOf() made, of either id, gives the same place. */
+   (src/source-ids.js). */
 const storeKey = (sourceId, sessionId) => keyOf(sourceIds.canonical(String(sourceId)), sessionId);
 const storeKeyOf = (k) => { try { const id = JSON.parse(k); return Array.isArray(id) && id.length === 2 ? storeKey(id[0], id[1]) : k; } catch (_) { return k; } };
 const cleanName = (name) => [...String(name || '').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('');
@@ -166,7 +166,7 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
     if (!looked || !cache || lookedAt !== writes) {
       let m = '';
       try { const st = fs.statSync(file, { throwIfNoEntry: false }); m = st ? `${st.ino}:${st.size}:${st.mtimeMs}` : 'none'; } catch (_) { m = 'none'; }
-      /* The keys the file is read into change when OpenCode Agent Plus moves to its new id. */
+      /* Read again when OpenCode's id in use changes, since the records are keyed by it. */
       m += `:${sourceIds.opencodeId()}`;
       if (!cache || m !== cacheMtime) {
         cache = readFile(file);

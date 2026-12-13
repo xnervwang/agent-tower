@@ -918,8 +918,8 @@ function create(host, opts = {}) {
    */
   const summaryBus = host.planSummaries || { wanted: () => false, fire() {} };
   const summaries = new Map();
-  /* A source's stewardsOf() answer may name an OpenCode conversation with the other of its two ids (src/source-ids.js);
-     the key is the one registered here. */
+  /* stewardsOf() may name an OpenCode conversation by its other id (src/source-ids.js); the key uses the registered
+     one. */
   const summaryKey = (sourceId, sessionId) => { const e = registry.entry(sourceId); return keyOf(e ? e.id : sourceId) + '/' + keyOf(sessionId); };
   const keyOf = (v) => sources.keyPart(v);
   const stewardsFor = (sourceId, sessionId) => {

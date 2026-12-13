@@ -60,7 +60,7 @@ const CLOSED_KEEP = 50;
 const LAST_NEW_KEY = 'agentPlus.sessions.lastNew';
 /* The agent the New bar starts with when none is picked in its menu: the first of these that is registered and can
    start conversations, then any other source that can, in the registry's order. The ids are those Claude Code Plus,
-   Codex Plus and OpenCode Agent Plus register, OpenCode's with either of its two (src/source-ids.js). */
+   Codex Plus and OpenCode Agent Plus register, OpenCode Agent Plus's under either of its two ids (src/source-ids.js). */
 const NEW_ORDER = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];
 const KINDS = ['user', 'background', 'subagent', 'empty'];
 /* The theme colour of each title colour, as Claude Code Plus and Codex Plus draw them: VS Code has no chart colour for
@@ -260,8 +260,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const gone = [...was.here].filter((k) => !next.here.has(k) && !tellsClosings(JSON.parse(k)[0]));
     remember(gone, (k) => was.where.get(k));
   }
-  /* Each entry's key with the id this window's source registered: one kept before OpenCode Agent Plus moved to its new
-     id names the other. */
+  /* An entry kept before OpenCode Agent Plus moved to its new id carries the other id; it is read with the one this
+     window's source registered. */
   const rekey = (k) => { try { const [s, id] = JSON.parse(k); return keyOf(localId(s), id); } catch (_) { return k; } };
   const closedList = () => ((host.memento && host.memento.get(CLOSED_KEY)) || []).filter((c) => c && typeof c.k === 'string')
     .map((c) => Object.assign({}, c, { k: rekey(c.k) }));
@@ -503,7 +503,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (typeof d.label === 'string' && d.label) out.labels.set(d.project, d.label.slice(0, 120));
       for (const k of d.keys) {
         if (!Array.isArray(k) || k.length !== 2) continue;
-        /* A window that registered OpenCode under its other id lists its conversations under that one. */
+        /* Another window may list OpenCode's conversations under its other id. */
         const key = keyOf(localId(k[0]), k[1]);
         out.get(d.project).add(key);
         if (!out.pids.has(key)) out.pids.set(key, []);

@@ -6,8 +6,8 @@
 /*
  * OpenCode's two source ids in the core (src/source-ids.js): the id in use, read from source-ids.json in the shared
  * folder; the registry finding OpenCode's source under either id; the session list's record moving OpenCode's
- * conversations under the id in use, with the later change of each field kept; and the declaration in package.json that
- * OpenCode Agent Plus checks before it moves to the new id.
+ * conversations under the id in use; and the declaration in package.json that OpenCode Agent Plus checks before it
+ * moves to the new id.
  */
 const fs = require('fs');
 const path = require('path');
@@ -32,11 +32,11 @@ module.exports = async ({ eq, tmp, root }) => {
     }
     write(JSON.stringify(ids.record(1)));
     eq([ids.opencodeId(), ids.canonical('opencode-plus'), JSON.parse(fs.readFileSync(file, 'utf8'))], ['opencode', 'opencode', { format: 1, opencode: 'opencode', at: 1 }],
-      'record() writes the new id, which canonical() then gives for either');
+      'a file holding what record() gives names the new id, which canonical() then gives for either');
 
     eq([pkg.agentPlus.sourceIds, ids.readsBoth(pkg.agentPlus), ids.readsBoth({ protocol: 1 }), ids.readsBoth({ sourceIds: 1 }), ids.readsBoth({ sourceIds: '2' }), ids.readsBoth(null)],
       [ids.READS_BOTH, true, false, false, false, false],
-      'package.json declares that this build reads both ids as one source, and readsBoth() takes only a whole number at least READS_BOTH');
+      'package.json declares that this build reads both ids as one source, and readsBoth() accepts only a sourceIds that is a whole number of at least READS_BOTH');
 
     /* The registry */
     {
@@ -67,13 +67,13 @@ module.exports = async ({ eq, tmp, root }) => {
       eq([a.pinned, a.color, a.seenAt, a.unreadMark, a2.pinned, store.record('opencode-plus', 'ses_B').group, store.imported('opencode-plus'), store.imported('opencode'),
         store.keys().map((k) => k.join('/')).sort()],
       [false, 'red', 100, true, false, 'grp', 7, 7, ['codex/t1', 'opencode/ses_A', 'opencode/ses_B']],
-      'after the switch two records of one OpenCode conversation read as one, each field keeping its later change and the newest reply seen the later reply, found under either id, and listed with the id the window registered');
+      'after the move two records of one OpenCode conversation read as one: each field keeps its later change, the newest reply seen is the later one, either id finds it, and keys() lists it with the id the window registered');
       clock = 2000; store.pin([['opencode-plus', 'ses_B']], true); store.flush();
       const onDisk = Object.keys(JSON.parse(fs.readFileSync(path.join(dir, `${key}.json`), 'utf8')).s).sort();
       eq([onDisk, store.record('opencode', 'ses_B').pinned, store.record('opencode', 'ses_B').group],
         [[S.keyOf('codex', 't1'), S.keyOf('opencode', 'ses_A'), S.keyOf('opencode', 'ses_B')].sort(), true, 'grp'],
         'the next write keeps OpenCode\'s records under the new id only, and a change asked for under the earlier id lands there');
-      eq(S.storeKey('opencode-plus', 'ses_B'), S.keyOf('opencode', 'ses_B'), 'storeKey() is where the file keeps a conversation, for a colour looked up by it');
+      eq(S.storeKey('opencode-plus', 'ses_B'), S.keyOf('opencode', 'ses_B'), 'storeKey() gives the key the file keeps a conversation under, which colour lookups use');
       store.dispose();
     }
   } finally {

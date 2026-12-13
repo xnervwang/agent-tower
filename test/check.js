@@ -30,7 +30,7 @@ const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-wor
 /* Nothing a check runs may reach the real home folder: the shared folder (src/files.js) and every other path derived
    from the home folder point into the scratch folder. */
 process.env.AGENT_WORK_PLAN_HOME = path.join(scratch, 'shared-home');
-/* Which id OpenCode's conversations carry is read from that folder, unless OpenCode Agent Plus set it for the process. */
+/* OpenCode's id in use is read from that folder, unless OpenCode Agent Plus set it for the process. */
 delete process.env.AGENT_PLUS_OPENCODE_ID;
 process.env.HOME = process.env.USERPROFILE = path.join(scratch, 'home');
 fs.mkdirSync(process.env.HOME, { recursive: true });

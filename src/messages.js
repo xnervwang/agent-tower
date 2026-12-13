@@ -264,8 +264,7 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
     try { fs.unlinkSync(file(dir, key, '.claimed')); } catch (_) { /* already gone */ }
   };
   const find = (list, sourceId, sessionId) => list.find((c) => c.sourceId === sourceId && c.sessionId === sessionId) || null;
-  /* A key may name an OpenCode conversation with the other of its two ids (src/source-ids.js): the party carries the id
-     its source registered here. */
+  /* A key may carry OpenCode's other id (src/source-ids.js); the party takes the id its source registered here. */
   const party = (list, given, sessionId) => {
     const entry = registry.entry(given);
     const sourceId = entry ? entry.id : given;
