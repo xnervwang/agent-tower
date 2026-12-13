@@ -57,7 +57,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(ws) }];
     const s = sources(vscode, { codex: codexDir, claude: claudeDir, ws }, logo);
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-    eq(pkg.contributes.commands.map((c) => c.command).filter((c) => !control.state.handlers[c]), [], 'every command in the manifest is registered');
+    /* The chat pages' commands (agentPlus.chat.*) are registered by chat/index.js, which the host does not start here. */
+    eq(pkg.contributes.commands.map((c) => c.command).filter((c) => !c.startsWith('agentPlus.chat.') && !control.state.handlers[c]), [], 'every command in the manifest is registered');
     eq(Object.keys(control.state.views).sort(), ['agentPlus.conversations', 'agentPlus.workPlan'], 'the two trees are created');
     eq(Object.keys(control.state.webviews).sort(), ['agentPlus.answer', 'agentPlus.sessions'], 'and the Answer view and the session list');
     const rc = b.api.registerSource(s.codex), rl = b.api.registerSource(s.claude);
