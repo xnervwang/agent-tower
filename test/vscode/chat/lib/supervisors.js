@@ -187,8 +187,10 @@ async function run(t) {
     await lf.press('#input', 'Enter');
     const list = await toolResult(X, /^(You are the supervisor|No conversation|Not done)/);
     await idle(lf);
-    check(!!list && list.startsWith('You are the supervisor of 1 conversation the user picked for you in the Supervisor panel (1 Agent Plus)')
-      && list.includes(`- "Docs pass" (${docsKey}, Agent Plus): lead;`),
+    /* The shared scripts name a conversation of any OpenCode source id after OpenCode Agent Plus (LABELS in
+       chat/opencode-plugin/agent-work-plan/hooks/steward_table.py). */
+    check(!!list && list.startsWith('You are the supervisor of 1 conversation the user picked for you in the Supervisor panel (1 OpenCode Agent Plus)')
+      && list.includes(`- "Docs pass" (${docsKey}, OpenCode Agent Plus): lead;`),
     "OpenCode lead's supervise_list runs the shared steward.py: one conversation, Docs pass, which it leads", list);
 
     // V4. supervise_relay, confirmed and delivered.

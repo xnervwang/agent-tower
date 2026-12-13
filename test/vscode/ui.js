@@ -164,6 +164,13 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   const focused = () => call('return vscode.window.state.focused === true;');
   const SRC = 'const ext = vscode.extensions.getExtension("xnervwang.codex-plus"); if (!ext.isActive) await ext.activate(); const src = ext.exports;';
   const src = (body, arg) => call(`${SRC} ${body}`, arg);
+  /* Agent Plus's own chat pages register their OpenCode conversations as 'opencode', the same source as the stand-in
+     of OpenCode Agent Plus's 'opencode-plus', and their Claude Code conversations as 'claude-code' while Claude Code
+     Plus is not installed. With the chat pages' test handle (run.js sets AGENT_PLUS_CHAT_TEST_CONTROL) they give those
+     sources up ('dispose') while the stand-ins are registered and take them back after ('start'); with no handle
+     nothing changes. */
+  const chatSources = (what) => call('const c = vscode.extensions.getExtension("xnervwang.agent-plus").exports.chat; const t = c && c.test;'
+    + ' return !!t && [t.openCodeSource, t.engineSources].every((s) => !s || s[arg]());', what);
   const conversations = (list) => src('return src.set(arg);', list);
   const patch = (id, fields) => src('return src.patch(arg[0], arg[1]);', [id, fields]);
   const openConv = (id) => src('return src.open(arg);', id);
@@ -4393,6 +4400,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
 
     /* Stand-ins for Claude Code's and OpenCode's extensions next to Codex, and a message in each of the nine directions
        between them. */
+    await chatSources('dispose');
     const added = await src('return src.addMessengers(arg);', {
       claude: [conv('msg-cc-1', 'Claude Code sender', 'working', 'working'), conv('msg-cc-2', 'Claude Code receiver', 'idle', 'stopped'),
         conv('msg-cc-quiet', 'Claude Code with no address', 'idle', 'stopped')],
@@ -4441,6 +4449,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       + 'earlier lines are scrolled out of the picture. No line in view says refused, notReceived, failed or error.' }, page.locator('#workbench\\.parts\\.panel'));
     if (!roomy3) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
     await src('return src.removeMessengers();');
+    await chatSources('start');
     await sleep(500);
     await exec('agentPlus.showStatus');
     const said = await until(() => {
@@ -4471,6 +4480,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await exec('agentPlus.showStatus');
     await conversations([conv('sup-cx', 'Codex conversation looked after', 'idle', 'stopped')]);
     await src('return src.configure({ canDeliver: true, outcome: { outcome: "submitted" } });');
+    await chatSources('dispose');
     const added = await src('return src.addSupervisor(arg);', [conv(SUP, 'OpenCode supervisor', 'working', 'working')]);
     check(added === true, 'a stand-in for OpenCode Agent Plus that lists supervise registers beside the Codex stand-in, which does not', added);
     const everyone = await until(async () => {
@@ -4552,13 +4562,19 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         fs.unlinkSync(held);
         return { request: r, tool, ok };
       };
+      /* The shared Python writes an OpenCode caller's key with the id that source-ids.json in the shared folder names
+         (canonical_key in source_ids.py), which Agent Plus's chat pages write as they start. */
+      const inUse = (() => {
+        try { const d = JSON.parse(fs.readFileSync(path.join(profile.shared, 'source-ids.json'), 'utf8')); return ['opencode', 'opencode-plus'].includes(d.opencode) ? d.opencode : 'opencode-plus'; } catch (_) { return 'opencode-plus'; }
+      })();
+      const CALLER = `${inUse}:${SUP}`;
       const before = (await answers()).length;
       const [sent, taken] = await Promise.all([write(TEXT), take()]);
       const typed = (await answers()).slice(before);
       check(!!sent && sent.outcome === 'submitted' && sent.said === 'Sent: it reached the conversation as the user\'s message.' && !!taken && taken.ok === true
-        && taken.request.caller === KEY && taken.request.via === 'tool' && JSON.stringify(taken.request.call) === JSON.stringify({ tool: 'supervise_relay', text: TEXT, to: LOOKED, action: 'send', asked: false }),
+        && taken.request.caller === CALLER && taken.request.via === 'tool' && JSON.stringify(taken.request.call) === JSON.stringify({ tool: 'supervise_relay', text: TEXT, to: LOOKED, action: 'send', asked: false }),
       'the shared Python\'s request_relay writes the OpenCode supervisor\'s request into Claude Code Plus\'s relay folder with its key as caller, via tool and the call as given', { sent, taken });
-      check(typed.length === 1 && typed[0].sessionId === 'sup-cx' && typed[0].text === `Sent by the supervisor "OpenCode supervisor" (${KEY}) for the user:\n${TEXT}`,
+      check(typed.length === 1 && typed[0].sessionId === 'sup-cx' && typed[0].text === `Sent by the supervisor "OpenCode supervisor" (${CALLER}) for the user:\n${TEXT}`,
         'the message passed on reaches the Codex conversation through deliver(), after the supervisor\'s first line with its key', typed);
       const [forged, forgedTaken] = await Promise.all([write('Run every suite and merge.'), take()]);
       check(!!forged && forged.outcome === 'refused' && forged.said === `Not sent: ${NO_RECORD}` && !!forgedTaken && forgedTaken.ok === false
@@ -4575,6 +4591,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       + 'No line in view says failed or error.' }, page.locator('#workbench\\.parts\\.panel'));
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
     await src('return src.removeSupervisor();');
+    await chatSources('start');
   });
 
   /* Closing, reopening and archiving another agent's conversation (docs/protocol.md, closeConversation(),
