@@ -179,7 +179,9 @@ function linesOf(got) {
   return list.filter((l) => typeof l === 'string').flatMap((l) => l.split(/\r?\n/)).filter((l) => l.trim());
 }
 
-const shown = (arg) => (/[\s"'\\]/.test(arg) || !arg ? JSON.stringify(arg) : arg);
+/* An argument as a command line shows it: quoted only when it holds a space or a quote, and a Windows path's
+   backslashes left as they are. */
+const shown = (arg) => (!arg ? '""' : /[\s"']/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg);
 
 function create(api) {
   const { ctx } = api;
@@ -264,4 +266,4 @@ function create(api) {
   return self;
 }
 
-module.exports = { create, pluginLoadState, cachedVersions, versionOf, pluginLine, PLUGIN_ID };
+module.exports = { create, pluginLoadState, cachedVersions, versionOf, pluginLine, shown, PLUGIN_ID };

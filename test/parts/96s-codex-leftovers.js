@@ -223,6 +223,17 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     fs.writeFileSync(path.join(copy, plugin.DIGEST_FILE), 'another digest\npython3\n');
     eq(status.pluginLine(home), `Codex work plan plugin in ${home}: loaded (agent-work-plan@agent-plus ${want}); NOT the copy Agent Plus ships (files differ: Agent Plus ships ${want})`,
       'and when it is not, why');
+    eq([status.shown('C:\\hostedtoolcache\\node\\node.exe'), status.shown('/opt/my tools/codex'), status.shown('')], ['C:\\hostedtoolcache\\node\\node.exe', '"/opt/my tools/codex"', '""'],
+      'Show Status writes a Windows path as it is and quotes only an argument with a space or a quote in it');
+    /* Windows writes a folder with an 8.3 short name too, and only the native realpath gives its long name: a stand-in
+       for it shows which one the comparison uses. */
+    const native = fs.realpathSync.native;
+    const long = tmp('codex-leftovers-long-name');
+    const short = path.join(path.dirname(long), 'LONGNA~1');
+    fs.realpathSync.native = (p, ...rest) => (path.resolve(String(p)) === short ? long : native(p, ...rest));
+    try {
+      eq(plugin.samePath(short, long), true, 'a marketplace folder written with its short name is the same folder as with its long one');
+    } finally { fs.realpathSync.native = native; }
     const hooks = JSON.parse(fs.readFileSync(path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', 'hooks.json'), 'utf8')).hooks;
     eq((hooks.Interrupt || []).flatMap((g) => g.hooks || []).filter((h) => !(h.timeout <= 3)).map((h) => h.timeout), [],
       'an Interrupt hook takes 3 seconds at most, the most Codex gives one, so Codex has no warning to repeat each turn');

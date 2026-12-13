@@ -56,7 +56,9 @@ const UNLOADED_MARKER = 'unloaded-by-token-mode';
 const SETTING_DEFAULTS = Object.freeze({ offerMinTurns: 3, offerMinToolCalls: 25, quietWhenReplyMatches: '' });
 
 const msgOf = (e) => String((e && e.message) || e || '');
-const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(p); } };
+/* The native realpath, as folders.js has it: on Windows it gives the long name of a folder written with an 8.3 short
+   name, which the JavaScript one leaves as it is, so one folder written either way is the same. */
+const real = (p) => { try { return fs.realpathSync.native(p); } catch (_) { return path.resolve(p); } };
 const samePath = (a, b) => !!a && !!b && real(a) === real(b);
 
 /* Why nothing is done for the plugin now: '' unless the switch record still gives Codex's plugin to Codex Plus. */
@@ -731,5 +733,5 @@ module.exports = {
   pluginVersion, installedVersions, sourceDigest, fitOf, installedDigest, installedFit, installState, checkSource, fitHooks,
   stageMarketplace, stageLock, hookKeys, readConfig, loadStateOf, install, setLoaded, followTokenMode, hookStatus, trustHooks,
   sameHooks, legacyLeft, copyLegacyPlans, precopyLegacyPlans, removeLegacy, migrate, uninstall, settingsValues, writeSettings,
-  writeClientZone, findPython, withAppServer, status,
+  writeClientZone, findPython, withAppServer, status, samePath,
 };
