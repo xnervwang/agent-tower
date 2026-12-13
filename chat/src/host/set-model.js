@@ -19,6 +19,8 @@
  *
  * No editor API here.
  */
+const { engineOfModel } = require('../../../src/engines/index');
+
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 const MAX_TEXT = 200;
 const MAX_REASON = 300;
@@ -43,15 +45,18 @@ function languageOf(mode, ui) {
   return /^zh\b/i.test(String(ui || '')) ? 'zh' : 'en';
 }
 
-const listing = (models) => {
+const listing = (models, agent = 'OpenCode') => {
   const shown = models.slice(0, MAX_LISTED).map((m) => `${nameOf(m)} (${fullId(m)})`);
-  return shown.length ? `it can switch to: ${shown.join(', ')}${models.length > shown.length ? `, and ${models.length - shown.length} more` : ''}` : 'OpenCode lists no models yet';
+  return shown.length ? `it can switch to: ${shown.join(', ')}${models.length > shown.length ? `, and ${models.length - shown.length} more` : ''}` : `${agent} lists no models yet`;
 };
+const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 
 /*
  * deps:
  *   manager            src/host/session-manager.js: get(id) gives { conversation, title, state } for one open here
- *   models()           Promise of the models the picker shows (ModelInfo[])
+ *   models()           Promise of the models the picker shows (ModelInfo[]), of every agent
+ *   engineOf(id)       optional: 'opencode', 'claude' or 'codex', the conversation's agent, whose models alone it can
+ *                      take; without it, OpenCode
  *   files              src/host/model-file.js
  *   keep(id, { model, effort })  Promise<boolean>: the backend's keepSupervisorChoice
  *   title(id)          optional: the conversation's title for the notice
@@ -79,20 +84,22 @@ function createSetModel(deps) {
     const effort = typeof a.effort === 'string' ? a.effort : '';
     const by = { key: text(a.by && a.by.key), title: text(a.by && a.by.title) };
     const none = { model: '', effort: '', label: '' };
-    if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) return answer('refused', 'that is not an OpenCode conversation id', none, none);
+    const engine = (() => { try { return (deps.engineOf && deps.engineOf(sessionId)) || 'opencode'; } catch (_) { return 'opencode'; } })();
+    const agent = AGENT_NAMES[engine] || 'OpenCode';
+    if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) return answer('refused', `that is not ${agent === 'OpenCode' ? 'an' : 'a'} ${agent} conversation id`, none, none);
     if (!model && !effort) return answer('refused', 'name a model, an effort or both', none, none);
     let list = [];
     try { list = await deps.models(); } catch (e) { return answer('failed', `listing the models failed: ${(e && e.message) || e}`, none, none); }
-    list = Array.isArray(list) ? list.filter((m) => m && m.id) : [];
+    list = Array.isArray(list) ? list.filter((m) => m && m.id && (engineOfModel(m) || 'opencode') === engine) : [];
     const picked = model ? list.find((m) => fullId(m) === model || m.id === model || m.invokeId === model) : null;
-    if (model && !picked) return answer('refused', `OpenCode does not offer ${model}; ${listing(list)}`, none, none);
+    if (model && !picked) return answer('refused', `${agent} does not offer ${model}; ${listing(list, agent)}`, none, none);
     const entry = deps.manager.get(sessionId);
     const change = (from) => ({ by: by.key, byTitle: by.title, at: now(), from: { model: text(from.model), effort: text(from.effort) } });
-    if (entry && entry.conversation) return changeOpen(sessionId, entry, { model, effort, by, picked, change });
+    if (entry && entry.conversation) return changeOpen(sessionId, entry, { model, effort, by, picked, change, agent });
     return keepFor(sessionId, { effort, by, picked, change });
   }
 
-  async function changeOpen(id, entry, { effort, by, picked, change }) {
+  async function changeOpen(id, entry, { effort, by, picked, change, agent = 'OpenCode' }) {
     const conv = entry.conversation;
     const before = deps.files.currentOf(conv);
     const from = { model: before.model, effort: before.effort };
@@ -104,7 +111,7 @@ function createSetModel(deps) {
       return answer('unchanged', '', { ...before, label: picked ? nameOf(picked) : '' }, from);
     }
     if (!newModel && effort && !effortNow(before)) {
-      return answer('refused', before.efforts.length ? `${target} takes ${before.efforts.join(', ')}, not ${effort}` : `OpenCode offers no effort for ${target}`, { ...before, label: picked ? nameOf(picked) : '' }, from);
+      return answer('refused', before.efforts.length ? `${target} takes ${before.efforts.join(', ')}, not ${effort}` : `${agent} offers no effort for ${target}`, { ...before, label: picked ? nameOf(picked) : '' }, from);
     }
     let note = '', pending = '';
     try {
@@ -116,7 +123,7 @@ function createSetModel(deps) {
           conv.preferEffort(effort);
           pending = effort;
           note = `the effort is set with the model before the next message, if ${target} offers it`;
-        } else if (!effortNow(cur)) note = cur.efforts.length ? `${target} takes ${cur.efforts.join(', ')}, not ${effort}, so the effort is ${cur.effort || 'unchanged'}` : `OpenCode offers no effort for ${target}`;
+        } else if (!effortNow(cur)) note = cur.efforts.length ? `${target} takes ${cur.efforts.join(', ')}, not ${effort}, so the effort is ${cur.effort || 'unchanged'}` : `${agent} offers no effort for ${target}`;
       }
     } catch (e) {
       log(`setting the model of ${id} for the supervisor ${by.title || by.key} failed: ${(e && e.message) || e}`);

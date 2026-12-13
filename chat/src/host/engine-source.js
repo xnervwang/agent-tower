@@ -55,6 +55,7 @@
  *   supervise               optional: { madeRequest(sessionId, kind, text, details) }
  *   prefill(sessionId, text, deadline)   optional: Promise<{ outcome, reason? }>, putting text in the chat tab's box
  *   steward(sessionId)      optional: whether the conversation is a supervisor, for `steward: true` in its listing
+ *   setModel(sessionId, args)  optional: src/host/set-model.js's setModel, for the 'setModel' feature
  *   log(line)
  * For the checks also: env, home, exists(path), switchRecord (src/switch-record.js's isLegacy).
  */
@@ -356,7 +357,8 @@ function createEngineSource(agent, deps) {
     protocol: PROTOCOL,
     get features() {
       return Object.freeze(['sessions', 'shows', 'openHere', ...(messages ? ['messages'] : []), ...(supervise ? ['supervise'] : []),
-        ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : [])]);
+        ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : []),
+        ...(typeof deps.setModel === 'function' ? ['setModel'] : [])]);
     },
     id: agent.id,
     label: agent.label,
@@ -454,6 +456,21 @@ function createEngineSource(agent, deps) {
       } catch (_) { return null; }
     };
     accountChanged = () => changed.fire();
+  }
+  if (typeof deps.setModel === 'function') {
+    /* Never rejects, and always answers with every field Agent Plus reads (src/host/set-model.js does the change). */
+    source.setModel = (sessionId, args) => {
+      const end = (r) => {
+        const o = r && typeof r === 'object' ? r : {};
+        const t = (v) => (typeof v === 'string' ? v.slice(0, 200) : '');
+        const from = o.from && typeof o.from === 'object' ? o.from : {};
+        return { outcome: ['set', 'unchanged', 'refused', 'failed'].includes(o.outcome) ? o.outcome : 'failed', reason: t(o.reason) || (o.outcome ? '' : 'no answer'),
+          model: t(o.model), effort: t(o.effort), label: t(o.label), from: { model: t(from.model), effort: t(from.effort) } };
+      };
+      if (!trusted()) return Promise.resolve(end({ outcome: 'refused', reason: 'the workspace is not trusted' }));
+      if (!mine(sessionId)) return Promise.resolve(end({ outcome: 'refused', reason: `this is not a ${agent.label} conversation` }));
+      return Promise.resolve().then(() => deps.setModel(sessionId, args)).then(end, (e) => end({ outcome: 'failed', reason: String((e && e.message) || e) }));
+    };
   }
   if (canPrefill) {
     /* Never rejects, as Agent Plus requires. */

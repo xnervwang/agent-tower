@@ -383,6 +383,7 @@ function start(context, log, gate, channel, core) {
   modelChanges = createSetModel({
     manager,
     models: () => models.list().then(() => models.shown()),
+    engineOf: (id) => backend.engineOf(id) || 'opencode',
     files: modelFiles,
     keep: (id, choice) => backend.keepSupervisorChoice(id, choice),
     title: (id) => { const s = manager.snapshot(id); return s ? marks.withoutMarks(s.title) : ''; },
@@ -888,13 +889,16 @@ function start(context, log, gate, channel, core) {
     if (!lock.ok) fail('The conversation could not be taken back', lock.error || 'the lock kept changing');
     return lock.ok;
   }
-  /* The holder's side: the conversation stops here and its tabs go, also in a window whose client has gone. */
+  /* The holder's side: the conversation is let go here and its tabs go, also in a window whose client has gone. A turn
+     still running is not stopped: the program finishes it with its input closed, and the window taking over goes on
+     once it has (Claude Code's engine waits for such a process; another engine reports the conversation open
+     elsewhere until then). */
   locks.onTakeover((id) => {
     const e = manager.get(id);
     const panels = e ? [...e.panels] : [];
     quietClose.add(id);
     setTimeout(() => quietClose.delete(id), 3000);
-    manager.close(id, { abort: true });
+    manager.close(id);
     for (const p of panels) { try { p.dispose(); } catch (_) { /* gone */ } }
     tell('This conversation was taken over by another VS Code window.');
   });
@@ -1553,6 +1557,7 @@ function start(context, log, gate, channel, core) {
         supervise: { madeRequest: (id, kind, text, details) => superviseChecks.madeRequest(id, kind, text, details) },
         prefill: (id, text, deadline) => prefill(id, text, deadline),
         steward: (id) => crowns.has(id),
+        setModel: (id, args) => modelChanges.setModel(id, args),
         mark: (engine) => {
           const files = logoFiles(context.extensionPath, context.globalStorageUri.fsPath, engine);
           return files ? { light: vscode.Uri.file(files.light), dark: vscode.Uri.file(files.dark) } : null;
