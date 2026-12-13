@@ -374,7 +374,11 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
   return { handle, get turnId() { return turnId; } };
 }
 
-/* A stored thread (thread/read or thread/resume with its turns) as the AgentEvents of a replay. */
+/*
+ * A stored thread (thread/read or thread/resume with its turns) as the AgentEvents of a replay. Codex records times
+ * for an item only in newer builds; an item without one gets `at: 0`, which the page shows without a time or a
+ * duration. A user message keeps its turn's start, since the turn begins with it.
+ */
 function historyEvents(thread) {
   const out = [];
   const turns = thread && Array.isArray(thread.turns) ? thread.turns : [];
@@ -382,16 +386,16 @@ function historyEvents(thread) {
     const start = ms(turn.startedAt) ? secondsToMs(turn.startedAt) : 0;
     out.push({ type: 'turnStart', turnId: String(turn.id || ''), at: start });
     for (const item of Array.isArray(turn.items) ? turn.items : []) {
-      const at = ms(item.startedAtMs) || start;
+      const at = ms(item.startedAtMs);
       switch (item.type) {
         case 'userMessage': {
           const u = userInputOf(item.content);
-          out.push({ type: 'userMessage', text: u.text, at, ...(u.attachments.length ? { attachments: u.attachments } : {}), messageId: String(item.id) });
+          out.push({ type: 'userMessage', text: u.text, at: at || start, ...(u.attachments.length ? { attachments: u.attachments } : {}), messageId: String(item.id) });
           break;
         }
         case 'hookPrompt': {
           const text = (item.fragments || []).map((f) => f && f.text).filter(Boolean).join('\n');
-          if (text) out.push({ type: 'userMessage', text, at, synthetic: true });
+          if (text) out.push({ type: 'userMessage', text, at: at || start, synthetic: true });
           break;
         }
         case 'agentMessage':
@@ -410,12 +414,12 @@ function historyEvents(thread) {
           if (!call) break;
           out.push({ type: 'toolCall', id: call.id, name: call.name, input: call.input, at });
           const r = toolResultOf(item);
-          if (r) out.push({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at: ms(item.completedAtMs) || at });
+          if (r) out.push({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at: ms(item.completedAtMs) });
         }
       }
     }
     if (turn.status !== 'inProgress') {
-      const end = { type: 'turnEnd', turnId: String(turn.id || ''), reason: stopReasonOf(turn), at: ms(turn.completedAt) ? secondsToMs(turn.completedAt) : start };
+      const end = { type: 'turnEnd', turnId: String(turn.id || ''), reason: stopReasonOf(turn), at: secondsToMs(turn.completedAt) };
       if (end.reason === 'error') end.error = errorOf(turn.error);
       out.push(end);
     }
