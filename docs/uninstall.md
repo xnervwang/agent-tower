@@ -23,6 +23,8 @@ Then uninstall Agent Plus in the **Extensions** view.
 | `~/.agent-work-plan/session-list/` | The Conversations sidebar's records for each project: groups, archive marks, pins, title colours, read marks, and which conversations are temporary |
 | `~/.agent-work-plan/attention/`, `open/`, `answers/`, `messages/` | What VS Code windows tell each other; most of it is removed as windows close or after a few minutes |
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
+| `~/.agent-work-plan/supervisors/` | Once Agent Plus keeps the [supervisors](supervisor.md): who manages whom, their requests in flight and what each supervisor was told |
+| `~/.agent-plus/migrate/supervisors/` | The copy of Claude Code Plus's supervisors that Agent Plus keeps until it takes them over |
 | VS Code's `service-worker.js` | The raised request limit, until the next VS Code update or until you put it back |
 | Your settings | The `agentPlus.*` entries in your settings.json |
 

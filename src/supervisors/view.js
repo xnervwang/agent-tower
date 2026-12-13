@@ -103,7 +103,7 @@ function body(m) {
 }
 
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:0 8px}
-h2{font-size:1.05em;margin:.6em 0 .4em}h3{font-size:.95em;margin:.8em 0 .2em;opacity:.8}ul{list-style:none;margin:0;padding:0}
+h2{font-size:1.05em;margin:.5em 0 .3em}h3{font-size:.95em;margin:.5em 0 .1em;opacity:.8}p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 li{display:flex;align-items:center;gap:.4em;padding:1px 0}.bar{display:flex;flex-wrap:wrap;gap:.8em;align-items:center}
 .note,.count,.dim,.eye{opacity:.75}.role{font-size:.85em;border:1px solid var(--vscode-panel-border,#8884);border-radius:3px;padding:0 4px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%}.dot.working{background:var(--vscode-charts-green,#3c3)}

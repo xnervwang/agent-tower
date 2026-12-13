@@ -4613,6 +4613,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       }
       return null;
     }, 20000, 300);
+    let roomy = true;
     try {
       await openConv('svp-a');
       await openConv('svp-b');
@@ -4622,6 +4623,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const kept = await until(() => fs.existsSync(entry), 90000, 500);
       check(!!kept, 'once the switch record has the supervisors at agent-plus, the window keeps them in the shared folder and writes its entry beside the table', entry);
       await exec(`${VIEW_ID}.focus`);
+      /* Room for the whole list in the pictures; put back at the end. */
+      roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
+      if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
       const f = await frameOf('Supervisor: Release supervisor');
       check(!!f, 'the Supervisor panel opens in the bottom panel about the conversation in front', f ? 'found' : 'no frame');
       if (!f) return;
@@ -4644,6 +4648,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await f.click('button[data-act="clear"]');
       await until(async () => (await rows()).every((r) => !r.ticked), 15000, 300);
     } finally {
+      if (!roomy) await exec('workbench.action.toggleMaximizedPanel');
       await src('return src.configure({ supervise: false });');
       try { fs.unlinkSync(record); } catch (_) { /* written by no one else */ }
     }
