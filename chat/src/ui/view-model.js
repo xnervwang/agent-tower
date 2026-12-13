@@ -73,7 +73,9 @@
  *
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
  * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself),
- * not a user item, and leaves whose turn it is as it was.
+ * not a user item, and leaves whose turn it is as it was. A replayed message the engine marks `synthetic` with an
+ * `origin` is drawn the same way (originMessage): a subagent's report and a scheduled prompt as a line, another
+ * conversation's message as a message from it; the line takes the place of the turn's own line when it follows it.
  *
  * The replay of a long transcript holds only its latest turns and begins with { type: 'earlierHistory', before }: the
  * state keeps it as `earlier` ({ before }), and head().earlier is true while it has one, for the page's Load earlier
@@ -98,6 +100,19 @@ const OWN_TURN_NOTES = Object.freeze({
   claude: 'Claude Code started this turn on its own, for a background task or a scheduled prompt.',
   codex: 'Codex started this turn on its own.',
 });
+const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+/* The same line when the turnStart names what began the turn (`origin`). The message that follows it in the turn says
+   which task, subagent or prompt it was, and takes the line's place (originNotice). */
+const ORIGIN_NOTES = Object.freeze({
+  'task-notification': (agent) => `${agent} started this turn on its own: a background task finished.`,
+  'subagent-report': (agent) => `${agent} started this turn on its own: a subagent handed back its report.`,
+  peer: (agent) => `${agent} started this turn on its own, for a message from another conversation.`,
+  scheduled: (agent) => `${agent} started this turn on its own, for a scheduled prompt.`,
+});
+const ownTurnNote = (engine, origin) => (ORIGIN_NOTES[origin] ? ORIGIN_NOTES[origin](AGENT_NAMES[engine] || AGENT_NAMES.opencode)
+  : OWN_TURN_NOTES[engine] || OWN_TURN_NOTES.opencode);
+/* What a scheduled prompt's `wakeup` names: one the agent set for itself, or a scheduled task. */
+const WAKEUPS = Object.freeze({ schedule_wakeup: 'A wake-up the agent set fired', loop_wakeup: 'A loop the agent runs came round', cron: 'A scheduled task fired' });
 /* The agents that drop the messages queued behind a turn the user stops. OpenCode does; Claude Code keeps those it was
    sent and runs them after the stop, and Codex gives each message's userMessage as soon as it is sent, which takes it
    out of the queue at once. */
@@ -894,6 +909,43 @@ function formContent(fields, values) {
   return { content, errors };
 }
 
+/*
+ * A userMessage the program marked `synthetic` with an `origin` (src/contracts.js). A message from another conversation
+ * is a user item with its sender, as one with an envelope is; the others are an info line that leaves whose turn it is
+ * as it was. The line takes the place of the turn's own line saying the agent began it, when that line is the latest
+ * item, so the turn shows one line for what began it.
+ */
+function originMessage(s, ev, at) {
+  const text = String(ev.text || '');
+  const from = typeof ev.from === 'string' ? ev.from.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+  if (ev.origin === 'peer') {
+    const peer = senderOf(text) || { sourceId: 'claude-code', sessionId: '', title: from, body: text };
+    const item = { kind: 'user', turn: s.turn ? s.turn.id : null, at, text: peer.body,
+      sender: { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title || from } };
+    if (typeof ev.messageId === 'string' && ev.messageId) item.messageId = ev.messageId;
+    const r = append({ ...s, lastAt: at }, item);
+    if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
+    return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose && s.loose.by === 'user' ? 'user' : 'message' } };
+  }
+  let line;
+  if (ev.origin === 'task-notification') {
+    const task = taskNoticeOf(text);
+    line = task ? taskNoticeText(task) : 'A background task ended.';
+  } else if (ev.origin === 'subagent-report') {
+    line = from ? `Subagent "${from}" handed back its report.` : 'A subagent handed back its report.';
+  } else {
+    const said = text.replace(/\s+/g, ' ').trim();
+    const what = WAKEUPS[ev.wakeup] || 'A scheduled prompt came';
+    line = said ? `${what}: ${said.length > 200 ? `${said.slice(0, 199)}…` : said}` : `${what}.`;
+  }
+  const last = s.items[s.items.length - 1];
+  if (s.turn && last && last.kind === 'notice' && last.unsolicited === true && last.turn === s.turn.id && last.origin === ev.origin) {
+    return { ...replace(s, last.id, { text: line }), lastAt: at };
+  }
+  const r = append({ ...s, lastAt: at }, { kind: 'notice', turn: s.turn ? s.turn.id : null, at, level: 'info', text: line, unsolicited: true, origin: ev.origin });
+  return s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose ? s.loose.by : '' } };
+}
+
 /* ---------- the reducer ---------- */
 
 function reduce(s, ev, now) {
@@ -913,14 +965,17 @@ function reduce(s, ev, now) {
         /* A turn the agent began itself has no user message to explain the reply that follows, unless one came just
            before it. */
         if (ev.unsolicited === true && !loose) {
-          s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: OWN_TURN_NOTES[s.engine] || OWN_TURN_NOTES.opencode, unsolicited: true }).s;
+          const origin = typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin] ? ev.origin : '';
+          s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: ownTurnNote(s.engine, origin), unsolicited: true, ...(origin ? { origin } : {}) }).s;
         }
       }
       return s;
 
     case 'userMessage': {
-      /* Text a plugin added for the model to read, not something the user wrote. */
-      if (ev.synthetic === true) return s;
+      /* Text the program gave the model that the user did not type: a background task's end, another conversation's
+         message, a subagent's report or a scheduled prompt (`origin`), each drawn as what it is; without an origin, text
+         a plugin added for the model to read. */
+      if (ev.synthetic === true) return typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin] ? originMessage(s, ev, at) : s;
       const text = String(ev.text || '');
       let queued = s.queued;
       const qi = queued.findIndex((q) => (q.sent != null ? q.sent : q.text).trim() === text.trim());

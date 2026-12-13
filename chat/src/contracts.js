@@ -134,10 +134,15 @@
  * Events the agent core emits for one conversation; the UI draws from these and nothing else.
  *
  *   turnStart        `modelId` is `provider/model`. `unsolicited: true` marks a turn the agent began itself, with no
- *                    userMessage, after a subagent or a background command it waited for finished.
- *   userMessage      `synthetic: true` says a plugin added the text for the model: a work-plan line, a turn-end
- *                    note. `attachments` names what was sent with the text. A replayed one carries `messageId`, the
- *                    agent's id of that message (rewinding goes by it).
+ *                    userMessage, after a subagent or a background command it waited for finished. `origin`, when
+ *                    given, names what began it, as on userMessage.
+ *   userMessage      `synthetic: true` says the user did not type the text. With `origin` it is what the program gave
+ *                    the model: 'task-notification' (a background task ended), 'peer' (another conversation's message,
+ *                    `from` its name), 'subagent-report' (a subagent handed back, `from` its name) or 'scheduled' (a
+ *                    scheduled prompt, `wakeup` naming what set it: 'schedule_wakeup', 'loop_wakeup' or 'cron');
+ *                    without one, a plugin added it for the model: a work-plan line, a turn-end note. `attachments`
+ *                    names what was sent with the text. A replayed one carries `messageId`, the agent's id of that
+ *                    message (rewinding goes by it).
  *   text, reasoning  a replayed one may carry the `at` of its message.
  *   permission       `toolId` names the call that asked.
  *   usage            when the agent reports `contextWindow`, the share in use can be shown before the model list knows
@@ -158,8 +163,9 @@
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
  *                    'running' until the process exits, then 'done'.
  * @typedef {(
- *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true } |
- *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, attachments?: Attachment[], messageId?: string } |
+ *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true, origin?: Origin } |
+ *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, origin?: Origin, from?: string, wakeup?: string,
+ *     attachments?: Attachment[], messageId?: string } |
  *   { type: 'text', delta: string, at?: number } |
  *   { type: 'reasoning', delta: string, at?: number } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, subagent?: { childId: string, title: string } } |
@@ -185,6 +191,7 @@
  * Something sent along with a message's text, as the chat page names it: an image, a file the agent reads itself,
  * or a selection.
  * @typedef {{ kind: 'image' | 'file' | 'selection', name: string, path?: string }} Attachment
+ * @typedef {'task-notification' | 'peer' | 'subagent-report' | 'scheduled'} Origin
  */
 
 /**
