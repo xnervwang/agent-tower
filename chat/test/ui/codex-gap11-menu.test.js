@@ -547,7 +547,7 @@ test('while Codex\'s models load the model button is off, busy, a shimmering bar
   assert.match(rule('[data-cx-model-state="loading"]'), /opacity: 0\.4;/);
   assert.match(rule('.cx-model-shimmer::before'), /animation: cx-model-shimmer 3s linear infinite;/);
   const own = read('media', 'codex-chrome.js');
-  assert.match(own, /if \(m && m\.type === 'models'\) modelsState = Array\.isArray\(m\.models\) && m\.models\.length \? 'ready' : 'failed';/, 'a list without a Codex model is one Codex could not give');
+  assert.match(own, /if \(m && m\.type === 'models'\) modelsState = m\.error \? 'failed' : 'ready';/, 'Codex could not give its models when the host says why, a list without one being a list of none');
   assert.match(read('media', 'codex-home.js'), /CH\.modelPillState\(modelBtn, state, \{ icon: ico, words: 'home-words' \}\);/, 'the home page\'s bar and words fit its toolbar as its words do');
   assert.match(own, /modelsState = 'loading';\n\s+modelPillState\(\$\('model'\), 'loading', \{ icon: pillIcon\(\) \}\);\n\s+api\.postMessage\(\{ type: 'reloadModels' \}\);/, 'Retry asks the host again');
   assert.match(own, /if \(modelsState === 'loading'\) return \[MODEL_STATE_WORDS\.loading\];\n\s+if \(modelsState === 'failed'\) return \[MODEL_STATE_WORDS\.unavailable\];/, 'the hovers, as Codex\'s');

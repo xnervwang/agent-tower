@@ -1670,9 +1670,8 @@
     let modelsState = 'loading';
     window.addEventListener('message', (ev) => {
       const m = ev && ev.data;
-      /* A list without a Codex model: Codex could not list them (the host lists every agent's models, one that fails
-         listing none). */
-      if (m && m.type === 'models') modelsState = Array.isArray(m.models) && m.models.length ? 'ready' : 'failed';
+      /* Codex could not list them when the host says why (`error`); a list with no model is a list of none. */
+      if (m && m.type === 'models') modelsState = m.error ? 'failed' : 'ready';
     });
     const pillIcon = () => { const ico = icon('dashboard'); ico.classList.add('cx-model-ico'); return ico; };
     /* The pill while the models load or could not be listed is its own: a click on it does nothing or asks again. */

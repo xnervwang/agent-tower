@@ -539,6 +539,7 @@ class ChatPanel {
     this.panel = opts.panel;
     this.conversation = opts.conversation;
     this.listModels = opts.listModels;
+    this.modelsErrorOf = typeof opts.modelsError === 'function' ? opts.modelsError : null;
     this.respond = opts.respond;
     this.onDidChangeState = opts.onDidChangeState || null;
     this.now = opts.now || Date.now;
@@ -1917,9 +1918,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.loadingModels) return this.loadingModels;
     this.loadingModels = Promise.resolve()
       .then(() => this.listModels())
-      .then((list) => {
+      .then(async (list) => {
         this.models = Array.isArray(list) ? list : [];
-        this.modelsError = '';
+        /* The agents' lists come together, one that could not list giving none: its engine says why (modelsError). */
+        let failed = '';
+        try { failed = this.modelsErrorOf ? String((await this.modelsErrorOf()) || '') : ''; } catch (_) { failed = ''; }
+        this.modelsError = failed;
       }, (err) => {
         this.models = null;
         this.modelsError = (err && err.message) || String(err);

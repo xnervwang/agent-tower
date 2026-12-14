@@ -891,6 +891,8 @@ function start(context, log, gate, channel, core) {
         return undefined;
       },
       listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
+      /* Why this conversation's engine could not list its models, when its last listing failed. */
+      modelsError: () => backend.modelErrors().then((e) => String(e[conv.engine || 'opencode'] || '')),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
       respond: (requestId, decision, opts) => (decision === 'deny' ? conv.respond(requestId, decision, opts)
         : saveEdited().then(() => (opts && opts.input ? conv.respond(requestId, decision, { input: opts.input }) : conv.respond(requestId, decision)))),

@@ -69,7 +69,7 @@ function statusLine(text) {
 const HOST_ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
 
 const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear', 'userMessages',
-  'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths', 'credentials', 'sessionStore'];
+  'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'modelErrors', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths', 'credentials', 'sessionStore'];
 /* What the user does that starts a host again after the user stopped one: opening or starting a conversation,
    renaming, deleting, forking or rewinding one, a supervisor's choice, reloading the model list, restarting OpenCode
    (`call` ones by the call's name), and anything done on a conversation's page (live()). What the window asks by
