@@ -12,7 +12,7 @@ as `via`; the Codex plugin's MCP tools and the OpenCode plugin's tools call them
 
 Each writes one request, <id>.v4.json in the relay folder beside the supervisors' table (steward_table.supervisors_dir():
 Agent Tower's supervisors folder),
-which a window of the extension keeping the table takes by renaming it and answers with <id>.result.json. The request has the fields steward-relay.py writes, plus three: `caller`, the caller's key, the same
+which the VS Code window where Agent Tower shows the supervisor takes by renaming it and answers with <id>.result.json. The request has the fields steward-relay.py writes, plus three: `caller`, the caller's key, the same
 as `steward`; `via`; and `call`, the tool's or the command's parameters with their defaults filled in, which the window
 passes to Agent Tower's confirmRequest() for a caller that is not a Claude Code conversation.
 
@@ -35,7 +35,6 @@ import os
 import time
 import uuid
 
-import claude_data
 from plan_common import (check_title, listed, model_choice, model_name, note_renamed, read_model, read_title,
                          recent_titling, title_fault, title_rule, write_atomic, TITLING_SUFFIX)
 import steward_table
@@ -61,7 +60,8 @@ SAID = {
     "notReceived": "Not sent",
     "uncertain": "Unclear whether it was sent",
     "refused": "Not sent",
-    # The panel did not answer, so Claude Code Plus keeps the message to send it once the panel does (its src/relay.js).
+    # No window of Agent Tower answers this: it delivers a message sent while a turn runs at once, and the conversation's
+    # chat page holds it behind the turn (chat/src/host/unsent.js keeps those of an OpenCode conversation over a reload).
     "queued": "Queued, not sent yet",
 }
 DROPPED = "This message replaces your earlier one, which the panel had not taken yet: %s."
@@ -77,15 +77,7 @@ SUGGEST_FIRST_TOOL = " Once the user agrees, rename it with supervise_relay, act
 # A window of an older build shows the conversation but leaves a <id>.v4.json request alone.
 OLD_BUILD = (' The VS Code window "%s" shows it but took no request; it may run an older build of Agent Tower, which does '
              "not take requests from this one. Ask the user to reload that window.")
-UNTAKEN_SHOWING = "no VS Code window that shows that conversation took the request."
-UNTAKEN_RESUME = " If no window has it open, --resume opens it."
-UNTAKEN_SUPERVISOR = "no VS Code window showing this supervisor conversation took the request."
-# For a Codex or OpenCode supervisor (docs/protocol.md, "Codex and OpenCode supervisors").
-UNTAKEN_ELSEWHERE = ("no VS Code window took the request within %s. A supervisor outside Claude Code acts "
-                     "through Claude Code Plus, so it needs that extension installed on this machine and open in a "
-                     "VS Code window.")
-# While Agent Tower keeps the supervisors' table, the window that shows the supervisor takes its requests, whatever agent
-# it is.
+# The window that shows the supervisor takes its requests, whatever agent it is (Agent Tower's src/supervisors/relay.js).
 UNTAKEN_AGENT_TOWER = ("no VS Code window showing this supervisor conversation took the request within %s. Agent Tower "
                       "carries out a supervisor's requests in the window that shows it, so the supervisor has to be open "
                       "in a VS Code window.")
@@ -311,9 +303,8 @@ def _refused(local, check, reason):
     return _result("refused", reason, local)
 
 
-def _send(data, request, local, me, wait, claimed_wait, showing=""):
-    """Writes `request` and waits; returns the window's answer with "local", or a result of our own. `showing` is
-    the conversation whose window should take it, or "" for the window that shows the caller."""
+def _send(data, request, local, me, wait, claimed_wait):
+    """Writes `request` and waits; returns the window's answer with "local", or a result of our own."""
     directory = os.path.join(data, RELAY_DIR)
     local["id"] = request["id"]
     try:
@@ -325,17 +316,9 @@ def _send(data, request, local, me, wait, claimed_wait, showing=""):
         local["answered"] = True
         got["local"] = local
         return got
-    tool = _tool(local.get("via"))
     if how == "untaken":
-        if claude_data.kept_by_agent_tower():
-            reason = UNTAKEN_AGENT_TOWER % _seconds(wait)
-        elif steward_table.is_other(me):
-            reason = UNTAKEN_ELSEWHERE % _seconds(wait)
-        elif showing:
-            reason = UNTAKEN_SHOWING + (old_build(data, showing) or ("" if tool else UNTAKEN_RESUME))
-        else:
-            reason = UNTAKEN_SUPERVISOR + old_build(data, me)
-        return _result("untaken", reason, local)
+        return _result("untaken", UNTAKEN_AGENT_TOWER % _seconds(wait), local)
+    tool = _tool(local.get("via"))
     return _result("unclear", UNCLEAR_TOOL % _seconds(claimed_wait) if tool or steward_table.is_other(me) else UNCLEAR, local)
 
 
@@ -424,7 +407,7 @@ def request_relay(caller, to, text, action="send", asked=False, via="tool", data
     if action == "rename" and steward_table.is_other(key):
         more["source"] = steward_table.parse(key)[0]
     request = _request(action, key, body, me, local["via"], call, **more)
-    got = _send(data, request, local, me, wait, claimed_wait, "" if steward_table.is_other(key) else key)
+    got = _send(data, request, local, me, wait, claimed_wait)
     if action == "rename" and local.get("answered") and got.get("outcome") == "submitted" and not asked:
         try:
             note_renamed(mine, key)

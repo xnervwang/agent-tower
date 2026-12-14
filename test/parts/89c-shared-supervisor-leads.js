@@ -8,7 +8,7 @@
  * and steward-relay.py writes each request with the conversation's lead term and a sequence number, refuses before
  * writing one what another supervisor leads, asks the window to take a conversation over or hand it over, sends a
  * hand-off only to the lead, and prints the window's reasons as they are. A small stand-in for a window answers the
- * requests, as Claude Code Plus would.
+ * requests, as Agent Tower's window would.
  */
 const cp = require('child_process');
 const fs = require('fs');

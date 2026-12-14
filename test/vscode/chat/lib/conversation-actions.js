@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Agent Tower's closeConversation() and resumeConversation() on this extension's conversations, on the fake backend,
- * called as a Claude Code Plus window calls them for a supervisor (Agent Tower docs/protocol.md, "Closing and reopening
+ * called as Agent Tower's relay calls them for a supervisor (Agent Tower docs/protocol.md, "Closing and reopening
  * a conversation for another extension"). An idle conversation's tab is closed and the conversation stays in the
  * session list. A conversation running a turn is not closed until the call is confirmed. The idle conversation is then
  * reopened with a message and replies to it.

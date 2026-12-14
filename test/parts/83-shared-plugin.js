@@ -48,9 +48,10 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   }
 
   /* The supervisor skill. Claude Code's version works through the relay and peek scripts and Claude Code's own tools;
-     Codex's and OpenCode's name the six supervise tools instead, say what only a Claude Code supervisor can do, and say
-     that a VS Code window with Claude Code Plus has to be open. Each keeps one description line, the same version and
-     the same sections in the same order. */
+     Codex's and OpenCode's name the six supervise tools instead and say what only a Claude Code supervisor can do.
+     Codex's says that a VS Code window with Claude Code Plus has to be open; OpenCode's, which Agent Tower's chat pages
+     ship, says that the supervisor has to be open in Agent Tower and names no other extension. Each keeps one
+     description line, the same version and the same sections in the same order. */
   {
     const sync = require(path.join(root, 'shared', 'build', 'sync-shared.js'));
     const template = fs.readFileSync(path.join(shared, 'skills', 'supervisor', 'SKILL.md'), 'utf8');
@@ -77,17 +78,22 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     'Claude Code\'s supervisor skill works through steward-relay.py and steward-peek.py, names none of the supervise tools, still covers every '
       + 'relay option a supervisor runs, and treats Codex conversations as it treats OpenCode ones: the codex: key, the list line, --close, '
       + '--resume and --archive by key, no SendMessage, and the chat page\'s own link to a title or session id');
+    /* What each says has to be open for a request to be carried out, and the extensions it must not name. */
+    const OPEN = { codex: 'at least one VS Code window with it open', opencode: 'this conversation open in Agent Tower in a VS Code window' };
+    const UNNAMED = { codex: [], opencode: ['Claude Code Plus', 'Codex Plus', 'claude-code-plus'] };
     for (const agent of ['codex', 'opencode']) {
       const s = made[agent];
       const [, description, version] = front(s);
       eq([!!description && description.length <= 1024, version === front(made.claude)[2], sections(s).join('|') === sections(made.claude).join('|'),
         missing(s, TOOLS), CLAUDE_ONLY.filter((w) => s.includes(w)), /`thread`/.test(s),
         missing(s, ['Only a Claude Code supervisor can', 'open a new conversation', 'archive conversations', 'move conversations to another supervisor',
-          'suggested answer', 'at least one VS Code window with it open', 'no window took it', 'it is unclear whether it was done'])],
-      [true, true, true, [], [], agent === 'codex', []],
+          'suggested answer', OPEN[agent], 'no window took it', 'it is unclear whether it was done']),
+        UNNAMED[agent].filter((w) => s.includes(w))],
+      [true, true, true, [], [], agent === 'codex', [], []],
       `the ${agent} supervisor skill has one description line, Claude Code's version and sections, names the six supervise tools`
         + `${agent === 'codex' ? ' with the thread argument' : ' with no id argument'} and none of Claude Code's scripts or tools, `
-        + 'and says what only a Claude Code supervisor can do and that a window with Claude Code Plus has to be open');
+        + `and says what only a Claude Code supervisor can do and ${agent === 'codex' ? 'that a window with Claude Code Plus has to be open'
+          : 'that the supervisor has to be open in Agent Tower, naming no other extension'}`);
     }
   }
 

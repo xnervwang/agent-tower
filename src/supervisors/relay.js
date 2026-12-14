@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Carries out the supervisors' requests while Agent Tower keeps the supervisors' table (src/supervisors/home.js). The
+ * Carries out the supervisors' requests beside the supervisors' table Agent Tower keeps (src/supervisors/table.js). The
  * requests are the ones Claude Code Plus's windows take (its src/relay.js), in the same folder layout and forms
  * (docs/protocol.md, "Supervisor requests"): the shared Python (shared/plugin/hooks/supervising.py) and
  * steward-relay.py write <id>.v4.json in RELAY_DIR beside the table, a window takes one by renaming it, and answers with

@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The shared Python that reads what Claude Code Plus writes for a supervisor, run from a copy laid out as Claude Code
- * Plus ships it (hooks/ and skills/<name>/SKILL.md). The first line of a relayed message and a notice say "supervisor"
+ * The shared Python that reads what Agent Tower writes for a supervisor, run from a copy laid out as Agent Tower's
+ * Claude Code plugin ships it (hooks/ and skills/<name>/SKILL.md). The first line of a relayed message and a notice say "supervisor"
  * or "steward", and a transcript can hold both, so each reader takes either; the skill may sit under either folder
  * name.
  */

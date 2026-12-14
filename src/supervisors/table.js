@@ -7,9 +7,9 @@
  * Supervisors: a conversation the user asked to watch other conversations. It becomes one when the user ticks another
  * conversation for it in the Supervisor panel (src/supervisors/view.js), and stops being one when nothing is ticked.
  *
- * Claude Code Plus keeps this table while it is installed (its src/stewards.js, from which this file comes, keeps the
- * same file by the same rules). While it is not, Agent Tower keeps it, in its supervisors folder (src/supervisors/home.js),
- * and every function here takes that folder as `dir`. Every window and the plugins' supervisor scripts
+ * Agent Tower keeps this table in supervisors/ of its shared folder (src/supervisors/window.js), and every function here
+ * takes that folder as `dir`. The file comes from Claude Code Plus's src/stewards.js, which keeps a table of the same form
+ * by the same rules in its own data folder. Every window and the plugins' supervisor scripts
  * (shared/plugin/claude/steward.py, steward_table.py) read the same answer. The panel writes it, and so does
  * src/supervisors/relay.js in the window that shows a supervisor: when that supervisor asks to change its own list, and
  * when it ticks a conversation the supervisor has just opened.

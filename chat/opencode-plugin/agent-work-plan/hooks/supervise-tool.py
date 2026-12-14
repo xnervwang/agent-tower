@@ -10,8 +10,9 @@ supervise_model.
     supervise-tool.py <plans folder> < {"kind": "list" | "peek" | "relay" | "manage" | "take-lead" | "hand-over" | "model",
                                         "session": "<session id>", <the tool's parameters>}
 
-The plugin knows which session runs the tool and passes it in; the caller's key is "opencode-plus:<session id>".
-Parameters are passed on as they are, so that the request matches the call Claude Code Plus asks the extension about.
+The plugin knows which session runs the tool and passes it in; the caller's key is "<source id>:<session id>", with
+OpenCode's source id in use (plan_agent.SOURCE_ID). Parameters are passed on as they are, so that the request matches
+the call that Agent Tower's window asks this conversation's chat page about.
 
 It prints, for list, this supervisor's list as it is now, recording nothing (steward.py --list); for peek,
 peeking.peek(); for the five requests, supervising.describe() of the result. This file is the plugin's
@@ -35,7 +36,7 @@ from supervising import (describe, request_hand_over, request_manage, request_mo
 
 KINDS = ("list", "peek", "relay", "manage", "take-lead", "hand-over", "model")
 UNREAD = "The tool could not read its request, so nothing was done."
-NOTHING_LISTED = ("No conversation is on your list now. The user ticks conversations for you in Claude Code Plus's "
+NOTHING_LISTED = ("No conversation is on your list now. The user ticks conversations for you in Agent Tower's "
                   "Supervisor panel, or asks you in this conversation to take one with supervise_manage.")
 
 
