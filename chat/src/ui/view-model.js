@@ -1575,6 +1575,8 @@ function reduce(s, ev, now) {
         ...(described ? { description: described.slice(0, 2000) } : {}),
         ...(actions ? { actions } : {}), ...(mcp ? { mcp } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
+        /* The namespace of a dynamic tool (Codex's), which tells apart two tools of the same name. */
+        ...(typeof ev.namespace === 'string' && ev.namespace ? { namespace: ev.namespace } : {}),
       });
       return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id } } };
     }

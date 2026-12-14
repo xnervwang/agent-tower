@@ -57,7 +57,10 @@ async function run(ctx) {
   const note = (text) => console.log(`  note  ${text}`);
   const { setting, exec, viaUi } = require('./window').helpers(call);
   const activeChat = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";');
-  const chatPage = () => frameWith(page, '#input', 20000);
+  /* The page of the chat tab in front, found by its conversation: with chat pages in two editor groups, the page of a
+     tab just opened may load after the other group's, which a pick by place alone would take instead. With no chat tab
+     in front, the page in the active group. */
+  const chatPage = async () => frameWith(page, '#input', 20000, await activeChat());
   const userCount = (f) => f.evaluate(() => document.querySelectorAll('#log .msg.user').length);
   const idle = (f) => f.evaluate(() => document.body.dataset.status === 'idle');
   const inputOf = (f) => f.inputValue('#input');
@@ -180,9 +183,10 @@ async function run(ctx) {
   await setting('agentTower.chat.useCtrlEnterToSend', undefined);
 
   // 11c. The permission modes; Edit automatically lets an edit in the folder through without a request.
+  /* The new conversation is the chat tab in front that was not open before, as earlier steps may leave other chat tabs. */
+  const known11c = (await chatUris()) || [];
   await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
-  await until(async () => ((await activeChat()) && (await activeChat()) !== uris[uris.length - 1].replace(/^agenttowerchat-session:\//, '') ? true : null), 20000);
-  const autoId = await activeChat();
+  const autoId = await until(async () => { const a = await activeChat(); return a && !known11c.includes(`agenttowerchat-session:/${a}`) ? a : null; }, 20000) || '';
   f = await chatPage();
   const modes = f ? await until(() => f.evaluate(() => { const s = document.getElementById('mode'); return s && !s.hidden ? [...s.options].map((o) => o.textContent) : null; }), 20000) : null;
   check(!!modes && modes[0] === 'Ask before edits' && modes[1] === 'Edit automatically' && (!real || line < 2 || modes.includes('Plan')),
@@ -270,16 +274,30 @@ async function run(ctx) {
   //      file and back to the message box each time; a file only opened beside the chat, never in front, does not go.
   const takesFiles = await f.evaluate(() => /@ for files/.test(document.getElementById('input').placeholder));
   const codeword = path.join(folder, 'codeword.txt');
-  /* The text editor in front, '' while the focus is elsewhere, such as in the chat tab. */
+  /* The file of the text editor VS Code reports in front, '' for none. */
   const editorNow = () => call('const e = vscode.window.activeTextEditor; return e ? e.document.uri.fsPath : "";');
-  /* Opens `file` as openFile() does, with the focus going to it, then clicks back into the message box; resolves to
-     whether the file was in front and the focus is back in the chat. */
+  /* Opens `file` as openFile() does, with the focus going to it, then goes back to the message box with Focus the
+     Message Box (Ctrl+Esc), which has VS Code bring the chat tab forward and give it the focus; resolves to whether the
+     file was the text editor in front, and whether the chat tab is in front again with the focus in its message box.
+     A click into the page is not used: VS Code learns that a webview gained the focus by polling it every 250 ms, and a
+     click that soon after the file took the focus can fall between two polls, which leaves the file's tab in front.
+     VS Code's activeTextEditor is not waited on either: back in the chat it may stay the file, and what goes with a
+     message does not depend on it. */
   const visitFile = async (file, opts) => {
     await openFile(file, { ...opts, keep: false });
     const was = await until(async () => { const p = await editorNow(); return p && path.relative(p, file) === '' ? p : null; }, 10000);
-    await f.click('#input');
-    const back = await until(async () => ((await editorNow()) === '' ? true : null), 10000);
-    return { inFile: !!was, back: !!back };
+    await call('await vscode.commands.executeCommand("agentTower.chat.focusInput"); return true;');
+    const conv = await f.evaluate(() => document.body.dataset.conversation || '');
+    const inBox = () => f.evaluate(() => document.hasFocus() && document.activeElement === document.getElementById('input'));
+    const back = await until(async () => (conv && (await activeChat()) === conv && await inBox() ? true : null), 10000);
+    /* What the window and the pages hold, for a failure's record. */
+    const own = await f.evaluate(() => ({ conv: document.body.dataset.conversation || '', has: document.hasFocus(),
+      act: document.activeElement ? document.activeElement.id || document.activeElement.tagName : '' })).catch((e) => String(e));
+    const focused = [];
+    for (const fr of page.frames()) {
+      try { const x = await fr.evaluate(() => (document.getElementById('input') && document.hasFocus() ? `${document.body.dataset.conversation || ''}:${document.activeElement === document.getElementById('input')}` : '')); if (x) focused.push(x); } catch (_) { /* detached */ }
+    }
+    return { inFile: !!was, back: !!back, editor: await editorNow(), own, focused };
   };
   if (takesFiles) {
     const visit1 = await visitFile(codeword, { beside: true });
