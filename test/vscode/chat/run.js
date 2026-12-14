@@ -1134,7 +1134,12 @@ async function main() {
         return m && !m.hidden ? [...m.querySelectorAll('.menu-item .menu-name')].map((e) => e.textContent) : [];
       });
       const lastReply = () => chat.evaluate(() => { const r = [...document.querySelectorAll('#log .msg.reply')].pop(); return r ? r.textContent : ''; });
-      const lastUserChips = () => chat.evaluate(() => { const u = [...document.querySelectorAll('#log .msg.user')].pop(); return u ? [...u.querySelectorAll('.att')].map((e) => e.textContent) : []; });
+      /* The cards of what went with your last message (chat.js attachmentEl): each one's kind, name and type. */
+      const lastUserChips = () => chat.evaluate(() => {
+        const u = [...document.querySelectorAll('#log .msg.user')].pop();
+        return u ? [...u.querySelectorAll('.att-card')].map((e) => ({ kind: ([...e.classList].find((c) => /^att-(image|file|selection)$/.test(c)) || '').slice(4),
+          name: (e.querySelector('.att-name') || {}).textContent || '', type: (e.querySelector('.att-type') || {}).textContent || '' })) : [];
+      });
       /* What OpenCode itself recorded for the session: its /api session.list, with a private server; what the fake
          backend recorded, with that one. */
       const recorded = () => {
@@ -1832,7 +1837,7 @@ async function main() {
             await turn('What colour is this image? Answer with one word and do not use any tool.', '10b');
             const colour = await lastReply();
             const imgChips = await lastUserChips();
-            check(/blue/i.test(colour) && imgChips.includes('Image'), 'the model answers the colour of the pasted image, and the message shows it had one', { colour, imgChips });
+            check(/blue/i.test(colour) && imgChips.some((c) => c.kind === 'image'), 'the model answers the colour of the pasted image, and the message shows it had one', { colour, imgChips });
             await pickModel(chat, MODEL);
             await until(() => chat.evaluate((id) => document.getElementById('model').dataset.current === id, MODEL), 15000);
 
@@ -1851,7 +1856,7 @@ async function main() {
             await waitTurn(beforeFile, '11b');
             const word = await lastReply();
             const fileChips = await lastUserChips();
-            check(withFile === 'What is the code word in @codeword.txt ' && /KIWI-93/.test(word) && fileChips.includes('codeword.txt'),
+            check(withFile === 'What is the code word in @codeword.txt ' && /KIWI-93/.test(word) && fileChips.some((c) => c.kind === 'file' && c.name === 'codeword.txt'),
               'picking it puts @codeword.txt in the box, and the model answers from that file', { withFile, word, fileChips });
 
             /* The box is as tall as its text, from one line up to 200 pixels, past which it scrolls. */
@@ -1941,7 +1946,9 @@ async function main() {
               'in a message box 400, 500 and 600px wide the send button is at the right end of the row of buttons, after the mode pill', sendEnds);
             await turn('What colour of the day does the attached selection name? One word, no tools.', '11d');
             const dayColour = await lastReply();
-            check(/magenta/i.test(dayColour) && (await lastUserChips()).some((c) => /colours\.txt:2/.test(c)), 'the model answers from the selection sent with the message', { dayColour });
+            const dayChips = await lastUserChips();
+            check(/magenta/i.test(dayColour) && dayChips.some((c) => c.kind === 'selection' && c.name === 'colours.txt' && /(^|· )2$/.test(c.type)),
+              'the model answers from the selection sent with the message, and the message shows it had colours.txt line 2', { dayColour, dayChips });
             await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputText && t.input.uri.toString() === vscode.Uri.file(${JSON.stringify(colours)}).toString());
               await vscode.window.tabGroups.close(tabs); return true;`).catch(() => {});
 
