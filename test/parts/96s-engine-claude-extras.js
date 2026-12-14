@@ -275,6 +275,7 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
     mcp_status: { mcpServers: [{ name: 'fs', status: 'connected' }] },
     get_skills_dialog: { skills: [{ name: 'demo', source: 'user', tokens: 5, state: 'on' }] },
     get_sandbox_dialog: { supported: true, enabled: true, mode: 'auto-allow' },
+    get_settings: { applied: { model: 'claude-fake-1', effort: 'medium' }, effective: {}, errors: [{ file: '/w/.claude/settings.json', path: 'permissions.allow', message: 'Expected array, but received string' }] },
   };
   const turn = async (api, msg) => {
     api.out({ type: 'system', subtype: 'init', session_id: SID, model: 'claude-fake-1', permissionMode: 'default', tools: [], cwd: work });
@@ -309,11 +310,12 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
   const changes = evs.filter((e) => e.type === 'sessionChanges');
   eq(changes.length >= 1 && changes[changes.length - 1].added, 1, 'a sessionChanges event says the summary');
   eq(changes.every((e) => e.files.length > 0), true, 'a summary of no files, before the edit, is no event');
-  eq(c.sessionChanges().files.length, 1, 'sessionChanges() answers with the last summary at once');
+  eq([c.sessionChanges().count, c.sessionChanges().added, c.sessionChanges().removed], [1, 1, 1], 'sessionChanges() answers with the last totals at once');
   const pc = evs.filter((e) => e.type === 'promptCache');
   eq([pc.length, c.promptCache().ttl, c.promptCache().recacheTokens], [1, '1h', 153], 'the call\'s prompt cache record is a promptCache event and promptCache()');
   eq(evs.filter((e) => e.type === 'autoModeBlock').map((e) => [e.toolId, e.reason]), [['tu-2', '[Undermining Oversight].']], 'a call auto mode refused is an autoModeBlock event with the reason');
-  eq(await c.statusInfo(), { sections: [{ title: 'Session', rows: [{ label: 'Version', value: '2.1.346' }] }], mcpServers: [{ name: 'fs', status: 'connected' }] }, 'the Status dialog\'s sections and MCP servers, from the program');
+  eq(await c.statusInfo(), { sections: [{ title: 'Session', rows: [{ label: 'Version', value: '2.1.346' }] }], mcpServers: [{ name: 'fs', status: 'connected' }],
+    settingsErrors: [{ file: '/w/.claude/settings.json', path: 'permissions.allow', message: 'Expected array, but received string' }] }, 'the Status dialog\'s sections, MCP servers and the settings files\' errors, from the program');
   eq(await c.skillsInfo(), { skills: [{ name: 'demo', displayName: 'demo', description: '', source: 'user', tokens: 5, state: 'on', advertised: true }] }, 'the Skills dialog\'s skills');
   eq((await c.sandboxInfo()).mode, 'auto-allow', 'the Sandbox dialog\'s settings');
   eq(c.autoMode().nudge, 'default', 'the program\'s offer to make auto mode the default');

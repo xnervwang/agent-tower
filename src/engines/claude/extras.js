@@ -10,13 +10,16 @@
  * (program-dialogs.js). They read the program's messages as they come (the conversation's onMessage) and its control
  * channel (onProtocol), and add to each conversation:
  *
- *   sessionChanges()          the last summary of the files it changed: { files: [{ path, state, added, removed }],
- *                             added, removed, at }, or null before the first count
- *   readSessionChanges()      Promise of that summary counted now, against the files as they are on disk
+ *   sessionChanges()          the totals of the last count: { count, added, removed, at }, `count` the files changed,
+ *                             or null before the first count; a field the conversation host reads after every event,
+ *                             so it leaves the files out
+ *   readSessionChanges()      Promise of the summary counted now, against the files as they are on disk:
+ *                             { files: [{ path, state, added, removed }], added, removed, at }
  *   sessionChangeText(path)   Promise of { path, state, before, now }, the two sides of one file's diff
  *   promptCache()             the prompt cache's record: { anchorAt, ttl, ttlMs, expiresAt, recacheTokens, compactedAt }
  *                             (prompt-cache.js), or null before the first model call
- *   statusInfo()              Promise of { sections, mcpServers } (get_status and mcp_status), or { error }
+ *   statusInfo()              Promise of { sections, mcpServers, settingsErrors } (get_status, mcp_status and the
+ *                             errors get_settings names in the settings files), or { error }
  *   sandboxInfo()             Promise of the sandbox's settings (get_sandbox_dialog), or { error }
  *   skillsInfo()              Promise of { skills } (get_skills_dialog), or { error }
  *   autoMode()                { nudge, noticeSeen, fromDefaultFallback, bypassOffer, available } from the answer to
@@ -170,14 +173,14 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     attach(c, { transcript = () => '' } = {}) {
       const s = stateOf(c);
       s.transcript = transcript;
-      c.sessionChanges = () => s.changes.summary();
+      c.sessionChanges = () => { const sum = s.changes.summary(); return sum ? { count: sum.files.length, added: sum.added, removed: sum.removed, at: sum.at } : null; };
       c.readSessionChanges = () => s.changes.count();
       c.sessionChangeText = (file) => s.changes.text(String(file || ''));
       c.promptCache = () => s.cache.record();
       c.statusInfo = async () => {
         try {
-          const [st, mcp] = await Promise.all([ask(c, 'get_status'), ask(c, 'mcp_status').catch(() => null)]);
-          return { ...dialogs.statusOf(st), mcpServers: dialogs.mcpOf(mcp) };
+          const [st, mcp, set] = await Promise.all([ask(c, 'get_status'), ask(c, 'mcp_status').catch(() => null), ask(c, 'get_settings').catch(() => null)]);
+          return { ...dialogs.statusOf(st), mcpServers: dialogs.mcpOf(mcp), settingsErrors: dialogs.settingsErrorsOf(set) };
         } catch (e) { return errorOf(e); }
       };
       c.sandboxInfo = async () => { try { return dialogs.sandboxOf(await ask(c, 'get_sandbox_dialog')) || errorOf(); } catch (e) { return errorOf(e); } };

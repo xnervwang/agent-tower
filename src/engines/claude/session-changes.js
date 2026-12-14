@@ -32,7 +32,6 @@ const { countLines } = require('./line-diff');
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_FILES = 2000;
-const TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const PATH_KEYS = Object.freeze(['filePath', 'file_path', 'notebook_path', 'notebookPath']);
 const BEFORE_KEYS = Object.freeze(['originalFile', 'original_file', 'originalFileContents']);
 /* How long a burst of changes waits before the files are compared. */
@@ -275,4 +274,4 @@ function createSessionChanges(opts) {
   };
 }
 
-module.exports = { createSessionChanges, changeOf, backupStem, TOOLS, MAX_BYTES };
+module.exports = { createSessionChanges, changeOf, backupStem, MAX_BYTES };

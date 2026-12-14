@@ -10,7 +10,7 @@
  *
  *   status        the get_status control request: sections of rows (Version, Session ID, cwd, API provider, AWS
  *                 region, Model, Setting sources, Managed settings, Organization policy, Auto mode server), with the
- *                 MCP servers of mcp_status
+ *                 MCP servers of mcp_status and the settings files' errors that get_settings names
  *   sandbox       get_sandbox_dialog: whether the sandbox is supported and on, its mode, whether commands may run
  *                 outside it, the commands left out of it, and its file and network restrictions
  *   skills        get_skills_dialog: each skill with its source (user, project, plugin, ...), its size in tokens and
@@ -64,6 +64,11 @@ function mcpOf(r) {
     if (s.serverInfo && typeof s.serverInfo === 'object' && s.serverInfo.version) out.version = text(s.serverInfo.version);
     return out;
   });
+}
+
+/* The errors get_settings names in the settings files: [{ file, path, message }]. */
+function settingsErrorsOf(r) {
+  return (r && Array.isArray(r.errors) ? r.errors : []).filter((e) => e && (e.message || e.path)).map((e) => ({ file: text(e.file), path: text(e.path), message: text(e.message) }));
 }
 
 /* get_skills_dialog's skills as [{ name, displayName, description, source, tokens, state, lockedBy, advertised, aliases }]. */
@@ -207,4 +212,4 @@ function execRun(command, args, { cwd, env, timeout }) {
   });
 }
 
-module.exports = { statusOf, mcpOf, skillsOf, sandboxOf, autoModeOf, writeDefaultMode, dialogOf, listPlugins, execRun, DIALOG_KINDS, FALLBACK_TEXT, ASK_MS };
+module.exports = { statusOf, mcpOf, settingsErrorsOf, skillsOf, sandboxOf, autoModeOf, writeDefaultMode, dialogOf, listPlugins, execRun, DIALOG_KINDS, FALLBACK_TEXT, ASK_MS };
