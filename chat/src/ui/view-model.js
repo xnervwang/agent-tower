@@ -37,14 +37,16 @@
  *
  * The reducer also takes a `context` event, the agent's own account of what fills the context, which the AgentEvent
  * types of src/engines/contract.js do not list:
- *   { type: 'context', used?, window?, autoCompactAt?, categories?: [{ label, tokens, free? }], memoryFiles?: [{ path, tokens }],
- *     agents?: [{ name, tokens }] }
+ *   { type: 'context', used?, window?, autoCompactAt?, categories?: [{ label, tokens, free? }], parts?: [{ label, tokens, count?,
+ *     since? }], memoryFiles?: [{ path, tokens }], agents?: [{ name, tokens }] }
  * `used` and `window` are the agent's count of the context in use and of the window, `autoCompactAt` the count at which
- * the agent compacts on its own, `categories` what fills the window by kind (`free: true` marks the space left),
+ * the agent compacts on its own, `categories` what fills the window by kind (`free: true` marks the space left), `parts`
+ * what is counted in one of those already (the work plan's injections, `count` of them since the start or the last
+ * compaction, `since` 'start', 'compaction' or a phrase), drawn apart,
  * `memoryFiles` the instruction files it read and `agents` the custom agents it describes to the model, with their sizes
  * in tokens. Claude Code gives all of these in its answer to the get_context_usage control request, which the panel
  * asks for when the box over the context ring opens. Each event replaces the one before, and head().contextDetail carries it
- * ({ used, window, autoCompactAt, categories, memoryFiles, agents }, zeros and empty lists for what it left out), or null. A
+ * ({ used, window, autoCompactAt, categories, parts, memoryFiles, agents }, zeros and empty lists for what it left out), or null. A
  * completed compaction leaves only autoCompactAt of it, and a change of model none: the rest tells of the context before.
  *
  * head() also gives what an agent says with its usage events beyond those counts, as Codex does, each from the latest
@@ -364,12 +366,18 @@ function contextDetailOf(ev) {
   const agents = (Array.isArray(ev.agents) ? ev.agents : [])
     .filter((a) => a && typeof a.name === 'string' && a.name.trim() && n(a.tokens)).slice(0, CONTEXT_ROWS)
     .map((a) => ({ name: oneLine(a.name, 80), tokens: n(a.tokens) }));
-  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, memoryFiles, agents };
-  return d.used || d.window || d.autoCompactAt || categories.length || memoryFiles.length || agents.length ? d : null;
+  /* A part's `since` as Claude Code Plus words the work plan's: from the start, from the last compaction, or as given. */
+  const sinceText = (v) => (v === 'compaction' ? 'since the last compaction' : v === 'start' || v === undefined || v === '' ? 'since the conversation began'
+    : typeof v === 'string' ? oneLine(v, 80) : '');
+  const parts = (Array.isArray(ev.parts) ? ev.parts : [])
+    .filter((p) => p && typeof p.label === 'string' && p.label.trim() && n(p.tokens)).slice(0, CONTEXT_ROWS)
+    .map((p) => ({ label: oneLine(p.label, 80), tokens: n(p.tokens), count: n(p.count), since: sinceText(p.since) }));
+  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, parts, memoryFiles, agents };
+  return d.used || d.window || d.autoCompactAt || categories.length || parts.length || memoryFiles.length || agents.length ? d : null;
 }
 /* What still holds of the agent's account once the context changed under it: the point where it compacts. */
 function keptDetail(d) {
-  return d && d.autoCompactAt ? { used: 0, window: 0, autoCompactAt: d.autoCompactAt, categories: [], memoryFiles: [], agents: [] } : null;
+  return d && d.autoCompactAt ? { used: 0, window: 0, autoCompactAt: d.autoCompactAt, categories: [], parts: [], memoryFiles: [], agents: [] } : null;
 }
 
 function contextPct(used, window) {

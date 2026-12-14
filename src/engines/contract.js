@@ -610,9 +610,12 @@
  *                    (the session runs nothing in the background) or 'failed' (worth trying again).
  *   contextUsage     optional (Claude Code): Promise of what fills the context window, or null while the program does
  *                    not run: { model, totalTokens, maxTokens, percentage, autoCompactAt, categories: [{ id, name,
- *                    tokens, kind: 'used' | 'free' | 'buffer' | 'deferred' }], memoryFiles: [{ path, type, tokens }],
- *                    agents: [{ name, tokens }] }. `autoCompactAt` is the token count at which the agent compacts, 0
- *                    when it does not; 'deferred' categories are not loaded and not counted. With { estimate: true }
+ *                    tokens, kind: 'used' | 'free' | 'buffer' | 'deferred' | 'part', count?, chars?, since? }],
+ *                    memoryFiles: [{ path, type, tokens }], agents: [{ name, tokens }] }. `autoCompactAt` is the token
+ *                    count at which the agent compacts, 0 when it does not; 'deferred' categories are not loaded and not
+ *                    counted; a 'part' is counted in another category already (the work plan's injections, in
+ *                    Messages), with `count` injections of `chars` characters since `since` ('start' or
+ *                    'compaction'), and the chat page shows it apart from the others. With { estimate: true }
  *                    the program counts without asking the model, sooner and less exactly.
  *   turnRunning      optional (Codex): true while a turn runs or waits for an answer to one of its requests. With
  *                    `status` 'waiting' and `waitingKind` 'question' it is false while the conversation waits only for

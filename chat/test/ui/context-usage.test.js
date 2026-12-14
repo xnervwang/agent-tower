@@ -55,11 +55,28 @@ test('the answer becomes a context event: categories by name, the space left mar
   assert.deepEqual(contextEventOf(USAGE), {
     type: 'context', used: 41200, window: 400000, autoCompactAt: 367000,
     categories: [{ label: 'System prompt', tokens: 2382 }, { label: 'Messages', tokens: 3989 }, { label: 'Autocompact buffer', tokens: 33000 }, { label: 'Free space', tokens: 348266, free: true }],
+    parts: [],
     memoryFiles: [{ path: '/w/CLAUDE.md', tokens: 190 }],
     agents: [{ name: 'reviewer', tokens: 120 }, { name: 'tester', tokens: 340 }],
   });
   assert.equal(contextEventOf(null), null);
   assert.equal(contextEventOf({ totalTokens: 3 }), null, 'an answer without categories is none');
+});
+
+test('a part counted in another category already, the work plan\'s injections, is a section of its own, out of the bar and the rows', () => {
+  const plan = { id: 'work_plan', name: 'Work plan', tokens: 1800, kind: 'part', count: 3, chars: 7200, since: 'compaction' };
+  const ev = contextEventOf({ ...USAGE, categories: [...USAGE.categories, plan] });
+  assert.deepEqual([ev.categories.some((c) => c.label === 'Work plan'), ev.parts], [false, [{ label: 'Work plan', tokens: 1800, count: 3, since: 'compaction' }]]);
+  const s = vm.reduceAll([{ type: 'ui.model', model: { id: 'claude/claude-opus-5-5', name: 'claude-opus-5-5', contextWindow: 400000 } }, ev], vm.initialState(), 1);
+  assert.deepEqual(vm.head(s).contextDetail.parts, [{ label: 'Work plan', tokens: 1800, count: 3, since: 'since the last compaction' }]);
+  const box = C.contextBox({ ...vm.head(s), status: 'idle' }, { kfmt: kit.kfmt, pct: kit.pct });
+  assert.deepEqual([box.parts, box.bar.some((b) => b.label === 'Work plan'), box.rows.some((r) => r.label === 'Work plan')],
+    [[{ label: 'Work plan', since: 'since the last compaction', line: 'Injected 3 times', tokens: '1.8k', pct: '0.5%' }], false, false],
+    'its section says how many times and since when, with its tokens and share of the window, as Claude Code Plus has it');
+  const one = vm.head(vm.reduce(s, { ...ev, parts: [{ label: 'Work plan', tokens: 400, count: 1 }] }, 2)).contextDetail.parts;
+  assert.deepEqual([one[0].since, C.contextBox({ contextDetail: { parts: one } }, { kfmt: kit.kfmt, pct: kit.pct }).parts[0].line],
+    ['since the conversation began', 'Injected 1 time']);
+  assert.match(PAGE, /for \(const p of m\.parts \|\| \[\]\) \{/, 'the page draws each part\'s section after the rows');
 });
 
 test('the view keeps the custom agents, and the box lists them largest first as Claude Code Plus does', () => {

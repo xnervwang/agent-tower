@@ -4934,6 +4934,12 @@
       return r;
     };
     for (const r of m.rows) out.push(row(r.free ? 'free' : '', r.color, r.label, r.tokens, r.pct));
+    for (const p of m.parts || []) {
+      const sec = el('div', 'ctx-section');
+      sec.append(el('span', 'ctx-section-name', p.label));
+      if (p.since) sec.append(el('span', 'ctx-hint', p.since));
+      out.push(sec, row('', -1, p.line || p.label, p.tokens, p.pct));
+    }
     if (m.memory.length) {
       const sec = el('div', 'ctx-section');
       sec.append(el('span', 'ctx-section-name', 'Memory files'));
