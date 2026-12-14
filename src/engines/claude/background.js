@@ -634,9 +634,11 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
         if (del) timers.delete(del);
       } else if (call.name === 'CronList' && Array.isArray(r.jobs)) {
         fromList(r.jobs);
-      } else if (call.name === 'Bash') {
+      } else if (call.name === 'Bash' && /--bg\b/.test(str(input.command))) {
+        /* Only a command that ran `claude --bg` starts a session of this conversation's: another command's output can
+           show a launch line too (an old output printed again, another conversation's launch echoed). */
         launches(text, String(id), out);
-        if (typeof r.backgroundOutputPath === 'string' && /--bg\b/.test(str(input.command))) call.output = r.backgroundOutputPath;
+        if (typeof r.backgroundOutputPath === 'string') call.output = r.backgroundOutputPath;
       }
       if (typeof r.backgroundTaskId === 'string' || typeof r.taskId === 'string') {
         const t = taskOf(r.backgroundTaskId || r.taskId);
