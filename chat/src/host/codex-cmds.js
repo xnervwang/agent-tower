@@ -37,8 +37,10 @@
  *                                           composer buttons (home(), media/codex-home.js): the approval mode the
  *                                           conversation it starts gets, "+" and "@" with Files and folders, Goal, Plan
  *                                           mode, Codex's plugins for the window's folder and the folder's files
- *                                           (homeAsk), the model and effort it runs, IDE context, and the information
- *                                           and chime buttons a conversation's page has (homeTools). What it picked
+ *                                           (homeAsk), the model and effort it runs (while Codex lists its models,
+ *                                           that they load or could not be listed) and the speeds of that model
+ *                                           (homeAsk), IDE context, and the information and chime buttons a
+ *                                           conversation's page has (homeTools). What it picked
  *                                           goes to the conversation (startInSidebar): the model and effort as it
  *                                           starts, the mode and plan mode as its own settings before its first
  *                                           message, which carries the files (an image as an image), the plugins named
@@ -67,6 +69,8 @@ function homeServers(list) {
 const { initOffered, hasAgentsFile, INIT_PROMPT, INIT_EXISTS } = require('../../../src/engines/codex/review-init');
 /* The approval mode menu's question and Learn more, as a Codex page's own menu has them. */
 const CHROME = require('../../media/codex-chrome.js');
+/* How long the home page waits for Codex to list its models before it says they are loading. */
+const HOME_MODEL_WAIT_MS = 1500;
 /* The most MCP servers the home page's MCP list shows. */
 const MAX_SERVERS = 100;
 
@@ -359,10 +363,28 @@ function createCodexCmds(deps) {
       try { await vscode.env.clipboard.writeText(m.text.slice(0, 2000)); } catch (err) { log(`codex commands: copying: ${(err && err.message) || err}`); }
     }
     if (m && m.type === 'homeFeedback') return m.open === true ? { type: 'homeFeedbackOpen', kinds: await feedbackKinds() } : { type: 'homeFeedbackDone', ...(await homeFeedback(m)) };
+    if (m && (m.type === 'homeSpeeds' || m.type === 'homeSpeed')) return { type: 'homeSpeeds', seq, speeds: await homeSpeeds(m) };
     if (m && m.type === 'homeMcp') return { type: 'homeMcp', seq, ...(await homeMcp()) };
     if (m && m.type === 'homeStatus') return { type: 'homeStatus', ...(await homeStatus()) };
     if (m && m.type === 'homeInit') return homeInit(m);
     return null;
+  }
+  /* The speeds the home page's model popup offers for the model it names (m.model), after the one m.tier picks
+     ('homeSpeed', null for standard speed): { tiers: [{ id, name, description }], selected } or null without any. */
+  async function homeSpeeds(m) {
+    const e = codexEngine();
+    if (!e || typeof e.serviceTiers !== 'function') return null;
+    const word = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+    try {
+      if (m.type === 'homeSpeed' && typeof e.setServiceTier === 'function') await e.setServiceTier({ cwd: homeFolder(), tier: word(m.tier, 80) || null });
+      const st = await e.serviceTiers({ cwd: homeFolder(), model: word(m.model, 200) });
+      const tiers = st && st.available === true && Array.isArray(st.tiers) ? st.tiers.filter((t) => t && word(t.id, 80)).slice(0, 8)
+        .map((t) => ({ id: word(t.id, 80), name: word(t.name, 80) || word(t.id, 80), description: word(t.description, 200) })) : [];
+      return tiers.length ? { tiers, selected: word(st.selected, 80) || null } : null;
+    } catch (err) {
+      log(`codex commands: the home page's speeds: ${(err && err.message) || err}`);
+      return null;
+    }
   }
   /* The kinds of the home page's Share feedback dialog: Codex's, else the six its page has. */
   async function feedbackKinds() {
@@ -447,18 +469,27 @@ function createCodexCmds(deps) {
       if (e && typeof e.newConversationMode === 'function') given = await e.newConversationMode({ cwd });
     } catch (err) { log(`codex commands: the mode of a new conversation: ${(err && err.message) || err}`); }
     const modes = given && Array.isArray(given.modes) ? given.modes.filter((m) => m && typeof m.value === 'string').map((m) => ({ value: m.value, name: String(m.name || m.value), description: String(m.description || '') })) : [];
-    /* The model and effort the new conversation runs, the models Codex lists, and Codex's default. */
+    /* The model and effort the new conversation runs, the models Codex lists, and Codex's default; while Codex has not
+       listed its models within HOME_MODEL_WAIT_MS the page says they are loading (`modelState`) and `later` settles
+       once they are listed or could not be, and without them that they could not be listed. */
     let model = null;
+    let modelState = '';
+    let later = null;
     try {
       const e = typeof deps.codexEngine === 'function' ? deps.codexEngine() : null;
       const named = typeof deps.newModel === 'function' ? String(deps.newModel() || '') : '';
-      if (e && typeof e.newConversationModel === 'function') model = await e.newConversationModel({ cwd, model: /^codex\//.test(named) ? named : '' });
-    } catch (err) { log(`codex commands: the model of a new conversation: ${(err && err.message) || err}`); }
+      if (e && typeof e.newConversationModel === 'function') {
+        const asked = Promise.resolve(e.newConversationModel({ cwd, model: /^codex\//.test(named) ? named : '' }));
+        const waiting = {};
+        const first = await Promise.race([asked, new Promise((ok) => setTimeout(() => ok(waiting), HOME_MODEL_WAIT_MS))]);
+        if (first === waiting) { modelState = 'loading'; later = asked.then(() => {}, () => {}); } else model = first;
+      }
+    } catch (err) { modelState = 'failed'; log(`codex commands: the model of a new conversation: ${(err && err.message) || err}`); }
     let ide = null;
     try { ide = deps.ideContext && typeof deps.ideContext.on === 'function' ? deps.ideContext.on() !== false : null; } catch (_) { ide = null; }
     return { modes, mode: given && typeof given.mode === 'string' ? given.mode : '', title: CHROME.APPROVAL_TITLE, learn: CHROME.APPROVAL_LEARN,
-      ...(model && typeof model.model === 'string' && model.model ? { model: modelForPage(model) } : {}), ...(ide !== null ? { ide } : {}), tools: homeTools(),
-      init: initOffered(cwd, os.homedir()) };
+      ...(model && typeof model.model === 'string' && model.model ? { model: modelForPage(model) } : {}), ...(modelState ? { modelState } : {}), ...(later ? { later } : {}),
+      ...(ide !== null ? { ide } : {}), tools: homeTools(), init: initOffered(cwd, os.homedir()) };
   }
   /* newConversationModel()'s answer as the home page takes it, every field checked. */
   function modelForPage(m) {

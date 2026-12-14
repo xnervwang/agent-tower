@@ -118,6 +118,8 @@
  *   session(id, { cwd, folders })   Promise of a Conversation for an existing conversation id. `folders`, the
  *                              opening window's, are where Codex's goes on when the folder it was recorded in is gone
  *                              (src/engines/codex/missing-cwd.js), also for one already open; the others ignore them.
+ *                              Codex's opens without waiting for model/list, and its conversation sends 'options' again,
+ *                              with the model's efforts, once the models are listed.
  *   runningElsewhere(id)       Promise of '' or a short phrase naming where the conversation runs now, such as "Claude
  *                              Code's panel"; the router then does not open it, so that one conversation is never
  *                              driven by two programs at once
@@ -324,8 +326,10 @@
  *                              else the next); only once the user confirmed, and with the same idempotencyKey to retry
  *                              that one attempt
  *     serviceTiers(o)          { available, model, tiers: [{ id, name, description }], selected, saved, defaultTier,
- *                              profile }: the speeds Codex offers the model, `selected` the one in use (null for standard
- *                              speed); `available` is false but for a ChatGPT or Amazon Bedrock sign-in
+ *                              profile }: the speeds Codex offers the model (the conversation's, or `o.model`, a
+ *                              '[codex/]<id>' of model/list, such as the one a new conversation would run), `selected` the
+ *                              one in use (null for standard speed); `available` is false but for a ChatGPT or Amazon
+ *                              Bedrock sign-in
  *     setServiceTier({ sessionId?, channel?, tier })   { filePath, status, tier, threads }: writes config.toml's
  *                              service_tier (`tier` an id, or null for standard speed) and gives it to the channel's open
  *                              conversations, listed in `threads`, for their next turns

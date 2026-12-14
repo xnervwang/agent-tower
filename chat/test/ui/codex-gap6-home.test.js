@@ -37,7 +37,7 @@ test('the home page\'s "/" has Codex\'s home page\'s rows, in its order and word
   assert.deepEqual(HOME.slashRows('st', {}).map((r) => r.name), ['Status']);
   const own = read('media', 'codex-home.js');
   assert.match(own, /const items = slashRows\(token\.query, \{ ide: H\.ide === true, plan: H\.plan, goal: H\.goal, init: !!\(H\.codex && H\.codex\.init\) \}\);/);
-  assert.match(own, /init: m\.init === true \} : null;/, 'the host says whether the folder takes Init');
+  assert.match(own, /init: m\.init === true, modelState: \['loading', 'failed'\]\.includes\(m\.modelState\) \? m\.modelState : '' \} : null;/, 'the host says whether the folder takes Init');
 });
 
 test('what each new row does: Feedback\'s dialog, Status\'s box, MCP\'s list with the "/" kept, Init with what was picked', () => {

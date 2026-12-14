@@ -1608,6 +1608,8 @@ function createConversation(opts) {
       emit({ type: 'options', options: options() });
     },
     getModel: () => (model ? `codex/${model}` : ''),
+    /* The engine has listed Codex's models since the conversation opened: its options, the efforts among them, again. */
+    modelsListed() { emit({ type: 'options', options: options() }); },
     preferEffort(value) { return setOption('effort', value); },
     /* Leaves plan mode and asks Codex to carry out the plan it proposed, as Codex's panel does when its plan is accepted:
        `edited`, when given, is the plan as the user changed it, sent in place of the one proposed. Resolves as send(). */
