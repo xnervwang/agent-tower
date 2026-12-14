@@ -159,11 +159,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await conv.send('hello');
       const rows = await conv.info();
       const value = (label) => (rows.find((r) => r.label === label) || {}).value;
-      eq([value('App-server process'), value('Rollout'), value('On disk'), value('Model'), value('Account')],
+      eq([value('Process'), value('Rollout'), value('On disk'), value('Model'), value('Account')],
         [String(conv._server.pid), rollout, `${fs.statSync(rollout).size} B`, 'gpt-test medium', 'ChatGPT, someone@example.com'],
         'the box names this window\'s app-server process, the rollout and its size, the model and effort, and the account the account part gives');
-      eq([value('Context'), value('Tokens')], ['120 of 400,000 (0%), compacts at 1,000', '150 (120 in, 100 cached, 30 out, 5 reasoning)'],
-        'with the context in use, where Codex compacts (config.toml\'s lower limit here), and the conversation\'s tokens');
+      eq([value('Context'), value('Tokens')], ['120 of 400,000 (0%)', '150 (120 in, 30 out, 100 cached, 5 reasoning)'],
+        'with the context in use and the conversation\'s tokens, as Codex\'s own page lists them');
       eq([first.map((r) => r.label).includes('Context'), first.map((r) => r.label).includes('Model')], [false, true], 'before any reply the box has no context row yet');
       conv.dispose();
     });
@@ -191,7 +191,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([start && start.modelId, start && start.effort, usage && usage.contextUsed, usage && usage.compactAt], ['codex/gpt-old', 'low', 3000, 1000],
         'its replayed turn has the model, effort and context its rollout records, and the compaction point config.toml sets');
       const rows = await conv.info();
-      eq((rows.find((r) => r.label === 'Context') || {}).value, '3,000 of 400,000 (1%), compacts at 1,000', 'and before a new turn the box takes the context from the rollout');
+      eq((rows.find((r) => r.label === 'Context') || {}).value, '3,000 of 400,000 (1%)', 'and before a new turn the box takes the context from the rollout');
       conv.dispose();
     });
   } finally {

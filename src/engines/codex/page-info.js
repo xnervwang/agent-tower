@@ -424,7 +424,7 @@ function create(api) {
           try { thread = ((await s.request('thread/read', { threadId: conv.id, includeTurns: false })) || {}).thread || null; } catch (_) { /* not written yet */ }
           const named = thread && typeof thread.path === 'string' ? thread.path : '';
           const file = rolloutFile(named);
-          const rows = [{ label: 'App-server process', value: s && s.pid ? String(s.pid) : '' }];
+          const rows = [{ label: 'Process', value: s && s.pid ? String(s.pid) : '' }];
           rows.push({ label: 'Rollout', value: named || 'not written yet' });
           if (file) { try { rows.push({ label: 'On disk', value: sizeText(fs.statSync(file).size) }); } catch (_) { /* gone */ } }
           const model = String(conv.getModel() || '').replace(/^codex\//, '');
@@ -438,14 +438,14 @@ function create(api) {
           const inContext = u && u.last ? n(u.last.inputTokens) || n(u.last.totalTokens) : 0;
           if (u && window) {
             const used = inContext;
-            const point = compactPoint(window, conv.id);
-            /* Without a window of its own load, the last run's, which Codex may have changed in loading it. */
+            /* Without a window of its own load, the last run's, which Codex may have changed in loading it. Where
+               Codex compacts is on the context meter's hover (usageDetail). */
             const asOf = now ? '' : ', as of its last turn';
-            rows.push({ label: 'Context', value: `${num(used)} of ${num(window)} (${Math.round(100 * used / window)}%)${asOf}${point ? `, compacts at ${num(point.at)}` : ''}` });
+            rows.push({ label: 'Context', value: `${num(used)} of ${num(window)} (${Math.round(100 * used / window)}%)${asOf}` });
           }
           const t = u && u.total;
           if (t && n(t.totalTokens)) {
-            const parts = [`${num(n(t.inputTokens))} in`, n(t.cachedInputTokens) ? `${num(n(t.cachedInputTokens))} cached` : '', `${num(n(t.outputTokens))} out`,
+            const parts = [`${num(n(t.inputTokens))} in`, `${num(n(t.outputTokens))} out`, n(t.cachedInputTokens) ? `${num(n(t.cachedInputTokens))} cached` : '',
               n(t.reasoningOutputTokens) ? `${num(n(t.reasoningOutputTokens))} reasoning` : ''].filter(Boolean);
             rows.push({ label: 'Tokens', value: `${num(n(t.totalTokens))} (${parts.join(', ')})` });
           }
