@@ -29,6 +29,7 @@ const plan = require('../claude-workplan');
 const switchRecord = require('../shared/switch-record');
 const takeOver = require('../../../src/take-over');
 const tokenMode = require('../shared/token-mode');
+const planOffer = require('./plan-offer');
 const hookSettings = require('../shared/hook-settings');
 const runtime = require('../shared/python-runtime');
 const { findProgram } = require('../../../src/engines/claude/launch');
@@ -75,7 +76,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     const unloaded = tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
     return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
       replyImages: !unloaded && vscode.workspace.getConfiguration('agentTower.chat').get('replyImages', true) !== false,
-      skillSearch: tokenMode.skillSearchValue(vscode) };
+      skillSearch: tokenMode.skillSearchValue(vscode), ...planOffer.offerValues(vscode) };
   };
 
   function writeSettings() {
@@ -146,7 +147,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   }
 
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if ([...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e)) writeSettings();
+    if ([...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e)) writeSettings();
     if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (allowed() && state() === 'agent-tower') followMode().catch(() => {}); }
     if (takeOver.affects(e) && allowed()) { if (started) sync(); else start(); }
   }));

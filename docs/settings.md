@@ -44,6 +44,9 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.codex.wakeUps` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.codex.detachedEndNotices` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.workPlan` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.workPlanOfferMinTurns` | `3` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.workPlanOfferMinToolCalls` | `25` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.workPlanQuietWhenReplyMatches` | empty | [Chat pages](chat.md#settings) |
 | `agentTower.chat.planBar` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationLinks` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.replyImages` | `true` | [Chat pages](chat.md#settings) |
@@ -51,6 +54,15 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.foldedMessageLines` | `8` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.focusView` | `false` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.userMessageColor` | empty | [Chat pages](chat.md#settings) |
+| `agentTower.chat.timestamps` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.turnFigures` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.replyDuration` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.conversationNavigation` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.userMessageEdge` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.infoButton` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.lowContextOutline` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.chime` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.chimeButton` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.runInBackground` | `true` | [Chat pages](chat.md#conversations-in-the-background) |
 | `agentTower.takeOverFromPlusExtensions` | `false` | [Supervisors](supervisor.md#see-which-extension-keeps-your-supervisors) |

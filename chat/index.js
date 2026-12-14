@@ -152,6 +152,10 @@ const CONTEXT_OTHER_CHAT = `${brand.prefix}.otherChatLast`;
 const OTHER_CHAT = /claudeVSCodePanel/;
 /* Whether the chat pages chime. The footer's button sets it, and it stays on until muted, as in Claude Code Plus. */
 const SOUND_KEY = `${brand.prefix}.sound`;
+/* Settings of agentTower.chat that each turn a part of the chat page off; the page is told their names (chat-panel.js
+   postView). */
+const PAGE_PARTS = Object.freeze(['timestamps', 'turnFigures', 'replyDuration', 'conversationNavigation', 'userMessageEdge', 'infoButton',
+  'lowContextOutline', 'chimeButton']);
 /* The window entry's pageAt is rounded down to this. */
 const PAGE_AT_STEP_MS = 30000;
 /* The newest conversations a reply can link to on OpenCode 2, as many as listSessions() gives by default. */
@@ -526,15 +530,28 @@ function start(context, log, gate, channel, core) {
     for (const c of chats) if (!c.disposed && c.conversation && c.conversation.id === id) c.replaceHistory(shown.events);
     log(`${id} was drawn again from the conversation host's events`);
   }));
+  /* The chimes: agentTower.chat.chime where it is set, else what the toolbar's note button last chose in this editor.
+     The button sets the setting, so that every window follows it. */
   let soundOn = memo ? memo.get(SOUND_KEY, true) !== false : true;
+  const chimeSet = () => {
+    const cfg = vscode.workspace.getConfiguration(brand.prefix);
+    if (typeof cfg.inspect === 'function') {
+      const i = cfg.inspect('chime');
+      return i ? [i.workspaceFolderValue, i.workspaceValue, i.globalValue].find((v) => typeof v === 'boolean') : undefined;
+    }
+    const v = cfg.get('chime');
+    return typeof v === 'boolean' ? v : undefined;
+  };
   const sound = {
-    on: () => soundOn,
+    on: () => { const set = chimeSet(); return set !== undefined ? set : soundOn; },
     set(on) {
       soundOn = on === true;
       if (memo) Promise.resolve(memo.update(SOUND_KEY, soundOn)).catch(() => {});
+      Promise.resolve(vscode.workspace.getConfiguration(brand.prefix).update('chime', soundOn, vscode.ConfigurationTarget.Global)).catch(() => {});
       for (const c of chats) c.postSound();
     },
   };
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${brand.prefix}.chime`)) for (const c of chats) c.postSound(); }));
 
   /* Focus view, the pinned prompt and the colour of your own messages (agentTower.chat.focusView, .pinPrompt,
      .userMessageColor) go to every chat page as they change; a value set for the colour that is none gets a warning. */
@@ -543,10 +560,13 @@ function start(context, log, gate, channel, core) {
     pin: () => vscode.workspace.getConfiguration(brand.prefix).get('pinPrompt', true) !== false,
     setFocus: (on) => vscode.workspace.getConfiguration(brand.prefix).update('focusView', on === true, vscode.ConfigurationTarget.Global),
     userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
+    /* The parts of the page a setting turns off (PAGE_PARTS), which the page hides. */
+    partsOff: () => PAGE_PARTS.filter((k) => vscode.workspace.getConfiguration(brand.prefix).get(k, true) === false),
   };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     const color = e.affectsConfiguration(`${brand.prefix}.userMessageColor`);
     if (color || e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
+    else if (PAGE_PARTS.some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.postView();
     const typed = color ? String(view.userColor() || '').trim() : '';
     if (typed && !require('./src/ui/chat-panel').ownColor(typed)) {
       noticeTime.warning(vscode, `"${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); your messages keep their colour.`);

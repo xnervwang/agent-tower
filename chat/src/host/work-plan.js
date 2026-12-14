@@ -30,6 +30,7 @@ const path = require('path');
 const brand = require('../brand');
 const workplan = require('../workplan');
 const tokenMode = require('../shared/token-mode');
+const planOffer = require('./plan-offer');
 const hookSettings = require('../shared/hook-settings');
 const runtime = require('../shared/python-runtime');
 const pythonOffer = require('../shared/python-offer');
@@ -79,7 +80,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     const unloaded = tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
     return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
       replyImages: !unloaded && vscode.workspace.getConfiguration(brand.prefix).get('replyImages', true) !== false,
-      skillSearch: tokenMode.skillSearchValue(vscode), unloaded };
+      skillSearch: tokenMode.skillSearchValue(vscode), unloaded, ...planOffer.offerValues(vscode) };
   };
 
   function writeSettings() {
@@ -154,7 +155,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
 
   subs.push(
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (tokenMode.affectsSkillSearch(e) || [...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k))) writeSettings();
+      if (tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e) || [...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k))) writeSettings();
     }),
     tokenMode.warnOutsideCustom(vscode, Object.values(KEYS), { who: brand.displayName, log }),
     vscode.commands.registerCommand(DOWNLOAD, async () => {
