@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Through extension.js with the window tests' fake backend: Mark as Unread from a chat tab's menu and from the page's
- * puts the envelope after the tab's title and has Agent Plus's session list mark the row, until the user looks at the
+ * puts the envelope after the tab's title and has Agent Tower's session list mark the row, until the user looks at the
  * conversation again. The rename box starts without the envelope.
  */
 const test = require('node:test');
@@ -19,15 +19,15 @@ const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
 fake.install(vscode);
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext-unread-'));
-process.env.AGENT_PLUS_CHAT_HOME = HOME;
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_HOME = HOME;
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
 const { COLOUR } = require('../../src/shared/envelope');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
 test.after(() => extension.deactivate());
 
-/* Agent Plus with the member the chat pages' Mark as Unread calls. */
+/* Agent Tower with the member the chat pages' Mark as Unread calls. */
 const core = {
   version: '1.27.0',
   features: [],
@@ -50,14 +50,14 @@ const context = {
 };
 
 test('Mark as Unread from a chat tab and from its page', async () => {
-  control.state.config['agentPlus.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
   const api = extension.activate(context, { core });
   await api.test.registered;
-  assert.strictEqual(api.test.agentPlus.accepted, true);
+  assert.strictEqual(api.test.agentTower.accepted, true);
   const source = core.sources[0];
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
-  const provider = control.state.editors['agentPlus.chat.chat'].provider;
+  const provider = control.state.editors['agentTower.chat.chat'].provider;
   const start = async () => {
     const id = (await source.runSessionAction('create', [], { where: 'tab' })).results[0].sessionId;
     const panel = control.panel();
@@ -67,7 +67,7 @@ test('Mark as Unread from a chat tab and from its page', async () => {
   };
   const a = await start();
   const b = await start();
-  const run = (...args) => control.state.handlers['agentPlus.chat.markUnread'](...args);
+  const run = (...args) => control.state.handlers['agentTower.chat.markUnread'](...args);
   const unread = (p) => p.title.endsWith(COLOUR);
 
   control.setTabs([a.tab, b.tab], 0);
@@ -75,10 +75,10 @@ test('Mark as Unread from a chat tab and from its page', async () => {
   assert.strictEqual(await run(a.tab.input.uri), true, "from the tab's menu");
   assert.strictEqual(unread(a.panel), true, 'the envelope after the title of the tab in front');
   assert.strictEqual(unread(b.panel), false, 'and on no other tab');
-  assert.deepStrictEqual(core.marked, [[source.id, [a.id]]], "Agent Plus's session list is asked to mark its row");
+  assert.deepStrictEqual(core.marked, [[source.id, [a.id]]], "Agent Tower's session list is asked to mark its row");
 
   control.state.inputAnswer = () => undefined;
-  assert.strictEqual(await control.state.handlers['agentPlus.chat.renameConversation'](a.id), false);
+  assert.strictEqual(await control.state.handlers['agentTower.chat.renameConversation'](a.id), false);
   const box = control.state.inputs[control.state.inputs.length - 1].value;
   assert.ok(!box.includes(COLOUR) && box.trim() === box, `the rename box starts without the envelope: ${JSON.stringify(box)}`);
 
@@ -89,7 +89,7 @@ test('Mark as Unread from a chat tab and from its page', async () => {
   control.setTabs([a.tab, b.tab], 0);
   assert.strictEqual(unread(a.panel), false, 'seen once its tab is in front again');
 
-  assert.strictEqual(await run({ webview: 'agentPlus.chat.chat' }), true, "from the page's menu");
+  assert.strictEqual(await run({ webview: 'agentTower.chat.chat' }), true, "from the page's menu");
   assert.strictEqual(unread(a.panel), true, 'the page marks the conversation of the tab in front');
   control.setTabs([a.tab, b.tab], 1);
   control.setTabs([a.tab, b.tab], 0);

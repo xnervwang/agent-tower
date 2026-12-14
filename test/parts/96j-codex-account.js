@@ -57,7 +57,7 @@ module.exports = async ({ eq, tmp, root }) => {
       [['Sign-in: Reading'], ['Codex: Not available']], 'before the first reading the part says it is reading, or that Codex could not be asked');
     const signedOut = view({ account: null, requiresOpenaiAuth: true });
     eq([rowsOf(signedOut), linksOf(signedOut), rowsOf(view({ account: null, requiresOpenaiAuth: false })), linksOf(view({ account: null, requiresOpenaiAuth: false }))],
-      [['Sign-in: Not signed in'], ['Sign in -> agentPlus.chat.signIn'], ['Sign-in: Not needed'], []],
+      [['Sign-in: Not signed in'], ['Sign in -> agentTower.chat.signIn'], ['Sign-in: Not needed'], []],
       'no account is "Not signed in" with a Sign in link when Codex needs an OpenAI sign-in, and "Not needed" without a link when its provider does not');
     eq(['apiKey', 'amazonBedrock', 'gcp', 'somethingNew'].map((type) => rowsOf(view({ account: { type } }))),
       [['Sign-in: API key'], ['Sign-in: Amazon Bedrock'], ['Sign-in: Google Cloud Vertex AI'], ['Sign-in: Signed in']],
@@ -165,7 +165,7 @@ module.exports = async ({ eq, tmp, root }) => {
       await notify('account/updated', { authMode: null, planType: null });
       eq(await changed, 'changed', 'account/updated tells the listeners');
       const out = engine.accountInfo('');
-      eq([rowsOf(out)[0], linksOf(out)], ['Sign-in: Not signed in', ['Sign in -> agentPlus.chat.signIn']],
+      eq([rowsOf(out)[0], linksOf(out)], ['Sign-in: Not signed in', ['Sign in -> agentTower.chat.signIn']],
         'account/updated without a sign-in shows it signed out at once, with the Sign in link');
       const after = await settledTo('', (v) => barsOf(v).length === 0);
       eq([reads(log, 'account/read'), rowsOf(after), barsOf(after)], [4, ['Sign-in: Not signed in'], []],

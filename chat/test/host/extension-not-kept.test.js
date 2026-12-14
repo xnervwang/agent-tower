@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The extension replacing a chat tab restored after a reload whose conversation its program never kept, with an Agent
- * Plus that keeps temporary conversations: the new conversation is temporary only while Agent Plus still has the old
+ * Tower that keeps temporary conversations: the new conversation is temporary only while Agent Tower still has the old
  * one registered as temporary.
  */
 const test = require('node:test');
@@ -19,9 +19,9 @@ const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
 fake.install(vscode);
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext-notkept-'));
-process.env.AGENT_PLUS_CHAT_HOME = HOME;
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_HOME = HOME;
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
 const temporary = require('../../src/host/temporary');
 test.after(() => extension.deactivate());
@@ -72,13 +72,13 @@ const fakeDb = () => JSON.parse(fs.readFileSync(dbFile, 'utf8'));
 const never = (id, temp) => ({ id, title: '', cwd: HOME, lastActiveAt: Date.now(), lastUserAt: 0, lastReplyAt: 0, model: 'fake/fake-small', events: [], notKept: { temporary: temp } });
 fs.writeFileSync(dbFile, JSON.stringify({ sessions: { [STILL]: never(STILL, true), [KEPT]: never(KEPT, true), [PLAIN]: never(PLAIN, false) } }));
 
-test('a conversation never kept is replaced by a temporary one only while Agent Plus has it registered as temporary', async () => {
+test('a conversation never kept is replaced by a temporary one only while Agent Tower has it registered as temporary', async () => {
   const api = extension.activate(context, { core });
   await api.test.registered;
-  assert.strictEqual(api.test.agentPlus.accepted, true);
+  assert.strictEqual(api.test.agentTower.accepted, true);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
-  const provider = control.state.editors['agentPlus.chat.chat'].provider;
+  const provider = control.state.editors['agentTower.chat.chat'].provider;
 
   /* Restores the tab of `id` and resolves with the id of the conversation that took its place. */
   const replace = async (id) => {
@@ -103,7 +103,7 @@ test('a conversation never kept is replaced by a temporary one only while Agent 
   assert.deepStrictEqual(api.test.temporary(still), { supported: true, marked: true, registered: true });
 
   const kept = await replace(KEPT);
-  assert.ok(!fakeDb().sessions[kept].temporary, 'Keep took the old one off Agent Plus\'s record, so the new one is ordinary');
+  assert.ok(!fakeDb().sessions[kept].temporary, 'Keep took the old one off Agent Tower\'s record, so the new one is ordinary');
   assert.strictEqual(api.test.temporary(kept).marked, false);
 
   const plain = await replace(PLAIN);

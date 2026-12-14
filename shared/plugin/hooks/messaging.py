@@ -1,16 +1,16 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/messaging.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/messaging.py; sync-shared.js copies it, so edit it there.
 
-"""Messages between conversations through Agent Plus, as its docs/protocol.md describes them: the first line Agent Plus
+"""Messages between conversations through Agent Tower, as its docs/protocol.md describes them: the first line Agent Tower
 puts before a message, the requests a conversation writes, and the count of messages each pair has sent in a row.
 
 The first line is
 
     Message from "<title>" (<source id>:<session id>), not from the user:
 
-and only the whole line counts. Agent Plus's src/message-line.js keeps the same rules, and the tests check the two
+and only the whole line counts. Agent Tower's src/message-line.js keeps the same rules, and the tests check the two
 against one set of examples. Both count code points and avoid regular expression classes for white space, whose members
 differ between JavaScript and Python.
 
@@ -35,7 +35,7 @@ MAX_ID = 200
 # The longest text a message can carry: deliver() takes 20000 characters, and the first line goes before the text.
 MAX_TEXT = 19000
 SOURCE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
-# The marks of Agent Plus's src/title-marks.js, each with an optional variation selector.
+# The marks of Agent Tower's src/title-marks.js, each with an optional variation selector.
 MARKS = re.compile(u"(?:\U0001F451|\U0001F6CE|\U0001F4E9|\u2709|\u23F3)[\uFE0E\uFE0F]?")
 
 
@@ -154,7 +154,7 @@ def _answer(path):
 
 def request_message(kind, session_id, to="", text="", home=None, via="command", wait=MESSAGE_WAIT,
                     claimed_wait=MESSAGE_CLAIMED_WAIT):
-    """Asks Agent Plus to send `text` from conversation `session_id` to conversation `to` ("<source id>:<session id>"),
+    """Asks Agent Tower to send `text` from conversation `session_id` to conversation `to` ("<source id>:<session id>"),
     with `kind` "send", or to list the conversations it can reach, with `kind` "list".
 
     Returns a dict with "outcome" and "reason". For "send", a window answers with one of "submitted", "drafted",
@@ -221,11 +221,11 @@ def request_message(kind, session_id, to="", text="", home=None, via="command", 
 
 
 """<shared folder>/messages/pairs.json, written whole under the lock <pairs.json>.lock (a directory, as plan_lock makes
-one), by Agent Plus for its own channel and by steward-send-guard.py for Claude Code's SendMessage:
+one), by Agent Tower for its own channel and by steward-send-guard.py for Claude Code's SendMessage:
 
   {"format": 1, "max": N, "pairs": [{"a": KEY, "b": KEY, "n": N, "reset": TIME, "at": TIME}]}
 
-`max` is the agentPlus.messages.maxInARow setting, which a window writes when it starts taking requests and when the
+`max` is the agentTower.messages.maxInARow setting, which a window writes when it starts taking requests and when the
 setting changes. A pair is the two keys in either order; `n` counts its messages since `reset`, the latest user message
 of either conversation counted so far, and `at` is when it last sent one. Times are epoch milliseconds.
 """
@@ -323,12 +323,12 @@ def count_message(a, b, user_at, now_ms=None, home=None):
 
 def limit_reason(n, limit, other):
     return ("this conversation and \"%s\" have sent each other %d message%s in a row since the user last wrote in "
-            "either of them. The limit is the agentPlus.messages.maxInARow setting, now %d"
+            "either of them. The limit is the agentTower.messages.maxInARow setting, now %d"
             % (other, n, "" if n == 1 else "s", limit))
 
 
 def last_user_at(key, home=None, now_ms=None):
-    """The latest `lastUserAt` for conversation `key` in the attention files of Agent Plus's live windows, in epoch
+    """The latest `lastUserAt` for conversation `key` in the attention files of Agent Tower's live windows, in epoch
     milliseconds, or 0."""
     return last_users_at([key], home, now_ms)[key]
 
@@ -392,13 +392,13 @@ def describe(result, how):
         return ("Not sent yet: the message is in the input box of %s, and its user decides whether to send it.%s"
                 % (who, in_row))
     if outcome == "native":
-        return "Not sent: %s is reached on %s, not through Agent Plus. %s" % (who, result.get("channel") or "its own channel",
+        return "Not sent: %s is reached on %s, not through Agent Tower. %s" % (who, result.get("channel") or "its own channel",
                                                                              result.get("instruction") or "")
     if outcome == "uncertain":
         return ("Unclear whether %s got the message: %s. Do not send it again; check with the user if it matters."
                 % (who, reason or "no outcome came back in time"))
     if outcome == "untaken":
-        return ("Not sent: %s. A message goes through a VS Code window running Agent Plus and %s's extension."
+        return ("Not sent: %s. A message goes through a VS Code window running Agent Tower and %s's extension."
                 % (reason, A.AGENT))
     if outcome == "unclear":
         return "Unclear whether it was sent: %s. Do not send it again." % reason
@@ -413,7 +413,7 @@ def _listing(result, how):
     for c in found:
         head = "- %s (%s), %s" % (_quote(c.get("title") or c["key"]), c["key"], c.get("agent") or "another agent")
         channel = c.get("channel") or ""
-        if channel == "agent-plus":
+        if channel == "agent-tower":
             where = "open in a VS Code window" if c.get("open") else "not seen open in a VS Code window, so a message may not reach it"
             lines.append("%s, %s: send with %s" % (head, where, how % c["key"]))
         elif channel:

@@ -33,7 +33,7 @@ const NPM_SHIM = '@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT 
 
 /* A folder laid out as npm's global prefix on Windows: the launchers beside node_modules. */
 function npmPrefix(t, shim = NPM_SHIM, exe = true) {
-  const prefix = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-npm-'));
+  const prefix = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-npm-'));
   t.after(() => fs.rmSync(prefix, { recursive: true, force: true }));
   const bin = path.join(prefix, 'node_modules', '@opencode', 'cli', 'bin');
   fs.mkdirSync(bin, { recursive: true });

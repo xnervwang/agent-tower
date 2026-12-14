@@ -5,9 +5,9 @@
 'use strict';
 /*
  * Restricted Mode. Until the workspace is trusted the extension starts no OpenCode and no conversation, writes no file
- * and registers no Agent Plus source. It registers stand-ins that tell the user to trust the workspace: its commands, its
+ * and registers no Agent Tower source. It registers stand-ins that tell the user to trust the workspace: its commands, its
  * chat editor and its sidebar view. Once trust is granted they give way to the real ones without a reload, and a chat
- * tab or sidebar view already open is handed to the real one. Agent Plus's session list shows its own note that some
+ * tab or sidebar view already open is handed to the real one. Agent Tower's session list shows its own note that some
  * agents start only once the workspace is trusted.
  *
  * The chat editor and the sidebar view are registered here in every case, since VS Code takes one provider per view
@@ -43,7 +43,7 @@ document.getElementById('manage').addEventListener('click', () => vscode.postMes
 /*
  * deps:
  *   vscode
- *   viewType      agentPlus.chat.chat (the chat editor)
+ *   viewType      agentTower.chat.chat (the chat editor)
  *   views         optional: the ids of the sidebar's webview views (src/host/chat-sidebar.js)
  *   commands      the ids of the commands package.json contributes
  *   log(line)     optional

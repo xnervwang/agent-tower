@@ -92,7 +92,7 @@ test('@ references: relative inside a workspace folder, absolute outside, with l
 });
 
 test('refsOfFiles leaves out folders and missing paths, and its note says why nothing was added', (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-refs-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-refs-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, 'src'));
   const a = path.join(root, 'src', 'a.js');
@@ -108,7 +108,7 @@ test('refsOfFiles leaves out folders and missing paths, and its note says why no
 });
 
 test('the lines a reference names are read from the editor\'s text, else from disk, and cut at the limit', (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-ranges-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-ranges-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const f = path.join(dir, 'c.txt');
   fs.writeFileSync(f, 'one\r\ntwo\r\nthree\r\n');
@@ -179,7 +179,7 @@ test('the guard answers an allowed request once and hides the request and its an
 /* A fake /proc holding this conversation's detached sleep (ppid 1), its shell under the OpenCode process (pid 500),
    another conversation's command, and a process whose environment cannot be read. */
 function fakeProc(t, session, more = []) {
-  const proc = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-proc-'));
+  const proc = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-proc-'));
   t.after(() => fs.rmSync(proc, { recursive: true, force: true }));
   fs.writeFileSync(path.join(proc, 'stat'), 'cpu  1 2 3\nbtime 1795590000\nprocesses 9\n');
   const put = (pid, { ppid, start = 100, env = [], cmd = [], unreadable = false, cwd = '' }) => {
@@ -313,7 +313,7 @@ test('the quick fix is offered for errors and warnings in files while the settin
   const doc = { uri: { scheme: 'file', fsPath: '/ws/bad.json' } };
   const d = (severity, line, message) => ({ severity, message, source: 'json', code: { value: 514 }, range: { start: { line, character: 0 }, end: { line, character: 4 } } });
   const [a] = p.provideCodeActions(doc, null, { diagnostics: [d(0, 1, 'Expected comma'), d(2, 1, 'just a note'), d(1, 2, 'Trailing comma')] });
-  assert.equal(a.title, 'Fix with Agent Plus');
+  assert.equal(a.title, 'Fix with Agent Tower');
   assert.equal(a.kind, 'quickfix');
   assert.equal(a.diagnostics.length, 2, 'an information is not offered a fix');
   assert.equal(a.command.command, fixes.COMMAND);
@@ -364,19 +364,19 @@ test('what the editor offers a message: the selection and the file of the editor
 test('package.json: the commands, menus, keys and settings of the message box and the editor', () => {
   const c = PKG.contributes;
   const cmd = (id) => c.commands.find((x) => x.command === id);
-  assert.equal(cmd('agentPlus.chat.connectProvider').title, 'Connect a Model Provider');
-  for (const id of ['focusInput', 'blurInput', 'insertAtMention', 'addToConversation', 'fixWithOpenCode']) assert.ok(cmd(`agentPlus.chat.${id}`), id);
+  assert.equal(cmd('agentTower.chat.connectProvider').title, 'Connect a Model Provider');
+  for (const id of ['focusInput', 'blurInput', 'insertAtMention', 'addToConversation', 'fixWithOpenCode']) assert.ok(cmd(`agentTower.chat.${id}`), id);
   const keys = (id) => c.keybindings.filter((k) => k.command === id);
   /* The Claude Code extension's keys: Cmd+Esc on every system (the Windows or Super key outside macOS), and Alt+K. */
-  assert.deepEqual(keys('agentPlus.chat.focusInput').map((k) => [k.key, k.mac]), [['cmd+escape', 'cmd+escape']]);
-  assert.deepEqual(keys('agentPlus.chat.blurInput').map((k) => [k.key, k.mac]), [['cmd+escape', 'cmd+escape']]);
-  assert.deepEqual(keys('agentPlus.chat.insertAtMention').map((k) => [k.key, k.mac]), [['alt+k', 'alt+k']]);
-  assert.match(keys('agentPlus.chat.focusInput')[0].when, /editorTextFocus && !agentPlus.chat\.otherChatLast/);
-  assert.match(keys('agentPlus.chat.blurInput')[0].when, /^isWorkspaceTrusted && activeCustomEditorId == 'agentPlus.chat\.chat' && !editorTextFocus/);
-  assert.match(keys('agentPlus.chat.insertAtMention')[0].when, /editorTextFocus && !agentPlus.chat\.otherChatLast/);
-  const add = (menu) => c.menus[menu].find((m) => m.command === 'agentPlus.chat.addToConversation');
+  assert.deepEqual(keys('agentTower.chat.focusInput').map((k) => [k.key, k.mac]), [['cmd+escape', 'cmd+escape']]);
+  assert.deepEqual(keys('agentTower.chat.blurInput').map((k) => [k.key, k.mac]), [['cmd+escape', 'cmd+escape']]);
+  assert.deepEqual(keys('agentTower.chat.insertAtMention').map((k) => [k.key, k.mac]), [['alt+k', 'alt+k']]);
+  assert.match(keys('agentTower.chat.focusInput')[0].when, /editorTextFocus && !agentTower.chat\.otherChatLast/);
+  assert.match(keys('agentTower.chat.blurInput')[0].when, /^isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat\.chat' && !editorTextFocus/);
+  assert.match(keys('agentTower.chat.insertAtMention')[0].when, /editorTextFocus && !agentTower.chat\.otherChatLast/);
+  const add = (menu) => c.menus[menu].find((m) => m.command === 'agentTower.chat.addToConversation');
   assert.match(add('editor/context').when, /isWorkspaceTrusted/);
   assert.match(add('explorer/context').when, /!explorerResourceIsFolder/);
   const props = c.configuration.properties;
-  assert.deepEqual(['attachOpenFile', 'attachSelection', 'useCtrlEnterToSend', 'showFixActions'].map((k) => props[`agentPlus.chat.${k}`].default), [true, true, false, true]);
+  assert.deepEqual(['attachOpenFile', 'attachSelection', 'useCtrlEnterToSend', 'showFixActions'].map((k) => props[`agentTower.chat.${k}`].default), [true, true, false, true]);
 });

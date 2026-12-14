@@ -29,8 +29,8 @@ const CC = '3f2b6c1e-0000-4000-8000-0000000000cc';
 const NOTICES = [
   ['a notice from Claude Code Plus', 'Supervisor notice from Claude Code Plus, not a message from the user: "Docs pass" is waiting for you.'],
   ['a notice of an older build', 'Steward notice from Claude Code Plus, not a message from the user: "Docs pass" finished its turn.'],
-  ['a notice from this extension', 'Supervisor notice from Agent Plus, not a message from the user. Conversations you manage changed:\n- "Docs pass" waits.'],
-  ['a hand-off', 'Handoff from "Docs pass" (opencode-plus:ses_0000000000LOOKEDAFTER1), passed on by Agent Plus. It is not a message from the user: ...'],
+  ['a notice from this extension', 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n- "Docs pass" waits.'],
+  ['a hand-off', 'Handoff from "Docs pass" (opencode-plus:ses_0000000000LOOKEDAFTER1), passed on by Agent Tower. It is not a message from the user: ...'],
 ];
 const KEYS = [
   ['a Claude Code supervisor', CC, 'claude-code', CC],

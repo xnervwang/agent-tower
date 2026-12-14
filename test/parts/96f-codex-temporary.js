@@ -163,7 +163,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const b = await engine.deleteTemporary(id);
       eq([a.outcome, a.reason, b.outcome, b.reason, deletes().some((x) => x === id || x === kid)],
         ['refused', 'Not deleted: it is open in another Codex process (pid 4242). Close it there first.',
-          'refused', 'Not deleted: its sub-agent is open in Agent Plus in another window. Close it there first.', false],
+          'refused', 'Not deleted: its sub-agent is open in Agent Tower in another window. Close it there first.', false],
         'one another process has loaded, or whose sub-agent another process has loaded, is not deleted, the refusal says where, and Codex is not asked');
     } finally {
       fs.writeFileSync(path.join(proc, 'locks'), '');

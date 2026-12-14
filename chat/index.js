@@ -4,30 +4,30 @@
 
 'use strict';
 /*
- * Activation registers the commands, the chat editor, this extension's conversation source for Agent Plus, and the
+ * Activation registers the commands, the chat editor, this extension's conversation source for Agent Tower, and the
  * listeners. The agent (OpenCode, through src/host/backend.js and src/opencode/) starts when the first conversation
  * needs it, and a conversation's history is read when its tab opens. In Restricted Mode not even that: start() waits until the
  * workspace is trusted (src/host/trust-gate.js).
  *
- *   src/host/chat-editor.js       a chat tab is the custom editor agentPlus.chat.chat of agentpluschat-session:/<session id>
+ *   src/host/chat-editor.js       a chat tab is the custom editor agentTower.chat.chat of agenttowerchat-session:/<session id>
  *   src/host/chat-group.js        the editor group a conversation opens in
  *   src/host/chat-sidebar.js      the chat page in the side bar, one conversation of any agent at a time
  *   src/host/session-manager.js   the conversations open in this window, one window each (src/host/locks.js)
  *   src/host/provider-config.js   the settings OpenCode starts with, the Bedrock API key
  *   src/host/models.js            the models OpenCode offers, and the picker
- *   src/host/agentplus-source.js  the conversations as a source of Agent Plus
+ *   src/host/agenttower-source.js  the conversations as a source of Agent Tower
  *   src/host/work-plan.js         copies the work plan plugin for OpenCode, finds Python for it, writes its settings
  *   src/host/file-search.js       the workspace files the chat page's @ list offers
  *   src/host/selection.js         the editor selection the chat page can send along
- *   src/host/plan-bar.js          the plan bar above each chat page's input box, from Agent Plus's summary
- *   src/host/window-states.js     every window's open conversations, for Agent Plus's listAllConversations()
+ *   src/host/plan-bar.js          the plan bar above each chat page's input box, from Agent Tower's summary
+ *   src/host/window-states.js     every window's open conversations, for Agent Tower's listAllConversations()
  *   src/host/reply-file.js        each conversation's latest reply beside its plan, for a steward to read
  *   src/host/model-file.js        each conversation's model beside its plan, for a supervisor to read
- *   src/host/set-model.js         a conversation's model changed at a supervisor's request (Agent Plus setModel)
+ *   src/host/set-model.js         a conversation's model changed at a supervisor's request (Agent Tower setModel)
  *   src/host/steward.js           which stewards look after each conversation, and the handoffs to them
- *   src/host/supervisor-marks.js  which conversations are supervisors, for the crown on their tabs and in Agent Plus
+ *   src/host/supervisor-marks.js  which conversations are supervisors, for the crown on their tabs and in Agent Tower
  *   src/host/unwatched.js         notices to a conversation's lead when a plan row waits on something outside it
- *   src/host/temporary.js         Agent Plus's temporary conversations: which tabs get an hourglass, and deleting them
+ *   src/host/temporary.js         Agent Tower's temporary conversations: which tabs get an hourglass, and deleting them
  *   src/host/unread-marks.js      Mark as Unread on a chat tab: the envelope on the tab until the user looks again
  *   src/host/rewind.js            rewinding a conversation to before one of the user's messages (OpenCode 2)
  *   src/host/reply-images.js      reads the local image files a reply shows
@@ -36,7 +36,7 @@
  *   src/host/opencode-download.js    downloading OpenCode when none is found
  *   src/host/provider-login.js    OpenCode's sign-in wizard in a terminal, and the restart that follows it
  *   src/host/mentions.js          the @ references that editor commands put in a message box
- *   src/host/fix-actions.js       Fix with Agent Plus among the editor's quick fixes
+ *   src/host/fix-actions.js       Fix with Agent Tower among the editor's quick fixes
  *   src/host/auto-edit.js         the Edit automatically permission mode of each conversation
  *   src/host/detached.js          commands a conversation started that left OpenCode and are still running (Linux)
  *   src/host/agent-map.js         the chat tab's agent map: what a conversation started that still runs
@@ -48,8 +48,8 @@
  *   src/host/codex-settings.js    the settings the Codex engine reads, wake-ups and detached-command notices among them
  *   src/host/sign-in.js           Sign In to Claude Code or Codex, in a terminal with the channel's program
  *
- * AGENT_PLUS_CHAT_TEST_BACKEND, an absolute path to a module shaped like src/opencode/index.js, stands in for OpenCode in
- * the window tests; AGENT_PLUS_CHAT_TEST_CONTROL makes activate() return a few internals for them.
+ * AGENT_TOWER_CHAT_TEST_BACKEND, an absolute path to a module shaped like src/opencode/index.js, stands in for OpenCode in
+ * the window tests; AGENT_TOWER_CHAT_TEST_CONTROL makes activate() return a few internals for them.
  */
 const vscode = require('vscode');
 const os = require('os');
@@ -78,7 +78,7 @@ const { createInterrupted } = require('./src/host/interrupted');
 const { logoFiles, tabIcons } = require('./src/host/logo');
 const marks = require('./src/shared/title-marks');
 const envelope = require('./src/shared/envelope');
-const ap = require('./src/host/agentplus-source');
+const ap = require('./src/host/agenttower-source');
 const ownId = require('./src/host/source-id');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
@@ -139,7 +139,7 @@ const PROVIDER_NAMES = Object.freeze({ 'amazon-bedrock': 'Amazon Bedrock', anthr
 const COMMANDS = require('../package.json').contributes.commands.map((c) => c.command).filter((c) => c.startsWith(`${brand.prefix}.`));
 const OPENCODE_EXTENSION = 'xnervwang.opencode-agent-plus';
 
-const CONTEXT_AGENT_PLUS = `${brand.prefix}.agentPlus`;
+const CONTEXT_AGENT_TOWER = `${brand.prefix}.agentTower`;
 /* package.json shows the Rename entries when this is true: the OpenCode found can rename conversations (2.x). */
 const CONTEXT_RENAME = `${brand.prefix}.canRename`;
 const ZONE_KEY = `${brand.prefix}.timeZone`;
@@ -168,7 +168,7 @@ let running = null;
    out. */
 const quietClose = new Set();
 
-/* Started by Agent Plus's activation, with `core` its agentPlus interface (src/host.js). */
+/* Started by Agent Tower's activation, with `core` its agentTower interface (src/host.js). */
 function activate(context, { core = null } = {}) {
   const channel = vscode.window.createOutputChannel(`${brand.displayName} Chat`, { log: true });
   const log = (line) => channel.info(String(line));
@@ -178,7 +178,7 @@ function activate(context, { core = null } = {}) {
   /* Where VS Code has no secondary side bar, the sidebar's view is in an activity bar container of its own. */
   if (!chatSidebar.hasSecondary(vscode.version)) Promise.resolve(vscode.commands.executeCommand('setContext', chatSidebar.NO_SECONDARY, true)).catch(() => {});
   /* The window tests' handle; its other members come with start(). */
-  const api = process.env.AGENT_PLUS_CHAT_TEST_CONTROL ? { test: { restricted: () => !gate.started, waitingTabs: () => gate.waiting() } } : undefined;
+  const api = process.env.AGENT_TOWER_CHAT_TEST_CONTROL ? { test: { restricted: () => !gate.started, waitingTabs: () => gate.waiting() } } : undefined;
   gate.whenTrusted(() => {
     const test = start(context, log, gate, channel, core);
     if (api && test) Object.assign(api.test, test);
@@ -193,7 +193,7 @@ function start(context, log, gate, channel, core) {
   const picked = ownId.decide(vscode.extensions, { log });
   log(picked.waitsOn.length ? `source id ${picked.id}: waits for ${picked.waitsOn.join(', ')} to read the new id` : `source id ${picked.id}`);
 
-  /* Edited files are saved before a message goes and before a request is allowed (agentPlus.chat.autosave):
+  /* Edited files are saved before a message goes and before a request is allowed (agentTower.chat.autosave):
      OpenCode reads and writes the files on disk, not what the editor holds. */
   const saveEdited = () => {
     if (vscode.workspace.getConfiguration(brand.prefix).get('autosave') === false) return Promise.resolve();
@@ -258,7 +258,7 @@ function start(context, log, gate, channel, core) {
     return { log: (line) => log(`${label}: ${line}`), channels: ch.channels, onDidChangeChannels: ch.onDidChangeChannels,
       storageDir: path.join(context.globalStorageUri.fsPath, id), env: process.env };
   };
-  /* agentPlus.chat.runInBackground, read once: the engines run in the conversation host (src/agent-host/), and a
+  /* agentTower.chat.runInBackground, read once: the engines run in the conversation host (src/agent-host/), and a
      conversation goes on when this window reloads or closes. Changing it takes effect at the next reload. */
   const inHost = vscode.workspace.getConfiguration(brand.prefix).get('runInBackground', true) !== false;
   if (inHost) log('conversations run in the background conversation host');
@@ -364,14 +364,14 @@ function start(context, log, gate, channel, core) {
       return a ? { agent: a.id, prefix: `${a.engine}/` } : null;
     },
     log });
-  /* The plugin's message_conversation calls, for Agent Plus's madeRequest(). */
+  /* The plugin's message_conversation calls, for Agent Tower's madeRequest(). */
   const engineOfId = (id) => { try { return backend.engineOf(id) || 'opencode'; } catch (_) { return 'opencode'; } };
   const messageChecks = createMessageChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log });
   subs.push(messageChecks);
   const superviseChecks = createSuperviseChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log });
   subs.push(superviseChecks);
   /* Which conversations are temporary, under the source each belongs to: OpenCode's under this window's source id,
-     attached to Agent Plus once that source is registered (below); Claude Code's and Codex's under the ids of their
+     attached to Agent Tower once that source is registered (below); Claude Code's and Codex's under the ids of their
      sources, attached now, whichever extension registers those sources. */
   const temporaries = temporary.createTemporaries({ sources: { opencode: ap.ID, ...Object.fromEntries(engineAgents.AGENTS.map((a) => [a.engine, a.id])) },
     engineOf: (id) => backend.engineOf(id), log });
@@ -448,7 +448,7 @@ function start(context, log, gate, channel, core) {
     log,
   });
 
-  /* Agent Plus feeds the plan bar on each chat page once this extension has registered with it. */
+  /* Agent Tower feeds the plan bar on each chat page once this extension has registered with it. */
   const planBar = createPlanBar({
     on: () => vscode.workspace.getConfiguration(brand.prefix).get('planBar', true) !== false,
     sourceOf: (id) => ({ claude: 'claude-code', codex: 'codex' })[backend ? backend.engineOf(id) : ''] || ap.ID,
@@ -512,7 +512,7 @@ function start(context, log, gate, channel, core) {
     },
   };
 
-  /* Focus view, the pinned prompt and the colour of your own messages (agentPlus.chat.focusView, .pinPrompt,
+  /* Focus view, the pinned prompt and the colour of your own messages (agentTower.chat.focusView, .pinPrompt,
      .userMessageColor) go to every chat page as they change; a value set for the colour that is none gets a warning. */
   const view = {
     focus: () => vscode.workspace.getConfiguration(brand.prefix).get('focusView', false) === true,
@@ -533,7 +533,7 @@ function start(context, log, gate, channel, core) {
     on: () => vscode.workspace.getConfiguration(brand.prefix).get('conversationLinks', true) !== false,
     active: () => chats.size > 0,
     own: () => linkRows(),
-    openCore: (target) => vscode.commands.executeCommand('agentPlus.openConversation', target),
+    openCore: (target) => vscode.commands.executeCommand('agentTower.openConversation', target),
     openOwn: async (id, handOff) => {
       const p = manager.panelOf(id);
       if (p) { p.reveal(p.viewColumn); return true; }
@@ -547,7 +547,7 @@ function start(context, log, gate, channel, core) {
     if (e.affectsConfiguration(`${brand.prefix}.openCodeModels`)) for (const c of chats) c.postModels();
   }));
 
-  /* For the badge on a supervisor's message: its language setting (agentPlus.chat.supervisorBadgeLanguage), and
+  /* For the badge on a supervisor's message: its language setting (agentTower.chat.supervisorBadgeLanguage), and
      opening the supervisor's conversation. of() and onDidChange() give a conversation's supervisors, for drawing a
      message one of them sent; both work once createStewards() below has run. */
   let supervisorsOf = () => [];
@@ -654,7 +654,7 @@ function start(context, log, gate, channel, core) {
         bypassed: () => { try { return runsUnasked(); } catch (_) { return false; } },
         onDidChange: (fn) => {
           const mine = autoEdit.onDidChange((id) => { if (id === entry.id) fn(); });
-          const config = vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('agentPlus.chat.opencode')) fn(); });
+          const config = vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('agentTower.chat.opencode')) fn(); });
           return { dispose: () => { mine.dispose(); config.dispose(); } };
         },
       },
@@ -784,7 +784,7 @@ function start(context, log, gate, channel, core) {
   const drafts = new Map();
 
   /*
-   * Agent Plus's prefill: brings conversation `id` to the front in this window, opening its tab as openSession() does.
+   * Agent Tower's prefill: brings conversation `id` to the front in this window, opening its tab as openSession() does.
    */
   async function prefill(id, text, deadline) {
     const chatOf = () => [...chats].find((c) => c.conversation && c.conversation.id === id) || null;
@@ -819,7 +819,7 @@ function start(context, log, gate, channel, core) {
 
   /*
    * Whether this window's conversations run tools without asking. They ask first only under this extension's rules
-   * (agentPlus.chat.opencode.askPermissions, src/opencode/server.js asksFirst); Edit automatically still counts as
+   * (agentTower.chat.opencode.askPermissions, src/opencode/server.js asksFirst); Edit automatically still counts as
    * asking, since it allows only edits in the project folder and asks before commands. OpenCode's own policy is not
    * read here, and its built-in build agent runs tools unasked.
    */
@@ -1025,13 +1025,13 @@ function start(context, log, gate, channel, core) {
 
   /*
    * Until its page loads, VS Code names a chat tab restored after a reload by the last part of its resource, so the
-   * resource carries the title (agentplus-source uriOf). A conversation's title comes after its tab opened (OpenCode
+   * resource carries the title (agenttower-source uriOf). A conversation's title comes after its tab opened (OpenCode
    * names a new one after its first reply) or changes when it is renamed, so the tab is opened again under its title:
    * beside itself, where the old one closes, and only while it is in front and the conversation idle, which a page
    * reload then disturbs least. The draft in its box goes along; the conversation stays open throughout. The window
    * tests turn it on only where they check it, since it replaces the page the other steps hold.
    */
-  let retitling = !process.env.AGENT_PLUS_CHAT_TEST_CONTROL;
+  let retitling = !process.env.AGENT_TOWER_CHAT_TEST_CONTROL;
   let loadingTabs = false;
   const renaming = new Set();
   async function retitleTab(id) {
@@ -1061,7 +1061,7 @@ function start(context, log, gate, channel, core) {
   }));
 
   /*
-   * agentPlus.chat.loadRestoredTabs: each chat tab VS Code restored behind another is shown for a moment, which
+   * agentTower.chat.loadRestoredTabs: each chat tab VS Code restored behind another is shown for a moment, which
    * builds its page and opens its conversation (src/shared/load-tabs.js), a few seconds after the start so that the
    * window has settled. The tabs are not opened again under their titles meanwhile: that would move them under the
    * positions the loading goes through. With the setting off, only the tabs whose conversations have messages kept
@@ -1089,9 +1089,9 @@ function start(context, log, gate, channel, core) {
   /*
    * Replaces a tab restored after a reload whose conversation its program never kept (an engine's notKept error, which
    * Codex gives for one that had no message) with a new conversation of the same engine. The new one is temporary when
-   * Agent Plus still has the old one registered as temporary: the error's `temporary` says only how the old one was
-   * started, and Keep before its first message took it off Agent Plus's record. This window then registers the new one
-   * itself, as no create action answers its id to Agent Plus.
+   * Agent Tower still has the old one registered as temporary: the error's `temporary` says only how the old one was
+   * started, and Keep before its first message took it off Agent Tower's record. This window then registers the new one
+   * itself, as no create action answers its id to Agent Tower.
    */
   function replaceNotKept(id, e) {
     const tabs = chatTabs(id);
@@ -1109,7 +1109,7 @@ function start(context, log, gate, channel, core) {
   }
 
   /* Starts a conversation and opens its tab, or with `where` 'sidebar' shows it in the sidebar; resolves with its id, or
-     '' when either failed. A temporary one's id is returned even if its tab did not open: Agent Plus registers it and
+     '' when either failed. A temporary one's id is returned even if its tab did not open: Agent Tower registers it and
      later deletes it like any closed temporary conversation. */
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab' } = {}) {
     let s;
@@ -1285,7 +1285,7 @@ function start(context, log, gate, channel, core) {
     return closed;
   };
 
-  /* Deleting a session also removes its plan files and scratch folder, since Agent Plus only reads the plans folder and
+  /* Deleting a session also removes its plan files and scratch folder, since Agent Tower only reads the plans folder and
      nothing else clears them. */
   const removeConversation = (id) => backend.deleteSession(id).then(() => {
     const gone = workplan.removePlan(id);
@@ -1509,7 +1509,7 @@ function start(context, log, gate, channel, core) {
 
   /* On OpenCode 2 the rows are the roots among the records the session list read last, with the titles and the new
      conversations this window has; OpenCode 1 lists them over ACP. Only OpenCode's: they are listed under the OpenCode
-     source, and Agent Plus lists the Claude Code and Codex ones under theirs. */
+     source, and Agent Tower lists the Claude Code and Codex ones under theirs. */
   const openCodeOnly = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r && (r.engine || backend.engineOf(r.id) || 'opencode') === 'opencode');
   async function linkRows() {
     const found = await backend.detect().catch(() => null);
@@ -1528,7 +1528,7 @@ function start(context, log, gate, channel, core) {
     return rows.sort((a, b) => b.lastActiveAt - a.lastActiveAt).slice(0, LINK_ROWS);
   }
 
-  /* Agent Plus's session list (src/host/session-source.js): OpenCode's own records of this window's folders, and where
+  /* Agent Tower's session list (src/host/session-source.js): OpenCode's own records of this window's folders, and where
      else they are open. The sessions an `opencode run` created are kept in a file every window reads. */
   /* The conversation's detached commands and `opencode run`s; a run gets its session's id and title once that session
      is found. */
@@ -1641,9 +1641,9 @@ function start(context, log, gate, channel, core) {
     backend.onDidChangeSessions((e) => sessionSource.touched(e && e.sessionId)));
   sessionListChanged = () => sessionSource.changed();
 
-  /* Agent Plus. Everything above works the same when Agent Plus is not installed or turns down this registration. */
+  /* Agent Tower. Everything above works the same when Agent Tower is not installed or turns down this registration. */
   let logo;
-  link = ap.createAgentPlusSource({
+  link = ap.createAgentTowerSource({
     manager,
     isOwn: (id) => { const e = backend.engineOf(id); return !e || e === 'opencode'; },
     deliver: (id, text) => deliverHere(id, text),
@@ -1737,7 +1737,7 @@ function start(context, log, gate, channel, core) {
   let stateSoon = null;
   const stateChanged = () => { if (!stateSoon) stateSoon = setTimeout(() => { stateSoon = null; windows.write(); }, 250); };
   subs.push(manager.onDidChange(stateChanged), { dispose: () => { clearTimeout(stateSoon); windows.dispose(); } });
-  /* The window entry Agent Plus reads to see what other windows have open (src/shared/window-entries.js): this
+  /* The window entry Agent Tower reads to see what other windows have open (src/shared/window-entries.js): this
      window's open conversations and, as pageAt, when a chat page last reported in, to the half minute: the readers
      allow five minutes, and a page that reports in again within the same half minute leaves the entry as it was. It
      is offered when the conversations or the tabs change and every half minute; the publisher writes it when it has
@@ -1774,16 +1774,16 @@ function start(context, log, gate, channel, core) {
   subs.push(manager.onDidChange(() => writeEntry()), vscode.window.tabGroups.onDidChangeTabs(() => writeEntry()),
     { dispose: () => { clearInterval(entryTimer); for (const p of publishers.values()) windowEntries.withdraw(p.dir); publishers.clear(); } });
   writeEntry();
-  /* The token mode decides whether the conversations keep a brief, which Agent Plus reads with their list. */
-  subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('agentPlus.tokenMode')) link.changed(); }));
+  /* The token mode decides whether the conversations keep a brief, which Agent Tower reads with their list. */
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('agentTower.tokenMode')) link.changed(); }));
   subs.push(vscode.window.tabGroups.onDidChangeTabs(() => link.tabsChanged(activeTab())));
   subs.push(vscode.window.tabGroups.onDidChangeTabs(() => noteRename()));
-  const agentPlus = { accepted: false, code: 'pending', reason: '' };
+  const agentTower = { accepted: false, code: 'pending', reason: '' };
   const ownsOpenCode = !vscode.extensions.getExtension(OPENCODE_EXTENSION);
-  if (!ownsOpenCode) log('OpenCode Agent Plus is installed, so it stays Agent Plus\'s OpenCode source');
+  if (!ownsOpenCode) log('OpenCode Agent Plus is installed, so it stays Agent Tower\'s OpenCode source');
   const registered = (ownsOpenCode ? ap.register(link.source, { log, core })
     : Promise.resolve({ accepted: false, code: 'other', reason: 'OpenCode Agent Plus is the OpenCode source', registration: null })).then((r) => {
-    Object.assign(agentPlus, { accepted: r.accepted, code: r.code, reason: r.reason });
+    Object.assign(agentTower, { accepted: r.accepted, code: r.code, reason: r.reason });
     if (r.registration) {
       if (running) running.registration = r.registration; else r.registration.dispose();
       link.refocus();
@@ -1791,7 +1791,7 @@ function start(context, log, gate, channel, core) {
       links.attach(r.core);
       stewards.attach(r.core);
       unwatched.attach(r.core);
-      /* Agent Plus reads the features again with the next list it builds. */
+      /* Agent Tower reads the features again with the next list it builds. */
       if (temps.attach(r.core)) sessionSource.changed();
     } else if (core) {
       /* With no OpenCode source registered from here, the pages still show the plans and links that other sources
@@ -1799,9 +1799,9 @@ function start(context, log, gate, channel, core) {
       planBar.attach(core);
       links.attach(core);
     }
-    return vscode.commands.executeCommand('setContext', CONTEXT_AGENT_PLUS, r.accepted);
-  }).catch((e) => log(`Agent Plus registration failed: ${(e && e.message) || e}`));
-  /* Registers these pages' Claude Code and Codex conversations with Agent Plus, for each agent whose own extension is
+    return vscode.commands.executeCommand('setContext', CONTEXT_AGENT_TOWER, r.accepted);
+  }).catch((e) => log(`Agent Tower registration failed: ${(e && e.message) || e}`));
+  /* Registers these pages' Claude Code and Codex conversations with Agent Tower, for each agent whose own extension is
      not installed. The window tests give the two ids up while stand-ins of Claude Code Plus and Codex Plus register
      them, and take them back after (engineSources in the tests' handle). */
   let engineSources = null;
@@ -1860,14 +1860,14 @@ function start(context, log, gate, channel, core) {
     subs.push(require('./src/host/claude-keep').createClaudeKeep({ core, engine: () => backend.engine('claude'),
       folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
       listSessions: async (folders) => ((await backend.listSessions({ folders })) || []).filter((r) => r && r.engine === 'claude'),
-      marginDays: () => vscode.workspace.getConfiguration('agentPlus.sessions').get('claudeCleanupMarginDays'),
+      marginDays: () => vscode.workspace.getConfiguration('agentTower.sessions').get('claudeCleanupMarginDays'),
       trusted: () => vscode.workspace.isTrusted !== false, log }));
   }
 
   running = { manager, backend, registration: null };
   log(`activated ${context.extension ? context.extension.packageJSON.version : ''}`.trim());
-  if (process.env.AGENT_PLUS_CHAT_TEST_CONTROL) {
-    return { agentPlus, registered, conversations: () => manager.list(), sessions: () => backend.listSessions().then((rows) => rows.map((r) => { const here = manager.snapshot(r.id); return { ...r, title: (here && here.title) || r.title }; })), isChild: (id) => backend.isChild(id),
+  if (process.env.AGENT_TOWER_CHAT_TEST_CONTROL) {
+    return { agentTower, registered, conversations: () => manager.list(), sessions: () => backend.listSessions().then((rows) => rows.map((r) => { const here = manager.snapshot(r.id); return { ...r, title: (here && here.title) || r.title }; })), isChild: (id) => backend.isChild(id),
       source: link.source, locks: () => locks.held(), settings: () => settings.options(), ready: settings.ready, windowFile: windows.file,
       send: (id, text) => manager.send(id, text), rename: (id, title) => renameConversation(id, title).then(() => true), snapshot: (id) => manager.snapshot(id), replyFile: (id) => replies.fileOf(id),
       modelFile: (id) => modelFiles.fileOf(id),
@@ -1883,7 +1883,7 @@ function start(context, log, gate, channel, core) {
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),
       loadRestored: () => loadRestored(),
       engineSources: { dispose: () => stopEngineSources(), start: () => startEngineSources() },
-      /* The same for the OpenCode source: Agent Plus's own window tests give its id to a stand-in of OpenCode Agent
+      /* The same for the OpenCode source: Agent Tower's own window tests give its id to a stand-in of OpenCode Agent
          Plus. The plan bar, the links and the rest attached at the first registration stay attached. */
       openCodeSource: {
         dispose: () => {
@@ -1929,7 +1929,7 @@ function deactivate() {
   /* In the conversation host they go on, and the next window shows them again. */
   const abort = backend.usesHost ? false : (id) => { try { return backend.engineOf(id) !== 'claude'; } catch (_) { return true; } };
   try { manager.disposeAll({ abort }); } catch (_) { /* the window is going anyway */ }
-  try { if (registration) registration.dispose(); } catch (_) { /* Agent Plus is going too */ }
+  try { if (registration) registration.dispose(); } catch (_) { /* Agent Tower is going too */ }
   return backend.dispose();
 }
 

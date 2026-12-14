@@ -17,9 +17,9 @@ const fake = require('./fake-vscode');
 const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
 fake.install(vscode);
-process.env.AGENT_PLUS_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext-second-page-'));
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext-second-page-'));
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
 test.after(() => extension.deactivate());
@@ -30,7 +30,7 @@ const context = {
   secrets: control.secrets,
   extensionPath: ROOT,
   extensionUri: vscode.Uri.file(ROOT),
-  globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_PLUS_CHAT_HOME, 'storage')),
+  globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_TOWER_CHAT_HOME, 'storage')),
   globalState: memento(new Map()),
   workspaceState: memento(new Map()),
   extension: { packageJSON: { version: '0.0.1' } },
@@ -46,14 +46,14 @@ const until = async (fn, ms = 10000) => {
 const reset = (p) => p.webview.posted.filter((m) => m.type === 'reset').pop();
 
 test('a second page for an open conversation shows the turns this window ran in it', async () => {
-  control.state.config['agentPlus.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
   const api = extension.activate(context);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
-  await control.state.handlers['agentPlus.chat.newConversation']();
-  const id = opened[0].slice('agentpluschat-session:/'.length).split('/')[0];
-  const provider = control.state.editors['agentPlus.chat.chat'].provider;
-  const uri = vscode.Uri.from({ scheme: 'agentpluschat-session', path: `/${id}` });
+  await control.state.handlers['agentTower.chat.newConversation']();
+  const id = opened[0].slice('agenttowerchat-session:/'.length).split('/')[0];
+  const provider = control.state.editors['agentTower.chat.chat'].provider;
+  const uri = vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}` });
   const first = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(uri), first);
   first.fromPage({ type: 'ready' });

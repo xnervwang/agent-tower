@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The uninstall hook (src/uninstall.js): package.json names it and the package carries it; it loads in plain Node; and it
- * removes Agent Plus's work plan plugin from Codex only from the last copy on the machine, only while the switch record
- * gives the plugin to Agent Plus, and only when Codex holds the plugin, saying where the plans went or why nothing was
+ * removes Agent Tower's work plan plugin from Codex only from the last copy on the machine, only while the switch record
+ * gives the plugin to Agent Tower, and only when Codex holds the plugin, saying where the plans went or why nothing was
  * removed.
  */
 const cp = require('child_process');
@@ -33,23 +33,23 @@ module.exports = async ({ eq, note, tmp, root }) => {
   try {
     const { run } = require(path.join(root, 'src', 'uninstall.js'));
     const record = require(path.join(root, 'src', 'switch-record.js'));
-    const ID = 'xnervwang.agent-plus';
+    const ID = 'xnervwang.agent-tower';
 
     /* An extensions folder holding this copy, marked for deletion as an editor marks the folder it is uninstalling, and a
        switch record whose codex part is `state`. */
-    const setUp = (name, { state = 'agent-plus', marked = true, otherEditor = false } = {}) => {
+    const setUp = (name, { state = 'agent-tower', marked = true, otherEditor = false } = {}) => {
       const base = tmp(name);
       const home = path.join(base, 'home');
       const exts = path.join(home, '.vscode-server', 'extensions');
       const ext = path.join(exts, `${ID}-1.27.0`);
       fs.mkdirSync(ext, { recursive: true });
-      fs.writeFileSync(path.join(ext, 'package.json'), JSON.stringify({ publisher: 'xnervwang', name: 'agent-plus', version: '1.27.0' }));
+      fs.writeFileSync(path.join(ext, 'package.json'), JSON.stringify({ publisher: 'xnervwang', name: 'agent-tower', version: '1.27.0' }));
       if (marked) fs.writeFileSync(path.join(exts, '.obsolete'), JSON.stringify({ [`${ID}-1.27.0`]: true }));
       if (otherEditor) fs.mkdirSync(path.join(home, '.vscode-insiders', 'extensions', `${ID}-1.26.0`), { recursive: true });
-      const agentPlusHome = path.join(home, '.agent-plus');
-      fs.mkdirSync(agentPlusHome, { recursive: true });
-      if (state) fs.writeFileSync(path.join(agentPlusHome, record.FILE), JSON.stringify({ format: 1, parts: { codex: { state } } }));
-      return { home, ext, agentPlusHome, env: { PATH: '', CODEX_HOME: path.join(base, 'codex') } };
+      const agentTowerHome = path.join(home, '.agent-tower');
+      fs.mkdirSync(agentTowerHome, { recursive: true });
+      if (state) fs.writeFileSync(path.join(agentTowerHome, record.FILE), JSON.stringify({ format: 1, parts: { codex: { state } } }));
+      return { home, ext, agentTowerHome, env: { PATH: '', CODEX_HOME: path.join(base, 'codex') } };
     };
     /* Stand-ins for the plugin's files and for Codex: what Codex holds, and what removing it answers. */
     const stand = (versions, answer) => {
@@ -71,25 +71,25 @@ module.exports = async ({ eq, note, tmp, root }) => {
     {
       const u = setUp('uninstall-last');
       const s = stand(['1.0.0'], { kept: '/backup/plans-x/codex' });
-      const said = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentPlusHome: u.agentPlusHome, ...s.opts });
+      const said = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...s.opts });
       eq([said, s.calls, s.lines], ['removed',
-        [['installedVersions', u.env.CODEX_HOME], ['open', u.env.CODEX_HOME, u.agentPlusHome], ['uninstallPlugin']],
+        [['installedVersions', u.env.CODEX_HOME], ['open', u.env.CODEX_HOME, u.agentTowerHome], ['uninstallPlugin']],
         [`removed the work plan plugin from ${u.env.CODEX_HOME}; its plans were copied to /backup/plans-x/codex`]],
       'the last copy removes the plugin from the CODEX_HOME it runs with, and says where the plans were copied');
     }
 
     {
       const u = setUp('uninstall-failed');
-      const s = stand(['1.0.0'], new Error('config.toml still lists the agent-plus marketplace'));
-      const said = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentPlusHome: u.agentPlusHome, ...s.opts });
-      eq([said, s.lines], ['failed', [`the work plan plugin was not removed from ${u.env.CODEX_HOME}: config.toml still lists the agent-plus marketplace`]],
+      const s = stand(['1.0.0'], new Error('config.toml still lists the agent-tower marketplace'));
+      const said = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...s.opts });
+      eq([said, s.lines], ['failed', [`the work plan plugin was not removed from ${u.env.CODEX_HOME}: config.toml still lists the agent-tower marketplace`]],
         'a removal Codex refuses is said, not thrown');
     }
 
     const leftAlone = async (name, setup, versions = ['1.0.0']) => {
       const u = setUp(name, setup);
       const s = stand(versions, { kept: '' });
-      const said = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentPlusHome: u.agentPlusHome, ...s.opts });
+      const said = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...s.opts });
       return [said, s.calls.some((c) => c[0] === 'open')];
     };
     eq(await leftAlone('uninstall-other-editor', { otherEditor: true }), ['other copies', false],
@@ -115,15 +115,15 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const env = { ...u.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, FAKE_CODEX_EXTRA: path.join(root, 'test', 'fake-codex', 'plugin.js') };
       fs.mkdirSync(u.env.CODEX_HOME, { recursive: true });
       const { localOpener } = require(path.join(root, 'chat', 'src', 'host', 'codex-work-plan.js'));
-      await localOpener({ env, home: u.agentPlusHome })((e) => e.installPlugin({ python: null }));
+      await localOpener({ env, home: u.agentTowerHome })((e) => e.installPlugin({ python: null }));
       const plan = path.join(names.planDir(u.env.CODEX_HOME), '01a2b3c4-0000-7000-8000-000000000001.json');
       fs.mkdirSync(path.dirname(plan), { recursive: true });
       fs.writeFileSync(plan, '{"nodes":[{"title":"kept"}]}');
       const installed = fs.existsSync(names.cacheDir(u.env.CODEX_HOME));
       const lines = [];
-      const said = await run({ extensionPath: u.ext, env, home: u.home, agentPlusHome: u.agentPlusHome, log: (l) => lines.push(l) });
-      const backups = (() => { try { return fs.readdirSync(names.backupRoot(u.agentPlusHome)); } catch (_) { return []; } })();
-      const copied = backups.length === 1 && fs.existsSync(path.join(names.backupRoot(u.agentPlusHome), backups[0], 'codex', path.basename(plan)));
+      const said = await run({ extensionPath: u.ext, env, home: u.home, agentTowerHome: u.agentTowerHome, log: (l) => lines.push(l) });
+      const backups = (() => { try { return fs.readdirSync(names.backupRoot(u.agentTowerHome)); } catch (_) { return []; } })();
+      const copied = backups.length === 1 && fs.existsSync(path.join(names.backupRoot(u.agentTowerHome), backups[0], 'codex', path.basename(plan)));
       eq([installed, said, fs.existsSync(names.cacheDir(u.env.CODEX_HOME)), copied, /its plans were copied to /.test(lines.join('\n'))],
         [true, 'removed', false, true, true], 'with the codex on PATH, the hook removes the plugin the window installed and copies its plans first');
     }

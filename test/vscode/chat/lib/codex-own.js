@@ -7,7 +7,7 @@
  * What a Codex conversation shows that other agents' do not, for test/vscode/chat/run.js after its other steps: the
  * view model's items for a made-up Codex turn (chat/src/ui/view-model.js), posted to the page of a new conversation
  * the way the extension posts them. Codex's own rows (a review, a hook that blocked, a proposed plan, a whole turn's
- * diff, a warning), the folded hook feedback and Agent Plus notice, the wake-up badge, a plan update's explanation,
+ * diff, a warning), the folded hook feedback and Agent Tower notice, the wake-up badge, a plan update's explanation,
  * and a permission request with Codex's answers in its order, which a number key answers.
  */
 const path = require('path');
@@ -44,7 +44,7 @@ function viewOf(now, first = false) {
   ];
   const second = [
     { type: 'userMessage', text: 'Stop hook: the lint still fails.\nRun npm run lint and fix it.', synthetic: true, hook: true, at: at(20) },
-    { type: 'userMessage', text: 'Agent Plus notice, not a message from the user:\nThe command `make serve` this conversation left running has ended.', synthetic: true, at: at(20) },
+    { type: 'userMessage', text: 'Agent Tower notice, not a message from the user:\nThe command `make serve` this conversation left running has ended.', synthetic: true, at: at(20) },
     { type: 'userMessage', text: `${WAKEUP}Check the build again.`, at: at(20) },
     { type: 'turnStart', turnId: 'cx2', at: at(20) },
     { type: 'toolCall', id: 'cxc9', name: 'exec_command', input: { command: 'git push origin dev' }, at: at(21) },
@@ -72,7 +72,7 @@ function readPage() {
 /* t: { page, call, check, shot, until, sleep, frameWith } */
 async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith } = t;
-  await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentPlus.chat.newConversation");').catch(() => {});
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
   await sleep(1500);
   const chat = await frameWith(page, '#input', 20000);
   if (!check(!!chat, 'a new conversation opens for the rows of a Codex conversation')) return;
@@ -99,14 +99,14 @@ async function run(t) {
   await post(viewOf(now));
   const later = await until(async () => { const r = await chat.evaluate(readPage); return r.answers.length ? r : null; }, 10000);
   if (!check(!!later, "the page draws the second turn's request with its answers", await chat.evaluate(readPage))) return;
-  check(later.asides.length === 2 && /^Hook feedback: Stop hook: the lint still fails\.$/.test(later.asides[0]) && /^Agent Plus notice: The command `make serve`/.test(later.asides[1]),
-    "a hook's feedback and an Agent Plus notice are each one folded grey line", later.asides);
+  check(later.asides.length === 2 && /^Hook feedback: Stop hook: the lint still fails\.$/.test(later.asides[0]) && /^Agent Tower notice: The command `make serve`/.test(later.asides[1]),
+    "a hook's feedback and an Agent Tower notice are each one folded grey line", later.asides);
   check(later.wake === 'Scheduled wake-up', "the wake-up's message has its badge", later.wake);
   check(later.answers.map((a) => `${a.key} ${a.id}`).join(', ') === CHOICES.map((c, i) => `${i + 1} ${c.id}`).join(', ') && /^Press 1 to 5 to answer/.test(later.hint) && /^in repo/.test(later.where),
     "the request offers Codex's five answers in its order, numbered 1 to 5, and names the folder the command runs in", { answers: later.answers, hint: later.hint, where: later.where });
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
   await shot('cx2-codex-answers', { features: ['codex own rows'], part: '#workbench\\.parts\\.editor',
-    expect: 'Two grey lines "Hook feedback: Stop hook: the lint still fails." and "Agent Plus notice: The command `make serve` ...", then the message "Check the build again." with a "Scheduled wake-up" badge after its time. Right above the message box the request "Allow shell?" for git push origin dev, "in repo /w", and five numbered answers in Codex\'s order, the first highlighted, with "Press 1 to 5 to answer" under them.' });
+    expect: 'Two grey lines "Hook feedback: Stop hook: the lint still fails." and "Agent Tower notice: The command `make serve` ...", then the message "Check the build again." with a "Scheduled wake-up" badge after its time. Right above the message box the request "Allow shell?" for git push origin dev, "in repo /w", and five numbered answers in Codex\'s order, the first highlighted, with "Press 1 to 5 to answer" under them.' });
   await chat.evaluate(() => { const b = document.activeElement; if (b && b.blur) b.blur(); });
   await page.keyboard.press('3');
   const answered = await until(async () => { const r = await chat.evaluate(readPage); return r.answers.length && r.answers.every((a) => a.off) ? r : null; }, 5000);

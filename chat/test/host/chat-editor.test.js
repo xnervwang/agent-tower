@@ -15,7 +15,7 @@ fake.install(vscode);
 const { ChatEditorProvider } = require('../../src/host/chat-editor');
 const { createSessionManager } = require('../../src/host/session-manager');
 const { createLocks } = require('../../src/host/locks');
-const { uriOf } = require('../../src/host/agentplus-source');
+const { uriOf } = require('../../src/host/agenttower-source');
 
 const A = '3f2b6c1e-0000-4000-8000-00000000000a';
 
@@ -115,7 +115,7 @@ test('while this window takes back its own conversation, the tab says it is open
 test('a URI that names no conversation, and a tab closed while it opened', async () => {
   const s = setup();
   const bad = control.panel();
-  await open(s.provider, vscode.Uri.from({ scheme: 'agentpluschat-session', path: '/../x' }), bad);
+  await open(s.provider, vscode.Uri.from({ scheme: 'agenttowerchat-session', path: '/../x' }), bad);
   assert.match(bad.webview.html, /has no valid conversation id/);
 
   const panel = control.panel();
@@ -144,7 +144,7 @@ test("a tab gets its conversation's known title before the conversation opens, a
 });
 
 test("a tab's resource holds the session id, then the title, and the id still reads back from it", () => {
-  const { sessionOfUri } = require('../../src/host/agentplus-source');
+  const { sessionOfUri } = require('../../src/host/agenttower-source');
   const u = uriOf(A, 'Fix the build / tests\nnow');
   assert.strictEqual(u.path, `/${A}/Fix the build \u2215 tests now`);
   assert.strictEqual(sessionOfUri(u), A);

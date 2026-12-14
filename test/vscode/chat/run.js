@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * node test/vscode/chat/run.js --local --vscode <executable> --out <dir> [--vsix <Agent Plus .vsix>]
+ * node test/vscode/chat/run.js --local --vscode <executable> --out <dir> [--vsix <Agent Tower .vsix>]
  *   [--backend fake|opencode] [--opencode <executable>] [--model <provider/model>] [--aws-profile <name>]
  *   [--aws-region <region>] [--deps <folder with node_modules>] [--fonts <fonts.conf>]
  *   [--restricted | --steward | --title-order [--claude-code <id or .vsix>] [--codex <id or .vsix>]]
- * CI=true node test/vscode/chat/run.js --out <dir> --vsix <Agent Plus .vsix> [--cache <folder>] [--restricted]
+ * CI=true node test/vscode/chat/run.js --out <dir> --vsix <Agent Tower .vsix> [--cache <folder>] [--restricted]
  *
- * The window test of Agent Plus's chat pages (chat/). Packs Agent Plus (build/pack.sh), or uses the .vsix given with
+ * The window test of Agent Tower's chat pages (chat/). Packs Agent Tower (build/pack.sh), or uses the .vsix given with
  * --vsix, installs it into a profile of its own, starts that VS Code (under xvfb-run on Linux) and goes through the
  * steps below, saving a screenshot of each to <out>/shots with a look.json that shared/test/vscode/LOOK.md explains.
  * `fake` (the default) puts chat/test/vscode/fake-backend.js behind the chat's OpenCode engine; `opencode` uses the
@@ -18,7 +18,7 @@
  * left out), for a run against a real model. With OpenCode 2 the page's mode and effort pickers are switched and the
  * next turns checked against what OpenCode recorded, a subagent's session stays out of the list and the turn OpenCode
  * starts after the subagent finishes shows in the page, the model adds a row to the work plan with the plugin's tool
- * and Agent Plus's Work plan view shows it, and with the token mode switched to Interface the next message gets no
+ * and Agent Tower's Work plan view shows it, and with the token mode switched to Interface the next message gets no
  * plan; then a command picked from the / list compacts the conversation, a pasted image (with Claude Haiku 4.5), a file
  * picked with @ and an editor selection go with a message, a subagent's progress shows on its card, and the question
  * tool's form is answered in the page; the plan bar shows the plan's row and opens the Work plan view, the conversation
@@ -28,15 +28,15 @@
  * back, then for real, in a workspace with an empty git repository so OpenCode can restore files), a reply shows a
  * local image, a shell command moved to the background shows on the background pill until it ends, Esc stops a turn,
  * the info box and the MCP list show, and a fork opens from the tab's menu, listed beside the conversation in Agent
- * Plus's session list. After the reload a replayed message keeps the time it was sent, and when a reload stops a turn
+ * Tower's session list. After the reload a replayed message keeps the time it was sent, and when a reload stops a turn
  * that waits on a request, one notification says so. A supervisor's message delivered through the source goes into the
  * conversation past the draft in the message box, waits in the queue during a turn, and shows its badge in both
  * languages, both themes and a narrow log (lib/supervisor-message.js). On the fake backend, a conversation led by a
  * stand-in supervisor with a plan row waiting on the build is checked with the clock set ahead: its lead is told after
  * half an hour idle and an hour later, not while a background command runs, and not for a row waiting on the user; its
  * plan bar names the lead in English, in Chinese and in a narrow bar (lib/unwatched.js). The source's logo is shot on
- * Agent Plus's rows once a second source is registered (Agent Plus draws a source's logo only then). The fake run goes
- * through Agent Plus's session list with the chat's conversations (lib/session-list.js): their rows, dots and stripes,
+ * Agent Tower's rows once a second source is registered (Agent Tower draws a source's logo only then). The fake run goes
+ * through Agent Tower's session list with the chat's conversations (lib/session-list.js): their rows, dots and stripes,
  * the actions OpenCode carries out, Recently closed, Find Conversation, the New bar, Account & usage, and the look in
  * both themes and a narrow side bar. One started from the New bar's hourglass is temporary: it has the hourglass on its
  * tab, stays out of that list, and is deleted from the notification that comes when its tab closes (lib/temporary.js).
@@ -45,10 +45,10 @@
  * message_conversation tool, stand-ins for Claude Code Plus's and Codex Plus's conversations message it too
  * (lib/messages.js). On the fake backend too, one of the chat's conversations supervises another: it calls
  * supervise_list and supervise_relay, the test plays the Claude Code Plus window that takes the request and has Agent
- * Plus confirm it with the chat, and the other conversation shows it as a message its supervisor sent for the user
- * (lib/supervisors.js). Agent Plus's closeConversation() closes an idle conversation's tab, and a busy one's only when
+ * Tower confirm it with the chat, and the other conversation shows it as a message its supervisor sent for the user
+ * (lib/supervisors.js). Agent Tower's closeConversation() closes an idle conversation's tab, and a busy one's only when
  * the call is confirmed; resumeConversation() then reopens the idle one with a message, and the conversation replies
- * (lib/conversation-actions.js). Agent Plus's setModel() moves a conversation to another model and effort: its picker
+ * (lib/conversation-actions.js). Agent Tower's setModel() moves a conversation to another model and effort: its picker
  * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). Last, the
  * Command Palette's commands no other step runs (lib/palette.js), Deny and Allow in This Project in a diff's title
  * bar (lib/diff-answers.js), and a conversation in the chat page in the side bar (lib/sidebar.js).
@@ -56,8 +56,8 @@
  * and test/parts/77-ui-features.js checks it against them. With OpenCode 1 the notice that
  * the work plan needs OpenCode 2 is shown once, the / and @ lists, question forms and compaction line show only what it
  * offers, and its tab offers Fork but not Rename. The plugin writes what it does to <out>/plugin.jsonl
- * (AGENT_PLUS_CHAT_PLAN_LOG). After its own steps, the fake run also goes through the OpenCode 2 steps: with
- * AGENT_PLUS_CHAT_FAKE_DEMO=1 the fake backend answers the same prompts (fake-backend.js PROMPTS), and lib/gap-ci.js
+ * (AGENT_TOWER_CHAT_PLAN_LOG). After its own steps, the fake run also goes through the OpenCode 2 steps: with
+ * AGENT_TOWER_CHAT_FAKE_DEMO=1 the fake backend answers the same prompts (fake-backend.js PROMPTS), and lib/gap-ci.js
  * reads what it recorded where OpenCode's own record is read. Its plan row is a plan file the test writes; the plugin's
  * own steps (its tool, its injection) are left to the real runs. Before the reload three chat tabs are open, one behind
  * another and one in a split to the right; after it each is back in its group with its own conversation. --restricted
@@ -66,7 +66,7 @@
  * source names a lead and an observer for the conversation, and the model hands messages to the lead while the lead
  * changes, is closed and goes away, until the stand-in names no supervisor. --title-order runs
  * test/vscode/chat/lib/title-order.js instead, on the fake backend, with Claude Code and Codex installed; it checks
- * where their editor title buttons and the chat's land. AGENT_PLUS_CHAT_UI_STEPS, a regular expression of the step
+ * where their editor title buttons and the chat's land. AGENT_TOWER_CHAT_UI_STEPS, a regular expression of the step
  * names in test/vscode/chat/lib/steps.js, takes only the steps it matches and the earlier ones they rely on; each step
  * prints its name as it starts. A pattern that matches none of them runs none (the vscode workflow passes the same
  * pattern to test/vscode/run.js). A failed check keeps a screenshot and each frame's visible text in <out>/failures,
@@ -92,9 +92,9 @@ const LOCAL = has('--local');
 const EXE = flag('--vscode');
 const VSIX = flag('--vsix');
 const CACHE = flag('--cache');
-/* The same VS Code as the local runs use; AGENT_PLUS_CHAT_VSCODE_VERSION sets another for a CI=true run, such as stable. */
-const VSCODE_VERSION = process.env.AGENT_PLUS_CHAT_VSCODE_VERSION || '1.147.0';
-const OUT = path.resolve(flag('--out', path.join(os.tmpdir(), `agent-plus-chat-ui-${Date.now()}`)));
+/* The same VS Code as the local runs use; AGENT_TOWER_CHAT_VSCODE_VERSION sets another for a CI=true run, such as stable. */
+const VSCODE_VERSION = process.env.AGENT_TOWER_CHAT_VSCODE_VERSION || '1.147.0';
+const OUT = path.resolve(flag('--out', path.join(os.tmpdir(), `agent-tower-chat-ui-${Date.now()}`)));
 const BACKEND = flag('--backend', 'fake');
 const OPENCODE = flag('--opencode');
 const MODEL = flag('--model', BACKEND === 'fake' ? 'fake/fake-small' : 'amazon-bedrock/us.xai.grok-4.7');
@@ -104,7 +104,7 @@ const FONTS = flag('--fonts');
 const RESTRICTED = has('--restricted');
 const STEWARD_RUN = has('--steward');
 const TITLE_ORDER = has('--title-order');
-const ID = 'xnervwang.agent-plus';
+const ID = 'xnervwang.agent-tower';
 const HAIKU = 'amazon-bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0';
 
 /* A PNG of one colour, for the paste step. */
@@ -192,7 +192,7 @@ function writeSettings(user, extra) {
     'telemetry.telemetryLevel': 'off', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'update.mode': 'none',
     'workbench.startupEditor': 'none', 'workbench.tips.enabled': false, 'security.workspace.trust.enabled': false,
     'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'git.enabled': false,
-    'window.dialogStyle': 'custom', 'workbench.editor.wrapTabs': true, 'agentPlus.webviewRequestLimit': 'leave',
+    'window.dialogStyle': 'custom', 'workbench.editor.wrapTabs': true, 'agentTower.webviewRequestLimit': 'leave',
     'workbench.secondarySideBar.defaultVisibility': 'hidden',
     /* Draws context menus in the page on macOS too, as on Linux and Windows, so that a tab's menu can be read and
        clicked. */
@@ -233,19 +233,19 @@ async function main() {
   if (STEWARD_RUN && (RESTRICTED || BACKEND === 'fake')) throw new Error('--steward needs --backend opencode, and not --restricted');
   /* The steps this run takes (lib/steps.js), or null for all of them. */
   const RUN = RESTRICTED ? 'restricted' : STEWARD_RUN ? 'steward' : TITLE_ORDER ? 'title-order' : '';
-  const only = process.env.AGENT_PLUS_CHAT_UI_STEPS || '';
+  const only = process.env.AGENT_TOWER_CHAT_UI_STEPS || '';
   const picked = stepFilter.chosen(only, RUN);
   if (picked && !picked.size) {
-    console.log(`  note  AGENT_PLUS_CHAT_UI_STEPS (${only}) picks none of this run's steps; nothing to run`);
+    console.log(`  note  AGENT_TOWER_CHAT_UI_STEPS (${only}) picks none of this run's steps; nothing to run`);
     return;
   }
-  if (picked) console.log(`  note  AGENT_PLUS_CHAT_UI_STEPS (${only}) picks ${[...picked].join(', ')}`);
+  if (picked) console.log(`  note  AGENT_TOWER_CHAT_UI_STEPS (${only}) picks ${[...picked].join(', ')}`);
   const playwright = need('playwright-core');
   const exe = EXE || await need('@vscode/test-electron').downloadAndUnzipVSCode({ version: VSCODE_VERSION,
-    cachePath: path.resolve(CACHE || path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'agent-plus-chat-vscode')) });
+    cachePath: path.resolve(CACHE || path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'agent-tower-chat-vscode')) });
 
   /* Resolved, since macOS's temporary folder is a link and Windows's can come in its short 8.3 form. */
-  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'agent-plus-chat-ui-')));
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'agent-tower-chat-ui-')));
   const shots = path.join(OUT, 'shots');
   fs.mkdirSync(shots, { recursive: true });
   const p = { exts: path.join(root, 'exts'), user: path.join(root, 'user'), folder: path.join(root, 'ws'), control: path.join(root, 'ctl'),
@@ -262,12 +262,12 @@ async function main() {
 
   /* build/pack.sh writes build/<publisher>.<name>-<version>.vsix and prints its path last. */
   let vsix = VSIX ? path.resolve(VSIX) : '';
-  if (VSIX) console.log(`Agent Plus from ${vsix}`);
+  if (VSIX) console.log(`Agent Tower from ${vsix}`);
   else {
     const pack = cp.spawnSync('bash', [path.join(ROOT, 'build', 'pack.sh')], { encoding: 'utf8' });
     if (pack.status !== 0) throw new Error(`packing failed: ${pack.stderr}`);
     vsix = pack.stdout.trim().split('\n').pop();
-    console.log(`Agent Plus packed to ${vsix}`);
+    console.log(`Agent Tower packed to ${vsix}`);
   }
 
   /*
@@ -294,12 +294,12 @@ async function main() {
   /* CODEX_HOME is the run's own in both backends, the real one keeping the real home included: a codex on PATH, and
      Codex's work plan plugin the window may install, then see only this run's folder. */
   const env = cleanEnv(real ? '' : p.home, {
-    AGENT_PLUS_CHAT_HOME: p.agentHome, AGENT_PLUS_CHAT_TEST_CONTROL: '1', CODEX_HOME: p.codexHome, ...xdgEnv, ...(FONTS ? { FONTCONFIG_FILE: path.resolve(FONTS) } : {}),
-    ...(real ? { AGENT_PLUS_CHAT_PLAN_LOG: planLog } : {}),
-    ...(real ? {} : { AGENT_PLUS_CHAT_TEST_BACKEND: path.join(ROOT, 'chat', 'test', 'vscode', 'fake-backend.js') }),
+    AGENT_TOWER_CHAT_HOME: p.agentHome, AGENT_TOWER_CHAT_TEST_CONTROL: '1', CODEX_HOME: p.codexHome, ...xdgEnv, ...(FONTS ? { FONTCONFIG_FILE: path.resolve(FONTS) } : {}),
+    ...(real ? { AGENT_TOWER_CHAT_PLAN_LOG: planLog } : {}),
+    ...(real ? {} : { AGENT_TOWER_CHAT_TEST_BACKEND: path.join(ROOT, 'chat', 'test', 'vscode', 'fake-backend.js') }),
     /* What OpenCode 2 offers (modes, efforts, commands, attachments, rewinding), for the steps the fake run shares with
        the real ones; Restricted Mode's run keeps the plain fake. */
-    ...(real || RESTRICTED ? {} : { AGENT_PLUS_CHAT_FAKE_DEMO: '1' }),
+    ...(real || RESTRICTED ? {} : { AGENT_TOWER_CHAT_FAKE_DEMO: '1' }),
   });
   if (real) for (const k of Object.keys(env)) if (/^AWS_/.test(k)) delete env[k];
   if (!real && process.platform === 'win32') for (const k of ['APPDATA', 'LOCALAPPDATA']) fs.mkdirSync(env[k], { recursive: true });
@@ -311,8 +311,8 @@ async function main() {
   }
   console.log(code(['--list-extensions', '--show-versions', `--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`], env).out);
   /* The steps run with the engines in the window; lib/agent-host.js turns the conversation host on for its own. */
-  writeSettings(p.user, { 'agentPlus.chat.model': MODEL, 'agentPlus.chat.runInBackground': false, ...(OPENCODE ? { 'agentPlus.chat.opencode.path': OPENCODE } : {}),
-    ...(real ? { 'agentPlus.chat.bedrock.profile': AWS.profile, 'agentPlus.chat.bedrock.region': AWS.region } : {}), ...(RESTRICTED ? restricted.TRUST_SETTINGS : {}) });
+  writeSettings(p.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.runInBackground': false, ...(OPENCODE ? { 'agentTower.chat.opencode.path': OPENCODE } : {}),
+    ...(real ? { 'agentTower.chat.bedrock.profile': AWS.profile, 'agentTower.chat.bedrock.region': AWS.region } : {}), ...(RESTRICTED ? restricted.TRUST_SETTINGS : {}) });
 
   const steps = [];
   let failed = 0, passed = 0, skipped = 0;
@@ -371,7 +371,7 @@ async function main() {
     await item.locator('.codicon-notifications-clear').first().dispatchEvent('click').catch(() => {});
     agentHostCleared++;
   };
-  /* A first install asks for a token mode a few seconds after the start (src/token-choice.js in Agent Plus), since the
+  /* A first install asks for a token mode a few seconds after the start (src/token-choice.js in Agent Tower), since the
      chat pages put the work plan plugin in their agents. No step answers it, and it would sit over the chat pages in the
      pictures, so it is closed with its own button, which leaves the mode at its default. */
   const ASK_TOKEN = 'Some features add text to the agent\'s context and use tokens.';
@@ -485,7 +485,7 @@ async function main() {
 
   /* The chat page's links to other conversations: [{ session, source, text, tip }]. */
   const convLinks = (f) => f.evaluate(() => [...document.querySelectorAll('#log a.conv-link')].map((a) => ({ session: a.dataset.session, source: a.dataset.source, text: a.textContent, tip: a.title })));
-  const activeUri = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agentpluschat-session:/" + t.input.uri.path.split("/")[1] : null;');
+  const activeUri = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agenttowerchat-session:/" + t.input.uri.path.split("/")[1] : null;');
   const closeChat = (id) => call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg);
     await vscode.window.tabGroups.close(tabs); return true;`, id).catch(() => false);
   /* Clicks the page's last link to conversation `id`; resolves to the id of the chat tab in front after the click. */
@@ -494,7 +494,7 @@ async function main() {
       const l = document.getElementById('log');
       if (a) l.scrollTop += a.getBoundingClientRect().top - l.getBoundingClientRect().top - l.clientHeight / 2; }, id);
     await f.click(`#log a.conv-link[data-session="${id}"] >> nth=-1`);
-    return until(async () => { const u = await activeUri(); return u === `agentpluschat-session:/${id}` ? id : null; }, 20000);
+    return until(async () => { const u = await activeUri(); return u === `agenttowerchat-session:/${id}` ? id : null; }, 20000);
   };
   /* The outline beside the log, and the messages in the log. */
   const outlineOf = (f) => f.evaluate(() => {
@@ -657,21 +657,21 @@ async function main() {
     await w.hostUp();
     await until(() => ext('return !!(api && api.test);'), 60000);
 
-    /* Outside any step: steps that AGENT_PLUS_CHAT_UI_STEPS can leave out use these, and so do later steps. */
+    /* Outside any step: steps that AGENT_TOWER_CHAT_UI_STEPS can leave out use these, and so do later steps. */
     const pluginHome = path.join(p.agentHome, 'opencode-plugin', 'agent-work-plan');
     const plansDir = path.join(p.agentHome, 'plans');
     const setTheme = async (theme, cls) => {
       await call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', theme);
       return until(() => page.evaluate((c) => document.querySelector('.monaco-workbench').classList.contains(c), cls), 20000);
     };
-    /* Lists the open chat tabs as agentpluschat-session:/<id>, and brings one of them to the front. */
-    const chatUris = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentPlus.chat.chat").map((t) => "agentpluschat-session:/" + t.input.uri.path.split("/")[1]);`);
-    const front = (uri) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && "agentpluschat-session:/" + x.input.uri.path.split("/")[1] === arg);
-      await vscode.commands.executeCommand("vscode.openWith", t.input.uri, "agentPlus.chat.chat", { viewColumn: t.group.viewColumn, preview: false });
+    /* Lists the open chat tabs as agenttowerchat-session:/<id>, and brings one of them to the front. */
+    const chatUris = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat").map((t) => "agenttowerchat-session:/" + t.input.uri.path.split("/")[1]);`);
+    const front = (uri) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && "agenttowerchat-session:/" + x.input.uri.path.split("/")[1] === arg);
+      await vscode.commands.executeCommand("vscode.openWith", t.input.uri, "agentTower.chat.chat", { viewColumn: t.group.viewColumn, preview: false });
       return true;`, uri);
 
     if (step('basics')) {
-      // 1. The work plan plugin is in place, and Agent Plus's session list has none of this extension's conversations yet.
+      // 1. The work plan plugin is in place, and Agent Tower's session list has none of this extension's conversations yet.
       const inPlace = await until(() => ['index.js', 'hooks/plan_common.py', 'hooks/plan_agent.py', 'hooks/inject-work-plan.py'].every((f) => fs.existsSync(path.join(pluginHome, f)))
         && fs.existsSync(path.join(plansDir, 'config.json')), 20000);
       check(inPlace, "the extension's folder has the work plan plugin, its scripts and config.json");
@@ -681,10 +681,10 @@ async function main() {
     step('new-conversation');
     // 2. A new conversation opens a chat tab.
     const before = Date.now();
-    await page.click('.pane-header [aria-label="New Conversation"], .pane-header .codicon-add').catch(async () => { await call('return vscode.commands.executeCommand("agentPlus.chat.newConversation");'); });
+    await page.click('.pane-header [aria-label="New Conversation"], .pane-header .codicon-add').catch(async () => { await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");'); });
     const tab = await until(() => call(`const t = vscode.window.tabGroups.activeTabGroup.activeTab;
-      return t && t.input instanceof vscode.TabInputCustom ? { viewType: t.input.viewType, uri: "agentpluschat-session:/" + t.input.uri.path.split("/")[1], resource: t.input.uri.toString(), label: t.label } : null;`), 30000);
-    check(tab && tab.viewType === 'agentPlus.chat.chat' && /^agentpluschat-session:\/ses_/.test(tab.uri), 'a new conversation opens a agentPlus.chat.chat tab of agentpluschat-session:/<id>', tab);
+      return t && t.input instanceof vscode.TabInputCustom ? { viewType: t.input.viewType, uri: "agenttowerchat-session:/" + t.input.uri.path.split("/")[1], resource: t.input.uri.toString(), label: t.label } : null;`), 30000);
+    check(tab && tab.viewType === 'agentTower.chat.chat' && /^agenttowerchat-session:\/ses_/.test(tab.uri), 'a new conversation opens a agentTower.chat.chat tab of agenttowerchat-session:/<id>', tab);
     let chat = await frameWith(page, '#input', 30000);
     check(!!chat, 'the chat page loaded in the tab');
     if (chat) {
@@ -699,13 +699,13 @@ async function main() {
       const hostPid = await ext('return process.pid;');
       const ownEntry = path.join(plansDir, 'windows', `${hostPid}.json`);
       const paged = await until(() => { try { const e = JSON.parse(fs.readFileSync(ownEntry, 'utf8')); return typeof e.pageAt === 'number' && Date.now() - e.pageAt < 60000 ? e.pageAt : null; } catch (_) { return null; } }, 40000);
-      check(!!paged, 'with a chat page open, the window entry for Agent Plus gets a pageAt less than a minute old', { ownEntry, paged });
+      check(!!paged, 'with a chat page open, the window entry for Agent Tower gets a pageAt less than a minute old', { ownEntry, paged });
     }
     await shot('02-new-conversation', { features: ['new conversation', 'chat editor tab', 'send button dimmed while empty'],
       expect: `An editor tab is open with the chat page: no header repeating the conversation's title, which the tab shows; in the middle of the empty page the OpenCode mark and a one-line hint; at the bottom a rounded, centred message box; in its row of buttons under the text, a model pill showing ${real ? 'the Grok model' : 'Fake Small'} and, at the right end, a square send button with an arrow, dimmed while the box is empty.`,
       part: '#workbench\\.parts\\.editor' });
 
-    let sessionId = tab ? tab.uri.replace(/^agentpluschat-session:\//, '') : '';
+    let sessionId = tab ? tab.uri.replace(/^agenttowerchat-session:\//, '') : '';
     const NEEDS_V2 = /The work plan needs OpenCode 2/;
     const toldV2 = async () => ((await ext('return api.test.told();')) || []).filter((t) => NEEDS_V2.test(t)).length;
     if (real && line === 1) {
@@ -823,7 +823,7 @@ async function main() {
         /* Answered from its diff's title bar rather than the page. */
         let fromTitle = false;
         if (asked) {
-          /* Agent Plus asks for a token mode on its first start, and in a small window such as a macOS runner's that
+          /* Agent Tower asks for a token mode on its first start, and in a small window such as a macOS runner's that
              notification can cover the request's buttons. */
           await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
           await chat.click('#log .permission:not(.settled) button.diff');
@@ -833,7 +833,7 @@ async function main() {
             await shot('03b-diff-title-bar', { features: ['diff title bar answers'],
               expect: 'A diff editor "sum.js (proposed change)" is open in a group to the right of the conversation, the old line and the new one; its title bar, at the right end of its tab row, has a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny) before the usual editor actions.' });
             /* VS Code redraws the title bar as context keys change, so the button is looked up at the moment it is clicked. */
-            await viaUi('agentPlus.chat.diffAllowOnce', () => page.locator('.editor-actions [aria-label=\"Allow Once\"]').first().click());
+            await viaUi('agentTower.chat.diffAllowOnce', () => page.locator('.editor-actions [aria-label=\"Allow Once\"]').first().click());
             /* The chat page was hidden behind the diff, so VS Code drew it again when the diff closed. */
             await until(() => call('return !vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => /proposed change/.test(t.label));'), 10000);
             chat = await frameWith(page, '#input', 30000);
@@ -868,7 +868,7 @@ async function main() {
 
         // 4z. Rename from the chat tab's menu: the tab, the page and the list show the new title.
         const fakeLabel = (await tabOf(sessionId) || {}).label || '';
-        const r = await viaUi('agentPlus.chat.renameConversation', () => renameFromTab(fakeLabel, 'Renamed in the fake run', () => shot('04z-tab-menu', { features: ['rename from the tab'], expect: 'The context menu of the chat tab is open; among its entries is "Rename Conversation".' })));
+        const r = await viaUi('agentTower.chat.renameConversation', () => renameFromTab(fakeLabel, 'Renamed in the fake run', () => shot('04z-tab-menu', { features: ['rename from the tab'], expect: 'The context menu of the chat tab is open; among its entries is "Rename Conversation".' })));
         const fakeRenamed = await until(async () => {
           const t = await tabOf(sessionId);
           const rows = (await ext('return api.test.sessions();')) || [];
@@ -931,10 +931,10 @@ async function main() {
         if (forkItems.includes('Fork Conversation')) {
           /* A menu ignores a click that comes right after it opened. */
           await sleep(700);
-          await viaUi('agentPlus.chat.forkConversation', () => page.locator('.monaco-menu .action-label', { hasText: 'Fork Conversation' }).first().click());
+          await viaUi('agentTower.chat.forkConversation', () => page.locator('.monaco-menu .action-label', { hasText: 'Fork Conversation' }).first().click());
           forkId = await until(async () => {
-            const u = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agentpluschat-session:/" + t.input.uri.path.split("/")[1] : null;');
-            return u && u !== `agentpluschat-session:/${sessionId}` ? u.replace(/^agentpluschat-session:\//, '') : null;
+            const u = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agenttowerchat-session:/" + t.input.uri.path.split("/")[1] : null;');
+            return u && u !== `agenttowerchat-session:/${sessionId}` ? u.replace(/^agenttowerchat-session:\//, '') : null;
           }, 20000);
         } else await page.keyboard.press('Escape');
         const forkPage = forkId && await frameWith(page, '#input', 20000);
@@ -956,12 +956,12 @@ async function main() {
         await shot('04v-conversation-links', { features: ['links to other conversations'],
           expect: 'The last reply reads "The copy is 「Renamed in the fake run (fork)」, session ses_… ; this one is ses_…." where the fork\'s title inside the corner brackets and the first session id are links (link colour, dotted underline) and the second id, this conversation\'s own, is plain text. The outline of your messages is closed: nothing covers the top right of the log.',
           part: '#workbench\\.parts\\.editor' });
-        /* With agentPlus.chat.conversationLinks off the page drops the links, and draws them again once it is reset. */
-        await setting('agentPlus.chat.conversationLinks', false);
+        /* With agentTower.chat.conversationLinks off the page drops the links, and draws them again once it is reset. */
+        await setting('agentTower.chat.conversationLinks', false);
         const unlinked = await until(async () => ((await convLinks(chat)).length ? null : true), 15000);
-        await setting('agentPlus.chat.conversationLinks', undefined);
+        await setting('agentTower.chat.conversationLinks', undefined);
         const relinked = await until(async () => { const l = await convLinks(chat); return l.filter((x) => x.session === forkId).length >= 2 ? l : null; }, 15000);
-        check(!!unlinked && !!relinked, 'with agentPlus.chat.conversationLinks off the reply has no links to other conversations, and reset it has them again', { unlinked, relinked: relinked || await convLinks(chat) });
+        check(!!unlinked && !!relinked, 'with agentTower.chat.conversationLinks off the reply has no links to other conversations, and reset it has them again', { unlinked, relinked: relinked || await convLinks(chat) });
         const went = linked ? await followLink(chat, forkId) : null;
         check(!!went, 'a click on such a link opens that conversation in its own tab', { went, active: await activeUri() });
         await closeChat(forkId);
@@ -1200,7 +1200,7 @@ async function main() {
             part: '#workbench\\.parts\\.editor' });
           const v1Items = await tabMenu((await tabOf(sessionId) || {}).label || '');
           await page.keyboard.press('Escape');
-          const v1Bar = await chat.evaluate(() => { const b = document.querySelector('[data-agent-plus-plan-bar]'); return !!b && b.style.display !== 'none'; });
+          const v1Bar = await chat.evaluate(() => { const b = document.querySelector('[data-agent-tower-plan-bar]'); return !!b && b.style.display !== 'none'; });
           check(v1Items.length > 0 && !v1Items.includes('Rename Conversation') && !v1Bar, "on OpenCode 1 the chat tab's menu has no Rename, and the page has no plan bar", { items: v1Items, bar: v1Bar });
           const v1Rewind = await chat.evaluate(() => [...document.querySelectorAll('#log .msg.user button.rewind')].some((b) => !b.hidden));
           await chat.click('#infoBtn');
@@ -1292,7 +1292,7 @@ async function main() {
             }
             check(wentOn && activities.has('working'), 'for the background subagent OpenCode went on without a message: the page says so, the conversation worked and went back to idle',
               { clicked, activities: [...activities], notices: await notices() });
-            /* A turn that starts when background work ends counts as the user's, so Agent Plus announces its reply. */
+            /* A turn that starts when background work ends counts as the user's, so Agent Tower announces its reply. */
             const told = await ext('return (await api.test.source.listConversations()).find((c) => c.sessionId === arg) || null;', sessionId);
             check(!!told && told.lastTurnByUser !== false, 'the source does not list this conversation with lastTurnByUser false', told);
             check(!!subCard && /\bsubagent\b/.test(subCard.pill) && /started /.test(subCard.text) && subCard.off && /cannot stop one subagent on its own/.test(subCard.why),
@@ -1308,7 +1308,7 @@ async function main() {
               const given = (await ext('return api.test.source.listSessions({ folders: [arg] });', p.folder)) || { sessions: [] };
               const kids = given.sessions.filter((x) => children.includes(x.sessionId));
               check(kids.length > 0 && kids.every((x) => x.kind === 'subagent' && x.parentId === sessionId),
-                "Agent Plus's session list gets the subagent's session as a child of the conversation, hidden while background conversations are hidden", kids);
+                "Agent Tower's session list gets the subagent's session as a child of the conversation, hidden while background conversations are hidden", kids);
             }
             /* Its steps are drawn when the list is opened (a toggle event), so this looks again until they are there. */
             const card = await until(() => chat.evaluate(() => {
@@ -1412,7 +1412,7 @@ async function main() {
 
         if (line >= 2) {
           if (step('plan')) {
-            // 3c. The work plan: a row added with the plugin's tool, shown by Agent Plus's Work plan view.
+            // 3c. The work plan: a row added with the plugin's tool, shown by Agent Tower's Work plan view.
             const planFile = path.join(plansDir, `${sessionId}.json`);
             const rows = () => {
               let plan = null;
@@ -1435,9 +1435,9 @@ async function main() {
               gapCi.writePlan(planFile, [{ title: 'list the files', state: 'doing' }]);
             }
 
-            // 3c0. The plan bar: Agent Plus's summary of the plan right above the input box; a click opens its Work plan view.
+            // 3c0. The plan bar: Agent Tower's summary of the plan right above the input box; a click opens its Work plan view.
             const barNow = () => chat.evaluate(() => {
-              const b = document.querySelector('[data-agent-plus-plan-bar]');
+              const b = document.querySelector('[data-agent-tower-plan-bar]');
               if (!b || b.style.display === 'none') return null;
               const r = b.getBoundingClientRect(), f = document.getElementById('composer').getBoundingClientRect();
               return { text: b.textContent, label: b.getAttribute('aria-label'), gap: Math.round(f.top - r.bottom), width: Math.round(r.width), box: Math.round(f.width),
@@ -1449,17 +1449,17 @@ async function main() {
             await shot('04b2-plan-bar', { features: ['plan bar'],
               expect: 'Right above the message box and the same width, a one-line bar: a list icon and "Plan", one small rounded bubble with a blue triangle and "1" on a light blue tint (or a green check and "All rows done"), and an arrow at the right end.',
               part: '#workbench\\.parts\\.editor' });
-            /* With agentPlus.chat.planBar off the page drops the bar, and puts it back when the setting returns. */
-            await setting('agentPlus.chat.planBar', false);
+            /* With agentTower.chat.planBar off the page drops the bar, and puts it back when the setting returns. */
+            await setting('agentTower.chat.planBar', false);
             const barGone = await until(async () => ((await barNow()) ? null : true), 15000);
-            await setting('agentPlus.chat.planBar', undefined);
+            await setting('agentTower.chat.planBar', undefined);
             const barBack = await until(barNow, 15000);
-            check(!!barGone && !!barBack, 'with agentPlus.chat.planBar off the plan bar goes, and it comes back when the setting is reset', { barGone, barBack });
+            check(!!barGone && !!barBack, 'with agentTower.chat.planBar off the plan bar goes, and it comes back when the setting is reset', { barGone, barBack });
             /* Rows in every state the bar counts, two of them waiting for the user's answer. The bar is shot in each kind
-               of theme, at a narrow width and with a bubble's list open; Agent Plus's status bar entry, which then says a
+               of theme, at a narrow width and with a bubble's list open; Agent Tower's status bar entry, which then says a
                conversation needs the user, is shot on a dark, a light and a blue status bar. */
             if (!real) {
-              /* Agent Plus says a conversation needs the user only for a question asked after the user's last message. */
+              /* Agent Tower says a conversation needs the user only for a question asked after the user's last message. */
               const asked = new Date().toISOString();
               gapCi.writePlan(planFile, [{ title: 'list the files', state: 'doing' },
                 { title: 'Wait for the build', state: 'waiting', waitingOn: 'build' },
@@ -1468,7 +1468,7 @@ async function main() {
                 { title: 'Colours', state: 'discussing', waitingOn: 'user', question: 'Amber or yellow for the warnings?', asked },
                 { title: 'Docs', state: 'todo' }, { title: 'Tests', state: 'todo' }, { title: 'Refunds later', state: 'parked' }]);
               const parts = () => chat.evaluate(() => {
-                const b = document.querySelector('[data-agent-plus-plan-bar]');
+                const b = document.querySelector('[data-agent-tower-plan-bar]');
                 const q = b && b.querySelector('.apb-q');
                 return b ? { compact: b.getAttribute('data-compact'), plan: !!b.querySelector('.apb-name'), chevron: !!b.querySelector('.apb-chev'),
                   bubbles: [...b.querySelectorAll('.apb-b')].map((x) => `${x.dataset.state} ${x.textContent}`), ask: q ? q.textContent : '' } : null;
@@ -1495,7 +1495,7 @@ async function main() {
                 const off = (a, b) => Math.round(Math.hypot(...a.map((v, i) => (i === 3 ? 255 : 1) * (v - b[i]))));
                 const lum = (c) => { const v = c.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
                 const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return Math.round(((x + 0.05) / (y + 0.05)) * 10) / 10; };
-                const bar = document.querySelector('[data-agent-plus-plan-bar]');
+                const bar = document.querySelector('[data-agent-tower-plan-bar]');
                 const under = parse(getComputedStyle(bar).backgroundColor);
                 const theme = { doing: 'charts-blue', waiting: 'descriptionForeground', discussing: 'charts-yellow', todo: 'charts-purple' };
                 const bubbles = {};
@@ -1518,7 +1518,7 @@ async function main() {
                 return { bubbles, ask: { off: off(qFill, probe('var(--vscode-charts-yellow)')), words: contrast(parse(getComputedStyle(q).color), qFill) },
                   waitingVsDiscussing: Math.round(Math.hypot(w[0] - d[0], w[1] - d[1], w[2] - d[2])) };
               });
-              /* The contrast of Agent Plus's status bar entry with the status bar while a conversation needs the user. */
+              /* The contrast of Agent Tower's status bar entry with the status bar while a conversation needs the user. */
               const entry = () => page.evaluate(() => {
                 const parse = (c) => (String(c).match(/[\d.]+/g) || []).map(Number).slice(0, 3);
                 const lum = (c) => { const v = c.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
@@ -1556,7 +1556,7 @@ async function main() {
                 }
                 if (status) {
                   await shot(`04b7-status-entry-${cls === 'vs' ? 'light' : theme === 'Default Dark+' ? 'dark-plus' : 'dark'}`, { features: ['status bar entry'],
-                    expect: `In ${words}, at the right of the status bar Agent Plus's entry "1 conversation needs you" with a speech-bubble icon, in the status bar's own colours like the entries beside it: no yellow or red block behind it, and readable.`,
+                    expect: `In ${words}, at the right of the status bar Agent Tower's entry "1 conversation needs you" with a speech-bubble icon, in the status bar's own colours like the entries beside it: no yellow or red block behind it, and readable.`,
                     part: '#workbench\\.parts\\.statusbar' });
                 }
               }
@@ -1582,18 +1582,18 @@ async function main() {
               const light = looks.find((l) => l.theme === 'Default Light Modern');
               check(!!light && light.colours.waitingVsDiscussing >= 10, 'in the light theme the waiting and the discussing bubbles have clearly different tints', light && light.colours);
               check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background) && l.entry.contrast >= 4.5),
-                "Agent Plus's entry for a conversation that needs the user keeps the status bar's own colours and is readable on dark, light and blue status bars", looks.map((l) => [l.theme, l.entry]));
-              await chat.evaluate(() => { document.querySelector('[data-agent-plus-plan-bar]').style.maxWidth = '340px'; });
+                "Agent Tower's entry for a conversation that needs the user keeps the status bar's own colours and is readable on dark, light and blue status bars", looks.map((l) => [l.theme, l.entry]));
+              await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = '340px'; });
               const narrow = await until(async () => { const p = await parts(); return p && p.compact === '1' ? p : null; }, 10000);
               check(!!narrow && !narrow.plan && !narrow.chevron && narrow.bubbles.length === 4 && narrow.ask === '2',
                 'narrower than 400 pixels the bar drops Plan and the arrow, keeps its bubbles, and "to decide" keeps only its number', narrow);
               await shot('04b8-plan-bar-bubbles-narrow', { features: ['plan bar', 'plan bar bubbles'],
                 expect: 'The bar above the message box, here only about 340 pixels wide: a list icon, then the four bubbles (blue 1, grey 1, amber 1, purple 2) and at the right a solid amber pill with a question mark and "2"; no "Plan" and no arrow.',
                 part: '#workbench\\.parts\\.editor' });
-              await chat.evaluate(() => { document.querySelector('[data-agent-plus-plan-bar]').style.maxWidth = ''; });
+              await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = ''; });
               await until(async () => { const p = await parts(); return p && p.compact === '0' ? p : null; }, 10000);
-              await chat.hover('[data-agent-plus-plan-bar] .apb-b[data-state="waiting"]');
-              const hovered = await until(() => chat.evaluate(() => { const l = document.querySelector('[data-agent-plus-plan-bar-list]'); return l ? l.textContent : null; }), 5000);
+              await chat.hover('[data-agent-tower-plan-bar] .apb-b[data-state="waiting"]');
+              const hovered = await until(() => chat.evaluate(() => { const l = document.querySelector('[data-agent-tower-plan-bar-list]'); return l ? l.textContent : null; }), 5000);
               check(!!hovered && /1 waiting/.test(hovered) && /Wait for the build/.test(hovered) && !/Pick a name/.test(hovered),
                 "hovering a bubble lists that state's rows, without those waiting for the answer", hovered);
               await shot('04b9-plan-bar-bubble-hover', { features: ['plan bar', 'plan bar hover'],
@@ -1601,13 +1601,13 @@ async function main() {
                 part: '#workbench\\.parts\\.editor' });
 
               await page.mouse.move(5, 5);
-              await call('return vscode.commands.executeCommand("agentPlus.chat.newConversation");');
+              await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
               const waitedId = await until(async () => {
                 const u = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : null;');
                 return u && u !== sessionId ? u : null;
               }, 30000);
               const toFront = async (id) => {
-                await call('return vscode.commands.executeCommand("agentPlus.chat.openConversation", arg);', id);
+                await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id);
                 return until(async () => { const t = await tabOf(id); return t && t.active ? t : null; }, 15000);
               };
               await toFront(sessionId);
@@ -1618,9 +1618,9 @@ async function main() {
               /* The page gets no event when the pointer leaves it, so the pointer moves to the input box first. */
               const waitWords = async () => {
                 await chat.hover('#input');
-                await chat.hover('[data-agent-plus-plan-bar] .apb-b[data-state="waiting"]');
+                await chat.hover('[data-agent-tower-plan-bar] .apb-b[data-state="waiting"]');
                 return until(() => chat.evaluate(() => {
-                  const ws = [...document.querySelectorAll('[data-agent-plus-plan-bar-list] .apb-wait')];
+                  const ws = [...document.querySelectorAll('[data-agent-tower-plan-bar-list] .apb-wait')];
                   return ws.length === 2 ? ws.map((e) => ({ text: e.textContent, role: e.getAttribute('role'), row: e.getAttribute('data-row'), session: e.getAttribute('data-session'), lang: e.lang })) : null;
                 }), 5000);
               };
@@ -1634,25 +1634,25 @@ async function main() {
                 part: '#workbench\\.parts\\.editor' });
               await call('await vscode.commands.executeCommand("workbench.view.explorer"); return true;').catch(() => {});
               await until(() => page.evaluate(() => !/Work plan/i.test(document.getElementById('workbench.parts.sidebar').textContent)), 5000);
-              await chat.click('[data-agent-plus-plan-bar-list] .apb-wait[data-row="1"]', { timeout: 5000 }).catch(() => {});
+              await chat.click('[data-agent-tower-plan-bar-list] .apb-wait[data-row="1"]', { timeout: 5000 }).catch(() => {});
               await chat.hover('#input');
               const selectedRow = () => page.evaluate(() => {
                 const r = document.querySelector('[id="workbench.parts.sidebar"] .monaco-list-row.selected');
                 return r ? r.textContent.replace(/\s+/g, ' ').trim() : '';
               });
               const rowShown = await until(async () => { const t = await selectedRow(); return /list the files/.test(t) ? t : null; }, 20000);
-              check(!!rowShown, "a click on the row it waits for opens Agent Plus's Work plan view with that row selected", await selectedRow());
-              await shot('04b11-plan-bar-waits-for-row', { features: ['what a row waits for', 'Agent Plus work plan'],
-                expect: 'The side bar shows Agent Plus\'s Work plan view for this conversation with three rows, "1. list the files" (doing) selected, and the two waiting rows "2. Ship it" and "3. Merge the docs" with grey clocks.',
+              check(!!rowShown, "a click on the row it waits for opens Agent Tower's Work plan view with that row selected", await selectedRow());
+              await shot('04b11-plan-bar-waits-for-row', { features: ['what a row waits for', 'Agent Tower work plan'],
+                expect: 'The side bar shows Agent Tower\'s Work plan view for this conversation with three rows, "1. list the files" (doing) selected, and the two waiting rows "2. Ship it" and "3. Merge the docs" with grey clocks.',
                 part: '#workbench\\.parts\\.sidebar' });
               await waitWords();
-              await chat.click(`[data-agent-plus-plan-bar-list] .apb-wait[data-session="${waitedId}"]`, { timeout: 5000 }).catch(() => {});
+              await chat.click(`[data-agent-tower-plan-bar-list] .apb-wait[data-session="${waitedId}"]`, { timeout: 5000 }).catch(() => {});
               const broughtUp = await until(async () => { const t = await tabOf(waitedId); return t && t.active ? t : null; }, 15000);
               check(!!broughtUp, "a click on the conversation's line brings its tab to the front", broughtUp || await tabOf(waitedId));
               await toFront(sessionId);
               const LANG = 'supervisorBadgeLanguage';
-              const langWas = await call('return vscode.workspace.getConfiguration("agentPlus.chat").inspect(arg).globalValue;', LANG);
-              const setLang = (value) => setting('agentPlus.chat.supervisorBadgeLanguage', value);
+              const langWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect(arg).globalValue;', LANG);
+              const setLang = (value) => setting('agentTower.chat.supervisorBadgeLanguage', value);
               await setLang('chinese');
               const zh = await until(async () => { const w = await waitWords(); return w && w.every((x) => /^在等/.test(x.text)) ? w : null; }, 15000);
               const zhRow = zh && zh.find((w) => w.row), zhConv = zh && zh.find((w) => w.session);
@@ -1675,7 +1675,7 @@ async function main() {
             }
             await call('await vscode.commands.executeCommand("workbench.view.explorer"); return true;').catch(() => {});
             await until(() => page.evaluate(() => !/Work plan/i.test(document.getElementById('workbench.parts.sidebar').textContent)), 5000);
-            await chat.click('[data-agent-plus-plan-bar]');
+            await chat.click('[data-agent-tower-plan-bar]');
             /* The page hears nothing of the pointer leaving it, so the pointer moves off the bar inside it, or the bar
                keeps its hover outline in the picture. */
             await chat.hover('#input');
@@ -1683,15 +1683,15 @@ async function main() {
               const side = document.getElementById('workbench.parts.sidebar');
               return !!side && /Work plan/i.test(side.textContent) && side.textContent.includes('list the files');
             }), 20000);
-            check(barOpened, "clicking the plan bar opens Agent Plus's Work plan view at this conversation");
-            await call('await vscode.commands.executeCommand("agentPlus.workPlan.focus"); return true;').catch(() => {});
+            check(barOpened, "clicking the plan bar opens Agent Tower's Work plan view at this conversation");
+            await call('await vscode.commands.executeCommand("agentTower.workPlan.focus"); return true;').catch(() => {});
             const inView = await until(() => page.evaluate(() => {
               const side = document.getElementById('workbench.parts.sidebar');
               return !!side && /Work plan/i.test(side.textContent) && side.textContent.includes('list the files');
             }), 30000);
-            check(inView, "Agent Plus's Work plan view shows that row for this conversation");
-            await shot('04c-work-plan-view', { features: ['Agent Plus work plan'],
-              expect: 'The side bar shows Agent Plus\'s Work plan view for this conversation, with the row "list the files" (doing, or done if the model has already closed it), while the chat tab stays in the editor.',
+            check(inView, "Agent Tower's Work plan view shows that row for this conversation");
+            await shot('04c-work-plan-view', { features: ['Agent Tower work plan'],
+              expect: 'The side bar shows Agent Tower\'s Work plan view for this conversation, with the row "list the files" (doing, or done if the model has already closed it), while the chat tab stays in the editor.',
               part: '#workbench\\.parts\\.sidebar' });
 
             // 3d. Token mode Interface: the plugin adds nothing and registers no tool from the next message. Behind the fake
@@ -1707,7 +1707,7 @@ async function main() {
               const shown = plugin().filter((l) => l.kind === 'prompt' && l.sessionID === sessionId).pop();
               check(!!shown && shown.chars > 0 && mtime(injected) > 0, 'with the plan open, the next message gets the plan injected', { last: shown, injected: mtime(injected) });
             }
-            await call('await vscode.workspace.getConfiguration("agentPlus").update("tokenMode", "interface", vscode.ConfigurationTarget.Global); return true;');
+            await call('await vscode.workspace.getConfiguration("agentTower").update("tokenMode", "interface", vscode.ConfigurationTarget.Global); return true;');
             const off = await until(() => { try { const c = JSON.parse(fs.readFileSync(path.join(plansDir, 'config.json'), 'utf8')); return c.enabled === false && c.unloaded === true; } catch (_) { return false; } }, 10000);
             check(off, 'switching the token mode to Interface writes enabled: false and unloaded: true for the plugin at once');
             if (real) {
@@ -1728,20 +1728,20 @@ async function main() {
                 expect: 'The chat shows "Reply with only the word three." and the reply "three", with no plan tool row in that turn.',
                 part: '#workbench\\.parts\\.editor' });
             }
-            await call('await vscode.workspace.getConfiguration("agentPlus").update("tokenMode", undefined, vscode.ConfigurationTarget.Global); return true;').catch(() => {});
+            await call('await vscode.workspace.getConfiguration("agentTower").update("tokenMode", undefined, vscode.ConfigurationTarget.Global); return true;').catch(() => {});
 
             // 3d2. In Custom each feature of the plugin follows its own setting (chat/src/host/work-plan.js): turned off,
             // the work plan, the brief and the time-zone note are written as off into the plugin's config.json.
             const hooks = () => { try { return JSON.parse(fs.readFileSync(path.join(plansDir, 'config.json'), 'utf8')); } catch (_) { return null; } };
-            const FEATURES = ['agentPlus.chat.workPlan', 'agentPlus.chat.conversationBrief', 'agentPlus.chat.tellOpenCodeYourTimeZone'];
-            await setting('agentPlus.tokenMode', 'custom');
-            await setting('agentPlus.chat.workPlan', false);
-            await setting('agentPlus.chat.conversationBrief', false);
-            await setting('agentPlus.chat.tellOpenCodeYourTimeZone', false);
+            const FEATURES = ['agentTower.chat.workPlan', 'agentTower.chat.conversationBrief', 'agentTower.chat.tellOpenCodeYourTimeZone'];
+            await setting('agentTower.tokenMode', 'custom');
+            await setting('agentTower.chat.workPlan', false);
+            await setting('agentTower.chat.conversationBrief', false);
+            await setting('agentTower.chat.tellOpenCodeYourTimeZone', false);
             const customOff = await until(() => { const c = hooks(); return c && c.enabled === false && c.brief === false && c.tellTimeZone === false ? c : null; }, 15000);
             for (const key of FEATURES) await setting(key, undefined);
             const customOn = await until(() => { const c = hooks(); return c && c.enabled === true && c.brief === true && c.tellTimeZone === true ? c : null; }, 15000);
-            await setting('agentPlus.tokenMode', undefined);
+            await setting('agentTower.tokenMode', undefined);
             check(!!customOff && !!customOn, 'in Custom, workPlan, conversationBrief and tellOpenCodeYourTimeZone off write enabled, brief and tellTimeZone false into the plugin\'s config.json, and reset they are true again',
               { customOff, customOn });
           }
@@ -1873,17 +1873,17 @@ async function main() {
             /* The button may name the file before the selection's lines reach the page. */
             const selLabel = await until(() => chat.evaluate(() => { const b = document.getElementById('addSelection'); return b && !b.hidden && /:\d/.test(b.textContent) ? b.textContent : ''; }), 15000)
               || await chat.evaluate(() => { const b = document.getElementById('addSelection'); return b && !b.hidden ? b.textContent : ''; });
-            /* With agentPlus.chat.attachSelection on, the selection goes with the message by itself; off, the open file does
-               instead (agentPlus.chat.attachOpenFile is on), and the selection waits to be added. */
+            /* With agentTower.chat.attachSelection on, the selection goes with the message by itself; off, the open file does
+               instead (agentTower.chat.attachOpenFile is on), and the selection waits to be added. */
             const pillNow = () => chat.evaluate(() => { const c = document.getElementById('ctxPill'), b = document.getElementById('addSelection');
               return c && !c.hidden ? { kind: /ctx-selection/.test(c.className) ? 'selection' : /ctx-file/.test(c.className) ? 'file' : '', goes: c.classList.contains('on'), label: b.textContent } : null; });
             const pillOn = await until(async () => { const v = await pillNow(); return v && v.kind === 'selection' && v.goes ? v : null; }, 10000);
-            await setting('agentPlus.chat.attachSelection', false);
+            await setting('agentTower.chat.attachSelection', false);
             const pillOff = await until(async () => { const v = await pillNow(); return v && v.kind === 'file' && v.goes && !/:\d/.test(v.label) ? v : null; }, 10000);
-            await setting('agentPlus.chat.attachSelection', undefined);
+            await setting('agentTower.chat.attachSelection', undefined);
             const pillBack = await until(async () => { const v = await pillNow(); return v && v.kind === 'selection' && v.goes ? v : null; }, 10000);
             check(!!pillOn && !!pillOff && !!pillBack,
-              'with agentPlus.chat.attachSelection on the selection goes with the message by itself; off, the open file goes instead, and reset the selection goes again', { pillOn, pillOff, pillBack });
+              'with agentTower.chat.attachSelection on the selection goes with the message by itself; off, the open file goes instead, and reset the selection goes again', { pillOn, pillOff, pillBack });
             if (selLabel) await chat.click('#addSelection');
             const selChip = await until(() => chat.evaluate(() => [...document.querySelectorAll('#attachments .att-selection')].map((e) => e.textContent).join(' | ')), 10000);
             check(/colours\.txt:2/.test(selLabel || '') && /colours\.txt:2/.test(selChip || ''), 'with text selected in an editor the page offers it, and adding it shows it in the box', { selLabel, selChip });
@@ -2024,10 +2024,10 @@ async function main() {
           }
 
           if (step('rename')) {
-            // 3l. Rename from the chat tab's menu: the tab, the page, the Conversations list, Agent Plus and OpenCode all show the
+            // 3l. Rename from the chat tab's menu: the tab, the page, the Conversations list, Agent Tower and OpenCode all show the
             // new title.
             const NEW_TITLE = 'Renamed by the window test';
-            const r = await viaUi('agentPlus.chat.renameConversation', async () => renameFromTab((await tabOf(sessionId) || {}).label || '', NEW_TITLE, () => shot('13-tab-menu', { features: ['rename from the tab'], expect: 'The context menu of the chat tab is open; among its entries is "Rename Conversation".' })));
+            const r = await viaUi('agentTower.chat.renameConversation', async () => renameFromTab((await tabOf(sessionId) || {}).label || '', NEW_TITLE, () => shot('13-tab-menu', { features: ['rename from the tab'], expect: 'The context menu of the chat tab is open; among its entries is "Rename Conversation".' })));
             const renamed = await until(async () => {
               const t = await tabOf(sessionId);
               const pageTitle = await chat.evaluate(() => document.title);
@@ -2035,24 +2035,24 @@ async function main() {
               const apRows = (await ext('return api.test.source.listConversations();')) || [];
               const inOc = recorded();
               const out = { tab: t && t.label, pageTitle, list: (rows.find((x) => x.id === sessionId) || {}).title,
-                agentPlus: (apRows.find((x) => x.sessionId === sessionId) || {}).title, opencode: inOc && inOc.title };
+                agentTower: (apRows.find((x) => x.sessionId === sessionId) || {}).title, opencode: inOc && inOc.title };
               return Object.values(out).every((v) => v === NEW_TITLE) ? out : null;
             }, 20000);
-            check(r.renamed && !!renamed, "Rename in the chat tab's menu renames the conversation: the tab, the page, the Conversations list, Agent Plus's list and OpenCode's own record follow", { r, renamed });
+            check(r.renamed && !!renamed, "Rename in the chat tab's menu renames the conversation: the tab, the page, the Conversations list, Agent Tower's list and OpenCode's own record follow", { r, renamed });
             let titleRecord = null;
             try { titleRecord = JSON.parse(fs.readFileSync(path.join(plansDir, `${sessionId}.title.json`), 'utf8')); } catch (_) { /* none */ }
             check(!!titleRecord && titleRecord.format === 1 && titleRecord.title === NEW_TITLE && titleRecord.by === 'user' && titleRecord.at > 0,
               'the rename is recorded beside the plan as set by the user', titleRecord);
             const gapBeforePanel = await logGap();
-            await call('await vscode.commands.executeCommand("agentPlus.conversations.focus"); return true;').catch(() => {});
+            await call('await vscode.commands.executeCommand("agentTower.conversations.focus"); return true;').catch(() => {});
             const apView = await until(() => page.evaluate((t) => { const e = document.getElementById('workbench.parts.panel'); return !!e && e.textContent.includes(t); }, NEW_TITLE), 30000);
-            check(apView, "Agent Plus's Conversations view shows the new title");
+            check(apView, "Agent Tower's Conversations view shows the new title");
             if (gapBeforePanel < 40) {
               const gapAfterPanel = await until(async () => { const g = await logGap(); return g < 40 ? g : null; }, 3000);
               check(gapAfterPanel !== null, 'a log at its end stays there when the bottom panel opens under the chat', { gapBeforePanel, now: await logGap() });
             }
             await shot('13b-renamed', { features: ['renamed conversation'],
-              expect: `The chat tab reads "${NEW_TITLE}"; the panel below shows Agent Plus's Conversations view with a row of that title.` });
+              expect: `The chat tab reads "${NEW_TITLE}"; the panel below shows Agent Tower's Conversations view with a row of that title.` });
             await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
 
             // 3m. While it waits for an approval, a delivery through the source is refused with the reason; when the turn
@@ -2090,10 +2090,10 @@ async function main() {
             await chat.fill('#input', '');
 
             // 3n. A reply in a tab not in front: an envelope after its title, gone once the tab comes to the front.
-            await call('return vscode.commands.executeCommand("agentPlus.chat.newConversation");');
+            await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
             const secondId = await until(async () => {
-              const u = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agentpluschat-session:/" + t.input.uri.path.split("/")[1] : null;');
-              return u && u !== `agentpluschat-session:/${sessionId}` ? u.replace(/^agentpluschat-session:\//, '') : null;
+              const u = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agenttowerchat-session:/" + t.input.uri.path.split("/")[1] : null;');
+              return u && u !== `agenttowerchat-session:/${sessionId}` ? u.replace(/^agenttowerchat-session:\//, '') : null;
             }, 30000);
             const delivered = await ext('return api.test.source.deliverAnswer(arg, "Reply with only the word five.", { deliveryId: "window-test-2" });', sessionId);
             const unread = await until(async () => {
@@ -2103,7 +2103,7 @@ async function main() {
             }, 180000);
             const apUnseen = ((await ext('return api.test.source.listConversations();')) || []).find((x) => x.sessionId === sessionId);
             check(!!secondId && !!delivered && delivered.outcome === 'submitted' && !!unread && !unread.active && !!apUnseen && apUnseen.unseen === true,
-              'a reply in a tab not in front puts an envelope after its title, and Agent Plus hears it is unseen', { secondId, delivered, unread, apUnseen });
+              'a reply in a tab not in front puts an envelope after its title, and Agent Tower hears it is unseen', { secondId, delivered, unread, apUnseen });
             await shot('15-unread-envelope', { features: ['unread envelope', 'tab state dot'],
               expect: `Two chat tabs, each with the OpenCode mark as its icon and no dot (neither conversation is working or waiting): the one in front is a new, empty conversation; the other reads "${NEW_TITLE} 📩", the envelope after its title. The mark is an upright rectangular frame, fainter in the lower half inside.`,
               part: '#workbench\\.parts\\.editor' });
@@ -2113,7 +2113,7 @@ async function main() {
             check(all.some((c) => c.sessionId === sessionId) && all.some((c) => c.sessionId === secondId) && !!windowFile && windowFile.conversations.some((c) => c.sessionId === sessionId),
               "listAllConversations gives both conversations, and this window's file holds them for the other windows",
               { all: all.map((c) => c.sessionId), file: windowFile && windowFile.conversations.map((c) => c.sessionId) });
-            await call('return vscode.commands.executeCommand("agentPlus.chat.openConversation", arg);', sessionId);
+            await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', sessionId);
             const seen = await until(async () => { const t = await tabOf(sessionId); return t && t.active && t.label === NEW_TITLE ? t : null; }, 15000);
             check(!!seen, 'once that tab comes to the front, the envelope is gone', seen || await tabOf(sessionId));
             await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg);
@@ -2146,7 +2146,7 @@ async function main() {
               await shot('16-diff-title-bar', { features: ['diff title bar answers'],
                 expect: 'A diff editor "… (proposed change)" for rewind-me.txt or notes.txt is open in a group to the right of the conversation; at the right end of its tab row, before the usual editor actions, a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny).' });
               /* VS Code redraws the title bar as context keys change, so the button is looked up at the moment it is clicked. */
-              await viaUi('agentPlus.chat.diffAllowOnce', () => page.locator('.editor-actions [aria-label=\"Allow Once\"]').first().click());
+              await viaUi('agentTower.chat.diffAllowOnce', () => page.locator('.editor-actions [aria-label=\"Allow Once\"]').first().click());
               viaTitle = await until(() => call('return !vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => /proposed change/.test(t.label));'), 10000);
               /* The chat page was hidden behind the diff, so VS Code drew it again when the diff closed. */
               chat = await frameWith(page, '#input', 30000);
@@ -2299,27 +2299,27 @@ async function main() {
             await chat.press('#input', 'Escape');
 
             // 3u. The MCP servers, in an output channel.
-            const mcp = await exec('agentPlus.chat.showMcpServers');
+            const mcp = await exec('agentTower.chat.showMcpServers');
             /* The output view draws spaces as no-break spaces. */
             const mcpShown = await until(() => page.evaluate(() => { const e = document.getElementById('workbench.parts.panel'); return !!e && /No MCP servers configured/.test(e.textContent.replace(/\u00a0/g, ' ')); }), 20000);
             check(/No MCP servers configured/.test(mcp || '') && mcpShown, 'Show MCP Servers puts the output of opencode mcp list in an output channel', { mcp, mcpShown });
             await shot('22-mcp', { features: ['MCP servers'],
-              expect: 'The panel at the bottom shows the output channel "Agent Plus: MCP Servers": a line "$ opencode mcp list (…)", "No MCP servers configured" and a line on adding a server with opencode mcp add.',
+              expect: 'The panel at the bottom shows the output channel "Agent Tower: MCP Servers": a line "$ opencode mcp list (…)", "No MCP servers configured" and a line on adding a server with opencode mcp add.',
               part: '#workbench\\.parts\\.panel' });
             await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
           }
 
           if (step('fork')) {
-            // 3v. Fork from the chat tab's menu; Agent Plus's session list has both, open here.
+            // 3v. Fork from the chat tab's menu; Agent Tower's session list has both, open here.
             const items = await tabMenu((await tabOf(sessionId) || {}).label || '');
             let forked = '';
             if (items.includes('Fork Conversation')) {
               /* A menu ignores a click that comes right after it opened. */
               await sleep(700);
-              await viaUi('agentPlus.chat.forkConversation', () => page.locator('.monaco-menu .action-label', { hasText: 'Fork Conversation' }).first().click());
+              await viaUi('agentTower.chat.forkConversation', () => page.locator('.monaco-menu .action-label', { hasText: 'Fork Conversation' }).first().click());
               forked = await until(async () => {
-                const u = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agentpluschat-session:/" + t.input.uri.path.split("/")[1] : null;');
-                return u && u !== 'agentpluschat-session:/' + sessionId ? u.replace(/^agentpluschat-session:\//, '') : null;
+                const u = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agenttowerchat-session:/" + t.input.uri.path.split("/")[1] : null;');
+                return u && u !== 'agenttowerchat-session:/' + sessionId ? u.replace(/^agenttowerchat-session:\//, '') : null;
               }, 30000);
             } else await page.keyboard.press('Escape');
             const forkPage = forked && await frameWith(page, '#input', 30000);
@@ -2332,9 +2332,9 @@ async function main() {
             const slh = sessionList.create({ page, call, until, sleep });
             await slh.show();
             const both = slh.sl && forked && await slh.wait((r) => [sessionId, forked].every((id) => (slh.find(r, id, 'ungrouped') || {}).stripe === 'here'), 20000);
-            check(!!both, "Agent Plus's session list has the conversation and its fork in Ungrouped, both open here with the solid stripe", both || (slh.sl && await slh.rows()));
+            check(!!both, "Agent Tower's session list has the conversation and its fork in Ungrouped, both open here with the solid stripe", both || (slh.sl && await slh.rows()));
             await shot('23-fork-rows', { features: ['fork', 'session list'],
-              expect: 'The editor shows the fork in a new tab (the same conversation); Agent Plus\'s session list in the side bar has the conversation and its fork in UNGROUPED, each starting with a solid dark blue stripe and the OpenCode mark (an upright rectangular frame with the lower two thirds of its inside filled faintly).' });
+              expect: 'The editor shows the fork in a new tab (the same conversation); Agent Tower\'s session list in the side bar has the conversation and its fork in UNGROUPED, each starting with a solid dark blue stripe and the OpenCode mark (an upright rectangular frame with the lower two thirds of its inside filled faintly).' });
             if (forked) {
               await call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg); await vscode.window.tabGroups.close(tabs); return true;', forked).catch(() => {});
               await sleep(1000);
@@ -2358,11 +2358,11 @@ async function main() {
               chat = await frameWith(page, '#input', 30000);
             }
 
-            // 3x. After its tab closes, the fork is in Recently closed in Agent Plus's list.
+            // 3x. After its tab closes, the fork is in Recently closed in Agent Tower's list.
             if (forked) {
               await slh.show();
               check(!!slh.sl && !!await slh.wait((r) => slh.find(r, forked, 'closed') && (slh.find(r, forked, 'ungrouped') || {}).stripe === 'closed', 15000),
-                "after its tab closes, the fork is in Agent Plus's Recently closed section and has the grey stripe in Ungrouped", slh.sl && await slh.rows());
+                "after its tab closes, the fork is in Agent Tower's Recently closed section and has the grey stripe in Ungrouped", slh.sl && await slh.rows());
             }
           }
 
@@ -2381,7 +2381,7 @@ async function main() {
             check(!!listedCmds && listedCmds.includes('/compact'), 'typing / lists the slash commands OpenCode offers', listedCmds || []);
             const order = await chat.evaluate(() => {
               const r = (el) => (el ? el.getBoundingClientRect() : null);
-              const bar = r(document.querySelector('[data-agent-plus-plan-bar]')), menu = r(document.getElementById('menu')), box = r(document.getElementById('composer'));
+              const bar = r(document.querySelector('[data-agent-tower-plan-bar]')), menu = r(document.getElementById('menu')), box = r(document.getElementById('composer'));
               return bar && menu && box ? { barBottom: Math.round(bar.bottom), menuTop: Math.round(menu.top), menuBottom: Math.round(menu.bottom), boxTop: Math.round(box.top) } : null;
             });
             check(!!order && order.barBottom <= order.menuTop && order.boxTop - order.menuBottom >= 0 && order.boxTop - order.menuBottom <= 12,
@@ -2425,41 +2425,41 @@ async function main() {
 
     }
 
-    if (step('agent-plus')) {
-      // 4. Agent Plus took the source, and lists the conversation.
-      const apState = await ext('await api.test.registered; return api.test.agentPlus;');
-      check(apState && apState.accepted === true, 'Agent Plus accepted the source', apState);
+    if (step('agent-tower')) {
+      // 4. Agent Tower took the source, and lists the conversation.
+      const apState = await ext('await api.test.registered; return api.test.agentTower;');
+      check(apState && apState.accepted === true, 'Agent Tower accepted the source', apState);
       const listed = await ext('return api.test.source.listConversations();');
-      check(Array.isArray(listed) && listed.some((c) => c.sessionId === sessionId && c.running === true), 'the conversation is in the list given to Agent Plus', listed);
+      check(Array.isArray(listed) && listed.some((c) => c.sessionId === sessionId && c.running === true), 'the conversation is in the list given to Agent Tower', listed);
       const apTab = await ext('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return api.test.source.sessionForTab(t);');
       check(apTab === sessionId, 'sessionForTab names the conversation of the chat tab', apTab);
-      await call('await vscode.commands.executeCommand("agentPlus.conversations.focus"); return true;').catch(() => {});
+      await call('await vscode.commands.executeCommand("agentTower.conversations.focus"); return true;').catch(() => {});
       const firstWords = real ? '列出工作目录' : 'Hello there';
       const titleNow = async () => ((await ext('return (api.test.conversations()[0] || {}).title || "";')) || firstWords).slice(0, 20);
       const inAp = await until(async () => page.evaluate((t) => { const e = document.getElementById('workbench.parts.panel'); return !!e && e.textContent.includes(t); }, await titleNow()), 30000);
-      check(inAp, "the conversation shows in Agent Plus's Conversations view");
-      await shot('05-agent-plus', { features: ['Agent Plus conversations'],
-        expect: 'The panel at the bottom shows Agent Plus\'s Conversations view, which lists this conversation by its title (possibly cut short) with no icon in front of it (Agent Plus draws a source\'s logo only once more than one source is registered) and no activity dot, since the conversation has stopped.',
+      check(inAp, "the conversation shows in Agent Tower's Conversations view");
+      await shot('05-agent-tower', { features: ['Agent Tower conversations'],
+        expect: 'The panel at the bottom shows Agent Tower\'s Conversations view, which lists this conversation by its title (possibly cut short) with no icon in front of it (Agent Tower draws a source\'s logo only once more than one source is registered) and no activity dot, since the conversation has stopped.',
         part: '#workbench\\.parts\\.panel' });
 
-      // 4b. With a second source registered, Agent Plus draws this source's logo on its rows, in each theme.
-      const second = await call(`const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus;
+      // 4b. With a second source registered, Agent Tower draws this source's logo on its rows, in each theme.
+      const second = await call(`const ap = vscode.extensions.getExtension('xnervwang.agent-tower').exports.agentTower;
         const r = ap.registerSource({ protocol: 1, id: 'look-second', label: 'Second source', listConversations: async () => [] });
         global.__lookSecond = r.registration; return r.accepted;`);
       const logoShown = () => until(() => page.evaluate(() => {
         const panel = document.getElementById('workbench.parts.panel');
         return !!panel && [...panel.querySelectorAll('.monaco-list-row *')].some((e) => /conversation-icons/.test(e.style.backgroundImage || ''));
       }), 30000);
-      check(second === true && await logoShown(), "with a second source registered, Agent Plus's rows of this source show the Agent Plus logo", { second });
+      check(second === true && await logoShown(), "with a second source registered, Agent Tower's rows of this source show the Agent Tower logo", { second });
       await page.mouse.move(800, 300);
-      await shot('05b-agent-plus-logo-dark', { features: ['Agent Plus logo'],
-        expect: 'Agent Plus\'s Conversations view in the dark theme: this conversation\'s row starts with the Agent Plus logo, the OpenCode mark: an upright rectangular frame with the lower two thirds of its inside filled in a fainter tone of the same colour, in light grey, readable against the dark panel, about the size of a tree icon, with no activity dot since the conversation has stopped.',
+      await shot('05b-agent-tower-logo-dark', { features: ['Agent Tower logo'],
+        expect: 'Agent Tower\'s Conversations view in the dark theme: this conversation\'s row starts with the Agent Tower logo, the OpenCode mark: an upright rectangular frame with the lower two thirds of its inside filled in a fainter tone of the same colour, in light grey, readable against the dark panel, about the size of a tree icon, with no activity dot since the conversation has stopped.',
         part: '#workbench\\.parts\\.panel' });
       check(await setTheme('Default Light Modern', 'vs'), 'the window switches to the light theme');
       await logoShown();
       await page.mouse.move(800, 300);
-      await shot('05c-agent-plus-logo-light', { features: ['Agent Plus logo'],
-        expect: 'The same Conversations view in the light theme: the row\'s Agent Plus logo is now dark grey on the light panel (the OpenCode mark: an upright rectangular frame with the lower two thirds of its inside filled in a fainter tone of the same colour), readable, with no dot.',
+      await shot('05c-agent-tower-logo-light', { features: ['Agent Tower logo'],
+        expect: 'The same Conversations view in the light theme: the row\'s Agent Tower logo is now dark grey on the light panel (the OpenCode mark: an upright rectangular frame with the lower two thirds of its inside filled in a fainter tone of the same colour), readable, with no dot.',
         unchanged: 'The rows and their titles, apart from the colours of the theme.',
         part: '#workbench\\.parts\\.panel' });
       check(await setTheme('Default Dark Modern', 'vs-dark'), 'the window switches back to the dark theme');
@@ -2468,7 +2468,7 @@ async function main() {
     }
 
     if (step('sessions')) {
-      // 5. Agent Plus's session list: this extension's rows, their dots and stripes, the actions, Recently closed, Find
+      // 5. Agent Tower's session list: this extension's rows, their dots and stripes, the actions, Recently closed, Find
       //    Conversation, the New bar, Account & usage and the look (lib/session-list.js). With a real OpenCode, only that
       //    the conversation is there, open here.
       if (!real) {
@@ -2478,10 +2478,10 @@ async function main() {
         const slh = sessionList.create({ page, call, until, sleep });
         await slh.show();
         const mine = slh.sl && await slh.wait((r) => (slh.find(r, sessionId, 'ungrouped') || {}).stripe === 'here', 30000);
-        check(!!mine, "Agent Plus's session list has the conversation in Ungrouped, open here", mine || (slh.sl && await slh.rows()));
+        check(!!mine, "Agent Tower's session list has the conversation in Ungrouped, open here", mine || (slh.sl && await slh.rows()));
         await page.mouse.move(5, 5);
         await shot('06-sessions', { features: ['session list'],
-          expect: 'Agent Plus\'s session list in the side bar: this conversation in UNGROUPED with a solid dark blue stripe at its start, the OpenCode mark (an upright rectangular frame with the lower two thirds of its inside filled faintly) and its title, and a relative time at the right; above it a New bar and the chips All, Open, Running and Needs you.',
+          expect: 'Agent Tower\'s session list in the side bar: this conversation in UNGROUPED with a solid dark blue stripe at its start, the OpenCode mark (an upright rectangular frame with the lower two thirds of its inside filled faintly) and its title, and a relative time at the right; above it a New bar and the chips All, Open, Running and Needs you.',
           part: '#workbench\\.parts\\.sidebar' });
       }
     }
@@ -2528,7 +2528,7 @@ async function main() {
       });
       const beforeReload = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText }).then((f) => (f ? logShape(f) : null)).catch(() => null);
       /* Each chat tab's name, and whether it is its group's active tab. */
-      const labelsOf = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentPlus.chat.chat")
+      const labelsOf = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat")
         .map((t) => ({ id: t.input.uri.path.split("/")[1], label: t.label, active: t.isActive }));`);
       const labelsBefore = await labelsOf();
       await w.reload();
@@ -2538,8 +2538,8 @@ async function main() {
       const behind = (labelsAfter || []).filter((t) => !t.active);
       check(behind.length > 0 && behind.every((t) => { const b = (labelsBefore || []).find((x) => x.id === t.id); return !!b && t.label === b.label && !t.label.includes(t.id); }),
         "after a reload a chat tab behind another keeps its conversation's title, not its id, before it is shown", { before: labelsBefore, after: labelsAfter });
-      const back = await until(() => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentPlus.chat.chat").map((t) => "agentpluschat-session:/" + t.input.uri.path.split("/")[1]);`), 30000);
-      check(Array.isArray(back) && back.includes(`agentpluschat-session:/${sessionId}`), 'after a reload the chat tab is back for the same conversation', back);
+      const back = await until(() => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat").map((t) => "agenttowerchat-session:/" + t.input.uri.path.split("/")[1]);`), 30000);
+      check(Array.isArray(back) && back.includes(`agenttowerchat-session:/${sessionId}`), 'after a reload the chat tab is back for the same conversation', back);
       const again = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
       const history = again && await until(() => again.evaluate((re) => new RegExp(re).test(document.getElementById('log').textContent), firstText), 30000);
       check(!!history, 'the restored tab shows the conversation so far');
@@ -2585,10 +2585,10 @@ async function main() {
       await shot('07-after-reload', { features: ['reload', 'restored history'],
         expect: 'After the reload the editor area is split in two again. On the left, two chat tabs; the one in front shows the same conversation as before: its messages, the tool rows on the line down the left and its last reply. A question answered before the reload, where it is in view, is the same card as before: "Question" with the question in grey, "Answered: …" and its framed form with the choice checked, and no plain "question" tool row. On the right, a third chat tab with "Reply with only the word charlie." and the reply "charlie".',
         part: '#workbench\\.parts\\.editor' });
-      /* With agentPlus.chat.loadRestoredTabs on, a reload also loads the chat tab behind the first one, a few seconds
+      /* With agentTower.chat.loadRestoredTabs on, a reload also loads the chat tab behind the first one, a few seconds
          after the start, and the first is in front again afterwards. */
       if (reloadTabs[1]) {
-        const setLoad = (v) => setting('agentPlus.chat.loadRestoredTabs', v);
+        const setLoad = (v) => setting('agentTower.chat.loadRestoredTabs', v);
         const behindId = reloadTabs[1].id;
         await setLoad(true);
         await w.reload();
@@ -2603,7 +2603,7 @@ async function main() {
           return front === sessionId || null;
         }, 10000, 300);
         check(!!loaded && front === sessionId,
-          'with agentPlus.chat.loadRestoredTabs on, a reload loads the chat tab behind another without a click, and the first tab is back in front', { early, loaded, front });
+          'with agentTower.chat.loadRestoredTabs on, a reload loads the chat tab behind another without a click, and the first tab is back in front', { early, loaded, front });
         await setLoad(false);
       }
       // 7b. Messages delivered while a turn runs wait behind it: a supervisor's for the user, one from another
@@ -2657,7 +2657,7 @@ async function main() {
             return document.body.dataset.status === 'idle' && log.includes(q) && /delta/.test(log.split(q).pop()) ? true : null;
           }, behindAsks), 60000, 500);
           check(!!behindQueued && behindQueued.outcome === 'submitted' && !!behindLoaded && !!behindAnswered,
-            'with agentPlus.chat.loadRestoredTabs off, a tab behind another whose conversation had a message queued still loads after a reload without a click, and the message is sent and answered',
+            'with agentTower.chat.loadRestoredTabs off, a tab behind another whose conversation had a message queued still loads after a reload without a click, and the message is sent and answered',
             { behindQueued, behindLoaded: !!behindLoaded, behindAnswered });
         }
       }
@@ -2692,7 +2692,7 @@ async function main() {
 
     if (step('title-mark')) {
       // 7. Every editor's title bar has the OpenCode mark, which starts another conversation.
-      const markAt = '.editor-actions [aria-label^="Agent Plus: New Conversation"]';
+      const markAt = '.editor-actions [aria-label^="Agent Tower: New Conversation"]';
       const mark = await page.waitForSelector(markAt, { timeout: 15000 }).catch(() => null);
       check(!!mark, 'the editor title bar has the OpenCode mark that starts a new conversation');
       await page.mouse.move(800, 600);
@@ -2707,17 +2707,17 @@ async function main() {
         part: '#workbench\\.parts\\.editor' });
       check(await setTheme('Default Dark Modern', 'vs-dark'), 'the window switches back to the dark theme');
       if (mark) {
-        await viaUi('agentPlus.chat.newConversationInEditor', () => page.locator(markAt).first().click());
+        await viaUi('agentTower.chat.newConversationInEditor', () => page.locator(markAt).first().click());
         const other = await until(() => call(`const t = vscode.window.tabGroups.activeTabGroup.activeTab;
-          return t && t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentPlus.chat.chat" ? "agentpluschat-session:/" + t.input.uri.path.split("/")[1] : null;`)
-          .then((u) => (u && u !== `agentpluschat-session:/${sessionId}` ? u : null)), 30000);
+          return t && t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat" ? "agenttowerchat-session:/" + t.input.uri.path.split("/")[1] : null;`)
+          .then((u) => (u && u !== `agenttowerchat-session:/${sessionId}` ? u : null)), 30000);
         check(!!other, 'clicking the mark opens a new conversation in its own tab', other);
       }
     }
 
     if (step('split')) {
       // 8. With a split to the right in front, a new conversation still opens in the main editor area.
-      await call(`const chats = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentPlus.chat.chat");
+      await call(`const chats = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat");
         if (chats.length) await vscode.window.tabGroups.close(chats);
         global.__splitLeft = await vscode.workspace.openTextDocument({ content: "" });
         await vscode.window.showTextDocument(global.__splitLeft, { viewColumn: vscode.ViewColumn.One, preview: false });
@@ -2725,15 +2725,15 @@ async function main() {
         await vscode.window.showTextDocument(global.__splitRight, { viewColumn: vscode.ViewColumn.Two, preview: false });
         return true;`);
       const layout = () => call(`return { groups: vscode.window.tabGroups.all.length, active: vscode.window.tabGroups.activeTabGroup.viewColumn,
-        chat: vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => t.isActive && t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentPlus.chat.chat").map(() => g.viewColumn)) };`);
+        chat: vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => t.isActive && t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat").map(() => g.viewColumn)) };`);
       const before8 = await layout();
       check(before8.groups === 2 && before8.active === 2, 'the window has a split to the right, and it is the active group', before8);
-      await call('return vscode.commands.executeCommand("agentPlus.chat.newConversation");');
+      await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
       const first8 = await until(async () => { const l = await layout(); return l.chat.length ? l : null; }, 30000);
       check(!!first8 && first8.groups === 2 && first8.chat[0] === 1, 'a new conversation opens in the main editor area, and no split is added', first8);
       await call('await vscode.window.showTextDocument(global.__splitRight, { viewColumn: vscode.ViewColumn.Two, preview: false }); return true;');
-      await call('return vscode.commands.executeCommand("agentPlus.chat.newConversation");');
-      const chatsLeft = () => call(`return vscode.window.tabGroups.all.find((g) => g.viewColumn === 1).tabs.filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentPlus.chat.chat").length;`);
+      await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
+      const chatsLeft = () => call(`return vscode.window.tabGroups.all.find((g) => g.viewColumn === 1).tabs.filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat").length;`);
       const second8 = await until(async () => { const n = await chatsLeft(); return n === 2 ? n : null; }, 30000);
       const after8 = await layout();
       check(second8 === 2 && after8.groups === 2, 'with the split in front again, the next conversation joins the first one in the main editor area', { second8, after8 });
@@ -2838,7 +2838,7 @@ async function main() {
         const hiddenText = 'Written while this tab was hidden.';
         await front(uris9[0]);
         await sleep(800);
-        const hiddenId = uris9[1].replace(/^agentpluschat-session:\//, '');
+        const hiddenId = uris9[1].replace(/^agenttowerchat-session:\//, '');
         const activity = async () => (((await ext('return api.test.conversations();')) || []).find((x) => x.sessionId === hiddenId) || {}).activity;
         await ext('await api.test.send(arg.id, arg.text); return true;', { id: hiddenId, text: `Say: ${hiddenText}` });
         await until(async () => ((await activity()) !== 'stopped' ? true : null), 10000);
@@ -2849,7 +2849,7 @@ async function main() {
         /* Once in the user message and once in the reply. */
         const late = chat9 ? await until(() => chat9.evaluate((t) => (document.querySelector('#log').textContent.split(t).length - 1 >= 2) || null, hiddenText), 10000) : null;
         check(!!late, 'the hidden tab\'s reply shows when the tab is back in front');
-        const opened = await record(() => call('return vscode.commands.executeCommand("agentPlus.chat.newConversation");'), 3000);
+        const opened = await record(() => call('return vscode.commands.executeCommand("agentTower.chat.newConversation");'), 3000);
         const openedBlack = (await paintOf(opened)).map((x) => x.black);
         check(opened.length > 0 && Math.max(...openedBlack) < DISC, 'a new conversation opens without a black disc in any frame', { frames: opened.length, black: openedBlack });
       }
@@ -2859,11 +2859,11 @@ async function main() {
     if (step('show-logs')) {
       // 10. Show Logs, saving edited files before a message goes, the new-conversation key in a chat tab, and VS Code
       //     reopening a closed chat tab.
-      await call('return vscode.commands.executeCommand("agentPlus.chat.showLogs");');
+      await call('return vscode.commands.executeCommand("agentTower.chat.showLogs");');
       const logShown = await until(() => call(`return vscode.workspace.textDocuments.some((d) => d.uri.scheme === "output" && decodeURIComponent(d.uri.toString()).includes(arg)) || null;`, ID), 10000);
       check(!!logShown, "Show Logs opens the extension's log in the Output panel");
       await shot('10-show-logs', { features: ['show logs'], part: '#workbench\\.parts\\.panel',
-        expect: 'The Output panel at the bottom shows the channel "Agent Plus Chat" with the chat pages\' log: lines with a time and [info], such as the source id and "activated" with the version.' });
+        expect: 'The Output panel at the bottom shows the channel "Agent Tower Chat" with the chat pages\' log: lines with a time and [info], such as the source id and "activated" with the version.' });
       /* The panel would take a third of the window from the pictures of the steps that follow. */
       await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
       const chats10 = await chatUris();
@@ -2891,8 +2891,8 @@ async function main() {
         }
         const after = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg); return { dirty: !!d && d.isDirty };', unsaved);
         check(!after.dirty && fs.readFileSync(unsaved, 'utf8') === 'as in the editor\n', 'sending a message saves the edited file first, so OpenCode reads what the editor shows', after);
-        /* With agentPlus.chat.autosave off a message goes with the edited file left unsaved. */
-        await setting('agentPlus.chat.autosave', false);
+        /* With agentTower.chat.autosave off a message goes with the edited file left unsaved. */
+        await setting('agentTower.chat.autosave', false);
         const dirtyAgain = await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg);
           const e = await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Two, preview: false });
           await e.edit((b) => b.replace(new vscode.Range(0, 0, d.lineCount, 0), "edited and not saved\\n"));
@@ -2907,8 +2907,8 @@ async function main() {
         }
         const unsavedAfter = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg); return { dirty: !!d && d.isDirty };', unsaved);
         check(dirtyAgain === true && unsavedAfter.dirty && fs.readFileSync(unsaved, 'utf8') === 'as in the editor\n',
-          'with agentPlus.chat.autosave off a message goes without saving the edited file', { dirtyAgain, unsavedAfter });
-        await setting('agentPlus.chat.autosave', undefined);
+          'with agentTower.chat.autosave off a message goes without saving the edited file', { dirtyAgain, unsavedAfter });
+        await setting('agentTower.chat.autosave', undefined);
         /* Put back as on disk, so that no window is left with an unsaved file. */
         await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg);
           if (d) { await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Two, preview: false }); await vscode.commands.executeCommand("workbench.action.files.revert"); }
@@ -2917,14 +2917,14 @@ async function main() {
           await front(chats10[chats10.length - 1]);
           await sleep(500);
           const before = (await chatUris()).length;
-          await viaUi('agentPlus.chat.newConversation', () => page.keyboard.press('Meta+Shift+Escape'));
+          await viaUi('agentTower.chat.newConversation', () => page.keyboard.press('Meta+Shift+Escape'));
           const more = await until(async () => ((await chatUris()).length > before ? true : null), 15000);
           check(!!more, 'Meta+Shift+Esc in a chat tab starts a new conversation', { before, after: (await chatUris()).length });
         } else {
           console.log('  note  the new-conversation key is not pressed on Windows, where the Windows key belongs to the system');
         }
         const reopen = chats10[0];
-        await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && "agentpluschat-session:/" + x.input.uri.path.split("/")[1] === arg);
+        await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && "agenttowerchat-session:/" + x.input.uri.path.split("/")[1] === arg);
           await vscode.window.tabGroups.close(t); return true;`, reopen);
         await until(async () => (!(await chatUris()).includes(reopen) ? true : null), 10000);
         await call('await vscode.commands.executeCommand("workbench.action.reopenClosedEditor"); return true;');

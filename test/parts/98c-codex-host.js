@@ -50,7 +50,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     if (process.platform === 'linux' && server) {
       eq(argv(parent(server.pid)).some((a) => a.endsWith('runner.js')), true, "the app-server's parent is a runner: it started through ctx.spawn");
     }
-    /* Another window looking at an app-server the host started: the conversation host is a live Agent Plus host. */
+    /* Another window looking at an app-server the host started: the conversation host is a live Agent Tower host. */
     {
       const { holderKind, HOST_ENV } = require(path.join(root, 'src', 'engines', 'codex', 'holders.js'));
       const proc = tmp('codex-host-proc');
@@ -60,14 +60,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         fs.writeFileSync(path.join(proc, String(pid), 'stat'), `${pid} (x) S ${extra.ppid || 1} 0 0`);
         if (extra.env) fs.writeFileSync(path.join(proc, String(pid), 'environ'), extra.env.join('\0') + '\0');
       };
-      put(5000, ['/usr/bin/node', '/home/u/.agent-plus/host/1.0.0-0123456789ab/src/agent-host/main.js', '--home', '/home/u/.agent-plus']);
-      put(5050, ['/usr/bin/node', '/home/u/.agent-plus/runner/1/runner.js'], { ppid: 5000 });
+      put(5000, ['/usr/bin/node', '/home/u/.agent-tower/host/1.0.0-0123456789ab/src/agent-host/main.js', '--home', '/home/u/.agent-tower']);
+      put(5050, ['/usr/bin/node', '/home/u/.agent-tower/runner/1/runner.js'], { ppid: 5000 });
       put(5100, ['/usr/bin/codex', 'app-server'], { ppid: 5050, env: [`${HOST_ENV}=5000`] });
       /* The host's own app-server is read from the real /proc, which only Linux has; elsewhere the host records say it. */
-      const own = server && process.platform === 'linux' ? holderKind(server.pid, { hostPid: process.pid }) : 'agentPlusHere';
+      const own = server && process.platform === 'linux' ? holderKind(server.pid, { hostPid: process.pid }) : 'agentTowerHere';
       eq([holderKind(5100, { proc, hostPid: 4000 }), holderKind(5100, { proc, hostPid: 5000 }), own],
-        ['agentPlus', 'agentPlusHere', 'agentPlusHere'],
-        'an app-server the conversation host started in a runner is a live Agent Plus one to another process, and its own to the host');
+        ['agentTower', 'agentTowerHere', 'agentTowerHere'],
+        'an app-server the conversation host started in a runner is a live Agent Tower one to another process, and its own to the host');
     }
     /* The engine's and the conversation's further calls and fields reach the window through the host. */
     const view = window.engine('codex');

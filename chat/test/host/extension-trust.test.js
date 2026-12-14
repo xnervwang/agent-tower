@@ -17,23 +17,23 @@ fake.install(vscode);
 vscode.workspace.isTrusted = false;
 control.state.strictCommands = true;
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-trust-'));
-process.env.AGENT_PLUS_CHAT_HOME = HOME;
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = BACKEND;
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_HOME = HOME;
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = BACKEND;
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
 const gate = require('../../src/host/trust-gate');
 
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
-/* package.json also holds Agent Plus's own commands. */
-const COMMANDS = PKG.contributes.commands.map((c) => c.command).filter((c) => c.startsWith('agentPlus.chat.'));
-const KEYS = ['agentPlus.chat.opencode.path', 'agentPlus.chat.opencode.askPermissions', 'agentPlus.chat.bedrock.profile', 'agentPlus.chat.bedrock.region',
-  'agentPlus.chat.opencode.environment', 'agentPlus.chat.claude.channels', 'agentPlus.chat.codex.channels'];
+/* package.json also holds Agent Tower's own commands. */
+const COMMANDS = PKG.contributes.commands.map((c) => c.command).filter((c) => c.startsWith('agentTower.chat.'));
+const KEYS = ['agentTower.chat.opencode.path', 'agentTower.chat.opencode.askPermissions', 'agentTower.chat.bedrock.profile', 'agentTower.chat.bedrock.region',
+  'agentTower.chat.opencode.environment', 'agentTower.chat.claude.channels', 'agentTower.chat.codex.channels'];
 const SESSION = 'ses_00000000000000restricted';
 const loaded = (part) => Object.keys(require.cache).some((k) => k.includes(part));
 const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); }, keys: () => [...m.keys()] });
 
-/* A stand-in for Agent Plus's agentPlus interface that records the sources registered with it. */
+/* A stand-in for Agent Tower's agentTower interface that records the sources registered with it. */
 const sources = [];
 const core = { version: '1.4.0',
   registerSource: (s) => { sources.push(s); return { accepted: true, code: '', reason: '', registration: { dispose() { gone.push(s.id); } } }; } };
@@ -49,14 +49,14 @@ const context = {
   workspaceState: memento(new Map()),
   extension: { packageJSON: { version: '0.0.1' } },
 };
-const chatUri = (id) => vscode.Uri.from({ scheme: 'agentpluschat-session', path: `/${id}` });
+const chatUri = (id) => vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}` });
 
 let api;
 let panel;
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
 test.after(() => extension.deactivate());
 
-test('in Restricted Mode nothing starts: no OpenCode, no conversation, no file, no Agent Plus source', async () => {
+test('in Restricted Mode nothing starts: no OpenCode, no conversation, no file, no Agent Tower source', async () => {
   api = extension.activate(context, { core });
   assert.strictEqual(api.test.restricted(), true);
   assert.strictEqual(api.test.registered, undefined, 'nothing of start() ran');
@@ -65,14 +65,14 @@ test('in Restricted Mode nothing starts: no OpenCode, no conversation, no file, 
     assert.strictEqual(loaded(part), false, `${part} is not loaded`);
   }
   assert.deepStrictEqual(fs.readdirSync(HOME), [], 'nothing is written: no plugin, no plans, no locks, no window state');
-  assert.deepStrictEqual(sources, [], 'nothing is registered with Agent Plus');
-  assert.strictEqual(control.state.context['agentPlus.chat.agentPlus'], undefined);
+  assert.deepStrictEqual(sources, [], 'nothing is registered with Agent Tower');
+  assert.strictEqual(control.state.context['agentTower.chat.agentTower'], undefined);
   assert.ok(control.state.log.some((l) => /Restricted Mode: nothing starts until this workspace is trusted/.test(l)));
 
   /* Every command is there, and says what to do instead of doing it. */
   for (const id of COMMANDS) assert.ok(control.state.handlers[id], `${id} answers`);
   control.state.answers.push(['does nothing in Restricted Mode', 'Manage Workspace Trust']);
-  for (const id of ['agentPlus.chat.newConversation', 'agentPlus.chat.testConnection', 'agentPlus.chat.chooseModel', 'agentPlus.chat.showMcpServers']) {
+  for (const id of ['agentTower.chat.newConversation', 'agentTower.chat.testConnection', 'agentTower.chat.chooseModel', 'agentTower.chat.showMcpServers']) {
     const before = control.state.said.length;
     assert.strictEqual(await control.state.handlers[id](), false, id);
     const said = control.state.said.slice(before);
@@ -80,19 +80,19 @@ test('in Restricted Mode nothing starts: no OpenCode, no conversation, no file, 
     assert.strictEqual(said[0].message, gate.TEXT);
     assert.deepStrictEqual(said[0].buttons, ['Manage Workspace Trust']);
   }
-  assert.strictEqual(await control.state.handlers['agentPlus.chat.openConversation'](SESSION), false);
+  assert.strictEqual(await control.state.handlers['agentTower.chat.openConversation'](SESSION), false);
   await settle();
   assert.ok(control.state.commands.some((c) => c[0] === 'workbench.trust.manage'), 'the button opens Manage Workspace Trust');
   assert.ok(!control.state.commands.some((c) => c[0] === 'vscode.openWith'), 'no chat tab is opened');
   assert.deepStrictEqual(fs.readdirSync(HOME), [], 'still nothing written');
   for (const part of ['fake-backend.js', 'src/opencode/index.js']) assert.strictEqual(loaded(part), false, `${part} is still not loaded`);
 
-  /* No view of its own: Agent Plus's session list says that some agents start only in a trusted workspace. */
+  /* No view of its own: Agent Tower's session list says that some agents start only in a trusted workspace. */
   assert.deepStrictEqual(Object.keys(control.state.trees), []);
   assert.deepStrictEqual(Object.keys(control.state.treeProviders || {}), []);
 
   /* A chat tab VS Code restores shows the Restricted Mode page with the button, and nothing else. */
-  const editor = control.state.editors['agentPlus.chat.chat'];
+  const editor = control.state.editors['agentTower.chat.chat'];
   assert.ok(editor, 'the chat editor is registered');
   assert.strictEqual(editor.opts.supportsMultipleEditorsPerDocument, false);
   panel = control.panel();
@@ -129,7 +129,7 @@ test('once trust is granted it starts without a reload, and the chat tab already
   assert.ok(fs.existsSync(path.join(HOME, 'opencode-plugin', 'agent-work-plan', 'index.js')), 'the work plan plugin is copied now');
   await api.test.registered;
   assert.deepStrictEqual(sources.map((s) => s.id).slice(1), ['claude-code', 'codex'],
-    'Agent Plus now has the OpenCode source, then the Claude Code and Codex ones');
+    'Agent Tower now has the OpenCode source, then the Claude Code and Codex ones');
   assert.strictEqual(sources[0], api.test.source);
   /* The window tests give the Claude Code and Codex ids up for their stand-ins, and take them back. */
   const engines = api.test.engineSources;
@@ -141,7 +141,7 @@ test('once trust is granted it starts without a reload, and the chat tab already
   assert.deepStrictEqual(sources.map((s) => s.id).slice(3), ['claude-code', 'codex'], 'and starting registers them again');
   assert.equal(engines.start(), true, 'once');
   assert.equal(sources.length, 5);
-  /* And the OpenCode source, for Agent Plus's own tests' stand-in of OpenCode Agent Plus. */
+  /* And the OpenCode source, for Agent Tower's own tests' stand-in of OpenCode Agent Plus. */
   const own = api.test.openCodeSource;
   assert.equal(own.dispose(), true);
   assert.deepStrictEqual(gone.slice(2), [sources[0].id], 'disposing gives up the OpenCode id');
@@ -167,9 +167,9 @@ test('once trust is granted it starts without a reload, and the chat tab already
   /* The commands are the real ones: a new conversation is made and opened. */
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
-  await control.state.handlers['agentPlus.chat.newConversation']();
+  await control.state.handlers['agentTower.chat.newConversation']();
   assert.strictEqual(opened.length, 1);
-  assert.match(opened[0], /^agentpluschat-session:\/ses_[0-9a-f]+\/New(%20| )conversation$/, 'a new conversation\'s resource ends in New conversation until it has a title');
+  assert.match(opened[0], /^agenttowerchat-session:\/ses_[0-9a-f]+\/New(%20| )conversation$/, 'a new conversation\'s resource ends in New conversation until it has a title');
   assert.ok(loaded('fake-backend.js'), 'the backend starts on first use');
 
   /* A second grant (VS Code fires it once, but) changes nothing. */
@@ -181,7 +181,7 @@ test('package.json: the settings that decide how an agent is started are read fr
   const props = PKG.contributes.configuration.properties;
   for (const k of KEYS) assert.strictEqual(props[k].scope, 'machine', k);
   for (const [k, v] of Object.entries(props)) if (!KEYS.includes(k)) assert.notStrictEqual(v.scope, 'machine', `${k} keeps its scope`);
-  assert.strictEqual(props['agentPlus.chat.model'].scope, undefined, 'the model may still be set per workspace');
+  assert.strictEqual(props['agentTower.chat.model'].scope, undefined, 'the model may still be set per workspace');
   const ut = PKG.capabilities.untrustedWorkspaces;
   assert.strictEqual(ut.supported, 'limited');
   assert.deepStrictEqual(ut.restrictedConfigurations, KEYS);
@@ -189,8 +189,8 @@ test('package.json: the settings that decide how an agent is started are read fr
 
 test('package.json: the commands are hidden in Restricted Mode', () => {
   const c = PKG.contributes;
-  const titleButton = c.menus['editor/title'].find((m) => m.command === 'agentPlus.chat.newConversationInEditor');
-  assert.deepStrictEqual(titleButton, { command: 'agentPlus.chat.newConversationInEditor', when: 'isWorkspaceTrusted', group: 'navigation@0.5' },
+  const titleButton = c.menus['editor/title'].find((m) => m.command === 'agentTower.chat.newConversationInEditor');
+  assert.deepStrictEqual(titleButton, { command: 'agentTower.chat.newConversationInEditor', when: 'isWorkspaceTrusted', group: 'navigation@0.5' },
     'every editor has the New Conversation button once the workspace is trusted');
   for (const id of COMMANDS) {
     const entry = c.menus.commandPalette.find((e) => e.command === id);

@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * For skill search (agentPlus.skillSearch), each Codex conversation open in this window gets a file <thread id>.skills
+ * For skill search (agentTower.skillSearch), each Codex conversation open in this window gets a file <thread id>.skills
  * beside its work plan, which the work plan plugin's hooks read (chat/codex-plugin/agent-work-plan/hooks/plan_common.py
  * read_skills): the skills the model can load in it, and whether Codex's own list gives the model each of them with its
  * whole description. Without the file the hooks take the list as fitting, and the plugin's search has nothing to
- * search. It is written only while the switch record gives Codex's work plan plugin to Agent Plus; before that Codex
+ * search. It is written only while the switch record gives Codex's work plan plugin to Agent Tower; before that Codex
  * Plus writes its own, beside its own plans.
  *
  * The skills come from the conversation's app-server (skills/list for its folder): the host skills the session loads,
@@ -159,7 +159,7 @@ function create(api) {
   /* id -> { at, window, path, busy }: when its list was last looked at, the context window its usage gave, its rollout. */
   const known = new Map();
   let disposed = false;
-  const legacy = () => switchRecord.isLegacy(names.PART, { home: ctx.agentPlusHome || undefined });
+  const legacy = () => switchRecord.isLegacy(names.PART, { home: ctx.agentTowerHome || undefined });
 
   /* Writes the list of open conversation `conv`; resolves with { file, written } or null when nothing was written. */
   async function update(conv) {

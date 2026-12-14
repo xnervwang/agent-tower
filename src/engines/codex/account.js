@@ -36,7 +36,7 @@ const RELOAD_MS = 60e3;
 const DIRTY_MS = 10e3;
 /* The conversations whose token usage is kept: those of this window's app-servers, the newest last. */
 const USAGE_KEEP = 200;
-const SIGN_IN = Object.freeze({ label: 'Sign in', command: 'agentPlus.chat.signIn', arguments: [] });
+const SIGN_IN = Object.freeze({ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: [] });
 
 const ACCOUNT_KINDS = { apiKey: 'API key', amazonBedrock: 'Amazon Bedrock', gcp: 'Google Cloud Vertex AI', chatgpt: 'ChatGPT' };
 /* account/updated names the sign-in by its auth mode, not by account type. */

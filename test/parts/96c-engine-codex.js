@@ -132,7 +132,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     fs.writeFileSync(path.join(proc, 'locks'), '1: FLOCK  ADVISORY  WRITE 41 103:02:777 0 EOF\n3: FLOCK  ADVISORY  WRITE 11 103:02:777 0 EOF\n');
     eq([lockHolders('A', { proc, stat: () => st, exclude: [40] }), lockHolders('A', { proc, stat: () => st, exclude: [11] })], [[11], [41]],
       'a lock held by a child of this window\'s app-server is this window\'s own; one held by another app-server still counts');
-    /* Holders under extension hosts: Agent Plus's app-servers carry the extension host that started them. */
+    /* Holders under extension hosts: Agent Tower's app-servers carry the extension host that started them. */
     fakeProc(50, 1, ['/opt/code/code', '--type=extensionHost']);
     fakeProc(51, 50, ['/usr/bin/codex', 'app-server']);
     fakeProc(52, 10, ['/usr/bin/codex', 'app-server']);
@@ -140,8 +140,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     fs.writeFileSync(path.join(proc, '51', 'environ'), `PATH=/usr/bin\0${HOST_ENV}=50\0`);
     fs.writeFileSync(path.join(proc, '52', 'environ'), `${HOST_ENV}=10\0PATH=/usr/bin\0`);
     eq([holderKind(51, { proc, hostPid: 10 }), holderKind(51, { proc, hostPid: 50 }), holderKind(52, { proc, hostPid: 50 }), holderKind(53, { proc, hostPid: 10 }), holderKind(53, { proc, hostPid: 50 })],
-      ['agentPlus', 'agentPlusHere', 'agentPlus', 'panel', 'panelHere'],
-      'a holder Agent Plus started in another window is Agent Plus, not Codex\'s panel; one under an extension host without that mark is Codex\'s panel, in this window or another');
+      ['agentTower', 'agentTowerHere', 'agentTower', 'panel', 'panelHere'],
+      'a holder Agent Tower started in another window is Agent Tower, not Codex\'s panel; one under an extension host without that mark is Codex\'s panel, in this window or another');
   }
 
   /* ── what a conversation answers to the app-server's requests ── */
@@ -183,7 +183,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       ['codex', 'codex/gpt-test', '/w', [['effort', 'medium', ['low', 'medium', 'high']], ['mode', 'ask', ['ask', 'auto-review', 'full-access']]]],
       'a new conversation belongs to the engine and has its model and folder, with the model\'s effort levels and the modes as options');
     const init = requests()[0];
-    eq([init.method, init.params.clientInfo.name, init.params.clientInfo.version], ['initialize', 'agent_plus', '9.9.9'], 'the app-server is initialised with Agent Plus as its client');
+    eq([init.method, init.params.clientInfo.name, init.params.clientInfo.version], ['initialize', 'agent_tower', '9.9.9'], 'the app-server is initialised with Agent Tower as its client');
 
     const end = await conv.send('hello');
     eq(end && [end.type, end.reason], ['turnEnd', 'endTurn'], 'a message resolves with the end of its turn');
@@ -474,7 +474,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       fs.mkdirSync(path.join(heldProc, '4100'), { recursive: true });
       fs.writeFileSync(path.join(heldProc, '4100', 'cmdline'), '/opt/code/code\0--type=extensionHost\0');
       fs.writeFileSync(path.join(heldProc, '4100', 'stat'), '4100 (code) S 1 0 0');
-      eq(await restarted.runningElsewhere(sent), 'Agent Plus in another window', 'a conversation another window\'s Agent Plus holds is said to be open there');
+      eq(await restarted.runningElsewhere(sent), 'Agent Tower in another window', 'a conversation another window\'s Agent Tower holds is said to be open there');
     } finally { await restarted.dispose(); }
     /* Deleting a conversation whose sub-agent another process has loaded. */
     const parent = '01a2eeee-0000-7000-8000-0000000000b1', child = '01a2eeee-0000-7000-8000-0000000000b2';

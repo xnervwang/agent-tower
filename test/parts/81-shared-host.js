@@ -235,13 +235,13 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const opts = { name: 'the X source', contextKey: 'x.registered', memento, toldKey: 'x.told', tell: (why) => said.push(why) };
     const none = await link.link(fakeV(null), {}, opts);
     await link.link(fakeV(null), {}, opts);
-    eq([none.code, context['x.registered'], said], ['no-core', false, ['Agent Plus is not installed or not enabled']],
-      'with no Agent Plus the context key is off and the user is told once per reason');
+    eq([none.code, context['x.registered'], said], ['no-core', false, ['Agent Tower is not installed or not enabled']],
+      'with no Agent Tower the context key is off and the user is told once per reason');
     const reg = { dispose() {} };
-    const yes = await link.link(fakeV({ agentPlus: { features: ['python'], registerSource: () => ({ accepted: true, registration: reg }) } }), {}, opts);
+    const yes = await link.link(fakeV({ agentTower: { features: ['python'], registerSource: () => ({ accepted: true, registration: reg }) } }), {}, opts);
     eq([yes.registered, yes.registration === reg, context['x.registered'], link.coreHas(yes.core, 'python'), link.coreHas(yes.core, 'other')],
-      [true, true, true, true, false], 'a taken source turns the key on and hands back Agent Plus, whose capabilities can be asked by name');
-    const no = await link.link(fakeV({ agentPlus: { registerSource: () => ({ accepted: false, code: 'major', reason: 'too new' }) } }), {}, opts);
+      [true, true, true, true, false], 'a taken source turns the key on and hands back Agent Tower, whose capabilities can be asked by name');
+    const no = await link.link(fakeV({ agentTower: { registerSource: () => ({ accepted: false, code: 'major', reason: 'too new' }) } }), {}, opts);
     eq([no.registered, no.code, context['x.registered']], [false, 'major', false], 'a refusal is passed on');
 
     let typed = 0, release;

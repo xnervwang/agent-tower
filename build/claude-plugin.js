@@ -5,12 +5,12 @@
 'use strict';
 /*
  * Makes the work plan plugin for Claude Code that the chat pages install (chat/claude-plugin/agent-work-plan) from
- * Agent Plus's shared files. The scripts and the vendored skillfind are copied as they are. Each skill's SKILL.md is
+ * Agent Tower's shared files. The scripts and the vendored skillfind are copied as they are. Each skill's SKILL.md is
  * rendered from its template with Claude Code's fill (shared/build/sync-shared.js render), and the data folder Claude
- * Code Plus's plugin gets is named in it as the one Agent Plus's plugin gets. The supervisor skill is left out until
- * Agent Plus carries out a supervisor's requests. hooks.json, plugin-host.json and the two manifests are the plugin's
+ * Code Plus's plugin gets is named in it as the one Agent Tower's plugin gets. The supervisor skill is left out until
+ * Agent Tower carries out a supervisor's requests. hooks.json, plugin-host.json and the two manifests are the plugin's
  * own and are not made here: hooks.json names every hook through gated.py, which runs it only while the machine's switch
- * record gives Agent Plus the claude part.
+ * record gives Agent Tower the claude part.
  *
  *   node build/claude-plugin.js           write the made files
  *   node build/claude-plugin.js --check   exit 1 if a made file differs from what would be written
@@ -21,7 +21,7 @@ const { render } = require('../shared/build/sync-shared');
 
 const PLUGIN = 'chat/claude-plugin/agent-work-plan';
 const CC_PLUS_DATA = 'agent-work-plan-claude-code-plus';
-const DATA = 'agent-work-plan-agent-plus';
+const DATA = 'agent-work-plan-agent-tower';
 
 const HOOKS = ['plan_path.py', 'claude_data.py', 'source_ids.py', 'plan_common.py', 'plan-row.py', 'retitle.py', 'messaging.py',
   'message.py', 'changes.py', 'inject-work-plan.py', 'resume-work-plan.py', 'tell-time-zone.py', 'tell-reply-images.py',

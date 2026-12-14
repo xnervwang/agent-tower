@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The interface's planSummary() and onDidChangePlanSummary (src/plan-summary.js, src/views.js, src/host.js), for the
- * plan bar a feature extension draws above its agent's input box, and agentPlus.showWorkPlanOf and
- * agentPlus.answerQuestionOf, which run when the bar is clicked.
+ * plan bar a feature extension draws above its agent's input box, and agentTower.showWorkPlanOf and
+ * agentTower.answerQuestionOf, which run when the bar is clicked.
  */
 const fs = require('fs');
 const path = require('path');
@@ -120,7 +120,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* Through the interface, for a Claude Code conversation and a Codex one. */
   const viewOptions = { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, debounceMs: 20, attentionMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 };
   const until = async (fn) => { for (let i = 0; i < 100 && !fn(); i++) await wait(20); };
-  const b = boot(root, tmp, { viewOptions, config: { 'agentPlus.notifications.enabled': false } });
+  const b = boot(root, tmp, { viewOptions, config: { 'agentTower.notifications.enabled': false } });
   const ws = tmp('ws');
   b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file(ws) }];
   const claudeDir = tmp('claude-plans'), codexDir = tmp('codex-plans');
@@ -209,41 +209,41 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     row('Which format', 'discussing', { waitingOn: 'user', question: 'CSV or JSON?' })] });
   write(codexDir, X, { nodes: [row('Refunds', 'waiting', { waitingOn: 'user', question: 'Skip negative amounts?' })] });
   b.control.state.commands.length = 0;
-  await b.control.state.handlers['agentPlus.showWorkPlanOf']({ sourceId: 'codex', sessionId: X });
+  await b.control.state.handlers['agentTower.showWorkPlanOf']({ sourceId: 'codex', sessionId: X });
   await wait(30);
-  const view = b.control.state.views['agentPlus.workPlan'];
-  eq([b.control.state.commands.some((c) => c[0] === 'agentPlus.workPlan.focus'), view.description, view.provider.focus, view.provider.source],
-    [true, 'Codex', X, 'codex'], 'agentPlus.showWorkPlanOf moves the work plan view to that conversation and brings the view up');
+  const view = b.control.state.views['agentTower.workPlan'];
+  eq([b.control.state.commands.some((c) => c[0] === 'agentTower.workPlan.focus'), view.description, view.provider.focus, view.provider.source],
+    [true, 'Codex', X, 'codex'], 'agentTower.showWorkPlanOf moves the work plan view to that conversation and brings the view up');
   {
     const LOOK = require(path.join(root, 'src', 'workplan-view.js')).LOOK;
     const item = view.provider.getTreeItem(view.provider.getChildren()[0]);
     eq([item.iconPath.id, item.iconPath.color.id, item.command.command, item.command.arguments[0]],
-      ['question', 'charts.yellow', 'agentPlus.answerQuestionOf', { sourceId: 'codex', sessionId: X, row: '1' }],
+      ['question', 'charts.yellow', 'agentTower.answerQuestionOf', { sourceId: 'codex', sessionId: X, row: '1' }],
       'in the work plan view, a row that asks the user a question gets a question mark');
     write(codexDir, X, { nodes: [row('Refunds', 'waiting', { waitingOn: 'user', question: 'Skip negative amounts?' }),
       row('CI', 'waiting', { waitingOn: 'build' }), row('Later', 'waiting', { waitingOn: 'user' })] });
     view.provider.refresh();
     const drawn = view.provider.getChildren().map((e) => view.provider.getTreeItem(e));
     const kept = ['CI', 'Later'].map((t) => drawn.find((i) => i.label.endsWith('. ' + t))).map((i) => [i.iconPath.id, i.command.command]);
-    eq(kept, [[LOOK.waiting.icon, 'agentPlus.showWorkPlanDetail'], [LOOK.waiting.icon, 'agentPlus.showWorkPlanDetail']],
+    eq(kept, [[LOOK.waiting.icon, 'agentTower.showWorkPlanDetail'], [LOOK.waiting.icon, 'agentTower.showWorkPlanDetail']],
       'other waiting rows keep the clock and open their description');
     write(codexDir, X, { nodes: [row('Refunds', 'waiting', { waitingOn: 'user', question: 'Skip negative amounts?' })] });
   }
-  const answer = b.control.state.webviews['agentPlus.answer'];
-  await b.control.state.handlers['agentPlus.answerQuestionOf']({ sourceId: 'claude-code', sessionId: C });
+  const answer = b.control.state.webviews['agentTower.answer'];
+  await b.control.state.handlers['agentTower.answerQuestionOf']({ sourceId: 'claude-code', sessionId: C });
   eq([answer.current && answer.current.row, answer.current && answer.current.question, answer.current && answer.current.running,
-    b.control.state.commands.some((c) => c[0] === 'agentPlus.answer.focus')], ['2', 'This month or last month?', true, true],
-  'agentPlus.answerQuestionOf shows the first question of that conversation\'s plan in the Answer view, ready to be answered');
-  await b.control.state.handlers['agentPlus.answerQuestionOf']({ sourceId: 'claude-code', sessionId: C, row: '3' });
+    b.control.state.commands.some((c) => c[0] === 'agentTower.answer.focus')], ['2', 'This month or last month?', true, true],
+  'agentTower.answerQuestionOf shows the first question of that conversation\'s plan in the Answer view, ready to be answered');
+  await b.control.state.handlers['agentTower.answerQuestionOf']({ sourceId: 'claude-code', sessionId: C, row: '3' });
   const third = answer.current && answer.current.question;
-  await b.control.state.handlers['agentPlus.answerQuestionOf']({ sourceId: 'claude-code', sessionId: C, row: '1' });
+  await b.control.state.handlers['agentTower.answerQuestionOf']({ sourceId: 'claude-code', sessionId: C, row: '1' });
   eq([third, answer.current && answer.current.question], ['CSV or JSON?', 'This month or last month?'],
     'with a row it shows that row\'s question, and the first question when that row asks nothing');
-  await b.control.state.handlers['agentPlus.answerQuestionOf']({ sourceId: 'codex', sessionId: X });
+  await b.control.state.handlers['agentTower.answerQuestionOf']({ sourceId: 'codex', sessionId: X });
   eq([answer.current && answer.current.sourceId, answer.current && answer.current.question, answer.current && answer.current.open],
     ['codex', 'Skip negative amounts?', { sourceId: 'codex', sessionId: X, cwd: '/elsewhere', title: 'Login redirect' }],
     'and for a Codex conversation outside this window\'s folders, put together from its plan, with what opens it through its own agent');
-  b.control.state.handlers['agentPlus.refreshWorkPlan']();
+  b.control.state.handlers['agentTower.refreshWorkPlan']();
   await wait(150);
   eq([answer.current && answer.current.gone, answer.current && answer.current.question], [false, 'Skip negative amounts?'],
     'the next pass keeps that question as one still asked, though the Conversations view does not list its conversation');
@@ -256,13 +256,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       listConversations: async () => listed.map((c) => Object.assign({}, c)) });
     await wait(120);
     listed = [{ sessionId: L, title: 'Opened a moment ago', cwd: ws, state: 'idle', running: true }];
-    await b.control.state.handlers['agentPlus.answerQuestionOf']({ sourceId: 'late', sessionId: L });
+    await b.control.state.handlers['agentTower.answerQuestionOf']({ sourceId: 'late', sessionId: L });
     eq([answer.current && answer.current.conversation, answer.current && answer.current.running, answer.current && answer.current.question],
       ['Opened a moment ago', true, 'CSV or JSON?'],
       'a conversation its source did not list last time is asked about once more, so the question comes with its title and as running');
   }
-  await b.control.state.handlers['agentPlus.answerQuestionOf']({ sourceId: 'codex', sessionId: D });
-  await b.control.state.handlers['agentPlus.answerQuestionOf']({ sourceId: 7 });
+  await b.control.state.handlers['agentTower.answerQuestionOf']({ sourceId: 'codex', sessionId: D });
+  await b.control.state.handlers['agentTower.answerQuestionOf']({ sourceId: 7 });
   eq(b.control.state.said.filter((m) => /That conversation's plan has no question/.test(m.message)).length, 1,
     'a conversation with no question says so, and a target with unusable ids does nothing');
   b.close();

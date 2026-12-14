@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The supervisors in the conversation host: the move of their table (src/supervisors/migrate.js), stepped as the
- * machine's switch record allows, and once Agent Plus keeps them the supervisors service (src/supervisors/service.js)
+ * machine's switch record allows, and once Agent Tower keeps them the supervisors service (src/supervisors/service.js)
  * with what the host has: its session table (moduleApi sessions()), its conversations for what a request does, and
  * checks.js for whether a conversation made the request. The windows keep only the Supervisor panel and what only a
  * window can do, which the host asks of them (window actions): closing a tab, showing a conversation in a window, a
@@ -103,7 +103,7 @@ function createHostSupervisors(api, deps) {
     if (temp) {
       const t = await api.windowAction('temporary', { sourceId, sessionId: made.id }, { key: made.key }).catch(() => null);
       out.temporary = !!(t && t.ok === true);
-      if (!out.temporary) out.temporaryReason = (t && t.outcome === 'noWindow') ? 'no VS Code window is open to keep it in its session list' : (t && t.reason) || 'Agent Plus did not say why';
+      if (!out.temporary) out.temporaryReason = (t && t.outcome === 'noWindow') ? 'no VS Code window is open to keep it in its session list' : (t && t.reason) || 'Agent Tower did not say why';
     }
     return out;
   }

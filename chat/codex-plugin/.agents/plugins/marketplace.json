@@ -1,6 +1,6 @@
 {
-  "name": "agent-plus",
-  "description": "The work plan plugin shipped with the Agent Plus VS Code extension.",
+  "name": "agent-tower",
+  "description": "The work plan plugin shipped with the Agent Tower VS Code extension.",
   "owner": { "name": "xnervwang" },
   "plugins": [
     { "name": "agent-work-plan", "source": "./agent-work-plan", "version": "1.0.0" }

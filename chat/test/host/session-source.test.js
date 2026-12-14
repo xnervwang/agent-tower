@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests for src/host/session-source.js, this extension's part of Agent Plus's session list.
+ * Tests for src/host/session-source.js, this extension's part of Agent Tower's session list.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -344,7 +344,7 @@ test('close: closes the chat tabs of a conversation shown here', async () => {
   assert.equal(calls.filter((c) => c[0] === 'remove').length, 0, 'nothing is deleted');
   assert.ok((await source.listSessions({ folders: ['/w/p'] })).sessions.some((s) => s.sessionId === 'ses_shown'), 'it can be opened again from the list');
   assert.deepEqual((await source.runSessionAction('close', ['ses_busy'], {})).results, [{ sessionId: 'ses_busy', outcome: 'done' }],
-    'a busy one is closed too: Agent Plus sends close for it only once the caller has confirmed');
+    'a busy one is closed too: Agent Tower sends close for it only once the caller has confirmed');
   const stuck = (await source.runSessionAction('close', ['ses_stuck'], {})).results[0];
   assert.equal(stuck.outcome, 'failed');
   assert.match(stuck.reason, /did not close/);
@@ -383,7 +383,7 @@ test('Account & usage, given at once from the last reading: the provider and mod
   let told = 0;
   source.onDidChangeAccountInfo(() => { told++; });
   const first = source.accountInfo({ sessionId: 'ses_a' });
-  assert.ok(!first || typeof first.then !== 'function', 'not a promise: Agent Plus does not wait for it');
+  assert.ok(!first || typeof first.then !== 'function', 'not a promise: Agent Tower does not wait for it');
   assert.deepEqual(first.rows.map((r) => [r.label, r.value]), [['Usage', 'Reading']], 'nothing read yet: the row says Reading');
   for (let i = 0; i < 50 && !told; i++) await new Promise((r) => setTimeout(r, 5));
   assert.equal(told, 1, 'the core is told once the reading finishes');
@@ -518,12 +518,12 @@ test('no OpenCode: no rows and a short note with a download button; another fail
   const nowhere = setup({ listError: { current: Object.assign(new Error('OpenCode was not found.'), { code: 'notFound' }) }, canDownload: false }).source;
   await nowhere.listSessions({ folders: ['/w/p'] });
   assert.deepEqual(nowhere.sessionsNotice().actions.map((a) => a.label), ['Show Logs'], 'no download for a platform without a build');
-  assert.match(nowhere.sessionsNotice().text, /or set the path of the one you have in agentPlus.chat\.opencode\.path\.$/);
+  assert.match(nowhere.sessionsNotice().text, /or set the path of the one you have in agentTower.chat\.opencode\.path\.$/);
   assert.ok(nowhere.sessionsNotice().text.length <= 300, 'the note fits the 300 characters the list gives it');
 });
 
 test('an OpenCode too old to read from lists nothing, its note says how to update it, Account & usage shows Too old, and its statistics are not read', async () => {
-  const msg = 'OpenCode 1.2.27 is too old: Agent Plus needs 1.19.6 or later. Update it with npm install -g opencode-ai@latest '
+  const msg = 'OpenCode 1.2.27 is too old: Agent Tower needs 1.19.6 or later. Update it with npm install -g opencode-ai@latest '
     + 'and reload the window.';
   const listError = { current: Object.assign(new Error(msg), { code: 'tooOld' }) };
   const { source, calls } = setup({ records: [rec('ses_a')], listError });
@@ -548,7 +548,7 @@ test('with no background service, polling the database starts no more private se
   const os = require('os');
   const path = require('path');
   const { createSessionIndex } = require('../../src/opencode/session-index');
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-poll-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-poll-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const db = path.join(root, 'opencode.db');
   fs.writeFileSync(db, 'x');
@@ -571,7 +571,7 @@ test('with no background service, polling the database starts no more private se
     now: () => clock, setInterval: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearInterval: () => {},
   });
   t.after(() => source.dispose());
-  /* As Agent Plus's list does: either event schedules one refresh, which reads the rows and then Account & usage. */
+  /* As Agent Tower's list does: either event schedules one refresh, which reads the rows and then Account & usage. */
   const refresh = async () => { await source.listSessions({ folders: ['/w/p'] }); source.accountInfo({ sessionId: '' }); };
   let pending = null;
   const schedule = () => { if (!pending) pending = new Promise((r) => setTimeout(r, 1)).then(() => { pending = null; return refresh(); }); };
@@ -598,7 +598,7 @@ test('with no background service, changes made elsewhere are announced and read 
   const os = require('os');
   const path = require('path');
   const { createSessionIndex, HOLD_MS } = require('../../src/opencode/session-index');
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-hold-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-hold-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const db = path.join(root, 'opencode.db');
   fs.writeFileSync(db, 'x');
@@ -659,7 +659,7 @@ function privateIndex(t, clock = () => Date.UTC(2026, 10, 26, 8, 30)) {
   const os = require('os');
   const path = require('path');
   const { createSessionIndex } = require('../../src/opencode/session-index');
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-private-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-private-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const db = path.join(root, 'opencode.db');
   fs.writeFileSync(db, 'x');

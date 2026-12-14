@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/claude/steward.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/claude/steward.py; sync-shared.js copies it, so edit it there.
 
 """UserPromptSubmit hook: for a steward, list the conversations it manages, whether it leads or observes each, and the
 state of each; for a managed conversation, name its lead, the one steward that acts on it.
@@ -14,7 +14,7 @@ Claude Code runs it as a hook: it takes the conversation's session id from the h
 output. Codex Plus and OpenCode Agent Plus run it with --key, the key of their conversation ("codex:<thread>",
 "opencode:<session id>"; a Claude Code session id works too), and it prints the text alone, or nothing, for them to
 add to the turn. The table is then read from Claude Code Plus's plugin data directory (steward_table.claude_data_dir()),
-or from Agent Plus's supervisors folder while Agent Plus keeps the table, and the directory given is that agent's own,
+or from Agent Tower's supervisors folder while Agent Tower keeps the table, and the directory given is that agent's own,
 where its plans and their compaction marks are. A Claude Code conversation's plan is where the table recorded it, else
 in the folder of Claude Code's plans (steward_table.claude_plans()). The words that name what a
 supervisor runs name steward-relay.py for a Claude Code conversation and the supervise_* tools for another agent's
@@ -29,7 +29,7 @@ effort it uses next. Background work is what Claude Code Plus's windows last fou
 extension.js), used only while the window that wrote it still runs. Then what changed since the steward's previous turn,
 kept in <steward>.steward-seen in the plugin's data directory, the steward named by steward_table.file_name().
 
-Another agent's conversation (a key "<source id>:<session id>", steward_table.py) gets its state from Agent Plus's
+Another agent's conversation (a key "<source id>:<session id>", steward_table.py) gets its state from Agent Tower's
 attention files (agent_states.py) and its plan from the path the table recorded for it. It has no background work
 here.
 
@@ -217,7 +217,7 @@ def managed_by(table, sid):
 
 def lead_open(directory, lead):
     """Whether a VS Code window shows steward `lead` now: by Claude Code Plus's window entries for a Claude Code
-    conversation, by Agent Plus's attention files for another agent's conversation."""
+    conversation, by Agent Tower's attention files for another agent's conversation."""
     if steward_table.is_other(lead):
         return agent_states.shown(lead)
     return steward_table.shown(steward_table.open_windows(directory), lead)
@@ -238,7 +238,7 @@ def watched(lead, table, open_now=True, sid=""):
             "latest reply, and speaks for the user by %s messages here, which come as the user's own. Each such message "
             "starts with the line %s. %s %s If a message plainly belongs elsewhere (meant for another conversation, "
             "unrelated to the work here, or better done by another one), do not start background work for it here: %s"
-            % (steward_table.name_of(table, lead), "Claude Code Plus" if here else "Claude Code Plus and Agent Plus",
+            % (steward_table.name_of(table, lead), "Claude Code Plus" if here else "Claude Code Plus and Agent Tower",
                "typing" if here else "sending", FIRST_LINE_KEY if steward_table.is_other(lead) else FIRST_LINE, DECISIONS,
                "Do not send it status messages; put questions for the user in your plan as rows waiting on the user, where "
                "it sees them." if open_now else
@@ -518,9 +518,9 @@ def turn_text(sid, directory, own=None, record=True):
     table = steward_table.read(directory)
     elsewhere = steward_table.is_other(sid)
     ids, names, paths = managed_by(table, sid)
-    # Claude Code's plans are beside the table in Claude Code Plus's folder, and elsewhere while Agent Plus keeps the table.
+    # Claude Code's plans are beside the table in Claude Code Plus's folder, and elsewhere while Agent Tower keeps the table.
     claude = own if own and A.SOURCE_ID == steward_table.CLAUDE else \
-        steward_table.claude_plans() if claude_data.kept_by_agent_plus() else directory
+        steward_table.claude_plans() if claude_data.kept_by_agent_tower() else directory
     compacted = compacted_mark(directory, sid, table, own, claude)
     if not ids:
         return managed_note(directory, sid, table, compacted, record)

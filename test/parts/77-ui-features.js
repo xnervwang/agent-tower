@@ -7,7 +7,7 @@
  * The feature lists of the two window tests against their steps and this extension's package.json:
  * test/vscode/ui-features.json for test/vscode/ui.js, with every setting, command and view but the chat pages', and
  * test/vscode/chat/ui-features.json for test/vscode/chat/run.js, with the chat pages' settings, commands and views
- * (agentPlus.chat.*). No setting, command or view is left out of its list, a feature with no step says why the window
+ * (agentTower.chat.*). No setting, command or view is left out of its list, a feature with no step says why the window
  * cannot show it, and the steps of a feature change each setting, run each command and read each view it lists.
  *
  * The steps are read from the source, since loading either script needs Playwright. In ui.js a step runs from its
@@ -25,7 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const CHAT = 'agentPlus.chat.';
+const CHAT = 'agentTower.chat.';
 /* The picture a chat run takes when it breaks off, of no feature. */
 const BROKE_OFF = '99-failure';
 

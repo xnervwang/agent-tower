@@ -1,16 +1,16 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-plus src/message-line.js; sync-shared.js copies it, so edit it there.
+// Source: vscode-agent-tower src/message-line.js; sync-shared.js copies it, so edit it there.
 
 'use strict';
 /*
- * The first line of a message one conversation sends another through Agent Plus (docs/protocol.md, "Messages between
+ * The first line of a message one conversation sends another through Agent Tower (docs/protocol.md, "Messages between
  * conversations"):
  *
  *   Message from "<title>" (<sourceId>:<sessionId>), not from the user:
  *
- * Agent Plus puts it before the text it delivers, and each feature extension uses parse() to tell such a message from
+ * Agent Tower puts it before the text it delivers, and each feature extension uses parse() to tell such a message from
  * one the user typed. Only the whole line counts; a user's own message may well begin "Message from".
  * shared/plugin/hooks/messaging.py keeps the same rules in Python, and the tests check the two against one set of
  * examples. Both count code points and avoid regular expression classes for white space, whose members differ between

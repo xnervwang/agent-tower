@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * Temporary conversations, Codex's part (Agent Plus's docs/protocol.md, Temporary conversations). Agent Plus records
+ * Temporary conversations, Codex's part (Agent Tower's docs/protocol.md, Temporary conversations). Agent Tower records
  * which conversations are temporary and asks for one to be deleted once it has been closed for its grace period; the
  * chat pages draw the hourglass. A temporary conversation is an ordinary Codex thread, which createSession starts with
  * `temporary` (src/engines/codex/index.js). Codex's ephemeral threads would not do: one is lost when its app-server
  * stops, and Codex can neither fork it into a thread it keeps nor delete it, so Keep could not keep one and a reload
- * would lose it. Keep is therefore Agent Plus's alone: it stops counting the conversation as temporary, and Codex keeps
+ * would lose it. Keep is therefore Agent Tower's alone: it stops counting the conversation as temporary, and Codex keeps
  * it as it keeps any other.
  *
  * deleteTemporary(id) deletes one:

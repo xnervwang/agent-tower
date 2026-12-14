@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A supervisor's requests (Agent Plus docs/protocol.md, "Supervisors in any agent"), on this extension's side of making
+ * A supervisor's requests (Agent Tower docs/protocol.md, "Supervisors in any agent"), on this extension's side of making
  * them. A conversation the user picked as a supervisor makes them in its agent's way:
  *
  *   OpenCode     the plugin's supervise_relay, supervise_manage, supervise_take_lead, supervise_hand_over and
@@ -13,10 +13,10 @@
  *   Claude Code  steward-relay.py from its Bash tool, which writes the same requests through supervising.py
  *                (`via` 'command'; src/host/shell-calls.js reads the command back)
  *
- * The window that carries a request out asks this source, through Agent Plus's confirmRequest() and madeRequest(),
+ * The window that carries a request out asks this source, through Agent Tower's confirmRequest() and madeRequest(),
  * whether the conversation made it, so that no other process on the machine can act in its name.
  *
- * This watches each conversation open here (a window's chat pages, or the conversation host through Agent Plus's
+ * This watches each conversation open here (a window's chat pages, or the conversation host through Agent Tower's
  * src/agent-host/checks.js) for those calls, as src/host/messages.js watches the messages'.
  * A request is confirmed only by a call of its kind in that conversation's own events, made the way `via` says, whose
  * parameters, with defaults filled in, equal `text` and the other fields of `details` string for string. Besides `at`
@@ -53,7 +53,7 @@ const CALL_BEFORE_MS = 5 * 60 * 1000;
 /* OpenCode reports the call to this window at about the time the tool starts, which may be just after the shared
    Python has written the request. */
 const CALL_AFTER_MS = 8000;
-/* How long madeRequest() waits for the call: under the 10 seconds Agent Plus allows. */
+/* How long madeRequest() waits for the call: under the 10 seconds Agent Tower allows. */
 const CONFIRM_MS = 8000;
 const POLL_MS = 200;
 /* Calls kept per conversation, the newest. */
@@ -154,7 +154,7 @@ function createSuperviseChecks(deps = {}) {
     return list.findIndex((c) => c.at >= at - CALL_BEFORE_MS && c.at <= at + CALL_AFTER_MS && matches(kind, spec, c, text, details));
   }
 
-  /* Agent Plus's madeRequest(sessionId, kind, text, details) for the kinds above: resolves to true once a matching
+  /* Agent Tower's madeRequest(sessionId, kind, text, details) for the kinds above: resolves to true once a matching
      call is seen, and otherwise to false, at the latest after confirmMs. */
   async function madeRequest(id, kind, text, details) {
     const spec = Object.prototype.hasOwnProperty.call(KINDS, kind) ? KINDS[kind] : null;

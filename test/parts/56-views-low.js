@@ -48,7 +48,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* The same with the Conversations view turned off, where only the notifications and the session list read plans. */
   {
     let built = null;
-    const b = boot(root, tmp, { viewOptions: { listWaitMs: 20, slowMs: 1e9, refreshMs: 30 }, config: { 'agentPlus.conversationsView': false },
+    const b = boot(root, tmp, { viewOptions: { listWaitMs: 20, slowMs: 1e9, refreshMs: 30 }, config: { 'agentTower.conversationsView': false },
       views: (h, o) => (built = require(path.join(root, 'src', 'views.js')).create(h, o)) });
     const ws = tmp('ws');
     b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file(ws) }];

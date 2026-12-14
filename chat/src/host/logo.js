@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The logo Agent Plus draws beside this extension's conversations. It is read as an SVG file, where currentColor has
+ * The logo Agent Tower draws beside this extension's conversations. It is read as an SVG file, where currentColor has
  * no theme to follow, so the OpenCode mark (images/sidebar.svg) is copied into the extension's storage twice, once
  * in each default theme's icon colour, and rewritten only when the icon changes. Claude Code's and Codex's conversations
- * get the marks Agent Plus draws for them (images/marks/<engine>.svg) the same way, as their logo while their official
+ * get the marks Agent Tower draws for them (images/marks/<engine>.svg) the same way, as their logo while their official
  * extension is not installed and on their chat tabs always, so that a tab shows which agent runs it.
  *
  * A chat tab's icon (tabIcons) is the same logo with a dot for the conversation's state, in the colours Claude Code

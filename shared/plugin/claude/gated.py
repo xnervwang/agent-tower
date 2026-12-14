@@ -2,10 +2,10 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/claude/gated.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/claude/gated.py; sync-shared.js copies it, so edit it there.
 
 """Runs one of the plugin's hooks, in this process, only while the machine's switch record (switch_record.py) gives
-Agent Plus the claude part. Agent Plus's copy of the plugin names every hook through this script:
+Agent Tower the claude part. Agent Tower's copy of the plugin names every hook through this script:
 
     python3 gated.py "<hook script beside this one>" "<plugin data directory>" < hook input
 
@@ -24,7 +24,7 @@ import switch_record  # noqa: E402
 
 
 def main():
-    if len(sys.argv) < 2 or switch_record.read("claude") != "agent-plus":
+    if len(sys.argv) < 2 or switch_record.read("claude") != "agent-tower":
         return 0
     script = os.path.abspath(sys.argv[1])
     if os.path.dirname(script) != HERE or not os.path.isfile(script):

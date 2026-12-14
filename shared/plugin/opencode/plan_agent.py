@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/opencode/plan_agent.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/opencode/plan_agent.py; sync-shared.js copies it, so edit it there.
 
 """The OpenCode side of the work plan hooks, run by the OpenCode Agent Plus extension's plugin: where the plans are, how
 the plugin's turn record is read, and what the model is told to change rows with. plan_common.py imports this module,
@@ -29,7 +29,7 @@ import source_ids
 
 AGENT = "OpenCode"
 SETTING_PREFIX = "opencodeAgentPlus"
-# The id its VS Code extension registers its conversations under in Agent Plus (messaging.py names the sender with it):
+# The id its VS Code extension registers its conversations under in Agent Tower (messaging.py names the sender with it):
 # "opencode" or the earlier "opencode-plus".
 SOURCE_ID = source_ids.opencode_id()
 

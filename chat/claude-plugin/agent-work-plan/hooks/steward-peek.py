@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/claude/steward-peek.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/claude/steward-peek.py; sync-shared.js copies it, so edit it there.
 
 """Print one conversation's state, open plan rows and latest reply text, for a steward.
 
@@ -15,12 +15,12 @@ wrote after the user's last message, without tool calls, tool output or thinking
 
 --said prints the user's latest messages in that conversation instead, oldest first, each with its time: what was
 typed into it, also while a turn ran, and not messages from other sessions or notices, nor a message another
-conversation sent through Agent Plus, whose first line says so (messaging.is_message). A message a steward sent there
+conversation sent through Agent Tower, whose first line says so (messaging.is_message). A message a steward sent there
 is marked with the steward's name: one sent for the user, and a lead's hand-over note or a new lead's first message,
 whose first line Claude Code Plus writes (peeking.LEAD_LINE). A steward checks a handoff against them. Read-only.
 
 For another agent's conversation, whose key is "<source id>:<session id>" (steward_table.py), the state comes from
-Agent Plus's attention files (agent_states.py) and the plan from the path the Supervisor panel recorded in stewards.json.
+Agent Tower's attention files (agent_states.py) and the plan from the path the Supervisor panel recorded in stewards.json.
 The latest reply and --said come from <session id>.reply.json, which its agent writes beside that plan at the end of
 each turn: { format, at, lastUserAt, said: [{ text, at }], reply }.
 """

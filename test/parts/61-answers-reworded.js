@@ -25,11 +25,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.api.registerSource(Object.assign({ protocol: 1, id: 'codex', label: 'Codex', planPath: (id) => path.join(plans, id + '.json'),
       planDir: () => plans, listConversations: async () => [{ sessionId: 'S', title: 'Task', cwd: ws, state: 'idle', running: true }] }, source));
     await wait(80);
-    const conv = b.control.state.views['agentPlus.conversations'].provider;
+    const conv = b.control.state.views['agentTower.conversations'].provider;
     const row = conv.getChildren().find((e) => e.kind === 'conversation');
     const question = conv.getTreeItem(conv.getChildren(row)[0]).command.arguments[0];
-    await b.control.state.handlers['agentPlus.answerQuestion'](question);
-    const view = b.control.state.webviews['agentPlus.answer'];
+    await b.control.state.handlers['agentTower.answerQuestion'](question);
+    const view = b.control.state.webviews['agentTower.answer'];
     return { b, plan, question, view, key: view.current.key };
   };
 
@@ -64,7 +64,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     view.receive({ type: 'send', key, text: 'yes' });
     await wait(30);
     asking(plan, 'Squash first?');
-    await b.control.state.handlers['agentPlus.refreshWorkPlan']();
+    await b.control.state.handlers['agentTower.refreshWorkPlan']();
     await wait(120);
     const taken = [];
     const other = new answers.Courier({ dir: path.join(b.home, 'answers'), canShow: () => true, finish: () => {},

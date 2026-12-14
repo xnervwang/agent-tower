@@ -1,7 +1,7 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-plus shared/host/load-tabs.js; sync-shared.js copies it, so edit it there.
+// Source: vscode-agent-tower shared/host/load-tabs.js; sync-shared.js copies it, so edit it there.
 
 'use strict';
 /*

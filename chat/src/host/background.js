@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * Agent Plus: Stop Background Conversations. With agentPlus.chat.runInBackground on, conversations run in the
+ * Agent Tower: Stop Background Conversations. With agentTower.chat.runInBackground on, conversations run in the
  * conversation host (src/agent-host/host.js), which goes on after the windows close. The command lists what the host
  * has open, asks before stopping it, naming the conversations that are working, waiting for an answer or running
  * something in the background, and then stops the host, which stops each conversation's program. It works whether or
  * not this window uses the host, and starts none.
  *
- * Agent Plus: Restart Background Host. The host leaves at once (src/agent-host/handoff.js), leaving the programs of
+ * Agent Tower: Restart Background Host. The host leaves at once (src/agent-host/handoff.js), leaving the programs of
  * the engines that can be taken on running, and the next one starts, with the newest build installed, as soon as a
  * window needs it: a window showing a conversation connects again within seconds, and the conversations go on. When a
  * conversation whose engine cannot be taken on is working, waiting or running something in the background, it asks

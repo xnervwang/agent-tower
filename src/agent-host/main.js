@@ -8,7 +8,7 @@
  *
  *   <node> main.js [--home <folder>]
  *
- * --home is the folder of dirs.js (by default ~/.agent-plus, or AGENT_PLUS_HOST_HOME). The engines are
+ * --home is the folder of dirs.js (by default ~/.agent-tower, or AGENT_TOWER_HOST_HOME). The engines are
  * src/engines/index.js with the contexts the windows send (context.js), and they start their programs through runners
  * (runners.js) on this same Node. What the host and its engines log goes to run/<host>/host.log, moved aside to .1, .2
  * and .3 as it passes LOG_MAX; nothing a conversation says is logged. An exception nothing caught is logged and the

@@ -57,16 +57,16 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(ws) }];
     const s = sources(vscode, { codex: codexDir, claude: claudeDir, ws }, logo);
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-    /* The chat pages' commands (agentPlus.chat.*) are registered by chat/index.js, which the host does not start here. */
-    eq(pkg.contributes.commands.map((c) => c.command).filter((c) => !c.startsWith('agentPlus.chat.') && !control.state.handlers[c]), [], 'every command in the manifest is registered');
-    eq(Object.keys(control.state.views).sort(), ['agentPlus.conversations', 'agentPlus.workPlan'], 'the two trees are created');
-    eq(Object.keys(control.state.webviews).sort(), ['agentPlus.answer', 'agentPlus.sessions', 'agentPlus.supervisor'], 'and the Answer view, the session list and the Supervisor panel');
+    /* The chat pages' commands (agentTower.chat.*) are registered by chat/index.js, which the host does not start here. */
+    eq(pkg.contributes.commands.map((c) => c.command).filter((c) => !c.startsWith('agentTower.chat.') && !control.state.handlers[c]), [], 'every command in the manifest is registered');
+    eq(Object.keys(control.state.views).sort(), ['agentTower.conversations', 'agentTower.workPlan'], 'the two trees are created');
+    eq(Object.keys(control.state.webviews).sort(), ['agentTower.answer', 'agentTower.sessions', 'agentTower.supervisor'], 'and the Answer view, the session list and the Supervisor panel');
     const rc = b.api.registerSource(s.codex), rl = b.api.registerSource(s.claude);
     await wait(120);
-    const conv = control.state.views['agentPlus.conversations'].provider, plan = control.state.views['agentPlus.workPlan'];
+    const conv = control.state.views['agentTower.conversations'].provider, plan = control.state.views['agentTower.workPlan'];
     const rows = () => conv.getChildren().filter((e) => e.kind === 'conversation').map((e) => conv.getTreeItem(e));
     const r = rows();
-    const status = control.state.status.find((i) => i.id === 'agentPlus.conversations');
+    const status = control.state.status.find((i) => i.id === 'agentTower.conversations');
     if (rc.accepted && rl.accepted && r.length === 2 && r[0].id === `conversations/codex/${T}` && r[0].iconPath.light
       && fs.existsSync(r[0].iconPath.light.fsPath) && r[1].iconPath.id === 'blank' && /\nCodex\n/.test(r[0].tooltip)
       && status && status.shown && status.text.endsWith('1 conversation needs you')) {
@@ -100,7 +100,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     eq([ignored, shown()], [[null, 'Codex'], [path.join(codexDir, T + '.json'), 'Codex']],
       'a focus report is taken only when the source still says that conversation is in front');
 
-    await control.state.handlers['agentPlus.openConversation']({ sourceId: 'codex', sessionId: T, title: 'Codex task', cwd: ws });
+    await control.state.handlers['agentTower.openConversation']({ sourceId: 'codex', sessionId: T, title: 'Codex task', cwd: ws });
     eq([s.state.revealed, control.state.said.some((m) => /is not open in any VS Code window/.test(m.message))], [[T], true],
       'a row\'s reveal() goes to its source, and when no window has it either, that is said');
 
@@ -152,7 +152,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
        source is shown is made when the tabs are set, and firing the event again shows it that same object. */
     const tab = { label: 'New', input: new vscode.TabInputWebview('one-panel') };
     const otherTab = { label: 'Other', input: new vscode.TabInputWebview('other-panel') };
-    const view = control.state.views['agentPlus.workPlan'];
+    const view = control.state.views['agentTower.workPlan'];
     const titleNow = () => {
       const p = view.provider.shown();
       if (!p) return 'none';
@@ -251,7 +251,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
       fire('change'); await wait(40);
       fire('change'); await wait(40);
       const unchanged = [reads, titleNow()];
-      await control.state.handlers['agentPlus.refreshWorkPlan']();
+      await control.state.handlers['agentTower.refreshWorkPlan']();
       await wait(40);
       const afterRefresh = [reads, titleNow()];
       fs.writeFileSync(file, plan('third'));
@@ -340,7 +340,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
       listConversations: async () => [] });
     await wait(30);
     focused.fire({ sessionId: F });
-    const view = control.state.views['agentPlus.workPlan'];
+    const view = control.state.views['agentTower.workPlan'];
     const title = () => { const x = view.provider.shown(); return x && x.nodes.length ? x.nodes[0].title : 'none'; };
     const reach = async (want) => { for (const end = Date.now() + 5000; Date.now() < end && title() !== want;) await wait(10); return title(); };
     for (const end = Date.now() + 5000; Date.now() < end && view.description !== 'Gated';) await wait(10);
@@ -365,8 +365,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const s = sources(vscode, { codex: codexDir, claude: claudeDir, ws }, logo);
     b.api.registerSource(s.codex); b.api.registerSource(s.claude);
     await wait(120);
-    const answer = control.state.webviews['agentPlus.answer'];
-    const conv = control.state.views['agentPlus.conversations'].provider;
+    const answer = control.state.webviews['agentTower.answer'];
+    const conv = control.state.views['agentTower.conversations'].provider;
     const first = conv.getTreeItem(conv.getChildren().find((e) => e.kind === 'conversation'));
     eq([answer.restricted, fs.existsSync(path.join(b.home, 'answers')), fs.existsSync(path.join(b.storage, 'conversation-icons')), !!first.iconPath.light],
       [true, false, false, false], 'in Restricted Mode the Answer view is read only, and no answer folder or icon is written');
@@ -391,7 +391,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const c = boot(root, tmp, { extensions: [], viewOptions: timing });
     const r = c.api.registerSource({ protocol: 1, id: 'stray', planDir: () => codexDir, listConversations: async () => [] });
     await wait(20);
-    eq([r.accepted, c.control.state.context['agentPlus.alone'], c.control.state.watchers.length], [true, false, 1],
+    eq([r.accepted, c.control.state.context['agentTower.alone'], c.control.state.watchers.length], [true, false, 1],
       'a source registering without a declared dependency brings the views back, with one watcher for its plans');
     c.close();
   }

@@ -1,9 +1,9 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/supervisor_line.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/supervisor_line.py; sync-shared.js copies it, so edit it there.
 
-"""The first line of a message a supervisor sends for the user (Agent Plus's docs/protocol.md, "The supervisor's first
+"""The first line of a message a supervisor sends for the user (Agent Tower's docs/protocol.md, "The supervisor's first
 line"):
 
     Sent by the supervisor "<title>" (<key>) for the user:
@@ -14,7 +14,7 @@ message from one the user typed.
 
 Earlier builds wrote "steward" for "supervisor"; parse_line() accepts either word. Letters outside the title and the key
 match in any case. In "<source id>:<session id>" only a lower-case source id counts, and the session id keeps its case.
-"claude-code:<session id>" names a Claude Code conversation too and reads as its bare session id. Agent Plus's
+"claude-code:<session id>" names a Claude Code conversation too and reads as its bare session id. Agent Tower's
 src/supervisor-line.js keeps the same rules, and the tests check the two against one set of examples. Both count
 characters as code points, change the case of A to Z only, and use no regular expression class for white space, since
 its members differ between Python and JavaScript.

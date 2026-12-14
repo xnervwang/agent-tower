@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The model lists: each provider's models under its name, and OpenCode's own free models left out by
- * agentPlus.chat.openCodeModels.
+ * agentTower.chat.openCodeModels.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -51,7 +51,7 @@ test('the command palette\'s model list has a heading for each provider and leav
   const list = control.state.picks[0].list;
   assert.deepEqual(list.map((i) => (i.kind === vscode.QuickPickItemKind.Separator ? `# ${i.label}` : i.description)),
     ['# Amazon Bedrock', 'amazon-bedrock/us.xai.grok-4.7', 'amazon-bedrock/openai.gpt-5.6-luna']);
-  control.setConfig('agentPlus.chat.openCodeModels', 'show');
+  control.setConfig('agentTower.chat.openCodeModels', 'show');
   control.state.pickAnswer = () => undefined;
   await models.pick();
   assert.deepEqual(control.state.picks[1].list.filter((i) => i.kind === vscode.QuickPickItemKind.Separator).map((i) => i.label),
@@ -64,16 +64,16 @@ test('hide turns off OpenCode\'s own provider, and changing the setting restarts
   const cfg = createProviderConfig({ vscode, secrets: control.secrets, restart: async (o) => restarts.push(o), baseEnv: {} });
   await cfg.ready;
   assert.deepEqual(cfg.options().disabledProviders, []);
-  control.setConfig('agentPlus.chat.openCodeModels', 'hide');
+  control.setConfig('agentTower.chat.openCodeModels', 'hide');
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(restarts.map((o) => o.disabledProviders), [['opencode']]);
-  control.setConfig('agentPlus.chat.openCodeModels', 'show');
+  control.setConfig('agentTower.chat.openCodeModels', 'show');
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(restarts.at(-1).disabledProviders, []);
 });
 
 test('OpenCode starts with disabled_providers in its inline configuration when providers are left out', async (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-models-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-models-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const starter = fakeStarter('v2-run.jsonl');
   const oc = createOpenCode({ root, findOpenCode: () => ({ path: '/fake/bin/opencode', version: { major: 2, minor: 4, patch: 1, text: '2.4.1' } }),

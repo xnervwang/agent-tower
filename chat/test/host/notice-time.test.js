@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Every notification this extension shows starts with its time. The source calls the wrappers in
- * src/shared/notice-time.js, a copy of Agent Plus's, instead of vscode.window's show…Message; only a modal dialog
+ * src/shared/notice-time.js, a copy of Agent Tower's, instead of vscode.window's show…Message; only a modal dialog
  * still calls show…Message directly.
  */
 const test = require('node:test');

@@ -21,12 +21,12 @@ async function run(t) {
   const v2 = real && t.line >= 2;
   const theme = (name) => call(`await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;`, name);
   const { setting, viaUi } = require('./window').helpers(call);
-  const read = (key) => call('return vscode.workspace.getConfiguration("agentPlus.chat").get(arg);', key);
+  const read = (key) => call('return vscode.workspace.getConfiguration("agentTower.chat").get(arg);', key);
   /* The pointer goes to the activity bar's edge before each picture, so that no button looks hovered. */
   const picture = async (name, opts) => { await page.mouse.move(2, 450); await shot(name, opts); };
 
   // G1. A conversation of its own, in one editor group across the window.
-  await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentPlus.chat.newConversation");').catch(() => {});
+  await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
   await sleep(1500);
   let chat = await frameWith(page, '#input', 30000);
   check(!!chat, 'a new chat page opens for the page checks');
@@ -300,26 +300,26 @@ async function run(t) {
   await sleep(400);
   const onLine = await pinState();
   check(!!aLine && onLine.shown && onLine.item === aLine.id, 'with a whole line of its turn under the pin, the message is pinned', { aLine, onLine });
-  await setting('agentPlus.chat.pinPrompt', false);
+  await setting('agentTower.chat.pinPrompt', false);
   await until(async () => (await read('pinPrompt')) === false || null, 5000);
   await sleep(400);
   await pastLast();
   await sleep(400);
   const unpinned = await pinState();
-  check(!unpinned.shown, 'with agentPlus.chat.pinPrompt off, nothing is pinned', unpinned);
-  await setting('agentPlus.chat.pinPrompt', true);
+  check(!unpinned.shown, 'with agentTower.chat.pinPrompt off, nothing is pinned', unpinned);
+  await setting('agentTower.chat.pinPrompt', true);
 
-  // G7b. agentPlus.chat.userMessageColor colours the words of your messages at once, and reset they have the theme's
+  // G7b. agentTower.chat.userMessageColor colours the words of your messages at once, and reset they have the theme's
   //      text colour again.
   const ownColor = () => chat.evaluate(() => { const b = document.querySelector('#log .msg.user:not(.supervisor):not(.peer) .bubble'); return b ? getComputedStyle(b).color : ''; });
   const plainColor = await ownColor();
-  await setting('agentPlus.chat.userMessageColor', 'rgb(144, 238, 144)');
+  await setting('agentTower.chat.userMessageColor', 'rgb(144, 238, 144)');
   const green = await until(async () => ((await ownColor()) === 'rgb(144, 238, 144)' ? true : null), 5000);
-  await setting('agentPlus.chat.userMessageColor', undefined);
+  await setting('agentTower.chat.userMessageColor', undefined);
   const plainAgain = await until(async () => ((await ownColor()) === plainColor ? true : null), 5000);
-  check(!!plainColor && !!green && !!plainAgain, "agentPlus.chat.userMessageColor colours the words of your messages, and reset they have the theme's text colour again", { plainColor, now: await ownColor() });
+  check(!!plainColor && !!green && !!plainAgain, "agentTower.chat.userMessageColor colours the words of your messages, and reset they have the theme's text colour again", { plainColor, now: await ownColor() });
 
-  // G7c. A message longer than agentPlus.chat.foldedMessageLines lines (8 by default) folds behind Show more; one no
+  // G7c. A message longer than agentTower.chat.foldedMessageLines lines (8 by default) folds behind Show more; one no
   //      longer is shown whole. The pinned copy shows as many lines.
   const LONG = [real ? 'Reply with a paragraph of about 200 words on any subject. Do not use any tools.' : 'Demo: page-long', ...Array.from({ length: 13 }, (_, i) => `Line ${i + 2} of a long message.`)].join('\n');
   const longDone = await turn(LONG);
@@ -355,13 +355,13 @@ async function run(t) {
   await sleep(300);
   long = (await folds()).pop();
   check(!!long && long.folded && !long.less && Math.abs(long.height - 8 * long.line) <= 1, 'Show less folds it to eight lines again', long);
-  await setting('agentPlus.chat.foldedMessageLines', 3);
+  await setting('agentTower.chat.foldedMessageLines', 3);
   const at3 = await until(async () => { const l = (await folds()).pop(); return l && Math.abs(l.height - 3 * l.line) <= 1 ? l : null; }, 5000);
-  check(!!at3 && at3.folded && at3.more, 'with agentPlus.chat.foldedMessageLines 3 the message folds to three lines at once', at3 || (await folds()).pop());
-  await setting('agentPlus.chat.foldedMessageLines', 20);
+  check(!!at3 && at3.folded && at3.more, 'with agentTower.chat.foldedMessageLines 3 the message folds to three lines at once', at3 || (await folds()).pop());
+  await setting('agentTower.chat.foldedMessageLines', 20);
   const at20 = await until(async () => { const l = (await folds()).pop(); return l && !l.folded ? l : null; }, 5000);
   check(!!at20 && !at20.more && at20.height >= at20.full - 1, 'and at 20, longer than the message, it is shown whole with no Show more', at20 || (await folds()).pop());
-  await setting('agentPlus.chat.foldedMessageLines', undefined);
+  await setting('agentTower.chat.foldedMessageLines', undefined);
   await until(async () => { const l = (await folds()).pop(); return l && l.folded ? l : null; }, 5000);
   await pastLast();
   await sleep(400);
@@ -382,7 +382,7 @@ async function run(t) {
   });
   const before = await focusOf();
   await chat.click('#input');
-  await viaUi('agentPlus.chat.toggleFocusView', () => page.keyboard.press('Control+Alt+KeyF'));
+  await viaUi('agentTower.chat.toggleFocusView', () => page.keyboard.press('Control+Alt+KeyF'));
   const on = await until(async () => { const f = await focusOf(); return f.on ? f : null; }, 10000);
   const set = await read('focusView');
   check(!!on && set === true && on.users === on.allUsers && on.tools === 0 && on.thinking === 0 && on.replies >= 1 && on.pressed === 'true'
@@ -396,11 +396,11 @@ async function run(t) {
   const off = await until(async () => { const f = await focusOf(); return !f.on && (await read('focusView')) === false ? f : null; }, 10000);
   check(!!off && off.tools === before.tools && off.pressed === 'false', "the Focus button under the message box turns it off again, and the setting follows", off);
   /* The setting itself turns it on and off as well. */
-  await setting('agentPlus.chat.focusView', true);
+  await setting('agentTower.chat.focusView', true);
   const bySetting = await until(async () => { const f = await focusOf(); return f.on && f.pressed === 'true' ? f : null; }, 10000);
-  await setting('agentPlus.chat.focusView', undefined);
+  await setting('agentTower.chat.focusView', undefined);
   const resetOff = await until(async () => { const f = await focusOf(); return !f.on && f.pressed === 'false' ? f : null; }, 10000);
-  check(!!bySetting && !!resetOff, 'agentPlus.chat.focusView set to true turns Focus view on in the open chat page, and reset it is off again', { bySetting, resetOff });
+  check(!!bySetting && !!resetOff, 'agentTower.chat.focusView set to true turns Focus view on in the open chat page, and reset it is off again', { bySetting, resetOff });
 
   // G8b. With an editor beside it the log is narrow, and the time of each message takes a line of its own, so that the
   //      text keeps one left edge. A reply's time has a line of its own at any width (chat/media/chat.css).

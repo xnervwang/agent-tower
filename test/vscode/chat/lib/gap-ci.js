@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SCHEME = 'agentpluschat-session:/';
+const SCHEME = 'agenttowerchat-session:/';
 
 function fakeDb(home) {
   try { return JSON.parse(fs.readFileSync(path.join(home, 'fake-backend.json'), 'utf8')); } catch (_) { return { sessions: {} }; }
@@ -45,13 +45,13 @@ function writePlan(file, rows) {
 }
 
 /* The chat tabs: [{ id, column, active }], in the order of the editor groups. */
-const chatTabs = (call) => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentPlus.chat.chat")
+const chatTabs = (call) => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat")
   .map((t) => ({ id: t.input.uri.path.split('/')[1], column: g.viewColumn, active: t.isActive })));`);
 
 /* Brings the chat tab of `id` to the front of the group it is in. */
-const reveal = (call, id) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && "agentpluschat-session:/" + x.input.uri.path.split("/")[1] === arg);
+const reveal = (call, id) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && "agenttowerchat-session:/" + x.input.uri.path.split("/")[1] === arg);
   if (!t) return false;
-  await vscode.commands.executeCommand("vscode.openWith", t.input.uri, "agentPlus.chat.chat", { viewColumn: t.group.viewColumn, preview: false });
+  await vscode.commands.executeCommand("vscode.openWith", t.input.uri, "agentTower.chat.chat", { viewColumn: t.group.viewColumn, preview: false });
   return true;`, SCHEME + id);
 
 /* The webview frame on screen whose log contains `text`; lib/window.js frameWith decides what counts as on screen. */
@@ -88,7 +88,7 @@ async function openTabs(ctx, first) {
   const tabs = [{ ...first }];
   for (const word of ['bravo', 'charlie']) {
     const known = (await chatTabs(call)).map((t) => t.id);
-    await call('return vscode.commands.executeCommand("agentPlus.chat.newConversation");');
+    await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
     const id = await until(async () => { const t = (await chatTabs(call)).find((x) => x.active && !known.includes(x.id)); return t ? t.id : null; }, 30000);
     if (!id) break;
     const text = `Reply with only the word ${word}.`;
@@ -104,7 +104,7 @@ async function openTabs(ctx, first) {
   if (tabs[1]) {
     await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg)); return true;', tabs[1].id);
     await until(async () => (!(await chatTabs(call)).some((x) => x.id === tabs[1].id) || null), 10000);
-    await call('return vscode.commands.executeCommand("agentPlus.chat.openConversation", arg);', tabs[1].id);
+    await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', tabs[1].id);
     await until(async () => ((await chatTabs(call)).some((x) => x.id === tabs[1].id) || null), 20000);
   }
   await reveal(call, first.id);

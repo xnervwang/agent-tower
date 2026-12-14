@@ -6,7 +6,7 @@
 /*
  * Which installed extensions depend on this one, read from their manifests. This is synchronous and needs none of them
  * to have activated, so being alone is settled on the first turn this extension gets rather than seconds later, when
- * whichever extension uses it happens to register. That is what src/host.js needs to set agentPlus.alone, the one
+ * whichever extension uses it happens to register. That is what src/host.js needs to set agentTower.alone, the one
  * key the views are hidden by, and that key is read the other way round for a reason the comment above it in
  * src/host.js gives: the panel a window had open is put back before any of this runs, so hiding the views can only ever
  * be something done after the fact, never something they start out as.
@@ -14,13 +14,13 @@
  * vscode.extensions.all lists the extensions of this extension host that are enabled, so one installed on the other side
  * of a remote connection, or disabled, is not seen. That is why being alone is only ever said, never acted on.
  */
-const SELF = 'xnervwang.agent-plus';
+const SELF = 'xnervwang.agent-tower';
 /*
  * The extensions known to use this one, offered when it is installed alone. `name` is the name each one goes by in the
  * marketplace and in the Extensions view, and SELF_NAME is this extension's. These are the only place the names are
  * written, so a marketplace name changing is one line here.
  */
-const SELF_NAME = 'Agent Plus';
+const SELF_NAME = 'Agent Tower';
 const KNOWN = [
   { id: 'xnervwang.claude-code-plus', name: 'Claude Code Plus' },
   { id: 'xnervwang.codex-plus', name: 'Codex Plus' },
@@ -43,7 +43,7 @@ function dependentsOf(all, self = SELF) {
     const deps = field(pkg, 'extensionDependencies');
     if (typeof id !== 'string' || id.toLowerCase() === want || !Array.isArray(deps)) continue;
     if (!deps.some((d) => typeof d === 'string' && d.toLowerCase() === want)) continue;
-    const declared = field(pkg, 'agentPlus');
+    const declared = field(pkg, 'agentTower');
     const protocol = field(declared, 'protocol');
     out.push({
       id,

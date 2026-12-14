@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The work plan plugin in Codex: chat/codex-plugin/agent-work-plan (its hooks, its skills and the work_plan MCP server)
- * installed into a CODEX_HOME as agent-work-plan@agent-plus, checked against what this extension carries, its hooks
+ * installed into a CODEX_HOME as agent-work-plan@agent-tower, checked against what this extension carries, its hooks
  * trusted once the user has said yes, made to follow the token mode, and removed again; and Codex Plus's plugin taken
  * over. Names and paths are in plugin-names.js, the copying of plans in plugin-plans.js.
  *
@@ -20,7 +20,7 @@
  * its own plugin, and install, setLoaded, followTokenMode, copyLegacyPlans, removeLegacy and migrate each return
  * { skipped } without sending a request or writing a file.
  *
- * The marketplace is staged in <home>/.agent-plus/marketplace/codex/, one folder for every editor on the machine, since
+ * The marketplace is staged in <home>/.agent-tower/marketplace/codex/, one folder for every editor on the machine, since
  * config.toml is one for all of them; machines that share the home folder share it too, as they share config.toml and
  * Codex's cache. Codex copies the plugin into its cache when it installs it, and keeps the marketplace's path in
  * config.toml.
@@ -49,7 +49,7 @@ const { MARKETPLACE, PLUGIN, PLUGIN_ID, PART, LEGACY, planDir, cacheDir } = name
 const SOURCE = path.join(__dirname, '..', '..', '..', 'chat', 'codex-plugin');
 const MANIFEST = path.join('.agents', 'plugins', 'marketplace.json');
 /* In the plugin's own folder, which is what Codex copies into its cache. */
-const DIGEST_FILE = '.agent-plus-digest';
+const DIGEST_FILE = '.agent-tower-digest';
 /* Where the plugin's hooks keep Python's bytecode in the plan directory; the same name as CACHE_DIR in hook_runner.py. */
 const PYCACHE = 'pycache';
 /* Left beside the plans when the token mode, not the user, stopped Codex from loading the plugin. */
@@ -64,8 +64,8 @@ const real = (p) => { try { return fs.realpathSync.native(p); } catch (_) { retu
 const samePath = (a, b) => !!a && !!b && real(a) === real(b);
 
 /* Why nothing is done for the plugin now: '' unless the switch record still gives Codex's plugin to Codex Plus. */
-function gate(agentPlusHome) {
-  return switchRecord.isLegacy(PART, { home: agentPlusHome })
+function gate(agentTowerHome) {
+  return switchRecord.isLegacy(PART, { home: agentTowerHome })
     ? 'the switch record still gives the work plan plugin in Codex to Codex Plus (its codex part is legacy)' : '';
 }
 
@@ -140,7 +140,7 @@ function installState(home, { source = SOURCE, python } = {}) {
   return { current: why === 'current', why, versions, want, digest };
 }
 
-/* The plugin tree in `source` is the marketplace this module installs: named agent-plus, and listing the plugin. */
+/* The plugin tree in `source` is the marketplace this module installs: named agent-tower, and listing the plugin. */
 function checkSource(source) {
   const file = path.join(source, MANIFEST);
   let m;
@@ -358,11 +358,11 @@ const homeOf = (server, home) => {
  * Codex's cache must hold this copy; otherwise it throws, naming what is wrong.
  * Resolves to { version, stage, python, loaded, home }, or { skipped }.
  */
-async function install({ server, home, stage, source = SOURCE, python = SHIPPED_PYTHON, load = true, agentPlusHome } = {}) {
-  const why = gate(agentPlusHome);
+async function install({ server, home, stage, source = SOURCE, python = SHIPPED_PYTHON, load = true, agentTowerHome } = {}) {
+  const why = gate(agentTowerHome);
   if (why) return { skipped: why };
   const where = homeOf(server, home);
-  const into = stage || names.stageDir(agentPlusHome);
+  const into = stage || names.stageDir(agentTowerHome);
   const release = await stageLock(into);
   try {
     const manifest = stageMarketplace(into, { source, python });
@@ -392,8 +392,8 @@ async function install({ server, home, stage, source = SOURCE, python = SHIPPED_
  * Tells Codex to load the plugin or not, leaving it installed, its marketplace registered and its hooks' trust in place,
  * as "Stop Loading the Work Plan Plugin" does. Resolves to { enabled } or { skipped }.
  */
-async function setLoaded({ server, enabled, agentPlusHome } = {}) {
-  const why = gate(agentPlusHome);
+async function setLoaded({ server, enabled, agentTowerHome } = {}) {
+  const why = gate(agentTowerHome);
   if (why) return { skipped: why };
   await writeConfig(server, enabledEdits(enabled));
   return { enabled: !!enabled };
@@ -407,8 +407,8 @@ async function setLoaded({ server, enabled, agentPlusHome } = {}) {
  * rather than a plugin nothing will load.
  * Resolves to 'unloaded', 'loaded', 'failed' (`load` resolved to false; the marker stays), 'left', or { skipped }.
  */
-async function followTokenMode({ server, home, unload, load, agentPlusHome, source = SOURCE, python = SHIPPED_PYTHON } = {}) {
-  const why = gate(agentPlusHome);
+async function followTokenMode({ server, home, unload, load, agentTowerHome, source = SOURCE, python = SHIPPED_PYTHON } = {}) {
+  const why = gate(agentTowerHome);
   if (why) return { skipped: why };
   const where = homeOf(server, home);
   const marker = path.join(planDir(where), UNLOADED_MARKER);
@@ -422,7 +422,7 @@ async function followTokenMode({ server, home, unload, load, agentPlusHome, sour
   if (!fs.existsSync(marker)) return 'left';
   const loadIt = load || (async () => {
     if (installedVersions(where).length) { await writeConfig(server, enabledEdits(true)); return true; }
-    const r = await install({ server, home: where, agentPlusHome, source, python, load: true });
+    const r = await install({ server, home: where, agentTowerHome, source, python, load: true });
     return !r.skipped;
   });
   if (await loadIt() === false) return 'failed';
@@ -493,10 +493,10 @@ function legacyLeft(home, config) {
  * uninstall made, each conversation's newest (plugin-plans.js mergePlans). The sources are left as they are. Returns
  * mergePlans' result, or { skipped }.
  */
-function copyLegacyPlans({ home, agentPlusHome } = {}) {
-  const why = gate(agentPlusHome);
+function copyLegacyPlans({ home, agentTowerHome } = {}) {
+  const why = gate(agentTowerHome);
   if (why) return { skipped: why };
-  return plans.mergePlans(planDir(home), plans.legacySources(home, agentPlusHome));
+  return plans.mergePlans(planDir(home), plans.legacySources(home, agentTowerHome));
 }
 
 /*
@@ -505,21 +505,21 @@ function copyLegacyPlans({ home, agentPlusHome } = {}) {
  * the conversation host to run while Codex Plus still keeps its plugin, at start and every ten minutes; it only reads
  * Codex's files. Returns mergePlans' result.
  */
-function precopyLegacyPlans({ home, agentPlusHome } = {}) {
-  return plans.mergePlans(names.precopyDir(agentPlusHome), plans.liveLegacyDirs(home));
+function precopyLegacyPlans({ home, agentTowerHome } = {}) {
+  return plans.mergePlans(names.precopyDir(agentTowerHome), plans.liveLegacyDirs(home));
 }
 
 /*
  * Takes Codex Plus's plugin out of Codex: the plugin and its marketplace, under both of its names, the trust given to its
  * hooks, any load setting left behind, and its folder in Codex's cache. Its plan directory is not touched here, but Codex
  * may delete a plugin's data directory along with the plugin, so this is not done while a plan there is newer than its
- * copy in Agent Plus's plan directory: it throws, with the conversations as `pending`, and changes nothing.
+ * copy in Agent Tower's plan directory: it throws, with the conversations as `pending`, and changes nothing.
  * copyLegacyPlans comes first. What Codex refuses because there is nothing of it to remove is no failure; what counts is
  * what is left, which is read back, and anything left makes it throw. Resolves to { removed, said } or { skipped }:
  * `removed` describes what there was, `said` what Codex refused on the way.
  */
-async function removeLegacy({ server, home, agentPlusHome } = {}) {
-  const why = gate(agentPlusHome);
+async function removeLegacy({ server, home, agentTowerHome } = {}) {
+  const why = gate(agentTowerHome);
   if (why) return { skipped: why };
   const where = homeOf(server, home);
   const pending = plans.pendingIn(planDir(where), plans.liveLegacyDirs(where));
@@ -550,7 +550,7 @@ async function removeLegacy({ server, home, agentPlusHome } = {}) {
 
 /*
  * Whether Codex Plus's plugin was set not to be loaded by the user, rather than by Codex Plus following the Interface
- * token mode (its marker beside its plans). Agent Plus's plugin is installed the same way when it takes over. The
+ * token mode (its marker beside its plans). Agent Tower's plugin is installed the same way when it takes over. The
  * plugin under Codex Plus's name decides; the one under its earlier name only when Codex has no entry for the first.
  */
 function legacyStoppedByUser(home, config) {
@@ -561,49 +561,49 @@ function legacyStoppedByUser(home, config) {
 /*
  * The take-over in one call, for the conversation host to run inside its transaction, with the switch record's codex
  * part at migrating and its lock held: the plans are copied, Codex Plus's plugin removed, the plans copied again for
- * anything its hooks wrote in between, and Agent Plus's plugin installed, loaded unless Codex Plus's had been stopped by
+ * anything its hooks wrote in between, and Agent Tower's plugin installed, loaded unless Codex Plus's had been stopped by
  * the user (or as `load` says). Running it again finds everything in place and changes nothing. Resolves to
  * { copied: [id], removed, installed } or { skipped }; throws at the first step that fails, which a later run repeats.
  */
-async function migrate({ server, home, agentPlusHome, source = SOURCE, python = SHIPPED_PYTHON, load } = {}) {
-  const why = gate(agentPlusHome);
+async function migrate({ server, home, agentTowerHome, source = SOURCE, python = SHIPPED_PYTHON, load } = {}) {
+  const why = gate(agentTowerHome);
   if (why) return { skipped: why };
   const where = homeOf(server, home);
   const off = legacyStoppedByUser(where, await readConfig(server));
-  const copied = new Set(copyLegacyPlans({ home: where, agentPlusHome }).copied);
+  const copied = new Set(copyLegacyPlans({ home: where, agentTowerHome }).copied);
   let removed;
   try {
-    removed = await removeLegacy({ server, home: where, agentPlusHome });
+    removed = await removeLegacy({ server, home: where, agentTowerHome });
   } catch (e) {
     if (!e || !e.pending) throw e;
-    for (const id of copyLegacyPlans({ home: where, agentPlusHome }).copied) copied.add(id);
-    removed = await removeLegacy({ server, home: where, agentPlusHome });
+    for (const id of copyLegacyPlans({ home: where, agentTowerHome }).copied) copied.add(id);
+    removed = await removeLegacy({ server, home: where, agentTowerHome });
   }
-  for (const id of copyLegacyPlans({ home: where, agentPlusHome }).copied) copied.add(id);
-  const installed = await install({ server, home: where, agentPlusHome, source, python, load: load !== undefined ? load : off ? false : 'keep' });
+  for (const id of copyLegacyPlans({ home: where, agentTowerHome }).copied) copied.add(id);
+  const installed = await install({ server, home: where, agentTowerHome, source, python, load: load !== undefined ? load : off ? false : 'keep' });
   return { copied: [...copied], removed, installed };
 }
 
 /* Beside the copied plans, since nothing else says what the folder is. */
-const savedNote = (home) => `These files are work plans from Agent Plus's work plan plugin for Codex, one group of files for
+const savedNote = (home) => `These files are work plans from Agent Tower's work plan plugin for Codex, one group of files for
 each conversation, named by its thread id.
 
-Agent Plus copied them here before removing the plugin from Codex, which may delete the plugin's data directory with
+Agent Tower copied them here before removing the plugin from Codex, which may delete the plugin's data directory with
 it. Nothing reads this folder; keep it or delete it.
 
-To use them again, install Agent Plus, then copy these files back into
+To use them again, install Agent Tower, then copy these files back into
 ${planDir(home)}
 `;
 
 /*
- * Removes Agent Plus's plugin from Codex: the plugin, its marketplace and the trust given to its hooks. The plans are
- * copied first to <home>/.agent-plus/backup/plans-<stamp>/codex/, and when they cannot be, it throws before anything is
+ * Removes Agent Tower's plugin from Codex: the plugin, its marketplace and the trust given to its hooks. The plans are
+ * copied first to <home>/.agent-tower/backup/plans-<stamp>/codex/, and when they cannot be, it throws before anything is
  * removed. Resolves to { kept } (the folder, '' when there were no plans); throws, naming what is left, when Codex keeps
  * any of it.
  */
-async function uninstall({ server, home, agentPlusHome, source = SOURCE, stamp = new Date().toISOString().replace(/[:.]/g, '-') } = {}) {
+async function uninstall({ server, home, agentTowerHome, source = SOURCE, stamp = new Date().toISOString().replace(/[:.]/g, '-') } = {}) {
   const where = homeOf(server, home);
-  const kept = plans.backupPlans(planDir(where), path.join(names.backupRoot(agentPlusHome), `plans-${stamp}`, 'codex'), savedNote(where));
+  const kept = plans.backupPlans(planDir(where), path.join(names.backupRoot(agentTowerHome), `plans-${stamp}`, 'codex'), savedNote(where));
   const said = [];
   const ask = async (method, params) => { try { await server.request(method, params); } catch (e) { said.push(`${method}: ${msgOf(e)}`); } };
   await ask('plugin/uninstall', { pluginId: PLUGIN_ID });
@@ -628,7 +628,7 @@ async function uninstall({ server, home, agentPlusHome, source = SOURCE, stamp =
 }
 
 /*
- * The plugin's config.json, read by its hooks at each turn (plan_common.py), from the token mode and Agent Plus's
+ * The plugin's config.json, read by its hooks at each turn (plan_common.py), from the token mode and Agent Tower's
  * settings. Outside Custom the mode's table decides the three features; in Custom `workPlan`, `conversationBrief` and
  * `timeZone` (each on unless false) do. Interface features turns everything off and sets `unloaded`, and the plugin is
  * then not loaded either (followTokenMode). replyImages is on outside Interface, since the chat page draws the local
@@ -668,7 +668,7 @@ function findPython({ storage, find = runtime.findPython } = {}) {
 /* Runs `fn(server)` against an app-server started for it with CODEX_HOME `home`, and stops it afterwards. */
 async function withAppServer({ program, args = ['app-server'], env = process.env, home = '' }, fn, opts = {}) {
   const handle = await startAppServer({ program, args, env: home ? { ...env, CODEX_HOME: home } : env },
-    { clientInfo: { name: 'agent_plus', title: 'Agent Plus', version: '0' }, ...opts });
+    { clientInfo: { name: 'agent_tower', title: 'Agent Tower', version: '0' }, ...opts });
   try { return await fn(handle); } finally { await handle.stop(); }
 }
 
@@ -678,13 +678,13 @@ async function withAppServer({ program, args = ['app-server'], env = process.env
  * left of Codex Plus's plugin (and which of its ids config.toml still registers), and how many conversations' plans
  * copyLegacyPlans would copy.
  */
-async function status({ server, home, agentPlusHome, source = SOURCE, python } = {}) {
+async function status({ server, home, agentTowerHome, source = SOURCE, python } = {}) {
   const where = homeOf(server, home);
   const config = await readConfig(server);
   let installed;
   try { installed = installState(where, { source, python }); } catch (e) { installed = { current: false, why: `no plugin to install (${msgOf(e)})`, versions: installedVersions(where) }; }
   return {
-    part: switchRecord.read(PART, { home: agentPlusHome }),
+    part: switchRecord.read(PART, { home: agentTowerHome }),
     home: where,
     installed,
     load: loadStateOf(config),
@@ -692,19 +692,19 @@ async function status({ server, home, agentPlusHome, source = SOURCE, python } =
     legacy: legacyLeft(where, config),
     /* Codex Plus's plugins config.toml still registers, by id: [] once neither is left there. */
     legacyRegistered: LEGACY.filter((l) => config.plugins[l.id] !== undefined).map((l) => l.id),
-    pendingPlans: plans.pendingIn(planDir(where), plans.legacySources(where, agentPlusHome)).length,
+    pendingPlans: plans.pendingIn(planDir(where), plans.legacySources(where, agentTowerHome)).length,
   };
 }
 
 /*
  * The part of the Codex engine (features.js): the steps above as engine methods, each against the app-server of channel
  * `channel` (the default one when not given) and the CODEX_HOME it runs with. `python` left out is found with
- * findPython; `source` and `stage` left out are this extension's plugin and the Agent Plus folder. ctx.agentPlusHome, for
- * tests, stands for <home>/.agent-plus; ctx.storageDir is where an earlier build may have downloaded a Python.
+ * findPython; `source` and `stage` left out are this extension's plugin and the Agent Tower folder. ctx.agentTowerHome, for
+ * tests, stands for <home>/.agent-tower; ctx.storageDir is where an earlier build may have downloaded a Python.
  */
 function create(api) {
   const ctx = api.ctx || {};
-  const aph = () => ctx.agentPlusHome || undefined;
+  const aph = () => ctx.agentTowerHome || undefined;
   const homeOfChannel = (o) => {
     const ch = api.pick(o && o.channel);
     return names.codexHomeIn({ ...(ctx.env || process.env), ...((ch && ch.env) || {}) }, ctx.home || undefined);
@@ -714,25 +714,25 @@ function create(api) {
   const src = (o) => (o && o.source) || SOURCE;
   return {
     engine: {
-      pluginStatus: (o = {}) => on(o, (server, home) => status({ server, home, agentPlusHome: aph(), source: src(o), python: o.python })),
-      installPlugin: (o = {}) => on(o, async (server, home) => install({ server, home, agentPlusHome: aph(), source: src(o), python: await pythonOf(o),
+      pluginStatus: (o = {}) => on(o, (server, home) => status({ server, home, agentTowerHome: aph(), source: src(o), python: o.python })),
+      installPlugin: (o = {}) => on(o, async (server, home) => install({ server, home, agentTowerHome: aph(), source: src(o), python: await pythonOf(o),
         load: o.load === undefined ? true : o.load, stage: o.stage })),
       pluginHooks: (o = {}) => on(o, (server) => hookStatus({ server, cwds: o.cwds })),
       trustPluginHooks: (o = {}) => on(o, (server) => trustHooks({ server, cwds: o.cwds, shown: o.shown })),
-      setPluginLoaded: (o = {}) => on(o, (server) => setLoaded({ server, enabled: o.enabled, agentPlusHome: aph() })),
-      pluginTokenMode: (o = {}) => on(o, async (server, home) => followTokenMode({ server, home, unload: !!o.unload, agentPlusHome: aph(),
+      setPluginLoaded: (o = {}) => on(o, (server) => setLoaded({ server, enabled: o.enabled, agentTowerHome: aph() })),
+      pluginTokenMode: (o = {}) => on(o, async (server, home) => followTokenMode({ server, home, unload: !!o.unload, agentTowerHome: aph(),
         source: src(o), python: o.unload ? SHIPPED_PYTHON : await pythonOf(o) })),
       writePluginSettings: (o = {}) => on(o, async (server, home) => {
         const limit = (await readConfig(server)).compactLimit;
         return writeSettings(home, settingsValues({ ...(o.settings || {}), compactTokenLimit: limit }), { marker: o.marker });
       }),
       writePluginTimeZone: (o = {}) => writeClientZone(homeOfChannel(o), o.zone),
-      precopyLegacyPlans: (o = {}) => precopyLegacyPlans({ home: homeOfChannel(o), agentPlusHome: aph() }),
-      copyLegacyPlans: (o = {}) => copyLegacyPlans({ home: homeOfChannel(o), agentPlusHome: aph() }),
-      removeLegacyPlugin: (o = {}) => on(o, (server, home) => removeLegacy({ server, home, agentPlusHome: aph() })),
-      migratePlugin: (o = {}) => on(o, async (server, home) => migrate({ server, home, agentPlusHome: aph(), source: src(o), python: await pythonOf(o),
+      precopyLegacyPlans: (o = {}) => precopyLegacyPlans({ home: homeOfChannel(o), agentTowerHome: aph() }),
+      copyLegacyPlans: (o = {}) => copyLegacyPlans({ home: homeOfChannel(o), agentTowerHome: aph() }),
+      removeLegacyPlugin: (o = {}) => on(o, (server, home) => removeLegacy({ server, home, agentTowerHome: aph() })),
+      migratePlugin: (o = {}) => on(o, async (server, home) => migrate({ server, home, agentTowerHome: aph(), source: src(o), python: await pythonOf(o),
         load: o.load })),
-      uninstallPlugin: (o = {}) => on(o, (server, home) => uninstall({ server, home, agentPlusHome: aph(), source: src(o) })),
+      uninstallPlugin: (o = {}) => on(o, (server, home) => uninstall({ server, home, agentTowerHome: aph(), source: src(o) })),
       findPluginPython: () => findPython({ storage: ctx.storageDir }),
     },
   };

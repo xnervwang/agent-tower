@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * An OpenCode conversation as a supervisor (Agent Plus docs/protocol.md, "Supervisors in any agent"), on the fake
+ * An OpenCode conversation as a supervisor (Agent Tower docs/protocol.md, "Supervisors in any agent"), on the fake
  * backend. Two of this extension's conversations are open, "OpenCode lead" and "Docs pass", and Claude Code Plus's
- * table is written in the form its Supervisor panel uses. Agent Plus lists the source's conversations with
- * `supervises`, and OpenCode lead also with `steward`. OpenCode lead's title has a crown in Agent Plus's list, on its
+ * table is written in the form its Supervisor panel uses. Agent Tower lists the source's conversations with
+ * `supervises`, and OpenCode lead also with `steward`. OpenCode lead's title has a crown in Agent Tower's list, on its
  * tab and on its session list row until the table no longer names it. With a reply not read yet, the envelope comes
  * after the crown on both. No Claude Code Plus runs in the window to report a change of the table, so the session
  * list's poll reads it again.
  *
  * OpenCode lead calls supervise_list and supervise_relay; for each, the fake backend runs the plugin's own
  * supervise-tool.py, which lists its conversations and writes the request through the shared Python. The test stands in
- * for the Claude Code Plus window that takes the request: Agent Plus's confirmRequest() checks with this extension that
+ * for the Claude Code Plus window that takes the request: Agent Tower's confirmRequest() checks with this extension that
  * OpenCode lead made that call, and the window sends the message with deliver() under the supervisor's first line,
  * which names OpenCode lead by its key. Docs pass draws it as a message the supervisor sent for the user:
  * the purple bar and tint, the badge naming OpenCode lead, and a link that opens it. A forged request in OpenCode
@@ -27,18 +27,18 @@ const supervisorLine = require('../../../../chat/src/shared/supervisor-line');
 const sessionList = require('./session-list');
 const claudeData = require('../../../../chat/src/host/claude-data');
 
-const SCHEME = 'agentpluschat-session:';
+const SCHEME = 'agenttowerchat-session:';
 const EDITOR = '#workbench\\.parts\\.editor';
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
 const CROWN = '\u{1F451}';
 /* The envelope after the title of a conversation with an unread reply, as the window's dark theme draws it. */
 const ENVELOPE = require('../../../../chat/src/shared/envelope').COLOUR;
 const KIND = { send: 'relay', rename: 'relay', take: 'manage', drop: 'manage', all: 'manage', new: 'manage', 'take-lead': 'take-lead', 'hand-over': 'hand-over' };
-const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-plus"); const ap = (e.isActive ? e.exports : await e.activate()).agentPlus;';
-/* Agent Plus keeps allConversations() current only while something listens. */
-const LISTEN = `${CORE} const g = globalThis.__agentPlusChatSupervisorsTest = globalThis.__agentPlusChatSupervisorsTest || {};
+const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';
+/* Agent Tower keeps allConversations() current only while something listens. */
+const LISTEN = `${CORE} const g = globalThis.__agentTowerChatSupervisorsTest = globalThis.__agentTowerChatSupervisorsTest || {};
   if (!g.sub) g.sub = ap.onDidChangeAllConversations(() => {}); return true;`;
-const UNLISTEN = 'const g = globalThis.__agentPlusChatSupervisorsTest; if (g && g.sub) { g.sub.dispose(); g.sub = null; } return true;';
+const UNLISTEN = 'const g = globalThis.__agentTowerChatSupervisorsTest; if (g && g.sub) { g.sub.dispose(); g.sub = null; } return true;';
 /* The words passed on; the fake backend answers a message by its last line. */
 const PASSED = 'Run the docs build.\nReply with only the word built.';
 
@@ -52,7 +52,7 @@ async function run(t) {
   const core = await call(`${CORE} return { features: ap.features, version: ap.version };`);
   const source = await ext('const s = api.test.source; return { features: s.features, made: typeof s.madeRequest };');
   check(!!core && core.features.includes('supervise') && core.features.includes('confirmRequest'),
-    "Agent Plus lists the 'supervise' and 'confirmRequest' features", core);
+    "Agent Tower lists the 'supervise' and 'confirmRequest' features", core);
   check(!!source && source.features.includes('supervise') && source.made === 'function',
     "this extension's source lists 'supervise' and confirms requests with madeRequest", source);
   if (!core || !core.features.includes('confirmRequest')) return;
@@ -74,7 +74,7 @@ async function run(t) {
     return idle(f);
   };
   const fresh = async (title) => {
-    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentPlus.chat.newConversation");').catch(() => {});
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
     await sleep(1500);
     const f = await frameWith(page, '#input', 30000);
     const id = f ? await until(async () => (await inFront()) || null, 10000) : '';
@@ -93,7 +93,7 @@ async function run(t) {
   const OC = (await ext('return api.test.source.id;')) || 'opencode';
   const leadKey = `${OC}:${X}`, docsKey = `${OC}:${Y}`;
 
-  // V2. Claude Code Plus's table, and Agent Plus's list with `supervises`.
+  // V2. Claude Code Plus's table, and Agent Tower's list with `supervises`.
   fs.mkdirSync(data, { recursive: true });
   fs.writeFileSync(path.join(data, named.mark), '{}\n');
   fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify({ version: 5,
@@ -105,11 +105,11 @@ async function run(t) {
     return Array.isArray(all) && all.some((c) => c.sessionId === X) && all.some((c) => c.sessionId === Y) ? all : null;
   }, 20000);
   check(!!entries && entries.filter((c) => c.sessionId === X || c.sessionId === Y).every((c) => c.supervises === true),
-    "Agent Plus's list of every conversation marks this extension's conversations with supervises: true", entries && entries.map((c) => [c.title, c.supervises]));
+    "Agent Tower's list of every conversation marks this extension's conversations with supervises: true", entries && entries.map((c) => [c.title, c.supervises]));
 
   // V2b. The crown.
   const sl = sessionList.create({ page, call, until, sleep });
-  check(!!await sl.show(), "Agent Plus's session list opens");
+  check(!!await sl.show(), "Agent Tower's session list opens");
   const tabLabel = (id) => call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg); return t ? t.label : "";', id);
   const rowCrowns = () => sl.sl.evaluate((ids) => ids.map((id) => {
     const r = ['opencode', 'opencode-plus'].map((src) => document.querySelector(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${JSON.stringify([src, id])}']`)).find(Boolean);
@@ -126,14 +126,14 @@ async function run(t) {
   const crowned = await until(async () => { const c = await crowns(); return c.lead && c.lead.steward && c.tabs[0] === `OpenCode lead ${CROWN}` && c.rows[0] === true ? c : null; }, 40000)
     || await crowns();
   check(!!crowned.lead && crowned.lead.steward && crowned.lead.title === `OpenCode lead ${CROWN}` && !!crowned.docs && !crowned.docs.steward && !crowned.docs.title.includes(CROWN),
-    "Agent Plus lists OpenCode lead with steward true and the crown after its title, and Docs pass with neither", crowned);
+    "Agent Tower lists OpenCode lead with steward true and the crown after its title, and Docs pass with neither", crowned);
   check(crowned.tabs[0] === `OpenCode lead ${CROWN}` && !crowned.tabs[1].includes(CROWN), "OpenCode lead's tab title ends with the crown, and the Docs pass tab title has no crown", crowned.tabs);
   check(crowned.rows[0] === true && crowned.rows[1] === false, "the session list draws the crown on the OpenCode lead row, not on the Docs pass row", crowned.rows);
   await sl.away();
   await shot('sv1b-supervisor-crown-side', { part: SIDEBAR, features: ['supervisor of any agent', 'supervisor crown'],
-    expect: 'The side bar shows Agent Plus\'s session list. The "OpenCode lead" row has a small crown icon after its title; the "Docs pass" row has no crown. No error and no notice.' });
+    expect: 'The side bar shows Agent Tower\'s session list. The "OpenCode lead" row has a small crown icon after its title; the "Docs pass" row has no crown. No error and no notice.' });
 
-  /* The Claude Code Plus window, played: takes each request, asks Agent Plus's confirmRequest() with the request's call
+  /* The Claude Code Plus window, played: takes each request, asks Agent Tower's confirmRequest() with the request's call
      less tool and text, plus its at and via, and for a confirmed send calls deliver() with the supervisor's first line. */
   const taker = { seen: [], busy: false };
   const carry = async (r) => {
@@ -143,7 +143,7 @@ async function run(t) {
       { sourceId, sessionId, kind: KIND[r.action], text, details: { ...rest, at: r.at, via: r.via } }, 20000);
     const seen = { request: r, confirmed: yes === true, delivered: null };
     taker.seen.push(seen);
-    if (yes !== true) return { outcome: 'refused', reason: 'Agent Plus has no record of that call.' };
+    if (yes !== true) return { outcome: 'refused', reason: 'Agent Tower has no record of that call.' };
     if (r.action !== 'send') return { outcome: 'submitted', reason: '' };
     const to = r.to.slice(r.to.indexOf(':') + 1);
     const body = `${supervisorLine.firstLine({ title: 'OpenCode lead', key: r.caller })}\n${r.text}`;
@@ -204,30 +204,30 @@ async function run(t) {
       'supervise_relay reports that the message reached Docs pass as the user\'s message', said);
     check(!!first && first.request.caller === leadKey && first.request.via === 'tool' && first.request.action === 'send' && first.confirmed
       && JSON.stringify(first.request.call) === JSON.stringify({ tool: 'supervise_relay', text: PASSED, to: docsKey, action: 'send', asked: false }),
-    "the request has OpenCode lead's key as its caller, via tool and the tool's call as given, and Agent Plus confirms it with this extension", first && { ...first.request, confirmed: first.confirmed });
+    "the request has OpenCode lead's key as its caller, via tool and the tool's call as given, and Agent Tower confirms it with this extension", first && { ...first.request, confirmed: first.confirmed });
     await picture('sv1-supervisor-tools', { features: ['supervisor of any agent', 'supervise_list', 'supervise_relay'],
       expect: `The OpenCode lead chat tab. Its title "OpenCode lead" has a crown after it, and no other tab has one. The page shows the user's "Use the supervise_list tool." with a supervise_list tool row and the reply "Listed.", then "Use the supervise_relay tool to pass ${OC}:ses_… this message: Run the docs build." with "Reply with only the word built." on the next line, a supervise_relay tool row and the reply "Passed on.". No error notice.` });
 
     // V4b. With a plan of its own, OpenCode lead's plan bar ends with what it leads and observes: "Leads 1 · Observes 1",
-    // and "Lead 1 · Obs 1" in a bar narrower than 400 pixels. Agent Plus counts these from the stewardsOf() of Claude
+    // and "Lead 1 · Obs 1" in a bar narrower than 400 pixels. Agent Tower counts these from the stewardsOf() of Claude
     // Code Plus's source, so a stand-in for it names OpenCode lead as Docs pass's lead and as an observer of a
     // conversation of its own meanwhile. The stand-in and the plan go again afterwards.
     fs.mkdirSync(path.join(t.home, 'own-label-stand-in-plans'), { recursive: true });
     const ownStandIn = await call(`${CORE}
       const lead = { sourceId: 'opencode', sessionId: arg.lead, title: 'OpenCode lead', lead: true, open: true };
       const of = (src, sid) => (/^opencode(-plus)?$/.test(src) && sid === arg.docs ? [lead] : src === 'claude-code' && sid === arg.other ? [{ ...lead, lead: false }] : []);
-      const r = ap.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code (stand-in)', extensionId: 'agent-plus-chat-tests.agent-plus-chat-ui-helper',
+      const r = ap.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code (stand-in)', extensionId: 'agent-tower-chat-tests.agent-tower-chat-ui-helper',
         features: ['stewards', 'stewardList'], planDir: () => arg.dir, planPath: () => null, sessionForTab: () => null,
         onDidFocus: new vscode.EventEmitter().event, onDidChangeConversations: new vscode.EventEmitter().event, listConversations: async () => [{ sessionId: arg.other, title: 'Release notes', cwd: arg.dir, state: 'idle', lastActiveAt: Date.now() }],
         stewardOf: (src, sid) => of(src, sid)[0] || null, stewardsOf: of, onDidChangeStewards: new vscode.EventEmitter().event });
-      globalThis.__agentPlusChatOwnLabelStandIn = r.registration;
+      globalThis.__agentTowerChatOwnLabelStandIn = r.registration;
       return { accepted: r.accepted, reason: r.reason || '' };`, { lead: X, docs: Y, other: 'bbbbbbbb-2222-4333-8444-555555555555', dir: path.join(t.home, 'own-label-stand-in-plans') });
-    check(!!ownStandIn && ownStandIn.accepted, 'a stand-in for Claude Code Plus that names OpenCode lead as Docs pass\'s lead and as an observer of its own conversation registers with Agent Plus', ownStandIn);
+    check(!!ownStandIn && ownStandIn.accepted, 'a stand-in for Claude Code Plus that names OpenCode lead as Docs pass\'s lead and as an observer of its own conversation registers with Agent Tower', ownStandIn);
     const ownPlan = path.join(plans, `${X}.json`);
     fs.mkdirSync(plans, { recursive: true });
     fs.writeFileSync(ownPlan, JSON.stringify({ format: 1, nodes: [{ title: 'Watch the docs pass', state: 'doing' }] }));
     const ownLabel = () => lf.evaluate(() => {
-      const bar = document.querySelector('[data-agent-plus-plan-bar]');
+      const bar = document.querySelector('[data-agent-tower-plan-bar]');
       const sup = bar && bar.querySelector('.apb-sup');
       const words = sup && sup.querySelector('.apb-text');
       if (!sup || !words || bar.style.display === 'none') return null;
@@ -241,28 +241,28 @@ async function run(t) {
       "with a plan of its own, OpenCode lead's plan bar ends with a compass and \"Leads 1 · Observes 1\", inside the bar and not cut", leads || await ownLabel());
     await picture('sv1c-supervisor-own-label', { features: ['plan bar', 'supervisor label'],
       expect: 'The OpenCode lead chat tab. Right above the message box, the plan bar as wide as the box: a list icon, "Plan", a bubble with a play mark and "1" for the row being worked on, and at the right end a small compass and "Leads 1 · Observes 1" followed by an arrow. The label is not cut off and does not overlap the bubble or the arrow.' });
-    await lf.evaluate(() => { document.querySelector('[data-agent-plus-plan-bar]').style.maxWidth = '340px'; }).catch(() => {});
+    await lf.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = '340px'; }).catch(() => {});
     const lead1 = await ownIs('Lead 1 \u00b7 Obs 1', '1');
     check(!!lead1 && lead1.inside && !lead1.cut, 'narrower than 400 pixels the label shortens to "Lead 1 · Obs 1"', lead1 || await ownLabel());
     await picture('sv1d-supervisor-own-label-narrow', { features: ['plan bar', 'supervisor label'],
       expect: 'The plan bar, only about 340 pixels wide: a list icon, the bubble with its play mark and "1", and at the right end the compass and "Lead 1 · Obs 1"; no "Plan" and no arrow.' });
-    await lf.evaluate(() => { document.querySelector('[data-agent-plus-plan-bar]').style.maxWidth = ''; }).catch(() => {});
+    await lf.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = ''; }).catch(() => {});
     // With the badge language set to chinese, the label and "to decide" are in Chinese: "监督 1 · 旁观 1" and "1 待你定".
     const LANG = 'supervisorBadgeLanguage';
-    const langWas = await call('return vscode.workspace.getConfiguration("agentPlus.chat").inspect(arg).globalValue;', LANG);
+    const langWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect(arg).globalValue;', LANG);
     const { setting } = require('./window').helpers(call);
-    const setLang = (value) => setting('agentPlus.chat.supervisorBadgeLanguage', value);
+    const setLang = (value) => setting('agentTower.chat.supervisorBadgeLanguage', value);
     fs.writeFileSync(ownPlan, JSON.stringify({ format: 1, nodes: [{ title: 'Watch the docs pass', state: 'doing' },
       { title: 'Pick a name', state: 'waiting', waitingOn: 'user', question: 'Which name should the docs page take?' }] }));
     await setLang('chinese');
-    const askText = () => lf.evaluate(() => { const q = document.querySelector('[data-agent-plus-plan-bar] .apb-q'); return q ? q.textContent : ''; }).catch(() => '');
+    const askText = () => lf.evaluate(() => { const q = document.querySelector('[data-agent-tower-plan-bar] .apb-q'); return q ? q.textContent : ''; }).catch(() => '');
     const zh = await until(async () => { const l = await ownLabel(); return l && l.text === '监督 1 · 旁观 1' && l.compact === '0' && (await askText()) === '1 待你定' ? l : null; }, 30000);
     check(!!zh && zh.inside && !zh.cut,
       'with the badge language set to chinese the label reads "监督 1 · 旁观 1" and "to decide" reads "1 待你定"', zh || { label: await ownLabel(), ask: await askText() });
     await picture('sv1e-supervisor-own-label-chinese', { features: ['plan bar', 'supervisor label', 'badge language'],
       expect: 'The same plan bar as wide as the box: "Plan" in English and the play bubble with "1" at the left; at the right, a solid amber pill with a question mark and "1 待你定" in dark words, then the compass and "监督 1 · 旁观 1" in the light grey capsule, then an arrow. The Chinese characters are drawn as characters, not boxes, and neither pill is cut off.' });
     await setLang(langWas);
-    await call('const r = globalThis.__agentPlusChatOwnLabelStandIn; if (r) r.dispose(); globalThis.__agentPlusChatOwnLabelStandIn = null; return true;').catch(() => {});
+    await call('const r = globalThis.__agentTowerChatOwnLabelStandIn; if (r) r.dispose(); globalThis.__agentTowerChatOwnLabelStandIn = null; return true;').catch(() => {});
     fs.rmSync(ownPlan, { force: true });
 
     // V5. How Docs pass draws the message.
@@ -335,7 +335,7 @@ async function run(t) {
     const plain = await until(async () => { const c = await crowns(); return c.lead && !c.lead.steward && !c.tabs[0].includes(CROWN) && c.rows[0] === false ? c : null; }, 40000)
       || await crowns();
     check(!!plain.lead && !plain.lead.steward && !plain.lead.title.includes(CROWN) && plain.tabs[0].startsWith('OpenCode lead') && !plain.tabs[0].includes(CROWN) && plain.rows[0] === false,
-      "once the table no longer names it, Agent Plus lists OpenCode lead without steward or crown, and its tab and row have no crown", plain);
+      "once the table no longer names it, Agent Tower lists OpenCode lead without steward or crown, and its tab and row have no crown", plain);
   } finally {
     clearInterval(timer);
     await call(UNLISTEN);

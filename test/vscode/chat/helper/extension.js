@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Loaded as a development extension into the window that test/vscode/chat/run.js drives, which cannot reach the vscode
- * API from outside. run.js writes <id>.req.json into the folder AGENT_PLUS_CHAT_UI_CONTROL names; this runs its body as
+ * API from outside. run.js writes <id>.req.json into the folder AGENT_TOWER_CHAT_UI_CONTROL names; this runs its body as
  * an async function of (vscode, require, arg) and writes <id>.res.json. Files rather than a socket, because the window
  * is reloaded during a run and a request left in the folder waits for the next extension host, which announces itself
  * in host-<pid>.json.
@@ -17,7 +17,7 @@ const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 
 function activate(context) {
   const vscode = require('vscode');
-  const dir = process.env.AGENT_PLUS_CHAT_UI_CONTROL;
+  const dir = process.env.AGENT_TOWER_CHAT_UI_CONTROL;
   if (!dir) return;
   const write = (name, value) => {
     const tmp = path.join(dir, `.${name}.${process.pid}.tmp`);

@@ -2,13 +2,13 @@
 name: retitle
 description: Load when the user asks to rename this conversation or its title no longer describes the work.
 version: 1.0.0
-tags: [conversation, title, agent-plus]
+tags: [conversation, title, agent-tower]
 ---
-<!-- Source: vscode-agent-plus shared/plugin/skills/retitle/SKILL.md; sync-shared.js copies it, so edit it there. -->
+<!-- Source: vscode-agent-tower shared/plugin/skills/retitle/SKILL.md; sync-shared.js copies it, so edit it there. -->
 
 # Rename this conversation
 
-The title appears in the editor tab and in the Agent Plus conversation list. You can rename only the conversation you are in.
+The title appears in the editor tab and in the Agent Tower conversation list. You can rename only the conversation you are in.
 
 ## When to rename
 

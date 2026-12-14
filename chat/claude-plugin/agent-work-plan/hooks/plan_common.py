@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/plan_common.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/plan_common.py; sync-shared.js copies it, so edit it there.
 
 """Everything plan_path.py gives the hooks that is the same for every agent; plan_agent.py holds what differs.
 
@@ -233,7 +233,7 @@ MAX_DETAIL_CHARS = 900
 
 
 def detail_over(value):
-    """How a description breaks the limit, or None. Mirrors detail() in Agent Plus's src/workplan.js.
+    """How a description breaks the limit, or None. Mirrors detail() in Agent Tower's src/workplan.js.
 
     The character count is taken over the lines that would survive, not over the whole value, because that is what the
     view measures after dropping the rest - counting the whole thing would refuse a description the view shows in full.
@@ -247,7 +247,7 @@ def detail_over(value):
     return None
 
 
-"""The conversation's brief: the plan file's top-level `brief`, written by the agent and shown in Agent Plus's
+"""The conversation's brief: the plan file's top-level `brief`, written by the agent and shown in Agent Tower's
 Conversations view when the conversation's row is clicked.
 
   "brief": {"summary": TEXT, "summaryAt": TIME, "status": {"doing": TEXT, "progress": TEXT, "next": TEXT},
@@ -477,7 +477,7 @@ def read_skills(plan):
 
 
 """The conversation's model, <session id>.model.json beside its plan, written by the extension that hosts the agent
-(Agent Plus's docs/protocol.md, "Model files"):
+(Agent Tower's docs/protocol.md, "Model files"):
 
   {"format": 1, "agent": SOURCE ID, "writtenAt": TIME, "model": ID, "label": TEXT, "effort": TEXT,
    "choices": [{"model": ID, "label": TEXT, "efforts": [TEXT, ...]}],
@@ -567,7 +567,7 @@ file there is taken to be a plan. The archive has the plan's shape, {"format": 1
 
   {"title": TITLE CUT TO ARCHIVED_TITLE_CHARS, "state": "done" or "dropped", "archived": true}
 
-Agents and hooks read the plan only. The Agent Plus views read both and show the rows as they were. A placeholder read
+Agents and hooks read the plan only. The Agent Tower views read both and show the rows as they were. A placeholder read
 without its archive is a closed row with a short title.
 """
 CLOSED_DIR = "closed"
@@ -837,11 +837,11 @@ def turn_began(plan, payload, mark=UNREAD_MARK):
 
 
 # How a notice or a hand-off to a supervisor conversation starts. Older builds of Claude Code Plus began a notice
-# "Steward notice" (a transcript can hold both). Agent Plus's chat pages send OpenCode Agent Plus's notices under
+# "Steward notice" (a transcript can hold both). Agent Tower's chat pages send OpenCode Agent Plus's notices under
 # their own name. Claude Code puts one of its lines for a message from another session before it, with or without a
 # cross-session-message tag.
 STEWARD_NOTICES = ("Supervisor notice from Claude Code Plus", "Steward notice from Claude Code Plus",
-                   "Supervisor notice from OpenCode Agent Plus", "Supervisor notice from Agent Plus", "Handoff from ")
+                   "Supervisor notice from OpenCode Agent Plus", "Supervisor notice from Agent Tower", "Handoff from ")
 PEER_LEAD = (r"(?:Another Claude session sent a message(?: while you were working)?"
              r"|A peer session sent a message while you were working):")
 PEER_TAG = r"<cross-session-message\b[^>]*>"
@@ -900,7 +900,7 @@ TITLE_SOON = 30 * 60
 MAX_SUGGESTED = 50
 
 # What goes stale in a title, kept narrow: a title is refused only for what cannot be part of the work's name. OpenCode
-# Agent Plus keeps the same list for its set_title (src/host/title-record.js).
+# Agent Tower keeps the same list for its set_title (src/host/title-record.js).
 #   a date: 2026-11-30 or 2026/11/30; a year and month, or a month and day, written with the Chinese characters for year,
 #     month and day; or a month's name, capitalised, with a day (Nov 30, 3 March); not a year and month in digits alone,
 #     a weekday, or "today";
@@ -991,13 +991,13 @@ def read_title(plan):
 
 
 def attention_home():
-    """The folder Agent Plus's windows share (`~/.agent-work-plan`, or AGENT_WORK_PLAN_HOME)."""
+    """The folder Agent Tower's windows share (`~/.agent-work-plan`, or AGENT_WORK_PLAN_HOME)."""
     return os.environ.get("AGENT_WORK_PLAN_HOME") or os.path.join(os.path.expanduser("~"), ".agent-work-plan")
 
 
 def conversation_title(key, plan, home=None, now_ms=None):
     """The title of conversation `key` as this machine last saw it, or "". Looks first in the attention files of Agent
-    Plus's live windows (rewritten in the last minute), which list the conversations they show; then in the
+    Tower's live windows (rewritten in the last minute), which list the conversations they show; then in the
     conversation's title record, which sits beside `plan` when the conversation is this agent's and in Claude Code
     Plus's data folder when it is Claude Code's. Another agent's plan folder is not known here."""
     source, session = key_parts(key)

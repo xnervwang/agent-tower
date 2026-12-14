@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Show Status's lines about the engines of Agent Plus's chat pages (src/host.js). The chat pages hand the core their
+ * Show Status's lines about the engines of Agent Tower's chat pages (src/host.js). The chat pages hand the core their
  * backend's engine(id) (chat/index.js, chat/src/host/backend.js), and each engine in ENGINES that has statusRows()
  * gives its own lines (src/engines/codex/status.js). Nothing is started for them: statusRows() is called without
  * `start`, and an engine the backend has not loaded yet is not loaded here.

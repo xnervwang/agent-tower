@@ -16,7 +16,7 @@ const { execFileSync } = require('child_process');
 const { createGitInfo, pointer, branchIn, TTL_MS } = require('../../src/host/git-info');
 
 function tmp(t) {
-  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-git-')));
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-git-')));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }

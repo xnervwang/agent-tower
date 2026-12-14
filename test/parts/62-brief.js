@@ -164,7 +164,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     /* A stand-in view that titles itself as VS Code does: what the extension last set, or the name package.json gives
        the view when that is not a string. */
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-    const named = pkg.contributes.views.agentPlusPanel.find((v) => v.id === 'agentPlus.answer').name;
+    const named = pkg.contributes.views.agentTowerPanel.find((v) => v.id === 'agentTower.answer').name;
     const titled = (lang, start) => {
       const { AnswerView } = require(path.join(root, 'src', 'answer-view.js'));
       const v = new AnswerView({ send() {}, open() {}, age: () => '', clock: () => '10:00' });
@@ -226,30 +226,30 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.api.registerSource(withBrief);
     b.api.registerSource(make('claude-code', []));
     await wait(120);
-    const tree = control.state.views['agentPlus.conversations'].provider;
+    const tree = control.state.views['agentTower.conversations'].provider;
     const rows = () => tree.getChildren().filter((e) => e.kind === 'conversation');
     const items = rows().map((e) => [e, tree.getTreeItem(e)]);
     const by = (id) => items.find(([e]) => e.c.sourceId === id);
     const [, cx] = by('codex'), [ccE, cc] = by('claude-code');
     eq([cx.command.command, cx.command.arguments[0].brief && cx.command.arguments[0].brief.summary, cc.command.command,
       cx.contextValue, cc.contextValue],
-    ['agentPlus.showBrief', 'S', 'agentPlus.openConversation', 'agentPlusConversation', 'agentPlusConversation'],
+    ['agentTower.showBrief', 'S', 'agentTower.openConversation', 'agentTowerConversation', 'agentTowerConversation'],
     'a click shows the brief for a source that lists it, and goes to the conversation for one that does not');
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-    const inline = pkg.contributes.menus['view/item/context'].find((m) => m.command === 'agentPlus.goToConversation');
-    const icon = pkg.contributes.commands.find((c) => c.command === 'agentPlus.goToConversation');
-    eq([inline && inline.group, inline && /view == agentPlus\.conversations/.test(inline.when) && /viewItem == agentPlusConversation/.test(inline.when),
+    const inline = pkg.contributes.menus['view/item/context'].find((m) => m.command === 'agentTower.goToConversation');
+    const icon = pkg.contributes.commands.find((c) => c.command === 'agentTower.goToConversation');
+    eq([inline && inline.group, inline && /view == agentTower\.conversations/.test(inline.when) && /viewItem == agentTowerConversation/.test(inline.when),
       icon && icon.icon], ['inline', true, '$(arrow-right)'], 'every conversation row carries an arrow that goes to the conversation');
-    await control.state.handlers['agentPlus.goToConversation'](ccE);
-    await control.state.handlers['agentPlus.showBrief'](cx.command.arguments[0]);
-    const view = control.state.webviews['agentPlus.answer'];
-    eq([revealed, control.state.commands.some((c) => c[0] === 'agentPlus.answer.focus'), view.current && view.current.mode],
+    await control.state.handlers['agentTower.goToConversation'](ccE);
+    await control.state.handlers['agentTower.showBrief'](cx.command.arguments[0]);
+    const view = control.state.webviews['agentTower.answer'];
+    eq([revealed, control.state.commands.some((c) => c[0] === 'agentTower.answer.focus'), view.current && view.current.mode],
       [[['claude-code', T]], true, 'brief'], 'the arrow goes to its conversation, and the brief opens in the Answer view');
     withBrief.features = [];
     changed.fire();
     await wait(400);
     const after = rows().find((e) => e.c.sourceId === 'codex');
-    eq(tree.getTreeItem(after).command.command, 'agentPlus.openConversation',
+    eq(tree.getTreeItem(after).command.command, 'agentTower.openConversation',
       'a source that stops listing the brief goes back to opening the conversation once it says its conversations changed');
     b.close();
   }

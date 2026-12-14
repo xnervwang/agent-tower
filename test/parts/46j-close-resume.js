@@ -59,7 +59,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     /* What each earlier build takes: format 1 until answers came, then also format 2 of kind answer. */
     const before = (r) => r.format === 1;
     const since = (r) => r.format === 1 || (r.format === 2 && r.kind === 'answer');
-    eq([before(gone), since(gone)], [false, false], 'so no earlier build of Agent Plus takes it');
+    eq([before(gone), since(gone)], [false, false], 'so no earlier build of Agent Tower takes it');
   }
 
   /* ── Through the views ── */
@@ -226,12 +226,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   {
     const r = boot(root, tmp, { trusted: false });
     eq([await r.api.closeConversation({ sourceId: 'codex', sessionId: 'a' }), await r.api.resumeConversation({ sourceId: 'codex', sessionId: 'a', text: 'Hi.' })],
-      [{ outcome: 'refused', reason: 'Agent Plus closes nothing in Restricted Mode' }, { outcome: 'refused', reason: 'Agent Plus opens nothing in Restricted Mode', opened: false }],
+      [{ outcome: 'refused', reason: 'Agent Tower closes nothing in Restricted Mode' }, { outcome: 'refused', reason: 'Agent Tower opens nothing in Restricted Mode', opened: false }],
       'in Restricted Mode neither closes nor opens anything');
     r.close();
     const n = boot(root, tmp, { views: false });
     eq([await n.api.closeConversation({ sourceId: 'codex', sessionId: 'a' }), await n.api.resumeConversation({ sourceId: 'codex', sessionId: 'a' })],
-      [{ outcome: 'refused', reason: 'nothing in this window uses Agent Plus' }, { outcome: 'refused', reason: 'nothing in this window uses Agent Plus', opened: false }],
+      [{ outcome: 'refused', reason: 'nothing in this window uses Agent Tower' }, { outcome: 'refused', reason: 'nothing in this window uses Agent Tower', opened: false }],
       'without the views both are refused');
     n.close();
   }
