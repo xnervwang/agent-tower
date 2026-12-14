@@ -25,7 +25,11 @@ const STREAM_ARGS = Object.freeze([
 const PARENT_VARS = Object.freeze([
   'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_PID',
   'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_CHILD_NOTES_DIR', 'CLAUDE_AGENT_SDK_VERSION',
+  'AGENT_WORK_PLAN_PANEL_SESSION',
 ]);
+/* Names the conversation the chat page shows, for the work plan plugin's hooks (plan_agent.py in_panel): the program
+   runs as `claude -p` does, so its entry point does not say that a page draws its replies' images. */
+const PANEL_SESSION_VAR = 'AGENT_WORK_PLAN_PANEL_SESSION';
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
 const MODES = Object.freeze(['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions']);
@@ -161,4 +165,4 @@ function findProgram({ env = process.env, platform = process.platform, exists = 
 const NOT_FOUND = 'Claude Code was not found: install it so that `claude` runs in a terminal, or set "program" in a channel of the '
   + 'agentPlus.chat.claude.channels setting to the path of the claude program.';
 
-module.exports = { STREAM_ARGS, PARENT_VARS, SESSION_ID, EFFORTS, MODES, NOT_FOUND, argsFor, cleanEnv, findProgram, extensionPrograms, installedPrograms, npmPrefix };
+module.exports = { STREAM_ARGS, PARENT_VARS, PANEL_SESSION_VAR, SESSION_ID, EFFORTS, MODES, NOT_FOUND, argsFor, cleanEnv, findProgram, extensionPrograms, installedPrograms, npmPrefix };
