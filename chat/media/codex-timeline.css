@@ -147,7 +147,7 @@ body.cx-tl #log .tool.cx-gallery-more {
   top: 0;
   bottom: 0;
   left: 0;
-  border-left: 1px solid var(--line);
+  border-left: 1px solid color-mix(in oklab, var(--vscode-foreground) 8%, transparent);
   pointer-events: none;
 }
 .cx-gallery-strip {
@@ -171,9 +171,24 @@ body.cx-tl #log .tool.cx-gallery-more {
 body.cx-tl #log .cx-gallery-strip > .md.tool-image {
   --cx-viewed: 1;
 }
-.cx-gallery-disc.cx-reveal:not(.cx-ready) .cx-gallery-line,
+.cx-gallery-disc:not(.cx-ready) .cx-gallery-line,
 body.cx-tl #log .cx-gallery-disc.cx-reveal .cx-gallery-strip > .md.tool-image:not(.cx-ready) {
   --cx-viewed: 0;
+}
+/* An image takes no room until it has loaded (codex-timeline.js marks it cx-ready), and one that could not load never
+   does; nor does the gallery before its first image has, its box one line high and drawn over its row's own line, as
+   Codex's page keeps a gallery and the images in it out of the way until they show. */
+body.cx-tl #log .cx-gallery-strip > .md.tool-image:not(.cx-ready) {
+  position: absolute;
+  visibility: hidden;
+}
+body.cx-tl #log .cx-gallery-strip > .md.tool-image:not(.cx-ready) img {
+  min-width: 1px;
+  min-height: 1px;
+}
+.cx-gallery-disc:not(.cx-ready) {
+  height: 1lh;
+  margin-top: -1lh;
 }
 @media (prefers-reduced-motion: no-preference) {
   body:not(.vscode-reduce-motion) .cx-gallery-disc.cx-reveal .cx-gallery-line,
@@ -181,25 +196,35 @@ body.cx-tl #log .cx-gallery-disc.cx-reveal .cx-gallery-strip > .md.tool-image:no
     transition: --cx-viewed 0.58s cubic-bezier(0.34, 0.06, 0.26, 1);
   }
 }
-.cx-gallery-disc.cx-reveal .cx-gallery-line::before {
+.cx-gallery-disc.cx-reveal .cx-gallery-line::before,
+.cx-gallery-disc:not(.cx-ready) .cx-gallery-line::before {
   --cx-tip: calc(118% * var(--cx-viewed));
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--cx-tip) - 18%), transparent var(--cx-tip));
   mask-image: linear-gradient(to bottom, #000 calc(var(--cx-tip) - 18%), transparent var(--cx-tip));
 }
-body.cx-tl #log .cx-gallery-disc.cx-reveal .cx-gallery-strip > .md.tool-image img.reply-image {
+body.cx-tl #log .cx-gallery-disc.cx-reveal .cx-gallery-strip > .md.tool-image {
   --cx-edge: calc(0.74 * var(--cx-viewed) * (1 - var(--cx-viewed)));
   -webkit-mask-image: radial-gradient(circle farthest-corner at top left, rgb(0 0 0 / calc(var(--cx-viewed) + var(--cx-edge))), rgb(0 0 0 / calc(var(--cx-viewed) - var(--cx-edge))));
   mask-image: radial-gradient(circle farthest-corner at top left, rgb(0 0 0 / calc(var(--cx-viewed) + var(--cx-edge))), rgb(0 0 0 / calc(var(--cx-viewed) - var(--cx-edge))));
 }
+/* Each image in a frame as Codex's page frames it: a 1px border in the text's colour at 12%, the side bar's background
+   behind it, 10px corners, the image inside it with 8px corners, filling it. */
 body.cx-tl #log .cx-gallery-strip > .md.tool-image {
   flex: none;
   margin: 0;
+  max-width: min(20rem, 100%);
+  overflow: clip;
+  border: 1px solid color-mix(in oklab, var(--vscode-foreground) 12%, transparent);
+  border-radius: 10px;
+  background-color: var(--vscode-sideBar-background);
 }
 body.cx-tl #log .cx-gallery-strip > .md.tool-image.viewed img.reply-image {
-  max-width: min(20rem, 100%);
+  display: block;
+  max-width: 100%;
   max-height: 80px;
   margin: 0;
-  border-radius: 12px;
+  border-radius: 8px;
+  object-fit: cover;
 }
 body.cx-tl #log .tool.cx-gallery > .tool-head > .tool-summary:empty,
 body.cx-tl #log .tool.cx-gallery > .tool-head > .tool-state:empty {
@@ -208,6 +233,78 @@ body.cx-tl #log .tool.cx-gallery > .tool-head > .tool-state:empty {
 body.cx-tl #log .tool.cx-gallery.cx-gallery-open > .tool-head .chev::before {
   content: '\eab4';
   opacity: 1;
+}
+/* A gallery's count while its turn runs rolls as Codex's page rolls it (codex-timeline.js paintCount): its digits of
+   even width, each in a place of its own; a digit that changes comes in from below over 0.3 s while the one it replaces
+   leaves upwards in 0.15 s, both blurring as they cross, a new place grows from nothing, the word a first count
+   replaces narrows to a digit's width, and the plural's ending grows from nothing in 0.15 s, then fades in. */
+body.cx-tl #log .cx-num {
+  display: inline-block;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+body.cx-tl #log .cx-num .cx-digit {
+  display: inline-block;
+}
+body.cx-tl #log .cx-num .cx-place {
+  display: inline-block;
+  position: relative;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.vscode-reduce-motion).cx-tl #log .cx-place[data-from] {
+    animation: cx-soften 0.2s ease-in-out;
+  }
+  body:not(.vscode-reduce-motion).cx-tl #log .cx-place[data-from] .cx-digit {
+    animation: cx-digit-in 0.3s ease-out;
+  }
+  body:not(.vscode-reduce-motion).cx-tl #log .cx-place[data-from]::before {
+    content: attr(data-from);
+    position: absolute;
+    inset-inline-start: 0;
+    opacity: 0;
+    animation: cx-digit-out 0.15s ease-in-out;
+  }
+  body:not(.vscode-reduce-motion).cx-tl #log .cx-place[data-word] {
+    interpolate-size: allow-keywords;
+    display: inline-grid;
+    inline-size: 1ch;
+    animation: cx-narrow 0.15s cubic-bezier(0.19, 1, 0.22, 1), cx-soften 0.2s ease-in-out;
+  }
+  body:not(.vscode-reduce-motion).cx-tl #log .cx-place[data-word]::before,
+  body:not(.vscode-reduce-motion).cx-tl #log .cx-place[data-word] .cx-digit {
+    grid-area: 1 / 1;
+    position: static;
+  }
+  body:not(.vscode-reduce-motion).cx-tl #log .cx-place[data-from=""] {
+    interpolate-size: allow-keywords;
+    animation: cx-widen 0.3s linear(0, 0.086, 0.2539, 0.428, 0.5786, 0.698, 0.7879, 0.8534, 0.8998, 0.9323, 0.9546, 0.9697, 0.98, 0.9868, 0.9913, 0.9943, 0.9963, 0.9976, 0.9985, 1), cx-soften 0.2s ease-in-out;
+  }
+  body:not(.vscode-reduce-motion).cx-tl #log .cx-ending.cx-arrive {
+    animation: cx-ending-grow 0.15s cubic-bezier(0.19, 1, 0.22, 1), cx-ending-fade 0.15s ease 0.15s backwards;
+  }
+}
+@keyframes cx-soften {
+  40% { filter: blur(0.105em); }
+}
+@keyframes cx-digit-in {
+  0% { opacity: 0; translate: 0 0.46em; }
+  65% { opacity: 1; translate: 0 -0.055em; }
+}
+@keyframes cx-digit-out {
+  0% { opacity: 1; }
+  100% { translate: 0 -0.37em; scale: 0.7; }
+}
+@keyframes cx-narrow {
+  0% { inline-size: max-content; }
+}
+@keyframes cx-widen {
+  0% { inline-size: 0; }
+}
+@keyframes cx-ending-grow {
+  0% { font-size: 0; }
+}
+@keyframes cx-ending-fade {
+  0% { opacity: 0; }
 }
 
 /* Codex's page has no line over its message box saying a turn works, for how long, and which calls run out of view;
@@ -682,6 +779,19 @@ body.cx-tl .question.cx-form .perm-actions > .q-submit {
   padding: 3px 10px;
   border-radius: 999px;
 }
+/* A command's card that says No output says it in the card's own type, medium weight, as Codex's page writes it; a
+   command whose turn was stopped while it ran, its end not known, ends its card with Background terminal status unknown
+   in the page's own type, on the left, as Codex's page ends that card. */
+body.cx-tl #log .tool-out.no-output pre {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-weight: 500;
+}
+body.cx-tl #log .tool-end.cx-unknown {
+  justify-content: flex-start;
+  padding: 2px 10px 4px;
+  border-top: 0;
+  font-size: var(--vscode-font-size, 13px);
+}
 /* A form waiting for its answer has a line in the log saying the server requests information; answered, the form is
    one folded row saying it requested information, whose opening shows the server's words in grey and the answer under
    them. */
@@ -739,6 +849,39 @@ body.cx-tl #log .question.cx-form-done > :not(.cx-form-row):not(.cx-form-qa) {
 .cx-form-row[hidden],
 .cx-form-qa[hidden],
 .cx-form-asked[hidden] {
+  display: none;
+}
+/* A question Codex asked, once answered, is one folded row of the turn's work saying how many it asked, as Codex's page
+   draws it; opened, each question in the text's colour at 65% with its answer under it in the text's own, or No answer
+   provided at 65% for one skipped, 4px apart, 12px between questions, under the row's icon. chat.js's card is put away. */
+body.cx-tl #log .question.cx-asked {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+body.cx-tl #log .question.cx-asked > :not(.cx-asked-row):not(.cx-asked-qa) {
+  display: none !important;
+}
+.cx-asked-qa {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cx-asked-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cx-asked-q,
+.cx-asked-a.cx-asked-none {
+  color: color-mix(in srgb, var(--vscode-foreground) 65%, transparent);
+}
+.cx-asked-a {
+  color: var(--vscode-foreground);
+}
+.cx-asked-qa[hidden] {
   display: none;
 }
 

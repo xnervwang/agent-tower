@@ -279,6 +279,9 @@
       try { const h = new URL(u).hostname.toLowerCase(); return h !== 'localhost' && !h.startsWith('127.'); } catch (_) { return false; }
     });
   }
+  /* What Codex's page says of a command still running once its turn was stopped, its end not known: on its row and
+     under its card. */
+  const UNKNOWN_END = 'Background terminal status unknown';
   /*
    * A call's row in Codex's words: { name, summary, icon, after? }, the name in front, the rest after it, the codicon
    * that stands for the icon Codex's page puts before the row, and `after`, words that follow the rest however much of
@@ -317,7 +320,7 @@
        running once the user stopped its turn is a background terminal whose end Codex has not confirmed, which Codex's
        page names so, without the command, until it ends. */
     if (it.state === 'aborted') return { name: 'Stopped', summary: command, icon: ICONS.stopped };
-    if (it.state === 'running' && stopped) return { name: 'Background terminal status unknown', summary: '', icon: ICONS.stopped };
+    if (it.state === 'running' && stopped) return { name: UNKNOWN_END, summary: '', icon: ICONS.stopped };
     const icon = webCommand(command) ? ICONS.webCommand : ICONS.command;
     if (command && it.state === 'error') return declined ? { name: 'Declined', summary: command, icon } : { name: 'Command failed', summary: `(${command})`, icon };
     if (it.state === 'running') {
@@ -826,6 +829,46 @@
     const result = FORM_ANSWERS[action] || (decision === 'answered' ? FORM_ANSWERS.accept : 'Completed');
     return { title: form.message, line: `${form.name} requested information`, result };
   }
+  /* A question Codex asked, once answered, as Codex's page lists it under its row: [{ question, answer }] for each of
+     its questions (a field, not the box for an answer of one's own), the question's words (the field's description,
+     else its title) and its answer, the label of the option picked or the words typed in its own box, null when it got
+     none (a question skipped), undefined when it was answered with answers not known here (a conversation reopened
+     whose history does not give them). `values` are the answers by field key, as the form gives them. */
+  function askedAnswers(item, values) {
+    const fields = (item && Array.isArray(item.fields) ? item.fields : []).filter((f) => f && f.key != null && !f.otherOf);
+    if (!(values && typeof values === 'object') && item && item.decision === 'answered') return fields.map((f) => ({ question: String(f.description || f.title || ''), answer: undefined }));
+    const v = values && typeof values === 'object' ? values : {};
+    const label = (f, x) => ((Array.isArray(f.options) ? f.options : []).find((o) => o && o.value === x) || { label: String(x) }).label;
+    return fields.map((f) => {
+      const own = f.otherKey && typeof v[f.otherKey] === 'string' ? v[f.otherKey].trim() : '';
+      const raw = v[f.key];
+      let answer = own || null;
+      if (!answer && Array.isArray(raw) && raw.length) answer = raw.map((x) => label(f, x)).join(', ');
+      else if (!answer && f.type === 'boolean' && typeof raw === 'boolean') answer = raw ? 'Yes' : 'No';
+      else if (!answer && raw != null && !Array.isArray(raw) && String(raw).trim()) answer = label(f, raw);
+      return { question: String(f.description || f.title || ''), answer };
+    });
+  }
+  /* The row of a question Codex asked once it is answered, in the words of Codex's page. */
+  const askedWords = (n) => `Asked ${n} question${n === 1 ? '' : 's'}`;
+  /* The words of a question that got no answer, as Codex's page writes them in its place. */
+  const NO_ANSWER = 'No answer provided';
+  /* The calls an MCP server's form waits on, as a Set of their ids: while a form is not answered, the call still running
+     that asked for it (the one whose question it is, `questionItem`), or where no call names it, each call of the form's
+     server still running in the form's turn. Codex's page draws none of them while the form waits, only the form's own
+     line, and the call once the form is answered. */
+  function heldCalls(items) {
+    const out = new Set();
+    const list = Array.isArray(items) ? items : [];
+    for (const q of list) {
+      const form = q && !q.decision ? mcpForm(q) : null;
+      if (!form) continue;
+      const named = list.filter((it) => it && it.kind === 'tool' && it.questionItem === q.id);
+      const calls = named.length ? named : list.filter((it) => it && it.kind === 'tool' && it.turn === q.turn && it.mcp && it.mcp.server === form.server);
+      for (const it of calls) if (it.state === 'running') out.add(it.id);
+    }
+    return out;
+  }
 
   /* ---------- a file change's card ---------- */
 
@@ -978,11 +1021,29 @@
         if (entry.dir) entry.dir.hidden = true;
         if (entry.summary.title !== w.summary) entry.summary.title = w.summary;
       }
-      if (item.name === 'read' && entry.madeBox && !entry.madeBox.hidden) { put(entry.name, galleryWords(galleryCounts.get(item.id) || 1)); put(entry.summary, ''); }
+      if (item.name === 'read' && entry.madeBox && !entry.madeBox.hidden) { paintCount(entry, galleryCounts.get(item.id) || 1); put(entry.summary, ''); }
       /* A file change's card is drawn as Codex's page draws it, once for each change chat.js draws. */
       if (item.name === 'apply_patch' && item.change && entry.diffBox && entry.cxDiffFor !== item.change) {
         entry.cxDiffFor = item.change;
         drawDiff(entry.diffBox, item.change);
+      }
+      /* A command still running once the user stopped its turn ends its card as Codex's page ends the card of a command
+         whose turn was stopped before its end was known: its output, else No output, and under it Background terminal
+         status unknown in place of how it ended. Once Codex says it ended, the card ends as chat.js ends it. */
+      if (shell && !explored && entry.outBox && entry.outPre && entry.endLine && entry.endWords) {
+        const unknown = item.state === 'running' && stoppedNow.has(item.turn);
+        entry.endLine.classList.toggle('cx-unknown', unknown);
+        if (unknown) {
+          if (!String(item.result || '').trim()) {
+            entry.outBox.hidden = false;
+            entry.outBox.classList.add('no-output');
+            put(entry.outPre, 'No output');
+          }
+          entry.endLine.hidden = false;
+          const tickMark = entry.endLine.children && entry.endLine.children[0];
+          if (tickMark && tickMark !== entry.endWords) tickMark.hidden = true;
+          put(entry.endWords, UNKNOWN_END);
+        }
       }
       /* The row says what it does; its state word and line count are Codex's card's, not the row's. */
       if (entry.state && !entry.state.classList.contains('declined') && (!item.change || item.name === 'apply_patch')) entry.state.replaceChildren();
@@ -999,6 +1060,97 @@
         if (entry.open && entry.inShown !== line) { entry.inShown = line; entry.inPre.textContent = line; }
       }
     }
+    /*
+     * The words of a gallery's row (`entry`, the first image's) for `n` images, as Codex's page writes them: "Viewed an
+     * image" for one, else "Viewed " and the count in a box of its own (cx-num, its digits of even width, the box
+     * read out as the count), then the rest. While the gallery's turn runs (`entry.cxGalleryLive`) its count rolls as it
+     * grows, as Codex's page rolls it: each digit stands in a place of its own (cx-place), and one that changes comes in
+     * from below while the one it replaces (its data-from, drawn by its ::before) leaves upwards, blurring as they
+     * cross; the first count takes the place of "an" (data-word), which narrows to a digit's width as it leaves. A row
+     * that first said "Viewed an image" keeps the words it said, " image", and gains the plural's ending (cx-ending),
+     * which grows from nothing and fades in (codex-timeline.css). A digit that stays in its place does not move. Where
+     * motion is reduced or the page reads from right to left the words simply change, as on Codex's page.
+     *
+     * chat.js writes the row's name again whenever it draws the row, and calls paintTool just after: the words are
+     * then put back as they stood, with nothing moving unless the count changed.
+     */
+    const rightToLeft = (node) => typeof document !== 'undefined' && ((document.documentElement && document.documentElement.dir === 'rtl')
+      || (typeof getComputedStyle === 'function' && !!node.isConnected && getComputedStyle(node).direction === 'rtl'));
+    const DIGIT = /\p{Nd}/u;
+    /* Makes `kids` the children of `parent`, in order, leaving in place those already there: a part taken out and put
+       back would start its animation again. */
+    function arrange(parent, kids) {
+      for (const c of [...parent.children]) if (!kids.includes(c)) c.remove();
+      kids.forEach((k, i) => {
+        const at = parent.children[i];
+        if (at === k) return;
+        if (at) at.before(k); else parent.append(k);
+      });
+    }
+    function paintCount(entry, n) {
+      const node = entry.name;
+      const label = galleryWords(n);
+      const r = entry.cxCount || (entry.cxCount = { first: n === 1 ? label : null, n: null, kids: [], text: null, places: new Map(), ending: null });
+      const plain = () => { node.textContent = label; r.kids = []; r.text = label; r.places = new Map(); r.ending = null; r.n = n; };
+      /* Drawn as plain words, the row starts over as Codex's page draws it anew: for one image or for several. */
+      if (reducedMotion() || rightToLeft(node)) { if (node.textContent !== label || node.children.length) plain(); r.n = n; r.first = n === 1 ? label : null; return; }
+      const kids = [...node.children];
+      const intact = r.text === node.textContent && kids.length === r.kids.length && kids.every((k, i) => k === r.kids[i]);
+      if (intact && r.n === n) return;
+      const live = intact && !!entry.cxGalleryLive && r.n != null;
+      const count = String(n);
+      const parts = label.split(count);
+      /* One image, or words in which the count cannot be told apart: the words as they are. */
+      if (parts.length !== 2) { plain(); return; }
+      const [lead, tail] = parts;
+      /* What the row said for one image stays: its word where the count now stands ("an"), and the rest of its words. */
+      const once = r.first && r.first.startsWith(lead) ? /^(\S+)(\s.+)$/u.exec(r.first.slice(lead.length)) : null;
+      const rest = once && tail.startsWith(once[2]) ? once[2] : tail;
+      /* The digits the count rolls from: the last count's, or, the first time the count shows, the word it replaces. */
+      const before = r.n != null && r.places.size ? [...String(r.n)].filter((c) => DIGIT.test(c)) : (once && rest !== tail ? [once[1]] : null);
+      const roll = live ? before : null;
+      const digits = [...count];
+      let left = digits.filter((c) => DIGIT.test(c)).length;
+      const places = new Map();
+      const num = intact && r.kids[1] && /\bcx-num\b/.test(r.kids[1].className) ? r.kids[1] : el('span', 'cx-num');
+      const inNum = digits.map((c) => {
+        if (!DIGIT.test(c)) { const s = el('span', '', c); s.setAttribute('aria-hidden', 'true'); return s; }
+        const key = `${left}-${c}`;
+        const from = roll ? (roll[roll.length - left] != null ? roll[roll.length - left] : '') : c;
+        left -= 1;
+        const kept = r.places.get(key);
+        if (kept && intact) { places.set(key, kept); return kept; }
+        const place = el('span', 'cx-place');
+        place.setAttribute('aria-hidden', 'true');
+        if (from !== c) {
+          place.setAttribute('data-from', from);
+          if (from !== '' && !DIGIT.test(from)) place.setAttribute('data-word', 'true');
+        }
+        place.append(el('span', 'cx-digit', c));
+        places.set(key, place);
+        return place;
+      });
+      num.setAttribute('aria-label', count);
+      arrange(num, inNum);
+      const leadEl = intact && r.kids[0] ? r.kids[0] : el('span', 'cx-count-lead');
+      const restEl = intact && r.kids[2] ? r.kids[2] : el('span', 'cx-count-rest');
+      put(leadEl, lead);
+      put(restEl, rest);
+      const kids2 = [leadEl, num, restEl];
+      if (rest !== tail) {
+        /* The ending grows in when it first comes while the turn runs; drawn again, it simply stands. */
+        if (!(intact && r.ending)) { r.ending = el('span', live ? 'cx-ending cx-arrive' : 'cx-ending'); }
+        put(r.ending, tail.slice(rest.length));
+        kids2.push(r.ending);
+      } else r.ending = null;
+      if (!intact || !r.kids.length) { node.textContent = ''; node.append(...kids2); }
+      else arrange(node, kids2);
+      r.kids = kids2;
+      r.places = places;
+      r.text = node.textContent;
+      r.n = n;
+    }
+
     /* A row of this page's for a part of a call that is not chat.js's row's (partsOf): an icon and the part's words,
        a line with nothing to open, as Codex's page draws a read, a search or a listing. */
     const partRows = new Map();
@@ -1218,6 +1370,53 @@
       }
       entry.cancel.hidden = true;
       entry.cxSkip.disabled = !open;
+      paintAsked(entry, item);
+    }
+    /*
+     * A question Codex asked, once answered, as Codex's page draws it among the turn's work: one folded row, its icon and
+     * "Asked N questions"; opened, each question in grey and its answer under it, or "No answer provided" in grey for
+     * one skipped (askedAnswers). The answers are those the question came with, else those its form was sent with.
+     * chat.js's card is put away under the row (codex-timeline.css).
+     */
+    function paintAsked(entry, item) {
+      const done = !!item.decision && !item.approval && !item.suggestion && !entry.approvalCard && !entry.suggestionCard;
+      entry.el.classList.toggle('cx-asked', done);
+      if (!done) { if (entry.cxAskedRow) { entry.cxAskedRow.hidden = true; entry.cxAskedQa.hidden = true; } return; }
+      if (!entry.cxAskedRow) {
+        entry.cxAskedRow = el('div', 'cx-form-row cx-asked-row');
+        entry.cxAskedRow.setAttribute('role', 'button');
+        entry.cxAskedRow.tabIndex = 0;
+        const mark = el('span', 'cx-row-icon');
+        mark.append(icon('question'));
+        entry.cxAskedLabel = el('span', 'cx-line-label');
+        entry.cxAskedRow.append(mark, entry.cxAskedLabel, el('span', 'chev'));
+        entry.cxAskedQa = el('div', 'cx-asked-qa');
+        const toggle = () => { entry.cxAskedOpen = !entry.cxAskedOpen; paintAsked(entry, entry.item || item); };
+        entry.cxAskedRow.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
+        entry.cxAskedRow.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggle(); } });
+        entry.el.prepend(entry.cxAskedQa);
+        entry.el.prepend(entry.cxAskedRow);
+      }
+      /* The answers the question came with, else those this page sent with its form (chat.js keeps their words once it
+         sent them); a form drawn again for a question answered before holds none. */
+      const values = item.answer && typeof item.answer === 'object' ? item.answer
+        : item.decision === 'answered' && entry.answerText && typeof entry.values === 'function' ? entry.values() : null;
+      const list = askedAnswers(item, values);
+      put(entry.cxAskedLabel, askedWords(list.length));
+      entry.cxAskedRow.hidden = false;
+      entry.cxAskedRow.classList.toggle('open', !!entry.cxAskedOpen);
+      entry.cxAskedRow.setAttribute('aria-expanded', entry.cxAskedOpen ? 'true' : 'false');
+      entry.cxAskedQa.hidden = !entry.cxAskedOpen;
+      const key = JSON.stringify(list);
+      if (entry.cxAskedKey !== key) {
+        entry.cxAskedKey = key;
+        entry.cxAskedQa.replaceChildren(...list.map((x) => {
+          const pair = el('div', 'cx-asked-pair');
+          pair.append(el('span', 'cx-asked-q', x.question));
+          if (x.answer !== undefined) pair.append(el('span', x.answer === null ? 'cx-asked-a cx-asked-none' : 'cx-asked-a', x.answer === null ? NO_ANSWER : x.answer));
+          return pair;
+        }));
+      }
     }
     function skip(entry) {
       if (!entry || !entry.item || entry.item.decision || entry.sent || !deps.api) return;
@@ -1714,7 +1913,6 @@
     }
     const STARTING = 'Starting chat';
     let thinkLine = null;
-    let thinkSince = null;
     let thinkTimer = null;
     let lastHead = null;
     function thinkRow() {
@@ -1724,34 +1922,65 @@
       return r;
     }
 
-    /* How long a conversation's first turn says Starting chat before Thinking, as Codex's page has it while it creates
-       the chat. */
-    const STARTING_MS = 450;
-    /* How long after the conversation's first turn starts its line comes. */
-    const FIRST_WAIT_MS = 1000;
+    /* How long a conversation's first turn says Starting chat at least, from the moment its message shows, before
+       Thinking: as long as Codex's page takes from showing that message to its turn being in progress, which is when it
+       says Thinking in its place (337-566 ms over ten first turns on the page, 424 in the middle). */
+    const STARTING_MS = 425;
+    /* How long a first message that waits for its turn says Starting chat at most: one whose turn ended before it began
+       without an error (stopped at once) stays the log's last row, in no turn, and would say it for good. */
+    const WAIT_MAX_MS = 60000;
     /* The Thinking line (thinkLine): at the end of the log while the turn runs and nothing of it shows yet, shimmering.
        It is there as soon as the turn runs (the head says working from the turn's turnStart, Codex's turn/started, on),
        as Codex's page shows its Thinking once its turn is in progress, with no time of its own; with the words of the
-       summary the turn is on when there is one. On the conversation's first turn (`first`) it comes FIRST_WAIT_MS after
-       the turn starts and says Starting chat first, and Thinking STARTING_MS later in its place, as Codex's page does.
+       summary the turn is on when there is one. The conversation's first turn (`first`) says Starting chat instead,
+       from the moment its message shows (`firstAt`, the message's time, so that a log drawn again keeps it), while the
+       message waits for its turn (`waiting`) and STARTING_MS on from the message, then Thinking in its place, as Codex's
+       page says Starting chat with the message while it creates the chat and Thinking once the turn is in progress.
        Words of a summary that take over from Thinking or Starting chat come in as a handoff. */
-    function paintThink(entries, { thinking, liveTitle, first }) {
+    /* When this page first drew the line for the conversation's first message: { id, since }. */
+    let firstStart = null;
+    /* While the line says Starting chat, each frame looks whether its time is up, and draws the log again then: the
+       browser may hold a page's timers back to once a second while it still draws every frame. The timer stays for a
+       page not drawn. */
+    let thinkFrame = 0;
+    function watchStarting() {
+      thinkFrame = 0;
+      if (!thinkLine || thinkLine.shown !== STARTING) return;
+      if (clock() - thinkLine.since >= STARTING_MS) { paintTimeline(); return; }
+      thinkFrame = requestAnimationFrame(watchStarting);
+    }
+    function paintThink(entries, { thinking, liveTitle, first, firstAt, firstId, waiting }) {
       clearTimeout(thinkTimer);
       if (!thinking) {
-        thinkSince = null;
+        if (thinkFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(thinkFrame);
+        thinkFrame = 0;
         if (thinkLine) { shine(thinkLine.label, false); thinkLine.el.remove(); thinkLine = null; }
         return;
       }
-      if (thinkSince == null) thinkSince = now();
-      const due = first ? thinkSince + FIRST_WAIT_MS - now() : 0;
-      if (!liveTitle && due > 0 && !thinkLine) { thinkTimer = later(paintTimeline, due + 20); return; }
       const fresh = !thinkLine;
-      if (fresh) { thinkLine = thinkRow(); thinkLine.since = now(); thinkLine.first = !!first; }
+      /* The time the line counts from, on the page's own clock: the first time this page drew the line for the
+         conversation's first message (`firstId`), kept, so that a line drawn again does not start over; else the
+         message's, as long ago as the host's time says it was sent (a page opened since). The page's estimate of the
+         host's time moves with each message the host sends, so it only says how long ago, once. */
+      if (fresh) {
+        thinkLine = thinkRow();
+        if (first && firstId != null && firstStart && firstStart.id === firstId) thinkLine.since = firstStart.since;
+        else {
+          const ago = first && typeof firstAt === 'number' ? Math.max(0, now() - firstAt) : 0;
+          thinkLine.since = clock() - ago;
+          if (first && firstId != null) firstStart = { id: firstId, since: thinkLine.since };
+        }
+        thinkLine.first = !!first;
+      }
       const lastEl = [...entries].reverse().map((e) => e.el).find((n) => n.parentNode);
       if (lastEl && lastEl.nextElementSibling !== thinkLine.el) lastEl.after(thinkLine.el);
       shine(thinkLine.label, true);
-      const starting = thinkLine.first && now() - thinkLine.since < STARTING_MS;
-      if (starting && !liveTitle) thinkTimer = later(paintTimeline, thinkLine.since + STARTING_MS - now() + 20);
+      const starting = thinkLine.first && (!!waiting || clock() - thinkLine.since < STARTING_MS);
+      /* While the message waits, the line looks again once Starting chat would give way: the turn may have started with
+         nothing drawn since, which says Thinking then; still waiting, it looks again at the most it says Starting chat. */
+      if (waiting) thinkTimer = later(paintTimeline, (clock() - thinkLine.since < STARTING_MS ? thinkLine.since + STARTING_MS : thinkLine.since + WAIT_MAX_MS) - clock() + 20);
+      else if (starting && !liveTitle) thinkTimer = later(paintTimeline, thinkLine.since + STARTING_MS - clock() + 20);
+      if (starting && !liveTitle && clock() - thinkLine.since < STARTING_MS && !thinkFrame && typeof requestAnimationFrame === 'function') thinkFrame = requestAnimationFrame(watchStarting);
       const words = liveTitle || (starting ? STARTING : 'Thinking');
       if (thinkLine.shown === words) return;
       const from = thinkLine.shown;
@@ -1821,19 +2050,26 @@
       if (first.head) first.head.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
     /* Marks `box`, an image in `first`'s gallery, ready once it shows and its picture has loaded (cx-ready), which
-       starts it coming in where the gallery reveals its images (cx-reveal) and the gallery's line with the first; true
-       when it starts waiting for that now. */
+       gives it its room and the gallery its own once it is the first (codex-timeline.css), and starts it coming in
+       where the gallery reveals its images (cx-reveal), the gallery's line with the first; true when it starts waiting
+       for that now. One that could not load stays out of the way (chat.js puts a blank in its place, or the picture
+       fails), as Codex's page keeps an image it could not load out of its gallery; a box with words in place of its
+       picture (images turned off) shows them. chat.js may draw the picture again: it is waited for again. */
     function settleImage(first, box) {
-      if (box.cxSettled || box.hidden) return false;
+      if (box.hidden || box.classList.contains('cx-ready')) return false;
       const img = typeof box.querySelector === 'function' ? box.querySelector('img') : null;
-      box.cxSettled = true;
+      const blank = typeof box.querySelector === 'function' ? box.querySelector('.image-blank') : null;
+      if (box.cxSettled && box.cxSettled === (img || blank || true)) return false;
+      box.cxSettled = img || blank || true;
       const ready = () => {
-        if (!box.classList.contains('cx-ready') && typeof box.getBoundingClientRect === 'function') box.getBoundingClientRect();
+        if (box.cxSettled !== img) return;
+        if (typeof box.getBoundingClientRect === 'function') box.getBoundingClientRect();
         box.classList.add('cx-ready');
         first.cxDisc.classList.add('cx-ready');
       };
-      if (!img || (img.complete && img.naturalWidth > 0)) ready();
-      else { img.addEventListener('load', ready, { once: true }); img.addEventListener('error', ready, { once: true }); }
+      if (img && img.complete && img.naturalWidth > 0) ready();
+      else if (img) img.addEventListener('load', ready, { once: true });
+      else if (!blank) { box.classList.add('cx-ready'); first.cxDisc.classList.add('cx-ready'); }
       return true;
     }
 
@@ -1844,6 +2080,7 @@
       const items = entries.map((e) => e.item);
       const byId = new Map(entries.map((e) => [e.item.id, e]));
       bgRows = backgroundRows();
+      const stoppedBefore = stoppedNow;
       stoppedNow = stoppedTurns(items);
       const endedTurns = new Set(items.filter((it) => it.kind === 'figures' && it.turn != null).map((it) => it.turn));
       const folds = workFolds(items);
@@ -1854,16 +2091,27 @@
       const tail = items.slice(lastUser + 1);
       const working = !!h && h.status === 'working' && !tail.some((it) => it.kind === 'figures');
       const liveTurn = working ? ([...tail].reverse().find((it) => it.turn != null) || {}).turn : null;
-      const groups = activityGroups(items, { live: liveTurn == null ? null : liveTurn });
-      const reps = repeatRuns(items);
+      /* While an MCP server's form waits, the call that asked for it is not drawn, neither in a group nor as a row: Codex's
+         page shows the form's line alone, and the call once the form is answered (heldCalls). */
+      const held = heldCalls(items);
+      const drawn = held.size ? items.filter((it) => !held.has(it.id)) : items;
+      const groups = activityGroups(drawn, { live: liveTurn == null ? null : liveTurn });
+      const reps = repeatRuns(drawn);
       const live = liveReasoning(items);
       const liveTitle = working ? liveHeading(tail) : '';
       const liveGroup = working ? groups.find((g) => g.live) || null : null;
       const shownInTail = tail.some((it) => it.id !== live && !unshown(it, live) && it.hidden !== true
         && (it.kind === 'tool' || (it.kind === 'other' && it.otherKind !== 'reasoning') || (it.kind === 'text' && it.phase !== 'commentary' && it.quiet !== true)));
-      const thinking = working && !liveGroup && !shownInTail;
+      /* The conversation's first message, sent and waiting for its turn to start: the last row of the log, in no turn
+         yet, the conversation not running, nothing ended before it. */
+      const users = items.filter((it) => it.kind === 'user');
+      const lastItem = items[items.length - 1];
+      const waiting = !working && (!h || h.status === 'idle') && users.length === 1 && !!lastItem && lastItem === users[0] && lastItem.turn == null
+        && !items.some((it) => it.kind === 'figures') && !(typeof lastItem.at === 'number' && now() - lastItem.at >= WAIT_MAX_MS);
+      const thinking = (working && !liveGroup && !shownInTail) || waiting;
       /* The conversation's first turn: one message of yours at most, and no turn ended before it. */
-      const first = working && items.filter((it) => it.kind === 'user').length <= 1 && !items.some((it) => it.kind === 'figures' && it.turn !== liveTurn);
+      const first = waiting || (working && users.length <= 1 && !items.some((it) => it.kind === 'figures' && it.turn !== liveTurn));
+      const firstAt = first && users[0] && typeof users[0].at === 'number' ? users[0].at : null;
       /* A read, search or listing still running in a group while the turn runs says the command it runs, as on Codex's
          page; a row of chat.js's whose words change so is drawn again (this page's own rows are drawn just below). */
       const grouped = new Set(groups.flatMap((g) => g.ids));
@@ -1871,6 +2119,11 @@
       const turned = new Set([...exploring].filter((id) => !exploringNow.has(id)).concat([...exploringNow].filter((id) => !exploring.has(id))));
       exploringNow = exploring;
       for (const e of entries) if (!e.cxPart && turned.has(e.item.id)) { const own = e.cxEntry || e; paintTool(own, own.item); }
+      /* A call still running whose turn the user has just stopped is drawn again at once (its words and card, paintTool). */
+      for (const e of entries) {
+        const it = e.item;
+        if (!e.cxPart && it.kind === 'tool' && it.state === 'running' && stoppedNow.has(it.turn) !== stoppedBefore.has(it.turn) && !turned.has(it.id)) { const own = e.cxEntry || e; paintTool(own, own.item); }
+      }
       for (const e of entries) if (e.cxPart) paintPart(e.cxPart, e.item);
       const inWork = new Map();
       for (const f of folds.values()) for (const id of f.ids) inWork.set(id, f.turn);
@@ -2004,7 +2257,10 @@
         });
         /* Its images come in as they come while its turn runs. */
         const galTurn = shown[0].item.turn;
-        galleryRow(shown[0], gal.key, shown, working && galTurn != null && galTurn === liveTurn && !endedTurns.has(galTurn));
+        const galLive = working && galTurn != null && galTurn === liveTurn && !endedTurns.has(galTurn);
+        galleryRow(shown[0], gal.key, shown, galLive);
+        /* Its count rolls as it grows while its turn runs (paintCount). */
+        shown[0].cxGalleryLive = galLive;
         counts.set(shown[0].item.id, shown.length);
       }
       for (const e of entries) {
@@ -2016,7 +2272,7 @@
       const recount = [...counts].filter(([id, n]) => (galleryCounts.get(id) || 1) !== n).map(([id]) => id);
       galleryCounts = counts;
       for (const id of recount) { const e = byId.get(id); if (e && e.head) paintTool(e, e.item); }
-      paintThink(entries, { thinking, liveTitle, first });
+      paintThink(entries, { thinking, liveTitle, first, firstAt, firstId: first && users[0] ? users[0].id : null, waiting });
       /* The summary of reasoning the live line says is not drawn as a row as well. */
       const kept = (liveGroup || thinking) ? '' : live;
       lastHead = liveGroup ? { key: liveGroup.key, text: (groupRows.get(liveGroup.key) || {}).shown || '' }
@@ -2035,7 +2291,7 @@
           const d = own && typeof e.el.querySelector === 'function' ? e.el.querySelector('.dur') : null;
           if (d) put(d, replyDuration(e.item.durationMs));
         }
-        else e.el.classList.toggle('cx-unshown', unshown(e.item, kept) || quiet);
+        else e.el.classList.toggle('cx-unshown', unshown(e.item, kept) || quiet || held.has(id));
         e.el.classList.toggle('cx-work-out', out.work.has(id));
         e.el.classList.toggle('cx-group-out', out.group.has(id));
         e.el.classList.toggle('cx-rep-out', out.rep.has(id));
@@ -2101,7 +2357,7 @@
     return { paintTool, paintOther, paintReasoning, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName };
   }
 
-  return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, declinedCommand, callParts, expandCalls, exploreWords, skillInfo, callWords, toolName, webCommand, rowIcon, PHOTOS, clockName, reasoningTitle,
+  return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, declinedCommand, callParts, expandCalls, exploreWords, skillInfo, callWords, toolName, webCommand, rowIcon, PHOTOS, UNKNOWN_END, clockName, reasoningTitle,
     liveReasoning, liveHeading, unshown, workFolds, stoppedTurns, stopNote, replyDuration, workedWords, groupRole, patchFiles, groupLabel, groupIcon, runningLabel, activityGroups, imageGalleries, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP,
-    requestButtons, headedRequest, mcpForm, formWords, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
+    requestButtons, headedRequest, mcpForm, formWords, heldCalls, askedAnswers, askedWords, NO_ANSWER, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
 }));
