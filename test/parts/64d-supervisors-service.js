@@ -187,6 +187,32 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const waits = w.delivered.filter(([, t]) => /is waiting for the user/.test(t));
     eq([waits.map(([k]) => k), /Waiting on approval to run Bash/.test(waits[0] ? waits[0][1] : '')], [[SUP], true], 'a wait is told to the lead alone, with what it waits on');
     w.delivered.length = 0;
+
+    /* A turn the user typed in the conversation after the supervisor's message: told as the user's, with the first line
+       typed, while the conversation asks the user something; not at all once it asks nothing. */
+    const planFile = path.join(w.dir, `${M}.json`);
+    const turnByUser = async (text, asks) => {
+      fs.writeFileSync(planFile, JSON.stringify({ nodes: [asks ? { title: 'Parser', state: 'discussing', waitingOn: 'user', question: 'Option A or B?' }
+        : { title: 'Parser', state: 'done' }] }));
+      clock += 61000;
+      w.add(M, { title: 'Fix the build', activity: 'stopped', plan: planFile }); await w.svc.pass();
+      w.delivered.length = 0;
+      clock += 61000;
+      const typedAt = clock;
+      w.add(M, { title: 'Fix the build', activity: 'working', lastActiveAt: clock, lastUserAt: typedAt, plan: planFile }); await w.svc.pass();
+      clock += 1000;
+      fs.writeFileSync(planFile.replace(/\.json$/, '.reply.json'), JSON.stringify({ format: 1, at: clock, lastUserAt: typedAt, said: [{ text, at: typedAt }], reply: 'B it is.' }));
+      w.add(M, { title: 'Fix the build', activity: 'stopped', lastActiveAt: clock, lastUserAt: typedAt, plan: planFile }); await w.svc.pass();
+      clock += 3000; await w.svc.pass();
+      return w.delivered.filter(([k, t]) => k === SUP && /finished/.test(t)).map(([, t]) => t);
+    };
+    const typed = await turnByUser('Use option B, please.\nThanks.', true);
+    eq([typed.length, /finished a turn the user started by typing in it directly, not through you: "Use option B, please\."/.test(typed[0] || ''),
+      /finished its turn/.test(typed[0] || ''), /Its reply began: "B it is\."/.test(typed[0] || '')], [1, true, false, true],
+    'a turn the user typed is told to the lead as the user\'s, with the first line typed and how the reply began, while the conversation asks the user something');
+    eq(await turnByUser('Thanks, all done.', false), [], 'once it asks nothing, the supervisor whose message started an earlier turn is not told of a turn the user typed');
+    w.delivered.length = 0;
+    w.add(M, { title: 'Fix the build', activity: 'stopped' });
     w.add(M, { title: 'Fix the build', activity: 'stopped' });
     clock += 61000;
     w.acts.delete(SUP); w.add(SUP, { title: 'Codex supervisor', open: false });
