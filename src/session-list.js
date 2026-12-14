@@ -1228,28 +1228,45 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   /* ── refreshing ── */
   let refreshing = null, again = false;
+  /* Each source's reading in progress, so that one is never read twice at once. */
+  const inFlight = new Map();
+  const readOnce = (e) => {
+    if (!inFlight.has(e.id)) {
+      inFlight.set(e.id, listOne(e).catch((err) => say(`session list: reading ${e.id}: ${(err && err.message) || err}`)).finally(() => inFlight.delete(e.id)));
+    }
+    return inFlight.get(e.id);
+  };
+  /* The rows read so far, shown without the rest of a refresh. */
+  const showSoFar = () => {
+    if (closed) return;
+    look = lookNow();
+    elsewhereByKey = otherWindows(entries().map((e) => ({ sourceId: e.id, planDir: sources.planDirOf(e.source) })), { now: now() });
+    build();
+    countsValue = rules.counts([...rows.values()].filter((r) => !r.hidden));
+    modelValue = null;
+    fire();
+  };
   async function refresh({ relist = false } = {}) {
     if (closed) return;
-    if (refreshing) { again = true; return refreshing; }
+    if (refreshing) {
+      again = true;
+      /* A refresh in progress can be waiting for a slow source: a source that changed meanwhile and is not being read is
+         read now, and its rows shown, rather than after it. */
+      for (const e of entries()) {
+        const st = lists.get(e.id);
+        if (st && st.dirty && !inFlight.has(e.id)) readOnce(e).then(() => showSoFar());
+      }
+      return refreshing;
+    }
     refreshing = (async () => {
       const t = now();
       const was = look;
       let partial = false;
-      const showSoFar = () => {
-        if (closed) return;
-        partial = true;
-        look = lookNow();
-        elsewhereByKey = otherWindows(entries().map((e) => ({ sourceId: e.id, planDir: sources.planDirOf(e.source) })), { now: now() });
-        build();
-        countsValue = rules.counts([...rows.values()].filter((r) => !r.hidden));
-        modelValue = null;
-        fire();
-      };
-      const slow = setTimeout(showSoFar, PARTIAL_MS);
+      const slow = setTimeout(() => { partial = true; showSoFar(); }, PARTIAL_MS);
       try {
         /* The sources are read at once, each into its own list. */
         await Promise.all(entries().filter((e) => { const st = lists.get(e.id); return relist || !st || st.dirty || t - st.at >= relistMs; })
-          .map((e) => listOne(e).catch((err) => say(`session list: reading ${e.id}: ${(err && err.message) || err}`)).then(() => { if (partial) showSoFar(); })));
+          .map((e) => readOnce(e).then(() => { if (partial) showSoFar(); })));
       } finally { clearTimeout(slow); }
       for (const id of [...lists.keys()]) if (!entries().some((e) => e.id === id)) lists.delete(id);
       look = lookNow();
