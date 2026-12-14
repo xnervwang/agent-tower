@@ -12,8 +12,8 @@
  * Each channel runs its own app-server, which may use another CODEX_HOME and so another account, so each channel's
  * account is read apart: account/read, account/rateLimits/read, account/usage/read and config/read (for the model
  * provider) on its app-server, when accountInfo() asks for a channel that was never read or was read RELOAD_MS ago or
- * more. A provider that takes no OpenAI sign-in is named as Codex Plus names it: config.toml's name for it, and its
- * region when it has one. accountInfo() answers at once from the last reading, and onDidChangeAccountInfo's listeners
+ * more. A provider that takes no OpenAI sign-in is named instead: config.toml's name for it, and its region when it
+ * has one. accountInfo() answers at once from the last reading, and onDidChangeAccountInfo's listeners
  * are called once a reading or a notification changes what it would answer. The part is the channel's of the conversation in front, or the default channel's without one.
  *
  * Between readings, account/rateLimits/updated is merged into the last reading; one that leaves out a window the
@@ -96,7 +96,7 @@ const exact = (n) => Math.round(n).toLocaleString('en-US');
 const resetMs = (sec) => (Number.isFinite(num(sec)) && num(sec) > 0 ? num(sec) * 1000 : 0);
 const percent = (v) => Math.max(0, Math.min(100, Math.round(v)));
 
-/* Providers named as Codex Plus names them when config.toml gives no name of its own. */
+/* The names of the providers Codex knows, for one config.toml gives no name of its own. */
 const PROVIDER_NAMES = { 'amazon-bedrock': 'Amazon Bedrock', openai: 'OpenAI (ChatGPT sign-in or an API key)', oss: 'a local open-source model',
   ollama: 'Ollama', lmstudio: 'LM Studio' };
 
