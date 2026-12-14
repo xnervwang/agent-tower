@@ -748,11 +748,12 @@ function createEngine(ctx = {}) {
       }
       const check = rewind.checkOf(answer);
       const l = located(id, c.cwd);
-      const files = await rewind.filesOf(check, { configDir: l ? l.home.dir : '', sessionId: id, transcript: l ? l.file : '', messageUuid: place.before, cwd: c.cwd },
+      const shown = await rewind.stageOf(check, { configDir: l ? l.home.dir : '', sessionId: id, transcript: l ? l.file : '', messageUuid: place.before, cwd: c.cwd },
         'checkpointDiff' in ctx ? { diff: ctx.checkpointDiff } : {});
       const modes = rewind.modesOf(check);
       staged.set(id, { ...place, mode: asked, modes, check });
-      return { messageId: place.before, tracked: check.canRewind, files, insertions: check.insertions, deletions: check.deletions, modes, ...(check.error ? { error: check.error } : {}) };
+      return { messageId: place.before, tracked: check.canRewind, files: shown.files, insertions: shown.insertions, deletions: shown.deletions, modes,
+        ...(check.error ? { error: check.error } : {}) };
     },
     rewindCommit: async (id, o = {}) => {
       const s = staged.get(id);

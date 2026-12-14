@@ -290,6 +290,19 @@ module.exports = async ({ eq, tmp, root }) => {
       [[{ file: 'a.txt', status: 'modified', additions: 1, deletions: 1, patch: '@@ -1 +1 @@\n-alpha\n+beta\n' }], [[id, u[1], cwd, config, `${id}.jsonl`]]],
       'with checkpoint-diff.js the files and their patches are its own');
     await engine.rewindClear(id);
+    {
+      const check = { canRewind: true, error: '', filesChanged: [path.join(cwd, 'a.txt'), path.join(cwd, 'l.txt')], insertions: 9, deletions: 9 };
+      const mixed = { filesAt: async () => [
+        { file: path.join(cwd, 'a.txt'), status: 'modified', additions: 2, deletions: 1, patch: 'p' },
+        { file: path.join(cwd, 'l.txt'), status: 'skipped', additions: 0, deletions: 0, patch: '' },
+        { file: '/elsewhere/gone.txt', status: 'unknown', additions: 0, deletions: 0, patch: '' }] };
+      const st = await R.stageOf(check, { cwd }, { diff: mixed });
+      eq([st.files.map((f) => [f.file, f.status]), st.insertions, st.deletions],
+        [[['a.txt', 'modified'], ['l.txt', 'skipped'], ['/elsewhere/gone.txt', 'unknown']], 2, 1],
+        'a file the program will not write or cannot restore keeps its status, and the totals are those of the files the rewind changes');
+      const dry = await R.stageOf(check, { cwd }, { diff: null });
+      eq([dry.files.length, dry.insertions, dry.deletions], [2, 9, 9], 'without the checkpoints read, the files and totals are the dry run\'s');
+    }
 
     fs.writeFileSync(path.join(cwd, 'elsewhere.txt'), 'kept\n');
     fs.unlinkSync(path.join(cwd, 'a.txt'));

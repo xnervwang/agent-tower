@@ -22,16 +22,17 @@
 const fs = require('fs');
 const path = require('path');
 
-/* checkpoint-diff.js is optional: a build without it lists the dry run's files. It sits in this folder, which the
-   conversation host copies whole, so it is loaded by its path. */
-let checkpointDiff = null;
-try { checkpointDiff = require(path.join(__dirname, 'checkpoint-diff.js')); } catch (_) { checkpointDiff = null; }
+/* What each file of a rewind becomes, from the program's checkpoints; a stage falls back on the dry run's list when it
+   cannot read them. */
+const checkpointDiff = require('./checkpoint-diff');
 
 const MODES = Object.freeze(['both', 'code', 'conversation']);
 /* Claude Code's panel's words for a rewind that skipped files, after their number. */
 const SKIPPED_WHY = 'the tracked path is (or became) a link or other non-regular file, its directory changed since the checkpoint, '
   + 'it is behind a link in a folder that sandboxed commands can write, or its backup could not be safely read';
-const STATUSES = Object.freeze(['added', 'deleted', 'modified']);
+/* What a rewind does to a file (checkpoint-diff.js): skipped is a file the program will not write, unknown one whose
+   backup cannot be read. */
+const STATUSES = Object.freeze(['added', 'deleted', 'modified', 'skipped', 'unknown']);
 
 const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
 
@@ -80,28 +81,39 @@ function shownPath(file, cwd) {
 const exists = (f) => { try { fs.lstatSync(f); return true; } catch (_) { return false; } };
 
 /*
- * The files a rewind of the code changes, [{ file, status, additions, deletions, patch }]. `at` is what
- * checkpoint-diff.js filesAt() takes ({ configDir, sessionId, transcript, messageUuid, cwd }); `diff`, for checks, is a
- * module in its place.
+ * What a stage of a rewind of the code shows, { files, insertions, deletions }: `files` [{ file, status, additions,
+ * deletions, patch }] and the lines the rewind adds and removes across them. `at` is what checkpoint-diff.js filesAt()
+ * takes ({ configDir, sessionId, transcript, messageUuid, cwd }); `diff`, for checks, is a module in its place. With
+ * its files the totals are theirs, without the files the program will not write or cannot restore, since the dry run
+ * counts those too; without them the files are the dry run's and so are the totals.
  */
-async function filesOf(check, at = {}, { diff = checkpointDiff } = {}) {
-  if (!check || !check.canRewind || !check.filesChanged.length) return [];
+async function stageOf(check, at = {}, { diff = checkpointDiff } = {}) {
+  const none = { files: [], insertions: check ? check.insertions : 0, deletions: check ? check.deletions : 0 };
+  if (!check || !check.canRewind || !check.filesChanged.length) return none;
   const cwd = at.cwd || '';
   if (diff && typeof diff.filesAt === 'function') {
     let list = null;
     try { list = await diff.filesAt(at); } catch (_) { list = null; }
     if (Array.isArray(list)) {
-      return list.filter((f) => f && typeof f.file === 'string' && f.file).map((f) => ({
+      const files = list.filter((f) => f && typeof f.file === 'string' && f.file).map((f) => ({
         file: shownPath(f.file, cwd), status: STATUSES.includes(f.status) ? f.status : 'modified',
         additions: count(f.additions), deletions: count(f.deletions), patch: typeof f.patch === 'string' ? f.patch : '',
       }));
+      const done = files.filter((f) => f.status !== 'skipped' && f.status !== 'unknown');
+      return { files, insertions: done.reduce((n, f) => n + f.additions, 0), deletions: done.reduce((n, f) => n + f.deletions, 0) };
     }
   }
   const one = check.filesChanged.length === 1;
-  return check.filesChanged.map((f) => ({
+  const files = check.filesChanged.map((f) => ({
     file: shownPath(f, cwd), status: path.isAbsolute(f) && !exists(f) ? 'added' : 'modified',
     additions: one ? check.insertions : 0, deletions: one ? check.deletions : 0, patch: '',
   }));
+  return { files, insertions: check.insertions, deletions: check.deletions };
+}
+
+/* The files of stageOf() alone. */
+async function filesOf(check, at, opts) {
+  return (await stageOf(check, at, opts)).files;
 }
 
 /* The conversation's event for a rewind of its code, the panel's line after it. */
@@ -109,4 +121,4 @@ function noticeOf(skipped, at) {
   return { type: 'other', kind: 'codeRewind', title: doneText(skipped), detail: { skippedLinks: count(skipped) }, at };
 }
 
-module.exports = { MODES, SKIPPED_WHY, doneText, failedText, checkOf, doneOf, modesOf, filesOf, noticeOf, shownPath };
+module.exports = { MODES, STATUSES, SKIPPED_WHY, doneText, failedText, checkOf, doneOf, modesOf, stageOf, filesOf, noticeOf, shownPath };
