@@ -83,6 +83,19 @@ test('a reply\'s … menu holds Branch in new chat and Hook stats; the copies ar
   assert.match(CSS, /body\.cx-chrome \.reply-branch \{\n\s*display: none;/, 'the branch button is in the menu instead');
 });
 
+test('a sub-agent\'s page named by its agent path is headed in one line, a back arrow and that name, as Codex\'s', () => {
+  assert.deepEqual(CH.childHead({ parent: { id: 'p1', title: 'Import bank statements', agentName: ' Verify  totals ' }, open: true }),
+    { name: 'Verify totals', open: true, tip: 'Open the conversation that started this sub-agent: Import bank statements' });
+  assert.equal(CH.childHead({ parent: { id: 'p1', title: 'Import bank statements' }, open: true }), null, 'without the agent path\'s name the page keeps its title and the line over the log');
+  assert.equal(CH.childHead({ parent: null }), null);
+  assert.equal(CH.childHead({ parent: { id: 'p1', agentName: 'Mill' } }).open, false, 'the arrow opens nothing while the page cannot open conversations');
+  assert.match(OWN, /if \(!m \|\| m\.type !== 'parent'\) return;\n\s+child = childHead\(m\);\n\s+document\.body\.classList\.toggle\('cx-child-head', !!child\);/,
+    'the page\'s own parent message heads it');
+  assert.match(OWN, /titleBtn\.replaceChildren\(icon\('arrow-left'\), el\('span', 'cx-head-name', child\.name\)\);/);
+  assert.match(OWN, /if \(child\.open\) api\.postMessage\(\{ type: 'openParent' \}\);/, 'a click opens the conversation that started it, as the line over the log does');
+  assert.match(CSS, /body\.cx-child-head #parentBar \{\n\s+display: none !important;/, 'the line chat.js draws over the log stays hidden, so there is one line');
+});
+
 test('the header\'s Chat actions and Settings menus have Codex\'s rows', () => {
   const rows = CH.chatActions({ rename: true, archive: true, cwd: true });
   assert.deepEqual(rows.map((r) => r.label), ['Rename', 'Copy', 'Archive']);

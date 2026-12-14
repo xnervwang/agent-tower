@@ -8,7 +8,9 @@
  *
  *   the header     the conversation's title, which opens Recent chats, then Chat actions (Rename, Copy › Copy deeplink /
  *                  Copy as Markdown / Copy working directory, Archive), Recent chats, Settings (Codex settings, Keyboard
- *                  shortcuts) and New chat
+ *                  shortcuts) and New chat. A sub-agent's page whose parent names its agent path ('parent' message,
+ *                  `parent.agentName`) is headed as Codex's is, in one line: a back arrow and that name, which open the
+ *                  conversation that started it; the line chat.js draws over the log for it then stays hidden
  *   a reply's …    Branch in new chat and Hook stats; the copies are the header's
  *   the meter      a click compacts the conversation; the box it opens on hover is Codex's: the model and the share in
  *                  use, a bar across the window with a mark where Codex compacts, a row per figure with where the window
@@ -147,6 +149,16 @@
     ];
   }
   const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings', icon: 'settings-gear' }, { id: 'shortcuts', label: 'Keyboard shortcuts', icon: 'keyboard' }]);
+
+  /* The header of a sub-agent's page, from the page's 'parent' message ({ parent: { id, title, agentName? }, open }):
+     { name, tip, open } when the parent names the sub-agent's agent path, else null, when the page keeps its title. */
+  function childHead(m) {
+    const p = m && m.parent && typeof m.parent === 'object' ? m.parent : null;
+    const name = p && typeof p.agentName === 'string' ? p.agentName.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+    if (!name) return null;
+    const title = typeof p.title === 'string' ? p.title.trim() : '';
+    return { name, open: m.open === true, tip: `Open the conversation that started this sub-agent${title ? `: ${title}` : ''}` };
+  }
 
   /* The message box's placeholder, as Codex's composer has it. */
   function placeholderOf({ plan = false, goal = false, started = false } = {}) {
@@ -349,7 +361,32 @@
     bar.append(titleBtn, acts);
     const middle = $('middle');
     if (middle && middle.parentNode) middle.parentNode.insertBefore(bar, middle);
-    tip(titleBtn, ['Recent chats']);
+    /* A sub-agent's page headed by its agent path's name (childHead), else null. */
+    let child = null;
+    tip(titleBtn, () => [child ? child.tip : 'Recent chats']);
+    function paintTitle() {
+      if (child) {
+        if (titleBtn.dataset.child !== child.name) {
+          titleBtn.replaceChildren(icon('arrow-left'), el('span', 'cx-head-name', child.name));
+          titleBtn.dataset.child = child.name;
+        }
+        titleBtn.setAttribute('aria-label', child.tip);
+        titleBtn.removeAttribute('aria-haspopup');
+        return;
+      }
+      const h = deps.head();
+      const title = (h && h.title) || '';
+      if (titleBtn.dataset.child || titleBtn.textContent !== title) { delete titleBtn.dataset.child; titleBtn.textContent = title; }
+      titleBtn.removeAttribute('aria-label');
+      titleBtn.setAttribute('aria-haspopup', 'dialog');
+    }
+    window.addEventListener('message', (ev) => {
+      const m = ev && ev.data;
+      if (!m || m.type !== 'parent') return;
+      child = childHead(m);
+      document.body.classList.toggle('cx-child-head', !!child);
+      paintTitle();
+    });
 
     const page = (name) => api.postMessage({ type: 'pageCommand', name });
     /* The history list closes itself on a press outside it, before the click on the title or the button that would
@@ -369,7 +406,11 @@
       if (was) { if (listOpen()) H.close(); return; }
       H.open('top', { recent: true, top: Math.round(bar.getBoundingClientRect().bottom + 2) });
     }
-    titleBtn.addEventListener('click', openRecent);
+    titleBtn.addEventListener('click', (e) => {
+      if (!child) { openRecent(e); return; }
+      closePop(false);
+      if (child.open) api.postMessage({ type: 'openParent' });
+    });
     recentBtn.addEventListener('click', openRecent);
     moreBtn.addEventListener('click', () => {
       const caps = deps.caps();
@@ -444,9 +485,8 @@
       if (planBtn) planBtn.classList.toggle('cx-off', !planBtn.classList.contains('on'));
       if (ideBtn) ideBtn.removeAttribute('title');
       paintMode();
+      paintTitle();
       const h = deps.head();
-      const title = (h && h.title) || '';
-      if (titleBtn.textContent !== title) titleBtn.textContent = title;
       /* While a turn runs, Recent chats turns into a spinner, as on Codex's page. */
       const busy = !!h && h.status !== 'idle';
       const ic = recentBtn.querySelector('.codicon');
@@ -650,6 +690,6 @@
     };
   }
 
-  return { EFFORT_NAMES, effortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS,
+  return { EFFORT_NAMES, effortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead,
     placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, compactDescription, SUBMENUS, create };
 }));
