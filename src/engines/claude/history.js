@@ -12,14 +12,25 @@
  * more, the replay begins with { type: 'earlierHistory', before }, and historyOf(file, { before }) gives the turns
  * before that point.
  *
- * Each typed message starts a turn that runs to the next one; a turn the user stopped ends as aborted. Before its
- * turnEnd, a turn that called the model has a `usage` event as a turn run here has: the context in use after its last
- * model call, the context window where it is known (windowOf), and what the turn cost. The cost comes from the
- * transcript's last cost-state record, which Claude Code writes as a session goes on and restores on --resume: for each
- * model it holds the cost so far and the tokens it was for, which give the model's price per token (WEIGHTS); a turn
- * costs the tokens of its model calls, its subagents' included, at that price. The replay of the last turns begins
- * with a usage event of the cost the turns it shows do not account for, so that the cost the last reply shows is the
- * session's total as that record has it.
+ * Each typed message starts a turn that runs to the next one; a turn the user stopped ends as aborted. A turn's
+ * figures, the context in use after its last model call with its window and the cost, come as a `usage` event before
+ * its turnEnd, as a turn run here has them, for two kinds of turn only (settle()). A turn kept here (`figures`,
+ * reply-figures.js), found by the uuid of any of its replies, has the figures it showed when it ended. The newest turn
+ * that called the model has what is worked out now for what was not kept: the context of its last call, the context
+ * window where it is known (windowOf), and the session's total. Every other turn has none, as Claude Code's panel and
+ * Claude Code Plus show a reply from before anything was kept: in the transcript a terminal's turns look like this
+ * engine's.
+ *
+ * The cost comes from the transcript's last cost-state record, which Claude Code writes as a session goes on and
+ * restores on --resume: for each model it holds the cost so far and the tokens it was for, which give the model's price
+ * per token (WEIGHTS); a turn costs the tokens of its model calls, its subagents' included, at that price. A page adds
+ * up the costUsd of the usage events for the conversation's cost so far, so a turn's own usage event has what the turn
+ * cost, and the rest of the cost up to a turn with figures comes just before that turn begins, in a usage event with no
+ * tokens outside any turn: the cost the turn shows is then the conversation's as it was kept, and the session's total
+ * for the newest. A replay of part of a transcript begins, after its earlierHistory event, with such an event for the
+ * cost so far where its turns begin, as the last cost-state record before them has it, and the replay of the turns
+ * before an earlierHistory event ends with one up to the cost so far where they end: the page puts those turns in
+ * front (chat/src/host/history.js withEarlier), and the cost then adds up as the replay of the whole would.
  *
  * Records not typed by the user are not shown as typed (originOf): the notice of a background task that finished
  * (task-notification), a message from another conversation (peer, sent with SendMessage), a subagent's report handed
@@ -383,8 +394,14 @@ function upToRecord(records, upTo, through = '') {
  *             before it that no message has followed yet)
  *   through   the uuid of a record: the replay stops after it (a copy of the whole conversation, made when that record
  *             was its last)
+ *   figures   the replies kept here (reply-figures.js), a Map of uuid to { contextUsed, contextWindow, costUsd,
+ *             turnCostUsd }, each null when not kept: the turns they end show those figures
+ *   onNewest  called with the newest turn's figures as worked out here, { id, contextUsed, contextWindow, costUsd,
+ *             turnCostUsd }, `id` the uuid of its last reply, when none were kept for it and it has ended: its last model
+ *             call asked for no tool and a cost-state record follows it. Its context comes only with a window known
+ *             rather than guessed.
  */
-async function historyOf(file, { turns, before, windows = null, upTo = '', through = '' } = {}) {
+async function historyOf(file, { turns, before, windows = null, upTo = '', through = '', figures = null, onNewest = null } = {}) {
   let fh;
   try { fh = await fs.promises.open(file, 'r'); } catch (_) { return []; }
   try {
@@ -392,13 +409,13 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
     const end = Number.isInteger(before) && before >= 0 && before <= size ? before : size;
     const most = Number.isInteger(turns) && turns > 0 ? turns : before === undefined && size <= WHOLE_MAX ? Infinity : TURNS;
     const back = [];
-    let starts = 0, firstAt = -1, cost = null, custom = '', ai = '';
+    let starts = 0, firstAt = -1, cost = null, costAt = -1, custom = '', ai = '';
     /* Reading back from the end, a record that may begin a turn is counted; the window ends at the turn it begins once
        there are `turns` of them, or once READ_MAX bytes are behind. */
     await eachLineBack(fh, end, (line, offset, cut, length) => {
       const r = cut ? cutRecord(line, length) : wanted(line) ? parse(line.toString('utf8')) : null;
       if (!r) return true;
-      if (r.type === 'cost-state') { if (!cost) cost = r; return true; }
+      if (r.type === 'cost-state') { if (!cost) { cost = r; costAt = offset; } return true; }
       if (r.type === 'custom-title') { if (!custom && typeof r.customTitle === 'string') custom = r.customTitle.trim(); return true; }
       if (r.type === 'ai-title') { if (!ai && typeof r.aiTitle === 'string') ai = r.aiTitle.trim(); return true; }
       back.push({ r, offset });
@@ -410,9 +427,12 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
       return true;
     });
     if (!cost) cost = await lastCostBefore(fh, firstAt > 0 ? firstAt : end);
+    /* The cost so far where the turns read begin, when they are not the first. */
+    const from = firstAt > 0 ? await lastCostBefore(fh, firstAt) : null;
     const named = before === undefined ? custom || (await tailTitle(fh, size)) || ai : '';
     const records = upToRecord(activeBranch(back.reverse()), upTo, through);
-    return await replay(file, records, { firstAt, cost, title: named, windows, carry: before === undefined });
+    return await replay(file, records, { firstAt, cost, costAt, costFrom: from && typeof from.totalCostUSD === 'number' ? from.totalCostUSD : null, title: named, windows,
+      carry: before === undefined, figures, onNewest });
   } catch (_) {
     return [];
   } finally {
@@ -420,7 +440,7 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
   }
 }
 
-async function replay(file, records, { firstAt, cost, title, windows, carry }) {
+async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = null, title, windows, carry, figures = null, onNewest = null }) {
   const { prices, long } = pricesOf(cost);
   const priceOf = (model) => (model && model !== '<synthetic>' ? prices.get(baseModel(model)) : undefined);
   const out = [];
@@ -440,6 +460,10 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
   /* The turn in progress: its last main model call, the calls counted for its cost, whether the model has answered
      and whether its last call asked for tools. */
   let turnUsage = null, turnModel = '', turnRequested = '', costSum = 0, costKnown = true, priced = new Set(), answered = false, working = false;
+  /* The uuids of the turn's replies, its main assistant records with the last one not of the <synthetic> model last, and
+     where the last of them is; each ended turn as settle() takes it. */
+  let replies = [], replyAt = -1;
+  const ended = [];
   const callsOpen = new Map();
   /* The subagents started in the background that have not ended, by the id of their call: { title }; and the reports
      subagents handed back, by their agent id. */
@@ -476,14 +500,18 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
     if (!open) return;
     for (const [id, c] of callsOpen) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id });
     callsOpen.clear();
+    /* Where the turn's usage event goes, which settle() fills or leaves out. */
+    const slot = { type: 'usage' };
+    out.push(slot);
+    const t = { slot, start: open, replies, offset: replyAt, done: answered && !working, computed: null, own: null, known: false };
     if (turnUsage) {
       const u = usageOf(turnUsage);
-      const ev = { type: 'usage', ...u };
       const w = windowOf(turnModel, turnRequested, u.contextUsed, windows, long);
-      if (w) ev.contextWindow = w;
-      if (costKnown && priced.size) ev.costUsd = Math.round(costSum * 1e6) / 1e6;
-      out.push(ev);
+      t.computed = w ? { ...u, contextWindow: w } : u;
+      t.known = w > 0 && windowKnown(turnModel, turnRequested, windows, long);
+      if (costKnown && priced.size) t.own = Math.round(costSum * 1e6) / 1e6;
     }
+    ended.push(t);
     out.push({ type: 'turnEnd', turnId: open.turnId, reason, at });
     open = null;
   };
@@ -499,6 +527,7 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
     if (origin) open.origin = origin;
     out.push(open);
     turnUsage = null; turnModel = ''; turnRequested = ''; costSum = 0; costKnown = true; priced = new Set(); answered = false; working = false;
+    replies = []; replyAt = -1;
   };
   /* The held messages, in no turn; the page puts them in the turn that follows. */
   const release = () => { for (const h of held) out.push(h.ev); held = []; };
@@ -609,6 +638,10 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
       const model = typeof m.model === 'string' ? m.model : '';
       if (model && model !== '<synthetic>' && !open.modelId) open.modelId = `${PROVIDER}/${model}`;
       if (typeof r.effort === 'string' && r.effort && !open.effort) open.effort = r.effort;
+      if (typeof r.uuid === 'string' && r.uuid) {
+        if (model === '<synthetic>') replies.unshift(r.uuid); else replies.push(r.uuid);
+        replyAt = offset;
+      }
       if (m.usage && model !== '<synthetic>') {
         turnUsage = m.usage; turnModel = model; turnRequested = typeof r.requestedModel === 'string' ? r.requestedModel : '';
         addCost(m.id || r.requestId || r.uuid || `${offset}`, model, m.usage);
@@ -665,16 +698,97 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
   end();
   release();
   for (const [id, c] of inBackground) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id });
-  /* The turns shown cost less than the whole conversation when earlier ones are left out, or when the session paid
-     for calls no turn made (titles, compaction): that part comes first, so that the cost the last reply shows is the
-     session's as Claude Code counts it. */
-  if (carry && cost && typeof cost.totalCostUSD === 'number') {
-    const shown = out.reduce((n, e) => n + (e.type === 'usage' && typeof e.costUsd === 'number' ? e.costUsd : 0), 0);
-    const rest = Math.round((cost.totalCostUSD - shown) * 1e6) / 1e6;
-    if (rest > 0) out.splice(firstAt > 0 ? 1 : 0, 0, { type: 'usage', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed: 0, costUsd: rest });
+  const recorded = cost && typeof cost.totalCostUSD === 'number' ? cost.totalCostUSD : null;
+  const shown = settle(out, ended, { total: carry ? recorded : null, newest: carry, lead: firstAt > 0, from: costFrom, until: carry ? null : recorded, figures, costAt, onNewest });
+  if (title) shown.push({ type: 'title', title });
+  return shown;
+}
+
+/* Whether windowOf() knows a turn's window, rather than taking a context past WINDOW for one of a million. */
+function windowKnown(model, requested, windows, long) {
+  const base = baseModel(model || requested);
+  return !!(windows && Number(windows[base]) > 0) || /\[1m\]/i.test(String(requested || '')) || /\[1m\]/i.test(String(model || '')) || !!(long && long.has(base));
+}
+
+const round6 = (v) => Math.round(v * 1e6) / 1e6;
+/* A usage event with a cost and no tokens, given outside any turn. */
+const costEvent = (costUsd) => ({ type: 'usage', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed: 0, costUsd });
+
+/*
+ * The replay's events `out` with each turn's usage event settled. `ended` holds the turns as replay() ended them:
+ * { slot, start, replies, offset, done, computed, own, known }, `slot` standing where the turn's usage event goes,
+ * `start` its turnStart, `computed` the figures of its last model call and `own` what its calls cost, null when not
+ * known. A turn kept here (`figures`) shows what it was kept with, and the newest turn that called the model, when
+ * `newest`, shows what is worked out now for what was not kept, `total` being the session's cost. Every other slot is
+ * left out.
+ *
+ * A turn's own usage event has what the turn cost; the rest of the cost it shows comes in an event just before its
+ * turnStart. With `lead`, a replay that begins after an earlierHistory event, the cost so far before its turns comes
+ * first, as one event after the earlierHistory event: `from`, else what `total` leaves when its turns are taken away.
+ * `until`, the cost so far where a replay of earlier turns ends, comes last, less what came before it. A turn whose
+ * cost so far is less than what comes before it shows what comes before it.
+ */
+function settle(out, ended, { total, newest, lead, from = null, until = null, figures, costAt, onNewest }) {
+  const keptOf = (t) => {
+    if (!figures || !figures.size) return null;
+    for (let i = t.replies.length - 1; i >= 0; i--) { const k = figures.get(String(t.replies[i]).toLowerCase()); if (k) return k; }
+    return null;
+  };
+  const ownOf = (t, k) => (k && typeof k.turnCostUsd === 'number' ? k.turnCostUsd : t.own);
+  let last = null;
+  if (newest) for (const t of ended) if (t.computed) last = t;
+  const slots = new Set(ended.map((t) => t.slot));
+  const fill = new Map(), before = new Map(), head = [];
+  let sum = 0;
+  if (lead) {
+    const rest = from !== null ? from : total !== null ? round6(total - ended.reduce((n, t) => n + (ownOf(t, keptOf(t)) || 0), 0)) : 0;
+    if (rest > 0) { head.push(costEvent(rest)); sum = rest; }
   }
-  if (title) out.push({ type: 'title', title });
-  return out;
+  for (const t of ended) {
+    const k = keptOf(t);
+    const newestHere = t === last;
+    if (!k && !newestHere) continue;
+    let used = 0, win = 0;
+    if (k && k.contextUsed > 0) { used = k.contextUsed; win = k.contextWindow || 0; } else if (newestHere) { used = t.computed.contextUsed; win = t.computed.contextWindow || 0; }
+    const own = ownOf(t, k);
+    let to = k && typeof k.costUsd === 'number' ? k.costUsd : null;
+    if (to === null && newestHere) to = total !== null ? total : own !== null ? round6(sum + own) : null;
+    if (!used && to === null) continue;
+    const { contextWindow, ...tokens } = t.computed || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+    const ev = { type: 'usage', ...tokens, contextUsed: used, ...(win ? { contextWindow: win } : {}) };
+    if (to !== null) {
+      const ahead = round6(to - sum - (own || 0));
+      if (own === null) {
+        if (round6(to - sum) > 0) { before.set(t.start, costEvent(round6(to - sum))); sum = to; }
+      } else if (ahead >= 0) {
+        if (ahead > 0) before.set(t.start, costEvent(ahead));
+        ev.costUsd = own;
+        sum = round6(sum + ahead + own);
+      } else {
+        ev.costUsd = Math.max(0, round6(to - sum));
+        sum = round6(sum + ev.costUsd);
+      }
+    }
+    fill.set(t.slot, ev);
+    if (newestHere && !k && onNewest && t.done && costAt > t.offset && t.replies.length) {
+      const share = t.known && used > 0;
+      try {
+        onNewest({ id: t.replies[t.replies.length - 1], contextUsed: share ? used : null, contextWindow: share ? win : null, costUsd: to === null ? null : round6(to), turnCostUsd: own });
+      } catch (_) { /* not kept */ }
+    }
+  }
+  const shown = [];
+  let i = 0;
+  if (head.length && out[0] && out[0].type === 'earlierHistory') { shown.push(out[0]); i = 1; }
+  shown.push(...head);
+  for (; i < out.length; i++) {
+    const e = out[i];
+    if (before.has(e)) shown.push(before.get(e));
+    if (!slots.has(e)) shown.push(e);
+    else if (fill.has(e)) shown.push(fill.get(e));
+  }
+  if (until !== null && round6(until - sum) > 0) shown.push(costEvent(round6(until - sum)));
+  return shown;
 }
 
 /* A subagent's steps as events: its text, reasoning, tool calls and their results; `priced(key, model, usage)` hears
