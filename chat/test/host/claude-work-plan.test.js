@@ -163,3 +163,20 @@ test('Stop Loading and Install the Work Plan Plugin disable the plugin and enabl
   assert.deepEqual(t.plan.describe(id), []);
   t.plan.dispose();
 });
+
+test('the Stop Loading command asks first and does nothing when not confirmed; the Install command loads the plugin again', async () => {
+  const t = make();
+  await t.plan.start();
+  const { COMMANDS } = require('../../src/host/claude-work-plan');
+  t.control.state.answers.push(['Stop Claude Code loading the work plan plugin?', undefined]);
+  assert.equal(await t.vscode.commands.executeCommand(COMMANDS.stop), false);
+  assert.equal(cw.enabledIn(t.config, cw.REF), true, 'not confirmed: still loaded');
+  t.control.state.answers.length = 0;
+  t.control.state.answers.push(['Stop Claude Code loading the work plan plugin?', 'Stop loading it']);
+  assert.equal(await t.vscode.commands.executeCommand(COMMANDS.stop), true);
+  assert.equal(cw.enabledIn(t.config, cw.REF), false);
+  assert.equal(await t.vscode.commands.executeCommand(COMMANDS.install), true);
+  assert.equal(cw.enabledIn(t.config, cw.REF), true);
+  t.plan.dispose();
+  assert.ok([COMMANDS.stop, COMMANDS.install].every((c) => t.control.state.unregistered.includes(c)), 'dispose unregisters both');
+});

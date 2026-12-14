@@ -22,8 +22,10 @@
  * Once a day, on the first pass of the day, the files of conversations whose transcript is gone and that nothing wrote
  * for a week are deleted (src/claude-workplan sweepOrphans()).
  *
- * stopLoading() and load() are what the Stop Loading the Work Plan Plugin and Install the Work Plan Plugin commands do
- * for Claude Code; describe(id) and remove(id) say what deleting a conversation takes from the plans folder and take it.
+ * stopLoading() and load() are the commands Stop Loading the Work Plan Plugin in Claude Code (COMMANDS.stop, which asks
+ * first, as the plugin's skill descriptions then leave every conversation) and Install the Work Plan Plugin into Claude
+ * Code (COMMANDS.install); describe(id) and remove(id) say what deleting a conversation takes from the plans folder and
+ * take it.
  *
  * In Restricted Mode nothing runs until the workspace is trusted.
  */
@@ -38,6 +40,9 @@ const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationB
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells Claude it can show one. */
 const REPLY_IMAGES = 'agentTower.chat.replyImages';
 const EVERY_MS = 10 * 60 * 1000;
+const COMMANDS = Object.freeze({ install: 'agentTower.chat.installClaudeWorkPlanPlugin', stop: 'agentTower.chat.stopLoadingClaudeWorkPlanPlugin' });
+const STOP_ASK = 'Stop Claude Code loading the work plan plugin? This edits Claude Code\'s own settings, and saves the skill descriptions it loads in every conversation. Your plans are left as they are.';
+const STOP_YES = 'Stop loading it';
 
 /*
  * deps:
@@ -170,6 +175,19 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     if (timer.unref) timer.unref();
   }
 
+  subs.push(vscode.commands.registerCommand(COMMANDS.stop, async () => {
+    const yes = await vscode.window.showWarningMessage(STOP_ASK, { modal: true }, STOP_YES);
+    if (yes !== STOP_YES) return false;
+    const r = await stopLoading();
+    if (r.ok) vscode.window.showInformationMessage(`${r.said}. "Install the Work Plan Plugin into Claude Code" loads it again.`);
+    else vscode.window.showErrorMessage(`Claude Code was not told to stop loading the work plan plugin: ${r.said}`);
+    return r.ok;
+  }), vscode.commands.registerCommand(COMMANDS.install, async () => {
+    const r = await load();
+    if (r.ok) vscode.window.showInformationMessage(r.enabled ? `${r.said}, in the conversations it starts from now on.` : 'The work plan plugin is installed in Claude Code.');
+    else vscode.window.showErrorMessage(`The work plan plugin is not ready in Claude Code: ${r.step}: ${r.said}`);
+    return r.ok;
+  }));
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if ([...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e)) writeSettings();
     if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (trusted()) followMode().catch(() => {}); }
@@ -198,4 +216,4 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   };
 }
 
-module.exports = { createClaudeWorkPlan, KEYS, EVERY_MS };
+module.exports = { createClaudeWorkPlan, KEYS, EVERY_MS, COMMANDS };
