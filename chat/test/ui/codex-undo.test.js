@@ -151,7 +151,11 @@ function pageWith() {
   const notes = [];
   const el = (tag, cls, text) => new Node(tag, cls, text);
   const icon = (name) => new Node('i', `codicon codicon-${name}`);
-  const u = page.create({ api: { postMessage: (m) => sent.push(m) }, el, icon, showNote: (t) => notes.push(t) });
+  const later = [];
+  const u = page.create({ api: { postMessage: (m) => sent.push(m) }, el, icon, setTimeout: (fn, ms) => later.push([fn, ms]) });
+  /* What a toast said, as it shows at the top of the page; and it goes after Codex's four seconds. */
+  const toasts = () => global.document.body.children.filter((c) => /^cx-undo-toast/.test(c.className)).map((c) => `${c.className.includes('failed') ? 'red: ' : ''}${c.textContent}`);
+  Object.defineProperty(notes, 'now', { get: toasts });
   /* A card as chat.js's createChanges makes it: a head with View changes. */
   const card = new Node('div', 'changes-card');
   const head = new Node('div', 'changes-head');
@@ -161,7 +165,7 @@ function pageWith() {
   document.body.append(card);
   const entry = { el: card, viewBtn };
   u.mount(entry);
-  return { u, entry, sent, notes, head };
+  return { u, entry, sent, notes, head, later };
 }
 const iconOf = (b) => (b.children.find((c) => c.tagName === 'I') || {}).className || '';
 
@@ -183,7 +187,7 @@ test('the button stands before View changes, shows once the turn has ended and t
 });
 
 test('pressing Undo sends it at once, with a spinner; done, it says Changes reverted and turns into Reapply', () => {
-  const { u, entry, sent, notes } = pageWith();
+  const { u, entry, sent, notes, later } = pageWith();
   const b = entry.undoBtn;
   u.onMessage({ type: 'codexUndoOn', on: true });
   u.fill(entry, { turn: 't1' }, true);
@@ -195,17 +199,20 @@ test('pressing Undo sends it at once, with a spinner; done, it says Changes reve
   b.click();
   assert.equal(sent.length, 1, 'one press at a time');
   u.onMessage({ type: 'codexUndoDone', turnId: 't1', action: 'undo', ok: true, files: [] });
-  assert.deepEqual(notes, ['Changes reverted']);
+  assert.deepEqual(notes.now, ['Changes reverted'], 'a toast at the top of the page, with a green tick');
+  assert.equal(later.pop()[1], 4000);
   assert.deepEqual([b.textContent, iconOf(b)], ['Reapply', 'codicon codicon-sync']);
   assert.deepEqual(sent.pop(), { type: 'codexUndoCheck', turnId: 't1', action: 'reapply' }, 'and asks whether Reapply can be pressed');
   u.onMessage({ type: 'codexUndoState', turnId: 't1', action: 'reapply', ok: true, why: '' });
   b.click();
   assert.deepEqual(sent.pop(), { type: 'codexUndo', turnId: 't1', action: 'reapply' });
   u.onMessage({ type: 'codexUndoDone', turnId: 't1', action: 'reapply', ok: true, files: [] });
-  assert.deepEqual([notes.pop(), b.textContent], ['Changes reapplied', 'Undo']);
+  assert.deepEqual([notes.now, b.textContent], [['Changes reapplied'], 'Undo'], 'one toast at a time');
+  later.pop()[0]();
+  assert.deepEqual(notes.now, [], 'and it goes');
 });
 
-test('a refusal opens Codex\'s dialog with its title, its line, each group\'s files and Close; another failure is a note', () => {
+test('a refusal opens Codex\'s dialog with its title, its line, each group\'s files and Close; another failure is a red toast', () => {
   const { u, entry, sent, notes } = pageWith();
   u.onMessage({ type: 'codexUndoOn', on: true });
   u.fill(entry, { turn: 't1' }, true);
@@ -225,7 +232,7 @@ test('a refusal opens Codex\'s dialog with its title, its line, each group\'s fi
   assert.equal(document.body.children.some((c) => c.className === 'cx-cover'), false, 'Close closes it');
   entry.undoBtn.click();
   u.onMessage({ type: 'codexUndoDone', turnId: 't1', action: 'undo', ok: false, toast: 'Failed to revert changes' });
-  assert.deepEqual(notes, ['Failed to revert changes']);
+  assert.deepEqual(notes.now, ['red: Failed to revert changes'], 'in a red toast');
 });
 
 test('the page\'s words are Codex\'s', () => {

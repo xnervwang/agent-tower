@@ -564,3 +564,32 @@ body.focus-view .cx-worked {
 .cx-undo-dialog .cx-dialog-foot button.cx-undo-close:hover {
   background: var(--vscode-button-hoverBackground);
 }
+/* The toast of an undo or reapply, at the top of the page as Codex's own. */
+.cx-undo-toast {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  padding: 8px 8px 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--vscode-testing-iconPassed, #73c991) 45%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--vscode-testing-iconPassed, #73c991) 18%, var(--vscode-editorWidget-background, var(--vscode-editor-background)));
+  color: var(--vscode-testing-iconPassed, #73c991);
+  box-shadow: 0 4px 12px var(--vscode-widget-shadow, transparent);
+}
+.cx-undo-toast.failed {
+  border-color: color-mix(in srgb, var(--vscode-errorForeground) 45%, transparent);
+  background: color-mix(in srgb, var(--vscode-errorForeground) 14%, var(--vscode-editorWidget-background, var(--vscode-editor-background)));
+  color: var(--vscode-errorForeground);
+}
+.cx-undo-toast-mark {
+  display: inline-flex;
+}
+.cx-undo-toast .cx-icon-btn {
+  color: inherit;
+}

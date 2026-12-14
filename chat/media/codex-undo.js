@@ -6,13 +6,13 @@
 /*
  * The Undo on the card of a Codex turn's edits, as Codex's own panel has it (chat/src/host/codex-undo.js does it):
  * once the turn has ended, the card's head has Undo before View changes. Pressing it takes back the files that turn
- * changed at once, with no question, says "Changes reverted" and turns into Reapply, which applies them again and says
- * "Changes reapplied". The button is greyed while the host has not said it can be pressed (rewindCheck: the folder is
+ * changed at once, with no question, says "Changes reverted" in a toast at the top of the page and turns into Reapply,
+ * which applies them again and says "Changes reapplied". The button is greyed while the host has not said it can be pressed (rewindCheck: the folder is
  * not in a git repository, a file lies outside it, the changes are too large) and while one press is under way, with a
  * spinner in place of its icon. A refusal is shown as the panel's dialog: its title, the line under it, the files in
- * each group (each opens the file) and Close; any other failure as the panel's "Failed to revert changes".
+ * each group (each opens the file) and Close; any other failure as the panel's red toast "Failed to revert changes".
  *
- * Logic and drawing for chat/media/codex-composer.js, which makes it with its own deps (api, el, icon, showNote) and
+ * Logic and drawing for chat/media/codex-composer.js, which makes it with its own deps (api, el, icon) and
  * passes the card entries of chat.js's createChanges on; the tests require the logic. Loaded as window.CodexUndo before
  * codex-composer.js.
  */
@@ -26,6 +26,8 @@
     undo: 'Undo', reapply: 'Reapply', close: 'Close',
     done: Object.freeze({ undo: 'Changes reverted', reapply: 'Changes reapplied' }),
   });
+  /* How long a toast stays, as Codex's panel keeps one. */
+  const TOAST_MS = 4000;
   /* Why a button is greyed, for its tooltip. */
   const WHY = Object.freeze({
     notGitRepo: 'Undo requires a Git repository', outsideRepo: 'Some of the files this turn changed are outside the Git repository',
@@ -54,7 +56,27 @@
 
   function create(deps) {
     const { api, el, icon } = deps;
-    const note = typeof deps.showNote === 'function' ? deps.showNote : () => {};
+    const timer = deps.setTimeout || ((fn, ms) => setTimeout(fn, ms));
+    /* A toast at the top of the page, as Codex's panel shows one: a green tick for what was done, a red mark for what
+       failed, and its close button; one at a time. */
+    let shown = null;
+    function note(text, failed) {
+      if (shown) shown.remove();
+      const t = el('div', `cx-undo-toast${failed ? ' failed' : ''}`);
+      t.setAttribute('role', 'status');
+      const mark = el('span', 'cx-undo-toast-mark');
+      mark.append(icon(failed ? 'error' : 'pass'));
+      const x = el('button', 'cx-icon-btn');
+      x.type = 'button';
+      x.title = 'Close';
+      x.setAttribute('aria-label', 'Close');
+      x.append(icon('close'));
+      x.addEventListener('click', () => { t.remove(); if (shown === t) shown = null; });
+      t.append(mark, el('span', 'cx-undo-toast-text', text), x);
+      document.body.append(t);
+      shown = t;
+      timer(() => { t.remove(); if (shown === t) shown = null; }, TOAST_MS);
+    }
     let on = false;
     /* By turn: { action, check, pending, asked }. */
     const states = new Map();
@@ -196,7 +218,7 @@
             note(WORDS.done[action]);
           } else {
             const d = dialogOf(m);
-            if (d) openDialog(d); else note(typeof m.toast === 'string' && m.toast ? m.toast : action === 'undo' ? 'Failed to revert changes' : 'Failed to reapply changes');
+            if (d) openDialog(d); else note(typeof m.toast === 'string' && m.toast ? m.toast : action === 'undo' ? 'Failed to revert changes' : 'Failed to reapply changes', true);
             s.check = null;
             s.asked = '';
           }
