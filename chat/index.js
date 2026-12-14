@@ -814,7 +814,7 @@ function start(context, log, gate, channel, core) {
         if (memo) Promise.resolve(memo.update(ZONE_KEY, zone)).catch(() => {});
         writeZone(zone);
       },
-      rewind: backend.canRewind(entry.id) ? (target) => rewindTo(entry.id, chat, target) : undefined,
+      rewind: backend.canRewind(entry.id) ? (target, how) => rewindTo(entry.id, chat, target, how) : undefined,
       userMessages: () => backend.userMessages(entry.id),
       info: () => infoRows(entry.id),
       sound,
@@ -867,6 +867,8 @@ function start(context, log, gate, channel, core) {
     });
     chats.add(chat);
     links.settingChanged();
+    /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
+    if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
     const historyPage = history.attach(panel.webview, { where: () => (panel.inSidebar === true ? 'sidebar' : 'tab'), self: () => entry.id });
     /* The chat tab in front is the one the editor's commands add to. */
     const noteFront = () => { if (panel.active) { frontId = entry.id; otherChatLast(false); } };
@@ -1024,14 +1026,23 @@ function start(context, log, gate, channel, core) {
 
   /* Fork from here: the conversation's engine copies the history before the user message `target` into a new
      conversation, which opens in a tab of its own with that message in its box; from a reply's Fork from here
-     (`target.branch`) the box stays empty, as the copy is meant to go on from that reply. */
+     (`target.branch`) the box stays empty, as the copy is meant to go on from that reply. Fork session and rewind
+     code (`target.code`) also puts the files back as they were before the message, once the user has confirmed the
+     files that a staging of mode 'code' lists (src/host/rewind.js codeConfirmation). */
   async function forkFromMessage(id, target) {
     const mid = rewinding.messageOf(target, target.messageId ? [] : await backend.userMessages(id));
     if (!mid) throw new Error(`Cannot fork here: ${engineLabel(id)}'s copy of the conversation does not have this message.`);
-    const f = await backend.forkBefore(id, mid);
+    if (target.code === true) {
+      const staged = await backend.rewindStage(id, mid, { mode: 'code' }).catch((e) => { throw new Error(`Couldn\u2019t rewind code: ${(e && e.message) || e}`); });
+      await backend.rewindClear(id).catch((e) => log(`clearing the staged rewind of ${id}: ${(e && e.message) || e}`));
+      const ask = rewinding.codeConfirmation(staged, { fork: true, cwd: cwdOfConversation(id) });
+      if (!ask.button) { await showModal('warning', ask.message, ask.detail); return null; }
+      if ((await showModal('warning', ask.message, ask.detail, ask.button)) !== ask.button) return null;
+    }
+    const f = await backend.forkBefore(id, mid, target.code === true ? { code: true } : undefined);
     if (f.cwd) folders.set(f.id, f.cwd);
     if (target.text && target.branch !== true) drafts.set(f.id, target.text);
-    log(`forked ${id} before ${mid} as ${f.id}`);
+    log(`forked ${id} before ${mid} as ${f.id}${target.code === true ? ', its files put back' : ''}`);
     return openSession(f.id);
   }
 
@@ -1044,37 +1055,131 @@ function start(context, log, gate, channel, core) {
     return openSession(f.id);
   }
 
+  /* The folder of conversation `id` as this window knows it, for the paths a confirmation lists. */
+  const cwdOfConversation = (id) => {
+    const e = manager.get(id);
+    return String((e && e.conversation && e.conversation.cwd) || (manager.snapshot(id) || {}).cwd || '');
+  };
+  /* A modal message of `kind` ('warning' or 'info'); resolves with the button picked, or undefined. */
+  const showModal = (kind, message, detail, ...buttons) => {
+    told.push(String(message));
+    if (told.length > 50) told.shift();
+    const show = kind === 'info' ? vscode.window.showInformationMessage : vscode.window.showWarningMessage;
+    return Promise.resolve(show.call(vscode.window, message, { modal: true, detail }, ...buttons)).catch(() => undefined);
+  };
+
   /*
-   * Rewinds conversation `id` to before the user message `target` points to (src/host/rewind.js): OpenCode puts the files
-   * back and lists them, the user confirms, and the page is redrawn from the history the engine then returns. Cancelling puts the
-   * files back as they were. Claude Code and Codex rewind the conversation only, which the confirmation says.
+   * Rewinds conversation `id` to before the user message `target` points to (src/host/rewind.js), taking back what
+   * its engine's rewindModes() offer (src/engines/contract.js). One mode: the engine stages it, the user confirms, and
+   * the page is redrawn from the history the engine then returns; OpenCode's staging has put the files back already,
+   * which Cancel undoes. More than one (Claude Code's): the user picks Code and conversation, Conversation only or Code
+   * only, as in Claude Code's panel. `how.mode` 'code' is Rewind code to here, which leaves the conversation as it is;
+   * `how.undo` the Undo on a Codex turn's change card (undoTurn). Resolves whether something was rewound.
    */
   const rewindsRunning = new Set();
-  async function rewindTo(id, chat, target) {
+  async function rewindTo(id, chat, target, how = {}) {
     const e = manager.get(id);
     if (!e || rewindsRunning.has(id)) return false;
     rewindsRunning.add(id);
     try {
       const mid = rewinding.messageOf(target, target.messageId ? [] : await backend.userMessages(id));
       if (!mid) throw new Error(`${engineLabel(id)}'s copy of the conversation does not have this message, so nothing was rewound.`);
-      const staged = await backend.rewindStage(id, mid);
-      log(`rewind of ${id} to before ${mid} staged: ${staged.files.length} files, tracked ${staged.tracked}`);
-      /* Only OpenCode keeps snapshots of the files; Codex's revert, like Claude Code's rewind, leaves them as they are. */
-      const ask = rewinding.confirmation(backend.engineOf(id) && backend.engineOf(id) !== 'opencode' ? { ...staged, conversationOnly: true } : staged);
-      const pick = await Promise.resolve(vscode.window.showWarningMessage(ask.message, { modal: true, detail: ask.detail }, REWIND)).catch(() => undefined);
-      if (pick !== REWIND) {
+      if (how && how.undo === true) return await undoTurn(id, chat, mid, String(how.turnId || ''));
+      if (how && how.mode === 'code') return await rewindCode(id, e, chat, target, mid);
+      const modes = await backend.rewindModes(id);
+      if (modes.length > 1) return await rewindChoosing(id, e, chat, target, mid, modes);
+      const mode = modes[0] || 'conversation';
+      const staged = await backend.rewindStage(id, mid, mode === 'conversation' ? undefined : { mode });
+      log(`rewind of ${id} to before ${mid} (${mode}) staged: ${staged.files.length} files, tracked ${staged.tracked}`);
+      /* A staging that has not put its files back yet is confirmed as Claude Code's panel confirms it. */
+      if (mode === 'both' && staged.restored !== true && staged.tracked !== false) return await rewindChoosing(id, e, chat, target, mid, modes, staged);
+      const ask = rewinding.confirmation(mode === 'conversation' ? { ...staged, conversationOnly: true } : staged);
+      if ((await showModal('warning', ask.message, ask.detail, REWIND)) !== REWIND) {
         await backend.rewindClear(id);
         log(`rewind of ${id} cancelled; files restored`);
         return false;
       }
-      await backend.rewindCommit(id);
-      const events = await e.conversation.reload();
-      chat.rewindView(target.itemId, historyFor(events).events, target.text);
-      log(`rewound ${id} to before ${mid}`);
-      return true;
+      return await rewound(id, e, chat, target, mid, mode, staged);
     } finally {
       rewindsRunning.delete(id);
     }
+  }
+
+  /* The choice of what goes back, from a staging of the first mode that puts files back (`staged` when made already):
+     the files it lists, and the choices that put none back left out when it lists none or fails. Picking another mode
+     than the one staged stages that one before committing. */
+  async function rewindChoosing(id, e, chat, target, mid, modes, staged = null) {
+    const codeMode = modes.find(rewinding.touchesCode) || '';
+    let error = '';
+    if (codeMode && !staged) {
+      try { staged = await backend.rewindStage(id, mid, { mode: codeMode }); } catch (err) { error = `Couldn\u2019t check the code changes: ${(err && err.message) || err}`; }
+    }
+    const ask = rewinding.choiceConfirmation({ modes, staged, error, cwd: cwdOfConversation(id) });
+    const clear = () => (staged ? backend.rewindClear(id).catch((err) => log(`clearing the staged rewind of ${id}: ${(err && err.message) || err}`)) : Promise.resolve());
+    if (!ask.buttons.length) { await clear(); throw new Error(error || 'Nothing in this conversation can be rewound to here.'); }
+    const one = ask.buttons.length === 1;
+    const pick = await showModal('warning', ask.message, ask.detail, ...(one ? [REWIND] : ask.buttons.map((b) => b.label)));
+    const chosen = one ? (pick === REWIND ? ask.buttons[0] : null) : ask.buttons.find((b) => b.label === pick) || null;
+    if (!chosen) { await clear(); log(`rewind of ${id} cancelled`); return false; }
+    if (!staged || chosen.mode !== codeMode) {
+      await clear();
+      staged = await backend.rewindStage(id, mid, { mode: chosen.mode });
+    }
+    return rewound(id, e, chat, target, mid, chosen.mode, staged);
+  }
+
+  /* Rewind code to here: the files go back as they were before the message, once the user has seen which; the
+     conversation stays. */
+  async function rewindCode(id, e, chat, target, mid) {
+    const staged = await backend.rewindStage(id, mid, { mode: 'code' }).catch((err) => { throw new Error(`Couldn\u2019t rewind code: ${(err && err.message) || err}`); });
+    const ask = rewinding.codeConfirmation(staged, { cwd: cwdOfConversation(id) });
+    const pick = ask.button ? await showModal('warning', ask.message, ask.detail, ask.button) : await showModal('info', ask.message, ask.detail);
+    if (!ask.button || pick !== ask.button) {
+      await backend.rewindClear(id).catch((err) => log(`clearing the staged rewind of ${id}: ${(err && err.message) || err}`));
+      return false;
+    }
+    return rewound(id, e, chat, target, mid, 'code', staged);
+  }
+
+  /* Codex's Undo on a turn's change card: that turn's changes go back at once, as Codex's panel undoes them, and
+     the page says so; a folder outside git, or a turn with nothing left to undo, is told and nothing changes. */
+  async function undoTurn(id, chat, mid, turnId) {
+    let staged;
+    try { staged = await backend.rewindStage(id, mid, { mode: 'code', ...(turnId ? { turnId } : {}) }); } catch (err) { throw new Error(`Failed to revert changes: ${(err && err.message) || err}`); }
+    const clear = () => backend.rewindClear(id).catch((err) => log(`clearing the staged undo of ${id}: ${(err && err.message) || err}`));
+    if (staged.tracked === false) { await clear(); throw new Error('Undo requires a Git repository. This action only works when running in a Git repository.'); }
+    if (!staged.files.length) { await clear(); throw new Error('No changes reverted'); }
+    try { await backend.rewindCommit(id); } catch (err) { throw new Error(`Failed to revert changes: ${(err && err.message) || err}`); }
+    log(`undid the changes of turn ${turnId || '?'} of ${id}: ${staged.files.length} files`);
+    chat.post({ type: 'note', text: 'Changes reverted' });
+    return true;
+  }
+
+  /* Carries out the staged rewind and shows what is left: the conversation redrawn with the message back in the box,
+     or for 'code' the conversation as it was and Claude Code's line that the code went back. An engine that goes on in
+     a new conversation (commit gives its id) has that one open in place of this one, its message in the box. */
+  async function rewound(id, e, chat, target, mid, mode, staged) {
+    const r = await backend.rewindCommit(id);
+    const putBack = rewinding.touchesCode(mode) && staged && staged.restored !== true && staged.files.length > 0;
+    if (r && typeof r === 'object' && typeof r.id === 'string' && r.id && r.id !== id) {
+      if (r.cwd) folders.set(r.id, r.cwd);
+      if (mode !== 'code' && target.text) drafts.set(r.id, target.text);
+      log(`rewound ${id} to before ${mid} (${mode}); it goes on as ${r.id}`);
+      const inSidebar = sidebar.current() === id;
+      if ((await openSession(r.id, inSidebar ? 'sidebar' : 'tab')) && !inSidebar) await closeShown(id);
+      if (putBack) tell(rewinding.CODE_DONE);
+      return true;
+    }
+    if (mode === 'code') {
+      log(`rewound the code of ${id} to before ${mid}`);
+      chat.post({ type: 'note', text: rewinding.CODE_DONE });
+      return true;
+    }
+    const events = await e.conversation.reload();
+    chat.rewindView(target.itemId, historyFor(events).events, target.text);
+    if (putBack) chat.post({ type: 'note', text: rewinding.CODE_DONE });
+    log(`rewound ${id} to before ${mid} (${mode})`);
+    return true;
   }
 
   /* A copy of the whole conversation `id`, opened in a tab of its own: { id, opened }, or null when its engine cannot

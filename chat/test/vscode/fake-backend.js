@@ -22,6 +22,10 @@
  * its own, never with the script's next turn. A supervisor's notice or hand-off gets a
  * short reply too.
  * With AGENT_TOWER_CHAT_FAKE_PLAIN=1, for a window test with several agents, a new session has no demo turns.
+ * AGENT_TOWER_CHAT_FAKE_REWIND, with DEMO, plays an engine whose rewind offers more than OpenCode's (src/engines/contract.js
+ * rewindModes): a comma-separated list of 'both', 'conversation' and 'code', and 'forks' among them for one that goes on
+ * in a new conversation, as Claude Code's panel does. Its staging only works out what goes back, as Claude Code's does:
+ * the files go back when the rewind is committed. It can also fork from before a message, with the files or without.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -41,6 +45,9 @@ const MODELS = [
 ];
 
 const DEMO = process.env.AGENT_TOWER_CHAT_FAKE_DEMO === '1';
+const REWIND_LIST = DEMO ? String(process.env.AGENT_TOWER_CHAT_FAKE_REWIND || '').split(',').map((x) => x.trim()).filter(Boolean) : [];
+const REWIND_MODES = REWIND_LIST.filter((m) => ['both', 'conversation', 'code'].includes(m));
+const REWIND_FORKS = REWIND_LIST.includes('forks');
 const SLOW_MS = 400;
 const COMMANDS = [
   { name: 'compact', description: 'Summarize the conversation to make room in the context window' },
@@ -440,6 +447,26 @@ function retried(fn) {
   }
 }
 
+/* The files the turns of `s` from its user message `messageId` onward wrote, each with the text it had before the first
+   of them: [file, before]. */
+function laterWrites(s, messageId) {
+  const order = s.events.filter((e) => e.type === 'userMessage' && e.messageId).map((e) => e.messageId);
+  const at = order.indexOf(messageId);
+  if (at < 0) return null;
+  const later = new Set(order.slice(at));
+  const first = new Map();
+  for (const w of s.writes || []) if (later.has(w.msg) && !first.has(w.file)) first.set(w.file, w.before);
+  return [...first];
+}
+
+/* The events of `s` before the turn of its user message `messageId`. */
+function eventsBefore(s, messageId) {
+  const at = s.events.findIndex((e) => e.type === 'userMessage' && e.messageId === messageId);
+  let from = at;
+  for (let i = at; i >= 0; i--) if (s.events[i].type === 'turnStart') { from = i; break; }
+  return s.events.slice(0, Math.max(0, from));
+}
+
 function createOpenCode() {
   const file = path.join(process.env.AGENT_TOWER_CHAT_HOME || '/tmp', 'fake-backend.json');
   const read = () => { try { return JSON.parse(retried(() => fs.readFileSync(file, 'utf8'))); } catch (_) { return { sessions: {} }; } };
@@ -469,6 +496,73 @@ function createOpenCode() {
   }
 
   const putBack = (file, text) => { if (text === null) fs.rmSync(file, { force: true }); else fs.writeFileSync(file, text); };
+
+  /* AGENT_TOWER_CHAT_FAKE_REWIND's engine (see the top of this file): its rewind and fork calls, in place of OpenCode's. */
+  function choosingRewind() {
+    const lines = (text) => (text == null ? 0 : String(text).split('\n').filter((l, i, a) => l || i < a.length - 1).length);
+    const listed = (s, pairs) => pairs.map(([file, before]) => {
+      const now = readText(file);
+      return { file: path.relative(s.cwd, file), status: before === null ? 'deleted' : now === null ? 'added' : 'modified', additions: lines(before), deletions: lines(now), patch: '' };
+    });
+    const copyBefore = (db, s, messageId) => {
+      const now = Date.now();
+      const copy = { ...s, id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: s.title ? `${s.title} (fork)` : '', createdAt: now, lastActiveAt: now,
+        lastUserAt: 0, lastReplyAt: 0, cost: 0, tokensIn: 0, tokensOut: 0, viewed: 0, archived: 0, forkOf: s.id, events: eventsBefore(s, messageId), writes: [] };
+      delete copy.staged;
+      db.sessions[copy.id] = copy;
+      return copy;
+    };
+    return {
+      rewindModes: () => REWIND_MODES.slice(),
+      async rewindStage(id, messageId, opts = {}) {
+        const mode = opts && opts.mode ? String(opts.mode) : 'conversation';
+        if (!REWIND_MODES.includes(mode)) throw Object.assign(new Error(`This conversation cannot rewind ${mode}.`), { code: 'unsupported' });
+        const { db, s } = session(id);
+        const pairs = laterWrites(s, messageId);
+        if (!pairs) throw new Error(`no message ${messageId} in ${id}`);
+        s.staged = { messageId, mode, pairs: mode === 'conversation' ? [] : pairs, turnId: opts.turnId || '' };
+        write(db);
+        if (mode === 'conversation') return { messageId, tracked: true, files: [], conversationOnly: true, ...(REWIND_FORKS ? { forks: true } : {}) };
+        return { messageId, tracked: true, files: listed(s, pairs), ...(REWIND_FORKS && mode !== 'code' ? { forks: true } : {}) };
+      },
+      async rewindClear(id) {
+        const { db, s } = session(id);
+        delete s.staged;
+        write(db);
+      },
+      async rewindCommit(id) {
+        const { db, s } = session(id);
+        const st = s.staged;
+        if (!st) throw new Error(`nothing staged for ${id}`);
+        for (const [file, before] of st.pairs) putBack(file, before);
+        delete s.staged;
+        if (st.mode === 'code') { write(db); changed(id); return undefined; }
+        if (REWIND_FORKS) {
+          const copy = copyBefore(db, s, st.messageId);
+          write(db);
+          changed(copy.id);
+          return { id: copy.id, cwd: copy.cwd };
+        }
+        const gone = new Set(s.events.slice(eventsBefore(s, st.messageId).length).filter((e) => e.type === 'userMessage').map((e) => e.messageId));
+        s.events = eventsBefore(s, st.messageId);
+        s.writes = (s.writes || []).filter((w) => !gone.has(w.msg));
+        write(db);
+        changed(id);
+        return undefined;
+      },
+      canForkBefore: () => true,
+      async forkBefore(id, messageId, opts = {}) {
+        const { db, s } = session(id);
+        const pairs = laterWrites(s, messageId);
+        if (!pairs) throw new Error(`no message ${messageId} in ${id}`);
+        const copy = copyBefore(db, s, messageId);
+        if (opts && opts.code === true) for (const [file, before] of pairs) putBack(file, before);
+        write(db);
+        changed(copy.id);
+        return { id: copy.id, cwd: copy.cwd, title: copy.title };
+      },
+    };
+  }
 
   function handle(saved) {
     /* OpenCode 2 loads a session on the effort its last turn ran with, as a recorded session/load answer shows. */
@@ -739,6 +833,8 @@ function createOpenCode() {
     async userMessages(id) {
       return session(id).s.events.filter((e) => e.type === 'userMessage' && e.messageId).map((e) => ({ id: e.messageId, text: String(e.text || ''), at: e.at || 0 }));
     },
+    /* In place of the calls above when it plays an engine with more choices. */
+    ...(REWIND_MODES.length ? choosingRewind() : {}),
     info: () => ({ path: '/fake/opencode', version: { major: 2, minor: 0, patch: 0, text: '2.0.0-fake' }, pid: process.pid, agent: { name: 'fake' } }),
     dataPaths: async () => ({ db: file }),
     mcpList: async () => 'No MCP servers configured (the fake backend has none)',

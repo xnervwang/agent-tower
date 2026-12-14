@@ -26,7 +26,11 @@
  *              slash menu above the agent's own ('commands' { page }); picking one sends 'pageCommand' { name } to
  *              runPageCommand(name). One with `args: true` takes the words typed after it, sent as 'pageCommand'
  *              { name, text } to runPageCommand(name, text)
- *   rewind     back to before a user message
+ *   rewind     back to before a user message: (target, how) with `how` { mode: 'code' } for Rewind code to here, and
+ *              { mode: 'code', turnId, undo: true } for the Undo on a turn's change card (`target` the user message the
+ *              turn answered). What a rewind can take back comes later, with setRewindModes(modes)
+ *              (src/engines/contract.js rewindModes): the page offers Rewind code to here, Fork session and rewind code
+ *              and the Undo once it has 'code', and the forkFrom callback then takes `code: true`
  *   info       the conversation's ids and paths, for the info box
  *   sound      whether the page chimes; the caller keeps the setting
  *   loadImage  reads a local image a reply shows and sends it back as a data: URL, so the page's resource roots never
@@ -403,7 +407,7 @@ class ChatPanel {
    *     openConversation?(target: { sourceId: string, sessionId: string, title: string }): unknown },
    *   onTimeZone?: (zone: string) => void,
    *   onPage?: () => void, called on every message from the page,
-   *   rewind?: (target: { itemId: string, messageId: string, text: string, ordinal: number }) => unknown,
+   *   rewind?: (target: { itemId: string, messageId: string, text: string, ordinal: number }, how?: { mode?: string, turnId?: string, undo?: boolean }) => unknown,
    *   info?: () => (Array<{ label: string, value: string }> | Promise<Array<{ label: string, value: string }>>),
    *   sound?: { on(): boolean, set(on: boolean): unknown },
    *   loadImage?: (src: string) => Promise<{ ok: true, dataUrl: string } | { ok: false, reason: string }>,
@@ -450,6 +454,8 @@ class ChatPanel {
     this.onTimeZone = typeof opts.onTimeZone === 'function' ? opts.onTimeZone : null;
     this.onPage = typeof opts.onPage === 'function' ? opts.onPage : null;
     this.rewind = typeof opts.rewind === 'function' ? opts.rewind : null;
+    /* What a rewind of the conversation can take back, once its engine has said (setRewindModes). */
+    this.rewindModes = [];
     this.info = typeof opts.info === 'function' ? opts.info : null;
     this.sound = opts.sound && typeof opts.sound.on === 'function' ? opts.sound : null;
     this.loadImage = typeof opts.loadImage === 'function' ? opts.loadImage : null;
@@ -1166,12 +1172,42 @@ ${hl}<script src="${media('kit.js')}"></script>
     const a = this.read('attachments', {});
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
+      rewindModes: this.rewind ? this.rewindModes.slice() : [],
+      /* Where putting back the code alone is offered: Codex's panel has it as Undo on a turn's change card, Claude
+         Code's as Rewind code to here in a message's menu. */
+      codeRewind: this.rewind && this.rewindModes.includes('code') ? (this.conversation.engine === 'codex' ? 'undo' : 'menu') : '',
       detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function',
       implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch,
       cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd, queue: this.takesQueue(),
       editMessage: typeof this.conversation.editMessage === 'function', goal: typeof this.conversation.setGoal === 'function',
       reviewBranches: this.conversation.engine === 'codex', contextUsage: typeof this.conversation.contextUsage === 'function' });
     this.postIdeContext();
+  }
+
+  /* What a rewind of the conversation can take back (contract.js rewindModes), for the page's offers. */
+  setRewindModes(modes) {
+    const known = ['both', 'conversation', 'code'];
+    const next = known.filter((m) => Array.isArray(modes) && modes.includes(m));
+    if (next.join() === this.rewindModes.join()) return;
+    this.rewindModes = next;
+    if (this.ready) this.postCaps();
+  }
+
+  /* The user message a turn's change card answers: the one of its turn, else the last before the card. */
+  turnMessage(itemId) {
+    const at = this.state.items.findIndex((it) => it.id === itemId);
+    if (at < 0) return null;
+    const card = this.state.items[at];
+    let found = null;
+    let ordinal = -1;
+    for (let i = 0; i < this.state.items.length; i++) {
+      const it = this.state.items[i];
+      if (it.kind !== 'user') continue;
+      ordinal += 1;
+      if (i < at && !it.synthetic) found = { item: it, ordinal };
+      if (card.turn && it.turn === card.turn && !it.synthetic) return { item: it, ordinal, card };
+    }
+    return found ? { ...found, card } : null;
   }
 
   /* Asks the conversation what fills its context window and gives the view the answer as a `context` event. One request
@@ -1598,8 +1634,22 @@ ${hl}<script src="${media('kit.js')}"></script>
         const found = this.rewind && this.userItem(String(msg.itemId || ''));
         if (!found) break;
         if (this.state.status !== 'idle') { this.showError(new Error('Stop the turn or wait for it to end before rewinding.')); break; }
-        Promise.resolve().then(() => this.rewind({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal }))
+        const how = msg.mode === 'code' && this.rewindModes.includes('code') ? { mode: 'code' } : undefined;
+        Promise.resolve().then(() => this.rewind({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal }, how))
           .catch((err) => this.showError(err));
+        break;
+      }
+      /* Undo on a turn's change card, as Codex's panel has it: that turn's changes go back, the conversation stays.
+         The page hears 'undone' { itemId, ok }. */
+      case 'undoTurn': {
+        const itemId = String(msg.itemId || '');
+        const done = (ok) => this.post({ type: 'undone', itemId, ok });
+        const found = this.rewind && this.rewindModes.includes('code') ? this.turnMessage(itemId) : null;
+        if (!found) { done(false); break; }
+        if (this.state.status !== 'idle') { this.showError(new Error('Stop the turn or wait for it to end before undoing its changes.')); done(false); break; }
+        Promise.resolve().then(() => this.rewind({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal },
+          { mode: 'code', turnId: String(found.card.turn || ''), undo: true }))
+          .then((ok) => done(ok === true), (err) => { this.showError(err); done(false); });
         break;
       }
       case 'info':
@@ -1685,7 +1735,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (this.state.status !== 'idle') { this.showError(new Error('Stop the turn or wait for it to end before forking.')); break; }
         /* From a reply's Fork from here (`branch`), the copy before the next message of the user's, without it. */
         Promise.resolve().then(() => this.forkFrom({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal,
-          ...(msg.branch === true ? { branch: true } : {}) }))
+          ...(msg.branch === true ? { branch: true } : {}), ...(msg.code === true && this.rewindModes.includes('code') ? { code: true } : {}) }))
           .catch((err) => this.showError(err));
         break;
       }
