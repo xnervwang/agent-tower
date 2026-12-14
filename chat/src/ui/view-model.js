@@ -107,7 +107,7 @@
  */
 const messageLine = require('../shared/message-line');
 const supervisorLine = require('../shared/supervisor-line');
-const { isNotice } = require('../notices');
+const { isNotice, noticeParts } = require('../notices');
 
 const MAX_SHOWN = 20000;
 /* OpenCode's tools that start a subagent. */
@@ -1155,7 +1155,9 @@ function reduce(s, ev, now) {
       const by = woke ? before : (peer || (!from && isNotice(text))) && before !== 'user' ? 'message' : 'user';
       /* A message the user wrote, or a supervisor sent for them, answers the questions the agent left in its reply. */
       if (!woke && !peer && (from || !isNotice(text))) s = answerAsks(s, text, at);
-      const r = append({ ...s, queued, lastAt: at }, item);
+      /* A notice or a hand-off an extension sent is not the user's: the page folds it to a line, as an aside. */
+      const notice = !woke && !from && !peer ? noticeParts(text) : null;
+      const r = append({ ...s, queued, lastAt: at }, notice ? { kind: 'aside', turn: item.turn, at, label: notice.label, text: clip(notice.text) } : item);
       if (s.turn) return { ...r.s, turnBy: by };
       return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
     }

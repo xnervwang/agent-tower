@@ -1753,6 +1753,8 @@ function start(context, log, gate, channel, core) {
     dir: () => workplan.planDir(),
     ids: () => manager.ids(),
     title: (id) => { const s = manager.snapshot(id); return s ? plainTitle(s.title) : ''; },
+    /* A Claude Code or Codex conversation's supervisors are under that agent's source. */
+    sourceOf: (id) => { const a = engineAgents.AGENTS.find((x) => x.engine === backend.engineOf(id)); return a ? a.id : ''; },
     log,
   });
   subs.push(stewards, manager.onDidChange(() => stewards.opened()));

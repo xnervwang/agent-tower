@@ -106,6 +106,8 @@ function writeJson(file, body) {
  *   dir()        the plans folder
  *   ids()        the conversations open in this window
  *   title(id)    its title now, or ''
+ *   sourceOf(id) optional: the source a conversation open here belongs to in Agent Tower, for supervisorsOf(): a Claude
+ *                Code or Codex conversation's is that agent's; without it, or for an OpenCode one, this extension's
  *   log(line)    optional
  *   now()        optional
  *   watch        optional: fs.watch's stand-in
@@ -160,14 +162,14 @@ function createStewards(deps) {
     return { lead: list.length ? leadOf(list[0]) : null, watched: list.length > 0 };
   }
 
-  function everyone(id) {
+  function everyone(id, source = ownId.current()) {
     let list = [];
     if (has('stewardList', 'stewardsOf')) {
-      try { const got = core.stewardsOf(ownId.current(), id); list = Array.isArray(got) ? got.slice(0, MAX_LISTED).filter(usable) : []; } catch (_) { list = []; }
+      try { const got = core.stewardsOf(source, id); list = Array.isArray(got) ? got.slice(0, MAX_LISTED).filter(usable) : []; } catch (_) { list = []; }
     }
     if (has('stewards', 'stewardOf')) {
       let s = null;
-      try { s = core.stewardOf(ownId.current(), id); } catch (_) { s = null; }
+      try { s = core.stewardOf(source, id); } catch (_) { s = null; }
       if (usable(s) && !list.some((e) => same(e, s))) list.push(s);
     }
     return list;
@@ -299,7 +301,9 @@ function createStewards(deps) {
     /* everyone(id) as `<sourceId>:<sessionId>` keys; none before attach(). */
     supervisorsOf(id) {
       if (!core || gone || typeof id !== 'string' || !id) return [];
-      return everyone(id).map((s) => `${s.sourceId}:${s.sessionId}`);
+      let source = '';
+      try { source = typeof deps.sourceOf === 'function' ? String(deps.sourceOf(id) || '') : ''; } catch (_) { source = ''; }
+      return everyone(id, source || ownId.current()).map((s) => `${s.sourceId}:${s.sessionId}`);
     },
     onDidChange(fn) { moved.add(fn); return { dispose: () => moved.delete(fn) }; },
     /* Call when the conversations open here change. */
