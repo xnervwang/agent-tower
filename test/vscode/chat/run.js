@@ -2288,7 +2288,9 @@ async function main() {
               const box = r && r.querySelector('.image-missing.image-off');
               return box && !r.querySelector('img.reply-image') ? box.innerText : null;
             }), 15000);
-            check(!!off && /red square/.test(off) && off.includes(square), 'with agentTower.chat.replyImages off the image shows as its words and its path', { off });
+            /* A drive path in a link reaches the page with forward slashes (driveSlashes in chat/media/composer.js). */
+            const shownSquare = process.platform === 'win32' ? square.replace(/\\/g, '/') : square;
+            check(!!off && /red square/.test(off) && off.includes(shownSquare), 'with agentTower.chat.replyImages off the image shows as its words and its path', { off });
             await shot('18c-reply-image-off', { features: ['images in replies'],
               expect: 'The last reply shows, in place of the red square, a box with a dashed border holding "red square" and under it the image\'s path in the editor\'s font, dimmed.',
               part: '#workbench\\.parts\\.editor' });
