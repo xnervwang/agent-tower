@@ -108,7 +108,6 @@ const { removeThreadPlan } = require('../workplan');
 const { renameRecorded } = require('./rename-record');
 const { activityOfRow } = require('./codex-listed');
 const { noteCodexTitles } = require('./codex-titles');
-const { noteClaudeTitles } = require('./claude-titles');
 const { dropConversation: dropCodexPastes } = require('./codex-files');
 const codexDeliver = require('../../../src/agent-host/codex-deliver');
 
@@ -558,8 +557,6 @@ function createEngineSource(agent, deps) {
     if (typeof deps.noted === 'function') { try { deps.noted(lastRows); } catch (e) { log(`noting the rows failed: ${(e && e.message) || e}`); } }
     /* Who gave each Codex conversation its title, beside its plan, as Codex's own list records it (codex-titles.js). */
     if (agent.engine === 'codex' && deps.records) { try { noteCodexTitles(deps.records, lastRows); } catch (e) { log(`recording the titles failed: ${(e && e.message) || e}`); } }
-    /* And each Claude Code conversation's, as Claude Code's list gives it (claude-titles.js). */
-    if (agent.engine === 'claude' && deps.records) { try { noteClaudeTitles(deps.records, lastRows); } catch (e) { log(`recording the titles failed: ${(e && e.message) || e}`); } }
     const sessions = (Array.isArray(rows) ? rows : [])
       /* A row may come without `engine`; backend.engineOf() has it from the listing. */
       .filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine)
