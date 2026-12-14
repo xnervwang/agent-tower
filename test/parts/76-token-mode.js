@@ -274,7 +274,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     oc.close();
   }
   {
-    const a = host({ memento: earlier({ 'agentTower.oldSettingsAdopted': true }), config: { 'codexPlus.conversationBrief': true } });
+    const a = host({ memento: earlier(), config: { 'codexPlus.conversationBrief': true } });
     await wait(20);
     eq([a.control.state.configWrites, a.memento.get(choice.START_KEY), a.control.state.said.length], [[], 'migrated', 0],
       'with every feature setting at its default, or set to it, nothing is written');

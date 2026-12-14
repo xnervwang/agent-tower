@@ -60,13 +60,6 @@ function activate(context) {
     const tokenChoice = require('./src/token-choice');
     const agentTower = host.start(context, log, { views: views.create, limit: limit.create, tokenMode: tokenChoice.create, chat: true });
     const chat = startChat(context, agentTower, log);
-    const adopt = () => require('./src/old-settings').adopt(vscode, context).then((written) => {
-      for (const [key, scope, value] of written) if (log) log.appendLine(`took over ${key} = ${value} (${scope}) from the old Claude Code extension's setting`);
-    }, (e) => { if (log) log.appendLine(`taking over old settings: ${(e && e.message) || e}`); });
-    if (vscode.workspace.isTrusted !== false) adopt();
-    else if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') {
-      context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => adopt()));
-    }
     /* `chat`: the chat pages' handle for the window tests, there only while they ask for it. */
     return chat === undefined ? { agentTower } : { agentTower, chat };
   } catch (e) {

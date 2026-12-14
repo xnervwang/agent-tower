@@ -7,8 +7,8 @@
  * The parts of the token mode that only Agent Tower has; src/token-mode.js is the part every extension shares.
  *
  * An earlier install is told from a first one by whether globalState holds anything at start: every earlier version
- * wrote agentTower.hadDependents once an extension using it was installed, and agentTower.oldSettingsAdopted in its first
- * trusted window. So create() must run before src/host.js first looks for dependents, which writes the first of those.
+ * wrote agentTower.hadDependents once an extension using it was installed. So create() must run before src/host.js first
+ * looks for dependents, which writes it.
  */
 const tokenMode = require('./token-mode');
 const { claimAsk } = require('./request-limit');
@@ -20,7 +20,7 @@ const switchRecord = require('./switch-record');
    have been looked at. */
 const START_KEY = 'agentTower.tokenModeStart';
 /* What an earlier version can have written, looked for one by one when the memento cannot list its keys. */
-const EARLIER_KEYS = ['agentTower.hadDependents', 'agentTower.oldSettingsAdopted', 'agentTower.toldAlone', 'agentTower.timeZone',
+const EARLIER_KEYS = ['agentTower.hadDependents', 'agentTower.toldAlone', 'agentTower.timeZone',
   'agentTower.webviewLimitAsked', 'agentTower.updateOffered'];
 const COMMAND = 'agentTower.chooseTokenMode';
 /* The handbook chapter on what each mode adds, which the first-install notice's Learn More opens. */
