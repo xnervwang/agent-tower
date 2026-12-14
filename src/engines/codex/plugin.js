@@ -19,7 +19,9 @@
  * The same plugin can be in Codex from another marketplace, agent-work-plan@<marketplace>, with the same hooks. While
  * config.toml has Codex load such a copy (otherCopies), nothing here has Codex load this one beside it: install and
  * setLoaded resolve to { skipped, others } without writing to Codex or staging anything, and the token mode does not
- * load it again. A conversation would otherwise run both copies' hooks, with two plans and two of every reminder.
+ * load it again. A conversation would otherwise run both copies' hooks, with two plans and two of every reminder. A
+ * copy no installed extension keeps any more, which an uninstalled extension left registered, has its registration
+ * taken out instead (plugin-strays.js, the engine's dropStrayPlugins).
  *
  * The marketplace is staged in <home>/.agent-tower/marketplace/codex/, one folder for every editor on the machine, since
  * config.toml is one for all of them; machines that share the home folder share it too, as they share config.toml and
@@ -44,6 +46,8 @@ const runtime = require('../../../chat/src/shared/python-runtime');
 const { startAppServer } = require('./app-server');
 const names = require('./plugin-names');
 const plans = require('./plugin-plans');
+/* The other copies of the plugin no installed extension keeps, and taking out their registration. */
+const strayCopies = require('./plugin-strays');
 
 const { MARKETPLACE, PLUGIN, PLUGIN_ID, planDir, cacheDir } = names;
 const SOURCE = path.join(__dirname, '..', '..', '..', 'chat', 'codex-plugin');
@@ -616,6 +620,8 @@ function create(api) {
       }),
       writePluginTimeZone: (o = {}) => writeClientZone(homeOfChannel(o), o.zone),
       uninstallPlugin: (o = {}) => on(o, (server, home) => uninstall({ server, home, agentTowerHome: aph(), source: src(o) })),
+      /* o.installed(id): whether extension `id` is installed; plugin-strays.js installedHere when not given. */
+      dropStrayPlugins: (o = {}) => on(o, (server) => strayCopies.dropStrays({ server, installed: o.installed || undefined, readConfig, otherCopies })),
       findPluginPython: () => findPython({ storage: ctx.storageDir }),
     },
   };

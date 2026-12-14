@@ -7,7 +7,8 @@
  * The Codex engine's ctx.codexSettings() (src/engines/codex/index.js), read anew on each call:
  *
  *   contextWindow, skillsListBudget, disabledSkills   agentTower.chat.codex.*, as they are
- *   followUpQueueMode    agentTower.chat.codex.followUpQueueMode, 'queue' or 'steer'
+ *   followUpQueueMode    agentTower.chat.codex.followUpQueueMode, 'queue' or 'steer'; its 'interrupt' is 'steer', as Codex's
+ *                        own page reads that value of its chatgpt.followUpQueueMode
  *   reviewDelivery       agentTower.chat.codex.reviewDelivery, 'inline' or 'detached'
  *   tellTimeZone         whether each message tells Codex the reader's time zone: agentTower.chat.tellCodexYourTimeZone
  *                        as the token mode has it
@@ -32,6 +33,10 @@ const KEYS = Object.freeze({
   detachedEndNotices: `${brand.prefix}.codex.detachedEndNotices`,
 });
 
+/* The follow-up behavior a value of agentTower.chat.codex.followUpQueueMode stands for: 'steer' for 'steer' and
+   'interrupt', else 'queue'. */
+const followUpModeOf = (v) => (v === 'steer' || v === 'interrupt' ? 'steer' : 'queue');
+
 /* Whether feature `id` of the token mode runs now for these pages' Codex conversations. */
 function runs(vscode, id) {
   const key = KEYS[id];
@@ -53,7 +58,7 @@ function codexSettings(vscode, { zone } = {}) {
     disabledSkills: c.get('codex.disabledSkills'),
     wakeUps: trusted && runs(vscode, 'wakeUps'),
     detachedEndNotices: trusted && runs(vscode, 'detachedEndNotices'),
-    followUpQueueMode: c.get('codex.followUpQueueMode') === 'steer' ? 'steer' : 'queue',
+    followUpQueueMode: followUpModeOf(c.get('codex.followUpQueueMode')),
     reviewDelivery: c.get('codex.reviewDelivery') === 'detached' ? 'detached' : 'inline',
     tellTimeZone: byMode !== null ? byMode : c.get('tellCodexYourTimeZone', true) !== false,
     ...(timeZone ? { timeZone } : {}),
@@ -76,4 +81,4 @@ function onDidChangeSettings(vscode, fn) {
   return { dispose: () => { for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } } } };
 }
 
-module.exports = { codexSettings, onDidChangeSettings, affects, KEYS };
+module.exports = { codexSettings, onDidChangeSettings, affects, followUpModeOf, KEYS };

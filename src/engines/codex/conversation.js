@@ -541,7 +541,7 @@ function createConversation(opts) {
       return;
     }
     emit(ev);
-  }, { now, modelId: () => (model ? `codex/${model}` : ''), effort: () => effort, solicited,
+  }, { now, modelId: () => (model ? `codex/${model}` : ''), effort: () => effort, solicited, cwd: () => String(thread.cwd || ''),
     /* A message of the user's answers the questions, but the text of a notice is not one. */
     userMessage: (text) => { if (!String(text || '').startsWith(NOTICE_HEAD)) asksOpen = false; },
     /* Every message this conversation sends carries a clientUserMessageId, and one Codex reports with a clientId is

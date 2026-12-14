@@ -63,7 +63,8 @@ test('the view has Download image, the zoom, the alt text and Previous and Next 
   assert.match(PAGE, /imageView\.prev\.hidden = list\.length < 2;/, 'a reply with one image has no paging');
   assert.match(PAGE, /const list = md \? \[\.\.\.md\.querySelectorAll\('img'\)\]\.filter\(\(x\) => x\.getAttribute\('src'\) && !x\.hidden\) : \[\];/, 'the images of its reply that are drawn');
   assert.match(PAGE, /else if \(e\.key === 'ArrowLeft' \|\| e\.key === 'ArrowRight'\) \{ e\.preventDefault\(\); showImageAt\(imageView\.at \+ \(e\.key === 'ArrowLeft' \? -1 : 1\)\); \}/);
-  assert.match(PAGE, /else if \(e\.key === '\+' \|\| e\.key === '=' \|\| e\.key === '-' \|\| e\.key === '0'\) \{ e\.preventDefault\(\); zoomImage\(e\.key === '0' \? 0 : e\.key === '-' \? -1 : 1\); \}/);
+  assert.match(PAGE, /else if \(e\.key === '\+' \|\| e\.key === '=' \|\| e\.key === '-' \|\| e\.key === '0'\) \{ e\.preventDefault\(\); if \(!CM \|\| CM\.viewerZoomKey\(\)\) zoomImage\(e\.key === '0' \? 0 : e\.key === '-' \? -1 : 1\); \}/,
+    'a Codex page has no zoom keys, as Codex\'s own (codex-messages.js)');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'saveImage', dataUrl, name: P\.imageFileName\(img\.dataset\.src \|\| img\.getAttribute\('src'\), dataUrl\) \}\);/);
   assert.match(PAGE, /put\(imageView\.pct, now > 0 \? `\$\{Math\.round\(now \* 100\)\}%` : ''\);/, 'the zoom in percent of its own size');
   assert.doesNotMatch(PAGE, /image-view-close/, 'still no close button, as Claude Code Plus has none');

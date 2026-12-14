@@ -8,14 +8,20 @@
  * from and written through the Codex engine (src/engines/codex/settings.js), so a change lands in Codex's config.toml
  * or AGENTS.md and holds in Codex's own panel and terminal too. Its sections:
  *
+ *   General           what Codex's General section sets, in this extension's own settings: App language (Auto detect:
+ *                     the pages follow VS Code), Review delivery, Show context usage, Send message and Follow-up
+ *                     behavior; read and written without Codex
  *   Configuration     config.toml, with Open config.toml
  *   Personalization   AGENTS.md (Codex instructions) with Save, and Codex's memories: Enable Codex memories, Allow
  *                     memories from tool-assisted chats, Delete Codex memories (after asking); left out when this Codex
  *                     has no memories feature
- *   MCP servers       config.toml's servers, each with its switch, and those plugins bring
- *   Hooks             the hooks of config.toml, the project and the plugins, each with its switch, and Trust for one
- *                     that is new or changed since it was trusted (after asking: a hook runs outside the sandbox)
- *   Plugins           the plugins of Codex's local marketplaces, each with its switch
+ *   MCP servers       config.toml's servers, each with its switch, and those plugins bring; tabs counting the plugins
+ *                     installed, the servers and the marketplaces, a search, Add server (config.toml)
+ *   Hooks             the hooks of config.toml, the project and the plugins, each source one line with its count and
+ *                     issues that opens to its hooks, each with its switch, and Trust for one that is new or changed
+ *                     since it was trusted (after asking: a hook runs outside the sandbox)
+ *   Plugins           the plugins Codex installed, each with its switch, and in Marketplace (Browse directory) the
+ *                     marketplaces' others; the same tabs and a search as MCP servers, Add (config.toml)
  *   Usage & billing   with a ChatGPT sign-in, the plan's limits with what is left and when each resets, the plan with View
  *                     plans, the credits and the gateway's spend limit, the usage resets with Use reset (asked twice on
  *                     the page, then spent once: the page gives the key a retry of that one attempt uses again) and
@@ -25,7 +31,8 @@
  * The tab is for one Codex: the one of the conversation it was opened from, or a channel's. With more than one channel
  * the page lets the user pick one. One tab at most; opening it again brings it to the front for the Codex asked for.
  *
- * Page messages: ready, read { section }, channel { name }, setMcp { name, enabled }, setHook { key, enabled },
+ * Page messages: ready, read { section }, peek { section } (read without making it the section shown), setGeneral { key,
+ * value }, openDocs { url }, channel { name }, setMcp { name, enabled }, setHook { key, enabled },
  * trustHooks { keys }, setPlugin { id, enabled }, saveInstructions { contents }, setMemories { enabled?,
  * fromToolAssisted? }, resetMemories, openConfig, openFile { path }, useReset { creditId?, key }, openPlans { url }. The host posts: target { channels, channel,
  * conversation, home }, section { section, data } or { section, error }, and notice { section, text } after a write
@@ -36,7 +43,19 @@ const crypto = require('crypto');
 
 const VIEW_TYPE = 'agentTower.codexSettings';
 const TITLE = 'Codex Settings';
-const SECTIONS = Object.freeze(['configuration', 'personalization', 'mcp', 'hooks', 'plugins', 'usage']);
+const SECTIONS = Object.freeze(['general', 'configuration', 'personalization', 'mcp', 'hooks', 'plugins', 'usage']);
+/* General's settings: the page's key, the setting and the values it takes. */
+const GENERAL = Object.freeze({
+  reviewDelivery: { key: 'codex.reviewDelivery', values: ['inline', 'detached'], fallback: 'inline' },
+  followUp: { key: 'codex.followUpQueueMode', values: ['queue', 'steer'], fallback: 'queue' },
+  contextMeter: { key: 'contextMeter', values: [true, false], fallback: true },
+});
+/* Send message's setting, and the older switch it falls back on while that setting is not there. */
+const ENTER = 'codex.composerEnterBehavior';
+const CTRL_ENTER = 'useCtrlEnterToSend';
+const SENDS = Object.freeze(['enter', 'cmdIfMultiline', 'cmdAlways']);
+/* Where Learn more of a section may go. */
+const DOCS = /^https:\/\/developers\.openai\.com\/codex\//;
 /* What each outcome of useLimitReset says, as Codex's page says the first. */
 const RESET_WORDS = Object.freeze({ reset: 'Usage limits reset', nothingToReset: 'Nothing to reset: none of the limits has been used',
   noCredit: 'No usage reset is available', alreadyRedeemed: 'That usage reset was used already' });
@@ -96,7 +115,7 @@ function createCodexSettings(deps) {
   const log = typeof deps.log === 'function' ? deps.log : () => {};
   let panel = null;
   let target = { sessionId: '', channel: '' };
-  let section = 'configuration';
+  let section = 'general';
   let off = null;
   /* The hooks as last read, for Trust: the page names hooks by key, and the hash trusted is the one read. */
   let hooksRead = [];
@@ -119,8 +138,37 @@ function createCodexSettings(deps) {
     post({ type: 'target', channels: names, channel, conversation: conv ? str(conv.title, 200) || true : '' });
   }
 
+  /* Whether this build of the extension has `key` among its settings. */
+  const declared = (key) => {
+    try { return Object.prototype.hasOwnProperty.call(require('../../../package.json').contributes.configuration.properties, `agentTower.chat.${key}`); } catch (_) { return false; }
+  };
+  const config = () => vscode.workspace.getConfiguration('agentTower.chat');
+  function general() {
+    const c = config();
+    const own = (g) => { const v = c.get(g.key, g.fallback); return g.values.includes(v) ? v : g.fallback; };
+    const three = declared(ENTER);
+    const set = three && typeof c.inspect === 'function' ? c.inspect(ENTER) : null;
+    const chosen = set && (set.globalValue !== undefined || set.workspaceValue !== undefined || set.workspaceFolderValue !== undefined) ? c.get(ENTER) : '';
+    return { reviewDelivery: own(GENERAL.reviewDelivery), followUp: own(GENERAL.followUp), contextMeter: own(GENERAL.contextMeter) !== false,
+      send: SENDS.includes(chosen) ? chosen : c.get(CTRL_ENTER, false) === true ? 'cmdAlways' : 'enter', threeSends: three, language: 'auto' };
+  }
+  async function setGeneral(key, value) {
+    const c = config();
+    const target = vscode.ConfigurationTarget ? vscode.ConfigurationTarget.Global : true;
+    try {
+      const g = GENERAL[key];
+      if (g) { if (g.values.includes(value)) await c.update(g.key, value, target); }
+      else if (key === 'send' && SENDS.includes(value)) {
+        if (declared(ENTER)) await c.update(ENTER, value, target);
+        else if (value !== 'cmdIfMultiline') await c.update(CTRL_ENTER, value === 'cmdAlways', target);
+      }
+    } catch (err) { post({ type: 'notice', section: 'general', text: messageOf(err) }); }
+    await read('general');
+  }
+
   async function read(name) {
     if (!SECTIONS.includes(name)) return;
+    if (name === 'general') { post({ type: 'section', section: name, data: general() }); return; }
     const e = engine();
     if (!e) { post({ type: 'section', section: name, error: 'Codex has not started in this window.' }); return; }
     const o = where();
@@ -176,6 +224,17 @@ function createCodexSettings(deps) {
       case 'read':
         if (SECTIONS.includes(msg.section)) { section = msg.section; await read(section); }
         break;
+      case 'peek':
+        if (SECTIONS.includes(msg.section)) await read(msg.section);
+        break;
+      case 'setGeneral':
+        await setGeneral(str(msg.key, 40), msg.value);
+        break;
+      case 'openDocs': {
+        const url = str(msg.url, 400);
+        if (DOCS.test(url)) await Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(url))).catch(() => {});
+        break;
+      }
       case 'channel': {
         const name = str(msg.name, 200);
         const names = deps.channels() || [];
@@ -329,9 +388,13 @@ function createCodexSettings(deps) {
       panel.iconPath = new vscode.ThemeIcon('settings-gear');
       panel.webview.html = html(panel.webview);
       panel.webview.onDidReceiveMessage((msg) => onMessage(msg).catch((err) => log(`Codex Settings: ${messageOf(err)}`)));
+      /* General shows this extension's settings: a change made in VS Code's Settings shows here too. */
+      const watch = vscode.workspace && typeof vscode.workspace.onDidChangeConfiguration === 'function'
+        ? vscode.workspace.onDidChangeConfiguration((e) => { if (panel && section === 'general' && e.affectsConfiguration('agentTower.chat')) read('general'); }) : null;
       panel.onDidDispose(() => {
         panel = null;
         unfollow();
+        if (watch) { try { watch.dispose(); } catch (_) { /* gone */ } }
       });
       post({ type: 'show', section });
       follow();
@@ -348,4 +411,4 @@ function createCodexSettings(deps) {
   };
 }
 
-module.exports = { createCodexSettings, trustEdits, trustDetail, writeError, VIEW_TYPE, SECTIONS, OVERRIDDEN, TRUST, DELETE, RESET_WORDS };
+module.exports = { createCodexSettings, trustEdits, trustDetail, writeError, VIEW_TYPE, SECTIONS, OVERRIDDEN, TRUST, DELETE, RESET_WORDS, GENERAL, SENDS };
