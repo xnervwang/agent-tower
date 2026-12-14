@@ -189,5 +189,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'title: "Fix the build", set automatically by its agent or extension at 2026-11-30 08:00 UTC.',
       'title: "Port the parser"; who set it is not recorded.', `title: "Fix the build", set by the user at ${utc(oAt)}; suggest a change instead of renaming it.`],
     'steward-peek.py begins with the title and who set it: the user (suggest instead), a supervisor (and the earliest next rename), the agent, or nobody recorded');
+    /* PYTHONIOENCODING stands for Windows, where Python encodes a pipe in the console's code page. */
+    const wide = '\u4fee\u6784\u5efa \u{1f527}';
+    record(mPlan, 'user', Date.parse('2026-11-30T08:00:00Z'), { title: wide });
+    const r = cp.spawnSync(python, ['-B', path.join(hooks, 'steward-peek.py'), M, data], { encoding: 'utf8', env: { ...env, PYTHONIOENCODING: 'cp1252' } });
+    eq([r.status, lf(r.stdout || '').split('\n')[0]], [0, `title: "${wide}", set by the user at 2026-11-30 08:00 UTC; suggest a change instead of renaming it.`],
+      'steward-peek.py prints a title outside ASCII in UTF-8 where Python would encode a pipe in another code page');
   }
 };
