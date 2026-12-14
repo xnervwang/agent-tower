@@ -781,3 +781,18 @@ test("the host's own account of the work left running, where it gives one, is ta
   assert.deepStrictEqual([s.background.map((b) => b.id), s.scheduled.map((x) => x.id)], [['detached:901:1'], ['aa']],
     'what the host keeps, not a command whose end the reloaded events lost');
 });
+
+test("the host's account also gives the claude --bg sessions and the subagents with a report that ended, which the map keeps", async () => {
+  const work = [{ type: 'background', id: 'aa11bb22', kind: 'session', title: 'bg one', status: 'done', state: 'done', result: 'BG-DONE', costPending: true, endedAt: 40, at: 41 },
+    { type: 'subagent', childId: 'toolu_1', title: 'Look for the bug', status: 'done', summary: 'REPORT-OK', at: 42 }];
+  const manager = createSessionManager({
+    info: async (id) => ({ id, cwd: '/w', status: 'idle' }),
+    makeConversation: async ({ id }) => { const c = fakeConversation(); c.id = id; c.engine = 'claude'; c.saved = { events: [] }; c.workLeft = () => work; return c; },
+    now: () => 5000,
+  });
+  await manager.open(A);
+  const s = manager.snapshot(A);
+  assert.deepStrictEqual([s.activity, s.background, s.ended.map((b) => [b.kind, b.id, b.state || b.status, b.result || b.summary, b.costPending === true])],
+    ['stopped', [], [['session', 'aa11bb22', 'done', 'BG-DONE', true], ['subagent', 'toolu_1', 'done', 'REPORT-OK', false]]],
+    'both are listed as ended, the session still waiting for its cost, and nothing runs');
+});

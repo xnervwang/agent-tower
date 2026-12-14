@@ -376,8 +376,9 @@ function createSessionManager(deps) {
       /* Opened while it waits for the answer to a question its reply left (turnRunning false). */
       if (e.state === 'waiting' && (info.turnRunning === false || conversation.turnRunning === false)) e.afterTurn = true;
       /* A Claude Code conversation opened again, as after a reload, while the conversation host kept it: no later event
-         repeats the work it left running. The host's own account of it (workLeft()) is taken where there is one,
-         else the events it gave so far (conversation.saved). */
+         repeats the work it left running, nor the claude --bg sessions and the subagents with a report that ended. The
+         host's own account of them (workLeft()) is taken where there is one, else the events it gave so far
+         (conversation.saved). */
       if (conversation.engine === 'claude') {
         let kept = null;
         try { kept = typeof conversation.workLeft === 'function' ? conversation.workLeft() : null; } catch (_) { kept = null; }
