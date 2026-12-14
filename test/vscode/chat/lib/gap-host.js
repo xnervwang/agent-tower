@@ -589,7 +589,7 @@ async function run(ctx) {
   check(!!bypass, 'with askPermissions off, the open tab\'s mode pill offers Bypass permissions instead of Ask before edits and Edit automatically', bypass || await pill());
   const tips = await f.evaluate(() => { const s = document.getElementById('mode'); return s ? { pill: s.title, option: (s.options[0] || {}).title || '' } : null; });
   const unasked = "OpenCode's own permission rules apply; by default, its build agent runs tools without asking";
-  check(!!tips && tips.pill === `Permission mode: Bypass permissions. ${unasked}` && tips.option === unasked,
+  check(!!tips && tips.pill === `${unasked} (Shift+Tab)` && tips.option === unasked,
     "the pill's hover text and the hover text of its Bypass permissions entry say OpenCode's own rules apply and its build agent runs tools unasked by default", tips);
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   await shot('host-11-bypass-permissions', { features: ['bypass permissions'], part: '#workbench\\.parts\\.editor',
