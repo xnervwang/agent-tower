@@ -538,7 +538,7 @@ test("the line on a turn the agent started by itself names the conversation's ag
   assert.equal(own('').text, 'OpenCode started this turn on its own, for a background subagent or command.', 'OpenCode without the action');
   assert.equal(own('opencode').text, 'OpenCode started this turn on its own, for a background subagent or command.');
   assert.equal(own('claude').text, 'Claude Code started this turn on its own, for a background task or a scheduled prompt.');
-  assert.equal(own('codex').text, 'Codex started this turn on its own, to keep working on its goal.');
+  assert.equal(own('codex'), undefined, 'Codex\'s panel draws a turn toward the goal with no line of its own');
   assert.equal(own('claude').unsolicited, true, 'the page can tell the line from other notices');
   assert.equal(vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'other' }).engine, 'opencode', 'an unknown agent changes nothing');
 });
@@ -579,7 +579,8 @@ test('a message that comes before its turn starts, as Codex sends it, belongs to
     { type: 'turnEnd', turnId: '', reason: 'error', error: { kind: 'unavailable', message: 'gone' }, at: T0 + 51 },
     { type: 'turnStart', turnId: 't4', at: T0 + 60, unsolicited: true }], s, T0 + 40);
   assert.equal(s.items.filter((it) => it.kind === 'user').pop().turn, null, 'a message whose turn failed to start stays out of the next one');
-  assert.equal(s.items[s.items.length - 1].unsolicited, true, 'and that turn is still announced as the agent\'s own');
+  assert.equal(s.turn && s.turn.id, 't4', 'the turn Codex began itself has started');
+  assert.equal(s.items.some((it) => it.turn === 't4'), false, 'with no line of its own, as on Codex\'s panel');
 });
 
 test("Claude Code's word that a background task ended is a line in the turn, not a message of the user's; its turn still chimes", () => {

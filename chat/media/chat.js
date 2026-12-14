@@ -1271,6 +1271,10 @@
     openMenu: (m) => { menu = m; renderMenu(); }, busy: () => !!head && head.status !== 'idle', now: () => hostNow(), secs: seconds,
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } } }) : null;
   if (CX) attachBtn.title = 'Add images and plugins';
+  /* A Codex page's file links, reply images and their larger view, a goal's message and long pastes, as Codex's own
+     panel draws them (codex-messages.js). */
+  const CM = AGENT === 'Codex' && window.CodexMessages ? window.CodexMessages.create({ el, icon, linkFile: P.linkFile, api, input,
+    render: () => renderAttachments(), note: (t) => showNote(t) }) : null;
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
@@ -1431,7 +1435,7 @@
   function linkFiles(target) {
     if (!P) return;
     for (const code of [...target.querySelectorAll('code')]) {
-      if (code.closest('pre, a')) continue;
+      if (CM || code.closest('pre, a')) continue;
       const ref = P.codePathRef(code.textContent);
       if (!ref || !fileOk(ref.path)) continue;
       const a = fileLink(ref);
@@ -1522,6 +1526,7 @@
     placeImages(target);
     linkConversations(target);
     linkFiles(target);
+    if (CM) CM.fileLinks(target);
     let block = 0;
     for (const pre of target.querySelectorAll('pre')) {
       const wrap = el('div', 'code');
@@ -3318,6 +3323,7 @@
     entry.item = item;
     switch (item.kind) {
       case 'user':
+        if (CM) item = entry.item = CM.userItem(item);
         entry.time.textContent = stamp(item.at);
         if (item.turn != null && item.at) turnSent.set(item.turn, item.at);
         showRewind(entry);
@@ -3742,7 +3748,7 @@
   }
   /* With agentTower.chat.replyImages off, an image shows as its words and its path, as Claude Code Plus shows one with its
      images turned off. */
-  const imageOff = (src, alt) => imageNote(IMG_DATA.test(src) ? '' : src, alt || 'Image', 'image-off');
+  const imageOff = (src, alt) => (CM ? CM.imageOff(src) : imageNote(IMG_DATA.test(src) ? '' : src, alt || 'Image', 'image-off'));
   function placeImages(target) {
     for (const img of [...target.querySelectorAll('img')]) {
       if (img.classList.contains('reply-image')) continue;
@@ -3750,7 +3756,7 @@
       let src = raw;
       try { src = decodeURI(raw); } catch (_) { /* as written */ }
       /* Decoded first: markdown-it writes a Windows path's backslashes as %5C. */
-      if (!caps.replyImages && C.imageKind(src, true) !== 'link') { img.replaceWith(imageOff(src, img.alt)); continue; }
+      if (!caps.replyImages && (CM ? !/^(?:https?:)?\/\//i.test(src) : C.imageKind(src, true) !== 'link')) { img.replaceWith(imageOff(src, img.alt)); continue; }
       const kind = C.imageKind(src, caps.replyImages);
       if (kind === 'data') continue;
       if (kind === 'link') {
@@ -3871,6 +3877,7 @@
     shown.addEventListener('load', () => paintZoom());
     document.body.append(box);
     imageView = { box, stage, shown, alt, count, pct, prev, next, download, list: [], at: 0, scale: 0 };
+    if (CM) CM.dressViewer(imageView, closeImage);
   }
   function openImage(img) {
     if (!imageView) buildImageView();
@@ -3898,6 +3905,7 @@
     imageView.next.hidden = list.length < 2;
     imageView.prev.disabled = i === 0;
     imageView.next.disabled = i === list.length - 1;
+    if (CM) CM.paintViewer(imageView, i, list.length);
     paintZoom();
   }
   /* 0 is fitted to the panel; any other scale draws the image at that many times its own size, scrolling past the
@@ -3940,7 +3948,7 @@
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeImage(); }
     else if (e.key === 'Tab') { e.preventDefault(); imageView.box.focus({ preventScroll: true }); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); showImageAt(imageView.at + (e.key === 'ArrowLeft' ? -1 : 1)); }
-    else if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') { e.preventDefault(); zoomImage(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); }
+    else if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') { e.preventDefault(); if (!CM || CM.viewerZoomKey()) zoomImage(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); }
     else if (/^[,.123]$/.test(e.key)) e.preventDefault();
   }, true);
   log.addEventListener('mouseover', (e) => {
@@ -4507,7 +4515,7 @@
   /* ---------- head ---------- */
 
   /* What the user attached to the message: images, and selections added with their button. */
-  const attached = () => images.length > 0 || selections.length > 0;
+  const attached = () => images.length > 0 || selections.length > 0 || (!!CM && CM.hasPastes());
   function paintSend() {
     const busy = !!head && head.status !== 'idle';
     const typed = !!input.value.trim() || attached();
@@ -5981,7 +5989,7 @@
       chip.append(el('span', 'chip-label', 'Selection'), el('span', 'att-name', sel.label), x);
       chips.push(chip);
     }
-    attachEl.replaceChildren(...chips);
+    attachEl.replaceChildren(...chips, ...(CM ? CM.pasteChips() : []));
     renderCtx();
     paintSend();
   }
@@ -6024,6 +6032,7 @@
   });
 
   input.addEventListener('paste', (e) => {
+    if (CM && CM.onPaste(e)) return;
     const items = [...((e.clipboardData && e.clipboardData.items) || [])];
     const files = items.filter((i) => i.kind === 'file' && /^image\//.test(i.type)).map((i) => i.getAsFile()).filter(Boolean);
     if (!files.length) return;
@@ -6399,7 +6408,9 @@
     const msg = { type: 'send', text };
     if (how && how.reverse === true) msg.reverse = true;
     const named = C.filesInText(text, picked);
-    const files = named.filter((f) => !f.startLine).map((f) => ({ path: f.path, name: f.name }));
+    /* A Codex message goes without the tokens of the selections that go with it as cards, and with its long pastes. */
+    if (CM) msg.text = CM.withoutTokens(text, named.filter((f) => f.startLine).map((f) => f.token));
+    const files = [...named.filter((f) => !f.startLine).map((f) => ({ path: f.path, name: f.name })), ...(CM ? CM.pasteFiles() : [])];
     const ranges = named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine }));
     const auto = autoItem();
     if (images.length) msg.images = images.map((i) => ({ mediaType: i.mediaType, data: i.data, name: i.name }));
@@ -6411,6 +6422,7 @@
     if (mentions.length) msg.mentions = mentions;
     api.postMessage(msg);
     recall.at = -1;
+    if (CM) CM.sent();
     input.value = '';
     images.length = 0;
     selections.length = 0;
@@ -7087,6 +7099,8 @@
         paintSend();
       }
       input.focus();
+    } else if (m.type === 'pastedFile') {
+      if (CM) CM.pasteAnswered(m);
     } else if (m.type === 'selection') {
       applySelection(m.label, m.context);
     } else if (m.type === 'selectionAdded' && m.item) {
