@@ -2087,6 +2087,8 @@ function start(context, log, gate, channel, core) {
            own row: the install, the hooks to trust (src/host/codex-work-plan.js planNotice). */
         onDidChangeHost: hostChanged.event,
         planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
+        /* Claude Code's plugin keeps a brief while the token mode gives it the plan and the brief. */
+        brief: (engine) => { if (engine !== 'claude') return false; const v = claudePlan.values(); return v.enabled === true && v.brief === true; },
         onDidChangePlanNotice: (fn) => {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
           return { dispose() { for (const s of subs) s.dispose(); } };

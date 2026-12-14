@@ -28,7 +28,8 @@
  *                  the conversation the sidebar shows
  *   focus          reported when a chat tab of one of these conversations comes to the front
  *   plans          the work plan plugin's data folder in that agent's home (Claude Code's configuration folder,
- *                  Codex's CODEX_HOME), as planDirFor() picks it
+ *                  Codex's CODEX_HOME), as planDirFor() picks it; 'brief' is listed while deps.brief(engine) says the
+ *                  plugin keeps one, so that a row of the Conversations view shows where the conversation stands
  *   answers        sent as a user message to a conversation open in this window; one waiting for an approval or an
  *                  answer to a form is refused, except that a Claude Code conversation takes the user's own answer then
  *                  as it takes what the user types in its box meanwhile, as Claude Code Plus types it in
@@ -89,6 +90,7 @@
  *   steward(sessionId)      optional: whether the conversation is a supervisor, for `steward: true` in its listing
  *   setModel(sessionId, args)  optional: src/host/set-model.js's setModel, for the 'setModel' feature
  *   planNotice(engine), onDidChangePlanNotice(fn)  optional: the row above that agent's plans, or null, and its change
+ *   brief(engine)           optional: whether that agent's conversations keep a brief in their plans now
  *   missingNoted(engine), onDidChangeMissingNoted(fn)  optional: whether the session list says that agent's program
  *                           is missing when it is (false leaves the row out), and its change
  *   log(line)
@@ -372,6 +374,7 @@ function createEngineSource(agent, deps) {
   };
 
   const open = () => deps.manager.list().filter((s) => mine(s.sessionId));
+  const briefOn = () => { try { return typeof deps.brief === 'function' && deps.brief(agent.engine) === true; } catch (_) { return false; } };
   /* Whether the conversation is a supervisor (deps.steward, the crowns of src/host/supervisor-marks.js). */
   const stewardOf = (id) => { try { return deps.steward ? deps.steward(id) === true : false; } catch (_) { return false; } };
   const messages = deps.messages && typeof deps.messages === 'object' ? deps.messages : null;
@@ -583,7 +586,7 @@ function createEngineSource(agent, deps) {
   const source = {
     protocol: PROTOCOL,
     get features() {
-      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(messages ? ['messages'] : []), ...(supervise ? ['supervise'] : []),
+      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(briefOn() ? ['brief'] : []), ...(messages ? ['messages'] : []), ...(supervise ? ['supervise'] : []),
         ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : []),
         ...(typeof deps.setModel === 'function' ? ['setModel'] : []),
         ...(typeof source.noteSeen === 'function' ? ['sessionSeen'] : []), ...(typeof source.importSessions === 'function' ? ['sessionImport'] : []),
