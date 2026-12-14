@@ -1415,8 +1415,18 @@ function createConversation(opts) {
   };
 
   /* The window's settings for Claude Code changed (ctx.onDidChangeSettings): the options say again what they offer
-     now, such as Bypass permissions as allowDangerouslySkipPermissions allows it. */
-  conv.settingsChanged = () => { emit({ type: 'options', options: conv.options() }); };
+     now, such as Bypass permissions as allowDangerouslySkipPermissions allows it. A conversation in Bypass permissions
+     that the settings no longer allow goes back to Ask before edits, as a page that shows it takes it back: a running
+     program is switched at once, which its turn running now heeds from its next tool call; one that does not run starts
+     so. */
+  conv.settingsChanged = () => {
+    if ((mode || initMode) === 'bypassPermissions' && !allowBypass()) {
+      mode = 'default';
+      try { if (typeof opts.onMode === 'function') opts.onMode('default'); } catch (_) { /* the engine's own */ }
+      if (proto && !proto.closed) { switchMode('default').catch(() => {}); return; }
+    }
+    emit({ type: 'options', options: conv.options() });
+  };
 
   /* Resolves when the process exits, or right away when none runs. */
   conv.stopped = () => (proc ? new Promise((resolve) => proc.onExit(() => resolve())) : Promise.resolve());
