@@ -165,11 +165,9 @@ body.cx-tl #log .tool.cx-call:hover .tool-summary {
     border-right: 1em solid #0000;
     animation: cx-reveal 1s linear both;
   }
-  /* Words that move are not drawn through their background (the shimmer's), which a page drawn without a GPU leaves
-     clear: they come in grey, without the band. */
+  /* Shimmering words that come in have the band pass over them meanwhile, from the handoff's start. */
   body:not(.vscode-reduce-motion) .cx-handoff > .cx-view > .cx-line-label.cx-shimmer {
-    background-image: none;
-    color: var(--muted) !important;
+    animation: cx-reveal 1s linear both, cx-sweep 3s steps(48, end) infinite;
   }
   body:not(.vscode-reduce-motion) .cx-receive {
     animation: cx-receive 0.2s ease-out both;

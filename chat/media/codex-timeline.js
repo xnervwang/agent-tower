@@ -1553,8 +1553,8 @@
       r.out.hidden = false;
       restartClass(r.slot, 'cx-handoff');
       if (withIcon && r.mark && !r.mark.hidden) { restartClass(r.mark, 'cx-receive'); restartClass(r.slot, 'cx-make-room'); }
-      /* The band's round starts with the handoff, as on Codex's page; codex-timeline.css draws the moving words without
-         it, so it is next seen a round later. */
+      /* The band passes with the handoff, as on Codex's page (codex-timeline.css starts it with the words coming in);
+         once they are in, the band goes on from there. */
       r.label.cxShineAt = clock();
       clearTimeout(r.handTimer);
       r.handTimer = later(() => {
