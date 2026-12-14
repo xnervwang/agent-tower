@@ -61,6 +61,10 @@ function fakeProgram() {
   let foreground = null;
   /* The commands an `fgkeep` turn left running in the background, by task id: their call's id. stop_task ends one. */
   const kept = new Map();
+  /* The tasks running in the background, by task id: what background_tasks_changed lists, whole, each time it changes,
+     as Claude Code sends it. */
+  const backgrounded = new Map();
+  const listChanged = () => out({ type: 'system', subtype: 'background_tasks_changed', tasks: [...backgrounded.values()], ...base() });
   if (process.env.FAKE_CLAUDE_LOG) {
     const env = {};
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'FAKE_CHANNEL', 'CLAUDE_CONFIG_DIR']) env[k] = process.env[k] === undefined ? null : process.env[k];
@@ -175,7 +179,8 @@ function fakeProgram() {
       });
       foreground = null;
       if (moved) {
-        out({ type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: taskId, task_type: 'local_bash', description: 'Build everything', start_time: Date.now() }], ...base() });
+        backgrounded.set(taskId, { task_id: taskId, task_type: 'local_bash', description: 'Build everything', start_time: Date.now() });
+        listChanged();
         out({ type: 'system', subtype: 'task_updated', task_id: taskId, patch: { is_backgrounded: true }, ...base() });
       }
       out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: moved ? `Command was manually backgrounded by user with ID: ${taskId}.` : 'built', is_error: false }] },
@@ -188,7 +193,8 @@ function fakeProgram() {
       else if (moved) {
         setTimeout(() => {
           out({ type: 'system', subtype: 'task_notification', task_id: taskId, tool_use_id: toolId, status: 'completed', summary: 'Background command "Build everything" completed (exit code 0)', output_file: '', ...base() });
-          out({ type: 'system', subtype: 'background_tasks_changed', tasks: [], ...base() });
+          backgrounded.delete(taskId);
+          listChanged();
         }, 300);
       }
       return undefined;
@@ -287,7 +293,8 @@ function fakeProgram() {
         kept.delete(req.task_id);
         out({ type: 'system', subtype: 'task_updated', task_id: req.task_id, patch: { status: 'killed' }, ...base() });
         out({ type: 'system', subtype: 'task_notification', task_id: req.task_id, tool_use_id: toolId, status: 'stopped', summary: 'Background command "Build everything" was stopped', output_file: '', ...base() });
-        out({ type: 'system', subtype: 'background_tasks_changed', tasks: [], ...base() });
+        backgrounded.delete(req.task_id);
+        listChanged();
       }
       ok({});
     } else if (req.subtype === 'get_context_usage') {
