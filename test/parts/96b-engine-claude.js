@@ -57,6 +57,8 @@ function fakeProgram() {
   let model = opt('--model') || process.env.FAKE_SETTINGS_MODEL || 'claude-fake-1';
   /* The effort set by --effort or apply_flag_settings; without one the program's own, medium. */
   let effortLevel = opt('--effort') || '';
+  /* The permission mode it was started in, or set later, which it says as the program does. */
+  let permissionMode = opt('--permission-mode') || 'default';
   /* The command a `fg` turn runs in the foreground, until it ends or background_tasks moves it. */
   let foreground = null;
   /* The commands an `fgkeep` turn left running in the background, by task id: their call's id. stop_task ends one. */
@@ -259,7 +261,7 @@ function fakeProgram() {
       setTimeout(() => ok({ commands: [{ name: 'review', description: 'Review the changes', argumentHint: '' }],
         models: [{ value: 'default', resolvedModel: 'claude-fake-1', displayName: 'Default', description: 'The default model', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high'] },
           { value: 'claude-fake-2', resolvedModel: 'claude-fake-2', displayName: 'Fake Two', description: 'Another model', supportsEffort: false }],
-        current_permission_mode: 'default', account: { apiProvider: 'firstParty' }, claude_code_version: '2.1.346', pid: process.pid }), Number(process.env.FAKE_SLOW_INIT) || 0);
+        current_permission_mode: permissionMode, account: { apiProvider: 'firstParty' }, claude_code_version: '2.1.346', pid: process.pid }), Number(process.env.FAKE_SLOW_INIT) || 0);
     } else if (req.subtype === 'set_model') {
       if (req.model === 'restricted') out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: 'Model "restricted" is restricted by your organization\'s settings.', error_code: 'restricted_by_org' } });
       else { model = req.model; ok({ model }); }
@@ -275,7 +277,7 @@ function fakeProgram() {
       if (Object.prototype.hasOwnProperty.call(s, 'effortLevel')) effortLevel = s.effortLevel || '';
       if (process.env.FAKE_CLAUDE_LOG) fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, flags: s }) + '\n');
       ok({});
-    } else if (req.subtype === 'set_permission_mode') ok({});
+    } else if (req.subtype === 'set_permission_mode') { permissionMode = req.mode || permissionMode; ok({}); }
     else if (req.subtype === 'background_tasks') {
       if (process.env.FAKE_NO_BACKGROUND) fail('Background tasks are disabled in this session.');
       else if (foreground && foreground.toolId === req.tool_use_id) { const f = foreground; foreground = null; ok({ backgrounded: true }); f.resolve(); }
@@ -317,7 +319,7 @@ function fakeProgram() {
     while (waiting.length) {
       const batch = waiting.splice(0);
       for (const m of batch.slice(0, -1)) replay(m);
-      out({ type: 'system', subtype: 'init', model, permissionMode: 'default', tools: ['Bash', 'Task', 'AskUserQuestion'], cwd: process.cwd(), ...base() });
+      out({ type: 'system', subtype: 'init', model, permissionMode, tools: ['Bash', 'Task', 'AskUserQuestion'], cwd: process.cwd(), ...base() });
       const last = batch[batch.length - 1];
       replay(last, batch.length > 1 ? batch.flatMap((m, n) => (m.message.content || []).map((b) => (b.type === 'text' && n < batch.length - 1 ? { ...b, text: `${b.text}\n` } : b))) : undefined);
       await turn(batch.map(textOf).join('\n'));
@@ -703,10 +705,10 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     ].join('\n') + '\n');
     const h = await S.historyOf(path.join(dir, `${D}.jsonl`));
     eq(h.map((e) => [e.type, e.text || e.delta || e.reason || e.summary || e.title || (e.type === 'usage' ? e.contextUsed : '')]),
-      [['turnStart', ''], ['userMessage', '/review the parser'], ['text', 'Looking.'], ['turnEnd', 'endTurn'], ['turnStart', ''], ['userMessage', 'Count to a million'], ['text', '1 2 3'],
+      [['turnStart', ''], ['userMessage', '/review the parser'], ['other', 'Reviewed.'], ['text', 'Looking.'], ['turnEnd', 'endTurn'], ['turnStart', ''], ['userMessage', 'Count to a million'], ['text', '1 2 3'],
         ['turnEnd', 'aborted'], ['compaction', 'Summary: counted to three.'], ['turnStart', ''], ['userMessage', 'What is this?'], ['text', 'A square.'], ['usage', 1000], ['turnEnd', 'endTurn'],
         ['title', 'Counting']],
-      'a slash command shows as typed without its output, a stopped turn ends as aborted, a compaction carries its summary, a turn that called the model ends with its usage, and the title closes the replay');
+      'a slash command shows as typed and its output as a line of its own, a stopped turn ends as aborted, a compaction carries its summary, a turn that called the model ends with its usage, and the title closes the replay');
     const img = h.find((e) => e.text === 'What is this?');
     const last = h.filter((e) => e.type === 'turnStart').pop();
     eq([img.attachments, last.modelId, last.effort], [[{ kind: 'image', name: 'image 1' }], 'claude/claude-y', 'high'], 'a message with an image lists it as an attachment, and a replayed turn names its model and effort');

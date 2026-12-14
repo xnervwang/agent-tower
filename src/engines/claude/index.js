@@ -224,6 +224,7 @@ function createEngine(ctx = {}) {
       program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
       onApplied: (a) => choices.keepShown(c.id, { model: keptModel(a.model), effort: EFFORTS.includes(a.effort) ? a.effort : '' }),
       onModelCommand: (name) => { choices.set(c.id, { model: keptModel(name) }); userDefault('model', keptModel(name) || undefined); },
+      onMode: (m) => { if (choices.get(c.id).mode) choices.set(c.id, { mode: m }); },
     });
     open.set(c.id, c);
     /* When the conversation last had a message: its transcript's last one (`o.since`), or a later one sent or answered

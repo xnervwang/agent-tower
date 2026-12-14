@@ -49,6 +49,13 @@
  * command, which applies to this process; once its turn has ended the program is asked again, and the model it then
  * applies is the conversation's, told to `onModelCommand(name)`.
  *
+ * ExitPlanMode's prompt is a `permission` whose request offers the choices of Claude Code's own plan card
+ * (planRequest()), and the conversation waits for a 'plan' meanwhile; an accepting choice switches the program's mode
+ * before the call is allowed. The mode option follows the mode the program says it runs in; before the program starts
+ * it shows the mode the settings start it in, and a mode chosen here that the started program does not run in is sent
+ * to it again. A slash command shows as the program starts on it, before what it says. sendNotice() sends a notice of the
+ * engine's own as a turn the user did not ask for.
+ *
  * The transcript and the processes that have the conversation open are looked for in its channel's Claude Code folder
  * (the extension's environment with the channel's on top), so a channel that sets CLAUDE_CONFIG_DIR has a folder of
  * its own. Once the conversation has a transcript, it cannot move to a channel with another folder.
@@ -61,7 +68,7 @@ const path = require('path');
 const { launchOf, pick } = require('../channels');
 const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionPrograms, PANEL_SESSION_VAR } = require('./launch');
 const { createProtocol } = require('./protocol');
-const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, PROVIDER } = require('./mapper');
+const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, PROVIDER, PLAN_TOOL } = require('./mapper');
 const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
 const { stopWork } = require('./stop');
@@ -84,6 +91,13 @@ const DENIED = 'The user declined this tool use.';
    words follow it. */
 const DECLINED_BECAUSE = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). The user provided the following reason for the rejection: ';
 const NOT_ANSWERED = 'The user declined to answer.';
+/* What Claude Code's own plan card tells the model when the user keeps it planning without saying why. */
+const PLAN_KEEP = 'User chose to stay in plan mode and continue planning';
+/* The answers of an ExitPlanMode request (planRequest()), and the permission mode each accepting one runs on in. */
+const PLAN_MODES = Object.freeze({ acceptAuto: 'auto', acceptEdits: 'acceptEdits', acceptManual: 'default' });
+/* How Claude Code's /model says a model it set was not kept for new sessions, and how it says one was. */
+const SESSION_ONLY = / for this session only$/;
+const SAVED = ' and saved as your default for new sessions';
 /* The program's answer to background_tasks in a session that runs nothing in the background. */
 const NO_BACKGROUND = 'Background tasks are disabled in this session.';
 const MODE_NAMES = Object.freeze({
@@ -127,6 +141,44 @@ function questionForm(input) {
     required.push(`q${i}`);
   });
   return { schema: { type: 'object', properties, required }, message: qs.map((q) => String((q && q.question) || '')).filter(Boolean).join('\n') };
+}
+
+/*
+ * The PermissionRequest of an ExitPlanMode call: the plan (`plan`, and `path` the file the program keeps it in), and as
+ * `choices` the answers Claude Code's own plan card gives: accept and go on in auto mode where the program offers it
+ * (auto_mode_offered), else with edits accepted; accept and approve each edit; or stay in plan mode. The plan itself
+ * shows as its own card, from the call (mapper.js planOf()).
+ */
+function planRequest(req) {
+  const input = req && req.input && typeof req.input === 'object' ? req.input : {};
+  const plan = typeof input.plan === 'string' ? input.plan : '';
+  const first = req && req.auto_mode_offered === true
+    ? { id: 'acceptAuto', label: 'Yes, and use auto mode', description: 'Claude starts on the plan in auto mode' }
+    : { id: 'acceptEdits', label: 'Yes, and auto-accept edits', description: 'Claude starts on the plan and makes its edits without asking' };
+  const out = {
+    kind: 'other', tool: PLAN_TOOL, summary: plan.trim() ? 'Accept this plan?' : 'Exit plan mode?', plan,
+    choices: [first,
+      { id: 'acceptManual', label: 'Yes, and manually approve edits', description: 'Claude starts on the plan and asks before each edit' },
+      { id: 'deny', label: 'No, keep planning', description: 'Claude stays in plan mode; words given with it go to Claude as feedback' }],
+  };
+  if (typeof input.planFilePath === 'string' && input.planFilePath) out.path = input.planFilePath;
+  return out;
+}
+
+/*
+ * The permission mode Claude Code's settings start a conversation in folder `cwd` with (permissions.defaultMode): the
+ * project's local settings, then its shared ones, then the user's in Claude Code folder `home`, as the program reads
+ * them; '' when none names a mode. Managed settings are not read.
+ */
+function settingsMode(cwd, home) {
+  const files = [cwd && path.join(cwd, '.claude', 'settings.local.json'), cwd && path.join(cwd, '.claude', 'settings.json'), home && path.join(home, 'settings.json')];
+  for (const file of files.filter(Boolean)) {
+    let d;
+    try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { continue; }
+    const m = d && typeof d === 'object' && d.permissions && typeof d.permissions === 'object' ? d.permissions.defaultMode : undefined;
+    if (MODES.includes(m)) return m;
+  }
+  return '';
 }
 
 const CONTEXT_KINDS = new Set(['used', 'free', 'buffer', 'deferred']);
@@ -186,6 +238,8 @@ function contextOf(u) {
  *   onModels(models) gets the models from the program's answer to initialize
  *   onApplied(a)     optional: hears { model, effort } the first time the program says what it applies
  *   onModelCommand(name)   optional: hears the model a `/model` message the user sent left the conversation on
+ *   onMode(mode)     optional: hears a permission mode the program switched to by itself (a plan accepted, plan mode
+ *                    entered)
  *   spawn            optional: starts the program as child_process.spawn does; else ctx.spawn, which the conversation
  *                    host gives so that a runner of its own holds the program's input and output, else
  *                    child_process.spawn
@@ -272,6 +326,8 @@ function createConversation(opts) {
     if (ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
     if (ev.type === 'turnEnd') { noteKnown(); if (modelCommand) { modelCommand = false; afterModelCommand(); } }
     if (ev.type === 'background' || ev.type === 'pending') watchJobs();
+    /* The permission mode the program says it runs in (mapper.js): the mode option follows it. */
+    if (ev.type === 'permissionMode') { modeSeen(ev.mode); return; }
     /* The program's warnings (`notice`, mapper.js) go to the log, not to the chat page. */
     if (ev.type === 'notice') { try { if (ctx.log) ctx.log(`Claude Code: ${ev.text}`); } catch (_) { /* not logged */ } return; }
     if (ev.type === 'userMessage' && !ev.synthetic) conv.lastUserAt = ev.at || now();
@@ -326,7 +382,37 @@ function createConversation(opts) {
     const turnId = turnOf(e);
     current = { turnId, waiters: [], aborting: false, stopTimer: null, sent: true };
     mapper.startTurn(turnId);
-    emit({ type: 'turnStart', turnId, at: now(), modelId: conv.getModel() || undefined, effort: effortNow() || undefined });
+    emit({ type: 'turnStart', turnId, at: now(), modelId: conv.getModel() || undefined, effort: effortNow() || undefined, ...(e.notice ? { unsolicited: true } : {}) });
+  };
+
+  /* The userMessage of message `e` sent here, shown once. */
+  const shownMessage = (e, at) => {
+    e.shown = true;
+    const ev = { type: 'userMessage', text: e.text, at: at || now(), messageId: e.uuid };
+    if (e.attachments.length) ev.attachments = e.attachments;
+    if (e.notice) ev.synthetic = true;
+    return ev;
+  };
+
+  /* The program says it runs in mode `m`: the conversation's mode from then on. */
+  const modeSeen = (m) => {
+    if (!MODES.includes(m)) return;
+    initMode = m;
+    if (m === mode) return;
+    mode = m;
+    try { if (typeof opts.onMode === 'function') opts.onMode(m); } catch (_) { /* the engine's own */ }
+    emit({ type: 'options', options: conv.options() });
+  };
+
+  /* Switches the running program to mode `next`, or to `fallback` when it refuses that one; the program says the mode it
+     then runs in (modeSeen). */
+  const switchMode = async (next, fallback = '') => {
+    if (!proto || proto.closed) return;
+    try { await proto.request('set_permission_mode', { mode: next }); mode = next; } catch (e) {
+      if (!fallback) return;
+      try { await proto.request('set_permission_mode', { mode: fallback }); mode = fallback; } catch (_) { /* the mode stays as the program has it */ }
+    }
+    emit({ type: 'options', options: conv.options() });
   };
 
   /*
@@ -352,9 +438,8 @@ function createConversation(opts) {
   const afterModelCommand = () => {
     readApplied().then(() => {
       const next = modelName(appliedName);
-      if (!next || next === model) return;
-      model = next;
-      emit({ type: 'options', options: conv.options() });
+      if (!next) return;
+      if (next !== model) { model = next; emit({ type: 'options', options: conv.options() }); }
       try { if (typeof opts.onModelCommand === 'function') opts.onModelCommand(next); } catch (_) { /* the engine's own */ }
     });
   };
@@ -395,6 +480,14 @@ function createConversation(opts) {
     return out;
   };
 
+  /* The line of a /model the engine keeps as the default of new conversations (onModelCommand) says so, as Claude
+     Code's own panel words it. */
+  const savedModel = (ev) => {
+    const d = ev && ev.type === 'other' && ev.kind === 'localCommand' && ev.detail ? ev.detail : null;
+    if (!d || d.command !== 'model' || !String(d.args || '').trim() || typeof opts.onModelCommand !== 'function' || !SESSION_ONLY.test(ev.title)) return ev;
+    return { ...ev, title: ev.title.replace(SESSION_ONLY, SAVED), text: String(ev.text || '').replace(SESSION_ONLY, SAVED) };
+  };
+
   const write = (e) => !!proto && proto.send({ type: 'user', message: { role: 'user', content: e.blocks }, parent_tool_use_id: null, session_id: id, uuid: e.uuid });
 
   const onExit = (code, signal) => {
@@ -414,9 +507,11 @@ function createConversation(opts) {
 
   const askPermission = (req, { requestId, signal }) => new Promise((resolve) => {
     const isQuestion = req.tool_name === 'AskUserQuestion';
-    const settled = (decision) => (isQuestion ? { type: 'questionSettled', requestId, action: decision } : { type: 'permissionSettled', requestId, decision });
-    pendingAsks.set(requestId, { req, resolve, settled, isQuestion });
-    setStatus('waiting', isQuestion ? 'question' : 'permission', String(req.tool_name || ''));
+    const isPlan = req.tool_name === PLAN_TOOL;
+    const settled = (decision, choice) => (isQuestion ? { type: 'questionSettled', requestId, action: decision }
+      : { type: 'permissionSettled', requestId, decision, ...(choice ? { choice } : {}) });
+    pendingAsks.set(requestId, { req, resolve, settled, isQuestion, isPlan });
+    setStatus('waiting', isQuestion ? 'question' : isPlan ? 'plan' : 'permission', String(req.tool_name || ''));
     signal.addEventListener('abort', () => {
       if (!pendingAsks.delete(requestId)) return;
       emit(settled(isQuestion ? 'cancel' : 'deny'));
@@ -426,15 +521,15 @@ function createConversation(opts) {
     if (isQuestion) {
       const form = questionForm(req.input);
       emit({ type: 'question', requestId, message: form.message, schema: form.schema, toolId });
-    } else emit({ type: 'permission', requestId, request: withFileChange(permissionOf(req), req, { cwd }), toolId });
+    } else emit({ type: 'permission', requestId, request: isPlan ? planRequest(req) : withFileChange(permissionOf(req), req, { cwd }), toolId });
   });
 
-  const settle = (requestId, decision, response) => {
+  const settle = (requestId, decision, response, choice) => {
     const ask = pendingAsks.get(requestId);
     if (!ask) return false;
     pendingAsks.delete(requestId);
     ask.resolve(response);
-    emit(ask.settled(decision));
+    emit(ask.settled(decision, choice));
     if (!pendingAsks.size && conv.status === 'waiting') setStatus('working');
     return true;
   };
@@ -500,20 +595,21 @@ function createConversation(opts) {
           /* The program says when it starts on a message it was sent; that one is in the turn from then on. */
           if (msg.type === 'command_lifecycle') {
             const e = inbox.get(String(msg.command_uuid || ''));
-            if (e && msg.state === 'started') take(e);
+            if (e && msg.state === 'started') {
+              take(e);
+              /* A slash command shows as it starts: the program gives the output of one it runs itself before it
+                 replays the command, and some it replays not at all. */
+              if (!e.shown && /^\s*\//.test(e.text)) emit(shownMessage(e));
+            }
             /* A timer or a wake-up that fires says so here (mapper.js). */
             for (const ev of mapper.feed(msg)) emit(ev);
             return;
           }
           const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
-          const evs = mapper.feed(msg);
+          const evs = mapper.feed(msg).map(savedModel);
           if (!mine) { for (const ev of evs) emit(ev); return; }
           const echo = evs.find((ev) => ev.type === 'userMessage');
-          for (const e of mine) {
-            const ev = { type: 'userMessage', text: e.text, at: (echo && echo.at) || now(), messageId: e.uuid };
-            if (e.attachments.length) ev.attachments = e.attachments;
-            emit(ev);
-          }
+          for (const e of mine) emit(shownMessage(e, echo && echo.at));
           for (const ev of evs) if (ev.type !== 'userMessage') emit(ev);
         },
       });
@@ -523,7 +619,15 @@ function createConversation(opts) {
         if (Array.isArray(info.commands)) emit({ type: 'commands', commands: commandsOf(info.commands) });
         const def = Array.isArray(info.models) ? info.models.find((m) => m && m.value === 'default') : null;
         if (!model && def && def.resolvedModel) mapper.state.model = def.resolvedModel;
-        if (typeof info.current_permission_mode === 'string' && MODES.includes(info.current_permission_mode) && !mode) mode = info.current_permission_mode;
+        const current = typeof info.current_permission_mode === 'string' && MODES.includes(info.current_permission_mode) ? info.current_permission_mode : '';
+        /* A mode chosen here after the program's options were made is sent again; the program's own is the mode
+           otherwise. */
+        if (current && !mode) mode = current;
+        else if (current && mode !== current) {
+          const want = mode;
+          proto.request('set_permission_mode', { mode: want }).catch(() => { if (mode === want) { mode = current; emit({ type: 'options', options: conv.options() }); } });
+        }
+        if (current) initMode = current;
         if (Array.isArray(info.models) && typeof opts.onModels === 'function') { try { opts.onModels(info.models); } catch (_) { /* the start does not depend on it */ } }
         /* The default model's entry does not know a model the settings choose; the applied one does. */
         return readApplied().then(() => {
@@ -597,7 +701,7 @@ function createConversation(opts) {
         if (!c.announce) return;
         c.announce = null;
         clearTimeout(timer);
-        emit({ type: 'turnStart', turnId, at, modelId: conv.getModel() || undefined, effort: effortNow() || undefined });
+        emit({ type: 'turnStart', turnId, at, modelId: conv.getModel() || undefined, effort: effortNow() || undefined, ...(e.notice ? { unsolicited: true } : {}) });
       };
       if (proc && !starting) c.announce();
       else {
@@ -626,6 +730,16 @@ function createConversation(opts) {
     const { blocks, attachments } = contentOf(text, extra);
     if (/^\s*\/model\s+\S+\s*$/.test(String(text || '')) && !(extra && ((extra.images && extra.images.length) || (extra.files && extra.files.length)))) modelCommand = true;
     deliver({ uuid: crypto.randomUUID(), blocks, text: userText(blocks), attachments, finish, taken: false, shown: false });
+  });
+
+  /*
+   * Sends `text`, a notice of the engine's own that begins with NOTICE_HEAD (notices.js), as send() does: a turn it
+   * begins is `unsolicited`, and its userMessage `synthetic`, since the user did not send it. Resolves with the turn's
+   * end.
+   */
+  conv.sendNotice = (text) => new Promise((finish) => {
+    const { blocks, attachments } = contentOf(text);
+    deliver({ uuid: crypto.randomUUID(), blocks, text: userText(blocks), attachments, finish, taken: false, shown: false, notice: true });
   });
 
   conv.abort = () => {
@@ -678,7 +792,9 @@ function createConversation(opts) {
       const own = !effort && applied.effort ? `Default (${named(applied.effort)})` : 'Default';
       out.push({ id: 'effort', name: 'Effort', value: effort || '', values: [{ value: '', name: own }, ...levels.map((e) => ({ value: e, name: named(e) }))] });
     }
-    out.push({ id: 'mode', name: 'Permission mode', value: mode || 'default', values: MODES.map((m) => ({ value: m, name: MODE_NAMES[m] })) });
+    /* Before the program has said, the mode its settings start it in. */
+    const shown = mode || initMode || settingsMode(cwd, sessions.homeOf(here())) || 'default';
+    out.push({ id: 'mode', name: 'Permission mode', value: shown, values: MODES.map((m) => ({ value: m, name: MODE_NAMES[m] })) });
     return out;
   };
 
@@ -731,6 +847,7 @@ function createConversation(opts) {
   conv.respondPermission = (requestId, decision, opts) => {
     const ask = pendingAsks.get(requestId);
     if (!ask || ask.isQuestion) return false;
+    if (ask.isPlan) return answerPlan(requestId, ask, decision, opts);
     const input = ask.req.input || {};
     if (decision === 'allowOnce') return settle(requestId, decision, { behavior: 'allow', updatedInput: input });
     if (decision === 'allowSession') {
@@ -740,6 +857,29 @@ function createConversation(opts) {
     const instead = typeof message === 'string' ? message.trim() : '';
     if (instead) return settle(requestId, 'deny', { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false });
     return settle(requestId, 'deny', { behavior: 'deny', message: DENIED, interrupt: true });
+  };
+
+  /*
+   * Answers an ExitPlanMode request with one of its choices (planRequest()), or with a common decision from a page that
+   * draws none: allowSession as the first choice, allowOnce as acceptManual. An accepting choice switches the program to
+   * its mode first, as Claude Code's own card does; auto mode, when the program refuses it, falls back to accepting
+   * edits. A denial keeps the model planning: with the user's words it reads them and goes on, without, the turn stops.
+   */
+  const answerPlan = (requestId, ask, decision, opts) => {
+    const input = ask.req.input || {};
+    if (decision === 'deny') {
+      const message = opts && typeof opts === 'object' ? opts.message : opts;
+      const instead = typeof message === 'string' ? message.trim() : '';
+      return settle(requestId, 'deny', instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false }
+        : { behavior: 'deny', message: PLAN_KEEP, interrupt: true }, 'deny');
+    }
+    const choice = decision === 'allowSession' ? planRequest(ask.req).choices[0].id : decision === 'allowOnce' ? 'acceptManual' : decision;
+    const next = PLAN_MODES[choice];
+    if (!next) return false;
+    const response = switchMode(next, choice === 'acceptAuto' ? 'acceptEdits' : '').then(() => (next === 'default'
+      ? { behavior: 'allow', updatedInput: input, updatedPermissions: [{ type: 'setMode', mode: 'default', destination: 'session' }] }
+      : { behavior: 'allow', updatedInput: input }));
+    return settle(requestId, decision === 'allowSession' ? 'allowSession' : 'allowOnce', response, choice);
   };
 
   conv.respondQuestion = (requestId, answer) => {
@@ -1001,4 +1141,4 @@ function createConversation(opts) {
   return conv;
 }
 
-module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, STOP_WAIT_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE };
+module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, planRequest, settingsMode, STOP_WAIT_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP };

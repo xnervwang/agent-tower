@@ -132,7 +132,7 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
     const batch = ends;
     ends = [];
     sending = true;
-    try { await conv.send(noticeText(batch)); } catch (e) { log(`a notice of the work this conversation left running could not be sent: ${(e && e.message) || e}`); } finally { sending = false; }
+    try { await (typeof conv.sendNotice === 'function' ? conv.sendNotice(noticeText(batch)) : conv.send(noticeText(batch))); } catch (e) { log(`a notice of the work this conversation left running could not be sent: ${(e && e.message) || e}`); } finally { sending = false; }
   }
 
   const sessionEvent = (ev) => {
