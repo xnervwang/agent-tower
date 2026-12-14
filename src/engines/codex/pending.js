@@ -8,7 +8,9 @@
  * "In the conversation host"): its wake-up (wakeup.js), an active goal, which Codex goes on working toward by itself
  * while the conversation is loaded (goals.js), and the commands still running in Codex's background terminals. The
  * list is sent after each turn and again whenever it changes; the host closes an idle conversation only once it is
- * empty. Another part of the engine may add items of its own by giving pending(id), an array of PendingItems.
+ * empty. A change of the goal (paused, cleared, achieved, stopped by Codex) reads the list again at once, so that an
+ * idle conversation does not go on showing work left for it. Another part of the engine may add items of its own by
+ * giving pending(id), an array of PendingItems.
  */
 
 /* How often the list is read again while a conversation is open and idle, to catch a change no event announces. */
@@ -59,18 +61,22 @@ function create(api) {
       let last = null;
       let timer = null;
       let busy = false;
+      /* A look asked for while one runs, which may have read what it waits for before the change that asked. */
+      let again = false;
       const check = async () => {
         if (typeof conv._isDisposed === 'function' && conv._isDisposed()) { clearInterval(timer); off(); return; }
-        if (busy || (conv.status !== 'idle' && conv.turnRunning !== false) || typeof conv._emit !== 'function') return;
+        if (busy) { again = true; return; }
+        if ((conv.status !== 'idle' && conv.turnRunning !== false) || typeof conv._emit !== 'function') return;
         busy = true;
         try {
           const items = await itemsOf(conv);
           const key = JSON.stringify(items);
           if (key !== last && (conv.status === 'idle' || conv.turnRunning === false)) { last = key; conv._emit({ type: 'pending', items }); }
         } finally { busy = false; }
+        if (again) { again = false; await check(); }
       };
       const off = conv.on((ev) => {
-        if (ev.type === 'turnEnd') setImmediate(() => { check().catch(() => {}); });
+        if (ev.type === 'turnEnd' || ev.type === 'goal') setImmediate(() => { check().catch(() => {}); });
         if (ev.type === 'turnStart') last = null;
       });
       timer = setInterval(() => { check().catch(() => {}); }, Number(api.ctx.pendingCheckMs) > 0 ? Number(api.ctx.pendingCheckMs) : CHECK_MS);

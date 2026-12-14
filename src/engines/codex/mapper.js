@@ -311,7 +311,8 @@ const hookTextOf = (item) => (item.fragments || []).map((f) => f && f.text).filt
 /* What Codex has that the page has no event of its own for, as `other` rows (src/engines/codex/native.js). */
 const native = require('./native');
 
-/* A turn Codex runs inside another one, as it runs a review inside the turn that asked for it. */
+/* A turn of a chain another turn began: a review's own turn, which runs inside the turn that asked for it, or the next
+   turn of an active goal, which Codex starts after the turn before it has ended. */
 const innerTurn = (turn) => !!(turn && turn.rootTurnId && turn.id && String(turn.rootTurnId) !== String(turn.id));
 
 /*
@@ -335,6 +336,14 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
   let turnId = '';
   /* The turns Codex runs inside another, as a review runs inside the turn that asked for it. */
   const innerTurns = new Set();
+  /* The turns running, by what Codex has said of them so far: started, or named on an item, and not yet ended. A turn
+     whose chain began with one of them runs inside it; one whose chain's first turn has ended is a turn of its own. */
+  const runningTurns = new Set();
+  const noteRunning = (id) => {
+    if (!id) return;
+    runningTurns.add(String(id));
+    while (runningTurns.size > 64) runningTurns.delete(runningTurns.values().next().value);
+  };
   /* Whether this turn's compaction came as a contextCompaction item, which makes thread/compacted, the older notice of
      the same compaction, a repeat. */
   let compactedItem = false;
@@ -415,13 +424,16 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       case 'turn/started': {
         turnId = String((p.turn && p.turn.id) || '');
         compactedItem = false;
-        if (innerTurn(p.turn)) innerTurns.add(turnId);
-        const asked = innerTurn(p.turn) || typeof solicited !== 'function' || solicited(turnId);
+        const inside = innerTurn(p.turn) && runningTurns.has(String(p.turn.rootTurnId));
+        noteRunning(turnId);
+        if (inside) innerTurns.add(turnId);
+        const asked = inside || typeof solicited !== 'function' || solicited(turnId);
         emit({ type: 'turnStart', turnId, at, ...(modelId() ? { modelId: modelId() } : {}), ...(effort() ? { effort: effort() } : {}), ...(asked ? {} : { unsolicited: true }) });
         return true;
       }
       case 'turn/completed': {
         const turn = p.turn || {};
+        runningTurns.delete(String(turn.id || turnId));
         const reason = stopReasonOf(turn);
         const ev = { type: 'turnEnd', turnId: String(turn.id || turnId), reason, at };
         if (reason === 'error') ev.error = errorOf(turn.error);
@@ -433,8 +445,8 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         emit(ev);
         return true;
       }
-      case 'item/started': onItem(p.item, 'started', ms(p.startedAtMs) || at, p.turnId); return true;
-      case 'item/completed': onItem(p.item, 'completed', ms(p.completedAtMs) || at, p.turnId); return true;
+      case 'item/started': noteRunning(p.turnId); onItem(p.item, 'started', ms(p.startedAtMs) || at, p.turnId); return true;
+      case 'item/completed': noteRunning(p.turnId); onItem(p.item, 'completed', ms(p.completedAtMs) || at, p.turnId); return true;
       case 'item/agentMessage/delta':
         if (p.itemId) streamed.add(String(p.itemId));
         if (p.delta) emit({ type: 'text', delta: String(p.delta), ...phaseOf(phases.get(String(p.itemId || ''))) });
@@ -511,9 +523,13 @@ function historyEvents(thread) {
   const cwd = String((thread && thread.cwd) || '');
   const threadId = thread && thread.id;
   const ids = new Set(turns.map((t) => String(t.id || '')));
+  const place = new Map(turns.map((t, i) => [String(t.id || ''), i]));
+  /* Codex keeps a review's own turn before the turn that asked for it; the next turns of a goal come after the turn
+     that began their chain, each a turn of its own. */
+  const nestedIn = (t) => innerTurn(t) && ids.has(String(t.rootTurnId)) && place.get(String(t.id || '')) < place.get(String(t.rootTurnId));
   const inner = new Map();
   for (const t of turns) {
-    if (!innerTurn(t) || !ids.has(String(t.rootTurnId))) continue;
+    if (!nestedIn(t)) continue;
     const key = String(t.rootTurnId);
     inner.set(key, [...(inner.get(key) || []), t]);
   }
@@ -573,7 +589,7 @@ function historyEvents(thread) {
   };
 
   for (const turn of turns) {
-    if (innerTurn(turn) && ids.has(String(turn.rootTurnId))) continue;
+    if (nestedIn(turn)) continue;
     const start = ms(turn.startedAt) ? secondsToMs(turn.startedAt) : 0;
     const fig = figures.get(String(turn.id || ''));
     const own = Array.isArray(turn.items) ? turn.items : [];

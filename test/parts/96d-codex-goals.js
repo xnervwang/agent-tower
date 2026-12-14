@@ -28,8 +28,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   eq([goals.goalFrom(null), goals.goalFrom({ objective: 'x', status: 'active', tokenBudget: 900 }).tokenBudget], [null, 900], 'no goal is null, and a budget is kept');
   eq(goals.STATUSES.map((s) => [s, goals.actionsOf(s)]),
     [['active', ['pause', 'clear']], ['paused', ['resume', 'clear']], ['blocked', ['resume', 'clear']], ['usageLimited', ['resume', 'clear']],
-      ['budgetLimited', ['resume', 'clear']], ['complete', ['clear']]],
-    'an active goal can be paused, one the user paused or Codex stopped can be resumed, and any can be cleared');
+      ['budgetLimited', ['clear']], ['complete', ['clear']]],
+    'an active goal can be paused, one the user paused or Codex stopped as blocked or at the usage limit can be resumed, and any can be cleared');
   eq(goals.actionsOf('somethingNew'), ['clear'], 'a status this engine does not know can still be cleared');
   const entry = { readAt: 1000, updatedAt: 1797000100 };
   eq([goals.isDue(undefined, 1797000100, 1000, 15000), goals.isDue(entry, 1797000100, 2000, 15000), goals.isDue(entry, 1797000101, 2000, 15000), goals.isDue(entry, 1797000100, 16000, 15000)],
@@ -109,10 +109,12 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq([seen, conv.goal().objective, conv.goal().actions], [['paused'], 'Fix the flaky test', ['resume', 'clear']], 'setting the goal of an open conversation tells it once, and goal() has it');
     await conv.resumeGoal();
     const end = await conv.send('goal complete');
-    eq([end && end.type, seen, conv.goal().status, conv.goal().tokensUsed], ['turnEnd', ['paused', 'active', 'complete'], 'complete', 100],
-      'its own Resume makes it active, and when the model marks it complete during a turn the conversation hears that, with the tokens spent');
+    const gone = await new Promise((resolve) => { if (seen.length >= 4) resolve(true); const s = conv.onGoal(() => { if (seen.length >= 4) { s(); resolve(true); } }); });
+    eq([end && end.type, gone, seen, conv.goal(), conv.achievedGoal() && conv.achievedGoal().tokensUsed], ['turnEnd', true, ['paused', 'active', 'complete', null], null, 100],
+      'its own Resume makes it active, and when the model marks it complete during a turn the conversation hears that, with the tokens spent, and then that it is cleared');
+    await engine.setGoal(conv.id, { objective: 'Fix the next flaky test', status: 'paused' });
     stop();
-    eq([await conv.clearGoal(), seen.length, conv.goal()], [true, 3, null], 'a listener that stopped hears nothing more, and a cleared goal is null');
+    eq([await conv.clearGoal(), seen.length, conv.goal()], [true, 5, null], 'a listener that stopped hears nothing more, and a cleared goal is null');
     conv.dispose();
     const opened = await engine.session(openedId, { cwd: '/w' });
     const first = opened.goal() || await new Promise((resolve) => { const s = opened.onGoal((g) => { s(); resolve(g); }); });

@@ -22,8 +22,20 @@
  *   clearGoal(id)             Promise of whether there was a goal to clear
  * Each conversation gets goal() (its Goal as last known, null before the first read or without one), readGoal(),
  * onGoal(fn) (fn(goal) each time the goal changes; returns a function that stops it), setGoal(wish), pauseGoal(),
- * resumeGoal() and clearGoal(), and sends a `goal` event { type: 'goal', goal } (the Goal, or null once it is cleared)
- * each time its goal changes, for a page drawing the goal's bar through the conversation host. Codex's panel edits a
+ * resumeGoal(), clearGoal() and achievedGoal(), and sends a `goal` event { type: 'goal', goal } (the Goal, or null once
+ * it is cleared) each time its goal changes, for a page drawing the goal's bar through the conversation host.
+ *
+ * When the model marks the goal of an open conversation complete, the conversation's `goal` event carries `achieved`,
+ * an Achievement, and the goal is then cleared, as Codex's panel does once it hears a goal is complete: it stays in
+ * Codex's records as complete otherwise, and the next goal has to replace it. achievedGoal() gives the Achievement of the
+ * goal achieved last while the conversation was open here, null before one; setting a new goal does not forget it,
+ * since it labels a turn that is still there. Codex's panel shows "Goal achieved in <time used>" on the turn it names.
+ * Achievement: { objective, tokensUsed, tokenBudget, timeUsedSeconds, at (epoch ms, when it was marked), turnId (the
+ * turn the model marked it in, '' when Codex did not name one) }.
+ *
+ * Codex keeps a goal that spent its token budget stopped: asked to make it active, it answers with the goal still
+ * budgetLimited and starts no turn. So such a goal offers no Resume, and resumeGoal() on one is refused. Codex's panel
+ * offers none either. Codex's panel edits a
  * goal with setGoal({ objective, status: 'active' }), which makes a paused one active again. As Codex's panel does, a
  * stop of the conversation's turn pauses its active goal first (aborting), since Codex would otherwise start the next
  * turn toward it at once. A listed row gets a `goal` field when its conversation has one, the Goal with its objective cut to
@@ -31,7 +43,7 @@
  *
  * Goal: { status, objective, tokensUsed, tokenBudget (null without a budget), timeUsedSeconds, createdAt, updatedAt
  * (epoch ms), actions }. `status` is one of STATUSES; `actions` is what the user can do to it now: 'pause' while it is
- * active, 'resume' when the user paused it or Codex stopped it, and 'clear' always.
+ * active, 'resume' when the user paused it or Codex stopped it as blocked or at the usage limit, and 'clear' always.
  *
  * Codex's thread/list does not carry goals. A row listed for the first time waits for its goal to be read (the listing
  * waits a little for such fields, src/engines/codex/index.js); after that a row gets the goal last read for it, and each
@@ -44,8 +56,8 @@ const { isHeldError } = require('./holders');
 const { secondsToMs } = require('./mapper');
 
 const STATUSES = Object.freeze(['active', 'paused', 'blocked', 'usageLimited', 'budgetLimited', 'complete']);
-/* The states Resume restarts from: the user's own pause, and the ones Codex stopped the goal in. */
-const RESUMABLE = Object.freeze(['paused', 'blocked', 'usageLimited', 'budgetLimited']);
+/* The states Resume restarts from: the user's own pause, and the ones Codex stops a goal in that it lets go on. */
+const RESUMABLE = Object.freeze(['paused', 'blocked', 'usageLimited']);
 /* How long a listed goal read from Codex is taken as current. Another process changing it sends this window nothing. */
 const FRESH_MS = 15000;
 /* The objective a listed row carries, at most this many characters. */
@@ -98,6 +110,8 @@ const cut = (text, n) => {
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/* An Achievement as a conversation gives it. */
+const publicOf = (a) => ({ objective: a.objective, tokensUsed: a.tokensUsed, tokenBudget: a.tokenBudget, timeUsedSeconds: a.timeUsedSeconds, at: a.at, turnId: a.turnId });
 
 function create(api) {
   const { ctx, log } = api;
@@ -109,6 +123,8 @@ function create(api) {
   const listeners = new Map();
   /* App-server handles that answered thread/goal/* as a Codex without goals does. */
   const noGoals = new WeakSet();
+  /* id -> the Achievement of the goal achieved last while that conversation was open here. */
+  const achieved = new Map();
   let wanted = new Map();
   let changes = 0;
   let chain = Promise.resolve();
@@ -220,6 +236,20 @@ function create(api) {
     }
   }
 
+  /* Clears the goal of open conversation `conv` that was just achieved, as Codex's panel does; a goal set again since is
+     left alone. */
+  function clearAchieved(conv, id) {
+    const s = conv && conv._server;
+    if (!s || typeof s.request !== 'function') return;
+    const v = versionOf(id);
+    Promise.resolve().then(() => {
+      const e = known.get(id);
+      if (versionOf(id) !== v || !e || !e.goal || e.goal.status !== 'complete') return null;
+      return s.request('thread/goal/clear', { threadId: id });
+    }).then((r) => { if (r && r.cleared && versionOf(id) === v) noteAndTell(id, null); },
+      (e) => log(`clearing the achieved goal of ${id}: ${messageOf(e)}`));
+  }
+
   async function setGoal(id, wish = {}, done = 'changed') {
     const params = {};
     if (wish.objective !== undefined) params.objective = String(wish.objective);
@@ -234,6 +264,9 @@ function create(api) {
     const r = await change(String(id), 'thread/goal/set', params, done);
     const goal = goalFrom(r && r.goal);
     noteAndTell(String(id), goal);
+    if (wish.status === 'active' && goal && goal.status === 'budgetLimited') {
+      throw new EngineError('unsupported', `Not ${done === 'changed' ? 'made active' : done}: its goal has spent its token budget, and Codex keeps it stopped. Clear it and set a new goal.`);
+    }
     return goal;
   }
   const engine = {
@@ -259,7 +292,11 @@ function create(api) {
       const id = conv.id;
       let l = listeners.get(id);
       if (!l || l.conv !== conv) { l = { conv, fns: new Set() }; listeners.set(id, l); }
-      l.fns.add((goal) => { if (typeof conv._emit === 'function') conv._emit({ type: 'goal', goal }); });
+      l.fns.add((goal) => {
+        if (typeof conv._emit !== 'function') return;
+        const a = goal && goal.status === 'complete' ? achieved.get(id) : null;
+        conv._emit({ type: 'goal', goal, ...(a && a.updatedAt === goal.updatedAt ? { achieved: publicOf(a) } : {}) });
+      });
       readAndNote(conv._server, id).catch((e) => { if (e.code !== 'unsupported') log(`thread/goal/get ${id}: ${messageOf(e)}`); });
       return {
         setGoal: (wish) => engine.setGoal(id, wish),
@@ -274,6 +311,7 @@ function create(api) {
         pauseGoal: () => engine.pauseGoal(id),
         resumeGoal: () => engine.resumeGoal(id),
         clearGoal: () => engine.clearGoal(id),
+        achievedGoal() { const a = achieved.get(id); return a ? publicOf(a) : null; },
       };
     },
     /* The user stops `conv`'s turn: its active goal is paused first. */
@@ -285,9 +323,16 @@ function create(api) {
     onNotification(method, p) {
       const id = String((p && p.threadId) || '');
       if (!id) return;
-      if (method === 'thread/goal/updated') noteAndTell(id, goalFrom(p.goal));
-      else if (method === 'thread/goal/cleared') noteAndTell(id, null);
-      else if (method === 'thread/deleted') { known.delete(id); listeners.delete(id); }
+      if (method === 'thread/goal/updated') {
+        const goal = goalFrom(p.goal);
+        const conv = goal && goal.status === 'complete' ? api.open.get(id) : null;
+        const was = known.get(id);
+        const fresh = conv && !(was && was.goal && was.goal.status === 'complete' && was.goal.updatedAt === goal.updatedAt);
+        if (fresh) achieved.set(id, { ...goal, at: Date.now(), turnId: String(p.turnId || '') });
+        noteAndTell(id, goal);
+        if (fresh) clearAchieved(conv, id);
+      } else if (method === 'thread/goal/cleared') noteAndTell(id, null);
+      else if (method === 'thread/deleted') { known.delete(id); listeners.delete(id); achieved.delete(id); }
     },
     /* A row never read before waits for the listing's reads, so that its goal is on it the first time it is listed;
        one read before is listed with what was read, and read again behind the listing when it is due. */
