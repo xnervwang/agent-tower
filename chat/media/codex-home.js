@@ -871,13 +871,13 @@
         return speedEl;
       };
       /* The head for `value` (the effort in use, or one the pointer drags over), Persistent's words while it is held. */
-      const headFor = ({ value = H.effort, note = '', held = false } = {}) => {
+      const headFor = ({ value = H.effort, model = slug, note = '', held = false } = {}) => {
         const h = CH.pickerHead(document, {
           pair,
           effort: { text: CH.effortName(value), cls: pair ? 'home-pair-effort' : `home-effort-name${value === 'persistent' ? ' home-orbit' : CH.isMax(value) ? ' home-max' : ''}${held ? ' cx-mp-hold' : ''}` },
-          model: pair ? CH.shortName(names[slug] || slug) : CH.modelShort(H.model, known),
+          model: pair ? CH.shortName(names[model] || model) : CH.modelShort(H.model, known),
           reset,
-          usage: !pair && !note && value === H.effort && homeUsage.shows(H.model, H.effort),
+          usage: !pair && !note && homeUsage.shows(H.model, value),
           note,
           speed: headSpeed(value === 'persistent' ? 'orbit' : CH.isMax(value) ? 'max' : ''),
         });
@@ -967,9 +967,13 @@
       homeDrag = CH.pickerDrag(track, {
         doc: document, win: window, persistent: persistentBtn, at, on: apart.on, pull: !pair && !!apart.persistent,
         start: () => { if (homeUsage.clear()) CH.pickerHeadPlain(top); },
-        show: (i) => redrawHead({ value: i === null ? H.effort : stops[i].effort }),
-        pick: (i) => pick(stops[i]),
-        pickPersistent: () => { H.persistentFrom = H.effort; pick(apart.persistent); },
+        show: (i, picked) => {
+          const st = i === null ? null : stops[i];
+          redrawHead(st ? { value: st.effort, model: st.model } : {});
+          if (picked && st) modelShell.said.textContent = CH.powerSaid({ model: pair ? CH.shortName(names[st.model] || st.model) : CH.modelShort(H.model, known), effort: st.effort, place: i + 1, all });
+        },
+        pick: (i) => { pick(stops[i]); if (!pair && apart.persistent) redrawHead({ value: stops[i].effort }); },
+        pickPersistent: () => { H.persistentFrom = H.effort; pick(apart.persistent); redrawHead({ value: 'persistent' }); },
         confirm: () => { closePop(false); box.focus(); },
         hold: (state) => redrawHead(state === 'holding' ? { value: 'persistent', note: CH.KEEP_WORDS, held: true } : state === 'ready' ? { value: 'persistent' } : { value: stops[Math.max(0, stops.length - 1)].effort }),
         end: () => { if (homeHeld) { homeHeld = false; drawModel(); } },

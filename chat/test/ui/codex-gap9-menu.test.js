@@ -270,9 +270,9 @@ test('Escape closes the popup from either view, Tab, Down and Up go round the vi
   q.shell.open(q.anchor);
   q.shell.flip('advanced');
   const r3 = q.shell.list.querySelectorAll('.cx-mp-row')[3];
-  q.shell.list.fire('mousemove', { target: r3 });
+  q.shell.list.fire('pointermove', { target: r3 });
   assert.equal(q.doc.activeElement, r3);
-  q.shell.list.fire('mouseout', { target: r3, relatedTarget: null });
+  q.shell.list.fire('pointerout', { target: r3, relatedTarget: null });
   assert.equal(q.doc.activeElement, q.box, 'and leaving it, the focus goes back to the box');
   /* The page losing the focus closes it. */
   const blurred = [];

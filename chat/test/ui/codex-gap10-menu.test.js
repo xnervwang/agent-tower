@@ -280,14 +280,14 @@ test('Ultra or Persistent picked while the choice is explicit: Codex\'s words in
 
 test('the words drawn on both pages: a pick of Ultra or Persistent starts them, the head drawn with them, the popup closing ends them', () => {
   const own = read('media', 'codex-chrome.js');
-  assert.match(own, /usage: !pair && !note && value === e\.value && usage\.shows\(current, e\.value\),/, 'the head of a conversation\'s page drawn with the words while they are on');
+  assert.match(own, /usage: !pair && !note && usage\.shows\(current, value\),/, 'the head of a conversation\'s page drawn with the words while they are on');
   assert.match(own, /if \(!stop \|\| \(stop\.model === current && stop\.effort === e\.value\)\) return;\n\s+picking\(stop\.model, stop\.effort, !pair\);/, 'a pick by the keys or Persistent\'s button');
   assert.match(own, /if \(b && b\.dataset\.effort !== e\.value\) picking\(current, b\.dataset\.effort, true\);/, 'a stop clicked, which the page sets');
   assert.match(own, /if \(usage\.clear\(\)\) pickerHeadPlain\(menuEl\.querySelector\('\.cx-mp-top'\)\);\n\s+shell\.open\(m\);/, 'none when the popup opens again');
   assert.match(own, /const was = usage\.clear\(\);\n\s+usage\.pick\(model, effort, explicit\);\n\s+if \(was\) setTimeout\(\(\) => \{ if \(!usage\.active\(\) && menuEl\) pickerHeadPlain/,
     'another pick: the head drawn for the new stop has no words, as on Codex\'s where the two change at once, else they go shortly after');
   const home = read('media', 'codex-home.js');
-  assert.match(home, /usage: !pair && !note && value === H\.effort && homeUsage\.shows\(H\.model, H\.effort\),/);
+  assert.match(home, /usage: !pair && !note && homeUsage\.shows\(H\.model, value\),/);
   assert.match(home, /homeUsage\.pick\(model, stop\.effort, !pair && model === H\.model\);/);
   assert.match(home, /closePop\(false\);\n\s+homeUsage\.clear\(\);/);
   const r = rule(CSS, '.cx-mp-top[data-usage="true"] .cx-mp-model');

@@ -845,15 +845,16 @@
       list.replaceChildren(...out);
       if (had !== null) focus([...list.querySelectorAll('.cx-mp-row')].find((b) => (b.dataset.modelId || b.dataset.kind || '') === had) || box);
     }
-    /* A row the mouse moves over takes the focus, as Codex's do, so that the keys go on from it; a row the list brings
-       under a mouse that stays still does not. */
-    list.addEventListener('mousemove', (e) => {
+    /* A row the pointer moves over takes the focus, as Codex's do, so that the keys go on from it; a row the list brings
+       under a pointer that stays still does not, nor one a section opening or closing moves there (the pointer's own
+       events, not the mouse's the browser makes up as the page changes under it). */
+    list.addEventListener('pointermove', (e) => {
       const r = e.target && e.target.closest ? e.target.closest('.cx-mp-row, .cx-mp-more, .menu-item') : null;
       if (r && doc.activeElement !== r) focus(r);
     });
     /* The mouse leaving the row that has the focus gives the focus back to the box, as Codex's rows do, so that the
        keys then start from the first row. */
-    list.addEventListener('mouseout', (e) => {
+    list.addEventListener('pointerout', (e) => {
       const r = e.target && e.target.closest ? e.target.closest('.cx-mp-row, .cx-mp-more, .menu-item') : null;
       if (r && doc.activeElement === r && !(e.relatedTarget && r.contains(e.relatedTarget))) focus(box);
     });
@@ -917,8 +918,10 @@
    *   pickerDrag(track, { doc, win, persistent, at, on, pull, start, show(i), pick(i), pickPersistent(), confirm(),
    *     hold(state), end() }) -> { dragging() }
    * `track` holds the stops (.cx-effort-stop or .home-effort-stop, in order) and the fill; `persistent` is Persistent's
-   * button or null; `at` the stop in use, `on` whether Persistent is. show(i) draws stop i as the one shown, show(null)
-   * the one in use again; hold(state) is null, 'holding' or 'ready'; end() once the pointer is let go.
+   * button or null; `at` the stop in use, `on` whether Persistent is. show(i, picked) draws stop i in the head, `picked`
+   * where it was picked at once (pull false, its live line too), show(null) the one in use again; hold(state) is null,
+   * 'holding' or 'ready'; after pick() or pickPersistent() on letting go the page draws what was picked; start() once
+   * the knob moves or jumps, as the usage words go then; end() once the pointer is let go.
    */
   const PULL = Object.freeze({ distance: 80, retreat: 7, ms: 1000, unlock: 15 });
   const DRAG_SLOP = 4;
@@ -1065,7 +1068,7 @@
         row.append(words);
         if (checked) { const c = tagged(doc, 'span', 'cx-mp-check'); c.innerHTML = CHECK_IMAGE; row.append(c); }
         row.addEventListener('click', (e) => { e.stopPropagation(); close(true); set(r.id); });
-        row.addEventListener('mousemove', () => { if (doc.activeElement !== row) row.focus({ preventScroll: true }); });
+        row.addEventListener('pointermove', () => { if (doc.activeElement !== row) row.focus({ preventScroll: true }); });
         menu.append(row);
       }
       /* Clicks in it are the popup's own, not one outside it that closes the popup. */
@@ -1163,7 +1166,14 @@
     function finish(cancel) {
       if (!d) return;
       const was = d;
-      stopHold();
+      /* Let go after a pick, the page draws what was picked: the hold goes without its own head. */
+      if (cancel) stopHold();
+      else {
+        if (d.timer !== null && win && typeof win.clearTimeout === 'function') win.clearTimeout(d.timer);
+        d.timer = null;
+        d.since = null;
+        if (row) { row.classList.remove('holding'); row.classList.remove('held'); }
+      }
       pulling(false);
       track.removeAttribute('data-dragging');
       track.removeAttribute('data-pointer-down');
@@ -1182,7 +1192,6 @@
       const onPersistent = !!persistent && persistent.contains(e.target);
       /* Persistent's button, not in use, is its own click. */
       if (onPersistent && !on) return;
-      start();
       const c = list.map(centre);
       const grabbed = onPersistent || (!on && e.target === list[at]);
       let from = on ? n : at;
@@ -1190,10 +1199,11 @@
       let grab = onPersistent ? centre(persistent) : c[Math.min(from, n - 1)];
       let knob = on ? null : list[at];
       if (!grabbed) {
+        start();
         cur = Math.round(stopAt(c, e.clientX));
         grab = c[cur];
         if (!knob) { knob = list[cur]; knob.classList.add('current'); if (persistent) persistent.classList.remove('current'); }
-        if (cur !== from) { if (pull) show(cur); else { pick(cur); from = cur; } }
+        if (cur !== from) { if (pull) show(cur, false); else { pick(cur); show(cur, true); from = cur; } }
       }
       d = { id: e.pointerId, x0: e.clientX, grab, from, cur, moved: false, grabbed, onPersistent, knob, holding: null, pulling: false, timer: null, since: null, captured: false };
       DRAGS.add(cancelled);
@@ -1205,7 +1215,7 @@
     track.addEventListener('pointermove', (e) => {
       if (!d || e.pointerId !== d.id || !e.buttons) return;
       const dx = e.clientX - d.x0;
-      if (Math.abs(dx) > DRAG_SLOP) d.moved = true;
+      if (Math.abs(dx) > DRAG_SLOP && !d.moved) { d.moved = true; if (d.grabbed) start(); }
       const list = stops();
       const n = list.length;
       const c = list.map(centre);
@@ -1230,7 +1240,7 @@
       }
       if (d.knob) place(o);
       const i = Math.max(0, Math.min(n - 1, Math.round(o)));
-      if (i !== d.cur) { d.cur = i; if (pull) show(i); else pick(i); }
+      if (i !== d.cur) { d.cur = i; if (pull) show(i, false); else { pick(i); show(i, true); } }
     });
     track.addEventListener('pointerup', (e) => {
       if (!d || e.pointerId !== d.id) return;
@@ -1820,9 +1830,14 @@
     /* The slider's drag under way (pickerDrag): the box is drawn again once it is let go. */
     let effortDrag = null;
     let effortHeld = false;
+    let dragPicked = null;
     function paintEffort(box, e, modelName) {
       if (!e || !Array.isArray(e.values) || !e.values.length) return false;
       if (effortDrag && effortDrag.dragging()) { effortHeld = true; lastEffort = e; return true; }
+      /* Let go after picks made on the way, the box keeps what it shows until the page has the last of them (or a few
+         seconds have gone), rather than drawing an older one for a moment. */
+      if (dragPicked && Date.now() - dragPicked.at < 3000 && (slugOf(modelNow()) !== dragPicked.model || e.value !== dragPicked.effort)) { lastEffort = e; return true; }
+      dragPicked = null;
       if (shell && box.parentNode !== shell.simple) shell.simple.append(box);
       lastEffort = e;
       const current = slugOf(modelNow());
@@ -1850,14 +1865,14 @@
         if (speedEl) speedEl.dataset.tone = tone;
         return speedEl;
       };
-      const headFor = ({ value = e.value, note = '', held = false } = {}) => {
+      const headFor = ({ value = e.value, model = current, note = '', held = false } = {}) => {
         const onP = value === 'persistent';
         const mx = !onP && isMax(value);
         const h = pickerHead(document, {
           pair,
           effort: { text: effortName(value), cls: pair ? `cx-effort-pair-effort${mx ? ' cx-max' : ''}` : `cx-effort-name${onP ? ' cx-orbit' : mx ? ' cx-max' : ''}${held ? ' cx-mp-hold' : ''}` },
-          model: pair ? shortName(defaults.names[current] || current) : modelName || '',
-          usage: !pair && !note && value === e.value && usage.shows(current, e.value),
+          model: pair ? shortName(defaults.names[model] || model) : modelName || '',
+          usage: !pair && !note && usage.shows(current, value),
           note,
           reset,
           speed: headSpeed(onP ? 'orbit' : mx ? 'max' : ''),
@@ -1952,9 +1967,24 @@
       effortDrag = pickerDrag(track, {
         doc: document, win: window, persistent: persistentBtn, at, on: apart.on, pull: !pair && !e.given && !!apart.persistent,
         start: () => { if (usage.clear()) pickerHeadPlain(top); },
-        show: (i) => redrawHead({ value: i === null ? e.value : stops[i].effort }),
-        pick: (i) => pick(stops[i]),
-        pickPersistent: () => { persistentFrom = e.value; pick(apart.persistent); },
+        show: (i, picked) => {
+          const st = i === null ? null : stops[i];
+          redrawHead(st ? { value: st.effort, model: st.model } : {});
+          /* Picked at once, the live line says it too, as Codex's. */
+          if (picked && st && shell) shell.said.textContent = powerSaid({ model: pair ? shortName(defaults.names[st.model] || st.model) : modelName || '', effort: st.effort, place: i + 1, all });
+        },
+        pick: (i) => {
+          const st = stops[i];
+          /* On the way the stop in use is the one last picked, which the page has not drawn yet. */
+          const was = dragPicked || { model: current, effort: e.value };
+          if (st.model === was.model && st.effort === was.effort) return;
+          dragPicked = { model: st.model, effort: st.effort, at: Date.now() };
+          picking(st.model, st.effort, !pair);
+          if (st.model !== current) goTo(st.model, st.effort);
+          else api.postMessage(e.given ? { type: 'cxChromeEffortPick', value: st.effort } : { type: 'setOption', id: 'effort', value: st.effort });
+          if (!pair && !e.given && apart.persistent) redrawHead({ value: st.effort });
+        },
+        pickPersistent: () => { persistentFrom = e.value; pick(apart.persistent); redrawHead({ value: 'persistent' }); },
         confirm: () => { closeModels(false); const input = $('input'); if (input) input.focus(); },
         hold: (state) => redrawHead(state === 'holding' ? { value: 'persistent', note: KEEP_WORDS, held: true } : state === 'ready' ? { value: 'persistent' } : { value: stops[Math.max(0, n - 1)].effort }),
         end: () => { if (effortHeld) { effortHeld = false; if (typeof deps.repaintModel === 'function') deps.repaintModel(); } },

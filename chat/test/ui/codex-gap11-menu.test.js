@@ -191,7 +191,7 @@ function slider({ at: knob = 0, persistent = true, on = false } = {}) {
 function dragged(s, opts = {}) {
   const calls = [];
   const d = CH.pickerDrag(s.track, { doc: s.doc, win: s.win, persistent: s.pers, at: opts.at === undefined ? 0 : opts.at, on: !!opts.on, pull: opts.pull !== false,
-    start: () => calls.push(['start']), show: (i) => calls.push(['show', i]), pick: (i) => calls.push(['pick', i]), pickPersistent: () => calls.push(['persistent']),
+    start: () => calls.push(['start']), show: (i, picked) => calls.push(['show', i, !!picked]), pick: (i) => calls.push(['pick', i]), pickPersistent: () => calls.push(['persistent']),
     confirm: () => calls.push(['confirm']), hold: (st) => calls.push(['hold', st]), end: () => calls.push(['end']) });
   const down = (el, x) => el.fire('pointerdown', { clientX: x });
   const move = (x) => s.track.fire('pointermove', { clientX: x });
@@ -270,15 +270,16 @@ test('dragged, the knob follows the pointer and the stop nearest is shown, picke
   const s = slider({ at: 0 });
   const { calls, down, move, up } = dragged(s, { at: 0 });
   down(s.stops[0], 45);
-  assert.deepEqual(calls, [['start']], 'a press clears the usage words, as Codex\'s slider starts');
+  assert.deepEqual(calls, [], 'a press on the knob keeps the usage words, as Codex\'s');
   assert.equal(s.track.getAttribute('data-pointer-down'), 'true');
   assert.equal(s.track.captured, 1);
   move(52);
+  assert.deepEqual(calls, [['start']], 'they go once the knob moves');
   assert.equal(s.track.getAttribute('data-dragging'), 'true');
   assert.match(s.stops[0].style.left, /^calc\(13px \+ \(100% - 26px\) \* 0\.0417\)$/, 'the knob between the stops');
   move(70);
   move(110);
-  assert.deepEqual(calls.slice(1), [['show', 1], ['show', 2]], 'each stop nearest shown, none picked yet');
+  assert.deepEqual(calls.slice(1), [['show', 1, false], ['show', 2, false]], 'each stop nearest shown, none picked yet');
   up();
   assert.deepEqual(calls.slice(3), [['pick', 2], ['end']]);
   assert.equal(s.track.getAttribute('data-dragging'), null);
@@ -304,7 +305,7 @@ test('a pull past the last stop held for 1s picks Persistent; let go sooner, the
   s.time.advance(1);
   assert.deepEqual(calls.filter((c) => c[0] === 'hold'), [['hold', 'holding'], ['hold', 'ready']]);
   up();
-  assert.deepEqual(calls.slice(-3), [['persistent'], ['hold', null], ['end']]);
+  assert.deepEqual(calls.slice(-2), [['persistent'], ['end']], 'the page draws what was picked');
   /* Let go after half a second: the last stop the knob was on. */
   const t = slider({ at: 2 });
   const b = dragged(t, { at: 2 });
@@ -332,7 +333,8 @@ test('without the pull (Codex\'s default slider), each stop passed is picked at 
   move(400);
   up();
   assert.deepEqual(calls.filter((c) => c[0] === 'pick'), [['pick', 1], ['pick', 2], ['pick', 4]], 'the stop nearest each move, as Codex\'s');
-  assert.deepEqual(calls.filter((c) => c[0] === 'hold' || c[0] === 'show'), [], 'nothing held nor only shown');
+  assert.deepEqual(calls.filter((c) => c[0] === 'hold'), [], 'nothing held');
+  assert.deepEqual(calls.filter((c) => c[0] === 'show'), [['show', 1, true], ['show', 2, true], ['show', 4, true]], 'each drawn as it is picked, its live line too');
 });
 
 test('a press on the knob let go without a move confirms, which closes the popup; a press elsewhere jumps', () => {
@@ -341,11 +343,11 @@ test('a press on the knob let go without a move confirms, which closes the popup
   a.down(s.stops[1], 87);
   a.move(89);
   a.up();
-  assert.deepEqual(a.calls, [['start'], ['confirm'], ['end']]);
+  assert.deepEqual(a.calls, [['confirm'], ['end']], 'the usage words stay up to then, as Codex\'s');
   const t = slider({ at: 1 });
   const b = dragged(t, { at: 1 });
   b.down(t.track, 175);
-  assert.deepEqual(b.calls, [['start'], ['show', 3]], 'the stop nearest the press');
+  assert.deepEqual(b.calls, [['start'], ['show', 3, false]], 'the stop nearest the press');
   b.up();
   assert.deepEqual(b.calls.slice(2), [['pick', 3], ['end']]);
   /* Persistent's button not in use is its own click, which picks it. */
@@ -361,13 +363,13 @@ test('Escape, the page losing the focus or going out of sight cancel a drag: wha
   down(s.stops[0], 45);
   move(130);
   s.key('Escape');
-  assert.deepEqual(calls.slice(-2), [['show', null], ['end']]);
+  assert.deepEqual(calls.slice(-2), [['show', null, false], ['end']]);
   const t = slider({ at: 0 });
   const b = dragged(t, { at: 0 });
   b.down(t.stops[0], 45);
   b.move(130);
   t.winFire('blur');
-  assert.deepEqual(b.calls.slice(-2), [['show', null], ['end']]);
+  assert.deepEqual(b.calls.slice(-2), [['show', null, false], ['end']]);
 });
 
 test('over the slider each 30px of the wheel goes a stop, picked at once, never to Persistent', () => {
