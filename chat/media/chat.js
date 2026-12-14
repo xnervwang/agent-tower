@@ -34,8 +34,8 @@
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
- *               dropFiles { paths }, loadEarlier, compact, meterInfo, setIdeContext { on }, implementPlan, savePlan { text },
- *               branch { itemId }.
+ *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan,
+ *               savePlan { text }, branch { itemId }.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -4780,6 +4780,13 @@
         out.push(row('file', -1, near !== f.full ? near : f.path, f.tokens, '', f.full));
       }
     }
+    if (m.agents.length) {
+      const sec = el('div', 'ctx-section');
+      sec.append(el('span', 'ctx-section-name', 'Custom agents'));
+      if (agentHas('agents')) sec.append(el('span', 'ctx-hint', '/agents'));
+      out.push(sec);
+      for (const a of m.agents) out.push(row('file', -1, a.name, a.tokens, ''));
+    }
     if (m.kinds.length) {
       const kinds = el('div', 'ctx-kinds');
       kinds.append(...m.kinds.map((t) => el('div', 'ctx-kind', t)));
@@ -4808,6 +4815,8 @@
     clearTimeout(ctxTimer);
     if (pin) ctxPinned = true;
     askMeterInfo();
+    /* What fills the window, which the agent counts again for each request: the panel asks only when it has changed. */
+    if (caps.contextUsage) api.postMessage({ type: 'contextUsage' });
     fillCtxBox();
     ctxBox.hidden = false;
     ring.setAttribute('aria-expanded', 'true');
@@ -6459,7 +6468,7 @@
       const imagesWere = caps.replyImages;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
-        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true };
+        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       if (head) paintQueued(head);
       for (const e of nodes.values()) if (e.plan) paintPlan(e);
