@@ -25,13 +25,23 @@
  *   configFile(o)            <CODEX_HOME>/config.toml, which { create: true } makes empty when it is not there, as
  *                            Codex's "Open config.toml" does before it opens the file
  *   signOut(o)               account/logout; the account part (account.js) hears account/updated and reads again
+ *   serviceTiers(o)          the speeds Codex offers the conversation's model (model/list's serviceTiers, read with the
+ *                            hidden models as Codex's page reads them) and the one in use: config.toml's service_tier (the
+ *                            profile's when one is in use), "default" being standard speed, else the model's
+ *                            defaultServiceTier. Codex's page offers speeds only for a ChatGPT or Amazon Bedrock sign-in.
+ *                            setServiceTier writes service_tier with config/batchWrite as that page does ("default" for
+ *                            standard) and, since reloading config.toml leaves the tier of a loaded conversation as it
+ *                            was, gives it to each conversation open here on that channel with thread/settings/update,
+ *                            for its next turns
  *   feedbackKinds(),         the kinds Codex's Share feedback dialog offers, and feedback/upload with the conversation's
  *   sendFeedback(o)          thread, which sends the report (and with includeLogs Codex's logs) to OpenAI, so a page asks
  *                            the user first; saveFeedback(o) is feedback/save, the same report kept in a ZIP file on this
  *                            machine
  *   onDidChangeCodexSettings(fn)   fn({ what, channel, ... }) when Codex says its skills changed ('skills'), an MCP server
- *                            started or failed ('mcpServers', with name, status, error, threadId), or after one
- *                            of the writes above ('mcpServers', 'hooks', 'plugins', 'memories', 'instructions', 'account')
+ *                            started or failed ('mcpServers', with name, status, error, threadId), a conversation's speed
+ *                            changed ('serviceTier', with threadId and tier, from thread/settings/updated), or after one
+ *                            of the writes above ('mcpServers', 'hooks', 'plugins', 'memories', 'instructions', 'account',
+ *                            'serviceTier' with tier)
  *
  * `o` is { sessionId, channel, cwd }: a conversation open in this window, whose app-server, folder and thread are used,
  * or else the channel (the default one when not named) and the folder given. A channel's app-server is started for it.
@@ -55,6 +65,9 @@ const MAX_PAGES = 20;
 /* Codex's page's defaults for config.toml's memories table. */
 const MEMORY_DEFAULTS = Object.freeze({ generate: true, use: true, disableOnExternalContext: false });
 const MEMORY_FEATURE = 'memories';
+/* The sign-ins Codex's page offers speeds for, and the value config.toml's service_tier takes for standard speed. */
+const TIER_ACCOUNTS = new Set(['chatgpt', 'amazonBedrock']);
+const STANDARD_TIER = 'default';
 
 const table = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const str = (v) => (typeof v === 'string' ? v : '');
@@ -184,10 +197,27 @@ function overridden(r) {
   return { filePath: str(r && r.filePath), status: str(r && r.status) };
 }
 
+/* The speeds a model entry of model/list offers: its serviceTiers, or the ids of the older additionalSpeedTiers. */
+function tiersOf(m) {
+  const list = m && Array.isArray(m.serviceTiers) && m.serviceTiers.length ? m.serviceTiers
+    : (m && Array.isArray(m.additionalSpeedTiers) ? m.additionalSpeedTiers : []).map((id) => ({ id, name: id, description: '' }));
+  return list.filter((t) => t && str(t.id)).map((t) => ({ id: t.id, name: str(t.name) || t.id, description: str(t.description) }));
+}
+
+/* config.toml's speed as Codex resolves it: the profile's when one is in use. */
+function savedTierOf(config) {
+  const c = table(config);
+  const profile = str(c.profile);
+  const own = profile ? table(table(c.profiles)[profile]) : {};
+  return { profile: profile || null, saved: str(own.service_tier) || str(c.service_tier) || null };
+}
+
 function create(api) {
   const listeners = new Set();
   /* `${channel}\0${name}` -> the last startup state Codex reported for that MCP server. */
   const startups = new Map();
+  /* The speed each thread last reported in thread/settings/updated. */
+  const threadTiers = new Map();
   const fire = (ev) => { for (const fn of [...listeners]) { try { fn(ev); } catch (e) { api.log(`settings listener: ${e.message}`); } } };
 
   /* The app-server, folder and thread for `o`. */
@@ -376,6 +406,50 @@ function create(api) {
       return {};
     },
 
+    /* { available, model, tiers: [{ id, name, description }], selected, saved, defaultTier, profile }: selected the tier
+       in use, null for standard speed. */
+    async serviceTiers(o = {}) {
+      const { s, threadId } = await where(o);
+      const none = { available: false, model: null, tiers: [], selected: null, saved: null, defaultTier: null, profile: null };
+      const acct = await s.request('account/read', {}).catch(() => null);
+      const type = acct && acct.account ? str(acct.account.type) : '';
+      if (!TIER_ACCOUNTS.has(type)) return none;
+      const cfg = await s.request('config/read', { includeLayers: false, cwd: null });
+      const config = table(cfg && cfg.config);
+      const { profile, saved } = savedTierOf(config);
+      const r = await s.request('model/list', { includeHidden: true, cursor: null, limit: 100 });
+      const list = (r && Array.isArray(r.data)) ? r.data : [];
+      const conv = threadId ? api.open.get(threadId) : null;
+      const want = (conv && String(conv.getModel() || '').replace(/^codex\//, '')) || str(config.model);
+      const m = (want ? list.find((x) => x && (x.model === want || x.id === want)) : null) || (want ? null : list.find((x) => x && x.isDefault)) || null;
+      const defaultTier = m ? str(m.defaultServiceTier) || null : null;
+      const selected = saved ? (saved === STANDARD_TIER ? null : saved) : defaultTier;
+      return { available: true, model: m ? str(m.model) || str(m.id) : want || null, tiers: tiersOf(m), selected, saved, defaultTier, profile };
+    },
+    /* `tier` is a tier id, or null for standard speed. */
+    async setServiceTier(o = {}) {
+      const tier = o && typeof o.tier === 'string' && o.tier ? o.tier : null;
+      if (o && o.tier !== null && o.tier !== undefined && typeof o.tier !== 'string') throw new Error('setServiceTier needs a tier id, or null for standard speed');
+      const { s, channel } = await where(o);
+      const cfg = await s.request('config/read', { includeLayers: false, cwd: null });
+      const { profile } = savedTierOf(cfg && cfg.config);
+      const value = tier || STANDARD_TIER;
+      const r = await batch(s, [{ keyPath: profile ? `profiles.${keyPart(profile)}.service_tier` : 'service_tier', value, mergeStrategy: 'upsert' }]);
+      const threads = [];
+      for (const conv of api.open.values()) {
+        if (!conv || conv._channel !== channel || !conv._server) continue;
+        /* The thread/settings/updated this brings is not told again. */
+        threadTiers.delete(conv.id);
+        threadTiers.set(conv.id, value);
+        try {
+          await conv._server.request('thread/settings/update', { threadId: conv.id, serviceTier: value });
+          threads.push(conv.id);
+        } catch (e) { api.log(`thread/settings/update of the speed for ${conv.id}: ${e.message}`); }
+      }
+      fire({ what: 'serviceTier', channel, tier });
+      return { ...r, tier, threads };
+    },
+
     async feedbackKinds() { return FEEDBACK_KINDS.map((k) => ({ ...k })); },
     /* Sends the report to OpenAI: for a caller holding the user's yes to sending it. */
     async sendFeedback(o = {}) {
@@ -415,14 +489,22 @@ function create(api) {
     engine,
     onNotification(method, p, channel) {
       if (method === 'skills/changed') fire({ what: 'skills', channel: channel || '' });
+      else if (method === 'thread/settings/updated' && p && str(p.threadId) && p.threadSettings && 'serviceTier' in p.threadSettings) {
+        const tier = str(p.threadSettings.serviceTier) || null;
+        const was = threadTiers.has(p.threadId) ? threadTiers.get(p.threadId) : undefined;
+        threadTiers.delete(p.threadId);
+        threadTiers.set(p.threadId, tier);
+        while (threadTiers.size > 500) threadTiers.delete(threadTiers.keys().next().value);
+        if (was !== undefined && was !== tier) fire({ what: 'serviceTier', channel: channel || '', threadId: p.threadId, tier: tier === STANDARD_TIER ? null : tier });
+      }
       else if (method === 'mcpServer/startupStatus/updated' && p && str(p.name)) {
         const startup = { status: str(p.status), error: str(p.error) || null, threadId: str(p.threadId) || null };
         startups.set(`${channel || ''}\0${p.name}`, startup);
         fire({ what: 'mcpServers', channel: channel || '', name: p.name, ...startup });
       }
     },
-    dispose() { listeners.clear(); startups.clear(); },
+    dispose() { listeners.clear(); startups.clear(); threadTiers.clear(); },
   };
 }
 
-module.exports = { create, FEEDBACK_KINDS, skillsOf, sourceOf, pluginWords, serverOf, hookOf, pluginsOf, memoryConfigOf };
+module.exports = { create, FEEDBACK_KINDS, skillsOf, sourceOf, pluginWords, serverOf, hookOf, pluginsOf, memoryConfigOf, tiersOf, savedTierOf, STANDARD_TIER };

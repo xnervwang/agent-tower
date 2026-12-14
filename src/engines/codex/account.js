@@ -29,11 +29,21 @@
  *
  * Codex reads the rate limits and the account's tokens only for a ChatGPT sign-in: for an API key, Amazon Bedrock or
  * Google Cloud it answers that a Codex account is needed, and the part has no bars and no token rows of the account.
- * Credit balances and prices are left out.
+ * The part has the credit balance and the count of usage resets available as rows; prices are left out. Signing out
+ * (account/updated with no auth mode) takes the account's limits, credits and tokens out at once, ahead of the reading
+ * it asks for.
+ *
+ * usageAndBilling(o) is what Codex's Usage & billing settings show of the account (usageOf()), read anew with the reset
+ * credits' details; useLimitReset(o) redeems one of those resets with account/rateLimitResetCredit/consume, which spends
+ * something of the user's, so a caller holds the user's yes first. Codex's own page reads more of the same settings from
+ * the ChatGPT backend directly (the usage charts, connected app limits, auto-reload, the reset history), which the
+ * app-server does not give and which are left out here.
  *
  * api (src/engines/codex/features.js) is read for ctx (its channels(), and now() for the checks), log, server, open,
  * ownServers and pick.
  */
+
+const crypto = require('crypto');
 
 const RELOAD_MS = 60e3;
 /* The least time between a reading and the next one a notification asks for. */
@@ -55,6 +65,9 @@ const PLAN_NAMES = { business: 'Enterprise', enterprise: 'Enterprise', enterpris
 const REACHED = { rate_limit_reached: 'Reached', workspace_owner_credits_depleted: 'Workspace credits used up', workspace_member_credits_depleted: 'Workspace credits used up',
   workspace_owner_usage_limit_reached: 'Workspace limit reached', workspace_member_usage_limit_reached: 'Workspace limit reached' };
 const ACCOUNT_NOTES = new Set(['account/rateLimits/updated', 'account/updated', 'account/login/completed', 'account/gatewayOAuth/changed']);
+/* The plan types of a personal ChatGPT plan, for which Codex's Usage & billing offers "View plans", and where it opens. */
+const PERSONAL_PLANS = new Set(['free', 'go', 'plus', 'pro', 'prolite', 'promax']);
+const PLANS_URL = 'https://chatgpt.com/pricing/';
 
 function planName(type) {
   const t = typeof type === 'string' ? type.trim() : '';
@@ -170,6 +183,13 @@ function limitRows(st) {
   const reached = REACHED[limits.rateLimitReachedType] || (st.allowed === false ? 'Reached' : '');
   if (reached) rows.push({ label: 'Limit', value: reached, tooltip: 'Codex does not run turns on the included usage until the limit resets' });
   if (limits.spendControlReached === true) rows.push({ label: 'Spend cap', value: 'Reached' });
+  const credits = limits.credits;
+  if (credits && credits.unlimited === true) rows.push({ label: 'Credits', value: 'Unlimited' });
+  else if (credits && credits.hasCredits === true && typeof credits.balance === 'string' && credits.balance) {
+    rows.push({ label: 'Credits', value: credits.balance, tooltip: 'The credits Codex uses once the included usage is used up' });
+  }
+  const resets = st.resets && Number.isFinite(num(st.resets.availableCount)) ? num(st.resets.availableCount) : 0;
+  if (resets > 0) rows.push({ label: 'Usage resets', value: `${resets} available`, tooltip: 'Each restores the 5-hour limit, the weekly limit or both' });
   return rows;
 }
 
@@ -275,6 +295,67 @@ function statusOf({ state, sessionId = '', threadIds = [], usage = null, channel
     reached: REACHED[main.rateLimitReachedType] || (st.allowed === false ? 'Reached' : ''), spendCapReached: main.spendControlReached === true, why };
 }
 
+const ms = (sec) => (Number.isFinite(num(sec)) && num(sec) > 0 ? num(sec) * 1000 : null);
+const textOr = (v) => (typeof v === 'string' ? v : null);
+
+/*
+ * What Codex's Usage & billing settings show of the account, from one channel's reading `state` (viewOf()):
+ * { channel, signIn, limits, reached, spendCapReached, usageAllowed, spendCap, credits, resets, tokens, links, why }.
+ *   signIn      { kind, email, plan, planName, workspace, required }: kind the account's type ('' signed out), plan its
+ *               plan type, required whether Codex needs an OpenAI sign-in
+ *   limits      statusOf()'s windows
+ *   usageAllowed Codex's ordinaryUsageAllowed, null when it gives none
+ *   spendCap    { used, limit, unit, remainingPercent, resetsAt, unlimited } of a provider's spend cap, or null
+ *   credits     { hasCredits, unlimited, balance } or null
+ *   resets      { available, credits: [{ id, title, description, resetType, status, grantedAt, expiresAt }] or null when
+ *               only the count is known }, or null
+ *   tokens      { today, lifetime, peakDaily, currentStreakDays, longestStreakDays, daily: [{ date, tokens }] } or null
+ *   links       [{ id, label, url }]: 'plans' for a personal plan
+ *   why         why there is no usage of a ChatGPT plan, '' when there is
+ * Times are epoch milliseconds; `today` is the day of the daily buckets to call today, as YYYY-MM-DD.
+ */
+function usageOf({ state, channel = '', today = '' } = {}) {
+  const st = state || {};
+  const a = st.read ? st.account : null;
+  const chatgpt = !!(a && a.type === 'chatgpt');
+  const status = statusOf({ state: st, channel });
+  const limits = st.limits || {};
+  const cap = limits.individualLimit;
+  const r = st.resets;
+  const usage = st.usage || {};
+  const sum = usage.summary || {};
+  const days = Array.isArray(usage.dailyUsageBuckets) ? usage.dailyUsageBuckets.filter((d) => d && Number.isFinite(num(d.tokens))) : [];
+  const todays = days.find((d) => String(d.startDate || '').slice(0, 10) === today);
+  const tokensOf = (v) => (Number.isFinite(num(v)) ? num(v) : null);
+  const tokens = st.usage ? { today: todays ? num(todays.tokens) : null, lifetime: tokensOf(sum.lifetimeTokens), peakDaily: tokensOf(sum.peakDailyTokens),
+    currentStreakDays: tokensOf(sum.currentStreakDays), longestStreakDays: tokensOf(sum.longestStreakDays),
+    daily: days.map((d) => ({ date: String(d.startDate).slice(0, 10), tokens: num(d.tokens) })) } : null;
+  const why = !st.read ? (st.failed ? `Codex could not be asked: ${String(st.failed).slice(0, 200)}` : 'Codex has not been read yet')
+    : !a ? 'Not signed in to Codex' : !chatgpt ? 'Codex reads usage and billing only for a ChatGPT sign-in' : '';
+  return {
+    channel,
+    signIn: { kind: a ? String(a.type || '') : '', email: a && a.email ? String(a.email) : null, plan: a && a.planType ? String(a.planType) : null,
+      planName: a ? planName(a.planType) || null : null, workspace: a && a.workspaceName ? String(a.workspaceName) : null, required: !!st.requiresOpenaiAuth },
+    limits: status.limits,
+    reached: status.reached,
+    spendCapReached: status.spendCapReached,
+    usageAllowed: typeof st.allowed === 'boolean' ? st.allowed : null,
+    spendCap: cap && typeof cap === 'object' ? { used: String(cap.used), limit: String(cap.limit), unit: cap.unit === 'usd' ? 'usd' : 'credits',
+      remainingPercent: num(cap.remainingPercent), resetsAt: resetMs(cap.resetsAt), unlimited: cap.limit === 'unlimited' } : null,
+    credits: limits.credits && typeof limits.credits === 'object' ? { hasCredits: limits.credits.hasCredits === true, unlimited: limits.credits.unlimited === true,
+      balance: textOr(limits.credits.balance) } : null,
+    resets: r && typeof r === 'object' ? { available: Number.isFinite(num(r.availableCount)) ? num(r.availableCount) : 0,
+      credits: Array.isArray(r.credits) ? r.credits.filter((c) => c && typeof c.id === 'string').map((c) => ({ id: c.id, title: textOr(c.title), description: textOr(c.description),
+        resetType: String(c.resetType || 'unknown'), status: String(c.status || 'unknown'), grantedAt: ms(c.grantedAt), expiresAt: ms(c.expiresAt) })) : null } : null,
+    tokens,
+    links: chatgpt && PERSONAL_PLANS.has(String(a.planType || '').toLowerCase()) ? [{ id: 'plans', label: 'View plans', url: PLANS_URL }] : [],
+    why,
+  };
+}
+
+/* An idempotency key for one attempt at using a reset, as Codex asks (a UUID). */
+const attemptKey = () => (typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex'));
+
 function create(api) {
   const ctx = api.ctx || {};
   const now = typeof ctx.now === 'function' ? ctx.now : Date.now;
@@ -289,7 +370,7 @@ function create(api) {
   const sayOnce = (key, text) => { if (said.get(key) !== text) { said.set(key, text); log(text); } };
 
   const stateOf = (name) => {
-    if (!states.has(name)) states.set(name, { read: false, failed: '', account: null, requiresOpenaiAuth: false, limits: null, byId: null, allowed: null, usage: null, provider: null, loadedAt: 0, loading: null, dirty: false });
+    if (!states.has(name)) states.set(name, { read: false, failed: '', account: null, requiresOpenaiAuth: false, limits: null, byId: null, allowed: null, usage: null, resets: null, provider: null, loadedAt: 0, loading: null, dirty: false });
     return states.get(name);
   };
   const channelNames = () => {
@@ -300,6 +381,13 @@ function create(api) {
   };
   const convOf = (id) => (id && api.open.get(id)) || null;
   const channelOf = (id) => { const c = convOf(id); return c ? c._channel : api.pick().name; };
+  /* The channel `o` names: a conversation's id, or { sessionId?, channel? }. */
+  const nameOf = (o) => {
+    if (typeof o === 'string') return channelOf(o);
+    const id = o && typeof o.sessionId === 'string' ? o.sessionId : '';
+    if (convOf(id)) return channelOf(id);
+    return api.pick(o && typeof o.channel === 'string' && o.channel ? o.channel : undefined).name;
+  };
   const live = () => { try { return api.ownServers(); } catch (_) { return []; } };
   const isLive = (name) => live().some((s) => s.name === name);
   function convInfo(c) {
@@ -326,11 +414,14 @@ function create(api) {
 
   /* Reads channel `name`'s account, starting its app-server when it has none running, as listing the conversations
      does. */
-  function load(name) {
+  function load(name, { detail = false } = {}) {
     const st = stateOf(name);
-    if (st.loading) return st.loading;
+    if (st.loading && !detail) return st.loading;
     st.dirty = false;
-    st.loading = (async () => {
+    /* A detailed reading asked for while another runs follows it, so that it is the last one taken in. */
+    const before = st.loading;
+    const reading = (async () => {
+      if (before) await before.catch(() => {});
       let s;
       try { s = await api.server(name); } catch (e) {
         st.failed = e.message;
@@ -339,8 +430,8 @@ function create(api) {
         return;
       }
       const one = (method, params) => s.request(method, params).then((result) => ({ result }), (error) => ({ error }));
-      /* The reset credits' details are not shown, and their lookup is a request of its own. */
-      const [a, l, u, c] = await Promise.all([one('account/read', {}), one('account/rateLimits/read', { excludeResetCreditDetails: true }), one('account/usage/read', {}),
+      /* The reset credits' details are shown only by Usage & billing, and their lookup is a request of its own. */
+      const [a, l, u, c] = await Promise.all([one('account/read', {}), one('account/rateLimits/read', detail ? {} : { excludeResetCreditDetails: true }), one('account/usage/read', {}),
         one('config/read', { includeLayers: false })]);
       st.loadedAt = now();
       if (a.result) {
@@ -356,16 +447,21 @@ function create(api) {
       st.limits = r && r.rateLimits ? r.rateLimits : null;
       st.byId = r && r.rateLimitsByLimitId && typeof r.rateLimitsByLimitId === 'object' ? r.rateLimitsByLimitId : null;
       st.allowed = r && typeof r.ordinaryUsageAllowed === 'boolean' ? r.ordinaryUsageAllowed : null;
+      /* A background read keeps the details an earlier detailed one gave, while the count stays the same. */
+      const resets = r && r.rateLimitResetCredits && typeof r.rateLimitResetCredits === 'object' ? r.rateLimitResetCredits : null;
+      st.resets = resets && !Array.isArray(resets.credits) && st.resets && Array.isArray(st.resets.credits) && st.resets.availableCount === resets.availableCount
+        ? st.resets : resets;
       if (l.error) sayOnce(`${name}:limits`, `channel ${name}: account/rateLimits/read: ${l.error.message}`);
       st.usage = u.result || null;
       if (u.error) sayOnce(`${name}:usage`, `channel ${name}: account/usage/read: ${u.error.message}`);
       /* The provider is kept from the last reading that had it. */
       if (c.result) st.provider = providerOf(c.result.config);
     })().catch((e) => log(`channel ${name}: ${e.message}`)).finally(() => {
-      st.loading = null;
+      if (st.loading === reading) st.loading = null;
       fire();
     });
-    return st.loading;
+    st.loading = reading;
+    return reading;
   }
 
   /* Channel `name`'s reading is old: read again now when its app-server runs and it was read DIRTY_MS ago or more, else
@@ -416,7 +512,7 @@ function create(api) {
       if (st && method === 'account/updated') {
         const type = MODE_KINDS[p.authMode];
         if (type) st.account = { ...(st.account && st.account.type === type ? st.account : {}), type, planType: p.planType || (st.account || {}).planType };
-        else if (p.authMode === null) st.account = null;
+        else if (p.authMode === null) Object.assign(st, { account: null, limits: null, byId: null, allowed: null, usage: null, resets: null });
         if (type || p.authMode === null) st.read = true;
       }
       /* Another sign-in may have other limits. */
@@ -467,6 +563,28 @@ function create(api) {
         }
         return partOf(id);
       },
+      /* A Promise of what Codex's Usage & billing settings show of the account (usageOf()), read anew with the reset
+         credits' details. `o` is a conversation's id, or { sessionId?, channel? }. */
+      async usageAndBilling(o = '') {
+        const name = nameOf(o);
+        await load(name, { detail: true });
+        return usageOf({ state: stateOf(name), channel: name, today: new Date(now()).toISOString().slice(0, 10) });
+      },
+      /*
+       * Redeems a usage reset: `o` is { sessionId?, channel?, creditId?, idempotencyKey? }, creditId one of
+       * usageAndBilling()'s resets (Codex picks the next one without it) and idempotencyKey the same for a retry of one
+       * attempt. A Promise of { outcome }: 'reset', 'nothingToReset', 'noCredit' or 'alreadyRedeemed'. The account is
+       * read again afterwards. For a caller holding the user's yes.
+       */
+      async useLimitReset(o = {}) {
+        const name = nameOf(o);
+        const s = await api.server(name);
+        const creditId = o && typeof o.creditId === 'string' && o.creditId ? o.creditId : '';
+        const key = o && typeof o.idempotencyKey === 'string' && o.idempotencyKey ? o.idempotencyKey : attemptKey();
+        const r = await s.request('account/rateLimitResetCredit/consume', { idempotencyKey: key, ...(creditId ? { creditId } : {}) });
+        await load(name, { detail: true });
+        return { outcome: String((r && r.outcome) || 'unknown') };
+      },
       onDidChangeAccountInfo(fn) {
         if (typeof fn !== 'function') return { dispose() {} };
         listeners.add(fn);
@@ -478,4 +596,4 @@ function create(api) {
   };
 }
 
-module.exports = { create, viewOf, statusOf, limitLabel, providerOf, windowName, planName, mergeLimits, RELOAD_MS, DIRTY_MS };
+module.exports = { create, viewOf, statusOf, usageOf, limitLabel, providerOf, windowName, planName, mergeLimits, RELOAD_MS, DIRTY_MS, PLANS_URL };
