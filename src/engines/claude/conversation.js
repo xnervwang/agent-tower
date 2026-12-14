@@ -72,6 +72,7 @@ const path = require('path');
 const { launchOf, pick } = require('../channels');
 const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionPrograms, PANEL_SESSION_VAR } = require('./launch');
 const { createProtocol } = require('./protocol');
+const { versionOf, startFailure } = require('./program');
 const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, PROVIDER, PLAN_TOOL } = require('./mapper');
 const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
@@ -104,9 +105,29 @@ const SESSION_ONLY = / for this session only$/;
 const SAVED = ' and saved as your default for new sessions';
 /* The program's answer to background_tasks in a session that runs nothing in the background. */
 const NO_BACKGROUND = 'Background tasks are disabled in this session.';
+/* The effort levels as Claude Code's own panel names them; with none set, it says Auto. */
+const EFFORT_NAMES = Object.freeze({ low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' });
+const EFFORT_UNSET = 'Auto';
+/* How many characters of one line of the program's error output go to the log. */
+const LOGGED_LINE = 2000;
 const MODE_NAMES = Object.freeze({
   default: 'Ask before edits', acceptEdits: 'Edit automatically', plan: 'Plan mode', auto: 'Auto mode', bypassPermissions: 'Bypass permissions',
 });
+
+/*
+ * Why `command`, a path, cannot be started: 'does not exist', 'is a folder' or 'is not executable'; '' when it can be,
+ * and for a bare name, which the system looks for on PATH. Windows does not say whether a file is executable.
+ */
+function unusable(command, { platform = process.platform } = {}) {
+  const c = String(command || '');
+  if (!c || !/[\\/]/.test(c)) return '';
+  let st;
+  try { st = fs.statSync(c); } catch (_) { return 'does not exist'; }
+  if (st.isDirectory()) return 'is a folder';
+  if (platform === 'win32') return '';
+  try { fs.accessSync(c, fs.constants.X_OK); } catch (_) { return 'is not executable'; }
+  return '';
+}
 
 const modelName = (m) => {
   const id = String(typeof m === 'string' ? m : (m && (m.invokeId || m.id)) || '');
@@ -186,9 +207,8 @@ function settingsMode(cwd, home) {
 }
 
 /* The work plan plugin's count of its notes in a transcript (chat/src/claude-workplan/injections.js planCategory), read
-   when the context is asked for. A copy of the engine that does not carry that file, as the conversation host's may not,
-   adds no category for it. */
-const planCounter = () => require(path.join(__dirname, '..', '..', '..', 'chat', 'src', 'claude-workplan', 'injections.js')).planCategory;
+   when the context is asked for. A copy of the engine that does not carry that file adds no category for it. */
+const planCounter = () => require('../../../chat/src/claude-workplan/injections').planCategory;
 
 const CONTEXT_KINDS = new Set(['used', 'free', 'buffer', 'deferred']);
 /* The kind of a category from a program that names no kinds, by its name, as Claude Code's own box tells them. */
@@ -385,6 +405,18 @@ function createConversation(opts) {
   };
 
   const stderrTail = () => stderr.trim().split('\n').slice(-5).join('\n');
+  /* Each line of a program's error output goes to the log as it comes, as Claude Code's own panel logs it; the part of a
+     line not ended yet waits for its end, or for the program's exit (`flush`). */
+  const errorLines = new WeakMap();
+  const logErrorOutput = (child, d, flush = false) => {
+    const lines = ((errorLines.get(child) || '') + String(d || '')).split(/\r?\n/);
+    const rest = flush ? '' : lines.pop();
+    errorLines.set(child, rest.slice(-STDERR_KEPT));
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      try { if (ctx.log) ctx.log(`Claude Code (pid ${child.pid}): ${line.length > LOGGED_LINE ? `${line.slice(0, LOGGED_LINE)}…` : line}`); } catch (_) { /* not logged */ }
+    }
+  };
 
   /* A turn begun for a message is named after the message's uuid, which the program keeps in its transcript, so that
      history.js names the same turn the same way. A turn the program begins on its own gets no such name: what the
@@ -580,6 +612,12 @@ function createConversation(opts) {
     }
     const l = launchOf(ch, { program: own, args: argsFor({ session, model, effort, permissionMode: mode }), baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id } });
     if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
+    /* A program that is not there is said before a start (a spawn given in opts, for checks, starts what it is given). */
+    const missing = opts.spawn ? '' : unusable(l.command);
+    if (missing) {
+      throw Object.assign(new Error(ch.program ? `Claude Code could not be started: ${l.command} ${missing}. Set "program" in the ${ch.name} channel of the agentTower.chat.claude.channels setting to the path of the claude program, or remove it to use the one Agent Tower finds.`
+        : `Claude Code could not be started: ${l.command} ${missing}. ${NOT_FOUND}`), { code: 'notFound' });
+    }
     stderr = '';
     started = l.command;
     let child;
@@ -598,10 +636,11 @@ function createConversation(opts) {
         reject(Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }));
       });
       child.onExit((code, signal) => {
+        logErrorOutput(child, '', true);
         if (opts.processes && Number.isInteger(child.pid)) opts.processes.ended(child.pid);
         if (proc === child) onExit(code, signal);
       });
-      child.onErrorOutput((d) => { stderr = (stderr + d).slice(-STDERR_KEPT); });
+      child.onErrorOutput((d) => { stderr = (stderr + d).slice(-STDERR_KEPT); logErrorOutput(child, d); });
       proto = createProtocol({
         output: child.output, input: child.input,
         onMessage: (msg) => {
@@ -632,6 +671,8 @@ function createConversation(opts) {
         },
       });
       proto.handle('can_use_tool', askPermission);
+      /* The editor's tools and any other MCP server of the engine's own (protocol.js serveMcp), which initialize names. */
+      if (typeof opts.mcpServers === 'function') { try { proto.serveMcp(opts.mcpServers() || {}); } catch (_) { /* started without them */ } }
       proto.request('initialize', { hooks: null }, { timeout: INIT_TIMEOUT_MS }).then((r) => {
         info = r || {};
         if (Array.isArray(info.commands)) emit({ type: 'commands', commands: commandsOf(info.commands) });
@@ -663,7 +704,10 @@ function createConversation(opts) {
         const fail = () => {
           if (done) return;
           done = true;
-          reject(Object.assign(new Error(stderrTail() || e.message), { code: 'initialize' }));
+          const said = stderrTail() || e.message;
+          /* A program older than the one the engine was checked with is often one that does not know its arguments. */
+          versionOf(l.command).then((v) => startFailure(l.command, said, v), () => said)
+            .then((m) => reject(Object.assign(new Error(m), { code: 'initialize' })));
           conv.stop();
         };
         if (e && e.code === 'closed') {
@@ -729,6 +773,8 @@ function createConversation(opts) {
       }
       try { await conv.start(); } catch (err) {
         if (c.announce) c.announce();
+        /* The message stays on the page above what went wrong, as it was sent. */
+        if (current === c && !e.shown) emit(shownMessage(e));
         mapper.startTurn('');
         emit({ type: 'turnEnd', turnId, reason: 'error', at: now(), error: err.code === 'elsewhere' ? { kind: 'permission', message: err.message } : errorOf({ result: err.message }) });
         return;
@@ -805,10 +851,13 @@ function createConversation(opts) {
     if (chans.length > 1) out.push({ id: 'channel', name: 'Channel', value: pick(chans, channel).name, values: chans.map((c) => ({ value: c.name, name: c.name })) });
     if (!now_ || now_.supportsEffort !== false) {
       const levels = now_ && Array.isArray(now_.supportedEffortLevels) ? now_.supportedEffortLevels.filter((e) => EFFORTS.includes(e)) : EFFORTS.slice();
-      const named = (e) => e[0].toUpperCase() + e.slice(1);
-      /* '' is the program's own level, from its settings: Default, with the level it applies once it has said. */
-      const own = !effort && applied.effort ? `Default (${named(applied.effort)})` : 'Default';
-      out.push({ id: 'effort', name: 'Effort', value: effort || '', values: [{ value: '', name: own }, ...levels.map((e) => ({ value: e, name: named(e) }))] });
+      /* As Claude Code's own panel offers them: the levels, the one chosen here or else the one the program applies
+         from its settings lit. Until the program has said which it applies, with none chosen, the effort is Auto, a
+         value of its own that goes once the program says. Choosing '' still clears a level chosen here. */
+      const value = effort || applied.effort || '';
+      const values = levels.map((e) => ({ value: e, name: EFFORT_NAMES[e] }));
+      if (value && !levels.includes(value)) values.push({ value, name: EFFORT_NAMES[value] || value });
+      out.push({ id: 'effort', name: 'Effort', value, values: value ? values : [{ value: '', name: EFFORT_UNSET }, ...values] });
     }
     /* Before the program has said, the mode its settings start it in. */
     const shown = mode || initMode || settingsMode(cwd, sessions.homeOf(here())) || 'default';
@@ -1176,4 +1225,4 @@ function createConversation(opts) {
   return conv;
 }
 
-module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, planRequest, settingsMode, STOP_WAIT_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP };
+module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, planRequest, settingsMode, unusable, EFFORT_NAMES, STOP_WAIT_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP };

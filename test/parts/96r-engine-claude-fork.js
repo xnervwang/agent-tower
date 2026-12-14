@@ -17,7 +17,8 @@ const path = require('path');
  * transcript in the Claude Code folder (CLAUDE_CONFIG_DIR) with their uuids and parents. --resume <id> goes on from
  * that transcript, to the record --resume-session-at names when given; with --fork-session it writes, once it takes
  * its first message, the records it goes on from into the transcript of --session-id, and goes on there. Each start
- * appends its arguments and pid to FAKE_FORK_LOG.
+ * appends its arguments and pid to FAKE_FORK_LOG, and the MCP servers its initialize request names; FAKE_STDERR is
+ * written to its error output as it starts.
  */
 function forkingProgram() {
   const fs = require('fs');
@@ -39,6 +40,7 @@ function forkingProgram() {
   let last = chain.length ? chain[chain.length - 1].uuid : null;
   const write = (r) => fs.appendFileSync(fileOf(sessionId), `${JSON.stringify({ ...r, sessionId })}\n`);
   if (process.env.FAKE_FORK_LOG) fs.appendFileSync(process.env.FAKE_FORK_LOG, `${JSON.stringify({ pid: process.pid, args })}\n`);
+  if (process.env.FAKE_STDERR) process.stderr.write(process.env.FAKE_STDERR);
   const out = (m) => process.stdout.write(`${JSON.stringify({ session_id: sessionId, ...m })}\n`);
   const model = 'claude-fake-1';
   let seq = 0;
@@ -77,6 +79,7 @@ function forkingProgram() {
     const req = m.request || {};
     const ok = (response) => out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
     if (req.subtype === 'initialize') {
+      if (process.env.FAKE_FORK_LOG) fs.appendFileSync(process.env.FAKE_FORK_LOG, `${JSON.stringify({ pid: process.pid, mcp: Array.isArray(req.sdkMcpServers) ? req.sdkMcpServers : [] })}\n`);
       ok({ commands: [], models: [{ value: 'default', resolvedModel: model, displayName: 'Default', description: 'The default model', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high'] }],
         current_permission_mode: 'default', account: {}, claude_code_version: '2.1.346', pid: process.pid });
     } else if (req.subtype === 'get_settings') ok({ effective: {}, sources: [], applied: { model, effort: 'medium' } });
@@ -109,7 +112,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const cwd = tmp('claude-fork-cwd');
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
   const channels = () => [{ name: 'Fake', program: process.execPath, args: [fake], env: { FAKE_FORK_LOG: log } }];
-  const starts = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+  const records = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+  const starts = () => records().filter((r) => r.args);
   const proj = path.join(config, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
   const fileOf = (id) => path.join(proj, `${id}.jsonl`);
   const lines = (id) => (fs.existsSync(fileOf(id)) ? fs.readFileSync(fileOf(id), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
@@ -176,6 +180,63 @@ module.exports = async ({ eq, tmp, root }) => {
       'a copy of a conversation rewound to before a message holds it as far as the rewind went back');
   } finally {
     await engine.dispose();
+  }
+
+  /* Starting the program: a program that is not there, its error output, the editor's tools, an older program */
+  {
+    const { unusable, EFFORT_NAMES } = require(path.join(root, 'src', 'engines', 'claude', 'conversation.js'));
+    const dir = tmp('claude-start-files');
+    const plain = path.join(dir, 'plain.txt');
+    fs.writeFileSync(plain, 'not a program');
+    fs.chmodSync(plain, 0o644);
+    eq([unusable(path.join(dir, 'nope', 'claude'), { platform: 'linux' }), unusable(dir, { platform: 'linux' }), unusable(plain, { platform: 'linux' }), unusable(plain, { platform: 'win32' }),
+      unusable(process.execPath), unusable('claude'), EFFORT_NAMES.xhigh],
+    ['does not exist', 'is a folder', 'is not executable', '', '', '', 'Extra high'],
+    'a program path that does not exist, is a folder or cannot be run is told before a start; a bare name is left to PATH; the xhigh level is Extra high');
+
+    const lines = [];
+    const missing = path.join(dir, 'gone', 'claude');
+    const e2 = createEngine({ env, storageDir: tmp('claude-start-store'), log: (l) => lines.push(l),
+      channels: () => [{ name: 'Gone', program: missing, args: [], env: {} }, { name: 'Fake', program: process.execPath, args: [fake], env: { FAKE_FORK_LOG: log, FAKE_STDERR: 'first warning\nsecond warning\npartial' } }] });
+    try {
+      const c = await e2.createSession(cwd, { channel: 'Gone' });
+      const evs = [];
+      c.on((ev) => evs.push(ev));
+      const end = await withTimeout(c.send('anyone there?'), 20000, 'the start of a program that is not there');
+      const shape = evs.filter((ev) => ['turnStart', 'userMessage', 'turnEnd'].includes(ev.type)).map((ev) => ev.type);
+      eq([end.reason, shape, evs.filter((ev) => ev.type === 'userMessage').map((ev) => ev.text), end.error.message.includes(missing), /does not exist/.test(end.error.message),
+        /"program" in the Gone channel of the agentTower\.chat\.claude\.channels setting/.test(end.error.message)],
+      ['error', ['turnStart', 'userMessage', 'turnEnd'], ['anyone there?'], true, true, true],
+      'a channel whose program is not there ends the turn before a start, naming the path and the setting to change, and the message stays shown above it');
+
+      const n = records().length;
+      const d = await e2.createSession(cwd, { channel: 'Fake' });
+      await withTimeout(d.send('hi'), 20000, 'the start with error output');
+      await d.dispose();
+      await d.stopped();
+      const said = lines.filter((l) => l.includes(`(pid ${d.pid() || ''}`) || /\(pid \d+\): /.test(l)).map((l) => l.replace(/^.*\(pid \d+\): /, ''));
+      const mcp = (records().slice(n).find((r) => r.mcp) || {}).mcp;
+      eq([said, mcp], [['first warning', 'second warning', 'partial'], ['ide']],
+        'each line of the program\'s error output goes to the log, the last unended one when the program exits; initialize names the editor\'s tools to the program');
+    } finally {
+      await e2.dispose();
+    }
+
+    if (process.platform !== 'win32') {
+      const old = path.join(dir, 'old-claude');
+      fs.writeFileSync(old, '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "2.0.1 (Claude Code)"; exit 0; fi\necho "error: unknown option \'--replay-user-messages\'" >&2\nexit 1\n');
+      fs.chmodSync(old, 0o755);
+      const e3 = createEngine({ env, storageDir: tmp('claude-start-old'), log: () => {}, channels: () => [{ name: 'Old', program: old, args: [], env: {} }] });
+      try {
+        const c = await e3.createSession(cwd, {});
+        const end = await withTimeout(c.send('hello'), 20000, 'the start of an older program');
+        eq([end.reason, /Claude Code 2\.0\.1 .* is older than /.test(end.error.message), /unknown option/.test(end.error.message), /agentTower\.chat\.claude\.channels/.test(end.error.message)],
+          ['error', true, true, true],
+          'a program older than the one the engine was checked with that exits before it answers says its version, what it said, and how to get another');
+      } finally {
+        await e3.dispose();
+      }
+    }
   }
 };
 
