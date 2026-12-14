@@ -106,6 +106,8 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     const a = staged.files.find((f) => f.file === 'a.txt').patch;
     eq([a.includes('--- a/a.txt\n+++ b/a.txt\n@@ -2,2 +2,2 @@\n TWO\n-THREE\n+three'), a.includes('@@ -1,3 +1,3 @@\n one\n-TWO\n+two\n three')], [true, true],
       'and each file\'s patch is the one undoing applied, newest change first');
+    eq(staged.files.find((f) => f.file === 'sub/d.txt').patch, 'diff --git a/sub/e.txt b/sub/d.txt\n--- a/sub/e.txt\n+++ b/sub/d.txt\n@@ -1 +1 @@\n-DEE\n+dee\n',
+      'a moved file\'s patch moves it back, without the note of its new path Codex writes after the hunks');
     await engine.rewindCommit(conv.id);
     eq([sent('thread/revert').length, (await conv.history()).filter((e) => e.type === 'userMessage').length, readAll(ws)], [0, 1, ORIGINAL],
       'committing keeps the files as they are and drops nothing from the conversation: Codex keeps no record of the undo, as with Codex\'s own panel');

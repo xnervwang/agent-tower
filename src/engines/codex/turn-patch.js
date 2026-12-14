@@ -52,6 +52,9 @@ const WORDS = Object.freeze({
 });
 
 const posix = (p) => p.split(path.sep).join('/');
+/* What Codex 0.177 writes after a moved file's hunks ("Moved to: <its new path>"), which git passes over and the files'
+   patches leave out. */
+const MOVED_NOTE = /\n+Moved to: [^\n]*\n?$/;
 
 /* The applied fileChange items of `turns`, oldest first, each with the folder Codex's page reads it against: that of
    the last command run before it in the turns, else `cwd`. */
@@ -215,7 +218,7 @@ function planOf(batches, root) {
       if (rel === null || moved === null) return { why: 'outsideRepo' };
       const one = pageDiff(kind, rel, moved, c.diff);
       parts.push(one);
-      touched.push({ kind, rel, to: moved, diff: one });
+      touched.push({ kind, rel, to: moved, diff: one.replace(MOVED_NOTE, '\n') });
     }
     const diff = parts.join('\n');
     if (diff.length > PATCH_MAX) return { why: 'tooLarge' };
