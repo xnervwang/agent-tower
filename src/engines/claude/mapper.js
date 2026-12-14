@@ -457,6 +457,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   /* The model the program was switched to (switchedTo()) since an init last named one, '' for none: the model of the
      turn it begins next, which a scheduled prompt begins before that turn's init comes. */
   let switched = '';
+  /* The model the main thread's last model call of the turn came from (its message.model), which its usage events
+     name; '' before the turn's first call. */
+  let callModel = '';
   /* When the program said it starts a turn of its own while none ran; 0 when it has not. */
   let opening = 0;
   /* The model call in progress, by its message's id, and whether the program streams its calls: a call begins at its
@@ -524,6 +527,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     lastText.clear();
     callKey = '';
     turn = { id: newTurnId(), interrupted: false };
+    callModel = '';
     if (switched) { state.model = switched; switched = ''; }
     const from = unsolicited && opening && opening < at ? opening : at;
     opening = 0;
@@ -581,6 +585,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const ev = msg.event || {};
     const key = `${msg.parent_tool_use_id || ''}:${msg.api_message_id || ''}`;
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && !msg.parent_tool_use_id && !state.model) state.model = ev.message.model;
+    if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && ev.message.model && !msg.parent_tool_use_id) callModel = ev.message.model;
     if (ev.type === 'message_start' && ev.message && ev.message.usage && !msg.parent_tool_use_id) started.set(key, ev.message.usage);
     if (ev.type === 'message_start' && !msg.parent_tool_use_id) { streams = true; nextCall(out, key); }
     if (ev.type === 'content_block_delta' && ev.delta) {
@@ -590,7 +595,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     }
     if (ev.type === 'message_delta' && ev.usage && !msg.parent_tool_use_id) {
       const u = usageOf(mergedUsage(key, ev.usage));
-      out.push({ type: 'usage', ...u, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}) });
+      out.push({ type: 'usage', ...u, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), ...(callModel ? { model: callModel } : {}) });
     }
   };
 
@@ -610,6 +615,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       return;
     }
     if (!msg.parent_tool_use_id && !streams) nextCall(out, key);
+    if (!msg.parent_tool_use_id && typeof m.model === 'string' && m.model && m.model !== '<synthetic>') callModel = m.model;
     for (const b of Array.isArray(m.content) ? m.content : []) {
       if (!b) continue;
       if (b.type === 'tool_use' && SCHEDULERS.has(b.name) && !msg.parent_tool_use_id && b.input && typeof b.input.prompt === 'string' && b.input.prompt) {
@@ -762,7 +768,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const total = num(msg.total_cost_usd);
     const cost = state.costSoFar === null || total < state.costSoFar ? total : total - state.costSoFar;
     state.costSoFar = total;
-    out.push({ type: 'usage', ...usageOf(msg.usage || {}), contextUsed: lastContext, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), costUsd: cost });
+    out.push({ type: 'usage', ...usageOf(msg.usage || {}), contextUsed: lastContext, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), costUsd: cost, ...(callModel ? { model: callModel } : {}) });
     const aborted = turn.interrupted || /^aborted/.test(String(msg.terminal_reason || ''));
     let reason, error;
     if (aborted) reason = 'aborted';
@@ -868,7 +874,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   return {
     state,
     /* Sets the id of a turn the conversation began with a message, or '' when none runs. */
-    startTurn(turnId) { turn = { id: turnId, interrupted: false }; opening = 0; callKey = ''; lastText.clear(); },
+    startTurn(turnId) { turn = { id: turnId, interrupted: false }; opening = 0; callKey = ''; callModel = ''; lastText.clear(); },
     /* Marks the turn as stopped from here, so that its end is reported as aborted whatever the program says. */
     interrupted() { if (turn) turn.interrupted = true; },
     /* The program runs `model` from its next turn on (a set_model request, a /model message): a turn it begins before

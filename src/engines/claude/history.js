@@ -154,6 +154,45 @@ function withMillionMark(m, pick) {
   return `${name}[1m]`;
 }
 
+/* How far back from a transcript's end restrictionOf() looks. */
+const RESTRICTION_SCAN_MAX = 8 << 20;
+const bareName = (m) => String(m || '').toLowerCase().replace(/\[[^\]]*\]$/, '');
+
+/*
+ * The model the program ran on in place of `pick`, the model the conversation runs on, as transcript `file` last
+ * recorded it: the effective model of its newest modelRestriction record (the program writes one where the
+ * organization's settings refused the model it was started with or switched to), when that record refused `pick`
+ * and no reply after it was asked of `pick` itself (its requestedModel); '' otherwise. The last RESTRICTION_SCAN_MAX
+ * bytes are read.
+ */
+async function restrictionOf(file, pick) {
+  const want = bareName(pick);
+  if (!file || !want) return '';
+  let fh;
+  try {
+    fh = await fs.promises.open(file, 'r');
+    const end = (await fh.stat()).size;
+    const from = Math.max(0, end - RESTRICTION_SCAN_MAX);
+    let found = '';
+    await eachLineBack(fh, end, (line, offset) => {
+      if (offset < from) return false;
+      if (line.indexOf('"modelRestriction"') < 0) {
+        if (line.indexOf('"type":"assistant"') < 0 || line.indexOf('"isSidechain":true') >= 0) return true;
+        /* The record's own fields come after its message. */
+        const at = line.lastIndexOf('"requestedModel":"');
+        const close = at >= 0 ? line.indexOf(0x22, at + 18) : -1;
+        return !(close > 0 && bareName(line.subarray(at + 18, close).toString('utf8')) === want);
+      }
+      const r = parse(line.toString('utf8'));
+      const m = r && r.modelRestriction;
+      if (!m || typeof m.effectiveModel !== 'string' || !m.effectiveModel) return true;
+      if (bareName(m.requestedModel) === want) found = m.effectiveModel;
+      return false;
+    });
+    return found;
+  } catch (_) { return ''; } finally { if (fh) await fh.close().catch(() => {}); }
+}
+
 /* A model call's tokens, priced in input tokens. */
 function weightOf(u) {
   if (!u || typeof u !== 'object') return 0;
@@ -765,7 +804,7 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
     if (to === null && newestHere) to = total !== null ? total : own !== null ? round6(sum + own) : null;
     if (!used && to === null) continue;
     const { contextWindow, ...tokens } = t.computed || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-    const ev = { type: 'usage', ...tokens, contextUsed: used, ...(win ? { contextWindow: win } : {}) };
+    const ev = { type: 'usage', ...tokens, contextUsed: used, ...(win ? { contextWindow: win } : {}), ...(t.model ? { model: t.model } : {}) };
     if (to !== null) {
       const ahead = round6(to - sum - (own || 0));
       if (own === null) {
@@ -894,5 +933,5 @@ async function recordOf(file, uuid) {
   return found;
 }
 
-module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, activeBranch, costSoFar, originOf, shownText, imagesOf, baseModel, withMillionMark, weightOf, pricesOf, windowOf, eachLineBack,
+module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, activeBranch, costSoFar, originOf, shownText, imagesOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
   TURNS, WHOLE_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };
