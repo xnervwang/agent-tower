@@ -32,7 +32,7 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
   const d = dirs(base);
   const fake = createFakeEngine();
   let api = null, checks = null, mail = null;
-  const host = createHost({ d, version: 't', log: () => {}, descendants: async () => 0, idleHostMs: 60000, runsUnasked: () => false,
+  const host = createHost({ d, version: 't', log: () => {}, idleHostMs: 60000, runsUnasked: () => false,
     makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
     modules: [(a) => {
       api = a;

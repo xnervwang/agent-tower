@@ -28,7 +28,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
   const fake = createFakeEngine();
   let api = null;
   let unasked = false;
-  const host = createHost({ d, version: 't', log: () => {}, descendants: async () => 0, idleHostMs: 60000, actionMs: 400,
+  const host = createHost({ d, version: 't', log: () => {}, idleHostMs: 60000, actionMs: 400,
     makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
     modules: [(a) => { api = a; return { dispose() {} }; }], runsUnasked: () => unasked });
   eq(await host.listen(), { listening: true }, 'the host listens');

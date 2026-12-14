@@ -312,7 +312,7 @@ test('through the conversation host, history({ before }) reads the earlier turns
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'earlier-'));
   const d = dirs(base);
   const fake = createFakeEngine();
-  const host = createHost({ d, version: 't', log: () => {}, descendants: async () => 0, idleConversationMs: 60000, idleHostMs: 60000,
+  const host = createHost({ d, version: 't', log: () => {}, idleConversationMs: 60000, idleHostMs: 60000,
     makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }) });
   let w = null;
   try {

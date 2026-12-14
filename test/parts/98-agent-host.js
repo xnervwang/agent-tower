@@ -63,7 +63,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   let fake = createFakeEngine();
   let exited = 0;
   const logs = [];
-  const makeHost = (over = {}) => createHost({ d, version: 't', log: (l) => logs.push(l), descendants: async () => 0, idleConversationMs: 300, idleHostMs: 60000,
+  const makeHost = (over = {}) => createHost({ d, version: 't', log: (l) => logs.push(l), idleConversationMs: 300, idleHostMs: 60000,
     makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
     onExit: () => { exited++; }, ...over });
   const window = (over = {}) => remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000, engines: { opencode: { channels: () => [], storageDir: base } }, ...over });

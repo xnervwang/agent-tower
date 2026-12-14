@@ -21,9 +21,11 @@
  * Every event a conversation emits goes into its record, which history() gives back when it opens again.
  * `duringHistory({ id, emit })`, when given, runs in history() after the record is read and before it answers, as an
  * engine that sends events while it reads (Codex asking for the background terminals of a conversation it opens again).
+ * Given `processId(id)`, each conversation also has processId(), as a Claude Code conversation does, where it is the
+ * pid of the program that runs only that conversation; Codex and OpenCode conversations share a program and have none.
  */
 
-function createFakeEngine({ reportsPending = true, duringHistory = null } = {}) {
+function createFakeEngine({ reportsPending = true, duringHistory = null, processId = null } = {}) {
   const records = new Map();
   const live = new Map();
   const answers = [];
@@ -122,6 +124,7 @@ function createFakeEngine({ reportsPending = true, duringHistory = null } = {}) 
       },
     };
     function emit(ev) { if (c.disposed) return; rec.events.push(ev); for (const fn of [...subs]) fn(ev); }
+    if (processId) c.processId = () => processId(id);
     live.set(id, c);
     return c;
   }

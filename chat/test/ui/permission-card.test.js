@@ -120,7 +120,7 @@ test('through the conversation host, a denial with words reaches the engine\'s r
   fake.engine.createSession = async (...a) => recorded(await createSession(...a));
   const session = fake.engine.session;
   fake.engine.session = async (...a) => recorded(await session(...a));
-  const host = createHost({ d, version: 't', log: () => {}, descendants: async () => 0, idleConversationMs: 60000, idleHostMs: 60000,
+  const host = createHost({ d, version: 't', log: () => {}, idleConversationMs: 60000, idleHostMs: 60000,
     makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
     onExit: () => {} });
   const until = async (f, ms = 5000) => { const end = Date.now() + ms; while (!f() && Date.now() < end) await settle(20); return f(); };

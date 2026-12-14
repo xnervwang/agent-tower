@@ -38,7 +38,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const out = { d, fake, api: null, mods: null };
     const make = modules.create({ engines: ['opencode'], shared, confirmMs: 3000, pollMs: 50, passMs: 150,
       claimLaterMs: 0, verifyMs: 4000, messagePollMs: 100, log: () => {} });
-    out.host = createHost({ d, version: 't', log: () => {}, descendants: async () => 0, idleHostMs: 60000, actionMs: 1000,
+    out.host = createHost({ d, version: 't', log: () => {}, idleHostMs: 60000, actionMs: 1000,
       makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
       modules: [(a) => { out.api = a; out.mods = make(a); return out.mods; }], runsUnasked: () => false });
     await out.host.listen();

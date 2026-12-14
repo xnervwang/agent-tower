@@ -25,7 +25,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const fake = createFakeEngine({ duringHistory: async ({ emit }) => { emit(running); emit(call); await wait(10); } });
   fake.records.set('ses_open1', { cwd: base, title: 'Earlier', events: [{ type: 'userMessage', text: 'list the files', at: 1 }, call,
     { type: 'toolResult', id: 'call_1', content: 'a.txt', isError: false, at: 1 }] });
-  const host = createHost({ d, version: 't', log: () => {}, descendants: async () => 0, idleConversationMs: 600000, idleHostMs: 600000,
+  const host = createHost({ d, version: 't', log: () => {}, idleConversationMs: 600000, idleHostMs: 600000,
     makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }) });
   await host.listen();
   const w = remote.createBackend({ dirs: d, version: 't', build: '', reconnectMs: 100, connectMs: 5000, start: () => {},

@@ -38,7 +38,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const runners = createRunners({ d, node: process.execPath, log: (l) => hostLog.push(l) });
   const contexts = createContexts({ log: (l) => hostLog.push(l), spawn: runners.spawn, d });
   let api = null;
-  const host = createHost({ d, version: 't', log: (l) => hostLog.push(l), runners, descendants: async () => 0, idleConversationMs: 60000, idleHostMs: 60000,
+  const host = createHost({ d, version: 't', log: (l) => hostLog.push(l), runners, idleConversationMs: 60000, idleHostMs: 60000,
     makeBackend: () => createBackend({ engines: contexts.contexts(), log: (l) => hostLog.push(l) }), onConfigure: (p) => { contexts.update(p); }, onExit: () => {},
     modules: [(a) => { api = a; return { dispose() {} }; }] });
   eq(await host.listen(), { listening: true }, 'a host with the Codex engine listens');
