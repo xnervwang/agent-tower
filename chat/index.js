@@ -889,7 +889,8 @@ function start(context, log, gate, channel, core) {
       view,
       loadImage: (src, o) => loadImage(src, o),
       replyImages,
-      connectProvider: () => connectProvider(),
+      /* OpenCode's sign-in to a model provider, which only an OpenCode conversation's model list offers. */
+      connectProvider: (conv.engine || 'opencode') === 'opencode' ? () => connectProvider() : undefined,
       composer: composerSettings,
       permissionMode: {
         get: () => autoEdit.get(entry.id),

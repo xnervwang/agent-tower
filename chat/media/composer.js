@@ -697,7 +697,9 @@
    * The model picker's rows: [{ label, families: [{ key, name, variants: [{ id, name, geo, label }] }] }]. The
    * variants of one model across geographies share a row, named without its geography.
    */
-  function modelFamilies(models, groupOf) {
+  /* `ordered`: the groups and the models in each keep the order the agent lists them in, as Claude Code's model menu
+     lists them; otherwise both go by name. */
+  function modelFamilies(models, groupOf, { ordered = false } = {}) {
     const groups = new Map();
     for (const m of Array.isArray(models) ? models : []) {
       if (!m || typeof m.id !== 'string') continue;
@@ -710,7 +712,7 @@
       fams.get(v.base).variants.push({ id: m.id, name, geo: v.geo, label: v.label, ...(typeof m.description === 'string' && m.description ? { description: m.description } : {}) });
     }
     const rank = (v) => (v.geo ? GEO_ORDER.indexOf(v.geo) : GEO_ORDER.length);
-    const byName = (a, b) => a.name.localeCompare(b.name);
+    const byName = (a, b) => (ordered ? 0 : a.name.localeCompare(b.name));
     return [...groups].map(([label, fams]) => ({
       label,
       families: [...fams.values()].map((f) => {
@@ -720,7 +722,7 @@
         f.name = plain ? plain.name : f.variants[0].name.replace(GEO_SUFFIX, '') || f.variants[0].name;
         return f;
       }).sort(byName),
-    })).sort((a, b) => a.label.localeCompare(b.label));
+    })).sort((a, b) => (ordered ? 0 : a.label.localeCompare(b.label)));
   }
 
   function filterModelFamilies(groups, query) {

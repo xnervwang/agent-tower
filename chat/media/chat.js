@@ -6473,11 +6473,15 @@
     const query = modelFilter.value.trim();
     const actions = [];
     if (caps.connect) actions.push(modelRow('model-action', 'Connect a provider…', '', { action: 'connect' }, false));
-    actions.push(modelRow('model-action', 'Reload the model list', '', { action: 'reload' }, false));
+    /* A Claude Code page's list is told again whenever Claude Code's program lists other models (modelsChanged), so it
+       has nothing to reload, as Claude Code's own menu has not. */
+    if (AGENT !== 'Claude Code') actions.push(modelRow('model-action', 'Reload the model list', '', { action: 'reload' }, false));
     if (CX) actions.push(...CX.speedRows(modelRow));
     modelActions.replaceChildren(...actions);
+    modelActions.hidden = !actions.length;
     const groupOf = (x) => (models.free ? "OpenCode's free models" : x.group || x.vendor || 'Other');
-    const groups = C.filterModelFamilies(C.modelFamilies(models.list, groupOf), query);
+    /* Claude Code's models in the order its program lists them, as its own model menu has them. */
+    const groups = C.filterModelFamilies(C.modelFamilies(models.list, groupOf, { ordered: AGENT === 'Claude Code' }), query);
     const out = [];
     if (models.error) out.push(el('div', 'menu-empty', `Couldn't list models: ${models.error}`));
     const section = (label, families) => {
