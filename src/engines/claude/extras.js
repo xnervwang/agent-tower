@@ -41,6 +41,11 @@
  *                             folder, so the offer is not made again; 'later' drops it for this conversation
  *   respondDialog(requestId, choice)   answers a `dialog` event with one of its choices' ids; false when it is no
  *                             longer open
+ *   hooksInfo(), editHook(edit), permissionRulesInfo(), addPermissionRules(rules, behavior, destination),
+ *   removePermissionRule(rule, behavior, source), memoryInfo(), setMemorySetting(setting, enabled), readMemoryFile(row),
+ *   writeMemoryFile(row, content, version), deleteMemoryFile(row, version), memoryFileToOpen(row), memoryFolderToOpen(row)
+ *                             what fills and changes the panel's Hooks, Permission rules and Memory dialogs
+ *                             (config-dialogs.js)
  *
  * and these events: `sessionChanges` { files, added, removed } whenever the summary changes; `promptCache` with the
  * record's fields whenever a model call changes it; `dialog` { requestId, kind, title, paragraphs, helpUrl, choices }
@@ -69,6 +74,7 @@ const { createSessionChanges } = require('./session-changes');
 const { createPromptCache } = require('./prompt-cache');
 const dialogs = require('./program-dialogs');
 const ops = require('./plugin-ops');
+const cfg = require('./config-dialogs');
 
 const CHECKPOINTS_VAR = 'CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING';
 const AUTO_FILE = 'claude-auto-mode.json';
@@ -78,7 +84,7 @@ const BLOCKED_HEAD = 'Permission for this action was denied by the Claude Code a
 const BLOCKED_TAIL = ' If you have other tasks that don\'t depend on this action, continue working on those. ';
 const FIELDS = Object.freeze(['sessionChanges', 'promptCache', 'autoMode']);
 const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusInfo', 'mcpStatus', 'sandboxInfo', 'skillsInfo', 'answerAutoDefault', 'respondDialog',
-  'setSandboxSetting', 'setSkillState', 'restartProgram']);
+  'setSandboxSetting', 'setSkillState', 'restartProgram', ...cfg.CALLS]);
 const ENGINE_CALLS = Object.freeze(['listPlugins', 'installPlugin', 'uninstallPlugin', 'setPluginEnabled', 'addMarketplace', 'removeMarketplace', 'reloadPlugins',
   'setUserDialogs']);
 
@@ -318,6 +324,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         d.done(choice);
         return true;
       };
+      cfg.attach(c, { ask: (subtype) => ask(c, subtype), queued: (fn) => queued(c, fn), launch: () => launcher(c.channel(), c.cwd), run, configHome: () => homeOf(c), log });
       c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), ...FIELDS])];
       c.remoteCalls = [...new Set([...(Array.isArray(c.remoteCalls) ? c.remoteCalls : []), ...CALLS])];
       /* A conversation opened again knows what its transcript says before a call of its own. */
