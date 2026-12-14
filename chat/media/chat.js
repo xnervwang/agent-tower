@@ -826,8 +826,11 @@
     if (kind === 'image' && (!name || name === 'image')) name = 'Image';
     const ext = /\.([A-Za-z0-9]{1,8})$/.exec(name);
     const label = [ext ? ext[1].toUpperCase() : '', lines].filter(Boolean).join(' · ');
-    const thumb = kind === 'image' && /^(?:\/|[A-Za-z]:[\\/]|file:\/\/).+\.(?:png|jpe?g|gif|webp|svg)$/i.test(p) ? p : '';
-    return { kind, name, label, icon: ATT_ICONS[kind] || 'file', path: kind === 'image' ? '' : p, thumb, line: lines ? Number(lines.split('-')[0]) : 0 };
+    const url = kind === 'image' && a && typeof a.url === 'string' ? a.url : '';
+    const dataUrl = /^data:image\/(?:png|jpeg|gif|webp|svg\+xml)[;,]/i.test(url) ? url : '';
+    const webUrl = !dataUrl && /^https?:\/\//i.test(url) ? url : '';
+    const thumb = !dataUrl && kind === 'image' && /^(?:\/|[A-Za-z]:[\\/]|file:\/\/).+\.(?:png|jpe?g|gif|webp|svg)$/i.test(p) ? p : '';
+    return { kind, name, label, icon: ATT_ICONS[kind] || 'file', path: kind === 'image' ? '' : p, thumb, dataUrl, webUrl, line: lines ? Number(lines.split('-')[0]) : 0 };
   }
 
   /* The zoom of an image's larger view one step in (dir > 0) or out from `scale`, 1 being the image's own size, among
@@ -2943,8 +2946,10 @@
           entry.el.classList.remove('peer-sup');
           delete entry.el.dataset.peerColor;
         }
-        if (entry.attKey !== JSON.stringify([item.attachments || [], caps.replyImages])) {
-          entry.attKey = JSON.stringify([item.attachments || [], caps.replyImages]);
+        /* Keyed by what the cards show, so that an image's data: URL is not turned into a string on each redraw. */
+        const attKey = (item.attachments || []).map((a) => `${a.kind}\n${a.name}\n${a.path || ''}\n${a.url ? `${a.url.length}:${a.url.slice(-64)}` : ''}`).join('\n\n');
+        if (entry.attKey !== attKey) {
+          entry.attKey = attKey;
           entry.att.replaceChildren(...(item.attachments || []).map(attachmentEl));
         }
         entry.att.hidden = !(item.attachments && item.attachments.length);
@@ -3360,15 +3365,25 @@
      large on a click, a file or selection opens in the editor. */
   function attachmentEl(a) {
     const c = P.attachmentCard(a);
-    const card = el('span', `att-card att-${c.kind}`);
-    card.title = c.path || c.thumb || c.name;
+    /* A picture sent as a web address is a link to it, as a reply's web image is; the page does not fetch it. */
+    const card = c.webUrl ? el('a', `att-card att-${c.kind} image-link`) : el('span', `att-card att-${c.kind}`);
+    if (c.webUrl) { card.setAttribute('href', c.webUrl); card.classList.add('opens'); }
+    card.title = c.path || c.thumb || c.webUrl || c.name;
     if (c.path) { card.dataset.path = c.path; if (c.line) card.dataset.line = String(c.line); card.classList.add('opens'); }
-    if (c.thumb && caps.replyImages) {
+    /* A picture you sent is drawn small whatever agentTower.chat.replyImages says: from its data: URL as it came, or read
+       from its file. */
+    if (c.dataUrl) {
+      const img = el('img', 'att-img');
+      img.alt = c.name;
+      img.src = c.dataUrl;
+      card.append(img);
+      card.classList.add('zoomable');
+    } else if (c.thumb) {
       const img = el('img', 'att-img');
       img.alt = c.name;
       img.dataset.src = c.thumb;
       card.append(img);
-      askImage(c.thumb);
+      askImage(c.thumb, true);
       drawAttImage(img);
     } else card.append(icon(c.icon));
     card.append(el('span', 'att-name', c.name), ...(c.label ? [el('span', 'att-type', c.label)] : []));
@@ -3381,13 +3396,14 @@
     if (ok) img.src = got.url; else img.removeAttribute('src');
     img.parentElement && img.parentElement.classList.toggle('zoomable', ok);
   }
-  /* Asks the extension for a local image once, as a reply's image is asked for. */
-  function askImage(src) {
+  /* Asks the extension for a local image once, as a reply's image is asked for; `own` for a picture you sent, which
+     the extension reads whatever agentTower.chat.replyImages says. */
+  function askImage(src, own) {
     if (imageCache.has(src)) return;
     const id = `img${++imageSeq}`;
     imageCache.set(src, { state: 'loading' });
     imageWaiting.set(id, src);
-    api.postMessage({ type: 'image', id, src });
+    api.postMessage(own ? { type: 'image', id, src, own: true } : { type: 'image', id, src });
     setTimeout(() => imageLate(id), IMAGE_WAIT_MS);
   }
 

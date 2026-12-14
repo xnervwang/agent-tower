@@ -477,8 +477,10 @@
 
 /**
  * Something sent along with a message's text, as the chat page names it: an image, a file the agent reads itself,
- * or a selection.
- * @typedef {{ kind: 'image' | 'file' | 'selection', name: string, path?: string }} Attachment
+ * or a selection. An image carries what the page draws it from, when the agent says: `path`, a file on the machine
+ * the agent runs on (absolute, unless the agent was given a relative one), or `url`, the image itself as a data: URL,
+ * or the web address it was sent as, which the page does not fetch. Codex's carry them live and replayed.
+ * @typedef {{ kind: 'image' | 'file' | 'selection', name: string, path?: string, url?: string }} Attachment
  */
 
 /**

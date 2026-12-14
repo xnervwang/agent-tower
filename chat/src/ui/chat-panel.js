@@ -1504,7 +1504,8 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'image': {
         const id = String(msg.id || '').slice(0, 40);
         const src = String(msg.src || '').slice(0, 4096);
-        if (!id || !this.drawsImages()) break;
+        /* A picture you sent (`own`) is drawn whatever agentTower.chat.replyImages says, as the agents' own panels draw it. */
+        if (!id || !(msg.own === true ? !!this.loadImage : this.drawsImages())) break;
         Promise.resolve().then(() => this.loadImage(src, this.conversation && this.conversation.engine === 'codex' ? { maxBytes: CODEX_MAX_BYTES } : {})).then(
           (r) => this.post(r && r.ok ? { type: 'image', id, ok: true, dataUrl: r.dataUrl } : { type: 'image', id, ok: false, reason: (r && r.reason) || 'The image could not be read.' }),
           (err) => this.post({ type: 'image', id, ok: false, reason: (err && err.message) || String(err) }));
