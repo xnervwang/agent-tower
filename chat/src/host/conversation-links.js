@@ -67,7 +67,8 @@ const ownEntries = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r &
  *   on()                     the setting agentTower.chat.conversationLinks
  *   active()                 whether a chat page is open in this window
  *   own()                    Promise of this extension's sessions ({ id, title, cwd, lastActiveAt })
- *   openCore(target)         runs agentTower.openConversation with { sourceId, sessionId, title, cwd }
+ *   openCore(target)         runs agentTower.openConversation with { sourceId, sessionId, title, cwd, here }: `here`
+ *                            has Agent Tower open it in this window when no window shows it, without asking first
  *   openOwn(sessionId, handOff)
  *                            opens one of this extension's conversations here; with `handOff` true it resolves false
  *                            instead when another window has it open
@@ -147,7 +148,7 @@ function createConversationLinks(deps) {
       const c = list.find((e) => ids.same(e.sourceId, sourceId) && e.sessionId === sessionId);
       const target = { sourceId, sessionId, title: c ? c.title : '', cwd: c ? c.cwd : '' };
       if (ids.same(sourceId, ownId.current()) && (await deps.openOwn(sessionId, !!core)) !== false) return 'here';
-      if (core) { await deps.openCore(target); return 'agentTower'; }
+      if (core) { await deps.openCore({ ...target, here: true }); return 'agentTower'; }
       return 'nowhere';
     },
     /*
@@ -185,7 +186,7 @@ function createConversationLinks(deps) {
       if (!hit) return 'nowhere';
       const target = { sourceId: text(hit.sourceId, 80), sessionId: hit.sessionId, title: text(hit.title, MAX_TITLE), cwd: text(hit.cwd, 1000) };
       if (ids.same(target.sourceId, ownId.current()) && (await deps.openOwn(target.sessionId, !!core)) !== false) return 'here';
-      if (core) { await deps.openCore(target); return 'agentTower'; }
+      if (core) { await deps.openCore({ ...target, here: true }); return 'agentTower'; }
       return 'nowhere';
     },
     list: () => list,

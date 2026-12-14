@@ -114,14 +114,15 @@ test('a click opens this extension\'s conversation here, hands one held by anoth
   assert.equal(await l.open('opencode-plus', 'ses_own1'), 'here');
   assert.deepEqual(state.own2, [['ses_own1', true]], 'with Agent Tower, one held elsewhere may be handed to it');
   assert.equal(await l.open('claude-code', '0f9e8d7c-1111-4222-8333-444455556666'), 'agentTower');
-  assert.deepEqual(state.core, [{ sourceId: 'claude-code', sessionId: '0f9e8d7c-1111-4222-8333-444455556666', title: 'Other agent', cwd: '/x' }]);
+  assert.deepEqual(state.core, [{ sourceId: 'claude-code', sessionId: '0f9e8d7c-1111-4222-8333-444455556666', title: 'Other agent', cwd: '/x', here: true }],
+    'with here, so that Agent Tower opens it in this window when no window shows it');
   assert.equal(await l.open('opencode-plus', ''), 'nowhere');
 
   const held = make({ ownResult: false });
   held.l.attach(core());
   await settle();
   assert.equal(await held.l.open('opencode-plus', 'ses_own1'), 'agentTower');
-  assert.deepEqual(held.state.core, [{ sourceId: 'opencode-plus', sessionId: 'ses_own1', title: 'Own one', cwd: '/w' }]);
+  assert.deepEqual(held.state.core, [{ sourceId: 'opencode-plus', sessionId: 'ses_own1', title: 'Own one', cwd: '/w', here: true }]);
 
   const alone = make();
   alone.l.attach(null);

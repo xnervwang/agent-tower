@@ -27,6 +27,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([revealed, b.control.state.said.filter((m) => /not open in any/.test(m.message)).map((m) => [m.message, m.buttons]), here],
       [[S], [['"Galaxy" is not open in any VS Code window on this machine.', ['Open it here']]], [[S, 'Galaxy']]],
       'when no window has the conversation, the message offers Open it here for a source with openHere, and choosing it opens the conversation in this window');
+    const said = b.control.state.said.length;
+    here.length = 0;
+    await b.control.state.handlers['agentTower.openConversation']({ sourceId: 'codex', sessionId: S, title: 'Galaxy', cwd: '/w', here: true });
+    eq([here, b.control.state.said.slice(said).filter((m) => /not open in any/.test(m.message)).length], [[[S, 'Galaxy']], 0],
+      'a link in a reply (here) opens it in this window at once, with no message first');
     b.close();
   }
   {
