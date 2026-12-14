@@ -189,7 +189,7 @@ test('a failed model list shows its error and can be retried', async () => {
   chat.dispose();
 });
 
-test('a hidden tab gets no updates until it is shown, then only what changed; a page that loads gets the whole view', async () => {
+test('a hidden tab gets what changed at most once a second, so that its page holds it once the tab is shown; a page that loads gets the whole view', async () => {
   const { panel, conversation, chat } = setup({ turns: [[{ type: 'text', delta: 'hello' }]] });
   panel.fromPage({ type: 'ready' });
   await settle();
@@ -198,17 +198,29 @@ test('a hidden tab gets no updates until it is shown, then only what changed; a 
   conversation.send('hi');
   await conversation.idle();
   await settle();
-  assert.deepEqual(panel.posted, []);
+  assert.deepEqual(panel.posted, [], 'not within a frame while it is hidden');
+  await settle(1100);
+  const hidden = panel.posted.filter((m) => m.type === 'update').flatMap((m) => m.items.map((i) => i.kind));
+  assert.deepEqual(hidden, ['user', 'text', 'figures'], 'within a second, while it is still hidden');
+  panel.posted.length = 0;
   panel.show();
   await settle();
   assert.equal(panel.posted.some((m) => m.type === 'reset'), false, 'the page is not sent the whole view again');
+  assert.deepEqual(panel.posted.filter((m) => m.type === 'update').flatMap((m) => m.items), [], 'nor what it already has');
+  panel.hide();
+  conversation.send('again');
+  await conversation.idle();
+  await settle();
+  panel.posted.length = 0;
+  panel.show();
+  await settle();
   const shown = panel.posted.filter((m) => m.type === 'update').flatMap((m) => m.items.map((i) => i.kind));
-  assert.deepEqual(shown, ['user', 'text', 'figures']);
+  assert.deepEqual(shown, ['user', 'text', 'figures'], 'shown before its second is up, within a frame');
   panel.posted.length = 0;
   panel.fromPage({ type: 'ready' });
   await settle();
   const reset = panel.posted.find((m) => m.type === 'reset');
-  assert.deepEqual(reset.items.map((i) => i.kind), ['user', 'text', 'figures']);
+  assert.deepEqual(reset.items.map((i) => i.kind), ['user', 'text', 'figures', 'user', 'text', 'figures']);
   chat.dispose();
 });
 

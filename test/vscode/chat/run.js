@@ -3027,6 +3027,15 @@ async function main() {
         await until(async () => ((await activity()) !== 'stopped' ? true : null), 10000);
         const endedHidden = await until(async () => ((await activity()) === 'stopped' ? true : null), 120000);
         check(!!endedHidden, 'the turn in the hidden tab ends before the tab is shown again');
+        /* VS Code keeps the hidden tab's page, and the host goes on posting to it: the reply is on it before it is shown. */
+        const held = await until(async () => {
+          for (const fr of page.frames()) {
+            const n = await fr.evaluate((t) => { const l = document.querySelector('#log'); return l ? l.textContent.split(t).length - 1 : 0; }, hiddenText).catch(() => 0);
+            if (n >= 2) return true;
+          }
+          return null;
+        }, 5000);
+        check(!!held, 'the hidden tab\'s page holds its reply before the tab is shown again');
         await front(uris9[1]);
         chat9 = await frameWith(page, '#input', 20000);
         /* Once in the user message and once in the reply. */

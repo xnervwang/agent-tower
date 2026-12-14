@@ -9,7 +9,9 @@
  * from the conversation's events, and answers the page's messages. The caller creates, titles and restores the panel.
  *
  * VS Code keeps a hidden tab's page (retainContextWhenHidden, in src/host/trust-gate.js). Each time the page loads it
- * asks for the whole view ('ready'); after that, only the items that changed are posted, at most once per frame.
+ * asks for the whole view ('ready'); after that, only the items that changed are posted, at most once per frame while
+ * the tab is shown and once every HIDDEN_FLUSH_MS while it is behind another tab, so that what happened meanwhile is
+ * already on the page when the tab is brought to the front.
  *
  * From the conversation, options() (mode, effort), commands() and attachments() go to the page as 'options',
  * 'commands' and 'caps', and again on each `options` or `commands` event. A conversation with compact() (Codex's) has
@@ -205,6 +207,8 @@ const FILE_CACHE = new Map();
 const FLUSH_MS = 16;
 /* A subagent's progress alone is posted at most this often; any other change still goes within FLUSH_MS. */
 const CHILD_FLUSH_MS = 200;
+/* A hidden tab's changes are posted at most this often. */
+const HIDDEN_FLUSH_MS = 1000;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
 const sendBlocked = require('../host/send-blocked');
@@ -1040,10 +1044,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     return this.loadingEarlier;
   }
 
-  /* Posts what changed `ms` from now, unless a post is already due before then. */
+  /* Posts what changed `ms` from now, or HIDDEN_FLUSH_MS from now while the tab is hidden, unless a post is already due
+     before then. */
   schedule(ms = FLUSH_MS) {
-    if (!this.ready || !this.panel.visible || this.disposed) return;
-    const due = Date.now() + ms;
+    if (!this.ready || this.disposed) return;
+    const wait = this.panel.visible ? ms : Math.max(ms, HIDDEN_FLUSH_MS);
+    const due = Date.now() + wait;
     if (this.timer) {
       if (due >= this.due) return;
       clearTimeout(this.timer);
@@ -1052,11 +1058,11 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.timer = setTimeout(() => {
       this.timer = null;
       this.flush();
-    }, ms);
+    }, wait);
   }
 
   flush() {
-    if (!this.ready || !this.panel.visible || this.disposed) return;
+    if (!this.ready || this.disposed) return;
     const items = vm.changedItems(this.posted, this.state);
     this.posted = this.state;
     this.post({ type: 'update', items, head: vm.head(this.state) });
