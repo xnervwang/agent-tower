@@ -76,8 +76,10 @@ const DEAD_AFTER_MS = 2 * 60000;
    again before its end counts. */
 const HOLD_MS = 60000;
 const SELF_MS = 5000;
-/* How long after a session ends its cost is looked for in its transcript. */
+/* How long after a session ends and its process is gone its cost is looked for in its transcript, and how often while
+   its process still runs: the program writes the cost as the process ends, which can be long after the session's end. */
 const COST_WAIT_MS = 2 * 60000;
+const COST_EVERY_MS = 30000;
 const MAX_LABEL = 200;
 const MAX_SUMMARY = 4000;
 const MAX_OUTPUT_BYTES = 1 << 20;
@@ -373,7 +375,7 @@ function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transc
     add(id, { toolId = '', title = '' } = {}) {
       if (!JOB_ID.test(id) || watched.has(id)) return null;
       const j = { id, toolId, title: clip(title) || `claude --bg ${id}`, state: 'working', needs: '', detail: '', task: '', tokens: 0, startedAt: 0, ended: false,
-        outcome: '', result: '', costUsd: null, endedAt: 0, addedAt: now() };
+        outcome: '', result: '', costUsd: null, endedAt: 0, addedAt: now(), costAt: 0, goneAt: 0 };
       watched.set(id, j);
       look(j, liveJobs());
       return eventOf(j);
@@ -382,19 +384,22 @@ function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transc
       const out = [];
       const live = liveJobs();
       for (const j of watched.values()) {
-        if (j.ended && (j.costUsd !== null || now() - j.endedAt > COST_WAIT_MS)) continue;
+        if (j.ended) {
+          if (j.costUsd !== null) continue;
+          if (live.has(j.id)) { j.goneAt = 0; if (now() - j.costAt < COST_EVERY_MS) continue; }
+          else { if (!j.goneAt) j.goneAt = now(); if (now() - Math.max(j.endedAt, j.goneAt) > COST_WAIT_MS) continue; }
+          j.costAt = now();
+        }
         if (look(j, live)) out.push(eventOf(j));
       }
       return out;
     },
     /* The sessions that have not ended. */
     running: () => [...watched.values()].filter((j) => !j.ended),
-    /* Every session watched, oldest first: { id, title, ended, outcome, costUsd }. */
-    sessions: () => [...watched.values()].map((j) => ({ id: j.id, title: j.title, ended: j.ended, outcome: j.outcome, costUsd: j.costUsd })),
     /* Whether session `id` is watched and has not ended. */
     isRunning: (id) => { const j = watched.get(String(id || '')); return !!j && !j.ended; },
     /* Whether check() can still learn something. */
-    watching: () => [...watched.values()].some((j) => !j.ended || (j.costUsd === null && now() - j.endedAt <= COST_WAIT_MS)),
+    watching: () => [...watched.values()].some((j) => !j.ended || (j.costUsd === null && (!j.goneAt || now() - Math.max(j.endedAt, j.goneAt) <= COST_WAIT_MS))),
   };
 }
 

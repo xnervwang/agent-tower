@@ -310,7 +310,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(/A command this conversation left running detached is no longer running\. Its exit code cannot be known[^]*`python3 job\.py` \(pid 200, started 2026-12-14 03:19 UTC, ran for about 1 min/.test(sent[0]), true,
       'and the command that stopped, its exit code unknown');
     eq([/old one/.test(sent[0]), /otel/.test(sent[0])], [false, false], 'a session already over when first seen, and a tool\'s helper, are not told');
-    eq(n.rows(), [{ label: 'Detached sessions', value: '2 · $0.05 so far', tooltip: 'old one: $0.05\nsleep 100 bg-done: no cost recorded' }],
+    eq(n.rows(), [{ label: 'Detached sessions', value: '2 · $0.05 so far', tooltip: 'old one: $0.05\nsleep 100 bg-done: no cost until its process ends' }],
       'the Detached sessions row counts the sessions and the cost of those that ended');
     eq(rows > 0, true, 'and says when it changed');
     sent.length = 0;

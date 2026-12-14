@@ -182,7 +182,7 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
       const costs = list.filter((s) => s.ended && s.costUsd !== null);
       const total = costs.reduce((a, s) => a + s.costUsd, 0);
       const value = `${list.length}${costs.length ? ` · ${money(total)} so far` : ''}`;
-      const tooltip = list.map((s) => `${s.title}: ${!s.ended ? 'no cost until its process ends' : s.costUsd !== null ? money(s.costUsd) : 'no cost recorded'}`).join('\n');
+      const tooltip = list.map((s) => `${s.title}: ${s.costUsd !== null ? money(s.costUsd) : 'no cost until its process ends'}`).join('\n');
       return [{ label: 'Detached sessions', value, tooltip }];
     },
     /* What waits to be told, for the checks. */
