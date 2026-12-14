@@ -179,3 +179,10 @@ test("the effort on a Claude Code reply's figures is named as Claude Code names 
     { type: 'text', delta: 'hi', at: 1000 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3000 }], vm.initialState(), 3000);
   assert.equal(s.items.find((it) => it.kind === 'figures').text, '2s · opus-5-5 Extra high');
 });
+
+test("the question card's own classes are put back after the row's class is written anew", () => {
+  const fill = /entry\.el\.className = `question\$\{decided[\s\S]*?const unpicked/.exec(PAGE);
+  assert.ok(fill, 'the class is written first');
+  assert.match(fill[0], /entry\.el\.classList\.add\('cc-ask'\);[\s\S]*entry\.el\.classList\.toggle\('q-folded', !decided && !!entry\.askFolded\);[\s\S]*dockAsk\(entry, !decided\);/);
+  assert.match(PAGE, /if \(on\) \{\n\s*entry\.el\.classList\.add\('docked'\);/);
+});
