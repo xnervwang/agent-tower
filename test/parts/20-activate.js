@@ -268,6 +268,8 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     put(here);
     const b = boot(root, tmp, { views: false, extensionPath: self });
     b.control.answer('is installed. Reload the window once to start it', 'Reload Window');
+    /* fs.watch on macOS starts watching when the event loop next polls, so a change made before then is not seen. */
+    await wait(200);
     put(bump(1));
     await wait(1500);
     const later = [installedSaid(b), reloads(b)];
