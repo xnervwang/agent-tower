@@ -170,9 +170,22 @@
  *                              when the engine goes on in a new conversation instead (Claude Code's panel forks the
  *                              conversation and keeps the old one as it was), which the page then opens. Clear undoes
  *                              the staging, putting back what staging restored. Each rejects when it cannot; an EngineError
- *                              'unsupported' for a mode the conversation does not take. The Undo on a Codex turn's
- *                              change card stages mode 'code' with `turnId` beside it: that turn's changes only, as
- *                              Codex's panel undoes them, `messageId` the user message the turn answered
+ *                              'unsupported' for a mode the conversation does not take. Codex's options also take
+ *                              `scope: 'turn'`, the Undo on a turn's change card: that turn's files only, not those of
+ *                              the turns after it, `messageId` then either the user message the turn answered or the
+ *                              turn's id (the change card's `turnId`); and `reapply: true` with 'code', its Reapply,
+ *                              which puts the turn's changes on again. Codex's 'code' puts nothing in its records: commit
+ *                              only keeps what staging put back. When the files cannot go back, Codex's staging rejects
+ *                              with EngineError 'rewindFailed', the files as they were: `message` the title Codex's panel
+ *                              shows ('Undo requires a Git repository', 'No changes reverted', ...), `detail` the line
+ *                              under it, `why` (as rewindCheck's) when no patch could be made, and where git refused
+ *                              `root`, the working tree, and `result` { status, appliedPaths, skippedPaths,
+ *                              conflictedPaths, output }, the paths relative to `root`
+ *   rewindCheck(id, messageId, opts)   optional (Codex's): whether rewindStage with the same options would put the
+ *                              files back, changing nothing: resolves { ok, why, files }, `why` '' when ok, else one of
+ *                              'running', 'notGitRepo', 'outsideRepo', 'tooLarge', 'unknownChange', 'noTurn'. Codex's
+ *                              forkBefore rejects opts.code with 'unsupported': the new conversation works in the same
+ *                              folder as this one
  *   accountInfo(sessionId)     optional: the engine's part of the session list's Account & usage section, returned at
  *                              once, in the shape of a source's accountInfo() in docs/protocol.md ({ rows, bars, links,
  *                              conversation }), or null; `sessionId` is the engine's conversation in front, or ''.
@@ -512,7 +525,9 @@
  *                    earlier one replaces it, so an item that changes (`status` running, then done or failed) stays one
  *                    row. The page draws every kind it has no drawing of its own for as a plain row; agents list the
  *                    kinds worth a drawing of their own with the page's owners. Codex's engine sends them
- *                    (src/engines/codex/native.js). Codex's `kind` 'agentMessage' with `detail.questions`, [{ id, title,
+ *                    (src/engines/codex/native.js). Codex's `kind` 'turn/diff/updated', the turn's change card, carries
+ *                    `turnId`, the turn whose files changed, live and in a replay; a turn whose applied changes Codex
+ *                    sent no such row for ends with the one a replay gives it. Codex's `kind` 'agentMessage' with `detail.questions`, [{ id, title,
  *                    options }] (`id` 'q0', 'q1'... by position, `options` the answers it offers, [] for a free one), is
  *                    a reply's questions for the user; when the reply's text is only those questions, no `text` event
  *                    comes for it. Codex's `kind` 'cwdMissing' says the conversation's working folder is gone: `title`
@@ -746,7 +761,7 @@ const REWIND_MODES = Object.freeze(['both', 'conversation', 'code']);
 
 class EngineError extends Error {
   /* code: 'notFound' (no such program or engine), 'elsewhere' (another process runs the conversation), 'unsupported',
-     or 'notKept' (the program never kept the conversation: one started here that sent no message before its program
+     'rewindFailed' (Codex's files could not go back: rewindStage above), or 'notKept' (the program never kept the conversation: one started here that sent no message before its program
      stopped; the error's `engine` names the engine, and `temporary` says whether it was started as a temporary one).
      An 'elsewhere' error from the router's session() carries `engine`, the engine's id, `retryable` true (the program
      that holds the conversation lets go of it some time, and the page opens it then) and `where`, the phrase
