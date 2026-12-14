@@ -89,8 +89,8 @@ test('the page draws Claude Code\'s sections in Claude Code Plus\'s order, and C
   assert.match(CSS, /\.map-cmd \{[^}]*font-family: var\(--mono\);/);
 });
 
-test('with agentTower.chat.detachedCommands off the page leaves the detached commands out, and draws the map again when the setting changes', () => {
-  assert.match(PAGE, /function shownMap\(m\) \{\n\s+if \(!m \|\| !\(document\.body\.dataset\.off \|\| ''\)\.split\(' '\)\.includes\('detachedCommands'\)/);
+test('with agentTower.chat.detachedCommands or backgroundSessions off the page leaves those out, and draws the map again when a setting changes', () => {
+  assert.match(PAGE, /off\.includes\('detachedCommands'\) \? \['detached'\] : \[\]\), \.\.\.\(off\.includes\('backgroundSessions'\) \? \['sessions', 'workers'\] : \[\]\)/);
   assert.match(PAGE, /const m = shownMap\(agentMap\);/);
   assert.match(PAGE, /document\.body\.dataset\.off = [^\n]+\n[^\n]*\n\s+if \(agentMap\) drawMap\(\);/);
 });

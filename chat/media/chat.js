@@ -4664,11 +4664,17 @@
     return dlg;
   }
   /* The map as the page shows it: without the detached commands while agentTower.chat.detachedCommands is off (the
-     page part 'detachedCommands'), as Claude Code Plus's setting hides them; null when nothing is left to show. */
+     page part 'detachedCommands'), and without the claude --bg sessions and claude -p workers while
+     agentTower.chat.backgroundSessions is off, as Claude Code Plus's settings hide them; null when nothing is left. */
   function shownMap(m) {
-    if (!m || !(document.body.dataset.off || '').split(' ').includes('detachedCommands') || !listOf(m.detached).length) return m;
-    const v = { ...m, detached: [] };
-    const rest = ['background', 'runs', 'subagents', 'codexExec', 'workers', 'sessions', 'scheduled', 'wakeups'].some((k) => listOf(v[k]).length);
+    if (!m) return m;
+    const off = (document.body.dataset.off || '').split(' ');
+    const drop = [...(off.includes('detachedCommands') ? ['detached'] : []), ...(off.includes('backgroundSessions') ? ['sessions', 'workers'] : [])]
+      .filter((k) => listOf(m[k]).length);
+    if (!drop.length) return m;
+    const v = { ...m };
+    for (const k of drop) v[k] = [];
+    const rest = ['background', 'detached', 'runs', 'subagents', 'codexExec', 'workers', 'sessions', 'scheduled', 'wakeups'].some((k) => listOf(v[k]).length);
     return rest || v.goal ? v : null;
   }
   function drawMap() {

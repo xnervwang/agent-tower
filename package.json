@@ -1436,6 +1436,12 @@
           "scope": "application",
           "markdownDescription": "The commands a conversation left running detached (with `nohup` or `setsid`), in its agent map and in the count on the background pill. Off, the map leaves them out; they still keep the conversation's dot green. Changes take effect at once."
         },
+        "agentTower.chat.backgroundSessions": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "The `claude --bg` sessions and `claude -p` workers a Claude Code conversation started, in its agent map and in the count on the background pill. Off, the map leaves them out; they still keep the conversation's dot green. Changes take effect at once."
+        },
         "agentTower.chat.lowContextOutline": {
           "type": "boolean",
           "default": true,
