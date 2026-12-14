@@ -1466,7 +1466,7 @@ function reduce(s, ev, now) {
       const status = ['running', 'completed', 'failed', 'cancelled'].includes(ev.status) ? ev.status : '';
       if (!status) return s;
       const open = s.compaction && s.items[indexOf(s.compaction)];
-      const patch = { status, at, summary: typeof ev.summary === 'string' ? clip(ev.summary) : '', error: typeof ev.error === 'string' ? ev.error : '' };
+      const patch = { status, at, summary: typeof ev.summary === 'string' ? clip(ev.summary) : '', error: typeof ev.error === 'string' ? ev.error : '', ...compactionFacts(ev) };
       if (open && open.status === 'running') {
         s = replace(s, s.compaction, status === 'running' ? {} : patch);
       } else {
@@ -1716,6 +1716,20 @@ function backgroundOf(s) {
     if (b.status === 'running') out.push({ kind: 'shell', id: b.id, title: b.title || 'command', since: b.since || 0, detail: b.pid ? `process ${b.pid}` : '', itemId: toolItemOf(s, b.id) || '' });
   }
   return out.sort((a, b) => a.since - b.since);
+}
+
+/* What a finished compaction's event says of it (src/engines/contract.js compaction): `trigger` 'manual' or 'auto',
+   `preTokens` and `postTokens`, the context before and after, and `detail`, those words for the page, such as
+   "manual · from 61.2k tokens". */
+function compactionFacts(ev) {
+  const out = {};
+  const n = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? Math.round(v) : 0);
+  if (ev.trigger === 'manual' || ev.trigger === 'auto') out.trigger = ev.trigger;
+  if (n(ev.preTokens)) out.preTokens = n(ev.preTokens);
+  if (n(ev.postTokens)) out.postTokens = n(ev.postTokens);
+  const detail = [out.trigger || '', out.preTokens ? `from ${fmtTokens(out.preTokens)} tokens` : ''].filter(Boolean).join(' · ');
+  if (detail) out.detail = detail;
+  return out;
 }
 
 /* The figures of the latest turn that ended, or null. */

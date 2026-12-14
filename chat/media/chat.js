@@ -3435,7 +3435,7 @@
       case 'compaction': {
         entry.el.className = `compaction status-${item.status}`;
         entry.label.textContent = item.status === 'running' ? 'Compacting the conversation…'
-          : item.status === 'completed' ? 'Conversation compacted'
+          : item.status === 'completed' ? `Conversation compacted${item.detail ? ` \u00b7 ${item.detail}` : ''}`
             : item.status === 'failed' ? `Compacting failed${item.error ? `: ${item.error}` : ''}` : 'Compacting was cancelled';
         entry.details.hidden = !item.summary;
         if (item.summary && item.summary !== entry.text) {
