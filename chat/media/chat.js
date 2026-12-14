@@ -3788,6 +3788,13 @@
      name for it (`nameOnly`) goes by the title the conversation list has for its session, as the Claude Code panel names
      the conversation. */
   const senderTitle = (s) => P.senderName(s, titleBy) || (s && !s.sessionId ? 'another Claude Code session' : '');
+  /* Whether another conversation's message shows only its first line (`peerOpen` false, as it first comes), and its ›. */
+  function paintPeerFold(entry, toggle) {
+    const open = entry.peerOpen === true;
+    entry.el.classList.toggle('peer-shut', !open);
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    toggle.title = open ? 'Show only its first line' : 'Show the whole message';
+  }
   function paintSenders() {
     for (const entry of nodes.values()) if (entry.item && entry.item.sender) paintSender(entry);
     if (head) paintQueued(head);
@@ -3816,8 +3823,22 @@
           entry.body.replaceChildren(...P.supervisorParts(item.text).map((part) => (part.own ? el('span', 'sup-own', part.text) : document.createTextNode(part.text))));
         } else {
           if (entry.sup) { entry.sup.box.remove(); entry.sup = null; }
-          entry.body.replaceChildren(...String(item.text || '').split(/(`[^`\n]+`)/).filter(Boolean)
-            .map((part) => (/^`[^`\n]+`$/.test(part) ? el('code', '', part.slice(1, -1)) : document.createTextNode(part))));
+          const words = String(item.text || '').split(/(`[^`\n]+`)/).filter(Boolean)
+            .map((part) => (/^`[^`\n]+`$/.test(part) ? el('code', '', part.slice(1, -1)) : document.createTextNode(part)));
+          /* Another conversation's message folds to its first line with › after it, as Claude Code Plus draws it; ›
+             opens the rest. */
+          if (item.sender) {
+            const text = el('span', 'peer-text');
+            text.append(...words);
+            const toggle = el('button', 'peer-toggle');
+            toggle.type = 'button';
+            toggle.append(icon('chevron-right'));
+            entry.body.replaceChildren(text, toggle);
+            paintPeerFold(entry, toggle);
+          } else {
+            entry.body.replaceChildren(...words);
+            entry.el.classList.remove('peer-shut');
+          }
         }
         if (item.sender) paintSender(entry);
         else if (entry.peer) {
@@ -7541,6 +7562,15 @@
     if (peer) {
       e.preventDefault();
       if (peer.dataset.session) api.postMessage({ type: 'openConversation', sourceId: peer.dataset.source || '', sessionId: peer.dataset.session });
+      return;
+    }
+    /* › on another conversation's message opens the rest of it, and closes it again. */
+    const peerToggle = target.closest('button.peer-toggle');
+    const peerEntry = peerToggle && foldOf.get(peerToggle.closest('.bubble'));
+    if (peerEntry) {
+      peerEntry.peerOpen = !peerEntry.peerOpen;
+      paintPeerFold(peerEntry, peerToggle);
+      paintFold(peerEntry);
       return;
     }
     const sup = target.closest('.sup-badge, .sup-open');

@@ -603,6 +603,38 @@ body.vscode-high-contrast-light .msg.user.peer .user-box, body.vscode-high-contr
   margin: 1px 0 4px;
   line-height: 19.5px;
 }
+/* Its words fold to their first line, with › after them (chat.js paintPeerFold); open, › turns down. */
+.msg.user.peer.peer-shut .bubble {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+.msg.user.peer.peer-shut .peer-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+button.peer-toggle {
+  flex: none;
+  margin-left: 4px;
+  padding: 0 2px;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  vertical-align: middle;
+  cursor: pointer;
+}
+button.peer-toggle .codicon {
+  font-size: 12px;
+  transition: transform 0.1s;
+}
+.msg.user.peer:not(.peer-shut) button.peer-toggle .codicon {
+  transform: rotate(90deg);
+}
+button.peer-toggle:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
 .peer-from {
   min-width: 0;
   font-size: var(--small);
