@@ -7292,7 +7292,7 @@
     placeholder();
   }
 
-  /* 'parent' { parent: { id, title }, open }: a sub-agent's tab has a line above the log with a back arrow to the
+  /* 'parent' { parent: { id, title, agentName? }, open }: a sub-agent's tab has a line above the log with a back arrow to the
      conversation that started it, as Codex's own page has; a click opens that conversation. */
   let parentBar = null;
   function applyParent(m) {
@@ -7313,7 +7313,7 @@
     back.disabled = m.open !== true;
     back.title = `Open the conversation that started this sub-agent${p.title ? `: ${p.title}` : ''}`;
     parentBar.querySelector('.parent-title').textContent = p.title || '';
-    if (CT) CT.paintParent(parentBar);
+    if (CT) CT.paintParent(parentBar, p);
   }
 
   /* ---------- messages from the extension ---------- */

@@ -166,18 +166,17 @@ class ChatEditorProvider {
     const retitle = () => {
       let s = manager.snapshot(id);
       if (!s) return;
-      /* A sub-agent's own tab and page are headed by the name its engine gives it (Codex's agent path), as Codex's
-         page heads them; the conversation lists keep the title they have. */
-      let own = '';
-      try { const p = view && typeof view.parentOf === 'function' ? view.parentOf() : null; own = p && typeof p.agentName === 'string' ? p.agentName : ''; } catch (_) { own = ''; }
-      if (own) s = { ...s, title: own, named: true };
       if (!s.named) {
         const kept = this.known(id) || tab.uriTitle;
         if (kept) s = { ...s, title: kept };
       }
       let codex = false;
-      try { codex = !s.named && s.title === NO_TITLE && !!this.deps.engineOf && this.deps.engineOf(id) === 'codex'; } catch (_) { codex = false; }
-      const named = codex ? { ...s, title: CODEX_NO_TITLE } : s;
+      try { codex = !!this.deps.engineOf && this.deps.engineOf(id) === 'codex'; } catch (_) { codex = false; }
+      /* A Codex sub-agent's own tab is titled Codex, as Codex's page titles it: the listing that page reads a tab's
+         title from leaves sub-agents out. Its page names it on its parent line; the lists keep its title. */
+      let sub = false;
+      try { sub = codex && !!view && typeof view.parentOf === 'function' && !!view.parentOf(); } catch (_) { sub = false; }
+      const named = (codex && !s.named && s.title === NO_TITLE) || sub ? { ...s, title: CODEX_NO_TITLE } : s;
       let label = named.title;
       try { if (this.deps.label) label = this.deps.label(named) || named.title; } catch (_) { label = named.title; }
       if (label && panel.title !== label) panel.title = label;

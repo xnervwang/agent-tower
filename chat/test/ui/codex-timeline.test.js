@@ -328,7 +328,7 @@ test("the rows a Codex page draws in Codex's words have their tips drawn over th
   assert.ok((SRC.match(/tip\(entry\.head, entry\.head\.getAttribute\('title'\)/g) || []).length >= 2, "a call's row and an other row move their tips");
   assert.match(SRC, /document\.addEventListener\('mouseover', \(e\) => \{/);
   assert.match(CSS, /\.cx-tip \{\n  position: fixed;/);
-  assert.match(PAGE, /parentBar\.querySelector\('\.parent-title'\)\.textContent = p\.title \|\| '';\n {4}if \(CT\) CT\.paintParent\(parentBar\);/, "a sub-agent's tab heads its log with its own name, as Codex's page");
+  assert.match(PAGE, /parentBar\.querySelector\('\.parent-title'\)\.textContent = p\.title \|\| '';\n {4}if \(CT\) CT\.paintParent\(parentBar, p\);/, "a sub-agent's tab heads its log with its own name, as Codex's page");
 });
 
 test("Codex's page draws no plan update and no reasoning summary, but the one a running turn is on", () => {
@@ -389,4 +389,12 @@ test("an MCP server's form is laid out as Codex's page lays it out: its words wi
   assert.match(SRC, /deps\.api\.postMessage\(\{ type: 'question', requestId: entry\.item\.requestId, action, values: \{\} \}\);/, 'Deny and the × send nothing in it');
   assert.match(SRC, /answerForm\(entry, e\.key === 'Escape' \? 'cancel' : 'accept'\);/, 'Esc cancels and Enter accepts');
   assert.match(SRC, /if \(form\) \{ paintForm\(entry, item, form, open\); return; \}/, 'and it has no Skip');
+});
+
+test("a sub-agent's page is headed by the name of its agent path, as Codex's page heads it", () => {
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(PAGE, /if \(CT\) CT\.paintParent\(parentBar, p\);/, 'the page hands the parent line its parent, with the sub-agent\'s own name');
+  assert.match(SRC, /const own = parentOwn \|\| \(h && typeof h\.title === 'string' \? h\.title\.trim\(\) : ''\);/, 'that name first, else the title');
+  const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+  assert.match(PANEL, /\.\.\.\(own \? \{ agentName: own \} : \{\}\) \} : null;/, 'the host passes it on from the conversation\'s parent()');
 });

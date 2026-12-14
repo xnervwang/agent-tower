@@ -2079,7 +2079,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* The conversation that started this one, { id, title, agentName? }, when it is a sub-agent's (the conversation's
-     parent()); `agentName` is the sub-agent's own name, which heads its tab (chat-editor.js). */
+     parent()); `agentName` is the sub-agent's own name, which heads its page. */
   parentOf() {
     const p = this.read('parent', null);
     const own = p && typeof p.agentName === 'string' ? p.agentName.replace(/\s+/g, ' ').trim().slice(0, 200) : '';

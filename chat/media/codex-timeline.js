@@ -839,13 +839,16 @@
       else if (item.kind === 'subagent') paintChild(entry, item);
       else if (item.kind === 'tool' && item.child && entry.childC) paintChild(entry, item.child);
     }
-    /* A sub-agent's tab heads its log with a back arrow and the sub-agent's own name, as Codex's page does; the arrow
-       opens the conversation that started it, which its tip names. */
-    function paintParent(bar) {
+    /* A sub-agent's tab heads its log with a back arrow and the sub-agent's own name, as Codex's page does: the name
+       from its agent path (`parent.agentName`, from the page's parent message), else its title. The arrow opens the
+       conversation that started it, which its tip names. */
+    let parentOwn = '';
+    function paintParent(bar, parent) {
+      if (parent && typeof parent === 'object') parentOwn = typeof parent.agentName === 'string' ? parent.agentName.trim() : '';
       const node = bar || (typeof document !== 'undefined' ? document.getElementById('parentBar') : null);
       if (!node || node.hidden) return;
       const h = head();
-      const own = h && typeof h.title === 'string' ? h.title.trim() : '';
+      const own = parentOwn || (h && typeof h.title === 'string' ? h.title.trim() : '');
       const label = node.querySelector('.parent-label');
       const title = node.querySelector('.parent-title');
       const back = node.querySelector('.parent-back');

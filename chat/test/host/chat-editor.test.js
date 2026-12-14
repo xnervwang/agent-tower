@@ -372,7 +372,7 @@ test('a tab brought forward while restored tabs load is not taken as looked at',
   assert.strictEqual(s.manager.snapshot(A).unseen, false, 'seen once it comes to the front after that');
 });
 
-test("a sub-agent's tab and page are headed by its own name, as Codex's page heads them, while the list keeps its title", async () => {
+test("a Codex sub-agent's own tab is titled Codex, as Codex's page titles it, while the list and its page keep its title", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ce-'));
   const convs = [];
   const manager = createSessionManager({
@@ -386,17 +386,22 @@ test("a sub-agent's tab and page are headed by its own name, as Codex's page hea
     },
   });
   let parent = { id: 'parent-1', title: 'Import bank statements', agentName: 'Verify totals' };
-  const titles = [];
-  const view = { state: { title: '' }, parentOf: () => parent, dispatch(ev) { if (ev.type === 'title') { view.state.title = ev.title; titles.push(ev.title); } }, dispose() {} };
-  const provider = new ChatEditorProvider({ manager, show: () => view, focus: () => {}, busy: async () => false, label: (s) => `${s.title}${s.unseen ? ' ✉' : ''}` });
+  let engine = 'codex';
+  const view = { state: { title: '' }, parentOf: () => parent, dispatch(ev) { if (ev.type === 'title') view.state.title = ev.title; }, dispose() {} };
+  const provider = new ChatEditorProvider({ manager, show: () => view, focus: () => {}, busy: async () => false, engineOf: () => engine,
+    label: (s) => `${s.title}${s.unseen ? ' \u2709' : ''}` });
   const panel = control.panel();
   await open(provider, uriOf(A, 'Laplace'), panel);
-  assert.strictEqual(panel.title, 'Verify totals', "the tab takes the name from the sub-agent's agent path");
-  assert.strictEqual(view.state.title, 'Verify totals', 'and so does the page, whose head names it');
+  assert.strictEqual(panel.title, 'Codex', "Codex's page lists no sub-agent where it reads a tab's title, so it calls the tab Codex");
+  assert.strictEqual(view.state.title, 'Laplace', 'the page keeps the title, and names the sub-agent on its parent line');
   assert.strictEqual(manager.snapshot(A).title, 'Laplace', 'the conversation keeps its nickname, which the lists show');
   convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 5 });
-  assert.strictEqual(panel.title, 'Verify totals ✉', "the name goes through the tab's label, with its marks");
-  parent = { id: 'parent-1', title: 'Import bank statements' };
-  convs[0].fire({ type: 'title', title: 'Laplace again' });
-  assert.strictEqual(panel.title, 'Laplace again ✉', 'a sub-agent with no name of its own keeps its title');
+  assert.strictEqual(panel.title, 'Codex \u2709', "the tab's label keeps its marks");
+  parent = null;
+  convs[0].fire({ type: 'title', title: 'Its own title' });
+  assert.strictEqual(panel.title, 'Its own title \u2709', 'a conversation no other one started keeps its own title');
+  parent = { id: 'parent-1', title: '' };
+  engine = 'claude';
+  convs[0].fire({ type: 'title', title: 'A Claude Code subagent' });
+  assert.strictEqual(panel.title, 'A Claude Code subagent \u2709', "and another agent's sub-agent keeps its title too");
 });

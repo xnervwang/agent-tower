@@ -661,7 +661,8 @@
  *   parent, readOnly optional (Codex, among its remoteFields): parent() is { id, title } of the conversation that started
  *                    this one when it is a subagent (`title` '' when not known), else null; with `agentName`, the
  *                    subagent's own name from its agent path ('Verify totals' for /root/verify_totals), which heads its
- *                    own tab and page as Codex's page heads them, while lists keep the nickname. readOnly() is '' when the
+ *                    page as Codex's page heads it, while lists keep the nickname and its tab is titled Codex, as there.
+ *                    readOnly() is '' when the
  *                    conversation takes messages, else a sentence saying why it does not; send() then resolves with a
  *                    turnEnd whose reason is 'error' ('unavailable', that sentence) and nothing reaches the agent.
  *   stopBackground   optional: stops one item of what the conversation left running after its turn, named by the id its

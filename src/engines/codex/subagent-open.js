@@ -25,9 +25,9 @@
  * Conversation fields (read through the conversation host, as policy() is):
  *   parent()    { id, title } of the conversation that started this one, null when it is no sub-agent; `title` is that
  *               conversation's as this window last knew it, '' when it never did. With `agentName` for a sub-agent
- *               Codex gave an agent path: the name Codex's page heads the sub-agent's own tab and page with, made from
- *               that path ('Verify totals' for /root/verify_totals). Codex's lists and agent map name it by its
- *               nickname, which stays the conversation's title.
+ *               Codex gave an agent path: the name Codex's page heads the sub-agent's own page with, made from that
+ *               path ('Verify totals' for /root/verify_totals). Codex's lists and agent map name it by its nickname,
+ *               which stays the conversation's title.
  *   readOnly()  '' when the conversation takes messages; else the sentence saying why its message box sends nothing.
  *               send() then resolves at once with a turnEnd whose error carries that sentence, and sendNotice() with
  *               null, and neither reaches Codex.
