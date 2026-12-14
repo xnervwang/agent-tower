@@ -6154,6 +6154,44 @@ body:not([data-agent="Codex"]) #tools .send-group {
     display: none;
   }
 }
+/* On a Codex page the row stays one row too, as Codex's composer footer does: the approval mode, the model and IDE
+   context keep only their icons on a narrow page (codex-chrome.css), the model's words are cut short before that, and
+   the buttons this extension adds give way at the widths they do on the other agents' pages; the send button stays at
+   the end. */
+body[data-agent="Codex"] #tools {
+  flex-wrap: nowrap;
+  container: tools / inline-size;
+}
+body[data-agent="Codex"] #tools .model-pill {
+  flex: 0 1 auto;
+  min-width: 26px;
+  overflow: hidden;
+}
+body[data-agent="Codex"] #tools .model-pill #model {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body[data-agent="Codex"] #tools .send-group {
+  flex: none;
+  min-width: 0;
+}
+@container tools (max-width: 380px) {
+  body[data-agent="Codex"] #tools :is(#infoBtn, #focusBtn, #sound) {
+    display: none;
+  }
+}
+@container tools (max-width: 240px) {
+  body[data-agent="Codex"] #tools #historyBtn {
+    display: none;
+  }
+}
+@container tools (max-width: 200px) {
+  body[data-agent="Codex"] #tools #ring {
+    display: none;
+  }
+}
 
 /* An answered question says so at the right of its row, its picked answer under it. */
 body:not([data-agent="Codex"]) .question.settled.decision-answered > .perm-result {
