@@ -798,7 +798,7 @@ test('the bidirectional controls in a plugin\'s strings are written out before t
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8'), /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u, 'and the page\'s own code has none of them');
 });
 
-test('the dialog draws installs, the official mark and the source link, and opens the link through the host', () => {
+test('the dialog draws installs, the official mark and the source link', () => {
   const p = openWith('plugins', MARKET_ROWS);
   const row = (id) => p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.availableId === id);
   assert.equal(byClass(row('sub@claude-plugins-official'), 'cl-plugin-installs').textContent, '67.9k installs');
@@ -807,8 +807,6 @@ test('the dialog draws installs, the official mark and the source link, and open
   const link = byClass(row('sub@claude-plugins-official'), 'cl-link');
   assert.equal(link.parentNode.textContent, 'GitHub: owner/tools\u00A0·\u00A00123456 · plugin');
   assert.equal(link.title, `https://github.com/owner/tools/tree/${SHA}`);
-  link.fire('click');
-  assert.deepEqual(p.links, [`https://github.com/owner/tools/tree/${SHA}`]);
   assert.equal(byClass(row('url@claude-plugins-official'), 'cl-link').parentNode.textContent, 'Source: https://git.example.com/team/a.git');
   assert.ok(texts(row('npm@claude-plugins-official'), 'cl-plugin-from').includes('Source: npm: @example/plugin'));
   assert.deepEqual(p.box().querySelectorAll('.cl-plugin').map((li) => li.dataset.availableId).slice(0, 3), ['npm@claude-plugins-official', 'sub@claude-plugins-official', 'few@claude-plugins-official']);
@@ -907,4 +905,77 @@ test('while a plugin\'s server is connecting the dialog reads the servers again 
 
 test('/rewind\'s list says how long ago each message was sent, as the panel\'s list does', () => {
   assert.deepEqual([0, 59999, 60000, 30 * 60000, 3 * 3600000, 2 * 86400000].map(X.agoText), ['just now', 'just now', '1m ago', '30m ago', '3h ago', '2d ago']);
+});
+
+/* ---------- the Plugins dialog's source links, boxes, Built-in tab and Marketplaces tab, as the panel has them ---------- */
+
+test('a source link is one link to its address, which VS Code\'s webview opens as it opens the panel\'s', () => {
+  const p = openWith('plugins', MARKET_ROWS);
+  const row = p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.availableId === 'sub@claude-plugins-official');
+  const links = row.querySelectorAll('.cl-link');
+  assert.equal(links.length, 1, 'the repository and the commit are one link');
+  assert.equal(links[0].href, `https://github.com/owner/tools/tree/${SHA}`);
+  assert.equal(links[0].title, `https://github.com/owner/tools/tree/${SHA}`);
+  assert.ok(links[0].classList.contains('cl-source-link'));
+  const ev = links[0].fire('click');
+  assert.deepEqual([ev.defaultPrevented, p.links], [false, []], 'the page adds no opening of its own, which would open it a second time');
+});
+
+test('a box\'s answers: the main one filled, one that removes in red, two side by side', () => {
+  assert.deepEqual(X.boxButtons([{ label: 'Disable', primary: true }, { label: 'Uninstall', primary: false }, { label: 'Copy error' }]), [
+    { label: 'Disable', primary: true, removes: false }, { label: 'Uninstall', primary: false, removes: true },
+    { label: 'Copy error', primary: false, removes: false }, { label: 'Cancel', primary: false, removes: false }]);
+  assert.deepEqual(X.boxButtons([{ label: 'Remove marketplace' }], 'Close').map((b) => [b.label, b.primary, b.removes]), [['Remove marketplace', true, false], ['Close', false, false]],
+    'the first is the main one when none is marked, and the main one is not drawn as removing');
+  assert.deepEqual(X.boxButtons([{ label: 'Uninstall and keep data', primary: true }, { label: 'Uninstall and delete data', primary: false }]).map((b) => b.removes), [false, true, false]);
+  assert.deepEqual(X.boxButtons([], 'Close').map((b) => [b.label, b.primary]), [['Close', true]], 'with no answer the close button is the main one');
+  const p = openWith('plugins', ROWS);
+  byClass(p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.installedId === 'bad@m'), 'cl-load-errors').fire('click');
+  assert.deepEqual(p.box().querySelectorAll('.cl-subbutton').map((x) => [x.textContent, x.className]), [
+    ['Disable', 'cl-subbutton primary'], ['Uninstall', 'cl-subbutton removes'], ['Copy error', 'cl-subbutton'], ['Cancel', 'cl-subbutton']]);
+  assert.equal(byClass(p.box(), 'cl-subactions').className, 'cl-subactions', 'four answers go in a column');
+  p.box().querySelectorAll('.cl-subbutton').find((x) => x.textContent === 'Cancel').fire('click');
+  byClass(p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.installedId === 'off@m'), 'cl-icon-btn').fire('click');
+  byClass(p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.installedId === 'off@m'), 'cl-menu-item').fire('click');
+  p.answer({ ok: true, data: { installed: [{ id: 'off@m', scope: 'user', dataSize: { bytes: 9, human: '9 B' } }] } });
+  return settle().then(() => {
+    assert.equal(byClass(p.box(), 'cl-subtitle').textContent, 'Uninstall off?');
+    assert.deepEqual(p.box().querySelectorAll('.cl-subbutton').map((x) => x.className), ['cl-subbutton primary', 'cl-subbutton removes', 'cl-subbutton']);
+  });
+});
+
+test('the Built-in tab groups its plugins as the panel does, and a row names no version or scope it does not know', () => {
+  const data = { installed: [
+    { id: 'privacy@builtin', name: 'privacy', marketplace: 'builtin', builtin: true, enabled: true, displayName: 'Privacy', summary: 'Blocks your email as a client ID', category: 'security', version: 'unknown', scope: 'user' },
+    { id: 'agents@builtin', name: 'agents', marketplace: 'builtin', builtin: true, enabled: true, displayName: 'AGENTS.md', summary: 'AGENTS.md as project instructions', category: 'model-input', version: 'unknown', scope: 'user' },
+    { id: 'authoring@builtin', name: 'authoring', marketplace: 'builtin', builtin: true, enabled: true, displayName: 'Plugin authoring', category: 'skills-and-agents', version: 'unknown', scope: 'user' },
+    { id: 'odd@builtin', name: 'odd', marketplace: 'builtin', builtin: true, enabled: true, displayName: 'Odd', category: 'toString' },
+    { id: 'abc@builtin', name: 'abc', marketplace: 'builtin', builtin: true, enabled: true, displayName: 'Abc', category: 'security' },
+  ], marketplaces: [] };
+  const t = X.pluginTabs(data);
+  assert.deepEqual(t.builtinGroups.map((g) => [g.title, g.rows.map((r) => r.name)]), [['What Claude sees', ['AGENTS.md']], ['Skills and agents', ['Plugin authoring']],
+    ['Security', ['Abc', 'Privacy']], ['Other', ['Odd']]]);
+  assert.deepEqual(t.builtin.map((r) => r.from), ['', '', '', '', ''], 'no "vunknown", and no scope for a built-in plugin');
+  assert.deepEqual(['unknown', '', '1.0.0', 'v2', '0123456789ab', '0123456789ab-01234567', 'main', 'a b'].map(X.versionText),
+    ['', '', 'v1.0.0', 'version v2', 'version 0123456', 'version 0123456', 'version main', '']);
+  const rows = X.pluginTabs({ installed: [
+    { id: 'm@cc', name: 'm', marketplace: 'cc', scope: 'managed', enabled: true, version: '1.0.0' },
+    { id: 'n@cc', name: 'n', marketplace: 'cc', scope: 'managed', enabled: false, version: '1.0.0' },
+    { id: 'far@cc', name: 'far', marketplace: 'cc', scope: 'project', enabled: true, projectPath: '/other' },
+    { id: 'in@inline', name: 'in', marketplace: 'inline', scope: 'user', enabled: true },
+  ] }, '', ['/w']).installed;
+  assert.deepEqual(rows.map((r) => r.from), ['from cc · v1.0.0', 'from cc · v1.0.0 · Managed', 'from cc', ''], 'the organization\'s scope only while it keeps the plugin off, none for another project\'s copy or a plugin with nothing to install');
+  const p = openWith('plugins', data);
+  byClass(p.box(), 'cl-tabs').querySelectorAll('.cl-tab').find((b) => b.dataset.tab === 'builtin').fire('click');
+  assert.deepEqual(texts(p.box(), 'cl-section-title'), ['What Claude sees', 'Skills and agents', 'Security', 'Other']);
+  assert.equal(p.box().querySelectorAll('.cl-plugin-from').length, 0, 'no line of facts under a built-in plugin');
+});
+
+test('the Marketplaces tab names each source as the panel does', () => {
+  assert.deepEqual([{ source: 'directory', path: '/m' }, { source: 'github', path: 'o/r' }, { source: 'git', path: 'https://g/x.git' }, { source: 'url', path: 'https://u/m.json' },
+    { source: 'file', path: '/f.json' }, { source: 'npm', path: '@a/b' }, { source: 'settings', path: 'x' }, { source: 'constructor', path: 'x' }, { source: 'github', path: '' }].map(X.marketSource),
+  ['Directory: /m', 'GitHub: o/r', 'Git: https://g/x.git', 'URL: https://u/m.json', 'File: /f.json', 'npm: @a/b', '', '', '']);
+  const p = openWith('plugins', MARKET_ROWS);
+  byClass(p.box(), 'cl-tabs').querySelectorAll('.cl-tab').find((b) => b.dataset.tab === 'marketplaces').fire('click');
+  assert.deepEqual(texts(p.box(), 'cl-market-source'), ['GitHub: anthropics/claude-plugins-official', 'Directory: /m']);
 });

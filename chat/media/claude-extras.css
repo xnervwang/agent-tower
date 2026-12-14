@@ -624,20 +624,49 @@ button.cl-skill-state:hover:not(:disabled) {
   gap: 8px;
   margin-top: 12px;
 }
+/* The answers of a box as the panel draws them: each a whole row with its words in the middle and an edge, the main
+   one filled, one that removes something in red, two of them side by side. */
+.cl-subactions.halves {
+  flex-direction: row;
+}
+.cl-subactions.halves .cl-subbutton {
+  flex: 1;
+  min-width: 0;
+}
 .cl-subbutton {
+  box-sizing: border-box;
   width: 100%;
-  padding: 6px 8px;
-  text-align: left;
+  padding: 5px 8px;
+  border: 1px solid var(--at-quiet-button-border);
   border-radius: 4px;
+  background: var(--at-quiet-button-fill);
+  color: var(--at-quiet-button-text);
+  font: inherit;
+  text-align: center;
   cursor: pointer;
 }
 .cl-subbutton:hover {
-  background: var(--pill-hover);
+  background: var(--at-quiet-button-hover);
+}
+.cl-subbutton:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
 }
 .cl-subbutton.primary {
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
-  font-weight: 700;
+  border-color: var(--at-main-button-fill);
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+}
+.cl-subbutton.primary:hover {
+  background: var(--at-main-button-hover);
+}
+.cl-subbutton.removes {
+  border-color: color-mix(in srgb, var(--vscode-errorForeground) 45%, transparent);
+  background: color-mix(in srgb, var(--vscode-errorForeground) 12%, transparent);
+  color: var(--vscode-errorForeground);
+}
+.cl-subbutton.removes:hover {
+  background: color-mix(in srgb, var(--vscode-errorForeground) 20%, transparent);
 }
 /* A menu floats over the dialog by its button (media/claude-extras.js placeMenus). */
 .cl-menu.floating {
@@ -785,6 +814,15 @@ button.cl-skill-state:hover:not(:disabled) {
 }
 .cl-plugin-official .codicon {
   font-size: 12px;
+}
+.cl-source-link {
+  text-decoration: underline;
+}
+/* A marketplace's source, in the words of the panel's Marketplaces tab. */
+.cl-market-source {
+  margin-top: 2px;
+  color: var(--at-ink-read);
+  overflow-wrap: anywhere;
 }
 
 /* The mark before a box's title, as the panel puts it there. */
