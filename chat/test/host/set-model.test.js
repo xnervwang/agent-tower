@@ -154,10 +154,12 @@ test('a Claude Code conversation takes only Claude Code\'s models, named as the 
     models: async () => [A, B, CL], engineOf: (id) => (id === CC ? 'claude' : 'opencode'), files, keep: async () => true, title: () => 'Night desk',
     notify: () => {}, language: () => 'en', now: () => 1765555300000, log: () => {} });
   const no = await s.setModel(CC, { model: A.id, by: BY });
-  assert.deepEqual([no.outcome, no.reason], ['refused', 'Claude Code does not offer amazon-bedrock/model-a; it can switch to: Sonnet (claude/sonnet)']);
+  assert.deepEqual([no.outcome, no.reason], ['refused', 'Claude Code does not offer amazon-bedrock/model-a; it can switch to: Sonnet (sonnet)'],
+    'the refusal names Claude Code\'s models as Claude Code does');
   EFFORTS[CL.id] = [];
   const yes = await s.setModel(CC, { model: 'claude/sonnet', by: BY });
   assert.deepEqual([yes.outcome, conv.calls[0]], ['set', ['setModel', 'claude/sonnet']]);
+  assert.deepEqual([yes.model, yes.from.model], ['sonnet', 'opus'], 'the answer names the models without the engine\'s prefix');
   delete EFFORTS[CL.id];
 });
 
@@ -179,4 +181,27 @@ test('a Codex conversation no window shows: its file names models as Codex does,
   const rec = JSON.parse(fs.readFileSync(path.join(dir, `${TH}.model.json`), 'utf8'));
   assert.deepEqual([rec.agent, rec.model, rec.effort, rec.change.from], ['codex', 'gpt-5.1', 'low', { model: 'gpt-5.1-codex', effort: 'high' }],
     'the file names the new model and the one before it as Codex does');
+});
+
+test('a Codex conversation takes its models named as Codex does, and an effort a listed model does not take is refused', async (t) => {
+  const TH = '01a20000-0000-7000-8000-0000000e0003';
+  const CX = { id: 'codex/gpt-5.1-codex', invokeId: 'gpt-5.1-codex', name: 'GPT-5.1 Codex', providerId: 'codex', efforts: ['low', 'medium', 'high'] };
+  const CY = { id: 'codex/gpt-5.1', invokeId: 'gpt-5.1', name: 'GPT-5.1', providerId: 'codex', efforts: ['minimal', 'low'] };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-set-model-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const files = createModelFiles({ dir: () => dir, models: () => [A, CX, CY], now: () => 1765555200000, as: (id) => (id === TH ? { agent: 'codex', prefix: 'codex/' } : null) });
+  files.writeKept(TH, { model: CX.id, effort: 'high' }, null);
+  const rec = JSON.parse(fs.readFileSync(path.join(dir, `${TH}.model.json`), 'utf8'));
+  assert.deepEqual(rec.choices, [{ model: 'gpt-5.1-codex', label: 'GPT-5.1 Codex', efforts: ['low', 'medium', 'high'] }, { model: 'gpt-5.1', label: 'GPT-5.1', efforts: ['minimal', 'low'] }],
+    'every Codex model is listed with its own efforts');
+  const kept = [];
+  const s = createSetModel({ manager: { get: () => null }, models: async () => [A, CX, CY], engineOf: (id) => (id === TH ? 'codex' : 'opencode'), files,
+    keep: async (id, choice) => { kept.push(choice); return true; }, title: () => 'Night desk', notify: () => {}, language: () => 'en', now: () => 1765555300000, log: () => {} });
+  const no = await s.setModel(TH, { model: 'gpt-5.1', effort: 'high', by: BY });
+  assert.deepEqual([no.outcome, no.reason, kept], ['refused', 'gpt-5.1 takes minimal, low, not high', []], 'the other model\'s efforts are known, so one it does not take is refused');
+  const bad = await s.setModel(TH, { model: 'gpt-9', by: BY });
+  assert.deepEqual([bad.outcome, bad.reason], ['refused', 'Codex does not offer gpt-9; it can switch to: GPT-5.1 Codex (gpt-5.1-codex), GPT-5.1 (gpt-5.1)']);
+  const yes = await s.setModel(TH, { model: 'gpt-5.1', effort: 'minimal', by: BY });
+  assert.deepEqual([yes.outcome, yes.model, yes.effort, yes.from], ['set', 'gpt-5.1', 'minimal', { model: 'gpt-5.1-codex', effort: 'high' }],
+    'the answer names the models as Codex does');
 });
