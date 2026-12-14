@@ -175,7 +175,7 @@
  *     attachments?: Attachment[], messageId?: string } |
  *   { type: 'text', delta: string, at?: number } |
  *   { type: 'reasoning', delta: string, at?: number } |
- *   { type: 'toolCall', id: string, name: string, input: object, at: number, subagent?: { childId: string, title: string } } |
+ *   { type: 'toolCall', id: string, name: string, input: object, at: number, subagent?: { childId: string, title: string }, namespace?: string } |
  *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: object, at: number } |
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string } } |
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision } |
