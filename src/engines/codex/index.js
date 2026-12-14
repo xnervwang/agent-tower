@@ -705,12 +705,13 @@ function createEngine(ctx = {}) {
       if (!cwd || cwd === '/') throw Object.assign(new EngineError('unsupported', NO_FOLDER), { engine: ID, noFolder: true });
       const channel = pick(opts.channel);
       const s = await server(channel.name);
-      await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), prepareWindow(s, cwd)]);
+      const [, , here] = await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), prepareWindow(s, cwd)]);
       const model = opts.model ? String(opts.model).replace(/^codex\//, '') : '';
       /* A temporary conversation is an ordinary thread (src/engines/codex/temporary.js); only the record of the ones
-         sent no message says it was started as one. */
+         sent no message says it was started as one. With no model asked for, Codex runs config.toml's for the folder,
+         and model/list's default only when that names none. */
       const def = models.find((m) => m && m.isDefault);
-      const config = await openConfig(s, model || (def ? String(def.model || def.id || '') : ''));
+      const config = await openConfig(s, model || (here && here.model) || (def ? String(def.model || def.id || '') : ''));
       const approval = await startSettings(s, cwd);
       const r = await s.request('thread/start', { cwd, ...(model ? { model } : {}), ...(config ? { config } : {}), ...(approval || {}),
         ...(opts.threadSource ? { threadSource: String(opts.threadSource) } : {}) });
