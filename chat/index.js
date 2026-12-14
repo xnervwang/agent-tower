@@ -1270,7 +1270,17 @@ function start(context, log, gate, channel, core) {
   /* Titles of conversations that are not open here: from OpenCode's session list, or the last one each had while open here. */
   const titles = new Map();
   subs.push(manager.onDidChange((e) => { const s = e && manager.snapshot(e.sessionId); if (s && s.named) titles.set(s.sessionId, s.title); }));
-  const titleOf = (id) => { const s = manager.snapshot(id); return (s && s.named && s.title) || titles.get(id) || ''; };
+  /* The title of a conversation as this window knows it: its own once it has one, else the list's or the last it had
+     here, else the one this extension last recorded beside its plan (src/host/title-record.js). */
+  const recordedTitle = (id) => { try { const r = titleRecords.read(id); return r && r.title ? plainTitle(r.title) : ''; } catch (_) { return ''; } };
+  const titleOf = (id) => { const s = manager.snapshot(id); return (s && s.named && s.title) || titles.get(id) || recordedTitle(id) || ''; };
+  /* Claude Code's and Codex's rows as their list read them (src/host/engine-source.js noted). */
+  const noteRows = (rows) => {
+    const list = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.id === 'string' && r.id);
+    for (const r of list) if (typeof r.title === 'string' && r.title.trim()) titles.set(r.id, r.title);
+    manager.update(list.map((r) => ({ id: r.id, title: r.title, lastReplyAt: r.lastReplyAt, lastActiveAt: r.lastActiveAt })));
+    editor.retitleFailed();
+  };
   const chatTabs = (id) => vscode.window.tabGroups.all.flatMap((g) => g.tabs)
     .filter((t) => ap.isChatTab(t) && ap.sessionOfUri(t.input.uri) === id);
   /* The conversations marked unread from their tab or page (src/host/unread-marks.js). */
@@ -1316,6 +1326,7 @@ function start(context, log, gate, channel, core) {
       const t = marks.withMarks(s.title, { steward: crowns.has(s.sessionId), unseen: s.unseen || unreadMarks.has(s.sessionId), envelope: envelope.envelope(vscode) });
       return temporaries.is(s.sessionId) ? marks.withTemporary(t) : t;
     },
+    knownTitle: (id) => titleOf(id),
     titleOf: (id) => {
       const t = titleOf(id);
       if (!t) return t;
@@ -1716,6 +1727,7 @@ function start(context, log, gate, channel, core) {
         if (r.title) titles.set(r.id, r.title);
       }
       manager.update(records.map((r) => ({ id: r.id, title: r.title, lastReplyAt: r.lastReplyAt, lastActiveAt: r.lastActiveAt })));
+      editor.retitleFailed();
     },
     log,
   });
@@ -1896,6 +1908,9 @@ function start(context, log, gate, channel, core) {
     try {
       engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, open: (id, where) => openSession(id, where),
         restored: (id) => restoredTab(id), load: (id) => loadTab(id),
+        /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
+           and while it reports none of its own, as OpenCode's records do (noted, below). */
+        noted: (rows) => noteRows(rows),
         closeTabs: (id) => closeShown(id), shownIn, fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
         create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this

@@ -404,4 +404,14 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     failing.dispose();
     delete engines[R];
   }
+
+  /* ── each list read hands the agent's rows to noted(), for the titles of the tabs ── */
+  {
+    const seen = [];
+    const all = registerAll({ ...deps, noted: (list) => seen.push(list.map((r) => [r.id, r.title])) });
+    await registered.find((x) => x.id === 'codex').listSessions({ folders: [] });
+    await registered.find((x) => x.id === 'claude-code').listSessions({ folders: [] });
+    eq(seen, [[[CX, 'Fix the parser'], [CX_OTHER, 'Elsewhere']], [[CC, 'Night desk']]], 'each source hands over its own agent\'s rows only');
+    all.dispose();
+  }
 };

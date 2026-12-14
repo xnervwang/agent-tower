@@ -15,7 +15,10 @@
  * (onReleased) or when the banner's Retry is pressed.
  */
 const vscode = require('vscode');
-const { sessionOfUri } = require('./agenttower-source');
+const { sessionOfUri, nameOfUri } = require('./agenttower-source');
+
+/* The name a tab gets before its conversation has a title. */
+const NO_TITLE = 'New conversation';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const BUSY_PAGE = 'This conversation is open in another VS Code window, which may have lost its connection. '
@@ -54,6 +57,9 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *                            while a reply is unread); the title alone otherwise
  *   reopened(sessionId)      optional: the conversation is now open in this window; called each time a tab opens it
  *   titleOf(sessionId)       optional: the conversation's title before it is open, or ''
+ *   knownTitle(sessionId)    optional: the title this window last knew for the conversation, without marks, or '': the
+ *                            tab keeps it, or failing that the title its resource carries, while the open conversation
+ *                            reports none, rather than going back to "New conversation"
  *   iconFor(activity, snapshot)
  *                            optional: the tab's icon ({ light, dark } Uris) for the conversation's activity, 'working',
  *                            'waiting', 'background' or 'stopped', and its snapshot; or undefined to leave it
@@ -84,7 +90,8 @@ class ChatEditorProvider {
     const id = sessionOfUri(document.uri);
     /* view: a history page from heldPage; released: its onReleased subscription; trying: an attempt to open it
        again; again: another was asked for meanwhile. */
-    const tab = { panel, gone: false, view: null, released: null, trying: null, again: false };
+    const named = nameOfUri(document.uri);
+    const tab = { panel, gone: false, view: null, released: null, trying: null, again: false, uriTitle: named === NO_TITLE ? '' : named };
     panel.onDidDispose(() => { tab.gone = true; this.settle(id, tab); });
     if (!id) { panel.webview.html = page('This tab has no valid conversation id.'); return; }
     /* The title goes on the tab before the conversation opens, and stays there when the conversation cannot open
@@ -137,15 +144,19 @@ class ChatEditorProvider {
     };
     let icon;
     const retitle = () => {
-      const s = manager.snapshot(id);
+      let s = manager.snapshot(id);
       if (!s) return;
+      if (!s.named) {
+        const kept = this.known(id) || tab.uriTitle;
+        if (kept) s = { ...s, title: kept };
+      }
       let label = s.title;
       try { if (this.deps.label) label = this.deps.label(s) || s.title; } catch (_) { label = s.title; }
       if (label && panel.title !== label) panel.title = label;
       let next;
       try { next = this.deps.iconFor ? this.deps.iconFor(s.activity, s) : undefined; } catch (_) { next = undefined; }
       if (next && next !== icon) { icon = next; panel.iconPath = next; }
-      if (s.title && view && typeof view.dispatch === 'function' && view.state && view.state.title !== s.title) view.dispatch({ type: 'title', title: s.title });
+      if (s.title && s.title !== NO_TITLE && view && typeof view.dispatch === 'function' && view.state && view.state.title !== s.title) view.dispatch({ type: 'title', title: s.title });
     };
     retitle();
     subs.push(manager.onDidChange((e) => { if (e && e.sessionId === id) retitle(); }));
@@ -191,11 +202,31 @@ class ChatEditorProvider {
       if (!view) return false;
       tab.view = view;
     }
+    this.titleHeld(id, tab);
     this.log(`${id} is open elsewhere (${r.where || 'unnamed'}): its tab shows the history`);
     if (!tab.released && this.deps.onReleased) {
       try { tab.released = this.deps.onReleased(id, () => this.retry(id, tab)) || null; } catch (_) { tab.released = null; }
     }
     return true;
+  }
+
+  /* The title this window last knew for `id`, or ''. */
+  known(id) {
+    try { return String((this.deps.knownTitle && this.deps.knownTitle(id)) || ''); } catch (_) { return ''; }
+  }
+
+  /* A tab that shows the history of a conversation another program has open takes the title this window knows for it
+     (the list's), in place of "New conversation" or an older one. */
+  titleHeld(id, tab) {
+    let t = '';
+    try { t = (this.deps.titleOf && this.deps.titleOf(id)) || ''; } catch (_) { t = ''; }
+    if (t && !tab.gone && tab.panel.title !== t) tab.panel.title = t;
+  }
+
+  /* Gives every tab that shows why its conversation did not open the title now known for it; call when titles are
+     learned, as when the list is read. */
+  retitleFailed() {
+    for (const [id, tabs] of this.failed) for (const tab of tabs) this.titleHeld(id, tab);
   }
 
   /* Opens `id` in a tab that shows why it did not open. One attempt at a time; one asked for meanwhile follows it. */

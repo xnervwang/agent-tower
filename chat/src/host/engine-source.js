@@ -65,6 +65,8 @@
  *                           it shows the conversation
  *   create(engine, where)   Promise of the new conversation's id, or ''; it opens in a tab or the sidebar
  *   shownIn(id)             optional: 'sidebar' for the conversation the sidebar shows, else 'tab'
+ *   noted(rows)             optional: called with the engine's rows of this agent each time they are read for the
+ *                           list, as session-source.js calls its noted() with OpenCode's records
  *   restored(id), load(id)  optional: whether a chat tab of this window holds the conversation without having shown it
  *                           since VS Code restored it behind another, and Promise<boolean>: bring that tab to the
  *                           front, which opens the conversation, resolving whether it opened. Such a conversation can
@@ -411,6 +413,7 @@ function createEngineSource(agent, deps) {
     const rows = await deps.backend.listSessions({ folders });
     await checked;
     lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
+    if (typeof deps.noted === 'function') { try { deps.noted(lastRows); } catch (e) { log(`noting the rows failed: ${(e && e.message) || e}`); } }
     const sessions = (Array.isArray(rows) ? rows : [])
       /* A row may come without `engine`; backend.engineOf() has it from the listing. */
       .filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine)
