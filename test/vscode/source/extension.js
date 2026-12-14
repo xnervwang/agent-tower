@@ -394,10 +394,12 @@ function activate(context) {
     },
     removeThird() { if (third) third.dispose(); third = null; return true; },
     /* Registers the two stand-ins, with `spec` { claude, opencode, confirms, quiet }; the second
-       source, which also goes by claude-code, is taken out first. */
+       source, which also goes by claude-code, and the third, whose opencode Agent Tower takes for the same source as
+       opencode-plus, are taken out first, as a run of only some steps may leave them registered. */
     addMessengers(spec) {
       if (messengers.regs.length) return true;
       if (other) { other.dispose(); other = null; }
+      if (third) { third.dispose(); third = null; }
       messengers.lists['claude-code'] = (spec.claude || []).map((c) => Object.assign({}, c));
       messengers.lists['opencode-plus'] = (spec.opencode || []).map((c) => Object.assign({}, c));
       messengers.confirms = (spec.confirms || []).slice();
@@ -416,10 +418,11 @@ function activate(context) {
     removeMessengers() { for (const r of messengers.regs.splice(0)) r.dispose(); return true; },
     messengerAnswers: () => messengers.answers.slice(),
     /* Registers the supervising agent with these conversations; the messengers, of which one
-       also goes by opencode-plus, are taken out first. */
+       also goes by opencode-plus, and the third source, by opencode, are taken out first. */
     addSupervisor(conversations) {
       if (supervisor.reg) return true;
       for (const r of messengers.regs.splice(0)) r.dispose();
+      if (third) { third.dispose(); third = null; }
       supervisor.list = conversations.map((c) => Object.assign({}, c));
       supervisor.calls = [];
       supervisor.answers = [];
