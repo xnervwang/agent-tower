@@ -36,7 +36,8 @@
  *              and `ended`
  *   scheduled  the prompts it scheduled: { key, kind: 'scheduled', id, prompt, cron, recurring, durable, nextMs, firedMs,
  *              armed (whether it will be delivered) }
- *   subagents  also the background subagents that ended with a report: `ended` true, `status` and `summary`
+ *   subagents  also the background subagents that ended with a report: `ended` true, `status`, `summary`, `endMs`, and
+ *              `tokens` when the engine counted them
  *
  * A Codex conversation's subagents come from the conversation (src/engines/codex/subagents.js, `subagents` given to
  * mapOf) when it lists them: every one Codex has not archived, finished ones too, each with `dot` (working, waiting,
@@ -173,7 +174,8 @@ function mapOf(snapshot, found, { signals = false, engine = false, goal = null, 
   const subagents = Array.isArray(listed) ? objects(listed).filter((x) => str(x.id, MAX_NAME)).map((x) => codexSubOf(x, stops)).sort(order)
     : [...own.filter((b) => b.kind === 'subagent').map((b) => entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, stops)).sort(order),
       ...ended.filter((b) => b.kind === 'subagent' && str(b.summary, MAX_REPORT)).map((b) => ({ ...entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, { signals: false, engine: false }),
-        ended: true, status: ['done', 'failed', 'stopped'].includes(b.status) ? b.status : 'done', summary: str(b.summary, MAX_REPORT), endMs: num(b.endedAt) })).sort(newestLast)];
+        ended: true, status: ['done', 'failed', 'stopped'].includes(b.status) ? b.status : 'done', summary: str(b.summary, MAX_REPORT), endMs: num(b.endedAt),
+        ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}) })).sort(newestLast)];
   const reported = withPid(own.filter((b) => b.kind === 'detached'))
     .map((b) => ({ ...entryOf('detached', { id: b.id, pid: b.pid, command: b.command, title: b.title, startMs: b.since },
       { signals, engine: engine && typeof engine === 'object' ? REPORTED_STOPS : engine }), byWorker: str(b.byWorker, MAX_NAME) }));

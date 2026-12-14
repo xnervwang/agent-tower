@@ -23,5 +23,5 @@ test('a Claude model by its family and version', () => {
 
 test('any other model by its id without the agent\'s prefix', () => {
   assert.deepEqual(['codex/gpt-5.5', 'sonnet', 'claude/default', ''].map(P.modelLabel), ['gpt-5.5', 'sonnet', 'default', '']);
-  assert.match(PAGE, /\(known && known\.name\) \|\| \(AGENT === 'OpenCode' \? current : P\.modelLabel\(current\)\)/, 'OpenCode\'s ids stay as they are');
+  assert.match(PAGE, /\(known && listedName\(known\)\) \|\| \(AGENT === 'OpenCode' \? current : P\.modelLabel\(current\)\)/, 'OpenCode\'s ids stay as they are');
 });

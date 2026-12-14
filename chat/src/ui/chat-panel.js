@@ -320,12 +320,12 @@ const CONTEXT_FRESH_MS = 20000;
 /* The view's `context` event (src/ui/view-model.js) from a conversation's contextUsage() answer (src/engines/contract.js):
    the categories it counts by their names, the space left marked `free`, those not loaded (deferred) left out; the
    parts (kind 'part', such as the work plan's injections), whose tokens are counted in another category already, apart
-   as `parts`; the memory files and the custom agents. null for no answer. */
+   as `parts`; the memory files and the custom agents; and the model the agent counts for. null for no answer. */
 function contextEventOf(u) {
   if (!u || typeof u !== 'object' || !Array.isArray(u.categories)) return null;
   const list = (v) => (Array.isArray(v) ? v : []);
   return {
-    type: 'context', used: u.totalTokens, window: u.maxTokens, autoCompactAt: u.autoCompactAt,
+    type: 'context', used: u.totalTokens, window: u.maxTokens, autoCompactAt: u.autoCompactAt, ...(typeof u.model === 'string' && u.model.trim() ? { model: u.model.trim() } : {}),
     categories: list(u.categories).filter((c) => c && c.kind !== 'deferred' && c.kind !== 'part')
       .map((c) => ({ label: String(c.name || ''), tokens: c.tokens, ...(c.kind === 'free' ? { free: true } : {}) })),
     parts: list(u.categories).filter((c) => c && c.kind === 'part').map((c) => ({ label: String(c.name || ''), tokens: c.tokens, count: c.count, since: c.since })),
@@ -542,6 +542,8 @@ class ChatPanel {
     /* recent() and openRecent(id): the folder's latest other conversations, listed on an empty page. */
     this.recent = typeof opts.recent === 'function' ? opts.recent : null;
     this.openRecent = typeof opts.openRecent === 'function' ? opts.openRecent : null;
+    /* modelsChanged(): the agent's model list changed (its modelsChanged event), for the other tabs to list it again. */
+    this.modelsChanged = typeof opts.modelsChanged === 'function' ? opts.modelsChanged : null;
     this.pageCommands = typeof opts.pageCommands === 'function' ? opts.pageCommands : null;
     this.runPageCommand = typeof opts.runPageCommand === 'function' ? opts.runPageCommand : null;
     this.addFiles = typeof opts.addFiles === 'function' ? opts.addFiles : null;
@@ -919,6 +921,13 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (ev && ev.type === 'options') {
       this.options = Array.isArray(ev.options) ? ev.options : [];
       if (this.ready) this.postOptions();
+      return;
+    }
+    /* The agent's model list is not the one the page was given (Claude Code's, once its program started with its own):
+       this tab and the others of the agent list the models again. */
+    if (ev && ev.type === 'modelsChanged') {
+      this.reloadModels();
+      if (this.modelsChanged) { try { this.modelsChanged(); } catch (_) { /* the other tabs keep theirs */ } }
       return;
     }
     if (ev && ev.type === 'commands') {
@@ -1638,7 +1647,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     return out;
   }
 
-  /* The editor item ({ kind, key }) the page showed as going with the message, if the editor still has it. */
+  /* The editor item ({ kind, key }) the page showed as going with the message, if the editor still has it, marked
+     `opened`: it goes by itself, not added by the user, and the engine says so to the agent its own way. */
   addContext(want, files) {
     if (!want || typeof want.key !== 'string' || !this.selection) return;
     let ctx = null;
@@ -1648,10 +1658,10 @@ ${hl}<script src="${media('kit.js')}"></script>
       let item = null;
       try { item = this.selection.current(); } catch (_) { item = null; }
       if (item && !files.some((x) => x.path === item.path && x.startLine === item.startLine && x.endLine === item.endLine && x.text !== undefined)) {
-        files.push({ path: item.path, name: item.name, text: item.text, startLine: item.startLine, endLine: item.endLine });
+        files.push({ path: item.path, name: item.name, text: item.text, startLine: item.startLine, endLine: item.endLine, opened: true });
       }
     } else if (want.kind === 'file' && ctx.file && ctx.file.key === want.key && !files.some((x) => x.path === ctx.file.path && x.text === undefined)) {
-      files.push({ path: ctx.file.path, name: ctx.file.name });
+      files.push({ path: ctx.file.path, name: ctx.file.name, opened: true });
     }
   }
 

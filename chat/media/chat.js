@@ -361,7 +361,7 @@
   function badgeWords(lang, title) {
     const name = String(title || '').trim();
     if (lang === 'zh') {
-      return { full: name ? `主管「${name}」的指示` : '主管的指示', short: name || '主管', open: '打开主管 ↗',
+      return { full: name ? `主管「${name}」的指示` : '主管的指示', short: name || '主管', open: '打开主管对话 ↗',
         tip: `${name ? `主管「${name}」` : '主管'}给这个对话的指示，点击打开主管对话` };
     }
     return { full: name ? `Instruction from supervisor ${name}` : 'Instruction from a supervisor', short: name || 'Supervisor',
@@ -925,7 +925,8 @@
   /* The card of something that went with a message, as Codex's own page draws a message's attachments: `name`, the
      file's name or Image; `label`, its type and for a selection its lines (MD · 3-6); `icon`; `path`, which a click
      opens; `thumb`, the image file a picture's card shows small, when the agent names one by an absolute path; `line`,
-     the first line of a selection. */
+     the first line of a selection. A selection that comes with its `startLine` and `endLine` (Claude's) is named as
+     Claude Code's own panel names it, name#from-to, or name#line for one line. */
   const ATT_ICONS = Object.freeze({ image: 'file-media', selection: 'list-selection', file: 'file' });
   function attachmentCard(a) {
     const kind = a && typeof a.kind === 'string' ? a.kind : 'file';
@@ -937,7 +938,10 @@
     if (m) { name = m[1]; lines = m[2]; }
     if (kind === 'image' && (!name || name === 'image')) name = 'Image';
     const ext = /\.([A-Za-z0-9]{1,8})$/.exec(name);
-    const label = [ext ? ext[1].toUpperCase() : '', lines].filter(Boolean).join(' · ');
+    const from = kind === 'selection' && !m && a && Number(a.startLine) > 0 ? Math.floor(Number(a.startLine)) : 0;
+    const to = from ? Math.max(from, Math.floor(Number(a.endLine) || from)) : 0;
+    if (from) { name = `${name}#${from === to ? from : `${from}-${to}`}`; lines = String(from); }
+    const label = [ext ? ext[1].toUpperCase() : '', from ? '' : lines].filter(Boolean).join(' · ');
     const url = kind === 'image' && a && typeof a.url === 'string' ? a.url : '';
     const dataUrl = /^data:image\/(?:png|jpeg|gif|webp|svg\+xml)[;,]/i.test(url) ? url : '';
     const webUrl = !dataUrl && /^https?:\/\//i.test(url) ? url : '';
@@ -1048,14 +1052,35 @@
     }
     el.textContent = '';
     const doc = el.ownerDocument;
-    const time = doc.createElement('span');
-    time.className = 'time';
-    time.textContent = stamp(item.at);
-    const text = doc.createElement('span');
-    text.className = 'notice-text';
-    text.textContent = words;
-    el.append(time, text);
+    const span = (cls, t) => { const x = doc.createElement('span'); x.className = cls; x.textContent = t; return x; };
+    const time = span('time', stamp(item.at));
+    /* A subagent's or a background command's end as the Claude Code panel draws it: what it was, its name quoted, and
+       how it ended at the right (view-model taskLineOf). */
+    const t = item.task && typeof item.task === 'object' && typeof item.task.name === 'string' ? item.task : null;
+    if (t) {
+      const line = span('task-line', '');
+      line.append(span('task-kind', String(t.kind || '')), span('task-name', `“${t.name}”`), span(`task-end${t.failed ? ' failed' : ''}`, String(t.end || '')));
+      el.append(time, line);
+      return time;
+    }
+    el.append(time, span('notice-text', words));
     return time;
+  }
+
+  /* A line's words as its inline code and the text around it, [{ text, code }], as the Claude Code panel draws what a
+     command of the program's own said ("Set model to `Haiku 4.5`"): a backtick with no closing one stays text. */
+  function codeSpans(text) {
+    const s = String(text == null ? '' : text);
+    const out = [];
+    const re = /`([^`\n]+)`/g;
+    let at = 0;
+    for (let m = re.exec(s); m; m = re.exec(s)) {
+      if (m.index > at) out.push({ text: s.slice(at, m.index), code: false });
+      out.push({ text: m[1], code: true });
+      at = m.index + m[0].length;
+    }
+    if (at < s.length || !out.length) out.push({ text: s.slice(at), code: false });
+    return out;
   }
 
   /* The head of the box of a Claude Code scheduled prompt in `meta`, as the Claude Code panel draws it: a clock in front
@@ -1135,7 +1160,7 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans };
 }));
 
 (function () {
@@ -2277,6 +2302,15 @@
     if (style === 'changes') { createChanges(entry); return; }
     if (style === 'forked') { createForked(entry); return; }
     if (style === 'cwd') { createCwd(entry); return; }
+    /* The model the model box switched to between turns: the model's name between two wavy lines, as Claude Code's
+       panel draws it. */
+    if (style === 'switch') {
+      entry.line = style;
+      entry.el = el('div', 'day-line model-switch');
+      entry.lineLabel = el('span', 'day-label');
+      entry.el.append(el('span', 'day-wave'), entry.lineLabel, el('span', 'day-wave'));
+      return;
+    }
     /* What a command the program ran itself said (/model, /cost), a grey line as in Claude Code's panel; a message a
        hook blocked, a warning line with the hook under it. */
     if (style === 'line' || style === 'blocked') {
@@ -2286,6 +2320,11 @@
         entry.lineHead = el('div', 'blocked-head');
         entry.lineSource = el('div', 'blocked-source');
         entry.el.append(entry.lineHead, entry.lineSource);
+      } else {
+        /* Its time in front, and its words with their inline code, as Claude Code Plus draws the line. */
+        entry.lineTime = el('span', 'time');
+        entry.lineBody = el('span', 'notice-text');
+        entry.el.append(entry.lineTime, entry.lineBody);
       }
       return;
     }
@@ -2331,8 +2370,20 @@
     if (entry.changes) { fillChanges(entry, item); return; }
     if (entry.forked) { fillForked(entry, item); return; }
     if (entry.cwd) { fillCwd(entry, item); return; }
+    if (entry.line === 'switch') {
+      const id = String(item.switchedTo || '');
+      const known = models.list.find((x) => x && (x.id === id || String(x.id).endsWith(`/${id}`)));
+      put(entry.lineLabel, `Switched to ${(known && listedName(known)) || P.modelLabel(id)}`);
+      entry.el.title = String(item.title || '');
+      return;
+    }
     if (entry.line === 'line') {
-      put(entry.el, String(item.text || item.title || ''));
+      stampIn(entry.lineTime, item);
+      const words = String(item.text || item.title || '');
+      if (entry.lineWords !== words) {
+        entry.lineWords = words;
+        entry.lineBody.replaceChildren(...P.codeSpans(words).map((p) => (p.code ? el('code', '', p.text) : document.createTextNode(p.text))));
+      }
       entry.el.classList.toggle('failed', item.state === 'error');
       return;
     }
@@ -3748,6 +3799,13 @@
      name for it (`nameOnly`) goes by the title the conversation list has for its session, as the Claude Code panel names
      the conversation. */
   const senderTitle = (s) => P.senderName(s, titleBy) || (s && !s.sessionId ? 'another Claude Code session' : '');
+  /* Whether another conversation's message shows only its first line (`peerOpen` false, as it first comes), and its ›. */
+  function paintPeerFold(entry, toggle) {
+    const open = entry.peerOpen === true;
+    entry.el.classList.toggle('peer-shut', !open);
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    toggle.title = open ? 'Show only its first line' : 'Show the whole message';
+  }
   function paintSenders() {
     for (const entry of nodes.values()) if (entry.item && entry.item.sender) paintSender(entry);
     if (head) paintQueued(head);
@@ -3776,8 +3834,22 @@
           entry.body.replaceChildren(...P.supervisorParts(item.text).map((part) => (part.own ? el('span', 'sup-own', part.text) : document.createTextNode(part.text))));
         } else {
           if (entry.sup) { entry.sup.box.remove(); entry.sup = null; }
-          entry.body.replaceChildren(...String(item.text || '').split(/(`[^`\n]+`)/).filter(Boolean)
-            .map((part) => (/^`[^`\n]+`$/.test(part) ? el('code', '', part.slice(1, -1)) : document.createTextNode(part))));
+          const words = String(item.text || '').split(/(`[^`\n]+`)/).filter(Boolean)
+            .map((part) => (/^`[^`\n]+`$/.test(part) ? el('code', '', part.slice(1, -1)) : document.createTextNode(part)));
+          /* Another conversation's message folds to its first line with › after it, as Claude Code Plus draws it; ›
+             opens the rest. */
+          if (item.sender) {
+            const text = el('span', 'peer-text');
+            text.append(...words);
+            const toggle = el('button', 'peer-toggle');
+            toggle.type = 'button';
+            toggle.append(icon('chevron-right'));
+            entry.body.replaceChildren(text, toggle);
+            paintPeerFold(entry, toggle);
+          } else {
+            entry.body.replaceChildren(...words);
+            entry.el.classList.remove('peer-shut');
+          }
         }
         if (item.sender) paintSender(entry);
         else if (entry.peer) {
@@ -5417,14 +5489,15 @@
    * (Remove; Pause, Resume and Clear, as the goal offers them) ask the extension ('mapAction'). The pill's dot is
    * orange while only a wake-up that will be sent is left, and grey for a paused one or a goal alone.
    */
-  const MAP_TICK_MS = 15000;
+  /* While the map is open its times go on: a background command's seconds, and how long ago the rest started. */
+  const MAP_TICK_MS = 1000;
   const CMD_SHOWN = 120;
   const CMD_HOVER = 500;
   const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec' };
   const ME_STATE = { working: 'running', background: 'work it started is still running', waiting: 'waiting for you', stopped: 'idle' };
   const PILL_TITLE = { waiting: 'This conversation is waiting for you · Click to open the agent map',
-    working: 'Work this conversation started is still running · Click to open the agent map',
-    timer: 'A wake-up is set · Click to open the agent map', idle: 'Click to open the agent map' };
+    working: 'Background work is running · Click to open the agent map',
+    timer: 'A scheduled prompt is waiting for its time · Click to open the agent map', idle: 'Click to open the agent map' };
   const SUBS_NOTE = 'The subagents this conversation runs. Click one to show it in the conversation.';
   const WORK_NOTE = AGENT === 'Codex' ? 'Work this conversation started that is still running after its turn: commands Codex still runs '
     + 'after their turn, commands that left Codex, and codex exec runs. A card\'s hover text is its command line, up to its first 300 characters.'
@@ -5455,7 +5528,6 @@
     + 'due, so a conversation that stays busy pushes it back. Click one to read it.';
   const SUB_REPORT_NOTE = 'Click to read its report.';
   const WORKER_STATE = { busy: 'running', shell: 'running a command', idle: 'idle' };
-  const SUB_ENDED = { done: 'finished', failed: 'failed', stopped: 'stopped' };
   const GOAL_NOTE = 'Codex starts another turn each time the conversation is idle, until the goal is done. Click it to read the goal.';
   const ACT_WORDS = { pause: 'Pause', resume: 'Resume', clear: 'Clear', remove: 'Remove' };
   const ACT_TIPS = {
@@ -5561,8 +5633,12 @@
     const notes = [cutTo(cmd, CMD_HOVER)];
     if (e.kind === 'run') notes.push(e.sessionId ? `Session ${e.sessionId}. Once the run is over, open it from the Conversations list.` : 'Its session is not known yet.');
     if (row) notes.push('Click to show it in the conversation.');
-    const c = mapCard(e.kind === 'command' ? 'shell' : e.kind, 'working', title,
-      timedMeta([MAP_WORDS[e.kind] || e.kind, e.pid ? `pid ${e.pid}` : ''].filter(Boolean), e.startMs), notes.filter(Boolean).join('\n'));
+    const lead = [MAP_WORDS[e.kind] || e.kind, e.pid ? `pid ${e.pid}` : ''].filter(Boolean);
+    /* A Claude Code conversation's background command says how long it has run, as Claude Code Plus writes it; the rest
+       say when they started. */
+    const ran = AGENT === 'Claude Code' && e.kind === 'command' && e.startMs > 0;
+    const meta = ran ? tickedMeta(() => [...lead, C.spanText(Math.max(0, hostNow() - e.startMs))]) : timedMeta(lead, e.startMs);
+    const c = mapCard(e.kind === 'command' ? 'shell' : e.kind, 'working', title, meta, notes.filter(Boolean).join('\n'));
     /* A run's card is not a link: the map lists a run only while it runs, and the session is the run's until it ends. */
     if (e.kind === 'run' && !e.sessionId) c.classList.add('bg-unknown');
     if (row) c.dataset.item = row;
@@ -5575,8 +5651,8 @@
     const title = cutTo(e.title || 'Subagent', CMD_SHOWN);
     const ago = (ms) => (KIT ? KIT.age(ms, hostNow()) : '');
     if (e.ended) {
-      const parts = () => [SUB_ENDED[e.status] || 'finished', e.endMs > 0 ? `${ago(e.endMs) === 'now' ? 'just now' : `${ago(e.endMs)} ago`}` : ''].filter(Boolean);
-      const d = foldCard('subagent', e.status === 'failed' ? 'failed' : 'idle', title, parts, e.key, String(e.summary || ''));
+      /* How it ended, how long it ran and its tokens, as Claude Code Plus writes them. */
+      const d = foldCard('subagent', e.status === 'failed' ? 'failed' : 'idle', title, C.endedSubagentMeta(e), e.key, String(e.summary || ''));
       const card = d.querySelector('.map-card');
       card.title = [SUB_REPORT_NOTE, card.title].filter(Boolean).join('\n');
       return d;
@@ -6264,14 +6340,19 @@
     const at = values.find((v) => v.value === value);
     return { values, value, name: (at && (at.name || at.value)) || value, fixed: O.effortFixedNote(o.fixedBy) };
   }
-  /* The pill names the model and, after a dot, the effort, as the Claude Code panel's pill does; the effort is picked in
-     the model list's popup, under the models. */
+  /* The pill names the model and, after a dot, the effort, as the Claude Code panel's pill does, then "· Ultracode" while
+     Ultracode is on; the effort is picked in the model list's popup, under the models. */
+  /* A listed model's name as its row in the list names it: a Claude model the program calls Sonnet with "Sonnet 5.5 ·
+     …" for its line is Sonnet 5.5 (C.modelWords). */
+  const listedName = (m) => (m.description ? C.modelWords(m.name, m.description).name : m.name);
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
-    const known = models.list.find((x) => x.id === current);
-    const name = loading ? 'Loading models…' : current ? (known && known.name) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
+    const known = models.list.find((x) => x.id === current) || models.list.find((x) => x.id === C.listedCurrent(models.list, current));
+    const name = loading ? 'Loading models…' : current ? (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const effort = loading ? null : effortNow();
-    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []));
+    const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
+    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []),
+      ...(ultra ? [el('span', 'model-ultracode', ' · Ultracode')] : []));
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
     if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
     /* A Claude Code page's pill says what it does, and how long the prompt cache stays warm, as the Claude Code panel's
@@ -6326,6 +6407,8 @@
      a message is flagged, each with its words and an on/off switch, flipped without closing the menu. Only those the
      conversation offers, as on/off options. */
   const SWITCH_IDS = Object.freeze(['ultracode', 'thinking', 'switchModelsOnFlag']);
+  /* The switches the command menu lists too, by the name it filters them by. */
+  const SLASH_SWITCHES = Object.freeze({ thinking: { name: 'thinking', icon: 'lightbulb' }, switchModelsOnFlag: { name: 'switch-models', icon: 'arrow-swap' } });
   const switchBox = el('div', 'model-switch-box');
   switchBox.setAttribute('role', 'group');
   switchBox.setAttribute('aria-label', 'Model switches');
@@ -6401,15 +6484,21 @@
   }
 
   function renderModelMenu() {
-    const current = modelSel.dataset.current || '';
+    const given = modelSel.dataset.current || '';
+    /* The listed model the conversation runs, also when Claude Code names it without the context mark its list has. */
+    const current = C.listedCurrent(models.list, given) || given;
     const query = modelFilter.value.trim();
     const actions = [];
     if (caps.connect) actions.push(modelRow('model-action', 'Connect a provider…', '', { action: 'connect' }, false));
-    actions.push(modelRow('model-action', 'Reload the model list', '', { action: 'reload' }, false));
+    /* A Claude Code page's list is told again whenever Claude Code's program lists other models (modelsChanged), so it
+       has nothing to reload, as Claude Code's own menu has not. */
+    if (AGENT !== 'Claude Code') actions.push(modelRow('model-action', 'Reload the model list', '', { action: 'reload' }, false));
     if (CX) actions.push(...CX.speedRows(modelRow));
     modelActions.replaceChildren(...actions);
+    modelActions.hidden = !actions.length;
     const groupOf = (x) => (models.free ? "OpenCode's free models" : x.group || x.vendor || 'Other');
-    const groups = C.filterModelFamilies(C.modelFamilies(models.list, groupOf), query);
+    /* Claude Code's models in the order its program lists them, as its own model menu has them. */
+    const groups = C.filterModelFamilies(C.modelFamilies(models.list, groupOf, { ordered: AGENT === 'Claude Code' }), query);
     const out = [];
     if (models.error) out.push(el('div', 'menu-empty', `Couldn't list models: ${models.error}`));
     const section = (label, families) => {
@@ -6451,7 +6540,7 @@
     closeMenu();
     closeModeMenu(false);
     modelFilter.value = '';
-    const current = modelSel.dataset.current || '';
+    const current = C.listedCurrent(models.list, modelSel.dataset.current || '') || modelSel.dataset.current || '';
     if (current) modelOpen.add(C.modelVariant(current).base);
     modelMenu.hidden = false;
     if (!CH) {
@@ -7017,13 +7106,25 @@
       if (btn && !btn.hidden && !btn.disabled) list.push({ name, description, icon: iconName, run: () => btn.click() });
     };
     button('model', 'Choose the model', 'sparkle', modelSel);
+    /* Claude Code's command menu has the model's switches in its Model section, as its panel's has them: Thinking and
+       Switch models when a message is flagged, each with its switch, when the conversation offers them. */
+    if (AGENT === 'Claude Code') {
+      const model = list.find((c) => c.name === 'model');
+      if (model) model.section = 'Model';
+      for (const o of switchesNow().filter((x) => SLASH_SWITCHES[x.id])) {
+        const on = o.value === 'on';
+        list.push({ name: SLASH_SWITCHES[o.id].name, label: o.name || o.id, description: o.description || '', icon: SLASH_SWITCHES[o.id].icon, toggle: on, section: 'Model',
+          run: () => api.postMessage({ type: 'setOption', id: o.id, value: on ? 'off' : 'on' }) });
+      }
+    }
     button('attach', 'Attach files or images', 'attach', attachBtn);
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     button('focus', view.focus ? 'Show the whole conversation again' : 'Show only your messages and the last reply of each turn', 'eye', focusBtn);
     button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : `Turn plan mode on: ${AGENT} works out a plan with you before it changes anything`, 'checklist', planBtn);
     button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
       : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
-    return list;
+    /* A section's commands come last, so that no command of the page's own list follows its heading. */
+    return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
   const slashCommands = (query) => C.slashItems(commands, pageCommands(), query);
 
@@ -7046,13 +7147,25 @@
     if (CX && CX.owns(menu.kind)) rows.push(...CX.rows(menu));
     else menu.items.forEach((it, i) => {
       if (grouped && (i === 0 || it.page !== menu.items[i - 1].page)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
+      /* A page command of a section of its own (Claude Code's Model) comes under the section's name. */
+      if (menu.kind === 'slash' && it.section && (i === 0 || menu.items[i - 1].section !== it.section)) rows.push(el('div', 'model-group-label', it.section));
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
       row.dataset.index = String(i);
       row.setAttribute('role', 'option');
       if (menu.kind === 'review') row.append(icon(menu.branches ? 'git-branch' : it.next ? 'git-compare' : 'diff'), el('span', 'menu-name', it.label), ...(it.next ? [icon('chevron-right')] : []));
-      else if (menu.kind === 'slash') {
+      else if (menu.kind === 'slash' && typeof it.toggle === 'boolean') {
+        /* A switch: its name, and its switch at the right, as in Claude Code's command menu; its line is its tooltip. */
+        const track = el('span', `switch-track${it.toggle ? ' on' : ''}`);
+        track.append(el('span', 'switch-thumb'));
+        row.classList.add('menu-switch');
+        row.setAttribute('aria-checked', it.toggle ? 'true' : 'false');
+        row.title = it.description || '';
+        row.append(icon(it.icon || 'symbol-event'), matchName('', it.label || it.name, menu.token.query), track);
+      } else if (menu.kind === 'slash') {
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
-        row.append(matchName('/', it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
+        /* A Codex page names the rows Codex's own panel names by their title (IDE context, Branch chat) so. */
+        const title = CH ? CH.slashTitle(it) : '';
+        row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
         if (CH) CH.slashRow(it, row);
       } else row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
@@ -7473,6 +7586,15 @@
     if (peer) {
       e.preventDefault();
       if (peer.dataset.session) api.postMessage({ type: 'openConversation', sourceId: peer.dataset.source || '', sessionId: peer.dataset.session });
+      return;
+    }
+    /* › on another conversation's message opens the rest of it, and closes it again. */
+    const peerToggle = target.closest('button.peer-toggle');
+    const peerEntry = peerToggle && foldOf.get(peerToggle.closest('.bubble'));
+    if (peerEntry) {
+      peerEntry.peerOpen = !peerEntry.peerOpen;
+      paintPeerFold(peerEntry, peerToggle);
+      paintFold(peerEntry);
       return;
     }
     const sup = target.closest('.sup-badge, .sup-open');

@@ -369,7 +369,8 @@ function createSessionManager(deps) {
           const report = text(ev.summary, MAX_TEXT).trim();
           if (report) {
             keepEnded(e, key, { kind: 'subagent', id: String(ev.childId || ''), title: String(ev.title || '') || (was ? was.title : ''), pid: 0,
-              since: was ? was.since : at, status: ['done', 'failed', 'stopped'].includes(ev.status) ? ev.status : 'done', summary: report, endedAt: at });
+              since: was ? was.since : at, status: ['done', 'failed', 'stopped'].includes(ev.status) ? ev.status : 'done', summary: report, endedAt: at,
+              ...(num(ev.tokens) ? { tokens: num(ev.tokens) } : {}) });
             break;
           }
           if (!had) return;
@@ -389,6 +390,7 @@ function createSessionManager(deps) {
       }
       case 'options':
       case 'commands':
+      case 'modelsChanged':
         return;
       default:
         e.lastActiveAt = now();

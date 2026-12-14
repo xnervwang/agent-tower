@@ -129,18 +129,23 @@ function withModelChoice(inner, deps) {
      Edit message, setting, pausing, resuming and clearing the goal, a sub-agent's parent and why it takes no
      messages, whether Codex keeps a thread of it, Persistent mode, stopping every command it left running, the actions automatic review denied and
      approving one for a retry, and the effort Codex runs it with; Claude Code's session changes, prompt cache, Status,
-     Sandbox, Skills, Hooks, Permission rules and Memory dialogs with their edits, its MCP servers read on their own,
-     restarting its program, and auto mode's offer and cards
+     MCP status, Sandbox, Skills, Hooks, Permission rules and Memory dialogs with their edits, its MCP servers read on
+     their own, the Marketplaces tab's adding and removing, restarting its program, and auto mode's offer and cards
      (src/engines/claude/extras.js); its taking a queued message back or sending it at once; OpenCode's stopping one
-     subagent. Absent when the engine's conversation has none. */
+     subagent. Absent when the engine's conversation has none. Every call and field an engine's conversation names for
+     the conversation host (its remoteCalls and remoteFields) is here: test/parts/97j-forwarded-calls.js fails on one
+     left out. */
   /* A Claude Code conversation's program, started before the first message (its start()). */
   if ((inner.engine || '') === 'claude' && typeof inner.start === 'function') facade.startProgram = () => inner.start();
   /* The engine conversation's methods the facade passes on when it has them, one a line and sorted. */
   for (const name of [
+    'achievedGoal',
+    'addMarketplace',
     'addPermissionRules',
     'answerAutoDefault',
     'approveDenied',
     'autoMode',
+    'backgroundWork',
     'clearGoal',
     'clearQueue',
     'compact',
@@ -165,14 +170,17 @@ function withModelChoice(inner, deps) {
     'onGoal',
     'parent',
     'pauseGoal',
+    'pendingItems',
     'permissionRulesInfo',
     'policy',
     'promptCache',
     'queueActions',
     'queued',
+    'readGoal',
     'readMemoryFile',
     'readOnly',
     'readSessionChanges',
+    'removeMarketplace',
     'removePermissionRule',
     'removeWakeup',
     'respondDialog',
@@ -180,6 +188,7 @@ function withModelChoice(inner, deps) {
     'resumeGoal',
     'resumeQueue',
     'sandboxInfo',
+    'sendBlocked',
     'sendNow',
     'sessionChangeText',
     'sessionChanges',
@@ -200,6 +209,7 @@ function withModelChoice(inner, deps) {
     'trustFolder',
     'unqueue',
     'usePersistent',
+    'wakeup',
     'workLeft',
     'writeMemoryFile',
   ]) {

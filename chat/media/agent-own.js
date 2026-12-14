@@ -86,8 +86,10 @@
      a grey line of its title, as Claude Code's panel draws what a command of its own said and its line once the code
      of a rewind went back (Claude Code's codeRewind); 'row' for any other, a row as a tool call's. */
   const STYLES = Object.freeze({ reasoning: 'raw', plan: 'plan', enteredReviewMode: 'review', exitedReviewMode: 'review', localCommand: 'line', codeRewind: 'line', promptBlocked: 'blocked' });
-  /* A whole turn's diff that names its files is a card of them ('changes'), as Codex's own page closes a turn. */
+  /* A whole turn's diff that names its files is a card of them ('changes'), as Codex's own page closes a turn; the
+     model the model box switched to between turns ('switch', `switchedTo`) a line across the log naming it. */
   const otherStyle = (item) => (item && item.otherKind === 'turn/diff/updated' && Array.isArray(item.files) && item.files.length ? 'changes'
+    : item && item.otherKind === 'localCommand' && item.switchedTo ? 'switch'
     : item && item.otherKind === 'forkedFrom' ? 'forked'
       : item && item.otherKind === 'cwdMissing' ? 'cwd'
       : STYLES[String((item && item.otherKind) || '')] || 'row');

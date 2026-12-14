@@ -808,6 +808,10 @@ function start(context, log, gate, channel, core) {
       commandsStore: memo ? { get: (engine) => memo.get(`${COMMANDS_KEY}.${engine}`, []), set: (engine, list) => { Promise.resolve(memo.update(`${COMMANDS_KEY}.${engine}`, list)).catch(() => {}); } } : null,
       recent: () => recentConversations(conv.id),
       openRecent: (id) => openSession(id),
+      /* The agent's model list changed under this tab: its other tabs list the models again too. */
+      modelsChanged: () => {
+        for (const c of chats) if (c !== chat && !c.disposed && c.conversation && (c.conversation.engine || 'opencode') === (conv.engine || 'opencode')) c.reloadModels();
+      },
       /* Slash commands the host runs for this tab. */
       pageCommands: () => {
         const engine = conv.engine || 'opencode';
@@ -890,7 +894,8 @@ function start(context, log, gate, channel, core) {
       view,
       loadImage: (src, o) => loadImage(src, o),
       replyImages,
-      connectProvider: () => connectProvider(),
+      /* OpenCode's sign-in to a model provider, which only an OpenCode conversation's model list offers. */
+      connectProvider: (conv.engine || 'opencode') === 'opencode' ? () => connectProvider() : undefined,
       composer: composerSettings,
       permissionMode: {
         get: () => autoEdit.get(entry.id),
