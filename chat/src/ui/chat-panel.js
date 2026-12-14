@@ -1138,7 +1138,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     let page = [];
     try { page = this.pageCommands ? this.pageCommands() : []; } catch (_) { page = []; }
     page = (Array.isArray(page) ? page : []).filter((c) => c && typeof c.name === 'string' && c.name)
-      .map((c) => ({ name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}) }));
+      .map((c) => ({ name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}), ...(c.over === true ? { over: true } : {}) }));
     this.post({ type: 'commands', commands: Array.isArray(this.commands) ? this.commands : [], page });
   }
 

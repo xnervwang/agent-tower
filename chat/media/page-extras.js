@@ -59,7 +59,8 @@
   function typedPageCommand(text, page, agent) {
     const m = /^\/([A-Za-z][\w-]*)(?:\s+([\s\S]*))?$/.exec(String(text == null ? '' : text).trim());
     if (!m || !takesWords(m[1], page)) return null;
-    const own = (Array.isArray(agent) ? agent : []).some((c) => c && typeof c.name === 'string' && c.name.toLowerCase() === m[1].toLowerCase());
+    const over = (Array.isArray(page) ? page : []).some((c) => c && c.name === m[1] && c.over === true);
+    const own = !over && (Array.isArray(agent) ? agent : []).some((c) => c && typeof c.name === 'string' && c.name.toLowerCase() === m[1].toLowerCase());
     return own ? null : { name: m[1], text: (m[2] || '').trim() };
   }
 

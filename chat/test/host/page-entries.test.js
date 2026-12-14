@@ -47,7 +47,7 @@ test('/instructions opens the file, made empty when there is none, and leaves on
 });
 
 test('the three commands are on every page, and run what they say', () => {
-  assert.match(HOST, /list\.push\(\{ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' \},\n\s*\{ name: 'docs', description: "Open Agent Tower's help", icon: 'question' \}\);/);
+  assert.match(HOST, /list\.push\(\{ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' \},\n\s*\{ name: 'docs', description: "Open Agent Tower's help", icon: 'question' \},/);
   assert.match(HOST, /if \(name === 'extension-settings'\) return vscode\.commands\.executeCommand\('workbench\.action\.openSettings', `@ext:/);
   assert.match(HOST, /if \(name === 'docs'\) return vscode\.env\.openExternal\(vscode\.Uri\.parse\(DOCS_URL\)\);/);
   assert.match(HOST, /const instructionsFolder = \(\) => conv\.cwd \|\| folderPaths\(\)\[0\] \|\| '';/);

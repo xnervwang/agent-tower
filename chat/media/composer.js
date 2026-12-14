@@ -39,11 +39,16 @@
       .sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, limit).map((x) => x[2]);
   }
 
+  /* The page's commands and the agent's for `query`; an agent's command hides the page's of its name, except one the
+     page marks `over`, which stands in for the agent's (a command of Claude Code's terminal that its program does not
+     run for a chat page). */
   function slashItems(agent, page, query) {
     const named = (list) => (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name);
-    const taken = new Set(named(agent).map((c) => c.name.toLowerCase()));
+    const over = new Set(named(page).filter((c) => c.over === true).map((c) => c.name.toLowerCase()));
+    const theirs = named(agent).filter((c) => !over.has(c.name.toLowerCase()));
+    const taken = new Set(theirs.map((c) => c.name.toLowerCase()));
     const own = named(page).filter((c) => !taken.has(c.name.toLowerCase()));
-    return [...filterCommands(own, query).map((c) => ({ ...c, page: true })), ...filterCommands(agent, query).map((c) => ({ ...c, page: false }))];
+    return [...filterCommands(own, query).map((c) => ({ ...c, page: true })), ...filterCommands(theirs, query).map((c) => ({ ...c, page: false }))];
   }
 
   /* What Enter does with the slash menu open, as in Claude Code's panel: `{ pick }`, the item to take, when the user

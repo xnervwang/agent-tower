@@ -54,7 +54,7 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - `@` lists files and folders. A folder goes in as `@<folder>/`. Files git ignores are left out while `agentTower.chat.respectGitIgnore` is on.
 - A Claude Code request to edit a file opens its diff beside the conversation. **View diff** brings it to the front, where its title bar has **Allow Once**, **Allow in This Project** and **Deny**.
 - The history button under the message box, or `/history`, opens the list of your conversations above the message box, with the ones running and the ones waiting for you marked.
-- `/instructions` opens the folder's `CLAUDE.md` in a Claude Code conversation, or its `AGENTS.md` in the others, made empty if there is none. `/extension-settings` opens Agent Tower's settings, and `/docs` this help.
+- `/instructions` opens the folder's `CLAUDE.md` in a Claude Code conversation, or its `AGENTS.md` in the others, made empty if there is none. `/extension-settings` opens Agent Tower's settings, and `/docs` this help. `/copy` copies the latest reply, `/copy 2` the one before it. `/export` saves the conversation as Markdown, to the file you name after it or one you pick.
 - Click an image in a reply that is shown smaller than its size to see it larger. Esc or a click closes it.
 - A very long Claude Code transcript opens with its latest turns. **Load earlier messages** at the top reads the turns before them.
 - The subagent filter under the message box shows all rows, only the main agent's (**Main**), or one subagent's.
