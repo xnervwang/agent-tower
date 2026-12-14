@@ -153,7 +153,9 @@ async function run(t) {
   await call(`await vscode.workspace.fs.writeFile(vscode.Uri.file(arg), Buffer.from("one\\ntwo\\nthree\\nfour\\n")); return true;`, `${folder}/${LINKED}`);
   await f.evaluate(() => window.getSelection().removeAllRanges());
   await f.click(`#content a[href="${LINKED}:3"]`);
-  const at = await until(() => call('const e = vscode.window.activeTextEditor; return e && e.document.uri.path.endsWith(arg) ? { line: e.selection.active.line, text: e.document.lineAt(e.selection.active.line).text } : null;', `/${LINKED}`), 10000);
+  /* The editor can be in front a moment before the cursor is put on the line: the line is read until it is there. */
+  const cursor = () => call('const e = vscode.window.activeTextEditor; return e && e.document.uri.path.endsWith(arg) ? { line: e.selection.active.line, text: e.document.lineAt(e.selection.active.line).text } : null;', `/${LINKED}`);
+  const at = (await until(async () => { const c = await cursor(); return c && c.line === 2 ? c : null; }, 10000)) || await cursor();
   check(!!at && at.line === 2 && at.text === 'three', `the link to ${LINKED}:3 opens it in the editor at line 3`, at);
   await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;');
   await sleep(800);
