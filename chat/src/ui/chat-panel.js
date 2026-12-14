@@ -820,15 +820,16 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* Whether the conversation's program may start in its folder: true without a trust gate and once the folder is
-     trusted; with `review`, asked again after Don't trust. The page shows the line Claude Code's panel shows while it
-     may not (postTrust). */
+     trusted; with `review`, asked again after Don't trust. A folder this window's answer trusts is judged again each
+     time (trustRechecked). The page shows the line Claude Code's panel shows while it may not (postTrust). */
   async folderTrusted({ review = false } = {}) {
-    if (!this.trustGate || this.trustState === 'trusted') return true;
+    if (!this.trustGate || (this.trustState === 'trusted' && !this.trustRechecked())) return true;
+    const was = this.trustState;
     let answer = 'trusted';
     try { answer = await (review && typeof this.trustGate.review === 'function' ? this.trustGate.review(this.conversation) : this.trustGate.gate(this.conversation)); } catch (_) { answer = 'trusted'; }
     if (this.disposed) return false;
     this.trustState = answer === 'declined' ? 'declined' : 'trusted';
-    this.postTrust();
+    if (!(was === 'trusted' && this.trustState === 'trusted')) this.postTrust();
     return this.trustState === 'trusted';
   }
   /* The page's line about the folder's trust: shown while the folder is not trusted, gone once it is. */
@@ -843,14 +844,21 @@ ${hl}<script src="${media('kit.js')}"></script>
      the program: while this page is shown or loaded and its folder is not trusted in this window, as Claude Code's panel
      starts no session there and keeps a prompt it was opened with in the box. The page asks as it does for the user's
      own message. A page neither loaded nor shown holds nothing: the engine starts the program with the user's settings
-     alone, and the page asks once it is opened. */
+     alone, and the page asks once it is opened. Either way the folder is judged first, so that the engine is told this
+     window's Trust folder again when it no longer holds it (src/host/claude-folder-trust.js). */
   async holdsForTrust() {
-    if (this.disposed || !this.trustGate || this.trustState === 'trusted') return false;
-    if (!this.ready && !(this.panel && this.panel.visible)) return false;
-    if (this.trustState === 'declined') return true;
+    if (this.disposed || !this.trustGate) return false;
+    const up = this.ready || !!(this.panel && this.panel.visible);
+    if (this.trustState === 'declined') return up;
+    if (this.trustState === 'trusted' && !this.trustRechecked()) return false;
     let known = 'trusted';
     try { if (typeof this.trustGate.known === 'function') known = await this.trustGate.known(this.conversation); } catch (_) { known = 'trusted'; }
-    return known !== 'trusted';
+    return known !== 'trusted' && up;
+  }
+  /* Whether a folder found trusted is judged again before the conversation goes on: unless Claude Code records it
+     trusted, its trust is this window's answer, which the engine forgets when its conversation host restarts. */
+  trustRechecked() {
+    try { return typeof this.trustGate.basisOf !== 'function' || this.trustGate.basisOf(this.conversation) !== 'record'; } catch (_) { return true; }
   }
 
   /* Bypass permissions no longer allowed (chat/index.js): a Claude Code conversation in it goes back to the default
@@ -1806,8 +1814,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (this.readOnly) break;
         const text = String(msg.text || '');
         /* In a folder Claude Code does not trust no session starts, as in Claude Code's panel: the message goes back to
-           the box and the page's line says why. */
-        if (this.trustGate && this.trustState !== 'trusted' && msg.trustChecked !== true) {
+           the box and the page's line says why. A folder this window's answer trusts is judged again first, which tells
+           the engine again when its host restarted meanwhile. */
+        if (this.trustGate && msg.trustChecked !== true && (this.trustState !== 'trusted' || this.trustRechecked())) {
           this.folderTrusted().then((ok) => {
             if (ok) return this.onMessage({ ...msg, trustChecked: true });
             this.post({ type: 'draft', text });
