@@ -113,6 +113,9 @@ const noticeTime = require('./src/shared/notice-time');
 /* src/opencode/ is loaded only once OpenCode is needed (Restricted Mode loads none of it). */
 const loginLaunch = (o) => require('./src/opencode/login').loginLaunch(o);
 const mentions = require('./src/host/mentions');
+const archiving = require('./src/host/archive-here');
+const goals = require('./src/host/goal-set');
+const { policyRows } = require('./src/host/codex-policy');
 const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-actions');
 const autoEditing = require('./src/host/auto-edit');
 const detaching = require('./src/host/detached');
@@ -600,15 +603,20 @@ function start(context, log, gate, channel, core) {
           { name: 'history', description: 'Open another conversation of this folder', icon: 'history' }];
         if (canRenameHere(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
         if (backend.canFork(entry.id)) list.push({ name: 'fork', description: 'Copy this conversation into a new one', icon: 'repo-forked' });
+        if (archiving.canArchive(core)) list.push({ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' });
+        /* `args`: what is typed after /goal is the objective. */
+        if (engine === 'codex') list.push({ name: 'goal', description: 'Set a goal Codex keeps working toward on its own', icon: 'target', args: true });
         if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
         return list;
       },
-      runPageCommand: (name) => {
+      runPageCommand: (name, text) => {
         if (name === 'new') return newConversationId({ engine: conv.engine || 'opencode' });
         /* The Command Palette's Open Conversation: this folder's conversations of every agent, filtered as you type. */
         if (name === 'history') return pickConversation();
         if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id);
         if (name === 'fork') return vscode.commands.executeCommand(`${brand.prefix}.forkConversation`, entry.id);
+        if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
+        if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
         if (name === 'mcp') return showMcp();
         return undefined;
       },
@@ -821,13 +829,14 @@ function start(context, log, gate, channel, core) {
   };
 
   /* Fork from here: OpenCode copies the history before the user message `target` into a new conversation, which opens
-     in a tab of its own with that message in its box. */
+     in a tab of its own with that message in its box; from a reply's Fork from here (`target.branch`) the box stays
+     empty, as the copy is meant to go on from that reply. */
   async function forkFromMessage(id, target) {
     const mid = rewinding.messageOf(target, target.messageId ? [] : await backend.userMessages(id));
     if (!mid) throw new Error('Cannot fork here: OpenCode\'s copy of the conversation does not have this message.');
     const f = await backend.forkBefore(id, mid);
     if (f.cwd) folders.set(f.id, f.cwd);
-    if (target.text) drafts.set(f.id, target.text);
+    if (target.text && target.branch !== true) drafts.set(f.id, target.text);
     log(`forked ${id} before ${mid} as ${f.id}`);
     return openSession(f.id);
   }
@@ -884,6 +893,8 @@ function start(context, log, gate, channel, core) {
         { label: 'Folder', value: e ? e.cwd : '' },
         { label: engineLabel(id), value: program || 'not found' },
         ...(Array.isArray(own) ? own.filter((r) => r && typeof r.label === 'string').map((r) => ({ label: r.label, value: String(r.value == null ? '' : r.value) })) : []),
+        /* The approval policy and sandbox Codex runs the next turn with (src/host/codex-policy.js). */
+        ...policyRows(e && e.conversation),
         { label: 'Token mode', value: tokenMode.labelOf(tokenMode.modeNow(vscode)) || '' },
       ];
     }
@@ -1352,6 +1363,18 @@ function start(context, log, gate, channel, core) {
       }
       return true;
     }),
+    /* Archive, as the conversation list's button does (src/host/archive-here.js): the tab stays open, and a turn that
+       runs goes on. */
+    vscode.commands.registerCommand(`${brand.prefix}.archiveConversation`, async (arg) => {
+      const id = conversationOf(arg);
+      const engine = id ? backend.engineOf(id) : '';
+      const agent = engineAgents.AGENTS.find((a) => a.engine === engine);
+      const r = await archiving.archiveHere(core, agent ? agent.id : ap.ID, id);
+      if (r.outcome === 'archived') log(`archived ${id}`);
+      const words = archiving.archiveWords(r, id ? titleOf(id) : '');
+      if (words.error) fail("Couldn't archive the conversation", new Error(r.reason)); else tell(words.text);
+      return r.outcome === 'archived';
+    }),
     /* Pause, Resume and Clear Goal: the Codex conversation named, or the one of the chat tab in front
        (engine-source.js changeGoal). Codex refusing says why in its own words. */
     ...['pause', 'resume', 'clear'].map((act) => vscode.commands.registerCommand(`${brand.prefix}.${act}Goal`, async (arg) => {
@@ -1360,6 +1383,25 @@ function start(context, log, gate, channel, core) {
       else if (r.outcome !== 'done') tell(r.reason);
       return r.outcome === 'done';
     })),
+    /* Set Goal: an objective for the Codex conversation named, or the one of the chat tab in front, which Codex then
+       works toward on its own (src/host/goal-set.js). Given no words, it asks for them with the objective the goal has
+       now filled in. */
+    vscode.commands.registerCommand(`${brand.prefix}.setGoal`, async (arg, objective) => {
+      const id = conversationOf(arg);
+      let text = typeof objective === 'string' ? objective.trim() : '';
+      if (!text) {
+        const ready = goals.goalEngine(backend, id);
+        if (!ready.engine) { tell(ready.reason); return false; }
+        const typed = await vscode.window.showInputBox({ prompt: goals.GOAL_PROMPT, placeHolder: goals.GOAL_EXAMPLE, value: await goals.objectiveOf(ready.engine, id),
+          validateInput: (v) => (String(v || '').trim() ? null : 'Enter the goal.') });
+        if (typeof typed !== 'string' || !typed.trim()) return false;
+        text = typed.trim();
+      }
+      const r = await goals.setGoalHere(backend, id, text);
+      if (r.outcome === 'failed') fail('Codex could not set the goal', new Error(r.reason));
+      else if (r.outcome !== 'done') tell(r.reason);
+      return r.outcome === 'done';
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.showMcpServers`, () => showMcp()),
     vscode.commands.registerCommand(`${brand.prefix}.showLogs`, () => { channel.show(true); return true; }),
     vscode.commands.registerCommand(`${brand.prefix}.stopBackgroundConversations`, () => background.stopBackground({

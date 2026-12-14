@@ -787,6 +787,7 @@
   const O = window.ChatOwn;
   const A = window.ChatAsks;
   const R = window.ChatRing;
+  const X = window.ChatExtras;
   const HL = window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
   /* The coloured HTML of the latest code blocks, since a reply that is still streaming is drawn again as it grows; the
      block it is still writing stays plain until it is closed (drawEntry). */
@@ -1147,14 +1148,17 @@
       target.classList.add('plain');
       return;
     }
+    const wrappedBlocks = wrappedCodeBlocks(target);
     target.innerHTML = P.markdownHtml(md, C.driveSlashes(text), plainOpen);
     placeImages(target);
     linkConversations(target);
     linkFiles(target);
+    let block = 0;
     for (const pre of target.querySelectorAll('pre')) {
       const wrap = el('div', 'code');
       pre.replaceWith(wrap);
       wrap.appendChild(pre);
+      addWrapButton(wrap, wrappedBlocks.has(block++));
       const btn = el('button', 'copy');
       btn.type = 'button';
       btn.title = 'Copy code';
@@ -1165,6 +1169,29 @@
       const lang = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
       if (lang) wrap.appendChild(el('span', 'code-lang', lang[1]));
     }
+  }
+
+  /* A code block's Wrap button, left of its copy button as on the Codex page: pressed, the block's long lines break at
+     the edge of the panel instead of scrolling sideways; pressed again, they scroll. The blocks of `target` that have it
+     pressed (by their place in the reply) stay so when the reply is drawn again, as it is while it streams. */
+  function wrappedCodeBlocks(target) {
+    const on = new Set();
+    target.querySelectorAll('.code').forEach((c, i) => { if (c.classList.contains('wrapped')) on.add(i); });
+    return on;
+  }
+  function addWrapButton(wrap, on) {
+    const btn = el('button', 'wrap-code');
+    btn.type = 'button';
+    btn.appendChild(icon('word-wrap'));
+    wrap.appendChild(btn);
+    setCodeWrap(wrap, btn, on);
+  }
+  function setCodeWrap(wrap, btn, on) {
+    wrap.classList.toggle('wrapped', on);
+    const words = X.codeWrapTitle(on);
+    btn.title = words;
+    btn.setAttribute('aria-label', words);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
 
   /* The reply the running turn is writing: the last entry, while the conversation is not idle. */
@@ -2299,9 +2326,37 @@
       host.copyBtn = actButton('reply-copy', 'copy', 'Copy the reply');
       host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
       host.acts.append(host.copyBtn, host.markBtn);
+      addBranchButton(host);
       host.el.appendChild(host.acts);
     }
     paintMark(host);
+  }
+  /* Fork from here under a reply, as the Codex page's Branch in new chat: a new conversation with everything up to the
+     reply. Under the latest reply that is the whole conversation (/fork); under an earlier one it is the conversation
+     before the next message of yours, with the message box left empty. Shown while the conversation is idle and its
+     agent can make that copy (X.replyForks). */
+  function addBranchButton(host) {
+    host.branchBtn = actButton('reply-branch', 'repo-forked', X.BRANCH_TITLE);
+    host.branchBtn.hidden = true;
+    host.acts.append(host.branchBtn);
+    replyForkKey = '';
+    showReplyForks();
+  }
+  /* The idle state, caps, whole fork and number of rows the replies' Fork from here was last set for. */
+  let replyForkKey = '';
+  function showReplyForks() {
+    const idle = !!head && head.status === 'idle';
+    const whole = hostCommands.some((c) => c.name === 'fork');
+    const key = `${idle} ${caps.forkFrom} ${whole} ${ordered.length}`;
+    if (key === replyForkKey) return;
+    replyForkKey = key;
+    const rows = ordered.map((e) => ({ id: e.item ? e.item.id : '', kind: e.item ? e.item.kind : '', reply: !!e.branchBtn }));
+    const to = X.replyForks(rows, { idle, before: caps.forkFrom, whole });
+    for (const e of ordered) {
+      if (!e.branchBtn) continue;
+      e.branchTo = (e.item && to.get(e.item.id)) || null;
+      e.branchBtn.hidden = !e.branchTo;
+    }
   }
   function paintMark(host) {
     const on = marked.has(host.item.id);
@@ -3437,6 +3492,7 @@
     paintQueued(h);
 
     showRewinds();
+    showReplyForks();
     paintEarlier();
     renderBackground(h.background);
     chimeFor(h);
@@ -4341,6 +4397,8 @@
     return true;
   }
 
+  /* The approval policy and sandbox the next turn runs with, from the 'options' message, for the mode's tooltip. */
+  let modePolicy = null;
   function applyOptions(list) {
     lastOptions = Array.isArray(list) ? list : [];
     const byId = new Map((Array.isArray(list) ? list : []).map((o) => [o.id, o]));
@@ -4362,6 +4420,7 @@
       sel.dataset.current = value;
       const shown = values.find((v) => v.value === value);
       sel.title = `${o.name || id}: ${shown ? shown.name || shown.value : value}`;
+      if (id === 'mode' && modePolicy) sel.title = X.modeTitle(sel.title, modePolicy);
     }
     /* The effort is picked in the model list's popup and named on the model pill. */
     optionSels.effort.hidden = true;
@@ -4659,7 +4718,8 @@
     const it = menu && menu.items[i];
     if (!it) return;
     let r;
-    if (menu.kind === 'slash' && it.page) {
+    /* A page command that takes words (/goal) is put in the box as an agent's command is, for its words to follow. */
+    if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands)) {
       /* The command runs here and leaves the box as it was before the slash. */
       const rest = input.value.slice(menu.token.end).replace(/^ /, '');
       input.value = rest;
@@ -4767,6 +4827,16 @@
   function submit() {
     const text = input.value;
     if (!text.trim() && !attached()) return;
+    /* A page command typed with its words (/goal <objective>) goes to the host, not to the agent. */
+    const typedCommand = X.typedPageCommand(text, hostCommands, commands);
+    if (typedCommand) {
+      api.postMessage({ type: 'pageCommand', name: typedCommand.name, text: typedCommand.text });
+      input.value = '';
+      closeMenu();
+      saveDraft();
+      paintSend();
+      return;
+    }
     const msg = { type: 'send', text };
     const named = C.filesInText(text, picked);
     const files = named.filter((f) => !f.startLine).map((f) => ({ path: f.path, name: f.name }));
@@ -4888,6 +4958,11 @@
       api.postMessage({ type: 'openLink', href: link.getAttribute('href') });
       return;
     }
+    const wrapCode = target.closest('button.wrap-code');
+    if (wrapCode) {
+      setCodeWrap(wrapCode.parentElement, wrapCode, !wrapCode.parentElement.classList.contains('wrapped'));
+      return;
+    }
     const copy = target.closest('button.copy');
     if (copy) {
       const pre = copy.parentElement.querySelector('pre');
@@ -4940,6 +5015,14 @@
     if (rewind) {
       const holder = rewind.closest('[data-id]');
       if (holder) api.postMessage({ type: 'rewind', itemId: holder.dataset.id });
+      return;
+    }
+    const branch = target.closest('button.reply-branch');
+    if (branch) {
+      const entry = nodes.get(branch.closest('[data-id]').dataset.id);
+      const to = entry && entry.branchTo;
+      if (to && to.whole) api.postMessage({ type: 'pageCommand', name: 'fork' });
+      else if (to && to.before) api.postMessage({ type: 'forkFrom', itemId: to.before, branch: true });
       return;
     }
     const act = target.closest('button.reply-act');
@@ -5164,6 +5247,7 @@
       applyPlanBar(m.summary && typeof m.summary === 'object' ? m.summary : null);
       if (wasAtBottom) scheduleEnd();
     } else if (m.type === 'options') {
+      modePolicy = m.policy && typeof m.policy === 'object' ? m.policy : null;
       applyOptions(m.options);
     } else if (m.type === 'permissionMode') {
       perm = { shown: m.shown === true, auto: m.auto === true, bypass: m.bypass === true };
@@ -5236,6 +5320,7 @@
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];
       if (!ctxBox.hidden) fillCtxBox();
       historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
+      showReplyForks();
       placeholder();
       if (document.activeElement === input) updateMenu();
     } else if (m.type === 'caps') {
@@ -5250,6 +5335,7 @@
       placeholder();
       applySelection(selectionLabel);
       showRewinds();
+      showReplyForks();
       paintEarlier();
     } else if (m.type === 'sound') {
       sound = { shown: m.shown === true, on: m.on === true };

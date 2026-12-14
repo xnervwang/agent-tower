@@ -240,6 +240,17 @@
         "category": "Agent Plus"
       },
       {
+        "command": "agentPlus.chat.archiveConversation",
+        "title": "Archive Conversation",
+        "category": "Agent Plus",
+        "icon": "$(archive)"
+      },
+      {
+        "command": "agentPlus.chat.setGoal",
+        "title": "Set Goal...",
+        "category": "Agent Plus"
+      },
+      {
         "command": "agentPlus.chat.chooseModel",
         "title": "Choose Model for New Conversations",
         "category": "Agent Plus"
@@ -631,6 +642,14 @@
           "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
         },
         {
+          "command": "agentPlus.chat.archiveConversation",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.setGoal",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+        },
+        {
           "command": "agentPlus.chat.diffAllowOnce",
           "when": "false"
         },
@@ -770,6 +789,11 @@
           "command": "agentPlus.chat.markUnread",
           "when": "resourceScheme == agentpluschat-session",
           "group": "1_agentPlus.chat@3"
+        },
+        {
+          "command": "agentPlus.chat.archiveConversation",
+          "when": "resourceScheme == agentpluschat-session && isWorkspaceTrusted",
+          "group": "1_agentPlus.chat@4"
         }
       ],
       "editor/title": [
@@ -797,6 +821,11 @@
           "command": "agentPlus.chat.forkConversation",
           "when": "activeCustomEditorId == agentPlus.chat.chat && agentPlus.chat.canFork",
           "group": "1_agentPlus.chat@2"
+        },
+        {
+          "command": "agentPlus.chat.archiveConversation",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted",
+          "group": "1_agentPlus.chat@3"
         },
         {
           "command": "agentPlus.chat.newConversationInEditor",

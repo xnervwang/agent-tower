@@ -752,6 +752,41 @@ body.vscode-high-contrast .md pre {
 .code .copy.copied {
   color: var(--ok);
 }
+/* A code block's Wrap button sits left of its copy button, drawn as that one is; the language name moves left of both. */
+.code .wrap-code {
+  position: absolute;
+  top: 4px;
+  right: 32px;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--vscode-editor-background);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  opacity: .55;
+}
+.code .wrap-code .codicon {
+  font-size: 14px;
+}
+.code:hover .wrap-code, .code .wrap-code:focus-visible, .code .wrap-code[aria-pressed="true"] {
+  opacity: 1;
+}
+.code .wrap-code[aria-pressed="true"] {
+  color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
+  background: var(--vscode-inputOption-activeBackground, var(--vscode-editor-background));
+  border-color: var(--vscode-inputOption-activeBorder, var(--rule));
+}
+.code:has(> .wrap-code) > .code-lang {
+  right: 62px;
+}
+.code.wrapped pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+}
 
 /* Copy and Bookmark under a turn's reply, small and grey as the Claude Code panel draws them. */
 .reply-acts {

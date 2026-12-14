@@ -24,7 +24,8 @@
  *              by Agent Plus's fragment (media/plan-bar.js); a null summary hides the bar
  *   pageCommands  () => [{ name, description, icon }]: slash commands the host runs for this tab, listed in the page's
  *              slash menu above the agent's own ('commands' { page }); picking one sends 'pageCommand' { name } to
- *              runPageCommand(name)
+ *              runPageCommand(name). One with `args: true` takes the words typed after it, sent as 'pageCommand'
+ *              { name, text } to runPageCommand(name, text)
  *   rewind     back to before a user message
  *   info       the conversation's ids and paths, for the info box
  *   sound      whether the page chimes; the caller keeps the setting
@@ -51,7 +52,8 @@
  *   permissionMode   { get(), set(on), onDidChange(fn), bypassed() }: whether this conversation's edits are allowed
  *              without asking (src/host/auto-edit.js), which the mode pill sets, and whether OpenCode runs without
  *              this extension's permission rules, so that the pill offers Bypass permissions instead
- *   forkFrom   copies the history before a user message into a new conversation and opens it (OpenCode 2)
+ *   forkFrom   copies the history before a user message into a new conversation and opens it (OpenCode 2); from a
+ *              reply's Fork from here ('forkFrom' { itemId, branch: true }) the target carries `branch: true`
  *   detached   () => [{ pid, command, startedAt }], or { detached: that, runs: [{ pid, command, startedAt, sessionId,
  *              title }], codexExec: [{ pid, command, startedAt }] }, or a promise of either: the conversation's
  *              detached commands, `opencode run`s (src/host/detached.js) and `codex exec`s, looked for when a turn
@@ -166,6 +168,9 @@ const FLUSH_MS = 16;
 /* A subagent's progress alone is posted at most this often; any other change still goes within FLUSH_MS. */
 const CHILD_FLUSH_MS = 200;
 const ownId = require('../host/source-id');
+const codexPolicy = require('../host/codex-policy');
+/* The most of the words typed after a page command that reach the host. */
+const PAGE_COMMAND_TEXT_MAX = 20000;
 
 /* One read-only content provider for every panel; it holds the before/after texts of recent diffs. */
 const diffDocs = new Map();
@@ -516,6 +521,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
+<script src="${media('page-extras.js')}"></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
@@ -927,7 +933,10 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   postOptions() {
-    this.post({ type: 'options', options: this.options });
+    /* With them, for the mode's tooltip, the approval policy and sandbox of a conversation whose engine says them
+       (`policy`, src/host/codex-policy.js: null while Codex has reported none). */
+    const policy = codexPolicy.policyOf(this.conversation);
+    this.post({ type: 'options', options: this.options, ...(policy === undefined ? {} : { policy }) });
   }
 
   /* Calls the conversation's optional method `name`; `fallback` if it is missing, throws or returns null. */
@@ -942,7 +951,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     let page = [];
     try { page = this.pageCommands ? this.pageCommands() : []; } catch (_) { page = []; }
     page = (Array.isArray(page) ? page : []).filter((c) => c && typeof c.name === 'string' && c.name)
-      .map((c) => ({ name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '' }));
+      .map((c) => ({ name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}) }));
     this.post({ type: 'commands', commands: Array.isArray(this.commands) ? this.commands : [], page });
   }
 
@@ -1319,7 +1328,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         const found = this.forkFrom && this.userItem(String(msg.itemId || ''));
         if (!found) break;
         if (this.state.status !== 'idle') { this.showError(new Error('Stop the turn or wait for it to end before forking.')); break; }
-        Promise.resolve().then(() => this.forkFrom({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal }))
+        /* From a reply's Fork from here (`branch`), the copy before the next message of the user's, without it. */
+        Promise.resolve().then(() => this.forkFrom({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal,
+          ...(msg.branch === true ? { branch: true } : {}) }))
           .catch((err) => this.showError(err));
         break;
       }
@@ -1412,7 +1423,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       case 'pageCommand': {
         const name = String(msg.name || '');
-        if (name && this.runPageCommand) Promise.resolve().then(() => this.runPageCommand(name)).catch((err) => this.showError(err));
+        /* A command with `args` gets the words typed after it. */
+        const words = typeof msg.text === 'string' ? msg.text.slice(0, PAGE_COMMAND_TEXT_MAX) : undefined;
+        if (name && this.runPageCommand) Promise.resolve().then(() => (words === undefined ? this.runPageCommand(name) : this.runPageCommand(name, words))).catch((err) => this.showError(err));
         break;
       }
       case 'copy':

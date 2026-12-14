@@ -42,7 +42,7 @@ test('a command a replayed turn ended runs again once the engine says it still r
   assert.equal(ofKind(ended, 'tool')[0].result, 'imported');
 });
 
-test('a command left running that ends with no result is no longer drawn running; a stopped one with output stays stopped', () => {
+test('a command left running that ends with no result is drawn as ended; a stopped one with output stays stopped', () => {
   const s = run([
     { type: 'turnStart', turnId: 't1', at: 1 },
     { type: 'toolCall', id: 'c1', name: 'shell', input: { command: 'sleep 60' }, at: 2 },
