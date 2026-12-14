@@ -300,9 +300,16 @@ module.exports = async ({ eq, tmp, root }) => {
     const keptRecs = turnsOf(read(kept.file));
     eq([[...new Set(keptRecs.map((r) => r.slug))], keptRecs.some((r) => r.type === 'attachment')], [['calm-river-delta'], false],
       'a copy that takes the original\'s place keeps its plan name and its scheduled tasks');
+    eq([w.notice, kept.notice], ['', ''], 'a copied plan, or one kept, leaves nothing to say');
     fs.unlinkSync(path.join(config, 'plans', 'calm-river-delta.md'));
     const none = await F.writeCopy({ file, configDir: config, sourceId: SID, title: 'Remind me', now });
-    eq(turnsOf(read(none.file)).filter((r) => r.type !== 'attachment').some((r) => 'slug' in r), false, 'without its plan file the copy has no plan name');
+    eq([turnsOf(read(none.file)).filter((r) => r.type !== 'attachment').some((r) => 'slug' in r), none.notice], [false, ''],
+      'without its plan file the copy has no plan name, and nothing is said when no record named a plan');
+    const planned = path.join(proj, `${SID}.jsonl`);
+    fs.appendFileSync(planned, `${JSON.stringify(typed(5, 4, '', 5, { ...slug, toolUseResult: { filePath: path.join(config, 'plans', 'calm-river-delta.md'), plan: '# The plan' },
+      message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tp1', content: 'plan written' }] } }))}\n`);
+    const lost = await F.writeCopy({ file: planned, configDir: config, sourceId: SID, title: 'Remind me', now });
+    eq(lost.notice, F.NO_PLAN, 'when a record says there was a plan and its file is gone, the copy says the plan was not copied');
   }
 
   /* The engine, with the stand-in */

@@ -41,6 +41,9 @@ const WORKTREE = /[/\\]\.claude[/\\]worktrees[/\\]([^/\\]+)$/;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UNRECORDED = Object.freeze({ provider: 'unrecorded', credential: 'unrecorded' });
 const PLAN_COMMAND = '<command-name>/plan</command-name>';
+/* What Claude Code's panel says when a copy's plan could not be copied. */
+const NO_PLAN = 'Plan not copied: The new session starts without a plan file.';
+const LINKED_PLANS = "Plan not copied: Claude's plans folder is a link or couldn't be checked. Make it a real folder to keep plans in forks.";
 const FORK_TITLE = 'Forked session';
 const PLAN_WORDS = [
   ['amber', 'brisk', 'calm', 'clear', 'early', 'fair', 'gentle', 'hazel', 'ivory', 'jade', 'keen', 'lunar', 'misty', 'noble', 'olive', 'quiet', 'rapid', 'silver', 'tidy', 'vivid', 'warm'],
@@ -273,26 +276,39 @@ const isFile = async (p) => { try { return (await fs.promises.lstat(p)).isFile()
 const pickWord = (list) => list[crypto.randomInt(list.length)];
 const planName = () => `${pickWord(PLAN_WORDS[0])}-${pickWord(PLAN_WORDS[1])}-${pickWord(PLAN_WORDS[1])}`;
 
-/* The plan file of plan name `slug` copied under a new plan name, which it resolves; undefined when there is none or it
-   could not be copied. */
-async function copyPlan(slug, { configDir, log }) {
+/* Whether the last of `records` that names the plan file of plan name `slug` says it holds a plan. */
+function planWasThere(records, slug) {
+  for (const r of [...records].reverse()) {
+    const a = r.type === 'attachment' ? r.attachment : null;
+    const o = r.type === 'user' ? r.toolUseResult : a;
+    if (!isObj(o)) continue;
+    const p = a ? o.planFilePath : o.filePath;
+    if (typeof p === 'string' && path.basename(p) === `${slug}.md`) return o.planExists !== false && o.plan !== null;
+  }
+  return false;
+}
+
+/* The plan file of plan name `slug` copied under a new plan name: { name }, or { notice } when it could not be copied,
+   the notice '' when `records` say there was no plan to copy. */
+async function copyPlan(slug, records, { configDir, log }) {
   const from = planPath(configDir, slug);
+  const missed = () => ({ notice: planWasThere(records, slug) ? NO_PLAN : '' });
   let st;
-  try { st = await fs.promises.lstat(from); } catch (_) { return undefined; }
-  if (!st.isFile()) return undefined;
+  try { st = await fs.promises.lstat(from); } catch (_) { return missed(); }
+  if (!st.isFile()) return missed();
   const end = (SLUG_END.exec(slug) || [''])[0];
   try {
     const dir = path.dirname(from);
     const d = await fs.promises.lstat(dir);
-    if (d.isSymbolicLink() || !d.isDirectory()) { log(`the plan ${from} was not copied: its folder is a link`); return undefined; }
+    if (d.isSymbolicLink() || !d.isDirectory()) { log(`the plan ${from} was not copied: its folder is a link`); return { notice: LINKED_PLANS }; }
     const data = await fs.promises.readFile(from);
     for (let i = 0; i < 5; i++) {
       const name = `${planName()}${end}`;
-      try { await fs.promises.writeFile(planPath(configDir, name), data, { flag: 'wx', mode: st.mode & 0o777 }); return name; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+      try { await fs.promises.writeFile(planPath(configDir, name), data, { flag: 'wx', mode: st.mode & 0o777 }); return { name }; } catch (e) { if (e.code !== 'EEXIST') throw e; }
     }
     log(`the plan ${from} was not copied: no free plan name`);
   } catch (e) { log(`the plan ${from} was not copied: ${e.message}`); }
-  return undefined;
+  return missed();
 }
 
 /* Whether the records end in plan mode, as the last plan-mode tool answered or the last mode the user set says;
@@ -388,8 +404,9 @@ function anchorBefore(byUuid, before) {
  *   takesPlace   the copy takes the original's place (a rewind): it keeps the title, the plan name, the scheduled
  *                tasks and the worktree
  *   now, log     for checks
- * Resolves { id, file, rows }: the copy's id and transcript, and a Map of each copied record's uuid to its uuid in the
- * copy; null when there is nothing before the message to copy. Rejects when the transcript has no record to copy.
+ * Resolves { id, file, rows, notice }: the copy's id and transcript, a Map of each copied record's uuid to its uuid in
+ * the copy, and what Claude Code's panel says when the plan the copied records name could not be copied ('' else); null
+ * when there is nothing before the message to copy. Rejects when the transcript has no record to copy.
  */
 async function writeCopy({ file, configDir, sourceId, before = '', at = '', title = '', custom = false, takesPlace = false, now = Date.now, log = () => {} }) {
   const all = await readRecords(file);
@@ -490,7 +507,8 @@ async function writeCopy({ file, configDir, sourceId, before = '', at = '', titl
   if (mark) line({ type: 'curious-sprout', sessionId: id, ...mark });
   for (const r of routes.size ? routes.values() : [UNRECORDED]) line({ type: 'api-request-route', ...r, sessionId: id });
   const planned = [...f].reverse().find((r) => typeof r.slug === 'string' && SLUG.test(r.slug));
-  const slug = takesPlace || !planned ? planned && planned.slug : await copyPlan(planned.slug, { configDir, log });
+  const plan = takesPlace || !planned ? { name: planned && planned.slug } : await copyPlan(planned.slug, f, { configDir, log });
+  const slug = plan.name;
   const written = [];
   const linkedNames = new Set();
   for (const [n, r] of shown.entries()) {
@@ -571,7 +589,7 @@ async function writeCopy({ file, configDir, sourceId, before = '', at = '', titl
     line({ type: 'worktree-state', sessionId: id, worktreeSession: { ...worktree, sessionId: id, enteredExisting: true } });
   }
   await fs.promises.writeFile(out, text, { flag: 'wx' });
-  return { id, file: out, rows };
+  return { id, file: out, rows, notice: plan.notice || '' };
 }
 
-module.exports = { writeCopy, readRecords, chainOf, withSiblings, anchorBefore, FORK_TITLE };
+module.exports = { writeCopy, readRecords, chainOf, withSiblings, anchorBefore, FORK_TITLE, NO_PLAN, LINKED_PLANS };
