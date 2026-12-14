@@ -3395,6 +3395,17 @@ body[data-agent="Codex"] .ring-label:not(:empty) {
 .menu-item.model-row .menu-desc, .menu-item.model-variant .menu-desc {
   text-align: right;
 }
+/* A model the agent describes: its line under its name, as in Claude Code's model list. */
+.menu-item.model-row.described {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.menu-item.model-row.described .menu-desc {
+  order: 3;
+  flex-basis: 100%;
+  text-align: left;
+  white-space: normal;
+}
 .menu-item.current .menu-name {
   font-weight: 600;
 }

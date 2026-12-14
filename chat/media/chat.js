@@ -5758,7 +5758,8 @@
     box.dataset.key = f.key;
     if (f.variants.length === 1) {
       const v = f.variants[0];
-      box.append(modelRow('model-row', f.name, v.geo ? v.label : '', { modelId: v.id }, v.id === current));
+      /* A model the agent describes has its line under its name, as in Claude Code's model list. */
+      box.append(modelRow(`model-row${v.description ? ' described' : ''}`, f.name, v.description || (v.geo ? v.label : ''), { modelId: v.id }, v.id === current));
       return box;
     }
     const open = !!query || modelOpen.has(f.key);

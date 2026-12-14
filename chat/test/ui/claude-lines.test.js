@@ -151,3 +151,24 @@ test("a Claude Code turn in progress reads as one of Claude Code's verbs, picked
   assert.ok(verbs.includes('Pontificating') && verbs.includes('Clauding'));
   assert.match(PAGE, /if \(verbTurn !== turnAt \|\| !verbWord\)/, 'one verb for the whole turn');
 });
+
+test("once a Claude Code conversation's program runs, the model it applies names the pill before the first message; a described model has its line", async () => {
+  const { withModelChoice } = require('../../src/host/model-choice');
+  let model = '';
+  const inner = { engine: 'claude', on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {}, dispose() {},
+    attachments: () => ({ images: false, files: false, selection: false }), getModel: () => model, start: async () => { model = 'claude/claude-haiku-5-5'; } };
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: withModelChoice(inner, { choose: async () => null }),
+    listModels: async () => [{ id: 'claude/claude-haiku-5-5', name: 'Haiku 5.5', vendor: 'Anthropic', contextWindow: 200000, description: 'Fastest for quick answers' }], respond: () => true });
+  panel.fromPage({ type: 'ready' });
+  await settle(60);
+  const last = panel.posted.filter((m) => m.type === 'models').pop();
+  assert.equal(last && last.current, 'claude/claude-haiku-5-5', 'the pill names the model the program applies');
+  assert.equal(last.models[0].description, 'Fastest for quick answers', 'the description reaches the page');
+  chat.dispose();
+  const C = require('../../media/composer.js');
+  const fams = C.modelFamilies([{ id: 'claude/claude-haiku-5-5', name: 'Haiku 5.5', description: 'Fastest for quick answers' }], () => 'Anthropic');
+  assert.equal(fams[0].families[0].variants[0].description, 'Fastest for quick answers');
+  assert.match(PAGE, /modelRow\(`model-row\$\{v\.description \? ' described' : ''\}`, f\.name, v\.description \|\| \(v\.geo \? v\.label : ''\)/);
+  assert.match(CSS, /\.menu-item\.model-row\.described \.menu-desc \{[^}]*flex-basis: 100%;/);
+});

@@ -568,7 +568,7 @@
       const fams = groups.get(label);
       if (!fams.has(v.base)) fams.set(v.base, { key: v.base, name: '', variants: [] });
       const name = String(m.name || m.id);
-      fams.get(v.base).variants.push({ id: m.id, name, geo: v.geo, label: v.label });
+      fams.get(v.base).variants.push({ id: m.id, name, geo: v.geo, label: v.label, ...(typeof m.description === 'string' && m.description ? { description: m.description } : {}) });
     }
     const rank = (v) => (v.geo ? GEO_ORDER.indexOf(v.geo) : GEO_ORDER.length);
     const byName = (a, b) => a.name.localeCompare(b.name);

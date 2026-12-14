@@ -365,7 +365,9 @@ function ownColor(value) {
 }
 
 function modelForPage(m) {
-  return { id: m.id, name: m.name || m.id, vendor: m.vendor || '', group: groupOf(m), contextWindow: m.contextWindow || 0 };
+  /* `description`, where the engine gives one, is the line the model list shows under its name. */
+  return { id: m.id, name: m.name || m.id, vendor: m.vendor || '', group: groupOf(m), contextWindow: m.contextWindow || 0,
+    ...(typeof m.description === 'string' && m.description.trim() ? { description: m.description.trim().slice(0, 200) } : {}) };
 }
 
 class ChatPanel {
@@ -662,7 +664,19 @@ ${hl}<script src="${media('kit.js')}"></script>
     const c = this.conversation;
     if (this.programStarted || typeof c.startProgram !== 'function') return;
     this.programStarted = true;
-    Promise.resolve().then(() => c.startProgram()).catch((e) => { try { if (this.log) this.log(`starting Claude Code: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } });
+    Promise.resolve().then(() => c.startProgram()).then(() => this.startedModel())
+      .catch((e) => { try { if (this.log) this.log(`starting Claude Code: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } });
+  }
+
+  /* Once the program runs, the model it applies names the model pill before the first message has named one. */
+  startedModel() {
+    if (this.disposed || (this.state.model && this.state.model.id)) return;
+    let id = '';
+    try { id = String(this.conversation.modelName || '') || (typeof this.conversation.getModel === 'function' ? String(this.conversation.getModel() || '') : ''); } catch (_) { id = ''; }
+    if (!id) return;
+    const known = (this.models || []).find((m) => m && m.id === id);
+    this.dispatch({ type: 'ui.model', model: known ? { id: known.id, name: known.name, vendor: known.vendor, contextWindow: known.contextWindow } : { id, name: id } });
+    if (this.ready) this.postModels();
   }
 
   /* Whether the open permission request `requestId` offers the answer `choice` among its own (`request.choices`). */
