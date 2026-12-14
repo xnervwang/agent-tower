@@ -654,7 +654,7 @@ function endTurn(s, ev, at) {
 
 /* The row of a call that runs on in the background (`background` event `id`). A replayed turn ends before the engine
    says its command still runs, which marked the row stopped; it runs again until its result comes. One that ends with
-   no result coming, as when the agent's program exits, is no longer drawn running. */
+   no result coming, as when the agent's program exits, is drawn as ended. */
 function leftRunning(s, id, status, at) {
   const itemId = toolItemOf(s, id);
   const item = itemId ? s.items[indexOf(itemId)] : null;
