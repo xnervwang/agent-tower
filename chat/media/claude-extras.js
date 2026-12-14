@@ -7,15 +7,19 @@
  * What a Claude Code conversation's page adds as Claude Code's own panel has it, from the data the Claude Code engine
  * gives (src/engines/claude/extras.js): the session's changes as +N −M beside the message box's buttons, which opens
  * them in a multi-file diff; the prompt cache's state, a clock that turns up once the cache has gone cold and a line in
- * the model pill's tooltip while it is warm; the Status, Sandbox, Skills and Plugins dialogs, read only; the card that
+ * the model pill's tooltip while it is warm; the Status, Sandbox, Skills and Plugins dialogs, where the last three
+ * change what they show as Claude Code's panel does (a plugin installed, turned on or off and uninstalled, a sandbox
+ * setting, a skill's state), with the panel's words for what is doing, done and failed; the card that
  * offers auto mode as the default permission mode; the Continue / Stop card of auto mode's built-in classifier; and the
  * words of a call auto mode's classifier refused. The host's side is chat/src/host/claude-extras.js. The page loads it
  * as window.ClaudeExtras; chat.js creates it for a Claude Code page only.
  *
  * Messages in:  claudeChanges { count, added, removed }, claudeCache { record }, claudeAuto { auto, mode },
- *               claudeDialog { kind, seq, state: 'loading' | 'ready' | 'more', data, error }.
- * Messages out: claudeReady, claudeReview, claudeDialog { kind, seq }, claudeAutoAnswer { choice },
- *               claudeRespondDialog { requestId, choice }.
+ *               claudeDialog { kind, seq, state: 'loading' | 'ready' | 'more', data, error, again },
+ *               claudeOpDone { seq, kind, ok, data, error: { message, code, failure } }.
+ * Messages out: claudeReady, claudeReview, claudeDialog { kind, seq, again? }, claudeAutoAnswer { choice },
+ *               claudeRespondDialog { requestId, choice }, claudeOp { seq, kind, ... } (src/host/claude-extras.js),
+ *               copy { text } for Copy error.
  */
 (function (root, factory) {
   const api = factory();
@@ -162,86 +166,206 @@
 
   /* ---------- the Sandbox dialog ---------- */
 
-  /* What the Sandbox dialog draws from sandboxInfo(): { note, warning, modes: [{ value, label, description, current }],
-     fallback: { on, text }, excluded, dependencies: { errors, warnings }, restrictions: [[label, values]], managedDomains,
-     supported }. */
+  /* The two reasons Claude Code's panel writes after the fallback's words when the switch cannot be used. */
+  const FALLBACK_LOCKS = Object.freeze(['Turn the sandbox on to change this.', 'Set by a higher-priority configuration.']);
+  /* What the Sandbox dialog draws from sandboxInfo() and its `edits` (src/engines/claude/program-dialogs.js):
+     { supported, reason, notice, modes: [{ value, label, description, current }], modeLocked, fallback: { on, text,
+     locked }, excludeLocked, excluded, dependencies: { errors, warnings }, depsFirst, restrictions: [[label, values]],
+     managedDomains }. Each `…Locked` is why that edit cannot be made, '' when it can. */
   function sandboxView(info) {
     const s = info && typeof info === 'object' ? info : {};
     const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
+    const str = (v) => (typeof v === 'string' ? v : '');
     const deps = { errors: list(s.dependencies && s.dependencies.errors), warnings: list(s.dependencies && s.dependencies.warnings) };
     const supported = s.supported !== false;
-    let note = '';
-    if (!supported) note = 'Sandboxing is not available on this platform.';
-    else if (s.locked) note = 'These settings are set by a higher-priority configuration and cannot be changed here.';
-    else if (deps.errors.length) note = 'The sandbox cannot run until the missing dependencies below are installed.';
-    const warning = supported && s.enabledInSettings && !s.enabled && !deps.errors.length
+    const ed = s.edits && typeof s.edits === 'object' ? s.edits : null;
+    const locked = ed && ed.locked && typeof ed.locked === 'object' ? ed.locked : {};
+    /* An engine that gives no edits makes none: every control stays as it is. */
+    const none = ed ? '' : 'Claude Code does not change this here.';
+    const reason = ed ? str(ed.reason) : !supported ? 'Sandboxing is not available on this platform.' : s.locked ? 'These settings are set by a higher-priority configuration and cannot be changed here.'
+      : deps.errors.length ? 'The sandbox cannot run until the missing dependencies below are installed.' : '';
+    const notice = ed ? str(ed.notice) : supported && s.enabledInSettings && !s.enabled && !deps.errors.length
       ? 'The sandbox is on in the settings but did not start in this session; start a new session to try again.' : '';
-    const current = !s.noSandboxAllowed && s.mode === 'disabled' ? 'regular' : String(s.mode || '');
-    const modes = [
+    const current = ed ? str(ed.current) : !s.noSandboxAllowed && s.mode === 'disabled' ? 'regular' : String(s.mode || '');
+    const given = ed && Array.isArray(ed.modes) ? ed.modes.filter((m) => m && typeof m.value === 'string' && m.value) : null;
+    const modes = (given || [
       ...(s.autoAllowAvailable ? [{ value: 'auto-allow', label: 'Sandbox commands, with auto-allow', description: 'Sandboxed commands run without a permission prompt; your ask and deny rules still apply' }] : []),
       { value: 'regular', label: s.autoAllowAvailable ? 'Sandbox commands, with regular permissions' : 'Sandbox commands', description: 'Commands run inside the sandbox; the usual permission prompts apply' },
       ...(s.noSandboxAllowed ? [{ value: 'disabled', label: 'No sandbox', description: 'Commands run outside the sandbox' }] : []),
-    ].map((m) => ({ ...m, current: m.value === current }));
+    ]).map((m) => ({ value: m.value, label: str(m.label), description: str(m.description), current: m.value === current }));
     const on = s.unsandboxedFallback === true;
-    const fallback = { on, text: on ? 'When a command fails because of a sandbox restriction, Claude may retry it outside the sandbox, with the usual permission prompts.'
-      : 'While the sandbox is running, every command Claude runs must run in it, unless its pattern is excluded below.' };
+    const fallbackLocked = ed ? str(locked.allowUnsandboxedCommands) : none;
+    const fallback = { on, locked: fallbackLocked, text: `${on ? 'When a command fails because of a sandbox restriction, Claude may retry it outside the sandbox, with the usual permission prompts.'
+      : 'While the sandbox is running, every command Claude runs must run in it, unless its pattern is excluded below.'}${FALLBACK_LOCKS.includes(fallbackLocked) ? ` ${fallbackLocked}` : ''}` };
     const x = s.restrictions && typeof s.restrictions === 'object' ? s.restrictions : {};
     const restrictions = [['Denied reads', list(x.denyRead)], ['Allowed within denied reads', list(x.allowRead)], ['Allowed writes', list(x.allowWrite)],
       ['Denied within allowed writes', list(x.denyWrite)], [x.networkManaged ? 'Allowed domains (managed)' : 'Allowed domains', list(x.allowedDomains)],
-      ['Denied domains', list(x.deniedDomains)], ['Allowed Unix sockets', list(x.unixSockets)]].filter(([, v]) => v.length);
-    return { supported, note, warning, modes, fallback, excluded: list(s.excludedCommands), dependencies: deps, restrictions,
+      ['Denied domains', list(x.deniedDomains)], ['Allowed Unix sockets', list(x.unixSockets)], ['Patterns ignored on Linux', list(x.ignoredGlobPatterns)],
+      ['Unix socket entries with no effect on Linux', list(x.ignoredUnixSockets)]].filter(([, v]) => v.length);
+    return { supported, reason, notice, modes, modeLocked: ed ? str(locked.mode) : none, fallback, excludeLocked: ed ? str(locked.excludeCommand) : none,
+      excluded: list(s.excludedCommands), dependencies: deps, depsFirst: supported && !s.locked && deps.errors.length > 0, restrictions,
       managedDomains: !!x.networkManaged && !list(x.allowedDomains).length };
   }
 
   /* ---------- the Skills list ---------- */
 
+  const SKILL_ORDER = Object.freeze(['on', 'name-only', 'user-invocable-only', 'off']);
   const SKILL_STATES = Object.freeze({ on: 'On', 'name-only': 'Name only', 'user-invocable-only': 'User only', off: 'Off' });
   const SKILL_NOTES = Object.freeze({ on: 'Listed for Claude, and yours to invoke', 'name-only': 'Listed for Claude by name only, without its description',
     'user-invocable-only': 'Yours to invoke; Claude does not see it', off: 'Hidden from Claude and from the command list' });
-  const SKILL_LOCKS = Object.freeze({ plugin: 'Managed with its plugin', author: "Set in the skill's own file", policy: 'Set by a higher-priority configuration', flag: 'Set by a higher-priority configuration' });
+  const SKILL_LOCKS = Object.freeze({ plugin: 'Managed with its plugin', author: "Set in the skill's own file", policy: 'Set by a higher-priority configuration', flag: 'Set by a higher-priority configuration',
+    'reserved-name': "Settings can't store an entry with this name; rename the skill's folder or file to configure it" });
   /* A skill's size: < 20, ~200. */
   const skillTokens = (n) => (n < 20 ? '< 20' : `~${Math.round(n / 10) * 10}`);
-  /* The rows of the Skills list, by name: [{ name, description, source, state, title }]. */
+  /* The rows of the Skills list, by name: [{ key, name, description, source, stateId, label, state, locked, title }];
+     `key` is the skill's own name, which its state is set by, `name` how the list writes it. */
   function skillRows(info) {
     const list = info && Array.isArray(info.skills) ? info.skills.filter((s) => s && s.name) : [];
     return list.map((s) => {
       const state = SKILL_STATES[s.state] ? s.state : 'on';
       const lock = s.lockedBy ? SKILL_LOCKS[s.lockedBy] || 'Set by a higher-priority configuration' : '';
-      return { name: `/${s.displayName || s.name}`, description: String(s.description || ''), source: `${s.source || 'skill'} · ${skillTokens(Number(s.tokens) || 0)} tokens`,
-        state: `${SKILL_STATES[state]}${lock ? ' · locked' : ''}`, locked: !!lock, title: lock ? `${SKILL_STATES[state]}, locked. ${lock}` : SKILL_NOTES[state] };
+      return { key: s.name, name: `/${s.displayName || s.name}`, description: String(s.description || ''), source: `${s.source || 'skill'} · ${skillTokens(Number(s.tokens) || 0)} tokens`,
+        stateId: state, label: SKILL_STATES[state], state: `${SKILL_STATES[state]}${lock ? ' · locked' : ''}`, locked: !!lock, title: lock ? `${SKILL_STATES[state]}, locked. ${lock}` : SKILL_NOTES[state] };
     }).sort((a, b) => a.name.localeCompare(b.name));
   }
 
   /* ---------- the Plugins dialog ---------- */
 
   const SCOPES = Object.freeze({ user: 'User', project: 'Project', local: 'Local', managed: 'Managed' });
-  /* The Plugins dialog's tabs from listPlugins(): { installed, builtin, available, marketplaces } with each row's lines
-     drawn, `query` filtering them by name, marketplace and description. */
-  function pluginTabs(data, query = '') {
+  const WRITE_SCOPES = Object.freeze(['user', 'project', 'local']);
+  /* Why the panel's switch of a plugin the user cannot turn on or off does not move. */
+  const PLUGIN_LOCKS = Object.freeze({ on: 'required by your organization', off: 'off by your organization' });
+  /* The built-in plugin Claude Code's panel leaves out of its list. */
+  const HIDDEN_PLUGINS = Object.freeze(['cc-plugin-verbs@builtin']);
+  /* The marketplaces whose plugins have nothing to uninstall. */
+  const NOT_UNINSTALLED = Object.freeze(['builtin', 'inline']);
+  /* The Plugins dialog's tabs from listPlugins(): { installed, builtin, available, marketplaces, counts } with each row's
+     lines drawn, `query` filtering them by name, marketplace and description, and `cwds` the folders of this
+     conversation, which tell a project's own install from another project's. */
+  function pluginTabs(data, query = '', cwds = []) {
     const d = data && typeof data === 'object' ? data : {};
     const q = String(query || '').trim().toLowerCase();
     const hit = (...texts) => !q || texts.some((t) => String(t || '').toLowerCase().includes(q));
-    const rows = (Array.isArray(d.installed) ? d.installed : []).filter((p) => p && p.id);
-    const row = (p) => ({ id: p.id, name: p.displayName || p.name || p.id, enabled: p.enabled === true,
-      from: [p.marketplace ? `from ${p.marketplace}` : '', p.version ? `v${String(p.version).replace(/^v/, '')}` : '', SCOPES[p.scope] || p.scope || ''].filter(Boolean).join(' · '),
-      summary: String(p.summary || '') });
+    const rows = (Array.isArray(d.installed) ? d.installed : []).filter((p) => p && p.id && !HIDDEN_PLUGINS.includes(p.id));
+    const here = (Array.isArray(cwds) ? cwds : []).map((c) => String(c).replace(/[\\/]+$/, ''));
+    const row = (p) => {
+      const other = !!p.projectPath && here.length > 0 && !here.includes(String(p.projectPath).replace(/[\\/]+$/, ''));
+      const lock = p.lock === 'on' || p.lock === 'off' ? p.lock : '';
+      return { id: p.id, name: p.displayName || p.name || p.id, enabled: p.enabled === true, scope: String(p.scope || ''), builtin: p.builtin === true,
+        lock, lockText: lock ? PLUGIN_LOCKS[lock] : '', workPlan: p.workPlan === true, projectEnabled: p.projectEnabled === true, projectPath: String(p.projectPath || ''),
+        uninstallable: WRITE_SCOPES.includes(p.scope) && p.id.lastIndexOf('@') > 0 && !NOT_UNINSTALLED.includes(p.id.slice(p.id.lastIndexOf('@') + 1)) && !other,
+        otherProject: other,
+        from: [p.marketplace && !p.builtin ? `from ${p.marketplace}` : '', p.version ? `v${String(p.version).replace(/^v/, '')}` : '', SCOPES[p.scope] && p.scope !== 'managed' ? SCOPES[p.scope] : ''].filter(Boolean).join(' · '),
+        meta: lock ? PLUGIN_LOCKS[lock] : '', summary: String(p.summary || '') };
+    };
     const installed = rows.filter((p) => !p.builtin).filter((p) => hit(p.name, p.displayName, p.marketplace, p.summary)).map(row);
     const builtin = rows.filter((p) => p.builtin).filter((p) => hit(p.name, p.displayName, p.summary)).map(row);
-    const available = (Array.isArray(d.available) ? d.available : []).filter((p) => p && p.id).filter((p) => hit(p.name, p.marketplace, p.description))
+    const taken = new Set(rows.map((p) => p.id));
+    const available = (Array.isArray(d.available) ? d.available : []).filter((p) => p && p.id && !taken.has(p.id)).filter((p) => hit(p.name, p.marketplace, p.description))
       .map((p) => ({ id: p.id, name: p.name || p.id, description: String(p.description || ''), from: p.marketplace ? `from ${p.marketplace}` : '' }));
     const marketplaces = (Array.isArray(d.marketplaces) ? d.marketplaces : []).filter((m) => m && m.name).filter((m) => hit(m.name, m.path))
       .map((m) => ({ name: m.name, source: [m.source, m.path].filter(Boolean).join(' · ') }));
     return { installed, builtin, available, marketplaces, counts: { plugins: rows.filter((p) => !p.builtin).length, builtin: rows.filter((p) => p.builtin).length, marketplaces: (Array.isArray(d.marketplaces) ? d.marketplaces : []).length } };
   }
-  /* Why a dialog's switches and buttons do nothing here, written under its title. */
-  const READ_ONLY = Object.freeze({
-    plugins: 'To install, remove, turn on or turn off a plugin, run claude plugin in a terminal.',
-    sandbox: 'To change these settings, edit sandbox in a Claude Code settings file (/permissions opens one).',
-    skills: 'To change what Claude sees of a skill, edit skillOverrides in a Claude Code settings file.',
-  });
+
+  /* A plugin id's name, as the panel names a plugin in its sentences. */
+  const pluginName = (id) => { const s = String(id || ''); const at = s.lastIndexOf('@'); return at > 0 ? s.slice(0, at) : s; };
+  const quoted = (ids) => { const q = ids.map((x) => `"${pluginName(x)}"`); return q.length > 1 ? `${q.slice(0, -1).join(', ')} and ${q[q.length - 1]}` : q[0] || ''; };
+  /* The engine's words for a failure: the panel's title and message on the first line, the program's after it. */
+  function failureWords(message) {
+    const [first = '', ...rest] = String(message || '').split('\n');
+    const at = first.indexOf('. ');
+    return { title: at > 0 ? first.slice(0, at + 1) : first, message: at > 0 ? first.slice(at + 2) : '', said: rest.join('\n').trim() };
+  }
+  const COPY = Object.freeze({ label: 'Copy error', step: { kind: 'copy-error' }, primary: false });
+  const REFRESH = Object.freeze({ label: 'Refresh list', step: { kind: 'refresh-list' } });
+  const RETRY = Object.freeze({ label: 'Try again', step: { kind: 'retry' }, primary: true });
+  /* Where each scope keeps its setting, and how the panel's answer that turns it on or off there ends. */
+  const SCOPE_WORDS = Object.freeze({ project: 'for everyone', local: 'just for you', user: 'in your user settings' });
+  const POLICY_CODES = Object.freeze(['plugin_policy_blocked', 'marketplace_policy_blocked', 'dependency_policy_blocked', 'managed_settings_override', 'managed_name_locked', 'local_plugin_dirs_blocked']);
+  /*
+   * The box Claude Code's panel puts over its Plugins dialog when `action` failed with `error` ({ message, code,
+   * failure }): { title, message, detail: [plugin names], buttons: [{ label, primary, step }], closeLabel }. `action` is
+   * { kind: 'set-enabled', id, enabled, scope } or { kind: 'install', id, scope }; a step is { kind: 'set-enabled',
+   * plugins: [{ id, scope }], enabled }, 'refresh-list', 'retry', 'copy-error' or { kind: 'offer-install', id }.
+   * `installable(id)` gives the id of a plugin in the marketplaces a missing dependency can be installed as, or ''.
+   */
+  function failureBox(action, error, installable = () => '') {
+    const e = error && typeof error === 'object' ? error : {};
+    const f = e.failure && typeof e.failure === 'object' ? e.failure : {};
+    const w = failureWords(e.message);
+    const detail = [pluginName(action.id)];
+    const box = (buttons, closeLabel = 'Close') => ({ title: w.title, message: w.message, detail, buttons, closeLabel });
+    const strings = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
+    if (e.code === 'unavailable' || e.code === 'timeout') return box([RETRY, COPY]);
+    if (action.kind === 'install') {
+      if (POLICY_CODES.includes(e.code)) return box([]);
+      if (e.code === 'error_network' || e.code === 'directory_unavailable' || e.code === 'failed' || !e.code) return box([RETRY, COPY]);
+      return box([COPY]);
+    }
+    const r = action.enabled ? 'on' : 'off';
+    switch (e.code) {
+      case 'already_in_goal_state': return box([REFRESH]);
+      case 'not_installed_at_scope':
+      case 'governed_elsewhere': {
+        const scope = e.code === 'not_installed_at_scope' ? f.installedScope : f.governingScope;
+        if (SCOPE_WORDS[scope]) return box([{ label: `Turn it ${r} ${SCOPE_WORDS[scope]}`, primary: scope !== 'project', step: { kind: 'set-enabled', plugins: [{ id: action.id, scope }], enabled: action.enabled } }]);
+        return e.code === 'not_installed_at_scope' && scope !== 'managed' ? box([REFRESH]) : box(e.code === 'governed_elsewhere' ? [COPY] : []);
+      }
+      case 'required_by_dependents': {
+        const first = strings(f.disableFirst);
+        if (!first.length) return box(strings(f.reverseDependents).length ? [] : [COPY]);
+        return box([{ label: first.length === 1 ? 'Turn both off' : `Turn all ${first.length + 1} off`, primary: false, step: { kind: 'set-enabled',
+          plugins: [...first.map((id) => ({ id, ...(action.scope === 'local' ? { scope: 'local' } : {}) })), { id: action.id, ...(action.scope ? { scope: action.scope } : {}) }], enabled: false } }]);
+      }
+      case 'dependency_disabled': {
+        const deps = strings(f.dependencies);
+        if (!deps.length) return box([COPY]);
+        return box([{ label: deps.length === 1 ? 'Turn both on' : `Turn all ${deps.length + 1} on`, primary: false, step: { kind: 'set-enabled',
+          plugins: [...deps.map((id) => ({ id, scope: 'local' })), { id: action.id, ...(action.scope ? { scope: action.scope } : {}) }], enabled: true } }]);
+      }
+      case 'dependency_missing': {
+        const deps = strings(f.dependencies);
+        if (!deps.length) return box([COPY]);
+        const offers = deps.map((id) => ({ id, as: installable(id) })).filter((x) => x.as);
+        return box(offers.map((x) => ({ label: `Install "${pluginName(x.id)}"…`, step: { kind: 'offer-install', id: x.as } })), offers.length ? 'Cancel' : 'Close');
+      }
+      case 'ambiguous_marketplace': return box([COPY]);
+      default:
+        if (POLICY_CODES.includes(e.code) || e.code === 'required_by_organization' || e.code === 'settings_flag_override') return box([]);
+        return box([RETRY, COPY]);
+    }
+  }
+  /* What the panel says before uninstalling `row` (pluginTabs' shape) asks more of the user: the plugin is on for the
+     whole team, or it cannot be uninstalled here; null when the uninstall can go on. */
+  function uninstallAsk(row) {
+    if (!row.uninstallable) {
+      return { kind: 'cannot-uninstall', title: "This plugin can't be uninstalled here.",
+        message: row.scope === 'managed' ? 'Your organization manages it. Ask your admin to remove it.' : row.otherProject ? "It's installed for another project. Open that project to uninstall it." : "It's built in or loaded from a folder, so there is nothing to uninstall.",
+        detail: row.otherProject && row.scope !== 'managed' ? [pluginName(row.id), row.projectPath] : [pluginName(row.id)] };
+    }
+    if (row.projectEnabled && (row.enabled || row.scope === 'project')) {
+      return { kind: 'project-enabled', title: 'This plugin is turned on for your whole team.',
+        message: row.scope === 'project' ? "It's turned on in .claude/settings.json, which your team shares, so uninstalling it removes it for everyone on your team who uses this project."
+          : "It's turned on in .claude/settings.json, which your team shares, so uninstalling your copy would leave it on.", detail: [pluginName(row.id)] };
+    }
+    return null;
+  }
+  /* The saved-data question of an uninstall, from listPlugins({ dataSizeOf }) rows of the plugin, or null without data. */
+  function savedDataAsk(row, dataRow) {
+    if (!dataRow || !(dataRow.dataSize || dataRow.dataUnreadable)) return null;
+    return { kind: 'saved-data', title: `Uninstall ${pluginName(row.id)}?`, message: dataRow.dataSize && dataRow.dataSize.human ? `It has ${dataRow.dataSize.human} of saved data.` : 'It may have saved data.' };
+  }
+
   const TITLES = Object.freeze({ status: 'Status', sandbox: 'Sandbox', skills: 'Skills', plugins: 'Plugins' });
   const LOADING = Object.freeze({ status: 'Loading status…', sandbox: 'Loading…', skills: 'Loading skills…', plugins: 'Loading plugins…' });
   const FAILED = Object.freeze({ status: 'Couldn’t load status:', sandbox: 'Couldn’t load the sandbox settings:', skills: 'Couldn’t load the skills:', plugins: 'Your plugins and marketplaces couldn’t be loaded:' });
+  const INSTALL_CAUTION = "Plugins can run code on your computer, with access to your files and shell. Make sure you trust a plugin before installing, updating, or using it. Anthropic does not control what MCP servers, files, or other software are included in plugins and cannot verify that they will work as intended or that they won't change.";
+  const INSTALL_SCOPES = Object.freeze([
+    { scope: 'user', label: 'Install for you', description: 'Available in all your projects' },
+    { scope: 'project', label: 'Install for this project', description: 'Shared with all collaborators' },
+    { scope: 'local', label: 'Install locally', description: 'Only for you, only in this repo' },
+  ]);
 
   /* ---------- the page ---------- */
 
@@ -468,6 +592,32 @@
       box.focus();
       post({ type: 'claudeDialog', kind, seq: dialog.seq });
     }
+    /* ---------- the dialogs' changes: each goes to the host and comes back under its number ---------- */
+
+    let opSeq = 0;
+    const waiting = new Map();
+    /* Asks the host for change `kind` of a dialog (its 'claudeOp'); resolves to what it read back, rejects with the
+       engine's { message, code, failure }. */
+    function change(kind, args = {}) {
+      const n = ++opSeq;
+      post({ type: 'claudeOp', seq: n, kind, ...args });
+      return new Promise((resolve, reject) => waiting.set(n, { resolve, reject }));
+    }
+    function changed(m) {
+      const w = waiting.get(Number(m.seq));
+      if (!w) return;
+      waiting.delete(Number(m.seq));
+      if (m.ok === true) w.resolve(m.data); else w.reject(m.error && typeof m.error === 'object' ? m.error : { message: String(m.error || 'failed') });
+    }
+    const copyText = (text) => post({ type: 'copy', text: String(text || '') });
+    const cwds = () => String((document.body && document.body.dataset && document.body.dataset.cwd) || '').split('\n').filter(Boolean);
+
+    const button = (cls, text, onClick) => {
+      const b = el('button', cls, text);
+      b.type = 'button';
+      if (onClick) b.addEventListener('click', onClick);
+      return b;
+    };
     const section = (title) => {
       const s = el('section', 'cl-section');
       if (title) s.append(el('h3', 'cl-section-title', title));
@@ -480,7 +630,29 @@
       }
       return dl;
     };
-    const readOnly = (kind) => el('p', 'cl-read-only', READ_ONLY[kind]);
+    /* A switch as Claude Code's panel draws one: `locked` greys it and says why. */
+    const switchOf = ({ on, label, locked, busy, onToggle }) => {
+      const sw = el('span', `cl-switch${on ? ' on' : ''}${locked || !onToggle ? ' locked' : ''}`);
+      sw.setAttribute('role', 'switch');
+      sw.setAttribute('aria-checked', on ? 'true' : 'false');
+      sw.setAttribute('aria-label', label);
+      const inert = !!locked || !!busy || !onToggle;
+      sw.setAttribute('aria-disabled', inert ? 'true' : 'false');
+      if (busy) sw.setAttribute('aria-busy', 'true');
+      if (locked) sw.title = locked;
+      sw.tabIndex = inert ? -1 : 0;
+      const go = () => { if (!inert) onToggle(!on); };
+      sw.addEventListener('click', go);
+      sw.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return sw;
+    };
+    /* A line that says what a change did, for a screen reader and the eye. */
+    const statusLine = (text, cls = 'cl-done') => {
+      const p = el('p', cls, text);
+      p.setAttribute('role', cls.includes('warn') ? 'alert' : 'status');
+      return p;
+    };
+
     function drawStatus(d) {
       const out = [];
       for (const s of statusSections(d)) {
@@ -490,34 +662,72 @@
       }
       return out.length ? out : [el('p', 'cl-dialog-message', 'Claude Code gave no status.')];
     }
+
+    /* ---------- Sandbox ---------- */
+
+    function sandboxEdit(edit, what) {
+      if (!dialog || dialog.saving) return;
+      dialog.saving = what;
+      dialog.result = null;
+      paintDialog();
+      change('sandbox', { edit }).then((data) => {
+        if (!dialog || dialog.kind !== 'sandbox') return;
+        dialog.saving = '';
+        if (data && typeof data === 'object') dialog.data = data;
+        dialog.result = data && data.pending ? { text: String(data.notice || ''), warn: true } : { text: 'Sandbox setting saved', quiet: true };
+        if ('excludeCommand' in edit && !(data && data.unconfirmed)) dialog.exclude = '';
+        paintDialog();
+      }, (err) => {
+        if (!dialog || dialog.kind !== 'sandbox') return;
+        dialog.saving = '';
+        dialog.result = { text: String(err.message || 'failed').split('\n')[0], warn: true };
+        paintDialog();
+        post({ type: 'claudeDialog', kind: 'sandbox', seq: dialog.seq, again: true });
+      });
+    }
     function drawSandbox(d) {
       const v = sandboxView(d);
-      const out = [readOnly('sandbox')];
-      if (v.note) out.push(el('p', 'cl-lock', v.note));
-      if (v.warning) out.push(el('p', 'cl-lock warn', v.warning));
+      const saving = dialog ? dialog.saving : '';
+      const out = [];
+      if (dialog && dialog.result) out.push(statusLine(dialog.result.text, `cl-done${dialog.result.warn ? ' warn' : ''}${dialog.result.quiet ? ' quiet' : ''}`));
+      if (v.reason) out.push(el('p', `cl-lock${v.supported ? ' warn' : ''}`, v.reason));
+      const depsOf = () => {
+        const dep = section('Dependencies');
+        const ul = el('ul', 'cl-list');
+        for (const e of v.dependencies.errors) ul.append(el('li', 'warn', e));
+        for (const w of v.dependencies.warnings) ul.append(el('li', '', w));
+        dep.append(ul);
+        return dep;
+      };
+      const hasDeps = v.dependencies.errors.length || v.dependencies.warnings.length;
+      if (v.depsFirst && hasDeps) out.push(depsOf());
+      if (v.notice) out.push(el('p', 'cl-lock warn', v.notice));
       if (!v.supported) return out;
       const mode = section('Mode');
       const group = el('div', 'cl-options');
       group.setAttribute('role', 'group');
       group.setAttribute('aria-label', 'Mode');
       for (const m of v.modes) {
-        const o = el('div', `cl-option${m.current ? ' current' : ''}`);
-        o.setAttribute('aria-current', m.current ? 'true' : 'false');
+        const o = button(`cl-option${m.current ? ' current' : ''}`, null, () => { if (!m.current) sandboxEdit({ mode: m.value }, `mode:${m.value}`); });
+        o.dataset.option = m.value;
+        o.setAttribute('aria-pressed', m.current ? 'true' : 'false');
+        o.disabled = !!v.modeLocked || !!saving;
+        if (saving === `mode:${m.value}`) o.setAttribute('aria-busy', 'true');
         const words = el('div', 'cl-option-words');
         words.append(el('span', 'cl-option-label', m.label), el('span', 'cl-option-desc', m.description));
         o.append(words);
-        if (m.current) o.append(icon('check'));
+        const mark = el('span', 'cl-option-mark');
+        if (m.current) mark.append(icon('check'));
+        else if (saving === `mode:${m.value}`) mark.append(icon('loading'));
+        o.append(mark);
         group.append(o);
       }
       mode.append(group);
       const over = section('Overrides');
       const row = el('div', 'cl-switch-row');
-      const sw = el('span', `cl-switch${v.fallback.on ? ' on' : ''}`);
-      sw.setAttribute('role', 'switch');
-      sw.setAttribute('aria-checked', v.fallback.on ? 'true' : 'false');
-      sw.setAttribute('aria-disabled', 'true');
-      sw.title = READ_ONLY.sandbox;
-      row.append(el('span', 'cl-switch-label', 'Allow unsandboxed fallback'), sw);
+      row.append(el('span', `cl-switch-label${v.fallback.locked ? ' inert' : ''}`, 'Allow unsandboxed fallback'),
+        switchOf({ on: v.fallback.on, label: 'Allow unsandboxed fallback', locked: v.fallback.locked, busy: !!saving,
+          onToggle: (want) => sandboxEdit({ allowUnsandboxedCommands: want }, 'fallback') }));
       over.append(row, el('p', 'cl-help', v.fallback.text));
       const ex = section('Excluded commands');
       ex.append(el('p', 'cl-help', 'Commands matching these patterns run outside the sandbox.'));
@@ -526,15 +736,27 @@
         for (const c of v.excluded) ul.append(el('li', 'cl-mono', c));
         ex.append(ul);
       } else ex.append(el('p', 'cl-help', 'None'));
+      const form = el('form', 'cl-add-row');
+      const input = el('input', 'cl-input');
+      input.type = 'text';
+      input.placeholder = 'For example npm run test:*';
+      input.setAttribute('aria-label', 'Command pattern to exclude');
+      input.value = dialog ? dialog.exclude || '' : '';
+      input.disabled = !!v.excludeLocked;
+      const add = button('cl-action', 'Exclude');
+      add.type = 'submit';
+      add.disabled = !!v.excludeLocked || !!saving || !input.value.trim();
+      if (saving === 'exclude') add.setAttribute('aria-busy', 'true');
+      input.addEventListener('input', () => { if (dialog) dialog.exclude = input.value; add.disabled = !!v.excludeLocked || !!saving || !input.value.trim(); });
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const pattern = input.value.trim();
+        if (pattern && !v.excludeLocked) sandboxEdit({ excludeCommand: pattern }, 'exclude');
+      });
+      form.append(input, add);
+      ex.append(form);
       out.push(mode, over, ex);
-      if (v.dependencies.errors.length || v.dependencies.warnings.length) {
-        const dep = section('Dependencies');
-        const ul = el('ul', 'cl-list');
-        for (const e of v.dependencies.errors) ul.append(el('li', 'warn', e));
-        for (const w of v.dependencies.warnings) ul.append(el('li', '', w));
-        dep.append(ul);
-        out.push(dep);
-      }
+      if (!v.depsFirst && hasDeps) out.push(depsOf());
       if (v.managedDomains) out.push(el('p', 'cl-help', 'The allowed domains are set by a higher-priority configuration.'));
       if (v.restrictions.length) {
         const r = section('Restrictions');
@@ -543,37 +765,252 @@
       }
       return out;
     }
+
+    /* ---------- Skills ---------- */
+
+    function skillEdit(row, state) {
+      if (!dialog || dialog.saving) return;
+      dialog.saving = row.key;
+      dialog.menu = '';
+      dialog.result = null;
+      paintDialog();
+      change('skill', { name: row.key, state }).then((data) => {
+        if (!dialog || dialog.kind !== 'skills') return;
+        dialog.saving = '';
+        if (data && Array.isArray(data.skills)) dialog.data = data;
+        dialog.result = data && data.pending ? { text: String(data.notice || ''), warn: true } : { text: `${row.name}: ${SKILL_STATES[state]}`, quiet: true };
+        paintDialog();
+      }, (err) => {
+        if (!dialog || dialog.kind !== 'skills') return;
+        dialog.saving = '';
+        dialog.result = { text: `The change may not be saved: ${String(err.message || 'failed').split('\n')[0]}`, warn: true };
+        paintDialog();
+        post({ type: 'claudeDialog', kind: 'skills', seq: dialog.seq, again: true });
+      });
+    }
     function drawSkills(d) {
       const rows = skillRows(d);
       if (!rows.length) return [el('p', 'cl-dialog-message', 'No skills in this session.')];
+      const out = [];
+      if (dialog && dialog.result) out.push(statusLine(dialog.result.text, `cl-done${dialog.result.warn ? ' warn' : ''}${dialog.result.quiet ? ' quiet' : ''}`));
       const list = el('div', 'cl-skill-list');
       for (const r of rows) {
         const line = el('div', 'cl-skill');
         const words = el('div', 'cl-skill-words');
         words.append(el('span', 'cl-skill-name', r.name), el('span', 'cl-skill-desc', r.description), el('span', 'cl-skill-source', r.source));
-        const state = el('span', `cl-skill-state${r.locked ? ' locked' : ''}`);
-        if (r.locked) state.append(icon('lock'));
-        state.append(document.createTextNode(r.state));
-        state.title = r.title;
-        line.append(words, state);
+        line.append(words);
+        if (r.locked) {
+          const state = el('span', 'cl-skill-state locked');
+          state.append(icon('lock'), document.createTextNode(r.state));
+          state.title = r.title;
+          state.setAttribute('aria-label', `${r.name}: ${r.title}`);
+          line.append(state);
+        } else {
+          const holder = el('span', 'cl-skill-pick');
+          const busy = dialog && dialog.saving === r.key;
+          const b = button('cl-skill-state', null, () => { if (dialog && !dialog.saving) { dialog.menu = dialog.menu === r.key ? '' : r.key; paintDialog(); } });
+          b.append(document.createTextNode(busy ? 'Saving…' : r.label));
+          if (!busy) b.append(icon('chevron-down'));
+          b.title = r.title;
+          b.setAttribute('aria-label', `${r.name}: ${r.label}`);
+          b.setAttribute('aria-haspopup', 'menu');
+          b.setAttribute('aria-expanded', dialog && dialog.menu === r.key ? 'true' : 'false');
+          b.disabled = !!(dialog && dialog.saving);
+          holder.append(b);
+          if (dialog && dialog.menu === r.key) {
+            const menu = el('div', 'cl-menu');
+            menu.setAttribute('role', 'menu');
+            for (const s of SKILL_ORDER) {
+              const item = button(`cl-menu-item${s === r.stateId ? ' selected' : ''}`, null, () => { if (s !== r.stateId) skillEdit(r, s); else { dialog.menu = ''; paintDialog(); } });
+              item.setAttribute('role', 'menuitemradio');
+              item.setAttribute('aria-checked', s === r.stateId ? 'true' : 'false');
+              const words2 = el('span', 'cl-menu-words');
+              words2.append(el('span', 'cl-menu-label', SKILL_STATES[s]), el('span', 'cl-menu-note', SKILL_NOTES[s]));
+              const mark = el('span', 'cl-option-mark');
+              if (s === r.stateId) mark.append(icon('check'));
+              item.append(words2, mark);
+              menu.append(item);
+            }
+            holder.append(menu);
+          }
+          line.append(holder);
+        }
         list.append(line);
       }
-      return [readOnly('skills'), list];
+      out.push(list);
+      return out;
+    }
+
+    /* ---------- Plugins ---------- */
+
+    /* The Plugins dialog's state beside its data: what each row is doing, the install scope a row asks for, the box
+       over the dialog, the notice to restart, and the line a row leaves. */
+    const plug = () => dialog.plugins || (dialog.plugins = { busy: new Map(), scopeFor: '', box: null, restart: false, rowNote: null });
+    function listed(data) {
+      if (!dialog || !data || typeof data !== 'object') return;
+      dialog.data = { ...(dialog.data || {}), installed: Array.isArray(data.installed) ? data.installed : [], marketplaces: Array.isArray(data.marketplaces) ? data.marketplaces : (dialog.data && dialog.data.marketplaces) || [] };
+    }
+    /* After a change: the list it read back, and the box that says the session could not load its plugins again. */
+    function afterChange(data) {
+      if (!dialog || dialog.kind !== 'plugins') return;
+      listed(data);
+      const r = data && data.reload;
+      if (r && Number(r.failed) > 0) { plug().restart = true; reloadBox(); }
+      paintDialog();
+    }
+    function refreshList() {
+      return change('pluginList').then((data) => { listed(data); paintDialog(); }, () => {});
+    }
+    function reloadBox() {
+      plug().box = { title: 'Reload plugins', message: "This session couldn't reload its plugins.", detail: [], closeLabel: 'Cancel',
+        actions: [{ label: 'Try again', primary: true, run: () => { plug().box = null; paintDialog(); change('pluginReload').then((r) => { if (r && Number(r.failed) > 0) reloadBox(); else plug().restart = false; paintDialog(); }, () => { reloadBox(); paintDialog(); }); } },
+          { label: 'Restart Claude', run: () => restartClaude() }] };
+    }
+    function restartClaude() {
+      const p = plug();
+      p.box = null;
+      p.restarting = true;
+      paintDialog();
+      change('restart').then(() => { p.restarting = false; p.restart = false; paintDialog(); refreshList(); },
+        (err) => { p.restarting = false; p.box = { title: "Claude Code couldn't be restarted.", message: String(err.message || '').split('\n')[0], detail: [], actions: [], closeLabel: 'Close' }; paintDialog(); });
+    }
+    /* A step of a failure box's button. */
+    function step(s, action, error) {
+      const p = plug();
+      if (s.kind === 'copy-error') { copyText(error && error.message); return; }
+      p.box = null;
+      if (s.kind === 'refresh-list') { refreshList(); return; }
+      if (s.kind === 'retry') { if (action.kind === 'install') install(action.row, action.scope); else toggle(action.row, action.enabled, action.scope); return; }
+      if (s.kind === 'offer-install') { dialog.tab = 'plugins'; dialog.query = ''; p.scopeFor = s.id; paintDialog(); return; }
+      if (s.kind === 'set-enabled') {
+        const run = async () => {
+          for (const x of s.plugins) await change('pluginEnable', { id: x.id, enabled: s.enabled, ...(x.scope ? { scope: x.scope } : {}) });
+        };
+        p.busy.set(action.id, 'Working…');
+        paintDialog();
+        run().then(() => change('pluginList').then(afterChange, () => {}), (err) => failed({ ...action, enabled: s.enabled }, err)).finally(() => { p.busy.delete(action.id); paintDialog(); });
+      }
+    }
+    function failed(action, err) {
+      const t = pluginTabs(dialog && dialog.data, '', cwds());
+      const installable = (dep) => { const hitRow = t.available.find((a) => a.id === dep || pluginName(a.id) === pluginName(dep)); return hitRow ? hitRow.id : ''; };
+      const spec = failureBox(action, err, installable);
+      plug().box = { ...spec, actions: spec.buttons.map((b) => ({ label: b.label, primary: b.primary, run: () => step(b.step, action, err) })) };
+      refreshList();
+      paintDialog();
+    }
+    function toggle(row, enabled, scope) {
+      const p = plug();
+      if (p.busy.size) return;
+      p.busy.set(row.id, 'Working…');
+      p.rowNote = null;
+      paintDialog();
+      change('pluginEnable', { id: row.id, enabled, ...(scope ? { scope } : {}) }).then(afterChange,
+        (err) => failed({ kind: 'set-enabled', id: row.id, enabled, scope, row }, err)).finally(() => { p.busy.delete(row.id); paintDialog(); });
+    }
+    function install(row, scope) {
+      const p = plug();
+      if (p.busy.size) return;
+      p.scopeFor = '';
+      p.busy.set(`install ${row.id}`, 'Installing…');
+      paintDialog();
+      change('pluginInstall', { id: row.id, scope }).then(afterChange,
+        (err) => failed({ kind: 'install', id: row.id, scope, row }, err)).finally(() => { p.busy.delete(`install ${row.id}`); paintDialog(); });
+    }
+    function uninstallAt(row, scope, keepData) {
+      const p = plug();
+      p.box = null;
+      p.busy.set(row.id, 'Uninstalling…');
+      paintDialog();
+      change('pluginUninstall', { id: row.id, scope, keepData }).then(async (data) => {
+        afterChange(data);
+        /* A local copy that was off: off it stays for the user where another install or the team turns it on. */
+        if (scope === 'local' && !row.enabled) {
+          const still = (Array.isArray(data && data.installed) ? data.installed : []).filter((x) => x.id === row.id);
+          if (still.length ? still.some((x) => x.enabled === true) : row.projectEnabled) {
+            try { afterChange(await change('pluginEnable', { id: row.id, enabled: false, scope: 'local' })); } catch (err) {
+              p.box = { title: "This plugin was uninstalled, but it's still on for you.", message: 'Another installation or your team\'s settings turn it on, and turning it off just for you didn\'t work.',
+                detail: [pluginName(row.id)], closeLabel: 'Cancel', actions: [{ label: 'Disable for me', primary: true, run: () => { p.box = null; toggle(row, false, 'local'); } }, { label: 'Copy error', run: () => copyText(err.message) }] };
+            }
+          }
+        }
+      }, (err) => {
+        p.box = err && err.code === 'refused'
+          ? { title: "This plugin can't be uninstalled here.", message: String(err.message || '').split('\n')[0], detail: [pluginName(row.id)], actions: [], closeLabel: 'Close' }
+          : { title: "This plugin wasn't uninstalled.", message: 'Try again, or copy the error to see what happened.', detail: [pluginName(row.id)], closeLabel: 'Cancel',
+            actions: [{ label: 'Try again', primary: true, run: () => uninstallAt(row, scope, keepData) }, { label: 'Copy error', run: () => copyText(err.message) }] };
+        refreshList();
+      }).finally(() => { p.busy.delete(row.id); paintDialog(); });
+    }
+    function uninstall(row) {
+      const p = plug();
+      if (p.busy.size) return;
+      const ask = uninstallAsk(row);
+      if (ask && ask.kind === 'cannot-uninstall') { p.box = { ...ask, actions: [], closeLabel: 'Close' }; paintDialog(); return; }
+      if (ask) {
+        const team = ((dialog.data && dialog.data.installed) || []).find((x) => x.id === row.id && x.scope === 'project');
+        p.box = { ...ask, closeLabel: 'Cancel', actions: [...(row.enabled ? [{ label: 'Disable for me', primary: true, run: () => { p.box = null; toggle(row, false, 'local'); } }] : []),
+          ...(team ? [{ label: 'Uninstall for everyone', primary: false, run: () => uninstallAt(row, 'project', true) }] : [])] };
+        paintDialog();
+        return;
+      }
+      p.busy.set(row.id, 'Uninstalling…');
+      paintDialog();
+      change('pluginList', { id: row.id }).then((data) => {
+        const rows = (Array.isArray(data && data.installed) ? data.installed : []).filter((x) => x.id === row.id);
+        const at = rows.length <= 1 ? rows.find((x) => x.scope === row.scope) : null;
+        const only = rows.length === 1 && !!at;
+        p.busy.delete(row.id);
+        const saved = savedDataAsk(row, at);
+        if (saved) {
+          p.box = { ...saved, detail: [], closeLabel: 'Cancel', actions: [{ label: 'Uninstall and keep data', primary: true, run: () => uninstallAt(row, row.scope, true) },
+            { label: 'Uninstall and delete data', primary: false, run: () => uninstallAt(row, row.scope, false) }] };
+          paintDialog();
+          return;
+        }
+        uninstallAt(row, row.scope, !only);
+      }, () => {
+        p.busy.delete(row.id);
+        p.box = { title: `Uninstall ${pluginName(row.id)}?`, message: 'It may have saved data.', detail: [], closeLabel: 'Cancel',
+          actions: [{ label: 'Uninstall and keep data', primary: true, run: () => uninstallAt(row, row.scope, true) }, { label: 'Uninstall and delete data', primary: false, run: () => uninstallAt(row, row.scope, false) }] };
+        paintDialog();
+      });
+    }
+    function drawBox(b) {
+      const cover = el('div', 'cl-subcover');
+      const box = el('div', 'cl-subbox');
+      box.setAttribute('role', 'alertdialog');
+      box.setAttribute('aria-label', b.title);
+      box.append(el('h3', 'cl-subtitle', b.title));
+      for (const [i, line] of (b.detail || []).filter(Boolean).entries()) box.append(el('p', `cl-detail${i > 0 ? ' boxed' : ''}`, line));
+      if (b.message) box.append(el('p', 'cl-submessage', b.message));
+      const actions = el('div', 'cl-subactions');
+      const anyPrimary = (b.actions || []).some((a) => a.primary !== undefined);
+      (b.actions || []).forEach((a, i) => actions.append(button(`cl-subbutton${a.primary === true || (!anyPrimary && i === 0) ? ' primary' : ''}`, a.label, () => a.run())));
+      actions.append(button(`cl-subbutton${(b.actions || []).some((a, i) => a.primary === true || (!anyPrimary && i === 0)) ? '' : ' primary'}`, b.closeLabel || 'Cancel', () => { plug().box = null; paintDialog(); }));
+      box.append(actions);
+      cover.append(box);
+      return cover;
     }
     function drawPlugins(d) {
-      const t = pluginTabs(d, dialog ? dialog.query : '');
+      const p = plug();
+      const t = pluginTabs(d, dialog ? dialog.query : '', cwds());
       const tab = dialog ? dialog.tab : 'plugins';
+      const out = [];
+      if (p.restart) {
+        const n = el('div', 'cl-restart');
+        n.append(statusLine('Restart Claude to apply plugin changes', 'cl-restart-text'), button('cl-action primary', p.restarting ? 'Restarting…' : 'Restart', () => restartClaude()));
+        out.push(n);
+      }
       const bar = el('div', 'cl-tabs');
       bar.setAttribute('role', 'tablist');
       for (const [id, label, count] of [['plugins', 'Plugins', t.counts.plugins], ['builtin', 'Built-in', t.counts.builtin], ['marketplaces', 'Marketplaces', t.counts.marketplaces]]) {
-        const b = el('button', `cl-tab${tab === id ? ' active' : ''}`);
-        b.type = 'button';
+        const b = button(`cl-tab${tab === id ? ' active' : ''}`, null, () => { if (dialog) { dialog.tab = id; paintDialog(); } });
         b.setAttribute('role', 'tab');
         b.setAttribute('aria-selected', tab === id ? 'true' : 'false');
         b.dataset.tab = id;
         b.append(document.createTextNode(label));
         if (count > 0) b.append(el('span', 'cl-tab-count', String(count)));
-        b.addEventListener('click', () => { if (dialog) { dialog.tab = id; paintDialog(); } });
         bar.append(b);
       }
       const search = el('input', 'cl-search');
@@ -589,19 +1026,77 @@
         const again = dialog.content.querySelector('.cl-search');
         if (again) { again.focus(); try { again.setSelectionRange(keep, keep); } catch (_) { /* not a text box */ } }
       });
-      const out = [readOnly('plugins'), bar, search];
-      const pluginRow = (p) => {
+      out.push(bar, search);
+      const busyAny = p.busy.size > 0 || !!p.restarting;
+      const pluginRow = (r) => {
         const li = el('li', 'cl-plugin');
+        li.dataset.installedId = r.id;
         const top = el('div', 'cl-plugin-top');
-        const state = el('span', `cl-switch${p.enabled ? ' on' : ''}`);
-        state.setAttribute('role', 'switch');
-        state.setAttribute('aria-checked', p.enabled ? 'true' : 'false');
-        state.setAttribute('aria-disabled', 'true');
-        state.title = `${p.enabled ? 'On' : 'Off'}. ${READ_ONLY.plugins}`;
-        top.append(el('span', 'cl-plugin-name', p.name), state);
+        const busy = p.busy.get(r.id);
+        const name = el('span', `cl-plugin-name${r.enabled ? '' : ' off'}`, r.name);
+        if (busy) { const w = el('span', 'cl-plugin-busy', busy); w.setAttribute('role', 'status'); name.append(w); }
+        const acts = el('span', 'cl-plugin-actions');
+        acts.append(switchOf({ on: r.enabled, label: `Enable ${r.name}`, locked: r.lockText, busy: busyAny,
+          onToggle: (want) => toggle(r, want) }));
+        if (!r.builtin) {
+          const more = button('cl-icon-btn', null, () => { p.menu = p.menu === r.id ? '' : r.id; paintDialog(); });
+          more.title = 'More actions';
+          more.setAttribute('aria-label', `Actions for ${r.name}`);
+          more.setAttribute('aria-haspopup', 'menu');
+          more.setAttribute('aria-expanded', p.menu === r.id ? 'true' : 'false');
+          more.disabled = busyAny;
+          more.append(icon('ellipsis'));
+          acts.append(more);
+          if (p.menu === r.id) {
+            const menu = el('div', 'cl-menu');
+            menu.setAttribute('role', 'menu');
+            const item = button(`cl-menu-item${r.uninstallable ? ' danger' : ' off'}`, null, () => { p.menu = ''; uninstall(r); });
+            item.setAttribute('role', 'menuitem');
+            const words = el('span', 'cl-menu-words');
+            words.append(el('span', 'cl-menu-label', 'Uninstall'));
+            if (!r.uninstallable) words.append(el('span', 'cl-menu-note', r.scope === 'managed' ? 'Managed by your organization' : r.otherProject ? 'Installed for another project' : 'Loaded from a folder'));
+            item.append(words);
+            menu.append(item);
+            acts.append(menu);
+          }
+        }
+        top.append(name, acts);
         li.append(top);
-        if (p.summary) li.append(el('div', 'cl-plugin-desc', p.summary));
-        if (p.from) li.append(el('div', 'cl-plugin-from', p.from));
+        if (r.from) li.append(el('div', 'cl-plugin-from', r.from));
+        if (r.summary) li.append(el('div', 'cl-plugin-desc', r.summary));
+        if (r.meta) li.append(el('div', 'cl-plugin-from', r.meta));
+        return li;
+      };
+      const availableRow = (a) => {
+        const li = el('li', 'cl-plugin');
+        li.dataset.availableId = a.id;
+        const top = el('div', 'cl-plugin-top');
+        top.append(el('span', 'cl-plugin-name', a.name));
+        const installing = p.busy.get(`install ${a.id}`);
+        if (p.scopeFor !== a.id) {
+          const b = button('cl-action primary', installing || 'Install', () => { p.scopeFor = a.id; paintDialog(); });
+          b.setAttribute('aria-label', installing ? `Installing ${a.name}` : `Install ${a.name} ${a.from}`);
+          b.disabled = busyAny;
+          top.append(b);
+        }
+        li.append(top);
+        if (a.description) li.append(el('div', 'cl-plugin-desc', a.description));
+        if (a.from) li.append(el('div', 'cl-plugin-from', a.from));
+        if (p.scopeFor === a.id) {
+          const pick = el('div', 'cl-scope-step');
+          pick.setAttribute('role', 'group');
+          pick.setAttribute('aria-label', `Install ${a.name} ${a.from}`);
+          pick.append(el('div', 'cl-scope-caution', INSTALL_CAUTION));
+          for (const s of INSTALL_SCOPES) {
+            const o = button('cl-option', null, () => install(a, s.scope));
+            const words = el('div', 'cl-option-words');
+            words.append(el('span', 'cl-option-label', s.label), el('span', 'cl-option-desc', s.description));
+            o.append(words);
+            pick.append(o);
+          }
+          pick.append(button('cl-text-btn', 'Cancel', () => { p.scopeFor = ''; paintDialog(); }));
+          li.append(pick);
+        }
         return li;
       };
       const list = (rows, draw) => { const ul = el('ul', 'cl-plugin-list'); for (const r of rows) ul.append(draw(r)); return ul; };
@@ -609,24 +1104,12 @@
         const inst = section('Installed');
         inst.append(t.installed.length ? list(t.installed, pluginRow) : el('p', 'cl-help', dialog && dialog.query ? 'No matching plugins' : 'No plugins installed'));
         out.push(inst);
-        if (t.counts.builtin && !(dialog && dialog.query)) {
-          const all = el('button', 'cl-text-btn', `All ${t.counts.builtin} built-in plugins ›`);
-          all.type = 'button';
-          all.addEventListener('click', () => { if (dialog) { dialog.tab = 'builtin'; paintDialog(); } });
-          out.push(all);
-        }
+        if (t.counts.builtin && !(dialog && dialog.query)) out.push(button('cl-text-btn', `All ${t.counts.builtin} built-in ${t.counts.builtin === 1 ? 'plugin' : 'plugins'} ›`, () => { if (dialog) { dialog.tab = 'builtin'; paintDialog(); } }));
         const avail = section('Available');
         if (dialog && dialog.loadingMore) avail.append(el('p', 'cl-help', 'Loading available plugins…'));
         else if (d && d.availableError) avail.append(el('p', 'cl-help warn', `Couldn’t list the available plugins: ${d.availableError}`));
-        else if (t.available.length) {
-          avail.append(list(t.available, (p) => {
-            const li = el('li', 'cl-plugin');
-            li.append(el('span', 'cl-plugin-name', p.name));
-            if (p.description) li.append(el('div', 'cl-plugin-desc', p.description));
-            if (p.from) li.append(el('div', 'cl-plugin-from', p.from));
-            return li;
-          }));
-        } else avail.append(el('p', 'cl-help', 'No other plugins in your marketplaces'));
+        else if (t.available.length) avail.append(list(t.available, availableRow));
+        else avail.append(el('p', 'cl-help', 'No other plugins in your marketplaces'));
         out.push(avail);
       } else if (tab === 'builtin') {
         out.push(t.builtin.length ? list(t.builtin, pluginRow) : el('p', 'cl-help', 'No built-in plugins in this session'));
@@ -640,6 +1123,7 @@
         if (d && d.marketplacesError) out.push(el('p', 'cl-help warn', d.marketplacesError));
       }
       if (d && d.error) out.unshift(el('p', 'cl-dialog-message warn', `${FAILED.plugins} ${d.error}`));
+      if (p.box) out.push(drawBox(p.box));
       return out;
     }
     function paintDialog() {
@@ -652,13 +1136,19 @@
       else if (kind === 'sandbox') parts = drawSandbox(data);
       else if (kind === 'skills') parts = drawSkills(data);
       else parts = drawPlugins(data);
+      const focused = document.activeElement;
+      const keep = focused && focused.classList && focused.classList.contains('cl-input') ? { cls: 'cl-input', at: focused.selectionStart } : null;
       dialog.content.replaceChildren(...parts);
+      if (keep) { const again = dialog.content.querySelector(`.${keep.cls}`); if (again && !again.disabled) { again.focus(); try { again.setSelectionRange(keep.at, keep.at); } catch (_) { /* not a text box */ } } }
     }
     function onDialogData(m) {
       if (!dialog || m.kind !== dialog.kind || Number(m.seq) !== dialog.seq) return;
       if (m.state === 'more') {
         dialog.loadingMore = false;
         if (dialog.data && m.data && typeof m.data === 'object') dialog.data = { ...dialog.data, available: m.data.available || [], ...(m.data.error ? { availableError: m.data.error } : {}) };
+      } else if (m.again === true) {
+        /* Read again after a change that failed: the data, keeping the line that says why. */
+        if (m.data && typeof m.data === 'object' && !m.data.error) dialog.data = m.data;
       } else {
         dialog.error = m.error ? String(m.error) : (m.data && m.data.error && dialog.kind !== 'plugins' ? String(m.data.error) : '');
         dialog.data = m.data && typeof m.data === 'object' ? m.data : null;
@@ -667,7 +1157,7 @@
       paintDialog();
     }
 
-    const TYPES = new Set(['claudeChanges', 'claudeCache', 'claudeAuto', 'claudeDialog', 'claudeOpenDialog']);
+    const TYPES = new Set(['claudeChanges', 'claudeCache', 'claudeAuto', 'claudeDialog', 'claudeOpenDialog', 'claudeOpDone']);
     post({ type: 'claudeReady' });
     return {
       handles: (type) => TYPES.has(type),
@@ -688,6 +1178,7 @@
           paintOffer();
         } else if (m.type === 'claudeOpenDialog') openDialog(String(m.kind || ''));
         else if (m.type === 'claudeDialog') onDialogData(m);
+        else if (m.type === 'claudeOpDone') changed(m);
       },
       /* The permission mode changed: the offer may show or go. */
       modeChanged: () => paintOffer(),
@@ -702,5 +1193,6 @@
   }
 
   return { cacheWindow, idleText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
-    autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, pluginTabs, READ_ONLY, TITLES, create };
+    autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
+    INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
 }));

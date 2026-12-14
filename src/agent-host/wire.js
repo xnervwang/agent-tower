@@ -73,12 +73,25 @@ function write(socket, msg, limit = 0) {
 }
 
 /* An error as it crosses the line: its message and the fields the chat pages read (an EngineError's code, an
-   OpenCodeError's code and kind, notKept's engine and temporary). */
-const FIELDS = ['code', 'kind', 'engine', 'temporary', 'side'];
+   OpenCodeError's code and kind, notKept's engine and temporary, and a Claude Code plugin write's `failure`, the
+   program's account of why it failed, which the Plugins dialog's answers are drawn from). */
+const FIELDS = ['code', 'kind', 'engine', 'temporary', 'side', 'failure'];
+/* The most of a field that is an object, as JSON. */
+const OBJECT_MAX = 64 * 1024;
+/* A plain object's JSON copy, or undefined for anything else or one too large. */
+function plainCopy(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.getPrototypeOf(v) !== Object.prototype) return undefined;
+  try {
+    const j = JSON.stringify(v);
+    return j.length <= OBJECT_MAX ? JSON.parse(j) : undefined;
+  } catch (_) { return undefined; }
+}
 function errorOut(e) {
   const out = { message: String((e && e.message) || e || 'failed'), name: String((e && e.name) || 'Error') };
   for (const k of FIELDS) {
-    if (e && e[k] !== undefined && (typeof e[k] === 'string' || typeof e[k] === 'number' || typeof e[k] === 'boolean')) out[k] = e[k];
+    if (!e || e[k] === undefined) continue;
+    if (typeof e[k] === 'string' || typeof e[k] === 'number' || typeof e[k] === 'boolean') out[k] = e[k];
+    else { const copy = plainCopy(e[k]); if (copy !== undefined) out[k] = copy; }
   }
   return out;
 }
