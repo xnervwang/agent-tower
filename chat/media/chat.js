@@ -3076,6 +3076,15 @@
     if (src) box.append(el('span', 'image-note-path', src));
     return box;
   }
+  /* An image a Codex conversation's page cannot show is a grey block in its place, as on Codex's own page; the other
+     pages say why, as Claude Code Plus does. */
+  function imageBlank(src) {
+    const box = el('span', 'image-blank');
+    box.title = src;
+    box.setAttribute('role', 'img');
+    box.setAttribute('aria-label', 'Image not shown');
+    return box;
+  }
   const loadingNote = (img) => (img.previousElementSibling && img.previousElementSibling.classList.contains('image-loading') ? img.previousElementSibling : null);
   function drawImage(img, src) {
     const got = imageCache.get(src);
@@ -3087,7 +3096,7 @@
     const note = loadingNote(img);
     if (note) note.remove();
     if (got.state === 'ok') { img.hidden = false; img.src = got.url; img.title = img.alt || src; }
-    else img.replaceWith(imageNote(src, got.reason));
+    else img.replaceWith(AGENT === 'Codex' ? imageBlank(src) : imageNote(src, got.reason));
   }
   function imageLate(id) {
     const src = imageWaiting.get(id);

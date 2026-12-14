@@ -2252,6 +2252,15 @@ button.iv-ctl[hidden] {
 #imageView:focus {
   outline: none;
 }
+/* An image a Codex conversation's page cannot show (chat.js imageBlank): a grey block, as on Codex's own page. */
+.image-blank {
+  display: block;
+  width: min(100%, 200px);
+  height: 120px;
+  margin: 6px 0;
+  border-radius: 8px;
+  background: var(--vscode-textCodeBlock-background, var(--pill));
+}
 /* An image that loads or cannot be shown: what is happening, then its path in the editor's font, dimmed. */
 .image-missing {
   display: block;

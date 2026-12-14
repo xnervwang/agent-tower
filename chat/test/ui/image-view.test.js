@@ -107,3 +107,32 @@ test('the extension saves the image the view shows where the user picks, checked
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('an image a Codex page cannot show is a grey block; the other pages say why; a Codex page reads images up to 32 MB', async () => {
+  assert.match(PAGE, /else img\.replaceWith\(AGENT === 'Codex' \? imageBlank\(src\) : imageNote\(src, got\.reason\)\);/);
+  assert.match(CSS, /\.image-blank \{[^}]*height: 120px;[^}]*border-radius: 8px;[^}]*background: var\(--vscode-textCodeBlock-background, var\(--pill\)\);/);
+  const { MAX_BYTES, CODEX_MAX_BYTES, loadImage } = require('../../src/host/reply-images');
+  assert.equal(MAX_BYTES, 8 * 1024 * 1024, "Claude Code Plus's limit for the other pages");
+  assert.equal(CODEX_MAX_BYTES, 32 * 1024 * 1024);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-image-size-'));
+  try {
+    const big = path.join(dir, 'chart.png');
+    const png = Buffer.from(PNG.split(',')[1], 'base64');
+    fs.writeFileSync(big, Buffer.concat([png, Buffer.alloc(MAX_BYTES + 1024)]));
+    assert.match((await loadImage(big)).reason, /over the 8 MB limit for images/);
+    assert.equal((await loadImage(big, { maxBytes: CODEX_MAX_BYTES })).ok, true, 'a 9 MB image on a Codex page');
+    assert.match((await loadImage(big, { maxBytes: 1e12 })).reason || 'shown', /shown/, 'no more than the Codex limit');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  const vscode = createFakeVscode();
+  const panel = createFakePanel();
+  const conversation = createFakeConversation({ turns: [] });
+  conversation.engine = 'codex';
+  const asked = [];
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {}, loadImage: async (src, o) => { asked.push([src, o]); return { ok: false, reason: 'x' }; } });
+  try {
+    panel.fromPage({ type: 'ready' });
+    panel.fromPage({ type: 'image', id: 'img1', src: '/w/a.png' });
+    await settle();
+    assert.deepEqual(asked, [['/w/a.png', { maxBytes: CODEX_MAX_BYTES }]]);
+  } finally { chat.dispose(); }
+});

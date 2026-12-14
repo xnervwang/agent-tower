@@ -15,7 +15,11 @@ const fs = require('fs');
 const path = require('path');
 const { fileURLToPath } = require('url');
 
+/* Each image is read whole into the extension host and sent to the page as a data: URL a third larger, which the page
+   keeps while it shows it: MAX_BYTES, Claude Code Plus's limit, keeps that bounded. A Codex conversation's page takes
+   images up to CODEX_MAX_BYTES, as Codex's own page shows ones over MAX_BYTES. */
 const MAX_BYTES = 8 * 1024 * 1024;
+const CODEX_MAX_BYTES = 32 * 1024 * 1024;
 const BY_EXTENSION = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' });
 const NAMES = 'a PNG, JPEG, GIF, WebP or SVG image';
 /* An SVG file has no fixed first bytes: an svg element at the start, after an optional XML declaration, doctype or
@@ -41,14 +45,15 @@ function fileOf(src, platform = process.platform) {
 }
 
 /* The page shows `reason` where the image would be. */
-async function loadImage(src, { platform = process.platform } = {}) {
+async function loadImage(src, { platform = process.platform, maxBytes = MAX_BYTES } = {}) {
+  const max = Number.isFinite(maxBytes) && maxBytes > 0 ? Math.min(maxBytes, CODEX_MAX_BYTES) : MAX_BYTES;
   const file = fileOf(src, platform);
   if (!file) return { ok: false, reason: 'Only an absolute path or a file:// address is shown as an image.' };
   if (!BY_EXTENSION[path.extname(file).toLowerCase()]) return { ok: false, reason: 'The file name does not end in .png, .jpg, .jpeg, .gif, .webp or .svg.' };
   let st;
   try { st = await fs.promises.stat(file); } catch (_) { return { ok: false, reason: 'There is no such file.' }; }
   if (!st.isFile()) return { ok: false, reason: 'This is not a file.' };
-  if (st.size > MAX_BYTES) return { ok: false, reason: `The file is ${(st.size / 1048576).toFixed(1)} MB, over the ${MAX_BYTES / 1048576} MB limit for images.` };
+  if (st.size > max) return { ok: false, reason: `The file is ${(st.size / 1048576).toFixed(1)} MB, over the ${max / 1048576} MB limit for images.` };
   let buf;
   try { buf = await fs.promises.readFile(file); } catch (e) { return { ok: false, reason: `The file could not be read (${(e && e.code) || 'error'}).` }; }
   const type = sniff(buf);
@@ -61,10 +66,10 @@ async function loadImage(src, { platform = process.platform } = {}) {
 const EXT_OF = Object.freeze({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' });
 function imageBytes(dataUrl) {
   const m = /^data:(image\/(?:png|jpeg|gif|webp|svg\+xml));base64,([A-Za-z0-9+/=]+)$/i.exec(typeof dataUrl === 'string' ? dataUrl : '');
-  if (!m || m[2].length > Math.ceil(MAX_BYTES * 4 / 3) + 4) return null;
+  if (!m || m[2].length > Math.ceil(CODEX_MAX_BYTES * 4 / 3) + 4) return null;
   const bytes = Buffer.from(m[2], 'base64');
   const type = sniff(bytes);
   return type && type === m[1].toLowerCase() ? { bytes, ext: EXT_OF[type] } : null;
 }
 
-module.exports = { loadImage, sniff, fileOf, imageBytes, MAX_BYTES };
+module.exports = { loadImage, sniff, fileOf, imageBytes, MAX_BYTES, CODEX_MAX_BYTES };

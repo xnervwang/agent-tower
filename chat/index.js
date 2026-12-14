@@ -651,7 +651,7 @@ function start(context, log, gate, channel, core) {
       info: () => infoRows(entry.id),
       sound,
       view,
-      loadImage: (src) => loadImage(src),
+      loadImage: (src, o) => loadImage(src, o),
       replyImages,
       connectProvider: () => connectProvider(),
       composer: composerSettings,
@@ -731,7 +731,7 @@ function start(context, log, gate, channel, core) {
     makePanel: (opts) => new (require('./src/ui/chat-panel').ChatPanel)({
       ...opts,
       extensionUri: context.extensionUri,
-      loadImage: (src) => loadImage(src),
+      loadImage: (src, o) => loadImage(src, o),
       replyImages,
       readRange: (file, from, to) => {
         const doc = (vscode.workspace.textDocuments || []).find((d) => d.uri.scheme === 'file' && d.uri.fsPath === file);

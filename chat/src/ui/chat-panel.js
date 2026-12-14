@@ -182,7 +182,7 @@ const FLUSH_MS = 16;
 const CHILD_FLUSH_MS = 200;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
-const { imageBytes } = require('../host/reply-images');
+const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 /* How often the agent map asks an engine in the conversation host for its goal and wake-ups again, besides when they
    change. */
 const MAP_ASK_MS = 5000;
@@ -1396,7 +1396,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         const id = String(msg.id || '').slice(0, 40);
         const src = String(msg.src || '').slice(0, 4096);
         if (!id || !this.drawsImages()) break;
-        Promise.resolve().then(() => this.loadImage(src)).then(
+        Promise.resolve().then(() => this.loadImage(src, this.conversation && this.conversation.engine === 'codex' ? { maxBytes: CODEX_MAX_BYTES } : {})).then(
           (r) => this.post(r && r.ok ? { type: 'image', id, ok: true, dataUrl: r.dataUrl } : { type: 'image', id, ok: false, reason: (r && r.reason) || 'The image could not be read.' }),
           (err) => this.post({ type: 'image', id, ok: false, reason: (err && err.message) || String(err) }));
         break;
