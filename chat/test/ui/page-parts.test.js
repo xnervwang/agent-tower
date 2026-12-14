@@ -58,7 +58,7 @@ test('the panel names the parts turned off with the view, and drops what is not 
 
 test('the page puts the names on its body, and chat.css hides each part they name', () => {
   assert.match(PAGE, /\} else if \(m\.type === 'parts'\) \{[\s\S]{0,200}document\.body\.dataset\.off = /);
-  for (const [name, selector] of [['timestamps', '.meta .time'], ['turnFigures', '.figures'], ['replyDuration', '.figures .dur'], ['conversationNavigation', '#rail'],
+  for (const [name, selector] of [['timestamps', '.meta .time'], ['timestamps', '.reasoning > summary > .time'], ['turnFigures', '.figures'], ['replyDuration', '.figures .dur'], ['conversationNavigation', '#rail'],
     ['infoButton', '#infoBtn'], ['chimeButton', '#sound'], ['lowContextOutline', '.ring.low'], ['userMessageEdge', '.msg.user .user-box'], ['contextMeter', '#ring']]) {
     assert.ok(CSS.includes(`body[data-off~="${name}"] ${selector}`), `${name} hides ${selector}`);
   }

@@ -4012,8 +4012,10 @@ body.read-only #welcome {
 
 /* ---------- parts of the page a setting turns off (chat.js puts their names in body[data-off]) ---------- */
 
-/* agentTower.chat.timestamps: the times, and each row's delay after the message. */
+/* agentTower.chat.timestamps: the times, those of the rows that fold (thinking, a notice) among them, and each row's
+   delay after the message. */
 body[data-off~="timestamps"] .meta .time,
+body[data-off~="timestamps"] .reasoning > summary > .time,
 body[data-off~="timestamps"] #pinned > .time,
 body[data-off~="timestamps"] .elapsed {
   display: none;
