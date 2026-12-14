@@ -5,7 +5,8 @@
 'use strict';
 /*
  * The Codex engine's lines for Show Status (src/engines/codex/status.js): the codex program, each channel's app-server
- * in this window, whether each CODEX_HOME's config.toml has Codex load the work plan plugin, and the lines the engine's
+ * in this window, whether each CODEX_HOME's config.toml has Codex load the work plan plugin, its state database and the
+ * model provider it signs in with, the conversations of this window waiting for the user, and the lines the engine's
  * other parts give with status(). Against the stand-in app-server (test/fake-codex-app-server.js) with
  * test/fake-codex/status.js answering initialize and config/read. Then Agent Tower's Show Status, which gives these lines
  * after its own (src/host.js, src/engine-status.js).
@@ -59,8 +60,9 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     fs.writeFileSync(path.join(homeA, 'config.toml'), `[plugins."${ID}"]\nenabled = true\n`);
     fs.mkdirSync(path.join(homeA, 'plugins', 'cache', 'agent-tower', 'agent-work-plan', '0.3.0', '.codex-plugin'), { recursive: true });
     fs.writeFileSync(path.join(homeB, 'config.toml'), '[plugins."agent-work-plan@elsewhere"]\nenabled = true\n[plugins."agent-work-plan@off-too"]\nenabled = false\n');
+    for (const n of ['state_5.sqlite', 'state_12.sqlite', 'state_7.sqlite', 'state_x.sqlite', 'goals_9.sqlite']) fs.writeFileSync(path.join(homeB, n), '');
     const channels = () => [
-      { name: 'One', program: process.execPath, args: [fake], env: { CODEX_HOME: homeA, FAKE_CODEX_EXTRA: extra, FAKE_CODEX_PROVIDER: 'test-provider' } },
+      { name: 'One', program: process.execPath, args: [fake], env: { CODEX_HOME: homeA, FAKE_CODEX_EXTRA: extra, FAKE_CODEX_PROVIDER: 'test-provider', FAKE_CODEX_PROVIDER_NAME: 'Test Provider' } },
       { name: 'Two', program: '', args: ['--profile', 'b'], env: { CODEX_HOME: homeB } },
     ];
     const heard = [];
@@ -82,11 +84,14 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
         `Codex channel "One" (default): no app-server started in this window; it would run ${process.execPath} ${fake} app-server with CODEX_HOME ${homeA}`,
         `Codex channel "Two": no app-server started in this window; it would run ${path.join(bin, exe)} --profile b app-server with CODEX_HOME ${homeB}`,
       ], 'before anything runs, the lines name the program found and what each channel would start, and with which CODEX_HOME');
-      eq(before.slice(3, 5), [
+      eq(before.slice(3, 7), [
         `Codex work plan plugin in ${homeA}: loaded (${ID} 0.3.0); NOT the copy Agent Tower ships (other version: Agent Tower ships ${shipped})`,
+        `Codex state database in ${homeA}: (not found)`,
         `Codex work plan plugin in ${homeB}: not installed (config.toml has no [plugins."${ID}"]); agent-work-plan@elsewhere, the same plugin from another marketplace, is loaded there instead`,
-      ], 'each CODEX_HOME says whether its config.toml has Codex load the plugin, and names the copy from another marketplace that Codex loads');
-      eq(before.slice(5), ['Codex wake-ups: none set', 'Codex commands left running: none', 'second line',
+        `Codex state database in ${homeB}: ${path.join(homeB, 'state_12.sqlite')}`,
+      ], 'each CODEX_HOME says whether its config.toml has Codex load the plugin, and names the copy from another marketplace that Codex loads, and which state database Codex keeps there, the newest');
+      eq(before[7], 'Codex waiting for you: nothing', 'with no conversation open, nothing waits for the user');
+      eq(before.slice(8), ['Codex wake-ups: none set', 'Codex commands left running: none', 'second line',
         'Codex: a part of the engine gave no status: broken', 'Codex: a part of the engine gave no status: no answer within 50 ms', 'Codex last: kept'],
       'the other parts\' lines follow in their order, a string split into lines and anything not a string left out, and one that fails or does not answer says so');
 
@@ -99,12 +104,32 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       'a running app-server\'s line has its process, the Codex version and CODEX_HOME its initialize answer gave, the model provider config/read gives, and the conversations open on it');
       eq(after.filter((l) => l.startsWith('Codex channel "Two"')).length === 1 && after.some((l) => l.startsWith('Codex channel "Two": no app-server')), true,
         'and a channel that has not started still says so');
+      eq([after.filter((l) => l.startsWith('Codex account in ')), after.find((l) => l.startsWith('Codex waiting for you:'))],
+        [[`Codex account in ${homeA}: Test Provider (the model provider in config.toml)`], 'Codex waiting for you: nothing'],
+        'a running app-server\'s CODEX_HOME names the model provider its config.toml signs in with; one not started names none; an idle conversation waits for nothing');
       conv.dispose();
     } finally {
       await engine.dispose();
       features.splice(0, features.length, ...own);
     }
     eq(heard, ['asked', 'asked'], 'each part is asked once each time');
+  }
+
+  /* ── the conversations of this window that wait for the user ── */
+  {
+    const conv = (id, title, st, kind) => ({ id, title, status: st, waitingKind: kind, _channel: 'One' });
+    const open = new Map([
+      ['a', conv('a', 'Import the statements', 'waiting', 'permission')],
+      ['b', conv('b', 'Busy one', 'working', '')],
+      ['c', conv('c', '', 'waiting', 'question')],
+      ['d', conv('d', 'Idle one', 'idle', '')],
+    ]);
+    const api = { ctx: { statusWaitMs: 50 }, log() {}, open, features: [], ownServers: () => [], pick: () => ({ name: 'One' }), server: () => Promise.reject(new Error('none')) };
+    const part = status.create(api);
+    const lines = await part.engine.statusRows.call({ program: () => '' });
+    eq(lines.find((l) => l.startsWith('Codex waiting for you:')),
+      'Codex waiting for you: Import the statements (an approval), c (a question)',
+      'the open conversations waiting for an approval or an answer are named, by title or else by id, with what each waits for');
   }
 
   /* ── starting the default channel's app-server for the lines ── */

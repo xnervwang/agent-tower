@@ -95,7 +95,14 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   try {
     let rows = [];
     await step('listing', async () => {
+      const unread = (await engine.statusRows()).filter((l) => l.startsWith('Codex conversations'));
       rows = await engine.listSessions({ folders: [proj] });
+      const counts = {};
+      for (const x of rows) counts[x.kind] = (counts[x.kind] || 0) + 1;
+      const kinds = ['user', 'background', 'subagent'].filter((k) => counts[k]).map((k) => `${counts[k]} ${k}`).join(', ');
+      eq([unread, (await engine.statusRows()).filter((l) => l.startsWith('Codex conversations'))],
+        [['Codex conversations: the session list has not read them in this window yet'], [`Codex conversations the session list last read: ${rows.length} (${kinds})`]],
+        'Show Status counts the conversations the session list last read, by kind, and says when it has read none yet');
       const m = byId(rows);
       const r = (x) => m.get(x) || {};
       eq([r(SA).kind, r(SA).parentId, r(SA).title, r(EX).kind, r(EX).parentId, r(GU).kind, r(GU).parentId, r(U1).kind, m.has(AR)],
