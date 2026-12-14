@@ -180,6 +180,7 @@ function withModelChoice(inner, deps) {
     'readMemoryFile',
     'readOnly',
     'readSessionChanges',
+    'refreshMarketplace',
     'removeMarketplace',
     'removePermissionRule',
     'removeWakeup',
