@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Runs the extension with an Agent Plus that offers plan summaries, whose waiting rows name what they wait for.
+ * Runs the extension with an Agent Tower that offers plan summaries, whose waiting rows name what they wait for.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -17,10 +17,10 @@ const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
 fake.install(vscode);
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-ext-awaits-'));
-process.env.AGENT_PLUS_CHAT_HOME = HOME;
+process.env.AGENT_TOWER_CHAT_HOME = HOME;
 process.env.CLAUDE_CONFIG_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-ext-awaits-claude-'));
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
 test.after(() => extension.deactivate());
@@ -66,16 +66,16 @@ const until = async (fn, ms = 10000) => {
   }
 };
 
-test('the page is sent what each waiting row waits for, and clicking it runs Agent Plus\'s command', async () => {
+test('the page is sent what each waiting row waits for, and clicking it runs Agent Tower\'s command', async () => {
   const api = extension.activate(context, { core });
   await api.test.registered;
-  assert.strictEqual(api.test.agentPlus.accepted, true);
+  assert.strictEqual(api.test.agentTower.accepted, true);
   const source = core.sources[0];
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
   const made = await source.runSessionAction('create', [], { where: 'tab' });
   const id = made.results[0].sessionId;
-  const provider = control.state.editors['agentPlus.chat.chat'].provider;
+  const provider = control.state.editors['agentTower.chat.chat'].provider;
   const panel = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(opened[0]), panel);
   panel.fromPage({ type: 'ready', tz: 'UTC' });
@@ -83,7 +83,7 @@ test('the page is sent what each waiting row waits for, and clicking it runs Age
   assert.ok(bar, 'the page is sent the summary');
   assert.deepStrictEqual(bar.summary.open.map((r) => r.awaits || null), summaryFor().open.map((r) => r.awaits || null));
 
-  const ran = () => control.state.commands.filter(([c]) => c === 'agentPlus.showWorkPlanOf' || c === 'agentPlus.openConversation');
+  const ran = () => control.state.commands.filter(([c]) => c === 'agentTower.showWorkPlanOf' || c === 'agentTower.openConversation');
   panel.fromPage({ type: 'planBarOpen', part: 'plan', row: '1' });
   panel.fromPage({ type: 'planBarConversation', sourceId: 'claude-code', sessionId: CLAUDE_ID, title: 'Keeps a brief' });
   panel.fromPage({ type: 'planBarOpen', part: 'plan' });
@@ -91,9 +91,9 @@ test('the page is sent what each waiting row waits for, and clicking it runs Age
   assert.ok(await until(() => ran().length >= 3), `three commands ran: ${JSON.stringify(ran())}`);
   await new Promise((r) => setTimeout(r, 100));
   assert.deepStrictEqual(ran(), [
-    ['agentPlus.showWorkPlanOf', { sourceId: 'opencode-plus', sessionId: id, row: '1' }],
-    ['agentPlus.openConversation', { sourceId: 'claude-code', sessionId: CLAUDE_ID, title: 'Keeps a brief' }],
-    ['agentPlus.showWorkPlanOf', { sourceId: 'opencode-plus', sessionId: id }],
+    ['agentTower.showWorkPlanOf', { sourceId: 'opencode-plus', sessionId: id, row: '1' }],
+    ['agentTower.openConversation', { sourceId: 'claude-code', sessionId: CLAUDE_ID, title: 'Keeps a brief' }],
+    ['agentTower.showWorkPlanOf', { sourceId: 'opencode-plus', sessionId: id }],
   ], 'three commands, in order; the conversation with a malformed source id runs none');
 
   panel.dispose();

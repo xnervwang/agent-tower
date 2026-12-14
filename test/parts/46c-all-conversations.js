@@ -7,7 +7,7 @@
  * The interface's allConversations() and onDidChangeAllConversations (src/host.js, src/views.js), for an extension
  * that links to conversations: the list holds each source's machine-wide conversations and this window's, is gathered
  * only while someone listens or the notifications are on, and listeners hear of a change only when a conversation
- * comes, goes, or is retitled. Also how such a link opens its conversation: agentPlus.openConversation with the
+ * comes, goes, or is retitled. Also how such a link opens its conversation: agentTower.openConversation with the
  * sourceId, sessionId, title and cwd of a list entry. With the notifications off, the window's attention file still
  * lists its running conversations, for the other windows and dependent extensions that read it.
  */
@@ -20,7 +20,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const viewOptions = { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, openWaitMs: 100, attentionMs: 20, attentionWarmupMs: 0, attentionBatchMs: 10 };
   const C = 'bbbbbbbb-0000-4000-8000-000000000002', D = 'aaaaaaaa-0000-4000-8000-000000000001', X = '0199cccc-1111-7222-8333-444455556666';
   const until = async (fn) => { for (let i = 0; i < 100 && !fn(); i++) await wait(20); };
-  const b = boot(root, tmp, { viewOptions, config: { 'agentPlus.notifications.enabled': false } });
+  const b = boot(root, tmp, { viewOptions, config: { 'agentTower.notifications.enabled': false } });
   const claudeChanged = new fake.EventEmitter(), codexChanged = new fake.EventEmitter();
   let machine = [{ sessionId: C, title: 'Tidy the import script', cwd: '/w/a', lastActiveAt: 5000, running: true, state: 'working' }];
   const here = [{ sessionId: C, title: 'Tidy the import script', cwd: '/w/a', lastActiveAt: 5000, running: true, state: 'working' },
@@ -74,9 +74,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([told.length, b.api.allConversations().find((c) => c.sessionId === C).color], [4, 'cyan'], 'a new colour fires a change at the next pass');
 
   const codex = b.api.allConversations().find((c) => c.sourceId === 'codex');
-  await b.control.state.handlers['agentPlus.openConversation']({ sourceId: codex.sourceId, sessionId: codex.sessionId, title: codex.title, cwd: codex.cwd });
+  await b.control.state.handlers['agentTower.openConversation']({ sourceId: codex.sourceId, sessionId: codex.sessionId, title: codex.title, cwd: codex.cwd });
   eq(opened, [[X, 'Fix the login redirect \u{1F451}', '/w/c']],
-    'a link built from the list opens its conversation with agentPlus.openConversation, which calls the source\'s own open()');
+    'a link built from the list opens its conversation with agentTower.openConversation, which calls the source\'s own open()');
 
   sub.dispose();
   sub.dispose();
@@ -97,7 +97,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       try { names = fs.readdirSync(d).filter((n) => n.endsWith('.json')); } catch (_) { return []; }
       return names.flatMap((n) => JSON.parse(fs.readFileSync(path.join(d, n), 'utf8')).items || []).map((it) => [it.sourceId, it.sessionId, it.activity]);
     };
-    const q = boot(root, tmp, { viewOptions, config: { 'agentPlus.notifications.enabled': false } });
+    const q = boot(root, tmp, { viewOptions, config: { 'agentTower.notifications.enabled': false } });
     q.api.registerSource({ protocol: 1, id: 'opencode-plus', label: 'OpenCode', listConversations: async () => [{ sessionId: W,
       title: 'Waits for approval', cwd: '/w/e', lastActiveAt: 3000, running: true, state: 'prompt', activity: 'waiting',
       waitingFor: { kind: 'permission', tool: 'bash' } }] });
@@ -107,7 +107,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(() => items(q.home).length);
     await wait(150);
     eq([before, items(q.home), q.control.state.said.filter((m) => String(m.message).includes('Waits for approval')).length,
-      q.control.state.status.find((x) => x.id === 'agentPlus.conversations').text],
+      q.control.state.status.find((x) => x.id === 'agentTower.conversations').text],
     [[['opencode-plus', W, 'waiting']], [['opencode-plus', W, 'waiting']], 0, '$(comment-discussion) 1 conversation needs you'],
     'with the notifications off, the attention file lists the running conversations whether or not a listener is attached; '
       + 'this window shows no notification and counts the waiting one');

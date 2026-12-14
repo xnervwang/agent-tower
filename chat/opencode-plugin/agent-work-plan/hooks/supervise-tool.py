@@ -3,7 +3,7 @@
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
 
-"""Runs one of a supervisor's tools for the Agent Plus plugin (Agent Plus's docs/protocol.md, "Supervisors in any
+"""Runs one of a supervisor's tools for the Agent Tower plugin (Agent Tower's docs/protocol.md, "Supervisors in any
 agent"): supervise_list, supervise_peek, supervise_relay, supervise_manage, supervise_take_lead, supervise_hand_over and
 supervise_model.
 
@@ -15,7 +15,7 @@ Parameters are passed on as they are, so that the request matches the call Claud
 
 It prints, for list, this supervisor's list as it is now, recording nothing (steward.py --list); for peek,
 peeking.peek(); for the five requests, supervising.describe() of the result. This file is the plugin's
-own, not one of the scripts copied from Agent Plus.
+own, not one of the scripts copied from Agent Tower.
 """
 import json
 import os

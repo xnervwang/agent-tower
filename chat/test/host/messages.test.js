@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Messages between conversations on this extension's side, without Agent Plus: the source's 'messages' members,
+ * Messages between conversations on this extension's side, without Agent Tower: the source's 'messages' members,
  * madeRequest() (src/host/messages.js), deliverAnswer() for a message from another conversation, and whether OpenCode
  * asks before it runs tools (src/opencode/server.js asksFirst). The senders are a Claude Code, a
- * Codex and another OpenCode conversation, each named by the first line Agent Plus puts before its message.
+ * Codex and another OpenCode conversation, each named by the first line Agent Tower puts before its message.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,7 +15,7 @@ const fake = require('./fake-vscode');
 
 const { vscode } = fake.create();
 fake.install(vscode);
-const ap = require('../../src/host/agentplus-source');
+const ap = require('../../src/host/agenttower-source');
 const { createMessageChecks, CALL_BEFORE_MS } = require('../../src/host/messages');
 const { createSessionManager } = require('../../src/host/session-manager');
 const server = require('../../src/opencode/server');
@@ -59,9 +59,9 @@ async function source(more = {}) {
   const manager = createSessionManager({ makeConversation: () => conv, info: () => ({ title: 'Here', cwd: '/w', status: 'idle' }), isLooking: () => false });
   await manager.open(OC);
   const drafts = [];
-  const made = ap.createAgentPlusSource({
+  const made = ap.createAgentTowerSource({
     manager,
-    planDir: () => '/home/u/.agent-plus-chat/plans',
+    planDir: () => '/home/u/.agent-tower-chat/plans',
     reveal: async () => true,
     openHere: async () => true,
     trusted: () => true,
@@ -78,13 +78,13 @@ async function source(more = {}) {
 
 /* ---------- registering ---------- */
 
-test("with deps.messages the source lists 'messages', sends on Agent Plus's channel only, and confirms through madeRequest", async () => {
+test("with deps.messages the source lists 'messages', sends on Agent Tower's channel only, and confirms through madeRequest", async () => {
   const { source: s } = await source();
   assert.ok(s.features.includes('messages'));
   assert.deepEqual(JSON.parse(JSON.stringify(s.messaging)), { generic: true, channels: [] });
   assert.equal(Object.isFrozen(s.messaging), true);
   assert.equal(await s.madeRequest(OC, 'send', 'hi', { to: `claude-code:${CC}`, at: 1 }), true);
-  const plain = ap.createAgentPlusSource({ manager: createSessionManager({ makeConversation: () => fakeConversation() }), planDir: () => '/p', trusted: () => true });
+  const plain = ap.createAgentTowerSource({ manager: createSessionManager({ makeConversation: () => fakeConversation() }), planDir: () => '/p', trusted: () => true });
   assert.equal(plain.source.features.includes('messages'), false, 'without it the source does not take part');
   assert.equal('messaging' in plain.source || 'madeRequest' in plain.source, false);
 });
@@ -228,7 +228,7 @@ test('the stewards module names every supervisor of a conversation and says when
   };
   const dir = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'oap-sup-'));
   const st = createStewards({ dir: () => dir, ids: () => [OC], title: () => '', watch: () => ({ close() {} }), pollMs: 60000 });
-  assert.deepEqual(st.supervisorsOf(OC), [], 'none before Agent Plus is attached');
+  assert.deepEqual(st.supervisorsOf(OC), [], 'none before Agent Tower is attached');
   let told = 0;
   st.onDidChange(() => { told++; });
   st.attach(core);

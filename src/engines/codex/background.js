@@ -40,7 +40,7 @@ const path = require('path');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const { NOTICE_HEAD } = require('./conversation');
 
-const WORKER_MARK = 'agent-plus-codex-left-running';
+const WORKER_MARK = 'agent-tower-codex-left-running';
 
 const THREAD_KEY = 'CODEX_THREAD_ID=';
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

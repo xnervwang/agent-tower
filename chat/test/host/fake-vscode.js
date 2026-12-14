@@ -92,7 +92,7 @@ function create() {
   const groups = [{ viewColumn: 1, tabs: [], activeTab: null, isActive: true }];
   /* The chat checks drive the engines in this process; the conversation host has checks of its own
      (test/parts/98-agent-host.js). */
-  const state = { commands: [], handlers: {}, registered: [], said: [], answers: [], config: { 'agentPlus.chat.runInBackground': false }, configWrites: [], secrets: new Map(),
+  const state = { commands: [], handlers: {}, registered: [], said: [], answers: [], config: { 'agentTower.chat.runInBackground': false }, configWrites: [], secrets: new Map(),
     picks: [], pickAnswer: null, inputs: [], inputAnswer: undefined, extensions: new Map(), context: {}, progress: [],
     editors: {}, views: {}, trees: {}, log: [], closedTabs: [], treeProviders: {}, live: new Map(), unregistered: [], strictCommands: false, saves: 0 };
   /* Records each notification without the time src/shared/notice-time.js puts before it; the time goes in `stamp`. */
@@ -218,7 +218,7 @@ function create() {
       if (!groups[0].tabs.includes(groups[0].activeTab)) groups[0].activeTab = groups[0].tabs[0];
       tabsChanged.fire({ opened: [], closed: gone, changed: [] });
     },
-    chatTab(sessionId) { return { label: 'chat', input: new TabInputCustom(Uri.from({ scheme: 'agentpluschat-session', path: `/${sessionId}` }), 'agentPlus.chat.chat') }; },
+    chatTab(sessionId) { return { label: 'chat', input: new TabInputCustom(Uri.from({ scheme: 'agenttowerchat-session', path: `/${sessionId}` }), 'agentTower.chat.chat') }; },
     fileTab(p) { return { label: path.basename(p), input: new TabInputText(Uri.file(p)) }; },
     /* The user trusts the workspace. */
     grantTrust() {

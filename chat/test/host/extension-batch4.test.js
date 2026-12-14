@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Through extension.js with the window tests' fake backend: a chat page gets the conversations it may link to, and a
- * click on one opens it. Closing a chat tab stores no list of this extension's own, and Agent Plus's list deletes a
+ * click on one opens it. Closing a chat tab stores no list of this extension's own, and Agent Tower's list deletes a
  * closed conversation.
  */
 const test = require('node:test');
@@ -18,9 +18,9 @@ const fake = require('./fake-vscode');
 const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
 fake.install(vscode);
-process.env.AGENT_PLUS_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext4-'));
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext4-'));
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
 
 const store = new Map();
@@ -30,7 +30,7 @@ const context = {
   secrets: control.secrets,
   extensionPath: ROOT,
   extensionUri: vscode.Uri.file(ROOT),
-  globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_PLUS_CHAT_HOME, 'storage')),
+  globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_TOWER_CHAT_HOME, 'storage')),
   globalState: memento(new Map()),
   workspaceState: memento(store),
   extension: { packageJSON: { version: '0.0.1' } },
@@ -43,13 +43,13 @@ test('through extension.js: a chat page\'s links to other conversations, and del
   const api = extension.activate(context);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
-  await control.state.handlers['agentPlus.chat.newConversation']();
-  await control.state.handlers['agentPlus.chat.newConversation']();
-  const idOf = (u) => u.slice('agentpluschat-session:/'.length).split('/')[0];
+  await control.state.handlers['agentTower.chat.newConversation']();
+  await control.state.handlers['agentTower.chat.newConversation']();
+  const idOf = (u) => u.slice('agenttowerchat-session:/'.length).split('/')[0];
   const [a, b] = opened.map(idOf);
-  const provider = control.state.editors['agentPlus.chat.chat'].provider;
+  const provider = control.state.editors['agentTower.chat.chat'].provider;
   const panel = control.panel();
-  await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agentpluschat-session', path: `/${a}` })), panel);
+  await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${a}` })), panel);
 
   /* The page is sent every conversation it may link to, and is told which one is its own so that it leaves that one out. */
   panel.fromPage({ type: 'ready' });
@@ -72,13 +72,13 @@ test('through extension.js: a chat page\'s links to other conversations, and del
   await settle();
   assert.strictEqual(panel.revealed, shown + 1);
 
-  /* Agent Plus keeps Recently closed for every agent, so closing the tab stores nothing here. */
+  /* Agent Tower keeps Recently closed for every agent, so closing the tab stores nothing here. */
   const tabA = control.chatTab(a);
   control.setTabs([tabA, control.chatTab(b)]);
   const [t0] = control.groups[0].tabs;
   panel.dispose();
   control.closeTabs([t0]);
-  assert.strictEqual(store.has('agentPlus.chat.recentlyClosed'), false);
+  assert.strictEqual(store.has('agentTower.chat.recentlyClosed'), false);
   assert.strictEqual(api.test.recent, undefined);
 
   assert.deepStrictEqual((await api.test.source.runSessionAction('delete', [b], {})).results, [{ sessionId: b, outcome: 'done' }]);
@@ -89,24 +89,24 @@ test('through extension.js: a chat page\'s links to other conversations, and del
 test('package.json: the chat pages\' only view is the sidebar\'s, in the secondary side bar or its own container, no list command, and conversation links on by default', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   const c = pkg.contributes;
-  const chat = (id) => typeof id === 'string' && id.startsWith('agentPlus.chat.');
-  assert.deepStrictEqual(Object.values(c.views || {}).flat().map((v) => v.id).filter(chat), ['agentPlus.chat.sidebar', 'agentPlus.chat.sidebarSecondary']);
+  const chat = (id) => typeof id === 'string' && id.startsWith('agentTower.chat.');
+  assert.deepStrictEqual(Object.values(c.views || {}).flat().map((v) => v.id).filter(chat), ['agentTower.chat.sidebar', 'agentTower.chat.sidebarSecondary']);
   /* One of the two shows, as VS Code has a secondary side bar or not. */
-  assert.deepStrictEqual(c.views.agentPlusChat.map((v) => [v.type, v.id, v.when]), [['webview', 'agentPlus.chat.sidebar', 'agentPlus.chat.noSecondarySidebar']]);
-  assert.deepStrictEqual(c.views.agentPlusChatSecondary.map((v) => [v.type, v.id, v.when]), [['webview', 'agentPlus.chat.sidebarSecondary', '!agentPlus.chat.noSecondarySidebar']]);
-  assert.deepStrictEqual(c.viewsContainers.activitybar.filter((v) => v.id === 'agentPlusChat').map((v) => v.when), ['agentPlus.chat.noSecondarySidebar']);
-  assert.deepStrictEqual(c.viewsContainers.secondarySidebar.map((v) => [v.id, v.when]), [['agentPlusChatSecondary', '!agentPlus.chat.noSecondarySidebar']]);
+  assert.deepStrictEqual(c.views.agentTowerChat.map((v) => [v.type, v.id, v.when]), [['webview', 'agentTower.chat.sidebar', 'agentTower.chat.noSecondarySidebar']]);
+  assert.deepStrictEqual(c.views.agentTowerChatSecondary.map((v) => [v.type, v.id, v.when]), [['webview', 'agentTower.chat.sidebarSecondary', '!agentTower.chat.noSecondarySidebar']]);
+  assert.deepStrictEqual(c.viewsContainers.activitybar.filter((v) => v.id === 'agentTowerChat').map((v) => v.when), ['agentTower.chat.noSecondarySidebar']);
+  assert.deepStrictEqual(c.viewsContainers.secondarySidebar.map((v) => [v.id, v.when]), [['agentTowerChatSecondary', '!agentTower.chat.noSecondarySidebar']]);
   assert.deepStrictEqual((c.viewsWelcome || []).map((w) => w.view).filter(chat), []);
   assert.deepStrictEqual((c.menus['view/title'] || []).filter((m) => chat(m.command)).map((m) => m.command),
-    ['agentPlus.chat.newConversationInSidebar', 'agentPlus.chat.closeSidebarConversation']);
-  assert.ok((c.menus['view/title'] || []).filter((m) => chat(m.command)).every((m) => m.when.includes('view == agentPlus.chat.sidebar || view == agentPlus.chat.sidebarSecondary')));
+    ['agentTower.chat.newConversationInSidebar', 'agentTower.chat.closeSidebarConversation']);
+  assert.ok((c.menus['view/title'] || []).filter((m) => chat(m.command)).every((m) => m.when.includes('view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary')));
   assert.deepStrictEqual((c.menus['view/item/context'] || []).map((m) => m.command).filter(chat), []);
-  for (const id of ['agentPlus.chat.findConversation', 'agentPlus.chat.clearRecentlyClosed', 'agentPlus.chat.deleteConversation']) {
+  for (const id of ['agentTower.chat.findConversation', 'agentTower.chat.clearRecentlyClosed', 'agentTower.chat.deleteConversation']) {
     assert.ok(!c.commands.some((x) => x.command === id), id);
     assert.ok(!JSON.stringify(c.menus).includes(id), `${id} in no menu`);
   }
-  assert.ok(!pkg.activationEvents.some((e) => e.startsWith('onView:agentPlus.chat.')));
-  assert.strictEqual(c.configuration.properties['agentPlus.chat.conversationLinks'].default, true);
+  assert.ok(!pkg.activationEvents.some((e) => e.startsWith('onView:agentTower.chat.')));
+  assert.strictEqual(c.configuration.properties['agentTower.chat.conversationLinks'].default, true);
 });
 
 test("through extension.js: the status bar says a new conversation is starting until its tab opens, and a chat page's /history lists the folder's conversations to open one", async () => {
@@ -114,14 +114,14 @@ test("through extension.js: the status bar says a new conversation is starting u
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
   control.state.progress.length = 0;
-  await control.state.handlers['agentPlus.chat.newConversation']();
+  await control.state.handlers['agentTower.chat.newConversation']();
   assert.deepStrictEqual(control.state.progress, [{ location: vscode.ProgressLocation.Window, title: 'Starting a new OpenCode conversation' }]);
-  await control.state.handlers['agentPlus.chat.newConversation']();
-  const idOf = (u) => u.slice('agentpluschat-session:/'.length).split('/')[0];
+  await control.state.handlers['agentTower.chat.newConversation']();
+  const idOf = (u) => u.slice('agenttowerchat-session:/'.length).split('/')[0];
   const [a, b] = opened.slice(-2).map(idOf);
-  const provider = control.state.editors['agentPlus.chat.chat'].provider;
+  const provider = control.state.editors['agentTower.chat.chat'].provider;
   const panel = control.panel();
-  await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agentpluschat-session', path: `/${a}` })), panel);
+  await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${a}` })), panel);
   panel.fromPage({ type: 'ready' });
   await settle(80);
   const page = panel.webview.posted.filter((m) => m.type === 'commands').pop().page;

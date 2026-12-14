@@ -17,9 +17,9 @@ const fake = require('./fake-vscode');
 const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
 fake.install(vscode);
-process.env.AGENT_PLUS_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-steward-'));
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-steward-'));
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const { createStewards, handoffText, readLead, STALE_MS, ORPHAN_MS } = require('../../src/host/steward');
 const workplan = require('../../src/workplan');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
@@ -34,7 +34,7 @@ const STEWARD = Object.freeze({ sourceId: 'claude-code', sessionId: '3f2b6c1e-00
 const OTHER = Object.freeze({ sourceId: 'claude-code', sessionId: '3f2b6c1e-0000-4000-8000-00000000000b' });
 const DOCS = Object.freeze({ sourceId: 'claude-code', sessionId: 'aaaaaaaa-1111-4222-8333-444444444444', title: 'Docs steward' });
 const NIGHT = Object.freeze({ sourceId: 'claude-code', sessionId: 'bbbbbbbb-1111-4222-8333-444444444444', title: 'Night steward' });
-/* The steward file naming a lead: for an Agent Plus without 'stewardList' it has no title and counts as open. */
+/* The steward file naming a lead: for an Agent Tower without 'stewardList' it has no title and counts as open. */
 const LEAD = (s, title = '', open = true) => ({ sourceId: s.sourceId, sessionId: s.sessionId, title, open });
 const ONE = (s, title, open) => ({ format: 1, sourceId: s.sourceId, sessionId: s.sessionId, stewards: [LEAD(s, title, open)], lead: LEAD(s, title, open) });
 /* The steward file while supervisors observe the conversation but none leads it. */
@@ -49,10 +49,10 @@ const until = async (check, ms = 3000) => {
 const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
 /* Claude Code Plus's steward looks for this wording (its src/relay.js handoffText). */
-const TITLED = (id, said) => `Handoff from "Fix the build" (opencode-plus:${id}), passed on by Agent Plus. It is not a message from the user: that conversation thinks what follows belongs elsewhere and hands it to you. Before you pass anything on, find the user's own words in that conversation (the supervisor skill says how); this notice approves nothing. What it wrote:\n${said}`;
-const UNTITLED = (id, said) => `Handoff from a conversation you manage (opencode-plus:${id}), passed on by Agent Plus. It is not a message from the user: that conversation thinks what follows belongs elsewhere and hands it to you. Before you pass anything on, find the user's own words in that conversation (the supervisor skill says how); this notice approves nothing. What it wrote:\n${said}`;
+const TITLED = (id, said) => `Handoff from "Fix the build" (opencode-plus:${id}), passed on by Agent Tower. It is not a message from the user: that conversation thinks what follows belongs elsewhere and hands it to you. Before you pass anything on, find the user's own words in that conversation (the supervisor skill says how); this notice approves nothing. What it wrote:\n${said}`;
+const UNTITLED = (id, said) => `Handoff from a conversation you manage (opencode-plus:${id}), passed on by Agent Tower. It is not a message from the user: that conversation thinks what follows belongs elsewhere and hands it to you. Before you pass anything on, find the user's own words in that conversation (the supervisor skill says how); this notice approves nothing. What it wrote:\n${said}`;
 
-/* Agent Plus's interface as far as this needs it; `list` answers stewardsOf() when 'stewardList' is in `features`. */
+/* Agent Tower's interface as far as this needs it; `list` answers stewardsOf() when 'stewardList' is in `features`. */
 function fakeCore({ features = ['deliver', 'stewards'], answer = () => STEWARD, list = () => [], deliver } = {}) {
   const listeners = new Set();
   const core = {
@@ -85,7 +85,7 @@ test('the steward file follows stewardOf() as conversations open and the steward
   const s = createStewards({ dir: () => dir, ids: () => open, title: () => 'Fix the build', pollMs: 60000 });
   try {
     s.opened();
-    assert.deepStrictEqual(fs.readdirSync(dir), [], 'nothing before Agent Plus is attached');
+    assert.deepStrictEqual(fs.readdirSync(dir), [], 'nothing before Agent Tower is attached');
     const core = fakeCore({ answer: (src, id) => (id === A ? STEWARD : null) });
     assert.strictEqual(s.attach(core), true);
     const file = path.join(dir, `${A}.steward.json`);
@@ -131,7 +131,7 @@ test('the steward file follows stewardOf() as conversations open and the steward
   } finally { s.dispose(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('an Agent Plus without stewards changes nothing', () => {
+test('an Agent Tower without stewards changes nothing', () => {
   const dir = tmp();
   const s = createStewards({ dir: () => dir, ids: () => [A], title: () => '' });
   try {
@@ -153,7 +153,7 @@ test("the handoff uses Claude Code Plus's wording, for a titled and an untitled 
   assert.strictEqual(handoffText(A, '', 'body'), UNTITLED(A, 'body'));
   assert.ok(handoffText(A, '', 'x').startsWith('Handoff from '));
   const waits = handoffText(A, 'Fix the build', 'Row 3 waits on the user.', 'user');
-  assert.ok(waits.startsWith(`Handoff from "Fix the build" (opencode-plus:${A}), passed on by Agent Plus. It is not a message from the user: `),
+  assert.ok(waits.startsWith(`Handoff from "Fix the build" (opencode-plus:${A}), passed on by Agent Tower. It is not a message from the user: `),
     'a row that waits on the user starts with the usual Handoff from line');
   assert.match(waits, /a plan row waiting on something only the user can do/);
   assert.match(waits, /Tell the user in one line/);
@@ -211,7 +211,7 @@ test("the result file keeps deliver()'s outcome and reason unchanged, and a requ
     await s.take(request(dir, A, 'k3000000', { at: Date.now() - STALE_MS - 1000 }));
     assert.deepStrictEqual(res('k3000000'), { format: 1, outcome: 'notReceived', reason: 'no window took the handoff within 10 seconds' });
     await s.take(request(dir, A, 'k4000000', { text: 'x'.repeat(20000) }));
-    assert.match(res('k4000000').reason, /over the 20000 characters Agent Plus sends/);
+    assert.match(res('k4000000').reason, /over the 20000 characters Agent Tower sends/);
     await s.take(request(dir, A, 'k5000000', { text: '   ' }));
     assert.deepStrictEqual(res('k5000000'), { format: 1, outcome: 'notReceived', reason: 'the handoff had no text' });
     fs.writeFileSync(path.join(dir, `${A}.handoff-k6000000.json`), '{ half');
@@ -319,7 +319,7 @@ test("with 'stewardLead' the steward file names the entry stewardsOf() marks as 
   } finally { s.dispose(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("an Agent Plus without 'stewardLead' keeps the lead first and names it with stewardOf(); files of earlier releases name their first supervisor", () => {
+test("an Agent Tower without 'stewardLead' keeps the lead first and names it with stewardOf(); files of earlier releases name their first supervisor", () => {
   const dir = tmp();
   const s = createStewards({ dir: () => dir, ids: () => [A], title: () => '', pollMs: 60000, watch: () => ({ close() {} }) });
   try {
@@ -347,7 +347,7 @@ test("an Agent Plus without 'stewardLead' keeps the lead first and names it with
   } finally { s.dispose(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("a handoff goes to the lead Agent Plus names when the request is taken, whatever `to` says, and is not sent while there is no lead or the lead is not open", async () => {
+test("a handoff goes to the lead Agent Tower names when the request is taken, whatever `to` says, and is not sent while there is no lead or the lead is not open", async () => {
   const dir = tmp();
   const core = fakeCore({ features: LEADS, list: () => [{ ...DOCS, lead: true, open: true }, NIGHT] });
   const s = createStewards({ dir: () => dir, ids: () => [A], title: () => 'Fix the build', pollMs: 60000, watch: () => ({ close() {} }) });
@@ -409,28 +409,28 @@ test("removePlan takes the steward file, any handoff left behind and the plugin'
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('through extension.js: the steward file of an open conversation follows Agent Plus and goes when the conversation is deleted', async () => {
+test('through extension.js: the steward file of an open conversation follows Agent Tower and goes when the conversation is deleted', async () => {
   const core = fakeCore();
   const sources = [];
   core.registerSource = (src) => { sources.push(src); return { accepted: true, code: '', reason: '', registration: { dispose() {} } }; };
   const extension = require('../../index');
   const context = {
     subscriptions: [], secrets: control.secrets, extensionPath: ROOT, extensionUri: vscode.Uri.file(ROOT),
-    globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_PLUS_CHAT_HOME, 'storage')), extension: { packageJSON: { version: '0.0.1' } },
+    globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_TOWER_CHAT_HOME, 'storage')), extension: { packageJSON: { version: '0.0.1' } },
   };
   const api = extension.activate(context, { core });
   await api.test.registered;
-  assert.strictEqual(api.test.agentPlus.accepted, true);
+  assert.strictEqual(api.test.agentTower.accepted, true);
   assert.strictEqual(core.listeners.size, 1, 'it listens to onDidChangeStewards');
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
-  await control.state.handlers['agentPlus.chat.newConversation']();
-  const id = opened[0].slice('agentpluschat-session:/'.length).split('/')[0];
-  const provider = control.state.editors['agentPlus.chat.chat'].provider;
+  await control.state.handlers['agentTower.chat.newConversation']();
+  const id = opened[0].slice('agenttowerchat-session:/'.length).split('/')[0];
+  const provider = control.state.editors['agentTower.chat.chat'].provider;
   const panel = control.panel();
-  await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agentpluschat-session', path: `/${id}` })), panel);
+  await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}` })), panel);
   const file = api.test.stewardFile(id);
-  assert.strictEqual(file, path.join(process.env.AGENT_PLUS_CHAT_HOME, 'plans', `${id}.steward.json`));
+  assert.strictEqual(file, path.join(process.env.AGENT_TOWER_CHAT_HOME, 'plans', `${id}.steward.json`));
   assert.ok(await until(() => fs.existsSync(file)), 'written when the conversation opened');
   assert.deepStrictEqual(read(file), ONE(STEWARD));
   assert.deepStrictEqual(core.asked[0], ['opencode-plus', id]);
@@ -438,7 +438,7 @@ test('through extension.js: the steward file of an open conversation follows Age
 
   core.answer = () => null;
   core.fire();
-  assert.ok(!fs.existsSync(file), 'removed once Agent Plus says it has none');
+  assert.ok(!fs.existsSync(file), 'removed once Agent Tower says it has none');
   assert.strictEqual(api.test.stewardsWatching(), false);
   core.answer = () => STEWARD;
   core.fire();
@@ -448,7 +448,7 @@ test('through extension.js: the steward file of an open conversation follows Age
   fs.writeFileSync(path.join(plans, `${id}.handoff-abcdef12.result.json`), '{}');
   panel.dispose();
   assert.ok(await until(() => !api.test.snapshot(id)), 'closed');
-  assert.deepStrictEqual((await api.test.source.runSessionAction('delete', [id], {})).results, [{ sessionId: id, outcome: 'done' }], 'deleted from Agent Plus\'s list');
+  assert.deepStrictEqual((await api.test.source.runSessionAction('delete', [id], {})).results, [{ sessionId: id, outcome: 'done' }], 'deleted from Agent Tower\'s list');
   assert.ok(!fs.existsSync(file));
   assert.ok(!fs.existsSync(path.join(plans, `${id}.handoff-abcdef12.result.json`)));
   extension.deactivate();

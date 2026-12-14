@@ -1010,7 +1010,7 @@ async function launchPart({ eq, root }) {
     /* The places are joined as this system joins paths, as the list above is. */
     const npmBin = path.join('/opt/npm', 'bin', 'claude');
     eq([L.findProgram({ env: { PATH: '/nowhere', npm_config_prefix: '/opt/npm' }, platform: 'linux', home, exists: has([npmBin, path.join(home, '.bun', 'bin', 'claude')]) }),
-      /agentPlus\.chat\.claude\.channels/.test(L.NOT_FOUND || '') && /"program"/.test(L.NOT_FOUND || '')], [npmBin, true],
+      /agentTower\.chat\.claude\.channels/.test(L.NOT_FOUND || '') && /"program"/.test(L.NOT_FOUND || '')], [npmBin, true],
     'with no claude on PATH the first of those places that has one is used, and when none has, the error says which setting names the program');
   }
   const a = L.argsFor({ session: { id: SID }, model: 'sonnet', effort: 'high', permissionMode: 'acceptEdits' });

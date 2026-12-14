@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * "Fix with Agent Plus" among the quick fixes where the editor reports an error or a warning
- * (agentPlus.chat.showFixActions). Picking it runs COMMAND with the file and the diagnostics at that place, which
+ * "Fix with Agent Tower" among the quick fixes where the editor reports an error or a warning
+ * (agentTower.chat.showFixActions). Picking it runs COMMAND with the file and the diagnostics at that place, which
  * puts a draft naming them into the message box of the chat tab in front, without sending it.
  */
-const COMMAND = 'agentPlus.chat.fixWithOpenCode';
-const TITLE = 'Fix with Agent Plus';
+const COMMAND = 'agentTower.chat.fixWithOpenCode';
+const TITLE = 'Fix with Agent Tower';
 
 /* The diagnostics of `context` (a CodeActionContext) worth offering a fix for: errors and warnings. */
 function worthFixing(diagnostics) {

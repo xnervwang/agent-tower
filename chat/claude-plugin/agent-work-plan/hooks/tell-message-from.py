@@ -2,11 +2,11 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/tell-message-from.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/tell-message-from.py; sync-shared.js copies it, so edit it there.
 
 """Tell the model that a message in this turn came from another conversation, not from the user.
 
-Agent Plus types such a message into the conversation as input, so the agent records it as a user message. Its first
+Agent Tower types such a message into the conversation as input, so the agent records it as a user message. Its first
 line says who sent it (messaging.first_line); this hook looks for that line in the text the turn began with and, only
 when it is there, adds a note saying the message is not the user's and how to answer it. Nothing is said in any other
 turn, so the note costs nothing until a message arrives. A message typed into a turn already running starts no turn of

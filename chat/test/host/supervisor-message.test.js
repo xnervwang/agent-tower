@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests for the host side of a supervisor's message (src/host/agentplus-source.js deliver,
+ * Tests for the host side of a supervisor's message (src/host/agenttower-source.js deliver,
  * src/host/conversation-links.js openSession): a delivered message reaches the conversation without any message box
  * and is refused while the conversation waits for the user, and the badge's link finds the supervisor by its id alone.
  */
@@ -14,7 +14,7 @@ const fake = require('./fake-vscode');
 
 const { vscode } = fake.create();
 fake.install(vscode);
-const ap = require('../../src/host/agentplus-source');
+const ap = require('../../src/host/agenttower-source');
 const links = require('../../src/host/conversation-links');
 
 const A = 'ses_target0000000001';
@@ -31,7 +31,7 @@ function source(rows, deliver) {
     panelOf: () => null,
     send(id, text) { sent.push(['send', id, text]); },
   };
-  const made = ap.createAgentPlusSource({ manager, planDir: () => '/plans', reveal: async () => true, openHere: async () => true, trusted: () => true,
+  const made = ap.createAgentTowerSource({ manager, planDir: () => '/plans', reveal: async () => true, openHere: async () => true, trusted: () => true,
     ...(deliver ? { deliver: (id, text) => sent.push(['deliver', id, text]) } : {}) });
   return { ...made, sent };
 }
@@ -78,20 +78,20 @@ test("the badge's supervisor is found through stewardsOf() for the conversation 
   const c = core();
   c.stewards = [{ sourceId: 'claude-code', sessionId: SUP, title: 'Fleet lead', open: true, lead: true }];
   const { l, opened } = makeLinks(c);
-  assert.equal(await l.openSession(SUP.toUpperCase(), { from: A }), 'agentPlus');
+  assert.equal(await l.openSession(SUP.toUpperCase(), { from: A }), 'agentTower');
   assert.deepEqual(c.asked, [['opencode-plus', A]]);
   assert.deepEqual(opened.core, [{ sourceId: 'claude-code', sessionId: SUP, title: 'Fleet lead', cwd: '' }]);
 });
 
-test("a supervisor the conversation no longer has is found in Agent Plus's list of every conversation", async () => {
+test("a supervisor the conversation no longer has is found in Agent Tower's list of every conversation", async () => {
   const c = core();
   const { l, opened } = makeLinks(c);
   const opening = l.openSession(SUP, { from: A, waitMs: 2000 });
   await settle();
-  assert.equal(c.listening(), 1, 'the links listen to Agent Plus while the list is built');
+  assert.equal(c.listening(), 1, 'the links listen to Agent Tower while the list is built');
   c.all = [{ sourceId: 'codex', sessionId: SUP, title: 'Fleet lead', cwd: '/w' }];
   c.fire();
-  assert.equal(await opening, 'agentPlus');
+  assert.equal(await opening, 'agentTower');
   assert.equal(c.listening(), 0, 'and no longer once it is found');
   assert.deepEqual(opened.core, [{ sourceId: 'codex', sessionId: SUP, title: 'Fleet lead', cwd: '/w' }]);
 });
@@ -104,7 +104,7 @@ test("the badge opens the conversation of the agent the first line names, even w
   const { l, opened } = makeLinks(c, own);
   assert.equal(await l.openSession(id, { from: A, sourceId: 'opencode-plus' }), 'here');
   assert.deepEqual(opened.own, [id]);
-  assert.equal(await l.openSession(id, { from: A, sourceId: 'codex' }), 'agentPlus');
+  assert.equal(await l.openSession(id, { from: A, sourceId: 'codex' }), 'agentTower');
   assert.deepEqual(opened.core, [{ sourceId: 'codex', sessionId: id, title: 'Not it', cwd: '' }]);
   assert.equal(await l.openSession(id, { from: A, sourceId: 'claude-code', waitMs: 20 }), 'nowhere', 'no Claude Code conversation of that id');
 });
@@ -116,6 +116,6 @@ test("a supervisor that is one of this extension's conversations opens here, and
   assert.deepEqual(opened.own, ['ses_supervisor00001']);
   assert.equal(await l.openSession(SUP, { from: A, waitMs: 20 }), 'nowhere');
   const alone = makeLinks(null);
-  assert.equal(await alone.l.openSession(SUP, { from: A }), 'nowhere', 'without Agent Plus only this extension\'s own conversations');
+  assert.equal(await alone.l.openSession(SUP, { from: A }), 'nowhere', 'without Agent Tower only this extension\'s own conversations');
   assert.equal(await alone.l.openSession('', {}), 'nowhere');
 });

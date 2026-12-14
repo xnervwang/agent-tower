@@ -1,4 +1,4 @@
-# Fills each {{name}} line of the skills of the Codex plugin Agent Plus ships (test/parts/96n-codex-plugin-files.js).
+# Fills each {{name}} line of the skills of the Codex plugin Agent Tower ships (test/parts/96n-codex-plugin-files.js).
 # What Codex puts in each {{name}} line of shared/plugin/skills/retitle/SKILL.md: each block runs from its "=== name"
 # line to the blank line before the next one.
 

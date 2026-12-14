@@ -21,29 +21,29 @@ By default, the list archives a conversation after 14 days without a message and
 | Running, or waiting for you | No | No | No |
 | In a group | No | Archiving takes it out of its group | Archiving takes it out of its group |
 | Unread, or with a question for you | No | Yes | Yes |
-| None of these | After `agentPlus.sessions.archiveAfterDays` days without a message | After `agentPlus.sessions.deleteAfterDays` days | Yes |
+| None of these | After `agentTower.sessions.archiveAfterDays` days without a message | After `agentTower.sessions.deleteAfterDays` days | Yes |
 
 When more than one row applies, a No in any of them wins. Both automatic and manual deletion require support from the agent's extension.
 
-`agentPlus.sessions.archiveAfterDays` sets how many days a conversation can go without a message before the list archives it: 14 by default, or 0 to turn automatic archiving off.
+`agentTower.sessions.archiveAfterDays` sets how many days a conversation can go without a message before the list archives it: 14 by default, or 0 to turn automatic archiving off.
 
-`agentPlus.sessions.deleteArchived` is on by default. While it's on, the list deletes an eligible archived conversation after `agentPlus.sessions.deleteAfterDays` days (90 by default). The count starts when the conversation is archived or at its last message, whichever is later.
+`agentTower.sessions.deleteArchived` is on by default. While it's on, the list deletes an eligible archived conversation after `agentTower.sessions.deleteAfterDays` days (90 by default). The count starts when the conversation is archived or at its last message, whichever is later.
 
 In a trusted workspace, the list checks each project on a schedule, at most once an hour and in one window at a time. It also checks half a second after you change any of these three settings. Neither check touches [temporary conversations](temporary-conversations.md).
 
-You don't receive a notification. The **Agent Plus** channel of the **Output** panel lists what the checks archive and delete, for example: `session list: archived 3 conversation(s) inactive for 14 days or more`.
+You don't receive a notification. The **Agent Tower** channel of the **Output** panel lists what the checks archive and delete, for example: `session list: archived 3 conversation(s) inactive for 14 days or more`.
 
 ### See when a conversation is deleted
 
-Rows in **Archived** end with the time left, such as `23d left`, and their [details](conversations.md#see-the-details-of-a-row) give the deletion date. If `agentPlus.sessions.deleteArchived` is off, the conversation is pinned, or deletion is due while it's open, running or waiting for you, the row shows the time since its last message and the details say why.
+Rows in **Archived** end with the time left, such as `23d left`, and their [details](conversations.md#see-the-details-of-a-row) give the deletion date. If `agentTower.sessions.deleteArchived` is off, the conversation is pinned, or deletion is due while it's open, running or waiting for you, the row shows the time since its last message and the details say why.
 
 ### Claude Code's own cleanup of old conversations
 
-Claude Code deletes a conversation's transcript after `cleanupPeriodDays` days without a write (30 by default). Claude Code reads this setting from its user, project, local and managed settings; Agent Plus uses the shortest value it finds there. When Claude Code Plus isn't installed, Agent Plus supplies the window's Claude Code conversations and gives each transcript the list keeps a later modification time so it survives cleanup, without changing its contents.
+Claude Code deletes a conversation's transcript after `cleanupPeriodDays` days without a write (30 by default). Claude Code reads this setting from its user, project, local and managed settings; Agent Tower uses the shortest value it finds there. When Claude Code Plus isn't installed, Agent Tower supplies the window's Claude Code conversations and gives each transcript the list keeps a later modification time so it survives cleanup, without changing its contents.
 
-The list keeps a conversation if it isn't archived, it's pinned, `agentPlus.sessions.deleteArchived` is off, or its deletion date hasn't arrived. This excludes temporary conversations and runs of `claude -p` or `claude --bg`, except for runs you start from an Agent Plus chat page. Agent Plus sets the time so `agentPlus.sessions.claudeCleanupMarginDays` days remain before cleanup (14 by default, capped at half of `cleanupPeriodDays`); with the defaults, that's about 15 days in the past, since setting it to now would make `claude --continue` pick an old conversation as the folder's latest by modification time.
+The list keeps a conversation if it isn't archived, it's pinned, `agentTower.sessions.deleteArchived` is off, or its deletion date hasn't arrived. This excludes temporary conversations and runs of `claude -p` or `claude --bg`, except for runs you start from an Agent Tower chat page. Agent Tower sets the time so `agentTower.sessions.claudeCleanupMarginDays` days remain before cleanup (14 by default, capped at half of `cleanupPeriodDays`); with the defaults, that's about 15 days in the past, since setting it to now would make `claude --continue` pick an old conversation as the folder's latest by modification time.
 
-Agent Plus checks a minute after the window starts, a few seconds after the list's deletion dates change, and every half hour. You need to run a VS Code window with Agent Plus on the machine that holds the transcripts at least once within that margin. When a check gives files a later modification time, you see a line in the **Agent Plus Chat** channel of the **Output** panel, for example: `Claude Code conversations kept from its transcript cleanup: 3 file(s) given a later modification time, 0 error(s)`.
+Agent Tower checks a minute after the window starts, a few seconds after the list's deletion dates change, and every half hour. You need to run a VS Code window with Agent Tower on the machine that holds the transcripts at least once within that margin. When a check gives files a later modification time, you see a line in the **Agent Tower Chat** channel of the **Output** panel, for example: `Claude Code conversations kept from its transcript cleanup: 3 file(s) given a later modification time, 0 error(s)`.
 
 ## Delete an archived conversation
 
@@ -57,10 +57,10 @@ The list drops the deleted conversations as soon as you confirm.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentPlus.sessions.archiveAfterDays` | `14` | Days without a message after which a conversation is archived on its own, 0 to 3650; 0 turns this off |
-| `agentPlus.sessions.deleteArchived` | `true` | Deletes archived conversations on their own after `agentPlus.sessions.deleteAfterDays` |
-| `agentPlus.sessions.deleteAfterDays` | `90` | Days, 1 to 3650, from when a conversation was archived or from its last message, whichever is later, until it is deleted |
-| `agentPlus.sessions.claudeCleanupMarginDays` | `14` | Days before Claude Code's own cleanup at which the transcripts of the Claude Code conversations the list keeps get a later modification time; at most half of `cleanupPeriodDays` |
+| `agentTower.sessions.archiveAfterDays` | `14` | Days without a message after which a conversation is archived on its own, 0 to 3650; 0 turns this off |
+| `agentTower.sessions.deleteArchived` | `true` | Deletes archived conversations on their own after `agentTower.sessions.deleteAfterDays` |
+| `agentTower.sessions.deleteAfterDays` | `90` | Days, 1 to 3650, from when a conversation was archived or from its last message, whichever is later, until it is deleted |
+| `agentTower.sessions.claudeCleanupMarginDays` | `14` | Days before Claude Code's own cleanup at which the transcripts of the Claude Code conversations the list keeps get a later modification time; at most half of `cleanupPeriodDays` |
 
 ## See also
 

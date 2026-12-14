@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Conversations in the conversation host (agentPlus.chat.runInBackground, src/agent-host/), on the fake backend, which
+ * Conversations in the conversation host (agentTower.chat.runInBackground, src/agent-host/), on the fake backend, which
  * then runs in the host. The rest of the run has the setting off, so this step turns it on and reloads. A conversation
  * stops at a permission request and the window reloads: the request is still open afterwards and answering it ends the
  * turn. A reply that streams for several seconds is under way when the window reloads again: afterwards the page has it
@@ -41,13 +41,13 @@ async function run(t) {
   const { setting } = require('./window').helpers(call);
   const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
   const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
-  const base = path.join(home, '.agent-plus');
+  const base = path.join(home, '.agent-tower');
   const d = dirs(base);
   const inFront = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";');
   const reloaded = async () => { await reload(); return until(() => ext('return !!(api && api.test);'), 60000); };
   const pageOf = async (id) => {
-    await until(async () => ((await chatUris()) || []).includes(`agentpluschat-session:/${id}`) || null, 30000);
-    await front(`agentpluschat-session:/${id}`);
+    await until(async () => ((await chatUris()) || []).includes(`agenttowerchat-session:/${id}`) || null, 30000);
+    await front(`agenttowerchat-session:/${id}`);
     return frameWith(page, '#input', 30000);
   };
   const held = async (id) => {
@@ -56,17 +56,17 @@ async function run(t) {
   };
 
   // H1. The setting on, after a reload.
-  await setting('agentPlus.chat.runInBackground', true);
+  await setting('agentTower.chat.runInBackground', true);
   await reloaded();
-  check(await ext('return api.test.usesHost();') === true, 'with agentPlus.chat.runInBackground on, after a reload the chat pages use the conversation host');
+  check(await ext('return api.test.usesHost();') === true, 'with agentTower.chat.runInBackground on, after a reload the chat pages use the conversation host');
 
   // H2. A conversation stops at a permission request, and the window reloads.
-  await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return vscode.commands.executeCommand("agentPlus.chat.newConversation");').catch(() => {});
+  await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
   await sleep(1500);
   let f = await frameWith(page, '#input', 30000);
   const id = f ? await until(async () => (await inFront()) || null, 10000) : '';
   check(!!id, 'a new conversation opens in a chat tab', id);
-  if (!id) { await setting('agentPlus.chat.runInBackground', false); await reloaded(); return; }
+  if (!id) { await setting('agentTower.chat.runInBackground', false); await reloaded(); return; }
   await f.fill('#input', FIRST);
   await f.press('#input', 'Enter');
   check(!!await until(() => f.$('button[data-decision="allowOnce"]'), 30000), 'its turn stops at a permission request');
@@ -106,7 +106,7 @@ async function run(t) {
     expect: `The chat tab in front (tabs of earlier steps may be beside it). Its page shows "${FIRST}" with the scripted reply and its tool rows, the permission request answered (no open request box above the message box), then "${SLOW}" and a reply of the words w1 to w24, each once, in order. No error notice.` });
 
   // H3b. Restart Background Host with nothing busy: no question, a new host process, and the open page goes on.
-  call('return vscode.commands.executeCommand("agentPlus.chat.restartBackgroundHost");', undefined, 60000).catch(() => {});
+  call('return vscode.commands.executeCommand("agentTower.chat.restartBackgroundHost");', undefined, 60000).catch(() => {});
   const restarted = await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== still[0].pid ? now : null; }, 30000);
   check(!!restarted, 'Restart Background Host with no conversation busy ends the host process, and the open chat tab starts another one by itself', hostProcesses(base));
   if (f) {
@@ -120,7 +120,7 @@ async function run(t) {
   //     when the window came back, so the count is the host's.
   const n = ((await askHost('conversations', { d }).catch(() => null)) || []).length;
   const dialog = () => page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; });
-  call('return vscode.commands.executeCommand("agentPlus.chat.stopBackgroundConversations");', undefined, 60000).catch(() => {});
+  call('return vscode.commands.executeCommand("agentTower.chat.stopBackgroundConversations");', undefined, 60000).catch(() => {});
   const asked = await until(async () => { const x = await dialog(); return /background/.test(x) ? x : null; }, 15000);
   check(!!asked && n > 0 && asked.includes(`Stop the ${n} conversation${n === 1 ? '' : 's'} running in the background?`), 'Stop Background Conversations asks first, naming how many conversations run', { n, asked });
   await shot('ah2-stop-background', { features: ['background conversations', 'stop'],
@@ -129,7 +129,7 @@ async function run(t) {
   const gone = await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   check(!!gone, 'after Stop the host process is gone', hostProcesses(base));
   check(await askHost('conversations', { d }).catch(() => null) === null, 'and nothing answers on its entry');
-  await setting('agentPlus.chat.runInBackground', false);
+  await setting('agentTower.chat.runInBackground', false);
   await reloaded();
   check(await ext('return api.test.usesHost();') === false, 'with the setting back off, the chat pages run their engines in the window again');
 }

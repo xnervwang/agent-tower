@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The supervisors in this window while Agent Plus keeps them. The window steps the move of the table on
+ * The supervisors in this window while Agent Tower keeps them. The window steps the move of the table on
  * (src/supervisors/migrate.js) as the machine's switch record allows, and once the supervisors part is no longer legacy
  * it runs the supervisors service (src/supervisors/service.js) with what only a window has: the session table it
  * builds from the core's list of every conversation (allConversations()) and the attention files of every window, and
@@ -14,7 +14,7 @@
  * the table (<dir>/windows/<pid>.json: its name, folders and the conversations it shows, by key), which the shared
  * Python reads to find the windows, and shows the Supervisor panel (src/supervisors/view.js).
  *
- * The conversation host runs the service itself (src/agent-host/modules.js) while agentPlus.chat.runInBackground is on
+ * The conversation host runs the service itself (src/agent-host/modules.js) while agentTower.chat.runInBackground is on
  * and every agent with conversations on this machine runs there (src/agent-host/remote.js HOST_ENGINES): the window
  * asks it to, and asks it to hand back when that stops holding. While the host holds the record of
  * src/agent-host/owner.js, this window carries nothing out and steps no move: it keeps the panel, whose changes it hands
@@ -36,7 +36,7 @@ const windowEntries = require('../../chat/src/shared/window-entries');
 const owner = require('../agent-host/owner');
 const { engineOfSource } = require('../agent-host/module-api');
 
-const CONTEXT = 'agentPlus.supervisorsKept';
+const CONTEXT = 'agentTower.supervisorsKept';
 const CLAUDE_CODE_PLUS = 'xnervwang.claude-code-plus';
 const STEP_MS = 30000;
 const PASS_MS = 3000;
@@ -137,7 +137,7 @@ function create(deps) {
       let t = null;
       try { t = await api().addTemporary(p.sourceId, sid, { by: 'supervisor' }); } catch (e) { t = { ok: false, reason: String((e && e.message) || e) }; }
       out.temporary = !!(t && t.ok);
-      if (!out.temporary) out.temporaryReason = (t && t.reason) || 'Agent Plus did not say why';
+      if (!out.temporary) out.temporaryReason = (t && t.reason) || 'Agent Tower did not say why';
     }
     return out;
   };
@@ -191,7 +191,7 @@ function create(deps) {
     timer = setInterval(tick, PASS_MS);
     tick();
     Promise.resolve(vscode.commands.executeCommand('setContext', CONTEXT, true)).catch(() => {});
-    say(`supervisors: Agent Plus keeps them, in ${dir}`);
+    say(`supervisors: Agent Tower keeps them, in ${dir}`);
   };
 
   /* Whether Claude Code Plus still has a part in the supervisors here: installed in this window, or its table on disk. */
@@ -204,7 +204,7 @@ function create(deps) {
      the window has just started and its sources have not listed theirs: that tells nothing either way. */
   const wantHost = () => {
     let on = true;
-    try { on = vscode.workspace.getConfiguration('agentPlus.chat').get('runInBackground', true) !== false; } catch (_) { on = true; }
+    try { on = vscode.workspace.getConfiguration('agentTower.chat').get('runInBackground', true) !== false; } catch (_) { on = true; }
     if (!on) return false;
     const inHost = deps.hostEngines || require('../agent-host/remote').HOST_ENGINES;
     let all = [];
@@ -239,7 +239,7 @@ function create(deps) {
   };
   const step = async () => {
     /* The table moves once the user turned the take-over on (src/take-over.js); where Claude Code Plus has no part in
-       it, there is nothing to take over and the supervisors are Agent Plus's as the switch record allows. */
+       it, there is nothing to take over and the supervisors are Agent Tower's as the switch record allows. */
     if (closed || !host.trusted() || (!takeOver.allowed(vscode) && oldKept())) return;
     try { await steer(); } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
     let state = 'legacy';

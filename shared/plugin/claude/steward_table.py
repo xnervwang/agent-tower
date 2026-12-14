@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/claude/steward_table.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/claude/steward_table.py; sync-shared.js copies it, so edit it there.
 
 """The stewards table: stewards.json in this plugin's data directory, read with the same rules the extension uses
 (settle in src/stewards.js, leadOf in src/steward-leads.js), so that a table written by an older build reads the same
@@ -27,7 +27,7 @@ conversation, whose session id keeps its case (src/steward-keys.js, the same pat
 another agent's conversation too: a key of "stewards", the lead, "was", "pending.to" and "tell.from" of a lead entry,
 and the steward of a ticket may each be either form. A version 4 table, which names only Claude Code stewards, reads as
 it always did. "paths" gives the plan file of each other agent's conversation, as the panel recorded it when the
-conversation was ticked; these hooks cannot ask Agent Plus where it is. A table Agent Plus writes, while Claude Code Plus
+conversation was ticked; these hooks cannot ask Agent Tower where it is. A table Agent Tower writes, while Claude Code Plus
 is not installed, has a path for each Claude Code conversation too (plan_path()).
 
 A Windows file name cannot hold a colon, so a file kept for a conversation or a steward is named by file_name(key): a
@@ -37,7 +37,7 @@ where the two parts meet; no key is ever read back from a file name.
 These modules are copied into every agent's plugin (Codex Plus and OpenCode Agent Plus call the supervisor functions
 too), so a Claude Code session id is matched here by a pattern of its own rather than by the agent's plan_agent.py, and
 the table is read from the same folder (claude_data_dir(), supervisors_dir()) wherever the caller runs: Claude Code
-Plus's data directory, or Agent Plus's supervisors folder while Claude Code Plus is not installed.
+Plus's data directory, or Agent Tower's supervisors folder while Claude Code Plus is not installed.
 """
 import json
 import os
@@ -72,8 +72,8 @@ TICKET_SECONDS = 30 * 60
 
 
 def claude_data_dir():
-    """The folder of stewards.json and the relay folder: Claude Code Plus's plugin data directory, or Agent Plus's
-    supervisors folder while Agent Plus keeps the table (claude_data.supervisors()). Every agent's scripts find it on
+    """The folder of stewards.json and the relay folder: Claude Code Plus's plugin data directory, or Agent Tower's
+    supervisors folder while Agent Tower keeps the table (claude_data.supervisors()). Every agent's scripts find it on
     every call, since the folder can move while a script runs."""
     return claude_data.supervisors()
 
@@ -92,7 +92,7 @@ def claude_plans(data=None):
 def plan_path(table, key, plans):
     """The plan file of conversation `key`: where the table recorded it, else for a Claude Code conversation its plan in
     `plans`, the folder of Claude Code's plans; "" for another agent's conversation the table has no path for. Agent
-    Plus records the path of every conversation it puts on a list; Claude Code Plus records one only for other agents'
+    Tower records the path of every conversation it puts on a list; Claude Code Plus records one only for other agents'
     conversations, whose plans it cannot find otherwise."""
     k = managed_id(key)
     if not k:

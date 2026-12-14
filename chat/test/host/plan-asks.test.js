@@ -26,7 +26,7 @@ test('a row in waiting or discussing that waits on the user counts when asked af
   assert.equal(asksAfter([ask()], 0), false, 'without the time of the last message nothing counts');
 });
 
-test('a row with no question text counts from its since time, and only ISO date strings count as times, as in Agent Plus', () => {
+test('a row with no question text counts from its since time, and only ISO date strings count as times, as in Agent Tower', () => {
   assert.equal(asksAfter([ask({ question: '', asked: '2026-12-05T10:05:00Z', since: '2026-12-05T09:00:00Z' })], LAST), false);
   assert.equal(asksAfter([ask({ question: undefined, since: '2026-12-05T10:30:00Z' })], LAST), true);
   assert.equal(asksAfter([ask({ asked: undefined, since: '2026-12-05T10:30:00Z' })], LAST), true, 'a question with no asked time');
@@ -50,7 +50,7 @@ test("the dot: the conversation's activity, red for a question once no turn runs
 });
 
 test('the plan file is read only while no turn runs, and read again only after it or the last message changes', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-asks-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-asks-'));
   try {
     const id = 'ses_plan0000000000000000a';
     const file = path.join(dir, `${id}.json`);

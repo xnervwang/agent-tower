@@ -12,8 +12,8 @@
  *                         answer gave, the model provider Codex's config says, how many conversations are open on it.
  *                         A channel with no app-server running says what it would start, with which CODEX_HOME
  *   the work plan plugin  for each CODEX_HOME of the channels, whether its config.toml has Codex load the plugin
- *                         (agent-work-plan@agent-plus), which version Codex's plugin cache holds, and whether that copy
- *                         is the one Agent Plus ships
+ *                         (agent-work-plan@agent-tower), which version Codex's plugin cache holds, and whether that copy
+ *                         is the one Agent Tower ships
  *   the other parts       the lines each part of the engine gives with status() (features.js), in their order
  *
  * Nothing is started unless opts.start is true, which starts the default channel's app-server first, so that its line
@@ -27,7 +27,7 @@ const os = require('os');
 const path = require('path');
 
 const PLUGIN = 'agent-work-plan';
-const MARKETPLACE = 'agent-plus';
+const MARKETPLACE = 'agent-tower';
 const PLUGIN_ID = `${PLUGIN}@${MARKETPLACE}`;
 /* Codex Plus installs the same plugin from a marketplace of its own name. */
 const CODEX_PLUS_ID = `${PLUGIN}@codex-plus`;
@@ -135,13 +135,13 @@ function versionOf(userAgent) {
   return m ? m[1] : '';
 }
 
-/* Whether Codex's copy of the plugin in `home` is the one Agent Plus ships (plugin.js installState, which compares the
+/* Whether Codex's copy of the plugin in `home` is the one Agent Tower ships (plugin.js installState, which compares the
    version and the digest of its files), as words for the plugin's line; '' when there is no copy to compare. */
 function copyWords(home) {
   let st;
   try { st = require('./plugin').installState(home); } catch (_) { return ''; }
   if (!st || !st.versions.length) return '';
-  return st.current ? '; the same as the copy Agent Plus ships' : `; NOT the copy Agent Plus ships (${st.why}: Agent Plus ships ${st.want})`;
+  return st.current ? '; the same as the copy Agent Tower ships' : `; NOT the copy Agent Tower ships (${st.why}: Agent Tower ships ${st.want})`;
 }
 
 /* The plugin's line for CODEX_HOME `home`. */

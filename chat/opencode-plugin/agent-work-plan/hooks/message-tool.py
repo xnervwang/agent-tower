@@ -3,15 +3,15 @@
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
 
-"""Lists the conversations this one can message, or sends one a message, through Agent Plus, for the OpenCode Agent
+"""Lists the conversations this one can message, or sends one a message, through Agent Tower, for the OpenCode Agent
 Plus plugin's list_conversations and message_conversation tools.
 
     message-tool.py < {"kind": "list" | "send", "session": "<session id>", "to": "<key>", "text": "<message>"}
 
 The plugin knows which session runs the tool and passes it in. messaging.request_message() writes the request and waits
-for the answer; messaging.describe() turns the answer into the text the tool returns to the model. Agent Plus
+for the answer; messaging.describe() turns the answer into the text the tool returns to the model. Agent Tower
 asks the extension whether that session made the call with that text before it sends anything. The text is passed on
-as it is, so that it matches the call. This file is the plugin's own, not one of the scripts copied from Agent Plus.
+as it is, so that it matches the call. This file is the plugin's own, not one of the scripts copied from Agent Tower.
 """
 import json
 import os
@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from messaging import describe, request_message  # noqa: E402
 
-# How a conversation of this plugin sends a message on Agent Plus's channel.
+# How a conversation of this plugin sends a message on Agent Tower's channel.
 HOW = "message_conversation to %s"
 UNREAD = "The tool could not read its request, so nothing was done."
 

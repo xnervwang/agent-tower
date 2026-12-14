@@ -234,11 +234,11 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       require(${JSON.stringify(path.join(dir, 'src', 'engines', 'index.js'))}).createBackend({ engines: { opencode: {}, claude: { channels: () => [] }, codex: { channels: () => [] } } });
       require(${JSON.stringify(path.join(dir, 'src', 'agent-host', 'remote.js'))});
       const outside = Object.keys(require.cache).filter((f) => !f.startsWith(${JSON.stringify(dir)}));
-      process.stdout.write(JSON.stringify(outside));`], { encoding: 'utf8', env: { ...process.env, AGENT_PLUS_CHAT_TEST_BACKEND: '' } });
+      process.stdout.write(JSON.stringify(outside));`], { encoding: 'utf8', env: { ...process.env, AGENT_TOWER_CHAT_TEST_BACKEND: '' } });
     eq([loaded.status, loaded.stdout], [0, '[]'], `the copy loads the host and all three engines from itself alone (${COPIED.length} paths copied)${loaded.stderr ? `: ${loaded.stderr.slice(0, 300)}` : ''}`);
 
     const chatHome = tmp('apart-chat');
-    const env = { ...process.env, AGENT_PLUS_CHAT_HOME: chatHome, AGENT_PLUS_CHAT_TEST_BACKEND: path.join(root, 'chat', 'test', 'vscode', 'fake-backend.js'), AGENT_PLUS_CHAT_FAKE_PLAIN: '1' };
+    const env = { ...process.env, AGENT_TOWER_CHAT_HOME: chatHome, AGENT_TOWER_CHAT_TEST_BACKEND: path.join(root, 'chat', 'test', 'vscode', 'fake-backend.js'), AGENT_TOWER_CHAT_FAKE_PLAIN: '1' };
     /* The window that starts the host exits right after: the host must not go with it. */
     const starter = cp.spawnSync(process.execPath, ['-e', `
       const { launch } = require(${JSON.stringify(path.join(root, 'src', 'agent-host', 'launch.js'))});

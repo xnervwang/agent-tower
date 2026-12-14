@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The parts of the token mode that only Agent Plus has; src/token-mode.js is the part every extension shares.
+ * The parts of the token mode that only Agent Tower has; src/token-mode.js is the part every extension shares.
  *
  * An earlier install is told from a first one by whether globalState holds anything at start: every earlier version
- * wrote agentPlus.hadDependents once an extension using it was installed, and agentPlus.oldSettingsAdopted in its first
+ * wrote agentTower.hadDependents once an extension using it was installed, and agentTower.oldSettingsAdopted in its first
  * trusted window. So create() must run before src/host.js first looks for dependents, which writes the first of those.
  */
 const tokenMode = require('./token-mode');
@@ -18,13 +18,13 @@ const switchRecord = require('./switch-record');
 
 /* 'new' from a first install until the notice is shown, then 'asked'; 'migrated' once an earlier install's settings
    have been looked at. */
-const START_KEY = 'agentPlus.tokenModeStart';
+const START_KEY = 'agentTower.tokenModeStart';
 /* What an earlier version can have written, looked for one by one when the memento cannot list its keys. */
-const EARLIER_KEYS = ['agentPlus.hadDependents', 'agentPlus.oldSettingsAdopted', 'agentPlus.toldAlone', 'agentPlus.timeZone',
-  'agentPlus.webviewLimitAsked', 'agentPlus.updateOffered'];
-const COMMAND = 'agentPlus.chooseTokenMode';
+const EARLIER_KEYS = ['agentTower.hadDependents', 'agentTower.oldSettingsAdopted', 'agentTower.toldAlone', 'agentTower.timeZone',
+  'agentTower.webviewLimitAsked', 'agentTower.updateOffered'];
+const COMMAND = 'agentTower.chooseTokenMode';
 /* The handbook chapter on what each mode adds, which the first-install notice's Learn More opens. */
-const TOKEN_COSTS = 'https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/token-costs.md';
+const TOKEN_COSTS = 'https://github.com/xnervwang/vscode-agent-tower/blob/main/docs/token-costs.md';
 const MORE = 'Learn More';
 /* One button for the list rather than one per mode: a notification shortens five buttons until none can be read. */
 const CHOOSE = 'Choose a Mode...';
@@ -62,10 +62,10 @@ const PLUGIN_NOTES = Object.freeze(['image note', 'supervisor note']);
 const SKILL_SEARCH_NAME = 'skill search';
 const skillSearchItem = (value) => (value === 'auto' ? `${SKILL_SEARCH_NAME} (auto)` : SKILL_SEARCH_NAME);
 
-/* Agent Plus's chat pages have a time-zone setting for each agent. Where they differ, each is named with its agent,
-   so the hover does not list Agent Plus both as adding the note and as leaving it out. */
-const CHAT_AGENT_OF = Object.freeze({ 'agentPlus.chat.tellOpenCodeYourTimeZone': 'OpenCode', 'agentPlus.chat.tellClaudeYourTimeZone': 'Claude Code',
-  'agentPlus.chat.tellCodexYourTimeZone': 'Codex' });
+/* Agent Tower's chat pages have a time-zone setting for each agent. Where they differ, each is named with its agent,
+   so the hover does not list Agent Tower both as adding the note and as leaving it out. */
+const CHAT_AGENT_OF = Object.freeze({ 'agentTower.chat.tellOpenCodeYourTimeZone': 'OpenCode', 'agentTower.chat.tellClaudeYourTimeZone': 'Claude Code',
+  'agentTower.chat.tellCodexYourTimeZone': 'Codex' });
 
 /*
  * What runs in `mode`, as [on, off] lists of feature names, for the extensions in `installed` (ids), or for all of them
@@ -99,7 +99,7 @@ function features(mode, value, installed = [], seen = []) {
  * The agents the chat pages run, and whether their conversations get the features above, all of which the work plan
  * plugin adds. A Plus extension that depends on this one installs the plugin for its own agent. The chat pages install
  * it for OpenCode always. An agent whose part the machine's switch record (src/switch-record.js) no longer gives to its
- * Plus extension gets it from the Agent Plus that moved the part: the chat pages, for claude and for codex alike
+ * Plus extension gets it from the Agent Tower that moved the part: the chat pages, for claude and for codex alike
  * (chat/src/host/claude-work-plan.js, codex-work-plan.js). `whileLegacy` is what holds while the part is legacy and
  * the Plus extension is not installed: true, the chat pages install it all the same; null, it cannot be told, since
  * Claude Code can still be loading the plugin Claude Code Plus registered until the chat pages take its part over;
@@ -126,9 +126,9 @@ const CODEX_PLUS = 'xnervwang.codex-plus';
 /*
  * Show Status's line for the Codex conversations of the chat pages, by whose work plan plugin Codex has. The switch
  * record's codex part `state` says whose: legacy leaves it to Codex Plus, whose own settings then decide what the plugin
- * adds, and nobody's when Codex Plus is not installed here (`codexPlus` false); any other state gives it to Agent Plus,
+ * adds, and nobody's when Codex Plus is not installed here (`codexPlus` false); any other state gives it to Agent Tower,
  * whose chat settings decide it as the plugin's config.json is written (chat/src/host/codex-work-plan.js KEYS,
- * src/engines/codex/plugin.js settingsValues). The engine sends wake-ups set through Agent Plus's plugin only, and the
+ * src/engines/codex/plugin.js settingsValues). The engine sends wake-ups set through Agent Tower's plugin only, and the
  * notices when a detached command stops whoever has the plugin, as chat/src/host/codex-settings.js decides.
  */
 function codexLine(vscode, { state, codexPlus }) {
@@ -141,19 +141,19 @@ function codexLine(vscode, { state, codexPlus }) {
     const keys = require('../chat/src/host/codex-work-plan').KEYS;
     const own = (key) => { const i = key.indexOf('.'); try { return vscode.workspace.getConfiguration(key.slice(0, i)).get(key.slice(i + 1), true); } catch (_) { return true; } };
     const runs = (id) => { const by = tokenMode.onIn(mode, id); return by !== null ? by : own(keys[id]) !== false; };
-    return `${head}their work plan plugin is Agent Plus's (the switch record's codex part is ${state}); `
+    return `${head}their work plan plugin is Agent Tower's (the switch record's codex part is ${state}); `
       + [...PLUGIN_FEATURES.map((id) => said(id, runs(id))), said('wakeUps', engine.wakeUps === true), notices].join(', ');
   }
   if (codexPlus) {
     const switches = PLUGIN_FEATURES.map((id) => tokenMode.SWITCHES.find((s) => s.extension === CODEX_PLUS && s.feature === id)).filter(Boolean);
     return `${head}their work plan plugin is Codex Plus's (the switch record's codex part is legacy), whose settings give `
       + `${switches.map((s) => said(s.feature, tokenMode.effective(vscode, s.key) !== false)).join(', ')}; `
-      + `${said('wakeUps', false)}, as Agent Plus sends only those set through its own plugin; ${notices}`;
+      + `${said('wakeUps', false)}, as Agent Tower sends only those set through its own plugin; ${notices}`;
   }
   return `${head}no work plan plugin, as the switch record's codex part leaves it to Codex Plus, which is not installed here; ${notices}`;
 }
 
-/* The status bar entry's hover. `without` names the agents whose conversations Agent Plus's work plan plugin is not
+/* The status bar entry's hover. `without` names the agents whose conversations Agent Tower's work plan plugin is not
    in. The line says only that: a Plus extension installed in another editor, or disabled in this window, can still have
    its agent load its own plugin, and what the chat pages' engine sends without the plugin, such as Codex's notices when
    a detached command stops, still comes. */
@@ -162,7 +162,7 @@ function tipLines(mode, on, off, without = []) {
     `Token mode: ${tokenMode.labelOf(mode)}`,
     `Adds to the agent's context: ${on.length ? on.join(', ') : 'nothing'}`,
     ...(off.length ? [`Left out: ${off.join(', ')}`] : []),
-    ...(without.length ? [`Agent Plus's work plan plugin is not in ${nameList(without)} conversations.`] : []),
+    ...(without.length ? [`Agent Tower's work plan plugin is not in ${nameList(without)} conversations.`] : []),
     'What the extensions show in VS Code costs no tokens.',
     'Click to choose another mode.',
   ];
@@ -170,8 +170,8 @@ function tipLines(mode, on, off, without = []) {
 
 /*
  * `host` is what src/host.js passes: vscode, context, say, trusted() and dependents(). `opts.home` is the shared folder
- * where one of several windows starting together claims the notice. `opts.chat` is set when Agent Plus's own chat pages
- * run: they use the mode as a dependent does, so Agent Plus is then one of the extensions the mode is for.
+ * where one of several windows starting together claims the notice. `opts.chat` is set when Agent Tower's own chat pages
+ * run: they use the mode as a dependent does, so Agent Tower is then one of the extensions the mode is for.
  * `opts.switchHome`, for tests, is the folder of the switch record (src/switch-record.js's homeDir by default).
  */
 function create(host, opts = {}) {
@@ -203,7 +203,7 @@ function create(host, opts = {}) {
    */
   let migrating = null;
   const seen = () => (typeof host.dependents === 'function' ? host.dependents() : []);
-  /* The extensions the mode is for, by id: the dependents, then Agent Plus itself while its chat pages run. */
+  /* The extensions the mode is for, by id: the dependents, then Agent Tower itself while its chat pages run. */
   const users = () => { const ids = seen().map((d) => d.id); return opts.chat ? [...ids, SELF] : ids; };
   /* Custom chosen by hand opens the Settings editor on the settings it hands each feature to. */
   const openSwitches = () => Promise.resolve(vscode.commands.executeCommand('workbench.action.openSettings', settingsQuery(users())))
@@ -255,8 +255,8 @@ function create(host, opts = {}) {
     const without = opts.chat && on.length ? agentsLeftOut(users(), (part) => switchRecord.read(part, { home: opts.switchHome })) : [];
     return { mode, on, off, without };
   };
-  const item = vscode.window.createStatusBarItem('agentPlus.tokenMode', vscode.StatusBarAlignment.Right, PRIORITY);
-  item.name = 'Agent Plus Token Mode';
+  const item = vscode.window.createStatusBarItem('agentTower.tokenMode', vscode.StatusBarAlignment.Right, PRIORITY);
+  item.name = 'Agent Tower Token Mode';
   item.command = COMMAND;
   let shown = false;
   const paint = () => {
@@ -311,14 +311,14 @@ function create(host, opts = {}) {
      extensions' switches together, does not tell. */
   const statusLines = () => {
     const { mode, on, without } = describe();
-    const first = `Token mode: ${tokenMode.labelOf(mode)} (agentPlus.tokenMode); adds to the agent's context: ${on.join(', ') || 'nothing'}`;
+    const first = `Token mode: ${tokenMode.labelOf(mode)} (agentTower.tokenMode); adds to the agent's context: ${on.join(', ') || 'nothing'}`;
     if (!opts.chat) return [first];
     let codex = '';
     try {
       codex = codexLine(vscode, { state: switchRecord.read('codex', { home: opts.switchHome }), codexPlus: users().includes(CODEX_PLUS) });
     } catch (e) { codex = `Token mode in Codex conversations: not worked out: ${(e && e.message) || e}`; }
     const others = without.filter((name) => name !== 'Codex');
-    return [first + (others.length ? `; Agent Plus's work plan plugin is not in ${nameList(others)} conversations` : ''), codex];
+    return [first + (others.length ? `; Agent Tower's work plan plugin is not in ${nameList(others)} conversations` : ''), codex];
   };
 
   return {

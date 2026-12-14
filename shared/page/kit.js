@@ -1,16 +1,16 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-plus shared/page/kit.js; sync-shared.js copies it, so edit it there.
+// Source: vscode-agent-tower shared/page/kit.js; sync-shared.js copies it, so edit it there.
 
 /*
- * Helpers shared by the Claude Code Plus and Codex Plus page scripts, exported as a single object, agentPlusKit, so
+ * Helpers shared by the Claude Code Plus and Codex Plus page scripts, exported as a single object, agentTowerKit, so
  * that its names cannot collide with names already in either page. Claude Code Plus adds this file to its page script
  * as a fragment; Codex Plus puts it in front of its page script, and each patch's marker is a digest of the combined
  * script. Under Node it is also a module, for the session list Codex Plus draws in the extension host. The source is
  * ASCII and ES5, like the page scripts.
  */
-var agentPlusKit = (function () {
+var agentTowerKit = (function () {
   'use strict';
   var ARROW = String.fromCharCode(8594);
   var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
@@ -192,7 +192,7 @@ var agentPlusKit = (function () {
   var CJK = /^(?:[\u3041-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7A3\uF900-\uFAFF]|[\uD840-\uD87F][\uDC00-\uDFFF])$/;
   var WIDE = /^[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA960-\uA97F\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]$/;
   var QUOTED_MIN = 4, QUOTED_MIN_CJK = 2, BARE_MIN_WIDTH = 10;
-  var MARK_ATTR = 'data-agent-plus-mention', MARK_PROP = 'dataAgentPlusMention';
+  var MARK_ATTR = 'data-agent-tower-mention', MARK_PROP = 'dataAgentTowerMention';
   var SKIP = { pre: 1, a: 1, input: 1, textarea: 1, select: 1, button: 1, script: 1, style: 1 };
   var own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
 
@@ -445,4 +445,4 @@ var agentPlusKit = (function () {
     labels: labels, withoutMarks: withoutMarks, mentionIndex: mentionIndex, mentions: mentions, mentionTip: mentionTip,
     linkMentions: linkMentions, linkMentionsTree: linkMentionsTree, MENTION_ATTR: MARK_ATTR };
 })();
-if (typeof module === 'object' && module) module['exports'] = agentPlusKit;
+if (typeof module === 'object' && module) module['exports'] = agentTowerKit;

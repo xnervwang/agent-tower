@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The extension with an Agent Plus that keeps temporary conversations.
+ * The extension with an Agent Tower that keeps temporary conversations.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -17,9 +17,9 @@ const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
 fake.install(vscode);
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext-temp-'));
-process.env.AGENT_PLUS_CHAT_HOME = HOME;
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_HOME = HOME;
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
 test.after(() => extension.deactivate());
@@ -28,7 +28,7 @@ const SOURCE = 'opencode-plus';
 const HOURGLASS = '⏳';
 const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); }, keys: () => [...m.keys()] });
 
-/* Agent Plus with the members of its feature 'temporary'; `ids` are the conversations it has registered as temporary. */
+/* Agent Tower with the members of its feature 'temporary'; `ids` are the conversations it has registered as temporary. */
 const listeners = new Set();
 const core = {
   version: '1.13.0',
@@ -67,7 +67,7 @@ const fakeDb = () => JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.js
 test('a temporary conversation from the create action to its deletion', async () => {
   const api = extension.activate(context, { core });
   await api.test.registered;
-  assert.strictEqual(api.test.agentPlus.accepted, true);
+  assert.strictEqual(api.test.agentTower.accepted, true);
   const source = core.sources[0];
   await until(() => source.features.includes('temporary'));
   assert.ok(source.features.includes('temporary'), 'the source lists the feature \'temporary\'');
@@ -77,15 +77,15 @@ test('a temporary conversation from the create action to its deletion', async ()
   const made = await source.runSessionAction('create', [], { where: 'tab', temporary: true });
   assert.strictEqual(made.results.length, 1);
   const id = made.results[0].sessionId;
-  assert.match(id, /^ses_[0-9a-f]+$/, 'answered with the id, which Agent Plus registers');
+  assert.match(id, /^ses_[0-9a-f]+$/, 'answered with the id, which Agent Tower registers');
   assert.strictEqual(made.results[0].outcome, 'done');
   assert.strictEqual(opened.length, 1, 'opened in a tab');
   assert.strictEqual(fakeDb().sessions[id].temporary, true, 'the engine is told the conversation is temporary');
 
-  const provider = control.state.editors['agentPlus.chat.chat'].provider;
+  const provider = control.state.editors['agentTower.chat.chat'].provider;
   const panel = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(opened[0]), panel);
-  assert.strictEqual(panel.title, `${HOURGLASS} New conversation`, 'marked from its first title, before Agent Plus has registered it');
+  assert.strictEqual(panel.title, `${HOURGLASS} New conversation`, 'marked from its first title, before Agent Tower has registered it');
   core.ids.add(id);
   core.tell();
   assert.strictEqual(panel.title, `${HOURGLASS} New conversation`);
@@ -99,7 +99,7 @@ test('a temporary conversation from the create action to its deletion', async ()
   assert.strictEqual(panel.title, `${HOURGLASS} New conversation`);
 
   control.state.inputAnswer = `${HOURGLASS} Temp notes`;
-  assert.strictEqual(await control.state.handlers['agentPlus.chat.renameConversation'](id), true);
+  assert.strictEqual(await control.state.handlers['agentTower.chat.renameConversation'](id), true);
   assert.ok(!String(control.state.inputs[control.state.inputs.length - 1].value).includes(HOURGLASS), 'the rename box has no hourglass');
   assert.strictEqual(fakeDb().sessions[id].title, 'Temp notes', 'OpenCode stores the title without it');
   await until(() => panel.title === `${HOURGLASS} Temp notes`);

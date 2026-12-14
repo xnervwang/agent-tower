@@ -943,7 +943,7 @@ function dimShare(fg, bg, least) {
     const keys = keysFor(r);
     const items = itemsFor(r._row.ctx || {}, keys);
     if (!items.length) return false;
-    /* Delete... left out of an archived row's menu goes to the Agent Plus output channel with the reason this page was
+    /* Delete... left out of an archived row's menu goes to the Agent Tower output channel with the reason this page was
        given, so that a missing one can be told apart from a stale one afterwards. */
     if (!items.some((it) => it.name === 'delete')) {
       const left = keys.map((k) => rowsOf(k)[0]).filter((x) => x && x._row && x._row.archived).map((x) => ({ key: x._row.key, why: x._row.deleteWhy || '' }));
@@ -1281,7 +1281,7 @@ function dimShare(fg, bg, least) {
   });
 
   /* ── dragging rows onto a group, or onto Ungrouped ── */
-  const DRAG = 'application/x-agent-plus-sessions';
+  const DRAG = 'application/x-agent-tower-sessions';
   let dragging = null, dragImage = null;
   const dropImage = () => { if (dragImage) { dragImage.remove(); dragImage = null; } };
   root.addEventListener('dragstart', (e) => {

@@ -16,14 +16,14 @@
  * change. Nothing runs in an untrusted workspace, or while the core has no session list.
  *
  * deps:
- *   core       the Agent Plus core: features, sessionDeletionDue(sourceId), onDidChangeSessionDeletionDue,
+ *   core       the Agent Tower core: features, sessionDeletionDue(sourceId), onDidChangeSessionDeletionDue,
  *              temporaryIds(sourceId)
  *   engine()   the Claude engine, or null while it is not loaded; its keepFromCleanup(ids, { folders, marginDays })
  *   folders()  the window's folders, where a claude process may start and whose settings may shorten the retention
  *   listSessions(folders)  optional: Promise of the conversation rows of those folders, [{ id, cwd }]; the folders the
  *              conversations to keep were started in are passed on too, since their project and local settings may
  *              shorten the retention as well
- *   marginDays()  optional: the agentPlus.sessions.claudeCleanupMarginDays setting, or undefined for the engine's own
+ *   marginDays()  optional: the agentTower.sessions.claudeCleanupMarginDays setting, or undefined for the engine's own
  *   trusted()  optional: false in an untrusted workspace
  *   log(line)  optional
  */

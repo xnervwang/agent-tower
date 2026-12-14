@@ -2,9 +2,9 @@
 name: skill-search
 description: Load when a note in this conversation gives the skill search command and you get a new task, the user raises a new topic, or you are about to use an unfamiliar procedure or tool. Skip it if a skill you already loaded covers the task.
 version: 1.0.0
-tags: [skills, search, agent-plus]
+tags: [skills, search, agent-tower]
 ---
-<!-- Source: vscode-agent-plus shared/plugin/skills/skill-search/SKILL.md; sync-shared.js copies it, so edit it there. -->
+<!-- Source: vscode-agent-tower shared/plugin/skills/skill-search/SKILL.md; sync-shared.js copies it, so edit it there. -->
 
 # Skill search
 

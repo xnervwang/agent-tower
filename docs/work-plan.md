@@ -1,18 +1,18 @@
 # Work plan
 
-Once your conversation's agent has work to record, it writes a plan with a row for each task it takes on, and gives each row a state. The plan is kept in a file, so it lasts from turn to turn and survives compaction, when the agent replaces older turns with a summary. Click the **Agent Plus** icon in the activity bar to see the plan in the **Work plan** view.
+Once your conversation's agent has work to record, it writes a plan with a row for each task it takes on, and gives each row a state. The plan is kept in a file, so it lasts from turn to turn and survives compaction, when the agent replaces older turns with a summary. Click the **Agent Tower** icon in the activity bar to see the plan in the **Work plan** view.
 
 ![The Work plan view with rows in several states and questions waiting for an answer](../images/shots/work-plan.png)
 
 ## Open the Work plan view
 
-The **Work plan** view shows the plan for the conversation in front. It's the only view under the **Agent Plus** icon.
+The **Work plan** view shows the plan for the conversation in front. It's the only view under the **Agent Tower** icon.
 
 The view follows a conversation you open in an editor tab or bring to the front in an agent's sidebar. This works across agents. If you switch to a tab that isn't a conversation, such as a file, the view keeps showing the same plan. You can also [use the plan bar](plan-bar.md#read-the-bar) to bring a conversation's plan into the view.
 
 If the conversation is new or has no work to record yet, the view says `No work plan for the conversation in front.`
 
-The badge on the **Agent Plus** icon counts the rows of the plan shown that are in the [to do and discussing states](#rows-and-states). Turning off `agentPlus.workPlanView` hides both the view and the icon.
+The badge on the **Agent Tower** icon counts the rows of the plan shown that are in the [to do and discussing states](#rows-and-states). Turning off `agentTower.workPlanView` hides both the view and the icon.
 
 ## Rows and states
 
@@ -73,13 +73,13 @@ If the text can't go in the message box, it's copied to the clipboard and a noti
 
 From the **Work plan** title bar, you can open the plan file, refresh, or open the **Conversations** panel.
 
-Choose **Agent Plus: Open the Work Plan File** to open the plan's JSON file in an editor. You can also right-click a row and choose the same command. With no plan, a notice says `The conversation in front has no work plan.`
+Choose **Agent Tower: Open the Work Plan File** to open the plan's JSON file in an editor. You can also right-click a row and choose the same command. With no plan, a notice says `The conversation in front has no work plan.`
 
 When a row and all the rows under it have been closed for more than a day, the agent moves them into `closed/<conversation id>.json` beside the plan file the next time it changes the plan. The plan file keeps a placeholder with the row's state and up to the first 80 characters of its title, so row numbers stay the same. If the agent changes a moved row or adds a row under it, it first moves the row back into the plan. The **Work plan** view reads both files and shows the moved rows in their places.
 
-**Agent Plus: Refresh** reads every plan again, even if a rewrite leaves the file's size and modification time unchanged.
+**Agent Tower: Refresh** reads every plan again, even if a rewrite leaves the file's size and modification time unchanged.
 
-**Agent Plus: Show Conversations** opens the [**Conversations** view](conversations-panel.md) in the panel.
+**Agent Tower: Show Conversations** opens the [**Conversations** view](conversations-panel.md) in the panel.
 
 ## Edit the plan by hand
 
@@ -94,9 +94,9 @@ The view marks what it can't show. Your agent's extension can also add a warning
 | What you see | What it means | What to do |
 | --- | --- | --- |
 | An orange warning row above the plan, such as `The work plan plugin is not installed` | The agent's extension reports a problem with the plugin it installs into the agent to keep plans | Click the row: it runs that extension's fix |
-| `This plan is in a newer format` | A newer version of Agent Plus wrote the plan, and the rows are drawn as far as this version reads them | Update Agent Plus |
+| `This plan is in a newer format` | A newer version of Agent Tower wrote the plan, and the rows are drawn as far as this version reads them | Update Agent Tower |
 | `This work plan could not be read` | The file is not valid | Click the row to open the file |
-| A grey question mark and `this version of Agent Plus does not know this state` on a row | A state from a newer version; the row is left out of the counts by state | Update Agent Plus |
+| A grey question mark and `this version of Agent Tower does not know this state` on a row | A state from a newer version; the row is left out of the counts by state | Update Agent Tower |
 | The plan as it was a moment ago | The file was being written | Nothing: it is read again 2 seconds later |
 | `No work plan for the conversation in front.` although the conversation has a plan file | The file is over 8 MB | See [Limits](#limits) |
 
@@ -141,7 +141,7 @@ A row waiting on you must ask you one question of 200 characters or fewer. It ca
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentPlus.workPlanView` | `true` | Shows the Work plan view; off hides it, and the Agent Plus icon with it |
+| `agentTower.workPlanView` | `true` | Shows the Work plan view; off hides it, and the Agent Tower icon with it |
 
 ## Limits
 

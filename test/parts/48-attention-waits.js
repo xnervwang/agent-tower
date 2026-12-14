@@ -294,7 +294,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   /* In a running window. */
   {
-    const prev = process.env.AGENT_PLUS_TEST_FOCUS;
+    const prev = process.env.AGENT_TOWER_TEST_FOCUS;
     const b = boot(root, tmp, { viewOptions: { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, openWaitMs: 100, attentionMs: 20,
       attentionWarmupMs: 0, attentionBatchMs: 10 } });
     const { vscode, control } = b;
@@ -307,16 +307,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       listAllConversations: async () => listed, shows: (id) => shownHere.has(id), onDidChangeConversations: changed.event });
     const said = () => control.state.said.filter((m) => /need|waiting|question|finished|approve/.test(m.message)).map((m) => m.message);
     for (let i = 0; i < 100 && !said().length; i++) await wait(50);
-    const tip = () => { const it = control.state.status.find((s) => s.id === 'agentPlus.conversations'); return it ? plainOf(it.tooltip) : ''; };
+    const tip = () => { const it = control.state.status.find((s) => s.id === 'agentTower.conversations'); return it ? plainOf(it.tooltip) : ''; };
     let picked = null, heading = null;
     vscode.window.showQuickPick = async (items, o) => { picked = items.map((x) => [x.label, x.description]); heading = o && o.placeHolder; return undefined; };
-    await vscode.commands.executeCommand('agentPlus.showAttention');
+    await vscode.commands.executeCommand('agentTower.showAttention');
     eq([said(), tip(), picked], [['"Needs you" is waiting for you to approve Bash.'], '1 conversation needs you:\nWaiting for you to approve something or answer:\nNeeds you (approve Bash)',
       [['Needs you', 'waiting for you to approve Bash']]],
     'a source\'s waitingFor reaches the notice, the hover of the count and the list of conversations that need you');
     const english = heading;
     vscode.env.language = 'zh-cn';
-    await vscode.commands.executeCommand('agentPlus.showAttention');
+    await vscode.commands.executeCommand('agentTower.showAttention');
     const chinese = heading;
     vscode.env.language = 'en';
     eq([english, chinese], ['Conversations waiting for you or with an unread reply', '在等你或有未读回复的对话'],
@@ -329,12 +329,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await wait(200);
     eq([said(), /In a tab behind/.test(tip())], [[], true], 'a conversation the source\'s shows() says this window shows gets no notice, and it is counted');
     eq(b.api.announcesWaits(), true, 'announcesWaits() is true with the notifications and waiting notices on');
-    control.state.config['agentPlus.notifications.waiting'] = false;
+    control.state.config['agentTower.notifications.waiting'] = false;
     const off = b.api.announcesWaits();
-    control.state.config['agentPlus.notifications.waiting'] = true;
-    control.state.config['agentPlus.notifications.enabled'] = false;
+    control.state.config['agentTower.notifications.waiting'] = true;
+    control.state.config['agentTower.notifications.enabled'] = false;
     const allOff = b.api.announcesWaits();
-    delete control.state.config['agentPlus.notifications.enabled'];
+    delete control.state.config['agentTower.notifications.enabled'];
     eq([off, allOff], [false, false], 'and false with either turned off');
     b.close();
 
@@ -342,27 +342,27 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(r.api.announcesWaits(), false, 'and false in Restricted Mode, where the window writes nothing for the others');
     r.close();
 
-    /* The focus a window test sets counts only when the window was started with AGENT_PLUS_TEST_FOCUS=1. */
-    globalThis.__agentPlusTestFocused = false;
+    /* The focus a window test sets counts only when the window was started with AGENT_TOWER_TEST_FOCUS=1. */
+    globalThis.__agentTowerTestFocused = false;
     const plain = boot(root, tmp, { viewOptions: { attentionMs: 20, attentionWarmupMs: 0, attentionBatchMs: 10, refreshMs: 1e9 } });
     plain.vscode.window.state = { focused: true };
     plain.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', listConversations: async () => [], listAllConversations: async () => [waiting('t', 'T', null)] });
     for (let i = 0; i < 60 && !plain.control.state.said.length; i++) await wait(50);
     const plainSaid = plain.control.state.said.length;
     plain.close();
-    process.env.AGENT_PLUS_TEST_FOCUS = '1';
+    process.env.AGENT_TOWER_TEST_FOCUS = '1';
     const tested = boot(root, tmp, { viewOptions: { attentionMs: 20, attentionWarmupMs: 0, attentionBatchMs: 10, refreshMs: 1e9 } });
     tested.vscode.window.state = { focused: true };
     tested.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', listConversations: async () => [], listAllConversations: async () => [waiting('t', 'T', null)] });
     await wait(600);
     const quiet = tested.control.state.said.length;
-    globalThis.__agentPlusTestFocused = true;
+    globalThis.__agentTowerTestFocused = true;
     for (let i = 0; i < 60 && !tested.control.state.said.length; i++) await wait(50);
     eq([plainSaid, quiet, tested.control.state.said.map((m) => m.message)], [1, 0, ['"T" is waiting for you.']],
-      'the focus a window test sets is read only with AGENT_PLUS_TEST_FOCUS=1, and a wait kept while it is false is shown once it is true');
+      'the focus a window test sets is read only with AGENT_TOWER_TEST_FOCUS=1, and a wait kept while it is false is shown once it is true');
     tested.close();
-    delete globalThis.__agentPlusTestFocused;
-    if (prev === undefined) delete process.env.AGENT_PLUS_TEST_FOCUS; else process.env.AGENT_PLUS_TEST_FOCUS = prev;
+    delete globalThis.__agentTowerTestFocused;
+    if (prev === undefined) delete process.env.AGENT_TOWER_TEST_FOCUS; else process.env.AGENT_TOWER_TEST_FOCUS = prev;
   }
 
   /* announcesWaits() in shared/host/core-link.js, for each kind of host. */

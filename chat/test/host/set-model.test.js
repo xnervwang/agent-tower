@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * setModel() of this extension's Agent Plus source (src/host/set-model.js).
+ * setModel() of this extension's Agent Tower source (src/host/set-model.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

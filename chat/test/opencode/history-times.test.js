@@ -25,7 +25,7 @@ const ORIGINAL = 'ses_df2534a3cffeV5DpIbep0DaQLs';
 const fixture = (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8');
 
 function setup(t, script, { exported = {}, alive = () => false, calls = [] } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-times-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-times-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const starter = fakeStarter(script);
   const execFile = (file, args, opts, cb) => {
@@ -84,7 +84,7 @@ test('2.x: opening a conversation dates its replay from the export, not from the
 });
 
 test('2.x: conversations opened together run two exports at a time, and one that had to wait for a free place still gets the times of its replay', async (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-times-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-times-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const starter = fakeStarter('v2-bgshell.jsonl');
   const held = [];

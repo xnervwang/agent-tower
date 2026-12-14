@@ -14,7 +14,7 @@ const fake = require('./fake-vscode');
 
 const { vscode } = fake.create();
 fake.install(vscode);
-const ap = require('../../src/host/agentplus-source');
+const ap = require('../../src/host/agenttower-source');
 const { createSessionManager } = require('../../src/host/session-manager');
 const { createWindowStates } = require('../../src/host/window-states');
 const { createReplyFiles, createReplyState, MAX_REPLY_CHARS, MAX_SAID_CHARS } = require('../../src/host/reply-file');
@@ -25,7 +25,7 @@ const { createFakeConversation } = require('../ui/fake-conversation');
 
 const A = 'ses_stewardtest00000000000a';
 const B = 'ses_stewardtest00000000000b';
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-steward-'));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-steward-'));
 const row = (id, extra = {}) => ({ sessionId: id, title: id, cwd: '/w', state: 'idle', activity: 'stopped', unseen: false, running: true, lastActiveAt: 1, hasPlan: false, ...extra });
 
 function liveManager() {
@@ -142,7 +142,7 @@ test('the latest reply file is written beside the plan when a turn ends, from th
 test('a delivery to a conversation waiting for an approval or a form is refused with the reason; once that is answered the same delivery goes through', async () => {
   const { manager, convs } = liveManager();
   await manager.open(A);
-  const link = ap.createAgentPlusSource({ manager, planDir: () => '/p', reveal: async () => true, openHere: async () => true, trusted: () => true });
+  const link = ap.createAgentTowerSource({ manager, planDir: () => '/p', reveal: async () => true, openHere: async () => true, trusted: () => true });
   const c = convs.get(A);
   c.fire({ type: 'turnStart', at: 1 });
   c.fire({ type: 'permission', requestId: 'p1', request: { tool: 'bash' } });
@@ -161,7 +161,7 @@ test('a delivery to a conversation waiting for an approval or a form is refused 
 test('a message held in the box is reported as a heldMessage wait', async () => {
   const { manager, convs } = liveManager();
   await manager.open(A);
-  const link = ap.createAgentPlusSource({ manager, planDir: () => '/p', reveal: async () => true, openHere: async () => true, trusted: () => true });
+  const link = ap.createAgentTowerSource({ manager, planDir: () => '/p', reveal: async () => true, openHere: async () => true, trusted: () => true });
   manager.setHeld(A, true);
   const [row] = await link.source.listConversations();
   assert.deepStrictEqual([row.activity, row.state, row.waitingFor], ['waiting', 'prompt', { kind: 'heldMessage' }]);
@@ -174,7 +174,7 @@ test("listAllConversations gives every window's conversations except subagents';
   const { manager } = liveManager();
   await manager.open(A);
   let zone = '';
-  const link = ap.createAgentPlusSource({
+  const link = ap.createAgentTowerSource({
     manager, planDir: () => '/p', reveal: async () => true, openHere: async () => true, trusted: () => true,
     hidden: (id) => id === 'ses_childofsomeone000000',
     allConversations: async () => [row(A), row(B), row('ses_childofsomeone000000')],
@@ -185,7 +185,7 @@ test("listAllConversations gives every window's conversations except subagents';
   assert.strictEqual(link.source.timeZone(), '');
   zone = 'America/Los_Angeles';
   assert.strictEqual(link.source.timeZone(), 'America/Los_Angeles');
-  const bare = ap.createAgentPlusSource({ manager, planDir: () => '/p', reveal: async () => true, openHere: async () => true });
+  const bare = ap.createAgentTowerSource({ manager, planDir: () => '/p', reveal: async () => true, openHere: async () => true });
   assert.deepStrictEqual((await bare.source.listAllConversations()).map((c) => c.sessionId), [A], 'without the window files, this window\'s');
 });
 

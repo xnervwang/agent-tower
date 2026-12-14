@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The window steps on Agent Plus's session list (its activity bar container agentPlusSessions, view agentPlus.sessions)
+ * The window steps on Agent Tower's session list (its activity bar container agentTowerSessions, view agentTower.sessions)
  * that check the rows the chat's source (chat/src/host/session-source.js) gives it and the actions it carries out, on the
  * fake backend:
  *
@@ -25,7 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 
-/* The extension registers its conversations as 'opencode' once Agent Plus and the installed Claude Code Plus and Codex
+/* The extension registers its conversations as 'opencode' once Agent Tower and the installed Claude Code Plus and Codex
    Plus declare that they read that id, and as 'opencode-plus' before that (chat/src/host/source-id.js). */
 const SOURCES = ['opencode', 'opencode-plus'];
 const ours = (r) => SOURCES.includes(r.source);
@@ -42,7 +42,7 @@ function create({ page, call, until, sleep }) {
     return null;
   }, 30000);
   h.show = async () => {
-    await call('await vscode.commands.executeCommand("workbench.view.extension.agentPlusSessions"); return true;');
+    await call('await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;');
     await sleep(500);
     h.sl = await h.frame();
     return h.sl;
@@ -86,7 +86,7 @@ function create({ page, call, until, sleep }) {
     await page.mouse.move(5, 5);
     await sleep(200);
   };
-  /* Agent Plus tells about a conversation waiting for a permission in a notification, which would cover part of the
+  /* Agent Tower tells about a conversation waiting for a permission in a notification, which would cover part of the
      window in the pictures. `waitFor` is the text of a notification to wait for before clearing them all, since it comes
      a moment after the list shows the conversation waiting. */
   h.quiet = async (waitFor) => {
@@ -120,13 +120,13 @@ function create({ page, call, until, sleep }) {
 async function empty(ctx) {
   const { check, shot } = ctx;
   const h = create(ctx);
-  check(!!await h.show(), "Agent Plus's session list opens in its own container");
+  check(!!await h.show(), "Agent Tower's session list opens in its own container");
   if (!h.sl) return;
   const rows = await h.wait((r) => !r.some(ours), 10000);
   check(!!rows, 'with no conversation yet, it has no OpenCode rows', rows);
   await h.away();
   await shot('01-sessions-empty', { features: ['session list', 'empty list'],
-    expect: 'The side bar shows Agent Plus\'s session list with nothing in it yet: at the top a New bar (an agent logo with a caret, then New in tab and New in sidebar, and at its right end an hourglass button for a temporary conversation), the chips All, Open, Running, Needs you and Pinned (they may wrap to a second line). No conversation rows, no error and no notice.',
+    expect: 'The side bar shows Agent Tower\'s session list with nothing in it yet: at the top a New bar (an agent logo with a caret, then New in tab and New in sidebar, and at its right end an hourglass button for a temporary conversation), the chips All, Open, Running, Needs you and Pinned (they may wrap to a second line). No conversation rows, no error and no notice.',
     part: SIDEBAR });
 }
 
@@ -147,7 +147,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     /* Five conversations of the folder, each with a message, closed again. */
     for (const title of Object.values(T)) {
       const before = await h.frontId();
-      await call('return vscode.commands.executeCommand("agentPlus.chat.newConversation");');
+      await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
       const id = await until(async () => { const f = await h.frontId(); return f && f !== before ? f : null; }, 30000);
       if (!id) break;
       made.push(id);
@@ -160,12 +160,12 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     check(made.length === 5, 'five more conversations are made and closed', made);
     if (made.length < 5) return;
     const [green, ring, permission, red, redRing] = made;
-    await call('return vscode.commands.executeCommand("agentPlus.chat.openConversation", arg);', sessionId);
+    await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', sessionId);
     await until(async () => ((await h.frontId()) === sessionId) || null, 15000);
 
     // The rows.
     await h.show();
-    if (!h.sl) { check(false, "Agent Plus's session list opens"); return; }
+    if (!h.sl) { check(false, "Agent Tower's session list opens"); return; }
     const rows = await h.wait((r) => (h.find(r, sessionId, 'ungrouped') || {}).stripe === 'here' && made.every((id) => h.find(r, id, 'ungrouped')), 25000);
     check(!!rows, "the list has this window's OpenCode conversations in Ungrouped, the one open here with the solid stripe", rows || await h.rows());
     if (!rows) return;
@@ -202,7 +202,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await h.quiet(`"${T.permission}" is waiting for you`);
     await h.away();
     await shot('06-sessions-dark', { features: ['session list', 'state dots', 'row stripes'],
-      expect: `Agent Plus's session list in the dark theme with OpenCode conversations in UNGROUPED, each row starting with the OpenCode mark (an upright rectangular frame with the lower two thirds of its inside filled faintly): "${T.green}" with a filled green dot at the logo's top right, "${T.ring}" with a hollow green ring, "${T.permission}" with a filled red dot, "${T.red}" with a filled red dot, "${T.redRing}" with a hollow red ring. The conversation open here has a solid dark blue stripe at its start and a blue tint behind it; the four open in another window have an outlined stripe and greyed title and logo, their dots not greyed.`,
+      expect: `Agent Tower's session list in the dark theme with OpenCode conversations in UNGROUPED, each row starting with the OpenCode mark (an upright rectangular frame with the lower two thirds of its inside filled faintly): "${T.green}" with a filled green dot at the logo's top right, "${T.ring}" with a hollow green ring, "${T.permission}" with a filled red dot, "${T.red}" with a filled red dot, "${T.redRing}" with a hollow red ring. The conversation open here has a solid dark blue stripe at its start and a blue tint behind it; the four open in another window have an outlined stripe and greyed title and logo, their dots not greyed.`,
       part: SIDEBAR });
     await shot('06a-sessions-elsewhere', { features: ['open elsewhere'],
       expect: `The same list as in the picture before. The rows "${T.green}", "${T.ring}", "${T.permission}" and "${T.redRing}" stand out as open somewhere else at a glance: an outlined stripe at the row's start and a greyed title and logo, while "${T.red}" and the conversation open here are not greyed. Judge whether that mark is noticeable without being told to look for it.`,
@@ -292,7 +292,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await h.collapse('Archived').catch(() => {});
 
     // A group.
-    await call('await vscode.commands.executeCommand("agentPlus.newSessionGroup"); return true;');
+    await call('await vscode.commands.executeCommand("agentTower.newSessionGroup"); return true;');
     if (await until(() => h.sl.evaluate(() => !!document.querySelector('.sl-head-label.sl-editing')), 8000)) {
       await page.keyboard.press('ControlOrMeta+A');
       await page.keyboard.type('OpenCode work');
@@ -325,7 +325,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     check(!!await until(async () => ((await h.frontId()) === permission) || null, 15000), 'a row of Recently closed opens that conversation again in a tab');
     await h.close(permission);
     await sleep(500);
-    await call('vscode.commands.executeCommand("agentPlus.findConversation"); return true;');
+    await call('vscode.commands.executeCommand("agentTower.findConversation"); return true;');
     await page.waitForSelector('.quick-input-widget input', { state: 'visible', timeout: 15000 }).catch(() => {});
     await page.keyboard.type(red.slice(4, 14));
     const picks = await until(async () => {
@@ -333,17 +333,17 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
       return r.length === 1 && r[0].includes(T.red) ? r : null;
     }, 10000);
     await shot('06g-find-conversation', { features: ['find by session id'],
-      expect: `Agent Plus's Find Conversation box at the top, holding part of an OpenCode session id, with one match below: "${T.red}" with OpenCode beside it.`,
+      expect: `Agent Tower's Find Conversation box at the top, holding part of an OpenCode session id, with one match below: "${T.red}" with OpenCode beside it.`,
       part: '.quick-input-widget' });
     await page.keyboard.press('Enter');
-    check(!!picks && !!await until(async () => ((await h.frontId()) === red) || null, 15000), "Agent Plus's Find Conversation matches part of an OpenCode session id and opens the conversation", picks);
+    check(!!picks && !!await until(async () => ((await h.frontId()) === red) || null, 15000), "Agent Tower's Find Conversation matches part of an OpenCode session id and opens the conversation", picks);
     await h.close(red);
-    await call('return vscode.commands.executeCommand("agentPlus.chat.openConversation", arg);', sessionId);
+    await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', sessionId);
     await until(async () => ((await h.frontId()) === sessionId) || null, 15000);
 
     // Search and the Open chip.
     await h.show();
-    await call('await vscode.commands.executeCommand("agentPlus.searchSessions"); return true;');
+    await call('await vscode.commands.executeCommand("agentTower.searchSessions"); return true;');
     await until(() => h.sl.evaluate(() => document.activeElement && document.activeElement.tagName === 'INPUT'), 5000);
     await page.keyboard.type('permission');
     const searched = await h.wait((r) => { const s = r.filter((x) => x.shown && x.section !== 'closed'); return s.length === 1 && s[0].id === permission; }, 10000);
@@ -382,7 +382,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     const agents = await h.menu();
     const agentTip = await h.sl.evaluate(() => ((b) => (b ? b.getAttribute('aria-label') || b.title : ''))(document.querySelector('.sl-new-agent')));
     /* The chat's source names itself after the extension (chat/src/brand.js displayName). */
-    const label = (await ext('return api.test.source.label;').catch(() => '')) || 'Agent Plus';
+    const label = (await ext('return api.test.source.label;').catch(() => '')) || 'Agent Tower';
     check(!!agents && agents.includes(label), `the New bar's logo lists the chat's source, ${label}, among the agents`, { agents, agentTip, label });
     if (agents) await h.item(label).click().catch(() => {});
     else await page.keyboard.press('Escape');
@@ -398,24 +398,24 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
       await h.close(id);
       await ext('return api.test.source.runSessionAction("delete", [arg], {});', id).catch(() => {});
     }
-    await call('return vscode.commands.executeCommand("agentPlus.chat.openConversation", arg);', sessionId).catch(() => {});
+    await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', sessionId).catch(() => {});
     await sleep(500);
   }
 }
 
-/* In Restricted Mode: Agent Plus's note, and no OpenCode rows since this extension has not started. */
+/* In Restricted Mode: Agent Tower's note, and no OpenCode rows since this extension has not started. */
 async function restricted(ctx) {
   const { check, shot } = ctx;
   const h = create(ctx);
   await h.show();
-  if (!h.sl) { check(false, "in Restricted Mode Agent Plus's session list opens"); return null; }
+  if (!h.sl) { check(false, "in Restricted Mode Agent Tower's session list opens"); return null; }
   const note = await ctx.until(async () => { const n = await h.notice(); return n.find((x) => /Restricted Mode/.test(x.text)) || null; }, 20000);
   const rows = await h.rows();
   check(!!note && note.buttons.includes('Manage Workspace Trust') && !rows.some(ours),
     'in Restricted Mode the session list says so, with a Manage Workspace Trust button, and has no OpenCode rows', { note, rows });
   await h.away();
   await shot('R2-sessions-restricted', { features: ['Restricted Mode', 'session list'],
-    expect: 'Agent Plus\'s session list in Restricted Mode: a note above it saying the list shows conversations and changes nothing, that some agents start only in a trusted workspace, with a Manage Workspace Trust button; no OpenCode rows.',
+    expect: 'Agent Tower\'s session list in Restricted Mode: a note above it saying the list shows conversations and changes nothing, that some agents start only in a trusted workspace, with a Manage Workspace Trust button; no OpenCode rows.',
     part: SIDEBAR });
   return h;
 }

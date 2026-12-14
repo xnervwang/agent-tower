@@ -6,11 +6,11 @@
 /*
  * How the supervisors table (src/supervisors/table.js) and the relay (src/supervisors/relay.js) name a conversation, a
  * managed one and a supervisor alike, as Claude Code Plus's src/steward-keys.js does. A Claude Code conversation is its session id in lower case, as every build has written it; a
- * conversation of another agent that registers with Agent Plus is `<source id>:<session id>`, the session id unchanged,
+ * conversation of another agent that registers with Agent Tower is `<source id>:<session id>`, the session id unchanged,
  * since OpenCode's ids are case sensitive. hooks/steward_table.py checks keys with the same pattern.
  *
  * A Windows file name cannot contain a colon. The plan of a conversation is the path its source gives (planPathOf), and
- * the table keeps that path: Claude Code Plus keeps one only for another agent's conversation, Agent Plus for every
+ * the table keeps that path: Claude Code Plus keeps one only for another agent's conversation, Agent Tower for every
  * conversation, a Claude Code one's too, since its Claude Code plans are not beside the table. A file named after a supervisor, such as what it
  * has been told, takes fileNameOf(key): the colon becomes two underscores. A source id has no
  * underscore, so the name cannot stand for two keys; nothing reads a key back from it. On macOS and Windows, whose file
@@ -32,11 +32,11 @@ const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const CLAUDE = 'claude-code';
 /* The session id may be anything OpenCode Agent Plus accepts in a conversation's URI (sessionOfUri in its
-   src/host/agentplus-source.js); Agent Plus's docs/protocol.md, "Conversation keys and the supervisors' table", has the
+   src/host/agenttower-source.js); Agent Tower's docs/protocol.md, "Conversation keys and the supervisors' table", has the
    same pattern. */
 const KEY = /^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$/;
 const OTHER_SOURCES = ['codex', ...sourceIds.OPENCODE_IDS];
-/* Source names for a conversation that Agent Plus lists without a label. */
+/* Source names for a conversation that Agent Tower lists without a label. */
 const LABELS = Object.assign({ codex: 'Codex' }, ...sourceIds.OPENCODE_IDS.map((id) => ({ [id]: 'OpenCode Agent Plus' })));
 
 function keyOf(sourceId, sessionId) {
@@ -78,7 +78,7 @@ const labelOf = (key) => { const p = parse(key); return p ? LABELS[p.sourceId] |
 
 /* File name for conversation `key`: its session id for a Claude Code conversation, `<source id>__<session id>` for
    another agent's, '' for a key that is not well formed. hooks/steward_table.py file_name,
-   copied from Agent Plus, names them the same way. */
+   copied from Agent Tower, names them the same way. */
 function fileNameOf(key) {
   const k = managedId(key);
   if (!k || isClaude(k)) return k;

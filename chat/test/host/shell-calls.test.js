@@ -15,8 +15,8 @@ const { lineWords, messageSends, relayRequest, relayRequests } = require('../../
 const { createMessageChecks } = require('../../src/host/messages');
 const { createSuperviseChecks } = require('../../src/host/supervise');
 
-const RELAY = 'python3 "$HOME/.claude/plugins/marketplaces/agent-plus/agent-work-plan/hooks/steward-relay.py"';
-const MESSAGE = 'python3 ~/.claude/plugins/marketplaces/agent-plus/agent-work-plan/hooks/message.py';
+const RELAY = 'python3 "$HOME/.claude/plugins/marketplaces/agent-tower/agent-work-plan/hooks/steward-relay.py"';
+const MESSAGE = 'python3 ~/.claude/plugins/marketplaces/agent-tower/agent-work-plan/hooks/message.py';
 const CX = 'codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61';
 const OC = 'opencode:ses_0000000000TARGET00000001';
 const CC = '3f2b6c1e-0000-4000-8000-0000000000cc';

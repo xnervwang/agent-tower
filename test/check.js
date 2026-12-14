@@ -31,10 +31,10 @@ const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-wor
    from the home folder point into the scratch folder. */
 process.env.AGENT_WORK_PLAN_HOME = path.join(scratch, 'shared-home');
 /* OpenCode's id in use is read from that folder, unless OpenCode Agent Plus set it for the process. */
-delete process.env.AGENT_PLUS_OPENCODE_ID;
+delete process.env.AGENT_TOWER_OPENCODE_ID;
 process.env.HOME = process.env.USERPROFILE = path.join(scratch, 'home');
 fs.mkdirSync(process.env.HOME, { recursive: true });
-/* Folders derived from the home folder follow it, and what the real home folder holds of Agent Plus's is compared at
+/* Folders derived from the home folder follow it, and what the real home folder holds of Agent Tower's is compared at
    the end. */
 const realHome = require('./lib/real-home');
 realHome.isolate();
@@ -72,7 +72,7 @@ const only = process.argv[2] || '';
     console.log('\n── the real home folder');
     const touched = realHome.changed(realBefore);
     if (touched) bad(`the run changed the real home folder: ${touched}`);
-    else ok('the run left ~/.agent-plus and Claude Code\'s plugin entries in the real home folder as they were');
+    else ok('the run left ~/.agent-tower and Claude Code\'s plugin entries in the real home folder as they were');
   }
   try { fs.rmSync(scratch, { recursive: true, force: true }); } catch (_) { /* left for the OS */ }
   console.log(`\n${passed} passed, ${failures} failed, ${skipped} could not run here`);

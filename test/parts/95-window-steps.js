@@ -31,7 +31,7 @@ module.exports = ({ eq, tmp, root }) => {
 
   const yml = fs.readFileSync(path.join(root, '.github', 'workflows', 'vscode.yml'), 'utf8');
   eq([/inputs:\s*\n\s+os:[\s\S]*options:\s*\[all,\s*ubuntu-latest,\s*macos-latest,\s*windows-latest\]/.test(yml), /\n\s+steps:\s*\n\s+description:/.test(yml),
-    /os:[^\n]*\["ubuntu-latest",\s*"macos-latest",\s*"windows-latest"\]/.test(yml), /AGENT_PLUS_UI_STEPS:\s*\$\{\{\s*inputs\.steps\s*\}\}/.test(yml)],
+    /os:[^\n]*\["ubuntu-latest",\s*"macos-latest",\s*"windows-latest"\]/.test(yml), /AGENT_TOWER_UI_STEPS:\s*\$\{\{\s*inputs\.steps\s*\}\}/.test(yml)],
   [true, true, true, true], 'the workflow runs on all three systems, and by hand on one, with the steps an expression names');
   const workflow = (name) => fs.readFileSync(path.join(root, '.github', 'workflows', name), 'utf8');
   const release = workflow('release.yml');

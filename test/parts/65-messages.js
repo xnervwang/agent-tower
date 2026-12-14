@@ -54,10 +54,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const cc = src('claude-code', native((id) => (id === 'off' ? '' : `name-${id}`)));
     eq(messages.route(p(cc, 'a'), p(cc, 'b')), { channel: CHANNEL, address: 'name-b', instruction: 'Send it with SendMessage to "name-b".' },
       'two conversations of one agent that share a native channel use it, with the receiver\'s address and the sender\'s instruction');
-    eq(messages.route(p(cc, 'a'), p(cc, 'off')), { channel: 'agent-plus' }, 'a receiver with no address there now falls back to Agent Plus\'s channel');
+    eq(messages.route(p(cc, 'a'), p(cc, 'off')), { channel: 'agent-tower' }, 'a receiver with no address there now falls back to Agent Tower\'s channel');
     const codex = src('codex', { generic: true, channels: [] });
-    eq([messages.route(p(cc, 'a'), p(codex, 'c')), messages.route(p(codex, 'c'), p(cc, 'a'))], [{ channel: 'agent-plus' }, { channel: 'agent-plus' }],
-      'agents with no channel in common use Agent Plus\'s, both ways');
+    eq([messages.route(p(cc, 'a'), p(codex, 'c')), messages.route(p(codex, 'c'), p(cc, 'a'))], [{ channel: 'agent-tower' }, { channel: 'agent-tower' }],
+      'agents with no channel in common use Agent Tower\'s, both ways');
     const remote = src('claude-code', { generic: false, channels: [{ id: 'far', send: true, receive: true, reach: 'remote' }], addressOf: () => 'x', instructionFor: () => 'y' });
     eq(messages.route(p(remote, 'a'), p(remote, 'b')).channel, '', 'a channel that reaches other machines is not chosen in this version');
     const order = src('x', { generic: true, channels: [{ id: 'one', send: true, receive: true, reach: 'machine' }, { id: 'two', send: true, receive: true, reach: 'machine' }],
@@ -70,12 +70,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'not where the receiver does not receive on the channel, nor where the sender gives no instruction for it');
     const quiet = src('quiet', { generic: false, channels: [] });
     const r1 = messages.route(p(quiet, 'a'), p(codex, 'c'));
-    eq([r1.channel, /does not support sending messages through Agent Plus/.test(r1.reason)], ['', true], 'a sender without the shared command and no channel in common cannot send, and is told why');
+    eq([r1.channel, /does not support sending messages through Agent Tower/.test(r1.reason)], ['', true], 'a sender without the shared command and no channel in common cannot send, and is told why');
     const old = { protocol: 1, id: 'old', label: 'Old Plus', canDeliver: () => true, deliverAnswer: async () => ({ outcome: 'submitted' }) };
     const r2 = messages.route(p(codex, 'c'), p(old, 'o'));
     eq([r2.channel, /Old Plus's extension does not take messages/.test(r2.reason)], ['', true],
       'a receiver whose extension does not list \'messages\' gets nothing, even though it can be typed into');
-    eq(messages.route(p(codex, 'c'), p(null, 'z')), { channel: 'agent-plus' }, 'a receiver whose extension is not registered in this window goes on Agent Plus\'s channel');
+    eq(messages.route(p(codex, 'c'), p(null, 'z')), { channel: 'agent-tower' }, 'a receiver whose extension is not registered in this window goes on Agent Tower\'s channel');
     const r3 = messages.route(p(old, 'o'), p(codex, 'c'));
     eq([r3.channel, /does not send messages/.test(r3.reason)], ['', true], 'a sender whose extension does not list \'messages\' cannot send');
     const throwing = src('t', { get generic() { throw new Error('no'); }, get channels() { throw new Error('no'); },
@@ -84,9 +84,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([messages.messagingOf(throwing), messages.messagingOf(badGetter), messages.route(p(badGetter, 'a'), p(codex, 'c')).channel],
       [{ generic: false, channels: [], addressOf: messages.messagingOf(throwing).addressOf, instructionFor: messages.messagingOf(throwing).instructionFor }, null, ''],
       'a part of messaging that throws when read or called counts as absent');
-    eq([messages.messagingOf(throwing).addressOf(CHANNEL, 'x'), messages.messagingOf(src('w', { channels: [{ id: 'agent-plus', send: true, receive: true, reach: 'machine' },
+    eq([messages.messagingOf(throwing).addressOf(CHANNEL, 'x'), messages.messagingOf(src('w', { channels: [{ id: 'agent-tower', send: true, receive: true, reach: 'machine' },
       { id: 'k', send: true, receive: true, reach: 'nowhere' }, { id: 'k', send: true, receive: true, reach: 'machine' }, { id: 'k', send: false, receive: true, reach: 'machine' }] })).channels],
-    ['', [{ id: 'k', send: true, receive: true, reach: 'machine' }]], 'channels named agent-plus, with an unknown reach, or given twice are left out');
+    ['', [{ id: 'k', send: true, receive: true, reach: 'machine' }]], 'channels named agent-tower, with an unknown reach, or given twice are left out');
   }
 
   /* ── The count of each pair ── */
@@ -109,7 +109,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fs.utimesSync(lockDir, stale, stale);
     eq([(await messages.countMessage(home, 'codex:a', 'codex:d', 0, 5000)).counted, fs.existsSync(lockDir)], [true, false], 'a lock left by a dead process is cleared');
     eq(messages.limitReason(5, 5, 'Other'), 'this conversation and "Other" have sent each other 5 messages in a row since the user last wrote in either of them. '
-      + 'The limit is the agentPlus.messages.maxInARow setting, now 5', 'the refusal names the count and the setting');
+      + 'The limit is the agentTower.messages.maxInARow setting, now 5', 'the refusal names the count and the setting');
   }
 
   /* ── Requests, through a window ── */
@@ -143,7 +143,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     canDeliver: (id) => id === 'ses_B1', deliverAnswer: async (id, text) => { typed.push([id, text]); return answer; } };
   const sourceOld = { protocol: 1, id: 'old', label: 'Old Plus', listConversations: async () => [conv('o1', 'Old one')],
     canDeliver: () => true, deliverAnswer: async () => ({ outcome: 'submitted' }) };
-  const b = boot(root, tmp, { viewOptions, config: { 'agentPlus.messages.maxInARow': 2 } });
+  const b = boot(root, tmp, { viewOptions, config: { 'agentTower.messages.maxInARow': 2 } });
   b.api.registerSource(sourceA());
   b.api.registerSource(sourceB);
   b.api.registerSource(sourceOld);
@@ -161,7 +161,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([r2 && r2.outcome, r3 && r3.outcome, r3 && /have sent each other 2 messages in a row/.test(r3.reason), r3 && /maxInARow setting, now 2/.test(r3.reason), typed.length],
     ['submitted', 'refused', true, true, 2], 'with the setting at 2, the third message in a row is refused with the count and the setting, and not typed');
   sourceB.listConversations = async () => [conv('ses_B1', 'Receiver "B"', { lastUserAt: Date.now() })];
-  await b.control.state.handlers['agentPlus.refreshWorkPlan']();
+  await b.control.state.handlers['agentTower.refreshWorkPlan']();
   await wait(150);
   const r4 = await send('ses-a', 'opencode-plus:ses_B1', 'After the user wrote.');
   eq([r4 && r4.outcome, r4 && r4.count], ['submitted', 1], 'once the user writes in either conversation, the count starts again');
@@ -220,7 +220,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     byKey.get('claude-code:c2') && byKey.get('claude-code:c2').instruction, byKey.get('opencode-plus:ses_B1') && byKey.get('opencode-plus:ses_B1').channel,
     byKey.get('opencode-plus:ses_B1') && byKey.get('opencode-plus:ses_B1').agent, byKey.get('codex:ses-a') && byKey.get('codex:ses-a').open,
     byKey.get('old:o1') && byKey.get('old:o1').channel, list && list.max],
-  ['listed', false, CHANNEL, 'Send it with SendMessage to "name-c2".', 'agent-plus', 'OpenCode Agent Plus', true, '', 2],
+  ['listed', false, CHANNEL, 'Send it with SendMessage to "name-c2".', 'agent-tower', 'OpenCode Agent Plus', true, '', 2],
   'the list leaves out the sender and says for each conversation which agent it is, whether a window shows it, and how a message would go');
 
   /* Who takes a request. */

@@ -41,7 +41,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const later = due(10 * DAY, { lastActiveAt: now0 - 70 * DAY, archivedAt: now0 - 85 * DAY });
   eq(of(later).left, '20d', 'the count starts at the later of when it was archived and its last activity');
 
-  eq(of(due(23 * DAY), { on: false }), { left: '', soon: false, hover: 'Not deleted automatically: agentPlus.sessions.deleteArchived is off' },
+  eq(of(due(23 * DAY), { on: false }), { left: '', soon: false, hover: 'Not deleted automatically: agentTower.sessions.deleteArchived is off' },
     'with deletion off: no countdown, and the hover names the setting');
   eq(of(due(23 * DAY, { pinned: true })), { left: '', soon: false, hover: 'Not deleted automatically: it is pinned' },
     'a pinned conversation: no countdown, and the hover says it is pinned');
@@ -83,7 +83,7 @@ module.exports = async ({ eq, tmp, root }) => {
   }
   {
     const r = await archivedRows({ deleteArchived: false });
-    eq([r.far.time, r.far.due, r.far.dueSoon, r.far.hover.split('\n').includes('Not deleted automatically: agentPlus.sessions.deleteArchived is off')],
+    eq([r.far.time, r.far.due, r.far.dueSoon, r.far.hover.split('\n').includes('Not deleted automatically: agentTower.sessions.deleteArchived is off')],
       ['6mo', false, false, true], 'with deletion off, an archived row keeps the time since its last activity, and the hover says why');
   }
 };

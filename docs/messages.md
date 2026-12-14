@@ -1,6 +1,6 @@
 # Messages between conversations
 
-One of your conversations can send a message to another conversation on this machine, even if they use different agents. Agent Plus types the message into the receiving conversation through the VS Code window that shows it, and adds a first line that names the sender.
+One of your conversations can send a message to another conversation on this machine, even if they use different agents. Agent Tower types the message into the receiving conversation through the VS Code window that shows it, and adds a first line that names the sender.
 
 ## How a message arrives
 
@@ -14,13 +14,13 @@ Except in the **Interface features** [token mode](token-costs.md#choose-a-token-
 
 A conversation can list the other conversations that are running or shown in a VS Code window on this machine, up to 100 of them. The list puts conversations shown in a window first and uses recent activity to order conversations within each group.
 
-The receiving conversation must be shown in a VS Code window, and the message goes through a window that runs both Agent Plus and the sending agent's extension. An agent can send and receive messages only if its extension supports them (see [Known limits](known-limits.md#what-depends-on-the-agents-extension)).
+The receiving conversation must be shown in a VS Code window, and the message goes through a window that runs both Agent Tower and the sending agent's extension. An agent can send and receive messages only if its extension supports them (see [Known limits](known-limits.md#what-depends-on-the-agents-extension)).
 
-When both conversations use Claude Code and `SendMessage` can reach the receiving conversation, Agent Plus tells the sending agent to use it instead.
+When both conversations use Claude Code and `SendMessage` can reach the receiving conversation, Agent Tower tells the sending agent to use it instead.
 
 ## A conversation can only send as itself
 
-Before the message goes out, Agent Plus asks the sender's extension for confirmation. The extension looks in its own record of the conversation for the command or tool call with that text. If the extension does not confirm within 10 seconds, Agent Plus refuses the message.
+Before the message goes out, Agent Tower asks the sender's extension for confirmation. The extension looks in its own record of the conversation for the command or tool call with that text. If the extension does not confirm within 10 seconds, Agent Tower refuses the message.
 
 ## Messages held for you to review
 
@@ -30,11 +30,11 @@ The conversation then waits for you, and the notification reads `"<title>" has a
 
 ## Limit messages in a row
 
-Two conversations can send each other up to 5 messages in a row by default. You can set the limit with `agentPlus.messages.maxInARow`. Agent Plus refuses the next message after the pair reaches the limit, and the count starts again when you write in either conversation.
+Two conversations can send each other up to 5 messages in a row by default. You can set the limit with `agentTower.messages.maxInARow`. Agent Tower refuses the next message after the pair reaches the limit, and the count starts again when you write in either conversation.
 
-Messages in both directions count, including one left in the receiving conversation's input box. A message Agent Plus could not deliver does not count; one sent with Claude Code's `SendMessage` counts when it is sent.
+Messages in both directions count, including one left in the receiving conversation's input box. A message Agent Tower could not deliver does not count; one sent with Claude Code's `SendMessage` counts when it is sent.
 
-When Agent Plus refuses a message, its answer gives the limit and the setting's name. The work plan plugin tells the sending agent to stop messaging that conversation once the pair reaches the limit. If the work requires the message, the agent must tell you in its reply that it was not sent.
+When Agent Tower refuses a message, its answer gives the limit and the setting's name. The work plan plugin tells the sending agent to stop messaging that conversation once the pair reaches the limit. If the work requires the message, the agent must tell you in its reply that it was not sent.
 
 The limit applies across all VS Code windows on this machine. The window that last wrote the setting decides the limit for all of them.
 
@@ -42,12 +42,12 @@ The limit applies across all VS Code windows on this machine. The window that la
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentPlus.messages.maxInARow` | `5` | How many messages two conversations can send each other in a row, 1 to 100, before the next is refused |
+| `agentTower.messages.maxInARow` | `5` | How many messages two conversations can send each other in a row, 1 to 100, before the next is refused |
 
 ## Limits
 
 - Messages reach conversations on this machine only, through its VS Code windows (see [Known limits](known-limits.md#windows-of-one-machine)).
-- A message's text can be at most 19000 characters long, not counting the first line Agent Plus adds.
+- A message's text can be at most 19000 characters long, not counting the first line Agent Tower adds.
 - In Restricted Mode, a window does not take requests to list conversations or send messages.
 
 ## See also

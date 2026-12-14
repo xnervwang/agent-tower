@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/claude/guard-work-plan.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/claude/guard-work-plan.py; sync-shared.js copies it, so edit it there.
 
 """Refuse a write to the work plan that carries a description longer than the view will show, or a question that asks
 more than one thing.

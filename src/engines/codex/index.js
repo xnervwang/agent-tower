@@ -298,7 +298,7 @@ function createEngine(ctx = {}) {
         launch.command = exe;
       }
       const handle = await startAppServer({ program: launch.command, args: launch.args, env: { ...launch.env, [HOST_ENV]: String(hostPid) } }, {
-        clientInfo: { name: 'agent_plus', title: 'Agent Plus', version },
+        clientInfo: { name: 'agent_tower', title: 'Agent Tower', version },
         log,
         spawn: ctx.spawn,
         onNotification: (method, p) => route(method, p, key),
@@ -671,7 +671,7 @@ function createEngine(ctx = {}) {
       try {
         r = await again().catch(async (e) => {
           if (!ARCHIVED.test(String((e && e.message) || ''))) throw e;
-          /* Opened from Agent Plus's list, where Codex's archive is imported: it leaves Codex's archive to open. */
+          /* Opened from Agent Tower's list, where Codex's archive is imported: it leaves Codex's archive to open. */
           await s.request('thread/unarchive', { threadId: id });
           log(`conversation ${id} taken out of Codex's archive to open it`);
           fireSessions({ sessionId: id });

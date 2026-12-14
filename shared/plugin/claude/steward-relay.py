@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/claude/steward-relay.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/claude/steward-relay.py; sync-shared.js copies it, so edit it there.
 
 """A steward's requests for the conversations it manages.
 
@@ -85,7 +85,7 @@ opened again from the session list. A conversation that is working, waiting for 
 closed only with --confirmed. --open starts a new conversation in the VS Code window whose first folder is <folder>,
 sends it the message and prints its session id, or says that no window has the folder open. This steward leads the
 conversation it opens. With --temp the new conversation is temporary: the session list does not show it, and once it is
-closed Agent Plus deletes it from disk after a grace period. Use it for one-off work; an existing conversation cannot be
+closed Agent Tower deletes it from disk after a grace period. Use it for one-off work; an existing conversation cannot be
 made temporary from here.
 --windows prints the open windows and their folders.
 
@@ -107,13 +107,13 @@ new ones" on or off, and --new "New conversations". The window that shows the st
 latest message before this command in the steward conversation is one the user typed there; otherwise it prints why.
 
 --archive <session id or key> [<session id or key> ...] [<plugin data directory>] asks the window showing the steward to
-archive the named conversations in Agent Plus's session list; session ids and keys may be mixed. You can also give them
+archive the named conversations in Agent Tower's session list; session ids and keys may be mixed. You can also give them
 one per line in a here-document.
 Give at most 50 per command; run it again for more. The window acts only when the user asked for the archive: the
 latest message before the command must be one the user typed in the steward conversation, not a message from another
 session, a notice or a handoff, and the command must not come from a subagent. It archives only conversations this
 steward leads, and skips any that is working, waiting for the user or running background work, or that another process
-runs while the window cannot see its state. Archiving requires an Agent Plus version with the archive interface and
+runs while the window cannot see its state. Archiving requires an Agent Tower version with the archive interface and
 affects only the session lists of projects open in VS Code windows on this machine. As with Archive on a row, the
 conversation leaves its group and is unpinned. It can still be opened and run, and the user can unarchive it from the
 list. The script prints one line per conversation: "Archived: ..." or "Not archived: ...: <reason>". It exits 0 only if
@@ -145,7 +145,7 @@ The target's first message to the moved conversation starts with a line saying t
 judgment, and why.
 
 --draft <session id or key> <row> [<plugin data directory>] reads a suggested answer from standard input and asks the
-VS Code window that shows this steward to put it in Agent Plus's Answer view as a draft for the question on that row,
+VS Code window that shows this steward to put it in Agent Tower's Answer view as a draft for the question on that row,
 given by its number in the conversation's work plan, such as 3 or 2.1. It prints the window's reply and exits 0 only if
 the window drafted the answer. If no window showing this steward takes the request, the script prints that none did.
 
@@ -154,22 +154,22 @@ model, that effort or both from its next message; an empty model ('') changes on
 user asked for, so --said-at is required: the time steward-peek.py --said <this steward's session id> prints for the
 user's message, or that time in epoch milliseconds. supervising.request_model writes the request, first checking the
 model and the effort against the choices in the conversation's model record when it has any; the window does the rest,
-through Agent Plus for another agent's conversation.
+through Agent Tower for another agent's conversation.
 
 A key "<source id>:<session id>" (steward_table.py) names another agent's conversation. As with a Claude Code
 conversation, only the conversation's lead steward can send a plain message or run --rename, --close, --resume or
---archive. The VS Code window that shows the steward carries these requests out through Agent Plus; Agent Plus's
-docs/protocol.md names the method for each. --take-lead, --hand-over and --suggest-title also accept the key. Agent Plus
+--archive. The VS Code window that shows the steward carries these requests out through Agent Tower; Agent Tower's
+docs/protocol.md names the method for each. --take-lead, --hand-over and --suggest-title also accept the key. Agent Tower
 sends a message as the user's in the window where the conversation is open, and refuses it while the conversation waits
 for the user to approve a tool or answer a question. For --close, it closes the conversation's editor tab in the window
-that shows it. --resume applies only when no VS Code window shows the conversation, and Agent Plus opens it in a window
+that shows it. --resume applies only when no VS Code window shows the conversation, and Agent Tower opens it in a window
 whose session list includes it. A rename, close or resume request carries "source", the key's source id.
 
-While Claude Code Plus is not installed, Agent Plus keeps the supervisors' table (steward_table.supervisors_dir(), with
+While Claude Code Plus is not installed, Agent Tower keeps the supervisors' table (steward_table.supervisors_dir(), with
 its relay folder and window entries), and the VS Code window that shows the steward carries out every request through
 the conversations' sources, a Claude Code conversation's included. Each request this script writes then carries the
 caller, "command" as `via` and the call (stamped()), and that window has the steward's own extension confirm the call
-through Agent Plus's confirmRequest() instead of reading the steward's transcript.
+through Agent Tower's confirmRequest() instead of reading the steward's transcript.
 
 A plain message, --rename, --take, --drop, --all, --new, --take-lead, --hand-over and --model go through the shared
 functions in supervising.py, which Codex Plus's and OpenCode Agent Plus's supervisor tools call too. They make the
@@ -206,7 +206,7 @@ OPEN_WAIT_SECONDS = 50
 # it to take the message (20 seconds more). The script waits less, to stay inside a tool call's time; the window goes on.
 RESUME_WAIT_SECONDS = 110
 # Up to 5 seconds until a window's next pass takes the request, up to 6.5 more to find the steward's call, and about
-# 40 for Agent Plus's deliver() to settle; its closeConversation() takes about 30.
+# 40 for Agent Tower's deliver() to settle; its closeConversation() takes about 30.
 OTHER_WAIT_SECONDS = 55
 TAIL_BYTES = 256 * 1024
 SUGGESTED = ('Not renamed: "%s" is kept as a suggestion for %s. Put it to the user once in your reply with the reason. If '
@@ -217,7 +217,7 @@ WINDOWS_DIR = steward_table.WINDOWS_DIR
 FLAGS = ("--rename", "--close", "--open", "--resume", "--handoff", "--take", "--drop", "--all", "--new", "--archive",
          "--take-lead", "--hand-over", "--transfer", "--draft", "--suggest-title", "--model")
 ROW = re.compile(r"^[0-9]+(\.[0-9]+)*$")
-# Agent Plus archives at most this many in one call.
+# Agent Tower archives at most this many in one call.
 ARCHIVE_MAX = 50
 TRANSFER_MAX = steward_table.MAX_MANAGED
 # How much of an --auto transfer's reason goes into the request.
@@ -248,7 +248,7 @@ DONE = {
     "--close": "Closed: the conversation's tab was closed; it is not deleted and can be opened again from the session list.",
     "--open": "Opened: a new conversation was started and its first message sent.",
 }
-DRAFTED_HERE = ("Drafted: it is now the draft of that question in Agent Plus's Answer view, in the VS Code window that "
+DRAFTED_HERE = ("Drafted: it is now the draft of that question in Agent Tower's Answer view, in the VS Code window that "
                 "shows you. Nothing was sent; the user may change it and send it as their own answer. Tell the user in one "
                 "line that it is there.")
 DRAFT_NOT = {
@@ -275,8 +275,8 @@ def folders(given):
 
 def stamped(request, me, text, **fields):
     """`request` with the caller, "command" as `via` and the call it came from, as supervising.py writes them: while
-    Agent Plus keeps the supervisors' table, it asks the caller's own extension, through confirmRequest() with the
-    request's action as the kind, whether the conversation ran this command (Agent Plus's docs/protocol.md, "Supervisor
+    Agent Tower keeps the supervisors' table, it asks the caller's own extension, through confirmRequest() with the
+    request's action as the kind, whether the conversation ran this command (Agent Tower's docs/protocol.md, "Supervisor
     request kinds"). `fields` are the ones that kind has, each always given."""
     call = {"tool": SCRIPT, "text": text}
     call.update(fields)
@@ -421,7 +421,7 @@ def input_given():
 
 def resume_said(r, name, text, other=False):
     """What a resume's answer says, and whether it was all done. For another agent's conversation (`other`), it names no
-    window or tab, because Agent Plus and that agent's extension choose them."""
+    window or tab, because Agent Tower and that agent's extension choose them."""
     outcome, reason = r.get("outcome", ""), r.get("reason") or r.get("outcome", "")
     where = "a VS Code window" if other else 'the VS Code window "%s"' % name if name else "a VS Code window"
     place = "in %s" % where if other else "in an editor tab in %s" % where
@@ -878,9 +878,9 @@ def main(argv):
         print("Not done: no conversation was named.")
         return 1
     data, sup = folders(rest[1] if len(rest) > 1 else "")
-    # While Agent Plus keeps the table, its windows open and close a Claude Code conversation through the conversation's
+    # While Agent Tower keeps the table, its windows open and close a Claude Code conversation through the conversation's
     # source, as they do another agent's, and confirm every request with the caller's own extension.
-    agent_plus = bool(claude_data.kept_by_agent_plus())
+    agent_tower = bool(claude_data.kept_by_agent_tower())
     if action in SHARED:
         return shared(action, me, valued[action] if switching else target, text, data, said_at_ms, asking, other)
     target = target if opening else "" if handing else steward_table.managed_id(target)
@@ -891,8 +891,8 @@ def main(argv):
         if refused:
             print("Not done: %s" % refused)
             return 1
-    # Agent Plus finds the window that can open another agent's conversation.
-    if resuming and not other and not agent_plus:
+    # Agent Tower finds the window that can open another agent's conversation.
+    if resuming and not other and not agent_tower:
         found = windows(sup)
         said, cwd = resume_check(sup, target, table, found)
         if said:
@@ -910,7 +910,7 @@ def main(argv):
         request["term"] = steward_table.term_of(table, me if handing else target)
     if drafting:
         request["row"] = row
-    if (other or agent_plus) and action in ("--close", "--resume"):
+    if (other or agent_tower) and action in ("--close", "--resume"):
         request["source"] = steward_table.parse(target)[0]
     if confirmed:
         request["confirmed"] = True
@@ -922,7 +922,7 @@ def main(argv):
     request_file, result = write_request(directory, request)
     # An open also waits for the new tab to send its first message, and a resume for the panel to show the conversation.
     deadline = time.time() + (RESUME_WAIT_SECONDS if resuming else OPEN_WAIT_SECONDS if opening
-                              else OTHER_WAIT_SECONDS if other or agent_plus else WAIT_SECONDS)
+                              else OTHER_WAIT_SECONDS if other or agent_tower else WAIT_SECONDS)
     while time.time() < deadline:
         if os.path.exists(result):
             try:
@@ -940,8 +940,8 @@ def main(argv):
             if resuming:
                 # `found` was read before the wait, so a window opened during it is looked for again.
                 named = lambda ws: next((w.get("name") or "(untitled)" for w in ws if w.get("pid") == r.get("window")), "")
-                name = "" if other or agent_plus else named(found) or named(windows(sup))
-                line, done = resume_said(r, name, text, other or agent_plus)
+                name = "" if other or agent_tower else named(found) or named(windows(sup))
+                line, done = resume_said(r, name, text, other or agent_tower)
                 print(line)
                 return 0 if done else 1
             if handing:
@@ -980,8 +980,8 @@ def main(argv):
                   "open ones.")
         elif other or drafting:
             print("Not done: no VS Code window showing this supervisor conversation took the request." + old_build(sup, me))
-        elif agent_plus:
-            print("Not done: no VS Code window showing this supervisor conversation took the request. Agent Plus carries "
+        elif agent_tower:
+            print("Not done: no VS Code window showing this supervisor conversation took the request. Agent Tower carries "
                   "out a supervisor's requests in the window that shows it.")
         elif resuming:
             print("Not done: no VS Code window whose first folder is its folder, %s, took the request. The open windows:" % cwd)
@@ -995,8 +995,8 @@ def main(argv):
             print("Not done: no VS Code window that shows that conversation took the request."
                   + (older or " If no window has it open, --resume opens it."))
     except OSError:
-        if resuming and (other or agent_plus):
-            print("Still opening: the VS Code window showing this supervisor conversation took the request, and Agent Plus is "
+        if resuming and (other or agent_tower):
+            print("Still opening: the VS Code window showing this supervisor conversation took the request, and Agent Tower is "
                   "opening the conversation; a long one can take a few minutes to load, and %s. Check later with "
                   "steward-peek.py %s whether it is open." % ("the message is sent once it has" if text else "nothing more is needed", target))
         elif resuming:

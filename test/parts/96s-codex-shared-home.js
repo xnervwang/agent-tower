@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Machines that share a home folder (over NFS) share VS Code's storage folder, CODEX_HOME and ~/.agent-plus, while a
+ * Machines that share a home folder (over NFS) share VS Code's storage folder, CODEX_HOME and ~/.agent-tower, while a
  * process id, /proc and the lock list mean something only on the machine they come from. The Codex engine keeps its
  * state there apart by machine: the host records (src/engines/codex/holders.js, elsewhere.js), which of two machines
  * sends a wake-up of a conversation both have open (wakeup.js), and the lock on the plugin's staging folder
@@ -61,7 +61,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     fakeProc(proc, 20, 1, HOST);
     fakeProc(proc, 21, 20, ['/usr/bin/codex', 'app-server'], { env: [`${HOST_ENV}=20`] });
     H.writeHostRecord(hosts, { pid: 20, open: [], closed: { [X]: Date.now() - 1000 }, stopping: true }, { host: OTHER });
-    eq(H.holderKind(21, { proc, hostPid: 10, hosts, threadId: X }), 'agentPlus',
+    eq(H.holderKind(21, { proc, hostPid: 10, hosts, threadId: X }), 'agentTower',
       'a window here that has a conversation open is not taken for one letting it go because a window with the same process id on another machine is closing');
     const procOff = tmp('sh-proc-off');
     const off = tmp('sh-hosts-off');

@@ -23,7 +23,7 @@
  */
 const fs = require('fs');
 
-const NOTICE = 'Agent Plus notice, not a message from the user:';
+const NOTICE = 'Agent Tower notice, not a message from the user:';
 
 const file = process.env.FAKE_PAGEHELP_FILE || '';
 const read = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return {}; } };

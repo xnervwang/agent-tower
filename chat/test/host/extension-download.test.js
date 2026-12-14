@@ -16,9 +16,9 @@ const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
 fake.install(vscode);
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-ext-dl-'));
-process.env.AGENT_PLUS_CHAT_HOME = HOME;
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(__dirname, 'missing-opencode-backend.js');
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_HOME = HOME;
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(__dirname, 'missing-opencode-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const dl = require('../../src/opencode/download');
 const { DOWNLOAD_HINT } = require('../../src/opencode/server');
 const extension = require('../../index');
@@ -54,47 +54,47 @@ test('no OpenCode: nothing is said of it until an OpenCode conversation is start
   await settle();
   assert.strictEqual(source.sessionsNotice(), null, 'a list read in the background says nothing of OpenCode');
   assert.strictEqual(control.state.said.filter((s) => s.message.startsWith(OFFER)).length, 0, 'and offers no download');
-  assert.strictEqual(await control.state.handlers['agentPlus.chat.newConversation'](), false);
+  assert.strictEqual(await control.state.handlers['agentTower.chat.newConversation'](), false);
   await source.listSessions({ folders: [HOME] });
   await settle();
   const notice = source.sessionsNotice();
   assert.ok(notice, 'once one has been started, the list says OpenCode is missing');
   assert.match(notice.text, /^OpenCode was not found\. Install OpenCode 2 with/);
-  assert.deepStrictEqual(notice.actions.map((a) => [a.label, a.command]), [['Download OpenCode', 'agentPlus.chat.downloadOpenCode'], ['Show Logs', 'agentPlus.chat.showLogs']]);
+  assert.deepStrictEqual(notice.actions.map((a) => [a.label, a.command]), [['Download OpenCode', 'agentTower.chat.downloadOpenCode'], ['Show Logs', 'agentTower.chat.showLogs']]);
   const offers = control.state.said.filter((s) => s.message.startsWith(OFFER));
   assert.strictEqual(offers.length, 1);
   assert.deepStrictEqual(offers[0].buttons, ['Download OpenCode']);
   assert.ok(control.state.said.some((s) => s.kind === 'error' && s.message.startsWith('OpenCode was not found.') && s.message.endsWith(DOWNLOAD_HINT)));
   assert.strictEqual(api.test.downloadOffered(), true);
   assert.deepStrictEqual(fetched, [], 'dismissed: nothing fetched');
-  assert.notStrictEqual(control.state.context['agentPlus.chat.canRename'], true, 'no Rename entries without OpenCode');
+  assert.notStrictEqual(control.state.context['agentTower.chat.canRename'], true, 'no Rename entries without OpenCode');
 });
 
 test('the command downloads OpenCode, and the list and a new conversation work without a reload', async () => {
   const source = api.test.source;
   let changed = 0;
   source.onDidChangeSessions(() => { changed++; });
-  assert.strictEqual(await control.state.handlers['agentPlus.chat.downloadOpenCode'](), true);
+  assert.strictEqual(await control.state.handlers['agentTower.chat.downloadOpenCode'](), true);
   assert.strictEqual(fetched.length, 1);
-  assert.strictEqual(fetched[0].userAgent, 'agent-plus', 'the request\'s user agent is the package name');
+  assert.strictEqual(fetched[0].userAgent, 'agent-tower', 'the request\'s user agent is the package name');
   assert.ok(control.state.progress.some((p) => p.cancellable === true && /^Downloading OpenCode 2\.4\.1 from GitHub \(\d+ MB\)$/.test(p.title)), JSON.stringify(control.state.progress));
   assert.ok(await until(() => changed > 0), 'the list is told to read again');
   assert.deepStrictEqual((await source.listSessions({ folders: [HOME] })).sessions, []);
   assert.strictEqual(source.sessionsNotice(), null, 'no note left above the list');
   assert.ok(control.state.said.some((s) => s.message === 'OpenCode 2.4.1 is ready for new conversations.'));
-  assert.ok(await until(() => control.state.context['agentPlus.chat.canRename'] === true), 'the Rename entries come back');
-  assert.strictEqual(await control.state.handlers['agentPlus.chat.newConversation'](), true);
+  assert.ok(await until(() => control.state.context['agentTower.chat.canRename'] === true), 'the Rename entries come back');
+  assert.strictEqual(await control.state.handlers['agentTower.chat.newConversation'](), true);
   assert.ok(control.state.commands.some((c) => c[0] === 'vscode.openWith'), 'its chat tab opens');
   assert.strictEqual(control.state.said.filter((s) => s.message.startsWith(OFFER)).length, 1, 'no second offer');
 });
 
 test('the download command shows in the Command Palette only in a trusted workspace', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
-  assert.deepStrictEqual(pkg.contributes.commands.find((c) => c.command === 'agentPlus.chat.downloadOpenCode'),
-    { command: 'agentPlus.chat.downloadOpenCode', title: 'Download OpenCode 2.4.1', category: 'Agent Plus' });
-  assert.deepStrictEqual(pkg.contributes.menus.commandPalette.find((c) => c.command === 'agentPlus.chat.downloadOpenCode'),
-    { command: 'agentPlus.chat.downloadOpenCode', when: 'isWorkspaceTrusted' });
-  assert.strictEqual(pkg.contributes.commands.find((c) => c.command === 'agentPlus.chat.downloadOpenCode').title.endsWith(dl.VERSION), true);
+  assert.deepStrictEqual(pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.downloadOpenCode'),
+    { command: 'agentTower.chat.downloadOpenCode', title: 'Download OpenCode 2.4.1', category: 'Agent Tower' });
+  assert.deepStrictEqual(pkg.contributes.menus.commandPalette.find((c) => c.command === 'agentTower.chat.downloadOpenCode'),
+    { command: 'agentTower.chat.downloadOpenCode', when: 'isWorkspaceTrusted' });
+  assert.strictEqual(pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.downloadOpenCode').title.endsWith(dl.VERSION), true);
 });
 
 test.after(() => {

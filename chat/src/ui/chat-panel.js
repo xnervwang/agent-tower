@@ -20,8 +20,8 @@
  *   addFiles   (paths) => { refs, note }: the @ references for files dropped from the Explorer or an editor tab
  *              ('dropFiles' { paths }), put in the box as compose does; `note` says why there are none
  *   selection  the editor's selection, to send with a message
- *   planBar    Agent Plus's summary of the conversation's work plan (src/host/plan-bar.js), drawn above the input box
- *              by Agent Plus's fragment (media/plan-bar.js); a null summary hides the bar
+ *   planBar    Agent Tower's summary of the conversation's work plan (src/host/plan-bar.js), drawn above the input box
+ *              by Agent Tower's fragment (media/plan-bar.js); a null summary hides the bar
  *   pageCommands  () => [{ name, description, icon }]: slash commands the host runs for this tab, listed in the page's
  *              slash menu above the agent's own ('commands' { page }); picking one sends 'pageCommand' { name } to
  *              runPageCommand(name). One with `args: true` takes the words typed after it, sent as 'pageCommand'
@@ -36,7 +36,7 @@
  *   beforeSend runs before a message is sent to the conversation, for example to save edited files; if it fails, the
  *              message is still sent
  *   view       the Focus view and pinned-prompt settings ('view' { focus, pin, toggle }); the page's Focus button sets the
- *              first through it ('setFocusView'). Its optional userColor() gives agentPlus.chat.userMessageColor, the
+ *              first through it ('setFocusView'). Its optional userColor() gives agentTower.chat.userMessageColor, the
  *              colour of your own messages, which goes to the page as 'userColor' { color } after ownColor() has
  *              checked it, '' for none
  *
@@ -80,7 +80,7 @@
  *              onDidChange(fn) calls fn('work') when the work that left the agent changed, which is looked for again,
  *              and fn() when the goal or a wake-up did
  *   readRange  (path, startLine, endLine) => text or null: lines of a file named with @<path>#L.. in a message
- *   foldLines  () => the agentPlus.chat.foldedMessageLines setting, how many lines of a long message of the user's or a
+ *   foldLines  () => the agentTower.chat.foldedMessageLines setting, how many lines of a long message of the user's or a
  *              supervisor's the page shows before it folds the rest; postFold() sends it to the page as 'fold' { lines }
  *              when the page loads and when the setting changes
  *   supervisor { badge(): { mode, ui }, open(sessionId, title, conversationId, sourceId), of(conversationId), onDidChange(fn) }:
@@ -103,17 +103,17 @@
  * above the ones it had. A failure goes to the page as 'earlier' { ok: false, error }. onEarlier(older, before),
  * optional, gets the turns read, so that the host can keep them for a tab opened again.
  *
- * delivered(text) is called for a message that reaches the conversation without the page, such as one Agent Plus
+ * delivered(text) is called for a message that reaches the conversation without the page, such as one Agent Tower
  * delivers for a supervisor: while a turn runs, the page shows it queued, like a message sent from the box.
  *
  * compose({ refs, draft }) puts @ references or a draft into the message box, after any text already there, and
- * focuses it; before the page has loaded, it waits. prefill(text, ms) does the same when Agent Plus asks, and
+ * focuses it; before the page has loaded, it waits. prefill(text, ms) does the same when Agent Tower asks, and
  * resolves with the page's answer ('prefill' { id, text } out, 'prefilled' { id, ok } back). draftMessage(text, ms)
  * puts a message from another conversation in an empty box without taking the focus.
  *
  * The plan bar's fragment brings its own style element, so the page's policy lets inline styles in. A diff opened from
  * a permission card gets Allow once, Allow in this project and Deny in its editor's title bar (see answerFromDiff);
- * its right side's path is listed under the context key agentPlus.chat.openDiffs while the request is open. For an
+ * its right side's path is listed under the context key agentTower.chat.openDiffs while the request is open. For an
  * agent that takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId,
  * 'deny', { message }) is called with them, and without the third argument for a denial with none.
  *
@@ -133,8 +133,8 @@ const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../shared/notice-time');
 
-const DIFF_SCHEME = 'agentpluschat-diff';
-const OPEN_DIFFS_KEY = 'agentPlus.chat.openDiffs';
+const DIFF_SCHEME = 'agenttowerchat-diff';
+const OPEN_DIFFS_KEY = 'agentTower.chat.openDiffs';
 /* Limits per message. Image bytes are counted after base64 decoding; MAX_FILES covers files and selections together. */
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -152,7 +152,7 @@ const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code',
    word, so a sentence for either would be dropped. */
 const DENY_MESSAGE_ENGINES = new Set(['claude']);
 const MAX_DENY_MESSAGE = 4000;
-/* Each agent's mark on the empty page, as Agent Plus draws it beside the agent's conversations (images/sidebar.svg and
+/* Each agent's mark on the empty page, as Agent Tower draws it beside the agent's conversations (images/sidebar.svg and
    images/marks/), in the page's text colour. */
 const AGENT_MARKS = Object.freeze({
   opencode: '<path d="M16 10V18H8V10H16Z" fill="currentColor" fill-opacity="0.35"/><path fill-rule="evenodd" clip-rule="evenodd" d="M20 22H4V2H20V22ZM16 6H8V18H16V6Z" fill="currentColor"/>',
@@ -267,7 +267,7 @@ async function findFile(ref, roots) {
   return '';
 }
 
-/* The colour agentPlus.chat.userMessageColor gives your own messages, as Claude Code Plus takes its setting of that
+/* The colour agentTower.chat.userMessageColor gives your own messages, as Claude Code Plus takes its setting of that
    name: a plain CSS colour (#90EE90, lightgreen, rgb(144,238,144)) or a theme colour (var(--vscode-charts-green)); ''
    for anything else, so nothing else reaches the page's styles. media/chat.js checks it the same way. */
 function ownColor(value) {
@@ -813,7 +813,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* The supervisors of this conversation as `<sourceId>:<sessionId>` keys, for a message one of them sent through
-     Agent Plus. */
+     Agent Tower. */
   postSupervisors() {
     if (!this.ready || this.disposed) return;
     let keys = [];
@@ -1295,7 +1295,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         const sourceId = /^[a-z0-9][a-z0-9-]{0,63}$/.test(String(msg.sourceId || '')) ? String(msg.sourceId) : '';
         const own = typeof this.conversation.id === 'string' ? this.conversation.id : '';
         Promise.resolve().then(() => this.supervisor.open(sessionId, title, own, sourceId)).then((r) => {
-          if (r === 'nowhere') this.showError(new Error(`The supervisor's conversation ${title ? `"${title}" ` : ''}(${sessionId}) was not found in any window Agent Plus reads.`));
+          if (r === 'nowhere') this.showError(new Error(`The supervisor's conversation ${title ? `"${title}" ` : ''}(${sessionId}) was not found in any window Agent Tower reads.`));
         }, (err) => this.showError(err));
         break;
       }

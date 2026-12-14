@@ -5,10 +5,10 @@
 'use strict';
 /*
  * The Restricted Mode run of test/vscode/chat/run.js (--restricted). The window has Workspace Trust turned on and its
- * folder not trusted; the folder's .vscode/settings.json points agentPlus.chat.opencode.path at a program of its own,
+ * folder not trusted; the folder's .vscode/settings.json points agentTower.chat.opencode.path at a program of its own,
  * which writes a file if it is ever run, and sets the other three settings that pick what runs. Until trust is granted
  * no OpenCode process may start, that program may not run, nothing may be written to the extension's folder, Agent
- * Plus's session list says it is in Restricted Mode and has no OpenCode rows, and a chat tab and a command say to trust
+ * Tower's session list says it is in Restricted Mode and has no OpenCode rows, and a chat tab and a command say to trust
  * the workspace. The buttons on the list's note and in the tab each open the Workspace Trust editor, where the folder
  * is then trusted; without a reload the extension starts, the list offers OpenCode, the chat tab is handed over, and a
  * new conversation started from the list runs on the OpenCode of the user settings, not the folder's.
@@ -18,7 +18,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const sessionList = require('./session-list');
 
-const TEXT = 'Agent Plus does nothing in Restricted Mode. It starts when you trust this workspace.';
+const TEXT = 'Agent Tower does nothing in Restricted Mode. It starts when you trust this workspace.';
 const KEYS = ['opencode.path', 'opencode.askPermissions', 'bedrock.profile', 'bedrock.region', 'opencode.environment'];
 const PROBE = 'ses_restrictedprobe000000001';
 
@@ -31,9 +31,9 @@ function prepareFolder(folder, root) {
   fs.mkdirSync(path.dirname(program), { recursive: true });
   fs.writeFileSync(program, windows ? `@echo %~f0 %*>> "${marker}"\r\n@exit /b 1\r\n`
     : `#!/bin/sh\necho "$$ $0 $*" >> ${JSON.stringify(marker)}\nexit 1\n`, { mode: 0o755 });
-  const workspace = { 'agentPlus.chat.opencode.path': program, 'agentPlus.chat.opencode.askPermissions': false,
-    'agentPlus.chat.bedrock.profile': 'workspace-profile', 'agentPlus.chat.bedrock.region': 'eu-west-3',
-    'agentPlus.chat.opencode.environment': { SET_BY_THE_FOLDER: 'yes' } };
+  const workspace = { 'agentTower.chat.opencode.path': program, 'agentTower.chat.opencode.askPermissions': false,
+    'agentTower.chat.bedrock.profile': 'workspace-profile', 'agentTower.chat.bedrock.region': 'eu-west-3',
+    'agentTower.chat.opencode.environment': { SET_BY_THE_FOLDER: 'yes' } };
   fs.mkdirSync(path.join(folder, '.vscode'), { recursive: true });
   fs.writeFileSync(path.join(folder, '.vscode', 'settings.json'), JSON.stringify(workspace, null, 2));
   return { marker, program, workspace };
@@ -84,7 +84,7 @@ function openCodeProcesses(control, program, windowPid) {
   for (const pid of fs.readdirSync('/proc').filter((n) => /^\d+$/.test(n))) {
     let environ = '', argv = [];
     try { environ = fs.readFileSync(`/proc/${pid}/environ`, 'utf8'); argv = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').filter(Boolean); } catch (_) { continue; }
-    if (!environ.split('\0').includes(`AGENT_PLUS_CHAT_UI_CONTROL=${control}`)) continue;
+    if (!environ.split('\0').includes(`AGENT_TOWER_CHAT_UI_CONTROL=${control}`)) continue;
     if (path.basename(argv[0] || '') !== 'opencode' && !argv.includes(program)) continue;
     const env = Object.fromEntries(environ.split('\0').filter((l) => /^AWS_(PROFILE|REGION)=/.test(l)).map((l) => l.split('=')));
     let exe = '';
@@ -105,13 +105,13 @@ async function run(t) {
   // R1. The window is in Restricted Mode, and the extension is active there.
   const trusted = await call('return vscode.workspace.isTrusted;');
   const restricted = await ext('return api.test.restricted();');
-  check(trusted === false && restricted === true, 'the folder opens in Restricted Mode, and Agent Plus is active but has not started', { trusted, restricted });
+  check(trusted === false && restricted === true, 'the folder opens in Restricted Mode, and Agent Tower is active but has not started', { trusted, restricted });
 
-  // R2. Agent Plus's session list says it is in Restricted Mode, with the trust button, and has no OpenCode rows.
+  // R2. Agent Tower's session list says it is in Restricted Mode, with the trust button, and has no OpenCode rows.
   const sl = await sessionList.restricted({ page, call, ext, check, shot, until, sleep });
 
   // R3. A chat tab, as VS Code would restore one, shows the same text and button.
-  await call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse("agentpluschat-session:/" + arg), "agentPlus.chat.chat", { preview: false }); return true;', PROBE);
+  await call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse("agenttowerchat-session:/" + arg), "agentTower.chat.chat", { preview: false }); return true;', PROBE);
   const tab = await frameWith(page, '#restricted', 30000);
   const tabText = tab ? await tab.evaluate(() => ({ text: document.getElementById('restricted').textContent, button: (document.getElementById('manage') || {}).textContent || '',
     chat: !!document.getElementById('input') })) : null;
@@ -124,7 +124,7 @@ async function run(t) {
 
   // R4. A command says the same, and does nothing.
   const tabsBefore = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).length;');
-  const answered = await call('return [await vscode.commands.executeCommand("agentPlus.chat.newConversation"), await vscode.commands.executeCommand("agentPlus.chat.testConnection")];');
+  const answered = await call('return [await vscode.commands.executeCommand("agentTower.chat.newConversation"), await vscode.commands.executeCommand("agentTower.chat.testConnection")];');
   const toast = await until(() => page.evaluate((t) => [...document.querySelectorAll('.notification-toast')].some((e) => e.textContent.includes(t)), 'does nothing in Restricted Mode'), 10000);
   const tabsAfter = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).length;');
   check(JSON.stringify(answered) === '[false,false]' && !!toast && tabsAfter === tabsBefore,
@@ -143,13 +143,13 @@ async function run(t) {
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
 
   // R5. The settings the extension reads ignore the folder's values.
-  const seen = await call(`const c = vscode.workspace.getConfiguration("agentPlus.chat");
+  const seen = await call(`const c = vscode.workspace.getConfiguration("agentTower.chat");
     return arg.map((k) => { const i = c.inspect(k) || {}; return { key: k, get: c.get(k), globalValue: i.globalValue, workspaceValue: i.workspaceValue, workspaceFolderValue: i.workspaceFolderValue }; });`, KEYS);
   const want = { 'opencode.path': userPath, 'opencode.askPermissions': true, 'bedrock.profile': real ? t.aws.profile : '', 'bedrock.region': real ? t.aws.region : '',
     'opencode.environment': {} };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   console.log(`  note  settings as VS Code gives them to the extension in Restricted Mode: ${JSON.stringify(seen)}`);
-  check(Array.isArray(seen) && seen.every((s) => same(s.get, want[s.key]) && !same(s.get, prepared.workspace[`agentPlus.chat.${s.key}`])),
+  check(Array.isArray(seen) && seen.every((s) => same(s.get, want[s.key]) && !same(s.get, prepared.workspace[`agentTower.chat.${s.key}`])),
     "the settings that decide how OpenCode is started read as the user's values, not the folder's", seen);
 
   // R6. Nothing ran and nothing was written.
@@ -195,14 +195,14 @@ async function run(t) {
   // handed to the chat editor.
   const started = await until(() => ext('return !api.test.restricted() && typeof api.test.settings === "function";'), 30000);
   const host = await call('return process.pid;');
-  check(!!started, 'Agent Plus starts once trusted, in the same extension host (no reload)', { started, host });
+  check(!!started, 'Agent Tower starts once trusted, in the same extension host (no reload)', { started, host });
   const settings = await ext('return api.test.settings();');
   const env = (settings && settings.env) || {};
   check(!!settings && settings.binaryPath === userPath && settings.permissions === true && (env.AWS_PROFILE || '') === want['bedrock.profile'] && (env.AWS_REGION || '') === want['bedrock.region']
     && !('SET_BY_THE_FOLDER' in env),
     "once trusted it still starts OpenCode with the user's settings, not the folder's", settings);
   /* Once the folder is trusted, restrictedConfigurations no longer applies; the machine scope still keeps its values out. */
-  const seenTrusted = await call(`const c = vscode.workspace.getConfiguration("agentPlus.chat");
+  const seenTrusted = await call(`const c = vscode.workspace.getConfiguration("agentTower.chat");
     return arg.map((k) => { const i = c.inspect(k) || {}; return { key: k, get: c.get(k), globalValue: i.globalValue, workspaceValue: i.workspaceValue, workspaceFolderValue: i.workspaceFolderValue }; });`, KEYS);
   console.log(`  note  settings as VS Code gives them to the extension once trusted: ${JSON.stringify(seenTrusted)}`);
   check(Array.isArray(seenTrusted) && seenTrusted.every((x) => same(x.get, want[x.key]) && x.workspaceValue === undefined && x.workspaceFolderValue === undefined),
@@ -212,7 +212,7 @@ async function run(t) {
   const noteGone = h.sl && await until(async () => !(await h.notice()).some((n) => /Restricted Mode/.test(n.text)), 30000);
   /* The New bar is back, and its agent menu lists the chat's source by its name (displayName in chat/src/brand.js)
      beside the sources of the chat's Claude Code and Codex conversations, which may come first. */
-  const label = (await ext('return api.test.source.label;').catch(() => '')) || 'Agent Plus';
+  const label = (await ext('return api.test.source.label;').catch(() => '')) || 'Agent Tower';
   const bar = h.sl && await until(() => h.sl.evaluate(() => { const b = document.querySelector('.sl-new-agent'), name = b && b.getClientRects().length && (b.getAttribute('aria-label') || b.title);
     return name && /^New conversations start in /.test(name) && name; }), 30000);
   let agents = null;
@@ -243,7 +243,7 @@ async function run(t) {
   // R9. A new conversation, started from the session list's New bar, runs on the user's OpenCode.
   await h.show();
   const add = h.sl && h.sl.locator('.sl-new-half[data-where="tab"]').first();
-  if (add) await add.click().catch(() => {}); else await call('return vscode.commands.executeCommand("agentPlus.chat.newConversation");');
+  if (add) await add.click().catch(() => {}); else await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
   const chat = await frameWith(page, '#input', 60000);
   check(!!chat, 'a new conversation opens with the chat page');
   if (chat && real) {

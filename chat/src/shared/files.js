@@ -1,12 +1,12 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-plus src/files.js; sync-shared.js copies it, so edit it there.
+// Source: vscode-agent-tower src/files.js; sync-shared.js copies it, so edit it there.
 
 'use strict';
 /*
  * Writing files other processes and other windows read at any moment: always whole, through a temporary file renamed
- * into place, so a reader never sees half of one. Agent Plus uses this file itself, and Claude Code Plus and Codex
+ * into place, so a reader never sees half of one. Agent Tower uses this file itself, and Claude Code Plus and Codex
  * Plus each ship a copy.
  */
 const crypto = require('crypto');

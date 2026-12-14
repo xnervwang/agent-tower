@@ -11,12 +11,12 @@ const path = require('path');
 const fake = require('./fake-vscode');
 
 const CODEX = (over = {}) => ({ id: 'xnervwang.codex-plus', packageJSON: { name: 'codex-plus', displayName: 'Codex Plus',
-  version: '0.1.0', extensionDependencies: ['openai.chatgpt', 'xnervwang.agent-plus'], agentPlus: { protocol: 1 }, ...over } });
+  version: '0.1.0', extensionDependencies: ['openai.chatgpt', 'xnervwang.agent-tower'], agentTower: { protocol: 1 }, ...over } });
 const CLAUDE = (over = {}) => ({ id: 'xnervwang.claude-code-plus', packageJSON: { name: 'claude-code-plus',
-  displayName: 'Claude Code Plus', version: '1.1.0', extensionDependencies: ['xnervwang.agent-plus'], agentPlus: { protocol: 1 }, ...over } });
+  displayName: 'Claude Code Plus', version: '1.1.0', extensionDependencies: ['xnervwang.agent-tower'], agentTower: { protocol: 1 }, ...over } });
 const OPENCODE = (over = {}) => ({ id: 'xnervwang.opencode-agent-plus', packageJSON: { name: 'opencode-agent-plus',
-  displayName: 'OpenCode Agent Plus', version: '0.0.1', extensionDependencies: ['xnervwang.agent-plus'], agentPlus: { protocol: 1 }, ...over } });
-const SELF = () => ({ id: 'xnervwang.agent-plus', packageJSON: { name: 'agent-plus', version: require('../package.json').version } });
+  displayName: 'OpenCode Agent Plus', version: '0.0.1', extensionDependencies: ['xnervwang.agent-tower'], agentTower: { protocol: 1 }, ...over } });
+const SELF = () => ({ id: 'xnervwang.agent-tower', packageJSON: { name: 'agent-tower', version: require('../package.json').version } });
 
 /* `extensionPath` is where this extension is installed, by default the repository; the list of installed extensions
    the host watches is the extensions.json beside it (src/update-notice.js). */
@@ -26,7 +26,7 @@ function boot(root, tmp, { extensions = [CODEX()], trusted = true, config = {}, 
   const undo = fake.install(vscode);
   fake.fresh(root);
   control.state.extensions = [SELF()].concat(extensions);
-  control.state.config = Object.assign({ 'agentPlus.workPlanView': true, 'agentPlus.conversationsView': true }, config);
+  control.state.config = Object.assign({ 'agentTower.workPlanView': true, 'agentTower.conversationsView': true }, config);
   const storage = tmp('storage');
   const subs = [];
   const context = { subscriptions: subs, globalState: memento || fake.memento(), workspaceState: fake.memento(),

@@ -245,7 +245,7 @@ async function main(argv = process.argv.slice(2)) {
     else throw new Error(`unknown argument ${argv[i]}`);
   }
   if (opt.fixture && opt.schema) throw new Error('--fixture needs a codex program to read its tools from, which --schema does not give');
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-codex-protocol-'));
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-codex-protocol-'));
   try {
     let found;
     if (opt.schema) {

@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The output channel's "active conversation:" line, which the feature extensions' window tests read to tell which
- * conversation Agent Plus has in front. After a tab change the new front is drawn a moment later (src/views.js
+ * conversation Agent Tower has in front. After a tab change the new front is drawn a moment later (src/views.js
  * drawFocus), and a read of the plans in that moment moves the work plan view to the new conversation first; the line
  * is written either way, once per change.
  */
@@ -32,13 +32,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(said().slice(-1), ['codex A'], 'the line names a conversation whose tab is brought forward');
 
   to('B');
-  await control.state.handlers['agentPlus.refreshWorkPlan']();
+  await control.state.handlers['agentTower.refreshWorkPlan']();
   await wait(20);
   eq(said().slice(-1), ['codex B'], 'and names the next one, when a read of the plans moved the work plan view to it before the front was drawn');
 
   to('B');
   b.control.fireTabs();
-  await control.state.handlers['agentPlus.refreshWorkPlan']();
+  await control.state.handlers['agentTower.refreshWorkPlan']();
   await wait(20);
   eq(said().filter((x) => x === 'codex B').length, 1, 'the line is not written again for a front that did not change');
   b.close();

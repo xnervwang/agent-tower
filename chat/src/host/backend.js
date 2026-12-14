@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The agent behind the chat pages: Agent Plus's engines (src/engines/index.js at the extension's root), which put
+ * The agent behind the chat pages: Agent Tower's engines (src/engines/index.js at the extension's root), which put
  * OpenCode (chat/src/opencode/index.js), Claude Code and Codex behind one set of calls, or with `host` the same calls
  * of src/agent-host/remote.js, whose engines run in the conversation host and go on when the window goes. This file is
  * the one place that knows those modules' names; the rest of src/host/ sees:

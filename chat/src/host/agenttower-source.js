@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * This extension's conversations as a source of Agent Plus (xnervwang.agent-plus, protocol 1; its docs/protocol.md).
+ * This extension's conversations as a source of Agent Tower (xnervwang.agent-tower, protocol 1; its docs/protocol.md).
  *
- *   tabs            a chat tab is a custom editor of agentpluschat-session:/<session id> (src/host/chat-editor.js), so the
+ *   tabs            a chat tab is a custom editor of agenttowerchat-session:/<session id> (src/host/chat-editor.js), so the
  *                   session id is in the tab itself and sessionForTab never has to answer '' for one of ours. The
  *                   sidebar's conversation (src/host/chat-sidebar.js) is in no tab: shows() and shownIn() tell it
  *   conversations   the OpenCode ones open in this window (src/host/session-manager.js); one not open here is not
@@ -17,7 +17,7 @@
  *   answers         sent as a user message; a turn in progress queues it, so it counts as submitted. One waiting for
  *                   an approval or for an answer to a form is refused: the message would only go once the user has
  *                   answered in its window, while the sender takes it as delivered
- *   messages        listed with 'messages' when `deps.messages` is given. Sending is through Agent Plus's own channel
+ *   messages        listed with 'messages' when `deps.messages` is given. Sending is through Agent Tower's own channel
  *                   only, with the plugin's message_conversation tool, and
  *                   madeRequest() looks for the call in the conversation's own events (src/host/messages.js). A message
  *                   another conversation sent is delivered as any answer is, unless the conversation runs tools
@@ -29,13 +29,13 @@
  *                   deliverAnswer as any answer does, even where tools run without asking; only a message from another
  *                   conversation is held there.
  *                   listConversations() and listAllConversations() give a supervisor `steward: true` (`deps.steward`,
- *                   src/host/supervisor-marks.js), which Agent Plus draws as a crown; for a conversation another
+ *                   src/host/supervisor-marks.js), which Agent Tower draws as a crown; for a conversation another
  *                   window reported, this window's reading of the table decides
  *   models          listed with 'setModel' when `deps.setModel` is given: at the user's request, a supervisor changes
  *                   the model or effort a conversation uses from its next message (src/host/set-model.js)
  *   plans           the plugin's files (src/workplan); 'brief' is listed while the token mode lets the plugin keep one
  *   time zone       the one the chat pages report, the reader's even when this runs on a remote machine
- *   temporary       listed with the session list's features (src/host/session-source.js) while the Agent Plus attached
+ *   temporary       listed with the session list's features (src/host/session-source.js) while the Agent Tower attached
  *                   keeps temporary conversations (src/host/temporary.js)
  */
 const path = require('path');
@@ -45,20 +45,20 @@ const { isMessage } = require('../shared/message-line');
 const ownId = require('./source-id');
 
 const PROTOCOL = 1;
-const CORE_ID = 'xnervwang.agent-plus';
+const CORE_ID = 'xnervwang.agent-tower';
 const VIEW_TYPE = `${brand.prefix}.chat`;
-const SCHEME = 'agentpluschat-session';
+const SCHEME = 'agenttowerchat-session';
 const EXTENSION_ID = `${brand.publisher}.${brand.packageName}`;
-/* The source's label, which Agent Plus shows as the agent's name: in its notifications, the Work plan view, the
+/* The source's label, which Agent Tower shows as the agent's name: in its notifications, the Work plan view, the
    Conversations hovers and the New bar. The source's conversations are OpenCode's, as the Claude Code and Codex sources
    are named after their agents (src/host/engine-source.js). */
 const LABEL = 'OpenCode';
-/* Agent Plus waits ten seconds for a prefill and takes no answer as 'uncertain'; this answers a little before that. */
+/* Agent Tower waits ten seconds for a prefill and takes no answer as 'uncertain'; this answers a little before that. */
 const PREFILL_MS = 9500;
 /* How long draft() may take to put a message in the box. */
 const DRAFT_MS = 9500;
 
-/* The session id of an agentpluschat-session:/<id> URI, or ''. */
+/* The session id of an agenttowerchat-session:/<id> URI, or ''. */
 function sessionOfUri(uri) {
   if (!uri || uri.scheme !== SCHEME) return '';
   const id = String(uri.path || '').replace(/^\/+/, '').split('/')[0];
@@ -77,7 +77,7 @@ const nameOfUri = (uri) => String((uri && uri.path) || '').split('/').slice(2).j
 
 const isChatTab = (tab) => !!tab && tab.input instanceof vscode.TabInputCustom && String(tab.input.viewType).endsWith(VIEW_TYPE);
 
-/* The activity Agent Plus reads, and `state` for its builds that read only that. */
+/* The activity Agent Tower reads, and `state` for its builds that read only that. */
 function stateOf(c) {
   if (c.activity === 'waiting') return 'prompt';
   if (c.activity === 'working') return 'working';
@@ -143,7 +143,7 @@ function emitter() {
  *                      plan file exists, from the list already read
  *   planPath(id)       optional: src/workplan planPath
  *   brief()            optional: whether the conversations keep a brief in their plans now
- *   planNotice()       optional: null or the row Agent Plus shows above the plan (a missing Python, say)
+ *   planNotice()       optional: null or the row Agent Tower shows above the plan (a missing Python, say)
  *   logo()             { light, dark } Uris, or null
  *   reveal(sessionId)  Promise<boolean>: bring its tab, or the sidebar showing it, in this window to the front
  *   openHere(sessionId)  Promise<boolean>: open it in this window
@@ -165,7 +165,7 @@ function emitter() {
  *   steward(sessionId) optional: true while that conversation is a supervisor
  *   log(line)          optional
  */
-function createAgentPlusSource(deps) {
+function createAgentTowerSource(deps) {
   const focused = emitter(), changed = emitter(), noticed = emitter();
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   /* The session of the latest focus report; cleared once a tab that is not ours comes to the front. */
@@ -260,7 +260,7 @@ function createAgentPlusSource(deps) {
       return front === sessionId;
     },
 
-    /* The ones open here, and stopped ones with a plan file (deps.stoppedWithPlans): Agent Plus keeps those whose plans
+    /* The ones open here, and stopped ones with a plan file (deps.stoppedWithPlans): Agent Tower keeps those whose plans
        have open rows in its Conversations view. */
     async listConversations() {
       const here = own();
@@ -306,7 +306,7 @@ function createAgentPlusSource(deps) {
 
     canDeliver(sessionId) { return trusted() && deps.manager.has(sessionId); },
 
-    /* Never rejects, as Agent Plus requires. */
+    /* Never rejects, as Agent Tower requires. */
     prefill(sessionId, text) {
       if (!canPrefill) return Promise.resolve({ outcome: 'notReceived', reason: 'this window cannot fill in a message box' });
       if (!trusted()) return Promise.resolve({ outcome: 'notReceived', reason: 'the workspace is not trusted' });
@@ -338,7 +338,7 @@ function createAgentPlusSource(deps) {
   };
 
   if (messages) {
-    /* The plugin's tools write requests on Agent Plus's channel; OpenCode has no channel of its own between
+    /* The plugin's tools write requests on Agent Tower's channel; OpenCode has no channel of its own between
        conversations. */
     source.messaging = Object.freeze({ generic: true, channels: Object.freeze([]) });
   }
@@ -354,7 +354,7 @@ function createAgentPlusSource(deps) {
   }
 
   if (typeof deps.setModel === 'function') {
-    /* Never rejects, and always answers with every field Agent Plus reads. */
+    /* Never rejects, and always answers with every field Agent Tower reads. */
     source.setModel = (sessionId, args) => {
       const end = (r) => {
         const o = r && typeof r === 'object' ? r : {};
@@ -407,38 +407,38 @@ function createAgentPlusSource(deps) {
 }
 
 /*
- * Resolves to { accepted, code, reason, registration, core }, `core` being the agentPlus interface once accepted.
- * Never throws: without Agent Plus, or refused by it, the extension works on its own.
+ * Resolves to { accepted, code, reason, registration, core }, `core` being the agentTower interface once accepted.
+ * Never throws: without Agent Tower, or refused by it, the extension works on its own.
  */
 async function register(source, { log = () => {}, core: given = null } = {}) {
   if (given) return accept(given, source, log);
   const ext = vscode.extensions.getExtension(CORE_ID);
-  if (!ext) { log('Agent Plus is not installed or not enabled'); return { accepted: false, code: 'no-core', reason: 'Agent Plus is not installed', registration: null }; }
+  if (!ext) { log('Agent Tower is not installed or not enabled'); return { accepted: false, code: 'no-core', reason: 'Agent Tower is not installed', registration: null }; }
   let api;
   try { api = ext.isActive ? ext.exports : await ext.activate(); } catch (e) {
-    log(`Agent Plus did not start: ${(e && e.message) || e}`);
-    return { accepted: false, code: 'no-core', reason: 'Agent Plus did not start', registration: null };
+    log(`Agent Tower did not start: ${(e && e.message) || e}`);
+    return { accepted: false, code: 'no-core', reason: 'Agent Tower did not start', registration: null };
   }
-  return accept(api && api.agentPlus, source, log);
+  return accept(api && api.agentTower, source, log);
 }
 
 function accept(core, source, log) {
   if (!core || typeof core.registerSource !== 'function') {
-    log('Agent Plus has no agentPlus interface');
-    return { accepted: false, code: 'no-core', reason: 'Agent Plus has no agentPlus interface', registration: null };
+    log('Agent Tower has no agentTower interface');
+    return { accepted: false, code: 'no-core', reason: 'Agent Tower has no agentTower interface', registration: null };
   }
   let r;
   try { r = core.registerSource(source); } catch (e) { r = { accepted: false, code: 'failed', reason: String((e && e.message) || e) }; }
   if (r && r.accepted === true && r.registration && typeof r.registration.dispose === 'function') {
-    log(`registered with Agent Plus ${core.version || ''}`.trim());
+    log(`registered with Agent Tower ${core.version || ''}`.trim());
     return { accepted: true, code: '', reason: '', registration: r.registration, core };
   }
   const code = (r && r.code) || 'failed', reason = (r && r.reason) || 'no reason given';
-  log(`Agent Plus did not accept the registration (${code}): ${reason}`);
+  log(`Agent Tower did not accept the registration (${code}): ${reason}`);
   return { accepted: false, code, reason, registration: null };
 }
 
-module.exports = { createAgentPlusSource, register, toConversation, stateOf, waitReason, sessionOfUri, uriOf, tabName, nameOfUri, isChatTab, PROTOCOL, CORE_ID, VIEW_TYPE, SCHEME, EXTENSION_ID, DRAFT_MS };
+module.exports = { createAgentTowerSource, register, toConversation, stateOf, waitReason, sessionOfUri, uriOf, tabName, nameOfUri, isChatTab, PROTOCOL, CORE_ID, VIEW_TYPE, SCHEME, EXTENSION_ID, DRAFT_MS };
 
 /* Read when asked: the id is picked at activation, after this module has loaded (src/host/source-id.js). */
 Object.defineProperty(module.exports, 'ID', { enumerable: true, get: () => ownId.current() });

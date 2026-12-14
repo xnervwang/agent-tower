@@ -1,19 +1,19 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/source_ids.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/source_ids.py; sync-shared.js copies it, so edit it there.
 
-"""Resolve the source id for OpenCode conversations (Agent Plus's docs/protocol.md, "Source ids").
+"""Resolve the source id for OpenCode conversations (Agent Tower's docs/protocol.md, "Source ids").
 
 OpenCode Agent Plus registered its conversations under "opencode-plus", the extension's earlier name. The intended id,
 "opencode", names the agent, as "claude-code" and "codex" do. Existing transcripts, plans and title records still
 contain "opencode-plus", so readers must continue to treat both ids as one source.
 
-In a process started by OpenCode Agent Plus, writers use the AGENT_PLUS_OPENCODE_ID environment variable if set.
+In a process started by OpenCode Agent Plus, writers use the AGENT_TOWER_OPENCODE_ID environment variable if set.
 Otherwise they use the id in the shared folder's source-ids.json, or "opencode-plus" if the file is missing or
 unreadable.
 
-OpenCode Agent Plus writes source-ids.json only when Agent Plus declares in its package.json that it can read
+OpenCode Agent Plus writes source-ids.json only when Agent Tower declares in its package.json that it can read
 "opencode". Claude Code Plus and Codex Plus must each make the same declaration if installed in OpenCode Agent Plus's
 extension host. The only id written to source-ids.json is "opencode".
 
@@ -32,13 +32,13 @@ FILE = "source-ids.json"
 FORMAT = 1
 # OpenCode Agent Plus sets this for the processes it starts, so that they write the id its window registered under even
 # when the file, written by another window or another editor, says otherwise.
-ENV = "AGENT_PLUS_OPENCODE_ID"
+ENV = "AGENT_TOWER_OPENCODE_ID"
 
 _read = {"stamp": None, "id": OPENCODE_EARLIER}
 
 
 def shared_home():
-    """The folder Agent Plus's windows share (`~/.agent-work-plan`, or AGENT_WORK_PLAN_HOME)."""
+    """The folder Agent Tower's windows share (`~/.agent-work-plan`, or AGENT_WORK_PLAN_HOME)."""
     return os.environ.get("AGENT_WORK_PLAN_HOME") or os.path.join(os.path.expanduser("~"), ".agent-work-plan")
 
 

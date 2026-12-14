@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const PREFIX = 'xnervwang.agent-plus-';
+const PREFIX = 'xnervwang.agent-tower-';
 const GAVE_UP = /the chat page of (ses_\w+) still did not get chat\.js after being built again 2 times; left as it is/;
 
 /* The text of every .log file under `dir`. */
@@ -44,13 +44,13 @@ async function run(t) {
 
   const builds = async (id) => ((await ext('return api.test.pageBuilds();')) || []).find((b) => b.id === id) || null;
   const frontId = () => call(`const t = vscode.window.tabGroups.activeTabGroup.activeTab;
-    return t && t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentPlus.chat.chat" ? t.input.uri.path.split("/")[1] : null;`);
+    return t && t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat" ? t.input.uri.path.split("/")[1] : null;`);
   /* Opens a new conversation; its pages are the frames that were not there before. */
   let before = new Set();
   const openNew = async () => {
     const was = await frontId();
     before = new Set(page.frames());
-    await call('return vscode.commands.executeCommand("agentPlus.chat.newConversation");');
+    await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
     return until(async () => { const f = await frontId(); return f && f !== was && /^ses_/.test(f) ? f : null; }, 30000);
   };
   const closeTab = (id) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);

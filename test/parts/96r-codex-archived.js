@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A conversation in Codex's archive, which Agent Plus's list shows among its archived ones: opening or renaming it
+ * A conversation in Codex's archive, which Agent Tower's list shows among its archived ones: opening or renaming it
  * takes it out of Codex's archive first, as Codex requires, and anything else Codex refuses is passed on.
  */
 const fs = require('fs');
