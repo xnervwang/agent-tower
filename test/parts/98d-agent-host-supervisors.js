@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The supervisors in the conversation host (src/agent-host/modules.js, host-supervisors.js), with the fake engine of
- * test/fake-host-engine.js in a host started in this process and a stand-in switch record. With no window connected: a
+ * test/fake-host-engine.js in a host started in this process. With no window connected: a
  * supervisor's request confirmed by its own call and carried out, a notice when the conversation it leads waits, a
  * message held back while it waits, a rename. Then a window booted on the fake VS Code beside the host: it asks the
  * host to take over, its panel's tick goes to the host, a request and a message are carried out by the host alone;
@@ -29,15 +29,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const { createFakeEngine } = require(path.join(root, 'test', 'fake-host-engine.js'));
   const { createBackend: createRouter } = require(path.join(root, 'src', 'engines', 'index.js'));
   const until = async (f, ms = 8000, step = 25) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
-  const record = (state) => ({ read: () => state, isLegacy: () => state === 'legacy', watch: () => ({ dispose() {} }),
-    withLock: async (fn) => fn({ read: () => state, advance: () => ({ ok: true }) }) });
 
   /* A host with the modules, configured by a chat window that is then closed. */
   async function hostWith(base, shared) {
     const d = dirs(base);
     const fake = createFakeEngine();
     const out = { d, fake, api: null, mods: null };
-    const make = modules.create({ engines: ['opencode'], record: record('agent-tower'), shared, confirmMs: 3000, pollMs: 50, passMs: 150, stepMs: 60000,
+    const make = modules.create({ engines: ['opencode'], shared, confirmMs: 3000, pollMs: 50, passMs: 150,
       claimLaterMs: 0, verifyMs: 4000, messagePollMs: 100, log: () => {} });
     out.host = createHost({ d, version: 't', log: () => {}, descendants: async () => 0, idleHostMs: 60000, actionMs: 1000,
       makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
@@ -123,7 +121,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     let views = null;
     const b = boot(root, tmp, { home: shared, config: { 'agentTower.notifications.enabled': false, 'agentTower.chat.runInBackground': true },
       views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
-      viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10, switchRecord: record('agent-tower'), messageClaimLaterMs: 0 } });
+      viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10, messageClaimLaterMs: 0 } });
     await until(() => views && views._parts.supervisors());
     await views._parts.supervisors().step();
     eq(h.mods.running(), false, 'a window that knows of no conversation yet does not ask the host to take over');

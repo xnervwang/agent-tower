@@ -17,7 +17,9 @@ const fake = require('../fake-vscode');
 const { boot } = require('../boot');
 
 module.exports = async ({ eq, tmp, root, wait }) => {
-  const viewOptions = { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, openWaitMs: 100, attentionMs: 20, attentionWarmupMs: 0, attentionBatchMs: 10 };
+  /* Without the supervisors, which listen to the list in every window. */
+  const viewOptions = { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, openWaitMs: 100, attentionMs: 20, attentionWarmupMs: 0, attentionBatchMs: 10,
+    supervisors: false };
   const C = 'bbbbbbbb-0000-4000-8000-000000000002', D = 'aaaaaaaa-0000-4000-8000-000000000001', X = '0199cccc-1111-7222-8333-444455556666';
   const until = async (fn) => { for (let i = 0; i < 100 && !fn(); i++) await wait(20); };
   const b = boot(root, tmp, { viewOptions, config: { 'agentTower.notifications.enabled': false } });

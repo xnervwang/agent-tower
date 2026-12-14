@@ -36,7 +36,6 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       return { accepted: true, code: '', reason: '', registration: { dispose: () => { registered.splice(registered.indexOf(s), 1); } } };
     },
   };
-  const switched = new Set();
   const engines = { [CX]: 'codex', [CX_OTHER]: 'codex', [CC]: 'claude', [OC]: 'opencode' };
   const calls = [];
   let rows = [
@@ -78,7 +77,6 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     log: () => {},
     env: {},
     home: tmp('engine-source-home'),
-    switchRecord: { read: (part) => (switched.has(part) ? 'agent-tower' : 'legacy') },
   };
 
   /* ── which sources register ── */
@@ -273,14 +271,8 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq(fired, 1, 'the list changes when one of its conversations does, not for another engine\'s');
     d.dispose();
     const data = (agent, name) => path.join(deps.home, agent, 'plugins', 'data', name);
-    eq([codex.planPath(CX), claude.planDir()], [path.join(data('.codex', 'agent-work-plan-codex-plus'), `${CX}.json`), data('.claude', 'agent-work-plan-claude-code-plus')],
-      'while the Plus extensions keep their parts, plans are in their plugins\' folders, there or not');
-    fs.mkdirSync(data('.codex', 'agent-work-plan-codex-extras'), { recursive: true });
-    eq(codex.planDir(), data('.codex', 'agent-work-plan-codex-extras'), 'and under the earlier name when only that folder is there');
-    switched.add('codex');
-    eq([codex.planDir(), claude.planDir()], [data('.codex', 'agent-work-plan-agent-tower'), data('.claude', 'agent-work-plan-claude-code-plus')],
-      'once the switch record gives Codex\'s part to Agent Tower, its plans are in Agent Tower\'s plugin folder; Claude Code\'s stay');
-    switched.delete('codex');
+    eq([codex.planPath(CX), claude.planDir()], [path.join(data('.codex', 'agent-work-plan-agent-tower'), `${CX}.json`), data('.claude', 'agent-work-plan-agent-tower')],
+      'plans are in Agent Tower\'s plugin folder in each agent\'s home, there or not');
   }
 
   /* ── logos: the official extension's, else Agent Tower's own mark ── */
@@ -374,6 +366,6 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
 
   all.dispose();
   eq(registered.length, 0, 'disposing registerAll\'s result removes both sources');
-  ok(AGENTS.every((a) => a.planDirs.length === 3 && a.planDirs[0] === 'agent-work-plan-agent-tower' && ['claude', 'codex'].includes(a.part)) ? 'each agent names Agent Tower\'s plugin folder, then its Plus extension\'s under its present and earlier names, and its part of the switch record' : 'MISSING');
+  ok(AGENTS.every((a) => a.planDir === 'agent-work-plan-agent-tower') ? 'each agent names Agent Tower\'s plugin folder' : 'MISSING');
   if (typeof createEngineSource !== 'function') bad('createEngineSource is not exported');
 };

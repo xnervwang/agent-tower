@@ -25,7 +25,7 @@ const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
 const { PYTHONS } = require('../../src/shared/python-runtime');
-const { claudeFolder } = require('../claude-folder');
+const { supervisorsFolder } = require('../supervisors-folder');
 
 const { vscode } = fake.create();
 fake.install(vscode);
@@ -117,14 +117,14 @@ async function machine(t) {
   const home = path.join(root, 'agent-tower');
   const plans = path.join(root, 'plans');
   const config = path.join(root, 'claude');
-  const data = claudeFolder(config);
+  const data = supervisorsFolder(home);
   const relayDir = path.join(data, 'relay');
   const codexPlans = path.join(root, 'codex-plans');
   for (const d of [home, plans, codexPlans]) fs.mkdirSync(d, { recursive: true });
   const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home, AGENT_TOWER_CHAT_HOME: root };
   const planOf = (key) => (split(key)[0] === 'codex' ? path.join(codexPlans, `${split(key)[1]}.json`) : path.join(plans, `${split(key)[1]}.json`));
 
-  /* Claude Code Plus's table: each supervisor leads the conversations of its pairings. */
+  /* The supervisors' table: each supervisor leads the conversations of its pairings. */
   const table = { version: 5, stewards: {}, leads: {}, tickets: {} };
   CELLS.forEach((c, i) => {
     const e = table.stewards[c.sup] || (table.stewards[c.sup] = { manages: [], at: i + 1, title: TITLES[c.sup], names: {}, paths: {} });
@@ -169,7 +169,7 @@ async function machine(t) {
   let n = 0;
   const deliver = ({ sourceId, sessionId, text }) => registry.get(sourceId).deliverAnswer(sessionId, text, { deliveryId: `d${++n}` });
 
-  /* stewardsOf() as Agent Tower gives it to this extension's steward module, read from Claude Code Plus's table. */
+  /* stewardsOf() as Agent Tower gives it to this extension's steward module, read from the supervisors' table. */
   const stewardsOf = (sourceId, sessionId) => {
     const key = sourceId === 'claude-code' ? sessionId : `${sourceId}:${sessionId}`;
     const lead = (table.leads[key] || {}).lead;
@@ -325,7 +325,7 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
     m.taker.on = false;
     const alone = await m.request('manage', [OC_KEY, 'take'], { key: c.title, via: 'tool', wait: 1 });
     assert.deepEqual([alone.outcome, alone.ok], ['untaken', false]);
-    assert.match(alone.said, /^Not done: no VS Code window took the request within 1 second\. A supervisor outside Claude Code acts through Claude Code Plus/);
+    assert.match(alone.said, /^Not done: no VS Code window showing this supervisor conversation took the request within 1 second\. Agent Tower carries out a supervisor's requests in the window that shows it/);
   });
 }
 

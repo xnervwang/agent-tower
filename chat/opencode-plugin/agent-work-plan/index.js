@@ -53,8 +53,7 @@
  * "off"), AGENT_TOWER_CHAT_PLAN_LOG (a file to append a JSON line to for each thing done, for tests),
  * AGENT_TOWER_CHAT_HANDOFF_WAIT_MS (for tests: a wait for steward_handoff shorter than its usual 45000 ms),
  * AGENT_TOWER_CHAT_RETITLE_WAIT_MS (for tests: each of set_title's two waits, shorter than its usual 15000 and 10000 ms),
- * CLAUDE_CONFIG_DIR (~/.claude by default; Claude Code Plus's data folder is in <CLAUDE_CONFIG_DIR>/plugins/data, see
- * claudeDataDir()).
+ * AGENT_WORK_PLAN_HOME and AGENT_TOWER_SUPERVISORS (where the supervisors' table is, see supervisorsDir()).
  */
 const childProcess = require('child_process');
 const crypto = require('crypto');
@@ -530,44 +529,12 @@ function sourceId() {
 }
 const supervisorKey = (sessionID) => `${sourceId()}:${sessionID}`;
 
-/*
- * The extension installs hooks/claude_data.py beside this file for the shared Python scripts. claudeDataDir() follows
- * its rule for choosing Claude Code Plus's plugin data folder. Each call reads the three names (NAME, EARLIER_NAME and
- * MARK) from the file, just as each Python script run imports it again. Each call also checks which folder is in use
- * because Claude Code Plus can move it while OpenCode runs. Null when the file cannot be read.
- */
-const CLAUDE_RULE = path.join(__dirname, 'hooks', 'claude_data.py');
-function claudeDataDir() {
-  let text;
-  try { text = fs.readFileSync(CLAUDE_RULE, 'utf8'); } catch (_) { return null; }
-  const named = (constant) => { const m = new RegExp(`^${constant} = "([^"/\\\\]+)"\r?$`, 'm').exec(text); return m ? m[1] : ''; };
-  const [name, earlier, mark] = ['NAME', 'EARLIER_NAME', 'MARK'].map(named);
-  if (!name || !earlier || !mark) return null;
-  const data = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'plugins', 'data');
-  let moved = false;
-  try { moved = fs.statSync(path.join(data, name, mark)).isFile(); } catch (_) { /* not moved */ }
-  return path.join(data, moved ? name : earlier);
-}
-
-/*
- * The folder of the supervisors' table: supervisors/ in Agent Tower's shared folder once the machine's switch record,
- * <home>/.agent-tower/switch.json, no longer has the part supervisors legacy (hooks/claude_data.py supervisors()), else
- * Claude Code Plus's data folder. The plugin runs inside OpenCode as one folder and cannot load Agent Tower's
- * src/switch-record.js, so it reads the record by that module's rule: legacy when the file is missing, does not parse,
- * does not name the part or gives it the state legacy. AGENT_TOWER_SUPERVISORS names the folder outright, for tests.
- */
-function supervisorsLegacy() {
-  let d = null;
-  try { d = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.agent-tower', 'switch.json'), 'utf8')); } catch (_) { return true; }
-  const parts = d && typeof d === 'object' && d.parts && typeof d.parts === 'object' ? d.parts : {};
-  const e = parts.supervisors;
-  return e === null || e === undefined || (!!e && typeof e === 'object' && e.state === 'legacy');
-}
+/* The folder of the supervisors' table: supervisors/ in Agent Tower's shared folder, as hooks/claude_data.py
+   supervisors() has it. AGENT_TOWER_SUPERVISORS names the folder outright, for tests. */
 function supervisorsDir() {
   const given = process.env.AGENT_TOWER_SUPERVISORS || '';
   if (given && path.isAbsolute(given)) return given;
-  if (!supervisorsLegacy()) return path.join(process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan'), 'supervisors');
-  return claudeDataDir();
+  return path.join(agentTowerHome(), 'supervisors');
 }
 
 function stewardTable() {

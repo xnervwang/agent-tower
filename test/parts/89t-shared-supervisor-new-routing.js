@@ -16,7 +16,7 @@ const S = (n) => `${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`
 const SUP = S(1), PE = S(2), N1 = S(4), N2 = S(5), T1 = S(6), N3 = S(7), NOBODY = S(9), CODEX = 'codex:thr-docs';
 const JOINED = 'The New conversations switch added these to your list since your previous turn:';
 
-module.exports = async ({ eq, note, tmp, root }) => {
+module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
   if (!python) { note('no Python 3.7 or later here, so the New conversations routing checks were skipped'); return; }
   const shared = path.join(root, 'shared', 'plugin');
@@ -32,9 +32,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
   fs.writeFileSync(path.join(config, 'sessions', `${process.pid}.json`),
     JSON.stringify({ pid: process.pid, sessionId: N1, cwd: '/work/pe-engine', status: 'idle' }));
   const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config };
-  const py = (body) => {
+  const py = (body, more = {}) => {
     const r = cp.spawnSync(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooks)})\n${body}`],
-      { encoding: 'utf8', env });
+      { encoding: 'utf8', env: { ...env, ...more } });
     try { return JSON.parse(r.stdout); } catch (_) { return { status: r.status, err: (r.stderr || '').slice(-600) }; }
   };
   const names = { [N1]: 'Engine export test', [N2]: 'Lunch menu', [T1]: 'Ticked by the user', [N3]: 'Another new one' };
@@ -47,15 +47,21 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const leads = Object.fromEntries(manages.map((m) => [m, { lead: SUP, term: 1, at: 1, why: 'new' }]));
     fs.writeFileSync(path.join(d, 'stewards.json'), JSON.stringify({ version: 5, stewards, leads }));
   };
+  /* A world's folder is Claude Code's plugin data folder in a configuration folder of its own, where Claude Code's plans
+     are, and the scripts are told it holds the supervisors' table too (envOf). */
+  const envOf = (d) => ({ CLAUDE_CONFIG_DIR: path.dirname(path.dirname(path.dirname(d))), AGENT_TOWER_SUPERVISORS: d });
   const world = (byNew, opts) => {
-    const d = tmp('route-data');
+    const own = tmp('route-config');
+    fs.mkdirSync(path.join(own, 'sessions'), { recursive: true });
+    fs.copyFileSync(path.join(config, 'sessions', `${process.pid}.json`), path.join(own, 'sessions', `${process.pid}.json`));
+    const d = claudeData(own);
     write(d, byNew, opts);
     fs.writeFileSync(path.join(d, `${PE}.json`), JSON.stringify({ nodes: [],
       brief: { summary: 'Parallel export: engine changes, export tests and benchmarks.', summaryAt: '2026-01-01T00:00:00+00:00' } }));
     fs.mkdirSync(path.join(d, 'relay'), { recursive: true });
     return d;
   };
-  const turn = (d, record = true) => py(`import steward\nprint(json.dumps(steward.turn_text(${JSON.stringify(SUP)}, ${JSON.stringify(d)}, record=${record ? 'True' : 'False'})))`);
+  const turn = (d, record = true) => py(`import steward\nprint(json.dumps(steward.turn_text(${JSON.stringify(SUP)}, ${JSON.stringify(d)}, record=${record ? 'True' : 'False'})))`, envOf(d));
   const lineOf = (text, id) => (String(text).split('\n').find((l) => l.includes(`(${id})`) && l.startsWith('- "')) || '');
 
   /* Reading the table. */
@@ -108,7 +114,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const dir = path.join(data, 'relay');
     const fd = fromFile(input);
     const kid = cp.spawn(python, ['-B', path.join(hooks, 'steward-relay.py'), ...args, data],
-      { env: { ...env, CLAUDE_CODE_SESSION_ID: SUP }, stdio: [fd, 'pipe', 'pipe'] });
+      { env: { ...env, ...envOf(data), CLAUDE_CODE_SESSION_ID: SUP }, stdio: [fd, 'pipe', 'pipe'] });
     fs.closeSync(fd);
     let out = '';
     kid.stdout.on('data', (x) => { out += x; });

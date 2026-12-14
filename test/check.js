@@ -43,18 +43,16 @@ let n = 0;
 /** A fresh empty directory for one check, removed with the rest when the suite ends. */
 const tmp = (name = 'd') => { const d = path.join(scratch, `${++n}-${name}`); fs.mkdirSync(d, { recursive: true }); return d; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-/* Sets up Claude Code Plus's plugin data folder in the configuration folder `config` as moved: under the new name, with
-   the mark in it, so that shared/plugin/hooks/claude_data.py takes it for the folder in use. The names are read from
-   that file. */
+/* Makes the work plan plugin's data folder in Claude Code's configuration folder `config`, where Claude Code's plans
+   are. Its name is read from shared/plugin/hooks/claude_data.py. */
 const claudeRule = fs.readFileSync(path.join(root, 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
 const claudeName = (constant) => claudeRule.match(new RegExp(`^${constant} = "([^"]+)"$`, 'm'))[1];
 const claudeData = (config) => {
   const d = path.join(config, 'plugins', 'data', claudeName('NAME'));
   fs.mkdirSync(d, { recursive: true });
-  fs.writeFileSync(path.join(d, claudeName('MARK')), '{}\n');
   return d;
 };
-claudeData.names = { name: claudeName('NAME'), earlier: claudeName('EARLIER_NAME'), mark: claudeName('MARK') };
+claudeData.names = { name: claudeName('NAME') };
 
 const only = process.argv[2] || '';
 (async () => {

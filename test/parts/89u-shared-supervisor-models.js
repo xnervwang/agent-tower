@@ -19,7 +19,7 @@ const CX = 'codex:019a-Thread1';
 const OCM = 'opencode-plus:ses_Managed03';
 const sorted = (o) => Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]));
 
-module.exports = async ({ eq, note, tmp, root }) => {
+module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
   if (!python) { note('no Python 3.7 or later here: the model checks were not run'); return; }
   const shared = path.join(root, 'shared', 'plugin');
@@ -89,7 +89,9 @@ print(json.dumps(out))`, [plan, JSON.stringify(cases.map(([n, b]) => [n, JSON.pa
   }
 
   /* ── The supervisor's list and peek() ── */
-  const data = tmp('models-data');
+  /* Claude Code's plugin data folder, which the scripts are also told holds the supervisors' table. */
+  const data = claudeData(config);
+  env.AGENT_TOWER_SUPERVISORS = data;
   const plans = tmp('models-plans');
   const ocPlan = path.join(plans, 'ses_Managed03.json');
   const table = (leads) => ({ version: 5,

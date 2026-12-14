@@ -45,7 +45,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
   });
   const leads = (over = {}) => ({ [M]: Object.assign({ lead: LEAD, term: 3, at: 1, why: 'first' }, over),
     [M2]: { lead: OBS, term: 1, at: 1, why: 'first' } });
-  /* A data directory with a table, and a window entry of this process listing the conversations in `showing`. */
+  /* A data directory with a table, and a window entry of this process listing the conversations in `showing`. The
+     scripts are told it is the folder of the table (AGENT_TOWER_SUPERVISORS). */
   const world = ({ version = 4, lead = {}, tickets, showing = [LEAD, OBS, OBS2], noLeads = false } = {}) => {
     const d = tmp('leads-data');
     const t = { version, stewards: stewards() };
@@ -70,7 +71,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const dir = path.join(data, 'relay');
     const fd = open ? null : fromFile(input);
     const kid = cp.spawn(python, ['-B', path.join(hooks, 'steward-relay.py'), ...args, data],
-      { env: { ...env, CLAUDE_CODE_SESSION_ID: as }, stdio: [open ? 'pipe' : fd, 'pipe', 'pipe'] });
+      { env: { ...env, CLAUDE_CODE_SESSION_ID: as, AGENT_TOWER_SUPERVISORS: data }, stdio: [open ? 'pipe' : fd, 'pipe', 'pipe'] });
     if (fd !== null) fs.closeSync(fd);
     let out = '', err = '', stuck = false;
     kid.stdout.on('data', (d) => { out += d; });
@@ -345,8 +346,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       + 'conversation has no lead; the observers are not named');
   }
 
-  /* No window takes the request: the one showing the conversation runs an older build, which leaves new requests alone.
-     Each run waits out its second, so the four run at once. */
+  /* No window takes the request. Each run waits out its second, so the four run at once. */
   {
     const quick = (data, as, argv, input) => new Promise((resolve) => {
       const fd = fromFile(input);
@@ -356,26 +356,19 @@ module.exports = async ({ eq, note, tmp, root }) => {
         'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
         'm.WAIT_SECONDS = m.OTHER_WAIT_SECONDS = 1',
         'sys.exit(m.main(["steward-relay.py"] + sys.argv[2:]))'].join('\n'), path.join(hooks, 'steward-relay.py'), ...argv, data],
-      { env: { ...env, CLAUDE_CODE_SESSION_ID: as }, stdio: [fd, 'pipe', 'pipe'] });
+      { env: { ...env, CLAUDE_CODE_SESSION_ID: as, AGENT_TOWER_SUPERVISORS: data }, stdio: [fd, 'pipe', 'pipe'] });
       fs.closeSync(fd);
       let out = '', err = '';
       kid.stdout.on('data', (d) => { out += d; });
       kid.stderr.on('data', (d) => { err += d; });
       kid.on('close', (status) => resolve([status, (out || err).trim(), fs.readdirSync(path.join(data, 'relay')).length]));
     });
-    const reload = ' The VS Code window "Main" shows it but took no request; it may run an older build of Claude Code Plus, which does '
-      + 'not take requests from this one. Ask the user to reload that window.';
-    const [plain, older, own, ownShown] = await Promise.all([quick(world(), LEAD, [M], 'Go on.'), quick(world({ showing: [LEAD, M] }), LEAD, [M], 'Go on.'),
+    const said = 'Not done: no VS Code window showing this supervisor conversation took the request within 1 second. Agent Tower carries '
+      + 'out a supervisor\'s requests in the window that shows it, so the supervisor has to be open in a VS Code window.';
+    const runs = await Promise.all([quick(world(), LEAD, [M], 'Go on.'), quick(world({ showing: [LEAD, M] }), LEAD, [M], 'Go on.'),
       quick(world({ showing: [M] }), OBS, ['--take-lead', M, '--ask'], ''), quick(world({ showing: [OBS] }), OBS, ['--take-lead', M, '--ask'], '')]);
-    eq([plain, older, own], [
-      [1, 'Not done: no VS Code window that shows that conversation took the request. If no window has it open, --resume opens it.', 0],
-      [1, `Not done: no VS Code window that shows that conversation took the request.${reload}`, 0],
-      [1, 'Not done: no VS Code window showing this supervisor conversation took the request.', 0]],
-    'a request no window took is withdrawn, and if a window shows the conversation the script says it may run an older build and '
-      + 'should be reloaded');
-    eq(ownShown[1],
-      `Not done: no VS Code window showing this supervisor conversation took the request.${reload}`,
-      'the same when the window showing the supervisor should take the request itself');
+    eq(runs, runs.map(() => [1, said, 0]),
+      'a request no window took is withdrawn, and the script says the supervisor has to be open in a VS Code window, where its requests are carried out');
   }
 
   /* The answer for a new or reopened conversation. */

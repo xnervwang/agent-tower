@@ -96,7 +96,8 @@ module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
     hooksOf[name] = dir;
   }
 
-  /* Claude Code Plus's data folder, with the table it writes: each supervisor leads the conversations of its pairings. */
+  /* Claude Code's plugin data folder, which the scripts are also told holds the supervisors' table (AGENT_TOWER_SUPERVISORS):
+     each supervisor leads the conversations of its pairings. */
   const config = tmp('cross-config');
   const data = claudeData(config);
   const relayDir = path.join(data, 'relay');
@@ -184,7 +185,7 @@ module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
   };
   const timer = setInterval(() => { pump().catch(() => {}); }, 30);
 
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: b.home };
+  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: b.home, AGENT_TOWER_SUPERVISORS: data };
   /* The shared Python in `name`'s plugin, run without blocking the stand-in window above. */
   const pyLater = (name, code, args = []) => new Promise((resolve) => {
     const c = cp.spawn(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooksOf[name])})\n${code}`, ...args], { env });
@@ -319,11 +320,9 @@ print(json.dumps(out))`;
       taker.on = true;
       const r = alone.got[0] || {};
       eq([r.outcome, r.reason, r.ok, alone.seen.length, leftover()],
-        ['untaken', via === 'tool' ? 'no VS Code window took the request within 1 second. A supervisor outside Claude Code acts through Claude Code Plus, '
-          + 'so it needs that extension installed on this machine and open in a VS Code window.' : 'no VS Code window showing this supervisor conversation took the request.',
-        false, 0, []],
-        `${c.name}: with no window to take it, the request is withdrawn, ${via === 'tool'
-          ? 'saying a VS Code window with Claude Code Plus open is needed' : 'saying no window shows the supervisor'}`);
+        ['untaken', 'no VS Code window showing this supervisor conversation took the request within 1 second. Agent Tower carries out a '
+          + 'supervisor\'s requests in the window that shows it, so the supervisor has to be open in a VS Code window.', false, 0, []],
+        `${c.name}: with no window to take it, the request is withdrawn, saying the supervisor has to be open in a VS Code window`);
     }
   } finally {
     clearInterval(timer);

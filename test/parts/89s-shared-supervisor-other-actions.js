@@ -30,6 +30,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: tmp('other-actions-config') };
 
   const data = tmp('other-actions-data');
+  /* The scripts are told it is the folder of the supervisors' table. */
+  env.AGENT_TOWER_SUPERVISORS = data;
   fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify({ version: 5,
     stewards: {
       [LEAD]: { manages: [M, CX, OC, WATCHED], at: 1, title: 'Release supervisor', names: { [M]: 'Fix the build', [CX]: 'Port the parser', [OC]: 'Docs pass', [WATCHED]: 'Bench' } },

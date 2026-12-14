@@ -4,9 +4,7 @@
 
 'use strict';
 /*
- * The supervisors in the conversation host: the move of their table (src/supervisors/migrate.js), stepped as the
- * machine's switch record allows, and once Agent Tower keeps them the supervisors service (src/supervisors/service.js)
- * with what the host has: its session table (moduleApi sessions()), its conversations for what a request does, and
+ * The supervisors in the conversation host: the supervisors service (src/supervisors/service.js) with what the host has: its session table (moduleApi sessions()), its conversations for what a request does, and
  * checks.js for whether a conversation made the request. The windows keep only the Supervisor panel and what only a
  * window can do, which the host asks of them (window actions): closing a tab, showing a conversation in a window, a
  * draft on a plan row, archiving, a temporary conversation.
@@ -31,26 +29,25 @@
 const fs = require('fs');
 const path = require('path');
 const keys = require('../supervisors/keys');
-const migrate = require('../supervisors/migrate');
 const service = require('../supervisors/service');
+const { sharedHome } = require('../files');
 
 const PASS_MS = 3000;
-const STEP_MS = 30000;
 const SETTLE_MS = 30000;
 const PANEL_OPS = Object.freeze(['tick', 'setSwitch', 'selectAll', 'clear', 'untickClosed', 'leadFromHere']);
 
 const no = (reason) => ({ outcome: 'notReceived', reason });
 
 /*
- * api: the host's moduleApi(); checks: checks.js; engines: the engines running in the host; record (the switch record,
- * src/switch-record.js), shared (the shared folder); passMs, stepMs, now(), log(line).
+ * api: the host's moduleApi(); checks: checks.js; engines: the engines running in the host; shared (the shared folder,
+ * whose supervisors/ holds the table); passMs, now(), log(line).
  */
 function createHostSupervisors(api, deps) {
   const say = (l) => { try { if (deps.log) deps.log(l); } catch (_) { /* not logged */ } };
   const now = () => (deps.now ? deps.now() : Date.now());
   const engines = deps.engines || ['opencode'];
-  const mover = migrate.create({ record: deps.record, shared: deps.shared, log: say, now: deps.now });
-  let svc = null, running = false, passTimer = 0, stepTimer = 0, watcher = null, disposed = false;
+  const dir = path.join(deps.shared || sharedHome(), 'supervisors');
+  let svc = null, running = false, passTimer = 0, watcher = null, disposed = false;
 
   const parse = (k) => keys.parse(k);
   const hostKey = (k) => { const p = parse(k); return p ? api.hostKeyOf(p.sourceId, p.sessionId) : ''; };
@@ -128,7 +125,6 @@ function createHostSupervisors(api, deps) {
   }
 
   function make() {
-    const dir = mover.dir;
     fs.mkdirSync(path.join(dir, 'relay'), { recursive: true });
     return service.create({
       dir, pid: process.pid, now: deps.now, log: say,
@@ -148,17 +144,16 @@ function createHostSupervisors(api, deps) {
     try { deps.checks.forget(); } catch (_) { /* next pass */ }
   };
 
+  /* Starts the service while the host runs; resolves to whether it runs. */
   const step = async () => {
-    if (disposed) return 'legacy';
-    let state = 'legacy';
-    try { state = await mover.step(); } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
-    if (running && !svc && state !== 'legacy' && state !== 'migrating') {
+    if (disposed) return false;
+    if (running && !svc) {
       svc = make();
-      try { watcher = fs.watch(path.join(mover.dir, 'relay'), () => { if (svc && running) svc.take().catch(() => {}); }); watcher.on('error', () => { watcher = null; }); } catch (_) { watcher = null; }
-      say(`supervisors: the conversation host keeps them, in ${mover.dir}`);
+      try { watcher = fs.watch(path.join(dir, 'relay'), () => { if (svc && running) svc.take().catch(() => {}); }); watcher.on('error', () => { watcher = null; }); } catch (_) { watcher = null; }
+      say(`supervisors: the conversation host keeps them, in ${dir}`);
       pass();
     }
-    return state;
+    return !!svc;
   };
 
   const panel = api.handle('supervisors.panel', async (args) => {
@@ -171,7 +166,7 @@ function createHostSupervisors(api, deps) {
   });
 
   return {
-    mover,
+    dir,
     service: () => svc,
     step,
     pass,
@@ -180,15 +175,13 @@ function createHostSupervisors(api, deps) {
       if (running || disposed) return;
       running = true;
       passTimer = setInterval(pass, deps.passMs > 0 ? deps.passMs : PASS_MS);
-      stepTimer = setInterval(step, deps.stepMs > 0 ? deps.stepMs : STEP_MS);
-      for (const t of [passTimer, stepTimer]) if (typeof t.unref === 'function') t.unref();
+      if (typeof passTimer.unref === 'function') passTimer.unref();
       await step();
     },
     async stop() {
       if (!running) return;
       running = false;
       clearInterval(passTimer);
-      clearInterval(stepTimer);
       if (watcher) { try { watcher.close(); } catch (_) { /* closed */ } watcher = null; }
       if (!svc) return;
       const s = svc;
@@ -201,7 +194,6 @@ function createHostSupervisors(api, deps) {
       disposed = true;
       running = false;
       clearInterval(passTimer);
-      clearInterval(stepTimer);
       if (watcher) { try { watcher.close(); } catch (_) { /* closed */ } }
       if (svc) svc.dispose();
       svc = null;
@@ -210,4 +202,4 @@ function createHostSupervisors(api, deps) {
   };
 }
 
-module.exports = { createHostSupervisors, PASS_MS, STEP_MS, PANEL_OPS };
+module.exports = { createHostSupervisors, PASS_MS, PANEL_OPS };

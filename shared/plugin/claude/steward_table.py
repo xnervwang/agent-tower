@@ -3,7 +3,7 @@
 # All rights reserved.
 # Source: vscode-agent-tower shared/plugin/claude/steward_table.py; sync-shared.js copies it, so edit it there.
 
-"""The stewards table: stewards.json in this plugin's data directory, read with the same rules the extension uses
+"""The stewards table: stewards.json in Agent Tower's supervisors folder, read with the same rules the extension uses
 (settle in src/stewards.js, leadOf in src/steward-leads.js), so that a table written by an older build reads the same
 here. These hooks only read it; every write is a VS Code window's, under the table's lock.
 
@@ -34,10 +34,10 @@ A Windows file name cannot hold a colon, so a file kept for a conversation or a 
 bare id as it is, and any other key with its colon made "__". A source id has no underscore, so the first "__" is
 where the two parts meet; no key is ever read back from a file name.
 
-These modules are copied into every agent's plugin (Codex Plus and OpenCode Agent Plus call the supervisor functions
-too), so a Claude Code session id is matched here by a pattern of its own rather than by the agent's plan_agent.py, and
-the table is read from the same folder (claude_data_dir(), supervisors_dir()) wherever the caller runs: Claude Code
-Plus's data directory, or Agent Tower's supervisors folder while Claude Code Plus is not installed.
+These modules are copied into every agent's plugin (the scripts of every agent call the supervisor functions too), so
+a Claude Code session id is matched here by a pattern of its own rather than by the agent's plan_agent.py, and the
+table is read from the same folder (claude_data_dir(), supervisors_dir()) wherever the caller runs: Agent Tower's
+supervisors folder.
 """
 import json
 import os
@@ -72,9 +72,7 @@ TICKET_SECONDS = 30 * 60
 
 
 def claude_data_dir():
-    """The folder of stewards.json and the relay folder: Claude Code Plus's plugin data directory, or Agent Tower's
-    supervisors folder while Agent Tower keeps the table (claude_data.supervisors()). Every agent's scripts find it on
-    every call, since the folder can move while a script runs."""
+    """The folder of stewards.json and the relay folder: Agent Tower's supervisors folder (claude_data.supervisors())."""
     return claude_data.supervisors()
 
 

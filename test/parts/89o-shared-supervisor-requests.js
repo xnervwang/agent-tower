@@ -38,9 +38,10 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   }
   const config = tmp('requests-config');
   const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config };
-  const py = (agent, body, args = []) => {
+  /* `table` is the folder of the supervisors' table the scripts are told of (AGENT_TOWER_SUPERVISORS). */
+  const py = (agent, body, args = [], table = '') => {
     const r = cp.spawnSync(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooksOf[agent])})\n${body}`, ...args],
-      { encoding: 'utf8', env, timeout: 120000 });
+      { encoding: 'utf8', env: table ? { ...env, AGENT_TOWER_SUPERVISORS: table } : env, timeout: 120000 });
     try { return JSON.parse(r.stdout); } catch (_) { return { status: r.status, err: (r.stderr || r.stdout || '').slice(-900) }; }
   };
   const plans = tmp('requests-plans');
@@ -145,7 +146,9 @@ case("renamed", {"outcome": "submitted", "reason": "", "ticked": True}, S.reques
 with open(titling) as fh:
     out["recorded"] = json.load(fh)["last"]["key"]
 case("renamedAgain", {"outcome": "submitted", "reason": ""}, S.request_relay, "${CX}", "${CXM}", "Parser port", action="rename")
-case("failed", False, S.request_relay, "${CX}", "${CXM}", "Go on.", data=os.path.join(data, "stewards.json"))
+os.environ["AGENT_TOWER_SUPERVISORS"] = os.path.join(data, "stewards.json")
+case("failed", False, S.request_relay, "${CX}", "${CXM}", "Go on.")
+os.environ["AGENT_TOWER_SUPERVISORS"] = data
 
 case("take", {"outcome": "submitted", "reason": "Ticked."}, S.request_manage, "${CX}", "take", key=" Docs pass ")
 case("all", {"outcome": "submitted", "reason": "Turned on"}, S.request_manage, "${CX}", "all", value="on")
@@ -170,7 +173,7 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
       base: table(),
       ticket: table({ tickets: { [`${CX} ${M}`]: { at: Date.now() - 60000, term: 3 } } }),
       handing: table({ leads: { [CXM]: { lead: CX, term: 2, at: 1, why: 'first', pending: { to: OC, at: Date.now(), by: 'consent' } } } }),
-    })]);
+    })], data);
     if (got.err) { eq(got.err, '', 'the request cases ran'); return; }
     const req = (r) => r && Object.assign({}, r, { id: UUID.test(r.id), at: typeof r.at === 'number' });
     const g = got;
@@ -180,21 +183,19 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
       'Sent: it reached the conversation as the user\'s message.', true],
     'request_relay writes the request with the caller\'s key as steward and caller, "tool" as via and the call as given, '
       + 'and passes the window\'s answer back unchanged, leaving no file');
-    const elsewhere = 'no VS Code window took the request within 1 second. A supervisor outside Claude Code acts through Claude Code Plus, '
-      + 'so it needs that extension installed on this machine and open in a VS Code window.';
+    const untaken = 'no VS Code window showing this supervisor conversation took the request within 1 second. Agent Tower carries out a '
+      + 'supervisor\'s requests in the window that shows it, so the supervisor has to be open in a VS Code window.';
     eq([g.untaken.outcome, g.untaken.reason, g.untaken.left, g.untaken.quick, g.untaken.said, g.untaken.ok],
-      ['untaken', elsewhere, [], true, `Not done: ${elsewhere}`, false],
-      'a request of another agent\'s supervisor that no window takes is withdrawn and comes back untaken, saying it needs a VS Code window with Claude Code Plus');
+      ['untaken', untaken, [], true, `Not done: ${untaken}`, false],
+      'a request of another agent\'s supervisor that no window takes is withdrawn and comes back untaken, saying the supervisor has to be open in a VS Code window');
     eq([g.unclear.outcome, g.unclear.reason, g.unclear.left.map((n) => /\.taken-123$/.test(n)), g.unclear.quick, g.unclear.said],
       ['unclear', 'a VS Code window took the request but gave no answer within 1 second.', [true], true,
         'Unclear whether it was done: a VS Code window took the request but gave no answer within 1 second.'],
       'a request a window took and did not answer comes back unclear once the wait for its answer runs out');
     eq([g.handedBack.outcome, g.handedBack.left], ['untaken', []],
       'a request a window put back without carrying it out is withdrawn at the end of the wait, and comes back untaken');
-    eq([g.claudeUntaken.reason, g.claudeUntakenTool.reason],
-      ['no VS Code window that shows that conversation took the request. If no window has it open, --resume opens it.',
-        'no VS Code window that shows that conversation took the request.'],
-      'a Claude Code supervisor\'s message no window took says as steward-relay.py does that none shows the conversation, and names --resume only for the command');
+    eq([g.claudeUntaken.reason, g.claudeUntakenTool.reason], [untaken, untaken],
+      'a Claude Code supervisor\'s message no window took says the same, by command or by tool');
     const observed = `"Fix the build" is led by "Release supervisor" (${LEAD}); you observe it. To act on it, call supervise_take_lead with key ${M} and ask true.`;
     eq(['observer', 'noCaller', 'noAction', 'noKey', 'source', 'empty', 'dated'].map((k) => [g[k].outcome, g[k].check, g[k].request, g[k].ok]),
       ['lead', 'caller', 'action', 'key', 'source', 'text', 'title'].map((c) => ['refused', c, null, false]),
@@ -266,7 +267,7 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
       fs.writeFileSync(f, input);
       const fd = fs.openSync(f, 'r');
       const kid = cp.spawn(python, ['-B', path.join(hooksOf.claude, 'steward-relay.py'), ...args, data],
-        { env: { ...env, CLAUDE_CODE_SESSION_ID: as }, stdio: [fd, 'pipe', 'pipe'] });
+        { env: { ...env, CLAUDE_CODE_SESSION_ID: as, AGENT_TOWER_SUPERVISORS: data }, stdio: [fd, 'pipe', 'pipe'] });
       fs.closeSync(fd);
       let out = '';
       kid.stdout.on('data', (d) => { out += d; });
@@ -319,7 +320,7 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
 
   /* ── The injection's check, in an agent whose plugin has the table reader for its supervisor tools ── */
   {
-    const data = claudeData(config);
+    const data = tmp('requests-table');
     fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify(table()));
     const managed = (agent, session, steward) => {
       const d = tmp(`requests-inject-${agent}`);
@@ -329,12 +330,12 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
 import importlib.util
 spec = importlib.util.spec_from_file_location("inject", sys.argv[1])
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-print(json.dumps(m.managed(sys.argv[2], {"session_id": sys.argv[3]})))`, [path.join(hooksOf[agent], 'inject-work-plan.py'), plan, session]);
+print(json.dumps(m.managed(sys.argv[2], {"session_id": sys.argv[3]})))`, [path.join(hooksOf[agent], 'inject-work-plan.py'), plan, session], data);
     };
     eq([managed('codex', 'Managed2'), managed('codex', 'Other7'), managed('opencode', 'ses_Managed03'), managed('opencode', 'ses_Alone0001'),
       managed('opencode', 'ses_Alone0002', { sourceId: 'codex', sessionId: 'x' })],
     [true, false, true, false, true],
-    'with the table reader in its plugin, Codex\'s and OpenCode\'s injection finds their conversations in Claude Code Plus\'s table under their own keys, '
+    'with the table reader in its plugin, Codex\'s and OpenCode\'s injection finds their conversations in the supervisors\' table under their own keys, '
       + 'and OpenCode\'s still reads the lead its extension wrote beside the plan');
   }
 };

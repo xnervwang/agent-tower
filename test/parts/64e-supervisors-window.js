@@ -4,9 +4,8 @@
 
 'use strict';
 /*
- * The supervisors in a window (src/supervisors/window.js) and the Supervisor panel (src/supervisors/view.js), with a
- * stand-in switch record: nothing runs while the supervisors part is legacy; once it is not, the window shows the panel,
- * the conversation in front ticks another one there, the core's stewardsOf() and managedBy() answer from Agent Tower's
+ * The supervisors in a window (src/supervisors/window.js) and the Supervisor panel (src/supervisors/view.js): the window
+ * shows the panel, the conversation in front ticks another one there, the core's stewardsOf() and managedBy() answer from Agent Tower's
  * table, the window writes its entry beside the table, and a request of the supervisor it shows is carried out.
  */
 const crypto = require('crypto');
@@ -18,55 +17,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const viewModule = require(path.join(root, 'src', 'supervisors', 'view.js'));
   const until = async (fn) => { for (let i = 0; i < 150 && !fn(); i++) await wait(20); };
   const X1 = 'Sup0001', X2 = 'Conv0002';
-  const record = (state) => ({ read: () => state, isLegacy: () => state === 'legacy', watch: () => ({ dispose() {} }),
-    withLock: async (fn) => fn({ read: () => state, advance: () => ({ ok: true }) }) });
-  const start = (state) => {
+  const start = () => {
     let views = null;
-    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false, 'agentTower.takeOverFromPlusExtensions': true },
+    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false },
       views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
-      viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10, switchRecord: record(state) } });
+      viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 } });
     return { b, views: () => views };
   };
   const conv = (sessionId, title) => ({ sessionId, title, cwd: '/w', lastActiveAt: 1000, running: true, state: 'idle', activity: 'stopped' });
 
-  /* ── Legacy: Claude Code Plus keeps the supervisors ── */
+  /* ── The window runs them ── */
   {
-    const { b, views } = start('legacy');
-    await wait(100);
-    eq([typeof views()._parts.supervisors, views()._parts.supervisors().service(), b.control.state.context['agentTower.supervisorsKept']], ['function', null, undefined],
-      'while the supervisors part is legacy, the window runs no supervisors and leaves the panel hidden');
-    b.close();
-  }
-
-  /* ── With the take-over off: Agent Tower's where Claude Code Plus has no part in the supervisors ── */
-  {
-    const fs = require('fs');
-    const startOff = (state) => {
-      let views = null;
-      const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false },
-        views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
-        viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10, switchRecord: record(state) } });
-      return { b, views: () => views };
-    };
-    const free = startOff('agent-tower');
-    await until(() => !!free.views()._parts.supervisors().service());
-    eq(!!free.views()._parts.supervisors().service(), true,
-      'with the take-over off and no table or extension of Claude Code Plus\'s, the window runs the supervisors as the switch record has them');
-    free.b.close();
-    const claudeData = require(path.join(root, 'chat', 'src', 'host', 'claude-data.js'));
-    const old = claudeData.folder(process.env);
-    fs.mkdirSync(old, { recursive: true });
-    fs.writeFileSync(path.join(old, 'stewards.json'), '{}');
-    const kept = startOff('agent-tower');
-    await wait(150);
-    eq(kept.views()._parts.supervisors().service(), null, 'while Claude Code Plus\'s table is on disk, the take-over off leaves the supervisors alone');
-    kept.b.close();
-    fs.unlinkSync(path.join(old, 'stewards.json'));
-  }
-
-  /* ── Agent Tower keeps them ── */
-  {
-    const { b, views } = start('agent-tower');
+    const { b, views } = start();
     const madeRequests = [];
     b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['supervise', 'messages', 'shows'],
       listConversations: async () => [conv(X1, 'Codex supervisor'), conv(X2, 'Port the parser')],
@@ -78,7 +40,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const sup = views()._parts.supervisors();
     const svc = sup.service();
     eq([!!svc, b.control.state.context['agentTower.supervisorsKept'], svc.dir], [true, true, path.join(b.home, 'supervisors')],
-      'once the part is not legacy, the window runs the supervisors over Agent Tower\'s folder and shows the panel');
+      'the window runs the supervisors over Agent Tower\'s folder and shows the panel');
     const front = { sourceId: 'codex', sessionId: X1 };
     const m0 = viewModule.model(svc, front);
     eq([m0.why, m0.front.title, m0.groups.map((g) => [g.label, g.rows.map((r) => [r.title, r.ticked])])], ['', 'Codex supervisor', [['Codex', [['Port the parser', false]]]]],

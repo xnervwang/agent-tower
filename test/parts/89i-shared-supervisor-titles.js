@@ -36,6 +36,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const oplan = path.join(others, `${OSID}.json`);
 
   const data = tmp('titles-data');
+  /* The scripts are told it is the folder of the supervisors' table. */
+  env.AGENT_TOWER_SUPERVISORS = data;
   fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify({ version: 4,
     stewards: {
       [LEAD]: { manages: [M, M2, O], at: 1, title: 'Release supervisor', names: { [M]: 'Fix the build', [M2]: 'Port the parser', [O]: 'Docs pass' },

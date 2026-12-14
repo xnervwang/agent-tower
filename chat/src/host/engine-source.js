@@ -76,25 +76,22 @@
  *   missingNoted(engine), onDidChangeMissingNoted(fn)  optional: whether the session list says that agent's program
  *                           is missing when it is (false leaves the row out), and its change
  *   log(line)
- * For the checks also: env, home, exists(path), switchRecord (src/switch-record.js's isLegacy).
+ * For the checks also: env, home, exists(path).
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { isMessage } = require('../shared/message-line');
-const switchRecord = require('../shared/switch-record');
 const { removeThreadPlan } = require('../workplan');
 
 const PROTOCOL = 1;
 const EXTENSION_ID = 'xnervwang.agent-tower';
 /* The agents these pages run besides OpenCode. */
 const AGENTS = Object.freeze([
-  { engine: 'claude', id: 'claude-code', label: 'Claude Code', extension: 'xnervwang.claude-code-plus', part: 'claude',
-    planDirs: ['agent-work-plan-agent-tower', 'agent-work-plan-claude-code-plus', 'agent-work-plan-claude-code-extras'],
+  { engine: 'claude', id: 'claude-code', label: 'Claude Code', extension: 'xnervwang.claude-code-plus', planDir: 'agent-work-plan-agent-tower',
     home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'),
     logo: { extension: 'anthropic.claude-code', light: 'resources/claude-logo.svg', dark: 'resources/claude-logo.svg' } },
-  { engine: 'codex', id: 'codex', label: 'Codex', extension: 'xnervwang.codex-plus', part: 'codex',
-    planDirs: ['agent-work-plan-agent-tower', 'agent-work-plan-codex-plus', 'agent-work-plan-codex-extras'],
+  { engine: 'codex', id: 'codex', label: 'Codex', extension: 'xnervwang.codex-plus', planDir: 'agent-work-plan-agent-tower',
     home: (env, home) => env.CODEX_HOME || path.join(home, '.codex'),
     logo: { extension: 'openai.chatgpt', light: 'resources/blossom-black.svg', dark: 'resources/blossom-white.svg' } },
 ]);
@@ -287,20 +284,11 @@ function logoOf(agent, vscode, exists, mark) {
 }
 
 /*
- * The agent's work plan folder, in its home's plugin data folder: Agent Tower's own plugin's once the machine's switch
- * record (src/shared/switch-record.js) gives Agent Tower that agent's part; until then, while the part is legacy or
- * migrating, the Plus extension's plugin's, under its present name or, when only that is there, its earlier one, since
- * that plugin may still write there (src/claude-workplan). A folder not there yet is still the answer: the core watches
- * for it to appear.
+ * The agent's work plan folder: Agent Tower's own plugin's data folder, in its home's plugin data folder. A folder not
+ * there yet is still the answer: the core watches for it to appear.
  */
-function planDirFor(agent, { env = process.env, home = os.homedir(), exists = (p) => { try { return fs.existsSync(p); } catch (_) { return false; } }, record } = {}) {
-  const root = path.join(agent.home(env, home), 'plugins', 'data');
-  const rec = record || switchRecord;
-  let ours = false;
-  try { ours = rec.read(agent.part, { home: path.join(home, '.agent-tower') }) === 'agent-tower'; } catch (_) { ours = false; }
-  if (ours) return path.join(root, agent.planDirs[0]);
-  const own = agent.planDirs.slice(1).map((n) => path.join(root, n));
-  return own.find(exists) || own[0];
+function planDirFor(agent, { env = process.env, home = os.homedir() } = {}) {
+  return path.join(agent.home(env, home), 'plugins', 'data', agent.planDir);
 }
 
 function createEngineSource(agent, deps) {
@@ -322,7 +310,7 @@ function createEngineSource(agent, deps) {
     try { return tab && deps.isChatTab(tab) ? deps.sessionOfUri(tab.input.uri) || '' : null; } catch (_) { return null; }
   };
 
-  const planDir = () => planDirFor(agent, { env, home, exists, record: deps.switchRecord });
+  const planDir = () => planDirFor(agent, { env, home });
   /* The goal the conversation open here knows (its goal() of src/engines/codex/goals.js), or null. */
   const goalHere = (id) => {
     try {

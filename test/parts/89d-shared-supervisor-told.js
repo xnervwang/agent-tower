@@ -57,7 +57,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   /* steward.py's answer for a turn of `sid`: the text it adds, or "" when it adds nothing. */
   const turn = (d, sid) => {
     const r = cp.spawnSync(python, ['-B', path.join(hooks, 'steward.py'), d],
-      { input: JSON.stringify({ session_id: sid, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8', env });
+      { input: JSON.stringify({ session_id: sid, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: d } });
     if (!r.stdout.trim()) return r.stderr ? `(stderr) ${r.stderr.slice(-400)}` : '';
     try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { return `(stdout) ${r.stdout}`; }
   };
@@ -149,7 +149,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
       row(2, 'From your new lead supervisor "Night supervisor": "Release supervisor" is no longer open.\nCarry on.'),
       row(3, 'What does From your lead supervisor "x": mean?'),
     ].join('\n') + '\n');
-    const r = cp.spawnSync(python, ['-B', path.join(hooks, 'steward-peek.py'), '--said', M2, tmp('told-peek')], { encoding: 'utf8', env });
+    const peekDir = tmp('told-peek');
+    const r = cp.spawnSync(python, ['-B', path.join(hooks, 'steward-peek.py'), '--said', M2, peekDir], { encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: peekDir } });
     const out = r.stdout || '';
     eq([out.split(' (sent by the supervisor "Release supervisor", not typed by the user there):').length - 1,
       out.split(' (sent by the supervisor "Night supervisor", not typed by the user there):').length - 1,
@@ -172,7 +173,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       }
       const d = world({ more: { [OTHER]: { manages: [M2], at: 4, title: TITLES[OTHER] } } });
       const send = (as, to, data = d, tool = 'SendMessage') => {
-        const r = cp.spawnSync(python, ['-B', path.join(hooks, 'steward-send-guard.py'), data], { encoding: 'utf8', env,
+        const r = cp.spawnSync(python, ['-B', path.join(hooks, 'steward-send-guard.py'), data], { encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: data },
           input: JSON.stringify({ session_id: as, hook_event_name: 'PreToolUse', tool_name: tool, tool_input: { to, message: 'How is it going?' } }) });
         if (!r.stdout.trim()) return r.stderr ? `(stderr) ${r.stderr.slice(-300)}` : 'allowed';
         const o = JSON.parse(r.stdout).hookSpecificOutput;
@@ -210,7 +211,7 @@ except SystemExit:
 print(json.dumps([m for m in ("steward_table", "plan_common", "agent_states") if m in sys.modules]))
 `;
     const r = cp.spawnSync(python, ['-B', '-c', probe, path.join(hooks, 'steward.py'), bare],
-      { input: JSON.stringify({ session_id: M, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8', env });
+      { input: JSON.stringify({ session_id: M, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: bare } });
     eq([r.stdout.trim(), turn(bare, M)], ['[]', ''], 'without the supervisors\' table steward.py prints nothing and imports none of its modules');
 
     const d = world();

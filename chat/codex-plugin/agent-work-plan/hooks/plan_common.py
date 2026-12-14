@@ -106,8 +106,8 @@ def data_dir():
         # An unexpanded placeholder arrives as its own literal text, which would otherwise become a directory of that
         # name.
         if value and "$" not in value and os.path.isabs(value):
-            return claude_data.followed(value)
-    return claude_data.followed(A.FALLBACK)
+            return value
+    return A.FALLBACK
 
 
 """What the VS Code extension writes here for the hooks to read, and what it means when it is absent.

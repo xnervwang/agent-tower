@@ -10,9 +10,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createSupervisorMarks, supervisorsIn, tablePath } = require('../../src/host/supervisor-marks');
-const claudeData = require('../../src/host/claude-data');
-
-const { name: NAME, earlier: EARLIER, mark: MARK } = claudeData.names();
 
 const X = 'ses_0b30fc9f72497c16aaaa';
 const Y = 'ses_0b30fc9f72497c16bbbb';
@@ -56,71 +53,35 @@ test('a table before version 5 names no supervisor of another agent; version 5 a
   assert.deepEqual([...supervisorsIn(claudeOnly)], [], 'a conversation that a Claude Code supervisor looks after is not a supervisor');
 });
 
-test('the table is found in CLAUDE_CONFIG_DIR, or under ~/.claude', () => {
-  const none = path.join(os.tmpdir(), 'oap-crowns-no-such-config');
-  assert.equal(tablePath({ CLAUDE_CONFIG_DIR: none }), path.join(none, 'plugins', 'data', EARLIER, 'stewards.json'));
-  assert.equal(path.dirname(path.dirname(tablePath({}))), path.join(os.homedir(), '.claude', 'plugins', 'data'));
-});
-
-/* A configuration folder with Claude Code Plus's data folder (src/host/claude-data.js) in one of three states: only the
-   earlier folder; both, the new one without the mark; and the new one with it. */
-function claudeConfig(kind) {
-  const config = fs.mkdtempSync(path.join(os.tmpdir(), `oap-crowns-${kind}-`));
-  const data = path.join(config, 'plugins', 'data');
-  fs.mkdirSync(path.join(data, EARLIER), { recursive: true });
-  if (kind !== 'only') fs.mkdirSync(path.join(data, NAME));
-  if (kind === 'moved') fs.writeFileSync(path.join(data, NAME, MARK), '{}\n');
-  return { config, earlier: path.join(data, EARLIER, 'stewards.json'), now: path.join(data, NAME, 'stewards.json') };
-}
-
-test('tablePath() is in the new folder only once it has the mark', () => {
-  const got = ['only', 'both', 'moved'].map((kind) => {
-    const c = claudeConfig(kind);
-    const at = tablePath({ CLAUDE_CONFIG_DIR: c.config });
-    fs.rmSync(c.config, { recursive: true, force: true });
-    return at === (kind === 'moved' ? c.now : c.earlier) ? kind : `${kind}: ${at}`;
-  });
-  assert.deepEqual(got, ['only', 'both', 'moved']);
+test('the table is in supervisors/ of the shared folder, or in the folder AGENT_TOWER_SUPERVISORS names', () => {
+  const shared = path.join(os.tmpdir(), 'oap-crowns-shared');
+  const named = path.join(os.tmpdir(), 'oap-crowns-named');
+  assert.equal(tablePath({ AGENT_WORK_PLAN_HOME: shared }), path.join(shared, 'supervisors', 'stewards.json'));
+  assert.equal(tablePath({}), path.join(os.homedir(), '.agent-work-plan', 'supervisors', 'stewards.json'));
+  assert.equal(tablePath({ AGENT_WORK_PLAN_HOME: shared, AGENT_TOWER_SUPERVISORS: named }), path.join(named, 'stewards.json'));
+  assert.equal(tablePath({ AGENT_WORK_PLAN_HOME: shared, AGENT_TOWER_SUPERVISORS: 'relative' }), path.join(shared, 'supervisors', 'stewards.json'),
+    'a folder that is not absolute is not taken');
 });
 
 test('check() finds the table\'s folder again each time', (t) => {
-  const c = claudeConfig('only');
-  const saved = process.env.CLAUDE_CONFIG_DIR;
-  process.env.CLAUDE_CONFIG_DIR = c.config;
+  const a = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-crowns-a-'));
+  const b = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-crowns-b-'));
+  const saved = process.env.AGENT_TOWER_SUPERVISORS;
+  process.env.AGENT_TOWER_SUPERVISORS = a;
   t.after(() => {
-    if (saved === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = saved;
-    fs.rmSync(c.config, { recursive: true, force: true });
+    if (saved === undefined) delete process.env.AGENT_TOWER_SUPERVISORS; else process.env.AGENT_TOWER_SUPERVISORS = saved;
+    for (const d of [a, b]) fs.rmSync(d, { recursive: true, force: true });
   });
-  /* `title` changes the file's size: two writes in one tick of the file system's clock can leave the same modification
-     time. */
-  const write = (file, id, title = '') => fs.writeFileSync(file, JSON.stringify({ version: 5, stewards: { [key(id)]: { manages: [key(Z)], title } } }));
+  const write = (dir, id) => fs.writeFileSync(path.join(dir, 'stewards.json'), JSON.stringify({ version: 5, stewards: { [key(id)]: { manages: [key(Z)] } } }));
   const marks = createSupervisorMarks();
-  write(c.earlier, X);
+  write(a, X);
   assert.equal(marks.check(), true);
-  assert.deepEqual(marks.list(), [X], 'only the earlier folder: its table');
-
-  fs.mkdirSync(path.dirname(c.now));
-  write(c.now, Y);
-  assert.equal(marks.check(), false, 'the new folder without the mark is not read');
-  assert.deepEqual(marks.list(), [X]);
-
-  fs.writeFileSync(path.join(path.dirname(c.now), MARK), '{}\n');
-  assert.equal(marks.check(), true, 'the mark written since the last check: the new folder\'s table');
+  assert.deepEqual(marks.list(), [X], 'the folder named: its table');
+  write(b, Y);
+  assert.equal(marks.check(), false, 'another folder\'s table is not read');
+  process.env.AGENT_TOWER_SUPERVISORS = b;
+  assert.equal(marks.check(), true, 'the folder named since the last check: its table');
   assert.deepEqual(marks.list(), [Y]);
-
-  /* Claude Code Plus moves the folder this way: it writes the mark into the earlier folder, renames that folder and
-     leaves a link of the earlier name to it. */
-  fs.rmSync(path.dirname(c.now), { recursive: true });
-  assert.equal(marks.check(), true, 'the new folder gone: the earlier one again');
-  assert.deepEqual(marks.list(), [X]);
-  fs.writeFileSync(path.join(path.dirname(c.earlier), MARK), '{}\n');
-  fs.renameSync(path.dirname(c.earlier), path.dirname(c.now));
-  fs.symlinkSync(path.dirname(c.now), path.dirname(c.earlier), 'junction');
-  assert.equal(marks.check(), false, 'the moved table names the same supervisors');
-  assert.deepEqual(marks.list(), [X]);
-  write(c.now, Z, 'Moved');
-  assert.equal(marks.check(), true, 'a change to the moved table is read');
-  assert.deepEqual(marks.list(), [Z]);
   marks.dispose();
 });
 

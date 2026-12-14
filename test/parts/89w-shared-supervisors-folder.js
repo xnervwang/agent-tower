@@ -5,12 +5,10 @@
 'use strict';
 /*
  * Where the shared Python finds the supervisors' table (shared/plugin/hooks/claude_data.py supervisors()): the folder
- * AGENT_TOWER_SUPERVISORS names in a test, else Agent Tower's supervisors folder once the machine's switch record has the
- * supervisors past "migrating", else Claude Code Plus's plugin data folder; and Claude Code's plans (claude_plans()).
- * The switch record's reader, switch_record.py, is a stand-in here that gives the state in the environment. With Agent
- * Tower keeping the table, a supervisor's request goes to its relay folder, steward-relay.py stamps its own requests with
- * the call they came from, and the supervisor's list and supervise_peek read a Claude Code conversation's plan from the
- * path the table recorded. The chat's src/host/claude-data.js follows the same rule.
+ * AGENT_TOWER_SUPERVISORS names in a test, else Agent Tower's supervisors folder; and Claude Code's plans
+ * (claude_plans()). A supervisor's request goes to the relay folder beside the table, steward-relay.py stamps its own
+ * requests with the call they came from, and the supervisor's list and supervise_peek read a Claude Code conversation's
+ * plan from the path the table recorded. The chat's src/host/claude-data.js follows the same rule.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -30,26 +28,21 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(dir, f));
     for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(dir, f));
     fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(dir, 'plan_agent.py'));
-    fs.writeFileSync(path.join(dir, 'switch_record.py'), 'import os\n\n\ndef read(part):\n'
-      + '    return os.environ.get("TEST_SWITCH_" + part.upper(), "legacy")\n\n\ndef is_legacy(part):\n    return read(part) == "legacy"\n');
     hooksOf[agent] = dir;
   }
-  /* A machine of its own for each case: Claude Code's configuration folder, Agent Tower's shared folder and, as `state`,
-     the supervisors' state in the switch record; `claude` the state of its claude part, and with 'agent-tower' Agent
-     Tower's plugin data folder is there, as Claude Code makes it once the plugin is registered. */
-  const machine = (name, { state = 'legacy', claude = 'legacy', named = '' } = {}) => {
+  /* A machine of its own for each case: Claude Code's configuration folder with Agent Tower's plugin data folder in it, as
+     Claude Code makes it once the plugin is registered, and Agent Tower's shared folder. */
+  const machine = (name, { named = '' } = {}) => {
     const base = tmp(`folder-${name}`);
     const config = path.join(base, 'claude'), home = path.join(base, 'agent-work-plan');
     const sup = path.join(home, 'supervisors');
     fs.mkdirSync(config, { recursive: true });
     fs.mkdirSync(sup, { recursive: true });
-    const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home,
-      TEST_SWITCH_SUPERVISORS: state, TEST_SWITCH_CLAUDE: claude };
-    if (claude === 'agent-tower') fs.mkdirSync(path.join(config, 'plugins', 'data', 'agent-work-plan-agent-tower'), { recursive: true });
+    const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home };
+    fs.mkdirSync(path.join(config, 'plugins', 'data', 'agent-work-plan-agent-tower'), { recursive: true });
     delete env.AGENT_TOWER_SUPERVISORS;
     if (named) env.AGENT_TOWER_SUPERVISORS = named;
-    return { base, config, home, sup, env, cc: path.join(config, 'plugins', 'data', 'agent-work-plan-claude-code-extras'),
-      ap: path.join(config, 'plugins', 'data', 'agent-work-plan-agent-tower') };
+    return { base, config, home, sup, env, ap: path.join(config, 'plugins', 'data', 'agent-work-plan-agent-tower') };
   };
   const py = (m, agent, body, args = []) => {
     const r = cp.spawnSync(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooksOf[agent])})\n${body}`, ...args],
@@ -61,12 +54,9 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   {
     const claudeData = require(path.join(root, 'chat', 'src', 'host', 'claude-data.js'));
     const free = machine('js-free'), named = machine('js-named', { named: '/x/given' });
-    const record = (state) => ({ isLegacy: (part) => (part === 'supervisors' ? state : 'legacy') === 'legacy' });
-    eq([claudeData.supervisors(free.env, record('legacy')), claudeData.supervisors(free.env, record('migrating')),
-      claudeData.supervisors(free.env, record('agent-tower')), claudeData.supervisors(named.env, record('legacy'))],
-    [free.cc, free.sup, free.sup, '/x/given'],
-    'the chat finds the table in Claude Code Plus\'s folder while the supervisors are legacy, then in Agent Tower\'s, and in the folder AGENT_TOWER_SUPERVISORS names first');
-    eq(claudeData.supervisors(Object.assign({}, free.env, { AGENT_TOWER_SUPERVISORS: 'relative/dir' }), record('legacy')), free.cc,
+    eq([claudeData.supervisors(free.env), claudeData.supervisors(named.env)], [free.sup, '/x/given'],
+      'the chat finds the table in Agent Tower\'s supervisors folder, and in the folder AGENT_TOWER_SUPERVISORS names first');
+    eq(claudeData.supervisors(Object.assign({}, free.env, { AGENT_TOWER_SUPERVISORS: 'relative/dir' })), free.sup,
       'a relative AGENT_TOWER_SUPERVISORS is not taken');
   }
 
@@ -78,23 +68,16 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
 import claude_data as D
 print(json.dumps([D.supervisors(), D.supervisors(sys.argv[1]), D.claude_plans(), D.claude_plans(sys.argv[1]), D.kept_by_agent_tower()]))`;
     const given = '/given/plugin/data';
-    const free = machine('rule-free'), moving = machine('rule-moving', { state: 'migrating' }), owned = machine('rule-owned', { state: 'agent-tower', claude: 'agent-tower' });
-    const later = machine('rule-later', { state: 'retired' }), named = machine('rule-named', { named: '/x/named' });
-    eq(py(free, 'claude', body, [given]), [free.cc, given, free.cc, given, ''],
-      'while the supervisors are legacy, the table and Claude Code\'s plans are in Claude Code Plus\'s folder, or the folder given');
-    eq(py(moving, 'claude', body, [given])[0], moving.sup, 'once they are migrating, the table is in Agent Tower\'s folder');
-    eq(py(owned, 'claude', body, [given]), [owned.sup, owned.sup, owned.ap, given, owned.sup],
-      'once the switch record has them at agent-tower the table is in Agent Tower\'s supervisors folder, whatever folder is given, and with the claude part at agent-tower Claude Code\'s plans are in Agent Tower\'s plugin folder');
-    eq(py(later, 'claude', body, [given])[0], later.sup, 'and so with a state this build does not know');
-    eq(py(named, 'claude', body, [given]), ['/x/named', '/x/named', named.cc, given, '/x/named'],
-      'AGENT_TOWER_SUPERVISORS, set in a test, names the folder of the table outright, and leaves Claude Code\'s plans where the claude part has them');
-    eq(py(free, 'claude', body, [path.join(free.config, 'plugins', 'data', 'agent-work-plan-agent-tower')])[1], free.cc,
-      'given Agent Tower\'s own plugin folder before Agent Tower keeps the table, the table is in Claude Code Plus\'s folder beside it');
+    const free = machine('rule-free'), named = machine('rule-named', { named: '/x/named' });
+    eq(py(free, 'claude', body, [given]), [free.sup, free.sup, free.ap, given, free.sup],
+      'the table is in Agent Tower\'s supervisors folder, whatever folder is given, and Claude Code\'s plans are in the folder given, else in Agent Tower\'s plugin folder');
+    eq(py(named, 'claude', body, [given]), ['/x/named', '/x/named', named.ap, given, '/x/named'],
+      'AGENT_TOWER_SUPERVISORS, set in a test, names the folder of the table outright, and leaves Claude Code\'s plans where they are');
   }
 
-  /* ── A supervisor's request with Agent Tower keeping the table ── */
+  /* ── A supervisor's request ── */
   {
-    const m = machine('request', { state: 'agent-tower' });
+    const m = machine('request');
     const plan = path.join(m.ap, M + '.json');
     fs.mkdirSync(m.ap, { recursive: true });
     fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Fix the parser', state: 'doing' }] }));
@@ -128,7 +111,7 @@ print(json.dumps(peeking.peek(${JSON.stringify(CX)}, ${JSON.stringify(M)})))`);
 
   /* ── steward-relay.py's own requests carry the call ── */
   {
-    const m = machine('relay', { state: 'agent-tower' });
+    const m = machine('relay');
     fs.writeFileSync(path.join(m.sup, 'stewards.json'), JSON.stringify({ version: 5,
       stewards: { [SUP]: { manages: [M], at: 1, title: 'Release supervisor', names: { [M]: 'Fix the build' } } },
       leads: { [M]: { lead: SUP, term: 3, at: 1, why: 'first' } } }));
@@ -153,7 +136,7 @@ print(json.dumps(peeking.peek(${JSON.stringify(CX)}, ${JSON.stringify(M)})))`);
     await ended;
     eq(seen && [seen.action, seen.to, seen.source, seen.term, seen.caller, seen.via, seen.call],
       ['close', M, 'claude-code', 3, SUP, 'command', { tool: 'steward-relay.py', text: '', to: M, confirmed: false }],
-      'with Agent Tower keeping the table, steward-relay.py --close writes its request beside it, with the source, the caller, via and the call');
+      'steward-relay.py --close writes its request beside the table, with the source, the caller, via and the call');
     eq(/^Closed:/m.test(out), true, 'and prints the window\'s answer');
   }
 };

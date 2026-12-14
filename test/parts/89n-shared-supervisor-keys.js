@@ -120,17 +120,17 @@ print(json.dumps(c.steward_notice(sys.argv[1])))`, [prompt]);
     const got = py(`
 import os, steward_table as t
 names = [t.file_name(k) for k in json.loads(sys.argv[1])]
-os.environ["CLAUDE_CONFIG_DIR"] = sys.argv[2]
+os.environ.pop("AGENT_TOWER_SUPERVISORS", None)
+os.environ["AGENT_WORK_PLAN_HOME"] = sys.argv[2]
 mine = t.claude_data_dir()
-del os.environ["CLAUDE_CONFIG_DIR"]
+del os.environ["AGENT_WORK_PLAN_HOME"]
 os.environ["HOME"] = sys.argv[3]
 print(json.dumps([names, mine, t.claude_data_dir()]))`,
-    [JSON.stringify(['codex:abc', OC, LEAD.toUpperCase(), `claude-code:${LEAD}`, 'CODEX:abc', 'no key', '', 'codex:a:b']), '/config/here', '/home/someone']);
+    [JSON.stringify(['codex:abc', OC, LEAD.toUpperCase(), `claude-code:${LEAD}`, 'CODEX:abc', 'no key', '', 'codex:a:b']), '/shared/here', '/home/someone']);
     eq(got, [['codex__abc', 'opencode-plus__ses_SuperVisor01', LEAD, LEAD, '', '', '', ''],
-      path.join('/config/here', 'plugins', 'data', claudeData.names.earlier),
-      path.join('/home/someone', '.claude', 'plugins', 'data', claudeData.names.earlier)],
+      path.join('/shared/here', 'supervisors'), path.join('/home/someone', '.agent-work-plan', 'supervisors')],
     'file_name() leaves a bare id as it is, in lower case, makes the colon of any other key "__", and gives nothing for what is not a key; '
-      + 'claude_data_dir() is Claude Code Plus\'s plugin data under CLAUDE_CONFIG_DIR, or ~/.claude without it');
+      + 'claude_data_dir() is supervisors/ of the shared folder, AGENT_WORK_PLAN_HOME or ~/.agent-work-plan');
   }
 
   /* ── The supervisor's first line: one set of examples for both readings ── */

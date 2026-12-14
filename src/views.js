@@ -1596,12 +1596,15 @@ function create(host, opts = {}) {
     try { if (mailbox) mailbox.sweep(); } catch (e) { say('message: ' + ((e && e.message) || e)); }
   }, Number.isFinite(opts.refreshMs) ? opts.refreshMs : REFRESH_MS);
   if (opts.limit && trusted()) opts.limit.start();
-  /* The supervisors, once Agent Tower keeps them (src/supervisors/window.js), and the Supervisor panel. */
+  /* The supervisors (src/supervisors/window.js) and the Supervisor panel; `supervisors: false`, for tests, leaves both
+     out of this window. */
   let supervisorsHere = null;
-  try {
-    supervisorsHere = keep(require('./supervisors/window').create({ vscode, host, showsHere, home: opts.home, record: opts.switchRecord,
-      view: opts.supervisorPanel !== false, front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }) }));
-  } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
+  if (opts.supervisors !== false) {
+    try {
+      supervisorsHere = keep(require('./supervisors/window').create({ vscode, host, showsHere, home: opts.home,
+        view: opts.supervisorPanel !== false, front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }) }));
+    } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
+  }
   claimTab(true);
   refreshPlans();
   paintBadge();

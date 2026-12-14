@@ -4,9 +4,8 @@
 
 'use strict';
 /*
- * The supervisors in this window while Agent Tower keeps them. The window steps the move of the table on
- * (src/supervisors/migrate.js) as the machine's switch record allows, and once the supervisors part is no longer legacy
- * it runs the supervisors service (src/supervisors/service.js) with what only a window has: the session table it
+ * The supervisors in this window. The window runs the supervisors service (src/supervisors/service.js) with what only a
+ * window has: the session table it
  * builds from the core's list of every conversation (allConversations()) and the attention files of every window, and
  * the core's own calls for what a request does (deliver(), rename(), closeConversation(), resumeConversation(),
  * setModel(), answerDraft(), archive(), confirmRequest(), and a new conversation through its source's session actions).
@@ -17,7 +16,7 @@
  * The conversation host runs the service itself (src/agent-host/modules.js) while agentTower.chat.runInBackground is on
  * and every agent with conversations on this machine runs there (src/agent-host/remote.js HOST_ENGINES): the window
  * asks it to, and asks it to hand back when that stops holding. While the host holds the record of
- * src/agent-host/owner.js, this window carries nothing out and steps no move: it keeps the panel, whose changes it hands
+ * src/agent-host/owner.js, this window carries nothing out: it keeps the panel, whose changes it hands
  * to the host, and does what only a window can do when the host asks (the window actions of
  * src/agent-host/window-actions.js). A host that goes away leaves the record holding nothing, and the windows carry
  * the requests out again.
@@ -28,16 +27,12 @@ const sources = require('../sources');
 const attention = require('../attention');
 const { sharedHome } = require('../files');
 const keys = require('./keys');
-const migrate = require('./migrate');
-const takeOver = require('../take-over');
-const claudeData = require('../../chat/src/host/claude-data');
 const service = require('./service');
 const windowEntries = require('../../chat/src/shared/window-entries');
 const owner = require('../agent-host/owner');
 const { engineOfSource } = require('../agent-host/module-api');
 
 const CONTEXT = 'agentTower.supervisorsKept';
-const CLAUDE_CODE_PLUS = 'xnervwang.claude-code-plus';
 const STEP_MS = 30000;
 const PASS_MS = 3000;
 const READY_MS = 60000;
@@ -49,18 +44,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /*
  * deps: vscode, host (src/host.js: api(), registry, say, trusted(), closing()), showsHere(sourceId, sessionId),
- * front() -> { sourceId, sessionId } of the conversation in front, home (the shared folder), record (the switch record,
- * src/switch-record.js by default), view (true to show the panel), now(); test seams: hostEngines (in place of
+ * front() -> { sourceId, sessionId } of the conversation in front, home (the shared folder, whose supervisors/ holds the
+ * table), view (true to show the panel), now(); test seams: hostEngines (in place of
  * remote.js HOST_ENGINES), link(options) (in place of remote.js connectWindow).
  */
 function create(deps) {
   const { vscode, host } = deps;
   const say = (l) => { try { host.say(l); } catch (_) { /* not logged */ } };
   const now = () => (deps.now ? deps.now() : Date.now());
-  let record = deps.record;
-  if (record === undefined) { try { record = require('../switch-record'); } catch (_) { record = null; } }
   const shared = deps.home || sharedHome();
-  const mover = migrate.create({ record, shared, log: say, now: deps.now });
+  const dir = path.join(shared, 'supervisors');
   const api = () => host.api || null;
   const subs = [];
   let svc = null, timer = 0, stepTimer = 0, watcher = null, publish = null, view = null, listening = null, closed = false;
@@ -155,7 +148,6 @@ function create(deps) {
 
   const start = () => {
     if (svc || closed) return;
-    const dir = mover.dir;
     fs.mkdirSync(path.join(dir, 'relay'), { recursive: true });
     svc = service.create({
       dir, pid: process.pid, now: deps.now, log: say, sessions: sessionsNow, actsFor: (k) => !hostKeeps && showsKey(k),
@@ -194,11 +186,6 @@ function create(deps) {
     say(`supervisors: Agent Tower keeps them, in ${dir}`);
   };
 
-  /* Whether Claude Code Plus still has a part in the supervisors here: installed in this window, or its table on disk. */
-  const oldKept = () => {
-    try { if (vscode.extensions && vscode.extensions.getExtension(CLAUDE_CODE_PLUS)) return true; } catch (_) { return true; }
-    try { const d = claudeData.folder(deps.env || process.env); return !!d && fs.existsSync(path.join(d, 'stewards.json')); } catch (_) { return true; }
-  };
   /* Whether the conversation host should carry the requests out: the chat pages run their conversations there, and
      every conversation on this machine is of an agent that runs there. Null while no conversation is known yet, as when
      the window has just started and its sources have not listed theirs: that tells nothing either way. */
@@ -238,14 +225,9 @@ function create(deps) {
     steerTimer = setTimeout(() => { steerTimer = 0; if (!closed && host.trusted()) steer().catch((e) => say(`supervisors: ${(e && e.message) || e}`)); }, 1000);
   };
   const step = async () => {
-    /* The table moves once the user turned the take-over on (src/take-over.js); where Claude Code Plus has no part in
-       it, there is nothing to take over and the supervisors are Agent Tower's as the switch record allows. */
-    if (closed || !host.trusted() || (!takeOver.allowed(vscode) && oldKept())) return;
+    if (closed || !host.trusted()) return;
     try { await steer(); } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
-    let state = 'legacy';
-    if (hostKeeps) { try { state = mover.state(); } catch (_) { state = 'legacy'; } }
-    else { try { state = await mover.step(); } catch (e) { say(`supervisors: ${(e && e.message) || e}`); } }
-    if (state !== 'legacy' && state !== 'migrating') start();
+    start();
   };
   /* ── What the conversation host asks of this window ── */
   const notHere = (reason) => ({ outcome: 'notHere', reason });
@@ -284,11 +266,7 @@ function create(deps) {
   const panelService = () => (svc && hostKeeps ? Object.assign({}, svc, { panel: hostPanel }) : svc);
 
   stepTimer = setInterval(step, STEP_MS);
-  if (vscode.workspace && typeof vscode.workspace.onDidChangeConfiguration === 'function') {
-    try { subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (takeOver.affects(e)) step(); })); } catch (_) { /* the timer steps */ }
-  }
   step();
-  if (record && typeof record.watch === 'function') { try { subs.push(record.watch(() => step())); } catch (_) { /* the timer steps */ } }
   if (deps.view !== false) {
     try {
       view = require('./view').create({ vscode, host, front: deps.front, service: panelService, kept: () => !!svc, say });
@@ -298,7 +276,7 @@ function create(deps) {
 
   return {
     service: () => svc,
-    mover,
+    dir,
     view: () => view,
     hostKeeps: () => hostKeeps,
     step,

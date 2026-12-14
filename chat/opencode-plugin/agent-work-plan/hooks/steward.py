@@ -11,11 +11,10 @@ state of each; for a managed conversation, name its lead, the one steward that a
     python3 steward.py --key <key> [--list] [<plugin data directory>]
 
 Claude Code runs it as a hook: it takes the conversation's session id from the hook's input and prints the hook's
-output. Codex Plus and OpenCode Agent Plus run it with --key, the key of their conversation ("codex:<thread>",
+output. The plugins of Codex and OpenCode run it with --key, the key of their conversation ("codex:<thread>",
 "opencode:<session id>"; a Claude Code session id works too), and it prints the text alone, or nothing, for them to
-add to the turn. The table is then read from Claude Code Plus's plugin data directory (steward_table.claude_data_dir()),
-or from Agent Tower's supervisors folder while Agent Tower keeps the table, and the directory given is that agent's own,
-where its plans and their compaction marks are. A Claude Code conversation's plan is where the table recorded it, else
+add to the turn. The table is read from Agent Tower's supervisors folder (steward_table.claude_data_dir()), and the
+directory given is that agent's own, where its plans and their compaction marks are. A Claude Code conversation's plan is where the table recorded it, else
 in the folder of Claude Code's plans (steward_table.claude_plans()). The words that name what a
 supervisor runs name steward-relay.py for a Claude Code conversation and the supervise_* tools for another agent's
 conversation. With --list it gives the whole list whatever the last turn saw and records nothing.
@@ -67,8 +66,7 @@ import claude_data  # noqa: E402
 def nothing_to_say(argv):
     """True for the hook form (no --key) when it is given an absolute data directory with no supervisors' table: then no
     conversation is managed and the turn gets nothing, so nothing else is imported. A table being written for the first
-    time is read on the next turn; looking for its lock would mean listing a directory that holds every plan. The
-    directory given may be Claude Code Plus's folder under its earlier name, which claude_data.followed() puts right."""
+    time is read on the next turn; looking for its lock would mean listing a directory that holds every plan."""
     given = argv[1] if len(argv) > 1 else ""
     if "--key" in argv or not given or "$" in given or not os.path.isabs(given):
         return False
@@ -518,9 +516,8 @@ def turn_text(sid, directory, own=None, record=True):
     table = steward_table.read(directory)
     elsewhere = steward_table.is_other(sid)
     ids, names, paths = managed_by(table, sid)
-    # Claude Code's plans are beside the table in Claude Code Plus's folder, and elsewhere while Agent Tower keeps the table.
-    claude = own if own and A.SOURCE_ID == steward_table.CLAUDE else \
-        steward_table.claude_plans() if claude_data.kept_by_agent_tower() else directory
+    # Claude Code's plans are in its plugin's data folder, not beside the table.
+    claude = own if own and A.SOURCE_ID == steward_table.CLAUDE else steward_table.claude_plans()
     compacted = compacted_mark(directory, sid, table, own, claude)
     if not ids:
         return managed_note(directory, sid, table, compacted, record)
@@ -587,8 +584,8 @@ def own_dir(args):
     plan_agent.FALLBACK."""
     for value in [a for a in args if os.path.isabs(a)][:1] + [os.environ.get(name, "") for name in A.DATA_ENV]:
         if value and "$" not in value and os.path.isabs(value):
-            return claude_data.followed(value)
-    return claude_data.followed(A.FALLBACK)
+            return value
+    return A.FALLBACK
 
 
 def main(argv=None):

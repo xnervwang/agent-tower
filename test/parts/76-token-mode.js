@@ -121,14 +121,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* ── The notice for a setting changed outside Custom ── */
   {
     const { vscode, control } = settings({ 'agentTower.tokenMode': 'essential' });
-    const sub = tm.warnOutsideCustom(vscode, CHAT_KEYS, { who: 'Agent Tower' });
+    const sub = tm.warnOutsideCustom(vscode, CHAT_KEYS, { who: 'Another Extension' });
     control.answer('agentTower.chat.conversationBrief', tm.SWITCH_BUTTON);
     control.state.config['agentTower.chat.conversationBrief'] = false;
     control.changeConfig(['agentTower.chat.conversationBrief']);
     control.changeConfig(['agentTower.chat.conversationBrief']);
     await wait(5);
     eq(control.state.said.map((s) => [s.message, s.buttons]), [[
-      'Agent Tower: the token mode is Essential features, so agentTower.chat.conversationBrief has no effect until the mode is Custom.', ['Switch to Custom']]],
+      'Another Extension: the token mode is Essential features, so agentTower.chat.conversationBrief has no effect until the mode is Custom.', ['Switch to Custom']]],
     'outside Custom, changing a feature\'s setting says once in this window which mode is in effect, with a button');
     eq(control.state.configWrites, [['agentTower.tokenMode', 'custom']], 'and the button switches the mode to Custom');
     control.changeConfig(['agentTower.chat.codex.wakeUps']);

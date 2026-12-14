@@ -40,7 +40,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   const config = tmp('peek-config'), home = tmp('peek-shared');
   const data = claudeData(config);
   const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home, CLAUDE_CODE_SESSION_ID: '',
-    PLUGIN_DATA: '', CLAUDE_PLUGIN_DATA: '' };
+    PLUGIN_DATA: '', CLAUDE_PLUGIN_DATA: '', AGENT_TOWER_SUPERVISORS: data };
   const run = (agent, script, args, input = '') => {
     const r = cp.spawnSync(python, ['-B', path.join(of[agent].hooks, script), ...args], { input, encoding: 'utf8', env });
     return { code: r.status, out: (r.stdout || '').replace(/\n$/, ''), err: r.stderr || '' };

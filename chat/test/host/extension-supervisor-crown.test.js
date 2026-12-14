@@ -15,7 +15,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
-const { claudeFolder } = require('../claude-folder');
+const { supervisorsFolder } = require('../supervisors-folder');
 
 const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
@@ -24,6 +24,7 @@ const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-ext-crown-'));
 const CLAUDE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-ext-crown-claude-'));
 process.env.AGENT_TOWER_CHAT_HOME = HOME;
 process.env.CLAUDE_CONFIG_DIR = CLAUDE_HOME;
+process.env.AGENT_TOWER_SUPERVISORS = supervisorsFolder(HOME);
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
@@ -32,7 +33,7 @@ test.after(() => extension.deactivate());
 
 const CROWN = '\u{1F451}';
 const CLAUDE_ID = '3f2b6c1e-0000-4000-8000-00000000000a';
-const TABLE = path.join(claudeFolder(CLAUDE_HOME), 'stewards.json');
+const TABLE = path.join(process.env.AGENT_TOWER_SUPERVISORS, 'stewards.json');
 const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); }, keys: () => [...m.keys()] });
 
 /* A fake Agent Tower with the supervisor members. No source here names a supervisor of these conversations; tell() fires

@@ -269,7 +269,7 @@ SCRIPT = "steward-relay.py"
 def folders(given):
     """(the folder of Claude Code's plans, the folder of the supervisors' table, its relay folder and window entries).
     `given` is the plugin data directory named on the command line, "" when none was."""
-    plans = claude_data.followed(given) if given else steward_table.claude_plans()
+    plans = given if given else steward_table.claude_plans()
     return plans, steward_table.supervisors_dir(plans)
 
 

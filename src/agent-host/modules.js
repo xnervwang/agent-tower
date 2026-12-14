@@ -30,9 +30,8 @@ const { createHostMessages } = require('./host-messages');
 const { sharedHome } = require('../files');
 
 /*
- * opts: engines (the engines that run in the host), record (src/switch-record.js), shared (the shared folder, by default
- * src/files.js sharedHome()), log(line), now(); test seams: confirmMs, pollMs, passMs, stepMs, claimLaterMs, verifyMs,
- * messagePollMs, pid.
+ * opts: engines (the engines that run in the host), shared (the shared folder, by default src/files.js sharedHome()),
+ * log(line), now(); test seams: confirmMs, pollMs, passMs, claimLaterMs, verifyMs, messagePollMs, pid.
  */
 function create(opts = {}) {
   return (api) => {
@@ -42,9 +41,7 @@ function create(opts = {}) {
     const self = { pid: opts.pid || process.pid, instanceId: crypto.randomBytes(8).toString('hex') };
     const engines = (opts.engines || ['opencode']).slice();
     const checks = createChecks(api, { engines, confirmMs: opts.confirmMs, pollMs: opts.pollMs, log: say });
-    let record = opts.record;
-    if (record === undefined) { try { record = require('../switch-record'); } catch (_) { record = null; } }
-    const supervisors = createHostSupervisors(api, { checks, engines, record, shared, log: say, now: opts.now, passMs: opts.passMs, stepMs: opts.stepMs });
+    const supervisors = createHostSupervisors(api, { checks, engines, shared, log: say, now: opts.now, passMs: opts.passMs });
     const mail = createHostMessages(api, { checks, home: shared, log: say, now: opts.now, claimLaterMs: opts.claimLaterMs, verifyMs: opts.verifyMs, pollMs: opts.messagePollMs });
     let running = false;
     let turn = Promise.resolve();

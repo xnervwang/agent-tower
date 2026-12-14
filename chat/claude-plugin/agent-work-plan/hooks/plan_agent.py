@@ -41,9 +41,8 @@ SETTING_PREFIX = _named("settingPrefix", "claudeCodePlus")
 SOURCE_ID = "claude-code"
 
 # The platform gives every plugin a data directory named <plugin>-<marketplace>, and hooks.json passes ours in as
-# ${CLAUDE_PLUGIN_DATA}. This is that same name spelled out, for the case where the expansion did not happen: Claude
-# Code Plus's, or the one plugin-host.json names. Claude Code Plus's folder also has an earlier name. Every path into
-# either goes through claude_data.followed(), which picks the folder in use, as the VS Code extension does.
+# ${CLAUDE_PLUGIN_DATA}. This is that same name spelled out, for the case where the expansion did not happen: the one
+# plugin-host.json names, else Agent Tower's.
 DATA_ENV = ("CLAUDE_PLUGIN_DATA",)
 FALLBACK = os.path.join(claude_data.config_dir(), "plugins", "data", _named("dataFolder", claude_data.NAME))
 

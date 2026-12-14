@@ -108,9 +108,9 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   };
   const home = tmp('codex-rows-home');
   /* Codex Plus's plan folder: the switch record leaves Codex to it. */
-  const planDir = path.join(home, '.codex', 'plugins', 'data', 'agent-work-plan-codex-plus');
+  const planDir = path.join(home, '.codex', 'plugins', 'data', 'agent-work-plan-agent-tower');
   const all = registerAll({ vscode, core, backend, manager, open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '',
-    folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home, switchRecord: { read: () => 'legacy' } });
+    folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home });
   const codex = registered.find((s) => s.id === 'codex');
   const claude = registered.find((s) => s.id === 'claude-code');
 
@@ -249,7 +249,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const regs = [];
     const two = registerAll({ vscode, core: { registerSource: (s) => { regs.push(s); return { accepted: true, registration: { dispose() {} } }; } }, backend: stub, manager,
       open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], installed: () => false, log: () => {}, env: {},
-      home: tmp('codex-notice-home'), switchRecord: { read: () => 'legacy' }, missingNoted: (engine) => engine !== 'codex' || used,
+      home: tmp('codex-notice-home'), missingNoted: (engine) => engine !== 'codex' || used,
       onDidChangeMissingNoted: (fn) => { usedFns.add(fn); return { dispose: () => usedFns.delete(fn) }; } });
     const cx = regs.find((s) => s.id === 'codex');
     const cc = regs.find((s) => s.id === 'claude-code');
