@@ -180,3 +180,97 @@ test('the Stop Loading command asks first and does nothing when not confirmed; t
   t.plan.dispose();
   assert.ok([COMMANDS.stop, COMMANDS.install].every((c) => t.control.state.unregistered.includes(c)), 'dispose unregisters both');
 });
+
+/* A work plan with Claude Code's records of other copies, `copies` { ref: marketplace folder }, and `installed` for the
+   extensions said to be installed. */
+function withCopies(copies, installed = () => false, extra = {}) {
+  const home = tmp(), config = tmp(), bin = tmp(), storage = tmp(), root = tmp();
+  const plugins = {}, known = {};
+  for (const [ref, dir] of Object.entries(copies)) { plugins[ref] = [{ scope: 'user' }]; known[ref.split('@')[1]] = { source: { source: 'directory', path: dir }, installLocation: dir }; }
+  fs.mkdirSync(path.join(config, 'plugins'), { recursive: true });
+  fs.writeFileSync(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins }));
+  fs.writeFileSync(path.join(config, 'plugins', 'known_marketplaces.json'), JSON.stringify(known));
+  const { vscode, control } = fake.create();
+  Object.assign(vscode, extra.vscode || {});
+  const plan = createClaudeWorkPlan({ vscode, storage, find: PY, claude: fakeClaude(bin, config), env: { ...process.env, CLAUDE_CONFIG_DIR: config },
+    home, installed, zone: () => 'America/Los_Angeles', ...(extra.opts || {}) });
+  const calls = () => (fs.existsSync(path.join(bin, 'calls')) ? fs.readFileSync(path.join(bin, 'calls'), 'utf8').trim().split('\n') : []);
+  return { home, config, storage, root, vscode, control, plan, calls };
+}
+const storageOf = (id) => path.join(os.tmpdir(), 'na-host-claude-wp-gs', 'User', 'globalStorage', id, 'work-plan-plugin');
+
+test('a copy left registered by an extension no longer installed is disabled, this one registered in its place, and the user told once', async () => {
+  const stray = 'agent-work-plan@left-market';
+  const t = withCopies({ [stray]: storageOf('pub.uninstalled') });
+  await t.plan.start();
+  assert.deepEqual(t.calls(), [`plugin disable ${stray}`, `plugin marketplace add ${cw.marketDir(t.home)}`, `plugin install ${cw.REF}`]);
+  assert.deepEqual([cw.enabledIn(t.config, stray), cw.listed(t.config, cw.REF), cw.enabledIn(t.config, cw.REF)], [false, true, true]);
+  assert.ok(fs.existsSync(path.join(cw.planDir(t.config), 'config.json')), 'the hooks get their settings');
+  const notices = t.control.state.said.filter((s) => s.message.includes(stray));
+  assert.equal(notices.length, 1);
+  assert.match(notices[0].message, /no installed extension keeps up to date\. It is disabled, and Agent Tower's work plan plugin is loaded instead/);
+  await t.plan.sync();
+  assert.equal(t.control.state.said.filter((s) => s.message.includes(stray)).length, 1, 'told once');
+  t.plan.dispose();
+});
+
+test('a copy an installed extension keeps blocks the registration, and the user is told why the Work Plan view stays empty', async () => {
+  const other = 'agent-work-plan@kept-market';
+  const t = withCopies({ [other]: storageOf('pub.installed') }, (id) => id === 'pub.installed');
+  await t.plan.start();
+  assert.deepEqual([t.calls(), cw.listed(t.config, cw.REF)], [[], false]);
+  assert.match((t.plan.problem() || {}).said || '', /not registered beside it/);
+  assert.equal(t.control.state.said.filter((s) => /shows no work plans of Claude Code conversations/.test(s.message)).length, 1);
+  t.plan.dispose();
+});
+
+test('a copy an installed extension keeps that turns up after this one is registered has this one disabled, and enabled again once it goes', async () => {
+  const t = withCopies({});
+  await t.plan.start();
+  assert.equal(cw.enabledIn(t.config, cw.REF), true);
+  const other = 'agent-work-plan@kept-market';
+  const r = JSON.parse(fs.readFileSync(path.join(t.config, 'plugins', 'installed_plugins.json'), 'utf8'));
+  r.plugins[other] = [{ scope: 'user' }];
+  fs.writeFileSync(path.join(t.config, 'plugins', 'installed_plugins.json'), JSON.stringify(r));
+  fs.writeFileSync(path.join(t.config, 'plugins', 'known_marketplaces.json'), JSON.stringify({ 'kept-market': { source: { source: 'directory', path: t.root } } }));
+  await t.plan.sync();
+  assert.deepEqual([cw.enabledIn(t.config, cw.REF), fs.existsSync(path.join(cw.planDir(t.config), cw.YIELDED_MARKER))], [false, true]);
+  assert.ok(t.calls().includes(`plugin disable ${cw.REF}`));
+  assert.match((t.plan.problem() || {}).said || '', /disabled beside it/);
+  t.control.setConfig('agentTower.tokenMode', 'essential');
+  await new Promise((res) => setTimeout(res, 300));
+  assert.equal(cw.enabledIn(t.config, cw.REF), false, 'a change of mode does not load it beside the other copy');
+  const s = JSON.parse(fs.readFileSync(path.join(t.config, 'settings.json'), 'utf8'));
+  s.enabledPlugins[other] = false;
+  fs.writeFileSync(path.join(t.config, 'settings.json'), JSON.stringify(s));
+  await t.plan.sync();
+  assert.deepEqual([cw.enabledIn(t.config, cw.REF), fs.existsSync(path.join(cw.planDir(t.config), cw.YIELDED_MARKER))], [true, false]);
+  t.plan.dispose();
+});
+
+test('in Interface features config.json keeps replyImages as agentTower.chat.replyImages says, so a running conversation is not told images stopped', async () => {
+  const t = make();
+  await t.plan.start();
+  const dir = cw.planDir(t.config);
+  t.control.setConfig('agentTower.tokenMode', 'interface');
+  assert.ok(await until(() => t.calls().includes(`plugin disable ${cw.REF}`)));
+  assert.deepEqual([json(path.join(dir, 'config.json')).enabled, json(path.join(dir, 'config.json')).replyImages], [false, true]);
+  t.control.setConfig('agentTower.chat.replyImages', false);
+  assert.equal(json(path.join(dir, 'config.json')).replyImages, false);
+  t.plan.dispose();
+});
+
+test('an extension installed or uninstalled in this window runs a pass a few seconds later', async () => {
+  const listeners = [];
+  const stray = 'agent-work-plan@left-market';
+  let present = true;
+  const extensions = { getExtension: () => undefined, onDidChange: (fn) => { listeners.push(fn); return { dispose() {} }; } };
+  const t = withCopies({ [stray]: storageOf('pub.going') }, (id) => id === 'pub.going' && present, { vscode: { extensions }, opts: { soonMs: 50 } });
+  await t.plan.start();
+  assert.equal(cw.listed(t.config, cw.REF), false, 'not registered while the other copy\'s extension is installed');
+  present = false;
+  for (const fn of listeners) fn();
+  assert.ok(await until(() => cw.listed(t.config, cw.REF)), 'registered soon after the extension went');
+  assert.equal(cw.enabledIn(t.config, stray), false);
+  t.plan.dispose();
+});

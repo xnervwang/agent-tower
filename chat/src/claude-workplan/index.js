@@ -22,6 +22,14 @@
  * stopLoading() disables the plugin in Claude Code, as the user asked, and load() enables and registers it again;
  * unregister() takes it out of Claude Code when no editor holds a copy of Agent Tower any more, the plans copied to
  * ~/.agent-tower/backup/plans-<time>/claude/ first, since unregistering deletes the folder they are in.
+ *
+ * Claude Code may load agent-work-plan from another marketplace as well. A copy that an installed extension keeps up to
+ * date (others()) is one this copy does not run beside: two copies would put two plans and every note twice in each
+ * conversation. A copy no installed extension keeps (strays()) is what an extension's uninstall can leave registered:
+ * Claude Code goes on loading it from its cache, and nothing updates it or shows its plans, so it is disabled
+ * (dropStrays()) and this copy loaded instead. Which extension keeps a copy is read from the folder Claude Code has its
+ * marketplace at: VS Code keeps an extension's files in globalStorage/<extension id>/, and an extension stages its copy
+ * there.
  */
 const cp = require('child_process');
 const crypto = require('crypto');
@@ -29,6 +37,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { windowsLaunch } = require('../../../src/engines/claude/shim');
+const copies = require('../shared/installed-copies');
 const { PLAN_DATA, PLAN_SUFFIXES, planFilesOf, removePlanFiles } = require('../../../src/engines/claude/sessions');
 
 const PLUGIN = 'agent-work-plan';
@@ -37,6 +46,8 @@ const REF = `${PLUGIN}@${MARKETPLACE}`;
 const DATA = PLAN_DATA;
 /* The token mode's mark that it, not the user, stopped Claude Code loading the plugin. */
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
+/* The mark that this copy was disabled because Claude Code loads another copy an extension keeps (follow()). */
+const YIELDED_MARKER = 'yielded-to-another-copy';
 /* What the plugin's hooks (plan_common.py, record-background.py, steward.py) and the extension (reply, steward, title and
    model files) keep for one conversation beside its plan, <session id><suffix>: the engine's list (sessions.js), which
    deletes them with the conversation. */
@@ -210,12 +221,9 @@ async function register({ claude, env = process.env, config = configDir(env), ho
   return { ok: true, said: installed.said, changed: staged.changed };
 }
 
-/**
- * The other copies of this plugin Claude Code loads: agent-work-plan registered under another marketplace, listed in
- * installed_plugins.json or named in settings.json, and not disabled there. While one is loaded, registering this one
- * would run both plugins' hooks in every conversation.
- */
-function others({ config = configDir() } = {}) {
+/** agent-work-plan registered under another marketplace, listed in installed_plugins.json or named in settings.json,
+    and not disabled there. */
+function copiesLoaded(config = configDir()) {
   const r = record(config, 'installed_plugins.json');
   const listedRefs = r && typeof r === 'object' && r.plugins && typeof r.plugins === 'object' ? Object.keys(r.plugins) : [];
   const d = readJson(path.join(config, 'settings.json'));
@@ -223,28 +231,102 @@ function others({ config = configDir() } = {}) {
   return [...new Set([...listedRefs, ...set])].filter((ref) => ref !== REF && ref.split('@')[0] === PLUGIN && enabledIn(config, ref)).sort();
 }
 
-/**
- * In Interface features the plugin is disabled in Claude Code and the next mode enables it again; the mark in the plan
- * folder says the mode disabled it, so a plugin the user disabled is left alone. Resolves to 'unloaded', 'loaded',
- * 'left' or 'failed'.
+/** The folders Claude Code's records name for the marketplace `market`: known_marketplaces.json and settings.json. */
+function marketFolders(config, market) {
+  const out = [];
+  const known = record(config, 'known_marketplaces.json');
+  const m = known && typeof known === 'object' ? known[market] : null;
+  const s = readJson(path.join(config, 'settings.json'));
+  const extra = s && typeof s === 'object' && s.extraKnownMarketplaces && typeof s.extraKnownMarketplaces === 'object' ? s.extraKnownMarketplaces[market] : null;
+  for (const e of [m, extra]) {
+    if (!e || typeof e !== 'object') continue;
+    if (typeof e.installLocation === 'string') out.push(e.installLocation);
+    if (e.source && typeof e.source === 'object' && typeof e.source.path === 'string') out.push(e.source.path);
+  }
+  return [...new Set(out.filter(Boolean))];
+}
+
+/** The id of the extension whose global storage `dir` is in, lower case, or '' when it is in none. */
+function ownerOf(dir) {
+  const parts = path.resolve(String(dir || '')).split(/[\\/]+/);
+  const i = parts.map((p) => p.toLowerCase()).lastIndexOf('globalstorage');
+  const id = i >= 0 ? parts[i + 1] || '' : '';
+  return /^[\w-]+\.[\w.-]+$/.test(id) ? id.toLowerCase() : '';
+}
+
+/** Whether an editor on this machine holds a copy of extension `id` it has not marked for deletion. */
+const installedHere = (id, home = os.homedir()) => copies.roots(undefined, home).some((d) => copies.liveCopies(d, id).length > 0);
+
+/*
+ * Whether an installed extension keeps the copy `ref` up to date. Its marketplace's folder in an extension's global
+ * storage: that extension is installed (`installed(id)`). In a folder of no extension: the folder is there. With no
+ * folder on record, nothing tells it apart from a kept one, so it counts as kept.
  */
-async function followTokenMode({ unload, claude, env = process.env, config = configDir(env) }) {
-  const marker = path.join(planDir(config), UNLOADED_MARKER);
-  if (unload) {
-    if (!listed(config, REF) || !enabledIn(config, REF)) return fs.existsSync(marker) ? 'unloaded' : 'left';
+function kept(config, ref, installed = installedHere) {
+  const dirs = marketFolders(config, ref.slice(ref.indexOf('@') + 1));
+  const owners = [...new Set(dirs.map(ownerOf).filter(Boolean))];
+  if (owners.length) return owners.some((id) => { try { return !!installed(id); } catch (_) { return true; } });
+  return !dirs.length || dirs.some((d) => fs.existsSync(d));
+}
+
+/**
+ * The other copies of this plugin Claude Code loads that an installed extension keeps (kept()). While one is loaded,
+ * this one is not registered beside it, and is disabled when it is registered already (follow()).
+ * `installed(id)` says whether extension `id` is installed: installedHere() by default.
+ */
+function others({ config = configDir(), installed } = {}) {
+  return copiesLoaded(config).filter((ref) => kept(config, ref, installed));
+}
+
+/** The other copies of this plugin Claude Code loads that no installed extension keeps. */
+function strays({ config = configDir(), installed } = {}) {
+  return copiesLoaded(config).filter((ref) => !kept(config, ref, installed));
+}
+
+/**
+ * Disables in Claude Code each copy strays() lists, leaving its plans where they are. Resolves to { dropped, left }:
+ * the copies disabled, and those still loaded because disabling them failed (with what claude said).
+ */
+async function dropStrays({ claude, env = process.env, config = configDir(env), installed } = {}) {
+  const dropped = [], left = [];
+  for (const ref of strays({ config, installed })) {
+    const r = claude ? await run(claude, ['plugin', 'disable', ref], env) : { ok: false, said: 'no claude program was found' };
+    if (r.ok || ALREADY.test(r.said)) dropped.push(ref); else left.push({ ref, said: r.said });
+  }
+  return { dropped, left };
+}
+
+/**
+ * Has Claude Code load this copy, registered already, when nothing keeps it off, and not load it while something
+ * does: `unload`, the token mode's Interface features, or `others`, the other copies an extension keeps (others()).
+ * Each mark in the plan folder says which of the two disabled it, so a plugin the user disabled is left alone. Resolves
+ * to 'unloaded', 'yielded', 'loaded', 'left' or 'failed'.
+ */
+async function follow({ unload, others: other = [], claude, env = process.env, config = configDir(env) }) {
+  const marks = { unload: path.join(planDir(config), UNLOADED_MARKER), other: path.join(planDir(config), YIELDED_MARKER) };
+  const marked = () => fs.existsSync(marks.unload) || fs.existsSync(marks.other);
+  const drop = () => { for (const f of Object.values(marks)) { try { fs.unlinkSync(f); } catch (e) { if (!e || e.code !== 'ENOENT') throw e; } } };
+  const why = unload ? 'unload' : other.length ? 'other' : '';
+  const on = listed(config, REF) && enabledIn(config, REF);
+  if (why) {
+    if (!on) return marked() ? (unload ? 'unloaded' : 'yielded') : 'left';
     if (!claude) return 'failed';
     fs.mkdirSync(planDir(config), { recursive: true });
-    fs.writeFileSync(marker, new Date().toISOString() + '\n');
+    fs.writeFileSync(marks[why], new Date().toISOString() + '\n');
     const r = await run(claude, ['plugin', 'disable', REF], env);
-    return r.ok || ALREADY.test(r.said) ? 'unloaded' : 'failed';
+    return r.ok || ALREADY.test(r.said) ? (why === 'unload' ? 'unloaded' : 'yielded') : 'failed';
   }
-  if (!fs.existsSync(marker)) return 'left';
+  if (!marked()) return 'left';
+  if (on || !listed(config, REF)) { drop(); return 'left'; }
   if (!claude) return 'failed';
   const r = await run(claude, ['plugin', 'enable', REF], env);
   if (!r.ok && !ALREADY.test(r.said)) return 'failed';
-  try { fs.unlinkSync(marker); } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
+  drop();
   return 'loaded';
 }
+
+/** follow() for the token mode alone. */
+const followTokenMode = (opts) => follow({ ...opts, others: [] });
 
 /** The files the plans folder `dir` keeps for conversation `id`: [{ path, bytes, plan }], `plan` true for the plan
     itself and the rows closed from it (sessions.js planFilesOf). */
@@ -318,7 +400,7 @@ async function stopLoading({ claude, env = process.env, config = configDir(env) 
   if (!claude) return { ok: false, said: 'no claude program was found' };
   const r = await run(claude, ['plugin', 'disable', REF], env);
   if (!r.ok && !ALREADY.test(r.said)) return { ok: false, said: r.said };
-  try { fs.unlinkSync(path.join(planDir(config), UNLOADED_MARKER)); } catch (_) { /* none */ }
+  for (const m of [UNLOADED_MARKER, YIELDED_MARKER]) { try { fs.unlinkSync(path.join(planDir(config), m)); } catch (_) { /* none */ } }
   return { ok: true, said: r.ok ? `Claude Code stops loading ${REF} in the conversations it starts from now on` : `${REF} was not being loaded` };
 }
 
@@ -335,7 +417,7 @@ async function load(opts = {}) {
   if (!opts.claude) return { ok: false, step: 'finding the claude program', said: 'no claude program was found', changed: reg.changed };
   const r = await run(opts.claude, ['plugin', 'enable', REF], env);
   if (!r.ok && !ALREADY.test(r.said)) return { ok: false, step: `claude plugin enable ${REF}`, said: r.said, changed: reg.changed };
-  try { fs.unlinkSync(path.join(planDir(config), UNLOADED_MARKER)); } catch (_) { /* none */ }
+  for (const m of [UNLOADED_MARKER, YIELDED_MARKER]) { try { fs.unlinkSync(path.join(planDir(config), m)); } catch (_) { /* none */ } }
   return { ...reg, said: `Claude Code loads ${REF} again`, enabled: true };
 }
 
@@ -374,7 +456,8 @@ async function unregister({ claude, env = process.env, config = configDir(env), 
 }
 
 module.exports = {
-  PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, marketDir, sourceDir,
-  listed, enabledIn, others, digest, fitHooks, stage, run, register, followTokenMode,
+  PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, YIELDED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, marketDir, sourceDir,
+  listed, enabledIn, copiesLoaded, marketFolders, ownerOf, installedHere, kept, others, strays, dropStrays, digest, fitHooks, stage, run, register,
+  follow, followTokenMode,
   sideFiles, removeSessionFiles, liveSessions, sweepOrphans, stopLoading, load, unregister,
 };
