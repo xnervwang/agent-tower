@@ -271,7 +271,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
       });
       c.restartProgram = async () => {
         if (c.status !== 'idle') throw ops.refused('Claude is working in this conversation. Restart it once the turn has ended.', 'busy');
-        if (typeof c.running === 'function' && c.running()) { c.stop(); await c.stopped(); }
+        if (typeof c.running === 'function' && c.running()) { c.stop('a page asked to restart it'); await c.stopped(); }
         await c.start();
         return true;
       };

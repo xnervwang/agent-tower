@@ -657,7 +657,7 @@ function createEngine(ctx = {}) {
       if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; close it there first.`);
       const c = open.get(id);
       if (c) {
-        if (c.running()) { await new Promise((resolve) => { const t = setTimeout(resolve, 5000); c.stopped().then(() => { clearTimeout(t); resolve(); }); c.stop(); }); }
+        if (c.running()) { await new Promise((resolve) => { const t = setTimeout(resolve, 5000); c.stopped().then(() => { clearTimeout(t); resolve(); }); c.stop('the conversation is being deleted'); }); }
         c.dispose();
         open.delete(id);
       }

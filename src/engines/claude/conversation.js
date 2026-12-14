@@ -201,14 +201,16 @@ function contentOf(text, extra) {
 }
 
 /*
- * What a call that waits for the user is about (waitingInput): the path a read outside the project asks for, its
- * command, file, address, pattern or task, the first question asked; '' when its input names none. One line, at most
+ * What a call that waits for the user is about (waitingInput): a command's command, else the path a read outside the
+ * project asks for, its command, file, address, pattern or task, the first question asked; '' when its input names none. One line, at most
  * SUBJECT_MAX characters.
  */
 function callSubject(req) {
   const input = req && req.input && typeof req.input === 'object' ? req.input : {};
   const first = Array.isArray(input.questions) && input.questions[0] ? input.questions[0].question : '';
-  const found = [req && req.blocked_path, input.command, input.file_path, input.notebook_path, input.url, input.pattern, input.path, input.description, first]
+  /* A command's request names the command, even when it also asks for lasting access to a folder (blocked_path). */
+  const shell = req && (req.tool_name === 'Bash' || req.tool_name === 'PowerShell') ? input.command : '';
+  const found = [shell, req && req.blocked_path, input.command, input.file_path, input.notebook_path, input.url, input.pattern, input.path, input.description, first]
     .find((v) => typeof v === 'string' && v.trim());
   const line = found ? found.trim().split('\n')[0] : '';
   return line.length > SUBJECT_MAX ? `${line.slice(0, SUBJECT_MAX)}…` : line;
@@ -544,6 +546,9 @@ function createConversation(opts) {
   /* Each line of a program's error output goes to the log as it comes, as Claude Code's own panel logs it; the part of a
      line not ended yet waits for its end, or for the program's exit (`flush`). */
   const errorLines = new WeakMap();
+  /* Why the engine stopped each process it stopped (conv.stop()), for the line its exit logs. */
+  const stopReasons = new WeakMap();
+  const say = (line) => { try { if (ctx.log) ctx.log(line); } catch (_) { /* not logged */ } };
   const logErrorOutput = (child, d, flush = false) => {
     const lines = ((errorLines.get(child) || '') + String(d || '')).split(/\r?\n/);
     const rest = flush ? '' : lines.pop();
@@ -786,6 +791,8 @@ function createConversation(opts) {
       });
       child.onExit((code, signal) => {
         logErrorOutput(child, '', true);
+        const by = stopReasons.get(child);
+        say(`claude (pid ${child.pid}) exited ${code !== null && code !== undefined ? `with code ${code}` : `on ${signal}`}${by ? `, stopped by the engine: ${by}` : ', not stopped by the engine'}`);
         if (opts.processes && Number.isInteger(child.pid)) opts.processes.ended(child.pid);
         if (proc === child) onExit(code, signal);
       });
@@ -868,7 +875,7 @@ function createConversation(opts) {
           /* A program older than the one the engine was checked with is often one that does not know its arguments. */
           versionOf(l.command).then((v) => startFailure(l.command, said, v), () => said)
             .then((m) => reject(Object.assign(new Error(m), { code: 'initialize' })));
-          conv.stop();
+          conv.stop('it did not answer initialize');
         };
         if (e && e.code === 'closed') {
           child.onExit(fail);
@@ -938,7 +945,11 @@ function createConversation(opts) {
         /* The message stays on the page above what went wrong, as it was sent. */
         if (current === c && !e.shown) emit(shownMessage(e));
         mapper.startTurn('');
-        emit({ type: 'turnEnd', turnId, reason: 'error', at: now(), error: err.code === 'elsewhere' ? { kind: 'permission', message: err.message } : errorOf({ result: err.message }) });
+        /* The program could not start, or quit before it was ready: what it said, when that names a cause such as
+           signing in, else notStarted, since no model was asked anything. */
+        const said = errorOf({ result: err.message });
+        const error = err.code === 'elsewhere' ? { kind: 'permission', message: err.message } : said.kind === 'unavailable' ? { kind: 'notStarted', message: err.message } : said;
+        emit({ type: 'turnEnd', turnId, reason: 'error', at: now(), error });
         return;
       }
       if (c.announce) c.announce();
@@ -1016,7 +1027,7 @@ function createConversation(opts) {
       const turnId = mapper.turnId || c.turnId;
       mapper.startTurn('');
       emit({ type: 'turnEnd', turnId, reason: 'aborted', at: now() });
-      conv.stop();
+      conv.stop(`its turn had not stopped ${STOP_WAIT_MS / 1000} s after it was interrupted`);
     }, STOP_WAIT_MS);
   };
 
@@ -1091,7 +1102,7 @@ function createConversation(opts) {
         /* The program was started without the flag: the next message starts it again with it. */
         if (current) throw new Error('Wait for the turn to end before switching to Bypass permissions.');
         mode = value;
-        conv.stop();
+        conv.stop('Bypass permissions needs a start that allows it');
       } else {
         if (proto && !proto.closed) await proto.request('set_permission_mode', { mode: value });
         mode = value;
@@ -1123,7 +1134,7 @@ function createConversation(opts) {
       if (sessions.homeOf(envOf(value)) !== sessions.homeOf(here()) && (filed || transcript())) {
         throw new Error(`The ${value} channel keeps its conversations in another folder (CLAUDE_CONFIG_DIR).`);
       }
-      if (value !== pick(channelsOf(), channel).name) { channel = value; conv.stop(); }
+      if (value !== pick(channelsOf(), channel).name) { channel = value; conv.stop(`its channel changed to ${value}`); }
     } else throw new Error(`Unknown option: ${optionId}`);
     emit({ type: 'options', options: conv.options() });
   };
@@ -1269,7 +1280,7 @@ function createConversation(opts) {
       const added = messagesAfter(file, known, { ownWork: !!proc && proc !== ending });
       if (!added.size) { known = size; return 0; }
       if (elsewhere(id)) return 0;
-      if (proc && proc !== ending) conv.stop();
+      if (proc && proc !== ending) conv.stop('another process added to its transcript');
       /* The next process carries the session's cost on from the transcript as it is now. */
       mapper.state.costSoFar = null;
       const events = await sessions.historyOf(file, ends());
@@ -1307,7 +1318,7 @@ function createConversation(opts) {
     if (!SESSION_ID.test(String(at || '')) || !SESSION_ID.test(String(before || ''))) throw new Error('Not a message of this conversation.');
     if (current) throw Object.assign(new Error('Stop the turn that runs before rewinding the conversation.'), { code: 'busy' });
     keepRewound({ at, before });
-    if (proc && proc !== ending) conv.stop();
+    if (proc && proc !== ending) conv.stop('the conversation was rewound');
   };
   /*
    * Has the program put the files back as they were before the user's message `messageId`, from its checkpoints of
@@ -1366,23 +1377,26 @@ function createConversation(opts) {
   };
 
   /*
-   * Ends the process: its input closes, and it is killed if it has not exited after EXIT_WAIT_MS. The timer does not
+   * Ends the process: its input closes, and it is killed if it has not exited after EXIT_WAIT_MS; `reason`, what
+   * stops it, goes to the log with the process id, as does its exit (onExit). The timer does not
    * keep the extension host alive: when the window goes (it reloads or closes, a remote connection drops), the process
    * finishes the turn it is in and exits, and the next window that opens the conversation waits for it (begin).
    */
-  conv.stop = () => {
+  conv.stop = (reason = 'asked to stop') => {
     const child = proc;
     if (!child) return;
     ending = child;
+    stopReasons.set(child, String(reason));
+    say(`claude (pid ${child.pid}): the engine stops it: ${reason}`);
     child.end();
-    const t = setTimeout(() => child.kill(), EXIT_WAIT_MS);
+    const t = setTimeout(() => { say(`claude (pid ${child.pid}): killed, since it had not exited ${EXIT_WAIT_MS / 1000} s after its input closed`); child.kill(); }, EXIT_WAIT_MS);
     if (t.unref) t.unref();
     child.onExit(() => clearTimeout(t));
   };
 
   /* Resolves when the process exits, or right away when none runs. */
   conv.stopped = () => (proc ? new Promise((resolve) => proc.onExit(() => resolve())) : Promise.resolve());
-  conv.dispose = () => { disposed = true; if (jobTimer) { clearInterval(jobTimer); jobTimer = null; } conv.stop(); listeners.clear(); };
+  conv.dispose = () => { disposed = true; if (jobTimer) { clearInterval(jobTimer); jobTimer = null; } conv.stop('the conversation was closed'); listeners.clear(); };
   /* A tab opens the conversation again after one let it go: messages left when its process exits are sent again. */
   conv.reuse = () => { disposed = false; };
   /* The program's answer to initialize (models, account, version), or null before it. */
