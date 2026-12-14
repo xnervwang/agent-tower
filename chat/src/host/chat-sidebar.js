@@ -72,15 +72,20 @@ const embeddedScripts = () => {
    conversation's page does (codex-composer.js feedbackDialog): the page loads no file of its own, so it is embedded. */
 const DIALOG_START = '/* ---- Share feedback dialog: start ----';
 const DIALOG_END = '/* ---- Share feedback dialog: end ---- */';
+/* The same for the model popup of media/codex-chrome.css, which the home page builds as a conversation's page does
+   (codex-chrome.js pickerShell). */
+const PICKER_START = '/* ---- Model popup: start ----';
+const PICKER_END = '/* ---- Model popup: end ---- */';
 let dialogStyle = null;
+const partOf = (file, start, end) => {
+  try {
+    const css = fs.readFileSync(path.join(MEDIA, file), 'utf8');
+    const from = css.indexOf(start), to = css.indexOf(end);
+    return from >= 0 && to > from ? css.slice(from, to + end.length).replace(/<\/style/gi, '<\\/style') : '';
+  } catch (_) { return ''; }
+};
 const embeddedStyle = () => {
-  if (dialogStyle === null) {
-    try {
-      const css = fs.readFileSync(path.join(MEDIA, 'codex-composer.css'), 'utf8');
-      const from = css.indexOf(DIALOG_START), to = css.indexOf(DIALOG_END);
-      dialogStyle = from >= 0 && to > from ? css.slice(from, to + DIALOG_END.length).replace(/<\/style/gi, '<\\/style') : '';
-    } catch (_) { dialogStyle = ''; }
-  }
+  if (dialogStyle === null) dialogStyle = `${partOf('codex-composer.css', DIALOG_START, DIALOG_END)}\n${partOf('codex-chrome.css', PICKER_START, PICKER_END)}`;
   return dialogStyle;
 };
 /* The most files the home page holds for its message. */
@@ -240,20 +245,10 @@ p.hint { color: var(--vscode-descriptionForeground); }
 .home-words.home-line { flex-direction: row; gap: 6px; align-items: baseline; min-width: 0; overflow: hidden; white-space: nowrap; }
 .home-line .home-desc { overflow: hidden; text-overflow: ellipsis; }
 .home-hint-row { color: var(--vscode-descriptionForeground); }
-/* The effort's box as Codex's slider draws it: round, of the input's colour, the effort's name at 14px in the chart blue's
-   tint, the model under it at 11px in the text colour at 65% with its arrow after it (its words centred, as Codex's
-   are, with the arrow's width before them too). */
-.home-pop.home-model { width: 230px; padding: 10px 12px; border: none; border-radius: 16px; background: color-mix(in srgb, var(--vscode-input-background) 90%, transparent); box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--vscode-foreground) 8%, transparent), 0 8px 24px rgb(0 0 0 / 0.12); }
-.home-effort-head { position: relative; display: flex; flex-direction: column; align-items: center; margin-bottom: 12px; }
+/* The effort as Codex's slider draws it, in the model popup whose box, head and list are the part of
+   media/codex-chrome.css embedded below: the effort's name at 14px in the chart blue's tint. */
 .home-effort-name { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--home-effort-tint); }
-.home-effort-model { display: inline-flex; align-items: center; border: none; background: none; padding: 0 0 0 12px; font: inherit; font-size: 11px; line-height: 1.33333; color: color-mix(in srgb, var(--vscode-foreground) 65%, transparent); cursor: pointer; }
-.home-effort-model .home-glyph { width: 12px; padding-top: 0; color: var(--vscode-descriptionForeground); }
-.home-effort-model .home-glyph svg { width: 12px; height: 12px; }
-.home-effort-pair .home-effort-model { font-size: 1em; color: var(--vscode-foreground); min-height: 20px; }
 .home-pair-effort { color: var(--vscode-descriptionForeground); }
-.home-reset { position: absolute; top: -6px; right: -8px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 8px; background: none; color: var(--vscode-descriptionForeground); cursor: pointer; }
-.home-reset .home-glyph svg { width: 16px; height: 16px; }
-.home-reset:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
 /* Codex's track: 24px, a faint fill of the text colour with a hairline inside and no focus ring; its stops 4px ticks
    (those under the fill lighter), each taking a click around it, and the effort a white 28px knob. */
 .home-effort-track { position: relative; height: 24px; margin: 0; border-radius: 12px; background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--vscode-foreground) 8%, transparent); }
@@ -263,7 +258,6 @@ p.hint { color: var(--vscode-descriptionForeground); }
 .home-effort-stop:not(.current)::before { content: ""; position: absolute; inset: -10px -8px; }
 .home-effort-stop.filled { background: rgb(255 255 255 / 0.3); }
 .home-effort-stop.current { width: 28px; height: 28px; background: #fff; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent); box-shadow: 0 0 2px rgb(0 0 0 / 0.1); box-sizing: border-box; }
-.home-model-list { margin-top: 10px; max-height: 40vh; overflow-y: auto; border-top: 1px solid var(--vscode-widget-border, transparent); padding-top: 4px; }
 .home-tip { position: fixed; z-index: 11; max-width: 260px; padding: 4px 8px; border: 1px solid var(--vscode-widget-border, transparent); border-radius: 4px; background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background)); color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground)); }
 .home-tip-sub { color: var(--vscode-descriptionForeground); }
 #home.codex #start { right: 7px; }
@@ -287,7 +281,8 @@ p.hint { color: var(--vscode-descriptionForeground); }
 .home-status-label { color: var(--vscode-descriptionForeground); }
 .home-status-value.warn { color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); }
 .home-status-section { font-weight: 600; }
-/* The Share feedback dialog: the same part of a conversation's page's style (media/codex-composer.css). */
+/* The Share feedback dialog and the model popup: the same parts of a conversation's page's style
+   (media/codex-composer.css, media/codex-chrome.css). */
 ${embeddedStyle()}
 /* A note at the top of the page, as Codex's home page gives one. */
 .home-toast { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 30; display: flex; gap: 10px; align-items: flex-start; box-sizing: border-box; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent); border-radius: 12px; background: var(--vscode-editorWidget-background, var(--vscode-input-background)); color: var(--vscode-foreground); box-shadow: 0 8px 24px rgb(0 0 0 / 0.3); }

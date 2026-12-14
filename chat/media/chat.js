@@ -7112,6 +7112,8 @@
     for (const g of groups) out.push(section(g.label, g.families.map((f) => familyEl(f, current, query))));
     if (query && !groups.length) out.push(el('div', 'menu-empty', 'No model matches'));
     modelList.replaceChildren(...out);
+    /* A Codex page's popup is Codex's two views, its list drawn by codex-chrome.js. */
+    if (CH) CH.paintModels({ list: models.list, error: models.error, current, speed: CX ? CX.speedRows(modelRow) : [] });
     renderEffort();
     renderSwitches();
     markModel();
@@ -7152,7 +7154,7 @@
     const i = modelRows().findIndex((r) => r.dataset.modelId === current);
     modelIndex = i >= 0 ? i : 0;
     markModel();
-    modelFilter.focus();
+    if (!(CH && CH.modelsOpened())) modelFilter.focus();
   }
 
   function closeModels(refocus) {
