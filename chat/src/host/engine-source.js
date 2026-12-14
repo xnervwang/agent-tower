@@ -59,6 +59,10 @@
  *                           conversation host does (src/host/session-manager.js)
  *   onDidChangeHost(fn)     optional: { dispose }; fn() when the conversation host's conversations change
  *                           (src/host/host-states.js watchHost), for one that runs with no page of it here
+ *   hosted(engine)          optional: Promise of what the conversation host says of that engine's conversations,
+ *                           [{ id, state, waitingFor, lastReplyAt }] (src/host/host-states.js hostConversations). A row
+ *                           no page of this window shows takes its state from there: the engine's list says only whether
+ *                           a turn runs, not that background work goes on after it
  *   open(id, where)         Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'
  *   fork(id)                optional Promise<boolean>: copies the whole conversation and opens the copy; whether it
  *                           opened. Without it, the rows offer no Fork Conversation
@@ -250,8 +254,9 @@ function leftOf(v) {
 }
 
 /* `goal`, when given, is the goal the conversation open here knows, newer than the row's; `fork` puts Fork
-   Conversation among the row's actions; `othersOnly` says the engine's places never include the process it runs here. */
-function toSession(row, here, { goal = null, fork = false, othersOnly = false } = {}) {
+   Conversation among the row's actions; `othersOnly` says the engine's places never include the process it runs here;
+   `host` is what the conversation host says of it ({ activity, waitingFor, lastReplyAt }, hostRuns()), or null. */
+function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null } = {}) {
   const out = {
     sessionId: String(row.id),
     title: String((here && here.named && here.title) || row.title || 'New conversation').slice(0, 500),
@@ -288,7 +293,7 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false } 
   const procs = procsOf(row.procs);
   if (procs.length) out.procs = procs;
   const lastUser = Math.max(Number(row.lastUserAt) || 0, (here && Number(here.lastUserAt)) || 0);
-  const lastReply = Math.max(Number(row.lastReplyAt) || 0, (here && Number(here.lastReplyAt)) || 0);
+  const lastReply = Math.max(Number(row.lastReplyAt) || 0, (here && Number(here.lastReplyAt)) || 0, (!here && host && Number(host.lastReplyAt)) || 0);
   if (lastUser) out.lastUserAt = lastUser;
   if (lastReply) out.lastReplyAt = lastReply;
   if (here) {
@@ -297,6 +302,11 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false } 
     out.running = true;
     if (c.waitingFor) out.waitingFor = c.waitingFor;
     if (here.unseen) out.unseen = true;
+  } else if (host && host.activity) {
+    /* The conversation host runs it with no page of it here: a turn, a wait for an answer, or background work after
+       its turn, as its page showed while it was open. */
+    out.activity = host.activity;
+    if (host.waitingFor) out.waitingFor = host.waitingFor;
   } else if (row.status === 'working' || row.status === 'waiting') {
     /* Another process runs it, or the conversation host with no page of it here: the engine's list says so, and this
        window cannot drive it. What it waits for keeps the tool's name, as while its page was open. */
@@ -517,10 +527,29 @@ function createEngineSource(agent, deps) {
   /* Looks again whether the agent's program is there, for the row above the list (sessionsNotice, below); a Promise that
      never rejects. */
   let checkProgram = () => Promise.resolve();
+  /* What the conversation host says of this engine's conversations, by id: { activity, waitingFor } for one that runs a
+     turn, waits for an answer or runs background work, and lastReplyAt when its last reply landed. */
+  async function hostRuns() {
+    const out = new Map();
+    if (typeof deps.hosted !== 'function') return out;
+    let list = null;
+    try { list = await deps.hosted(agent.engine); } catch (_) { list = null; }
+    for (const c of Array.isArray(list) ? list : []) {
+      if (!c || typeof c.id !== 'string') continue;
+      const r = {};
+      if (['working', 'waiting', 'background'].includes(c.state)) {
+        r.activity = c.state;
+        if (c.state === 'waiting') r.waitingFor = (c.waitingFor && typeof c.waitingFor === 'object' && reasonOf(c.waitingFor)) || { kind: 'permission' };
+      }
+      if (Number(c.lastReplyAt) > 0) r.lastReplyAt = Number(c.lastReplyAt);
+      if (r.activity || r.lastReplyAt) out.set(c.id, r);
+    }
+    return out;
+  }
   async function listSessions(args = {}) {
     const folders = Array.isArray(args.folders) && args.folders.length ? args.folders : (deps.folders ? deps.folders() : []);
     const checked = checkProgram();
-    const rows = await deps.backend.listSessions({ folders });
+    const [rows, hosted] = await Promise.all([deps.backend.listSessions({ folders }), hostRuns()]);
     await checked;
     lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
     /* The Codex conversations not open here that the Conversations view lists come from these rows. */
@@ -533,7 +562,7 @@ function createEngineSource(agent, deps) {
       .filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine)
       /* The engine marks a row in another working tree of a folder's repository with that tree's name. */
       .filter((r) => !folders.length || folders.some((f) => within(r.cwd, f)) || !!r.worktree)
-      .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude' }); });
+      .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude', host: hosted.get(String(r.id)) || null }); });
     /* A conversation open here that the engine's list does not have yet, such as a new one before its first message. */
     for (const s of open()) {
       if (sessions.some((x) => x.sessionId === s.sessionId)) continue;
