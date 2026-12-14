@@ -250,9 +250,9 @@
   const ICONS = Object.freeze({ command: 'terminal', stopped: 'debug-stop', webCommand: 'globe', read: 'book', skill: 'tools', knowledge: 'library',
     search: 'search', list: 'folder', edit: 'edit', web: 'search', mcp: 'extensions', image: PHOTOS, agent: 'hubot' });
   /* The icon Codex's page puts before a row of images looked at, one or several alike, and before an image Codex could
-     not make: a photo, with a sun and a hill in it, over a card tilted the other way, in a 16px frame drawn at 14px as
-     the codicons beside it are. */
-  const PHOTOS_SVG = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round">'
+     not make: a photo, with a sun and a hill in it, over a card tilted the other way, in a 16px frame, as Codex's page
+     draws its icons. */
+  const PHOTOS_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round">'
     + '<path transform="translate(10.75 6.45) rotate(8)" d="M-4.1-1.06V-2A2.1 2.1 0 0 1-2-4.1H2A2.1 2.1 0 0 1 4.1-2V2A2.1 2.1 0 0 1 2 4.1H1.25"/>'
     + '<g transform="translate(6.2 10.05) rotate(-8)"><rect x="-4.1" y="-4.1" width="8.2" height="8.2" rx="2.1"/><path d="M-4.1 1.9-2.6 0.25A1.4 1.4 0 0 1-0.6 0.15L3.35 3.61"/>'
     + '<circle cx="1.35" cy="-2" r="1.1" fill="currentColor" stroke="none"/></g></g></svg>';

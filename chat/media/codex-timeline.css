@@ -71,11 +71,12 @@ body.cx-tl #log .tool.cx-call:hover .tool-summary {
 .cx-row-icon .codicon {
   font-size: 14px;
 }
-/* The icon of images looked at, which this page draws itself (codex-timeline.js PHOTOS), the size of a codicon. */
+/* The icon of images looked at, which this page draws itself (codex-timeline.js PHOTOS), filling the icon's cell as
+   Codex's page draws it. */
 .cx-photos {
   display: inline-flex;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 .cx-photos > svg {
   display: block;

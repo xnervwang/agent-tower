@@ -1000,7 +1000,7 @@ test("a row of images looked at has Codex's page's icon, a photo over a tilted c
     assert.ok(glyph && /\bcx-photos\b/.test(glyph.className) && /^<svg [^>]*viewBox="0 0 16 16"/.test(glyph.innerHTML), `${n} image(s): the photos icon, an svg of its own`);
     assert.equal(glyph.getAttribute('aria-hidden'), 'true');
   }
-  assert.match(CSS, /\.cx-photos \{\n  display: inline-flex;\n  width: 14px;\n  height: 14px;/, 'the size of the codicons beside it');
+  assert.match(CSS, /\.cx-photos \{\n  display: inline-flex;\n  width: 16px;\n  height: 16px;/, "16px, as Codex's page draws it");
 });
 
 test("a gallery folds and unfolds in 0.2 s, and while its turn runs each image comes in from its top left over 0.58 s once loaded, as Codex's page has it", () => {
