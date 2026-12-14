@@ -209,8 +209,48 @@ async function editorPart({ eq, wait, root }) {
   await engine.dispose();
 }
 
+async function startEnvPart({ eq, tmp, wait, root }) {
+  const L = require(path.join(root, 'src', 'engines', 'claude', 'launch.js'));
+  const given = L.atStart({ PATH: '/bin', CLAUDECODE: '1' }, (e) => L.sessionNamed(e, '  Fix the\n retry   delay '));
+  eq([Object.keys(given), Object.keys({ ...given })], [['PATH', 'CLAUDECODE'], ['PATH', 'CLAUDECODE']], 'the start function is not one of the variables, and a copy does not carry it');
+  eq(L.cleanEnv(given), { PATH: '/bin', CLAUDE_CODE_SESSION_NAME: 'Fix the retry delay' }, 'each start gets the variables the function adds, after the parent\'s are dropped');
+  eq([L.sessionNamed({ A: '1' }, '  '), L.sessionNamed({}, 'x'.repeat(100)).CLAUDE_CODE_SESSION_NAME.length], [{ A: '1' }, 80], 'no title leaves the session named after its folder; a long one is cut');
+  eq([L.pythonActivated({ PATH: '/usr/bin' }, '/w/.venv', { platform: 'linux' }), L.pythonActivated({ Path: 'C:\\Windows' }, 'C:\\w\\.venv', { platform: 'win32' }), L.pythonActivated({ PATH: '/usr/bin' }, '', { platform: 'linux' })],
+    [{ PATH: '/w/.venv/bin:/usr/bin', VIRTUAL_ENV: '/w/.venv' }, { Path: 'C:\\w\\.venv\\Scripts;C:\\Windows', VIRTUAL_ENV: 'C:\\w\\.venv' }, { PATH: '/usr/bin' }],
+    'a Python environment is activated as Claude Code\'s panel does it: VIRTUAL_ENV, and its bin or Scripts folder first on PATH');
+
+  const { createPythonEnvironments } = require(path.join(root, 'src', 'engines', 'claude', 'python-env.js'));
+  const py = createPythonEnvironments();
+  eq(py.set([{ folder: '/w', sysPrefix: '/w/.venv' }, { folder: '/w/sub', sysPrefix: '/w/sub/env' }, { folder: 'relative', sysPrefix: '/x' }, null]), 2, 'a window\'s report is taken for absolute folders');
+  eq([py.forFolder('/w'), py.forFolder('/w/a/b'), py.forFolder('/w/sub/c'), py.forFolder('/other'), py.forFolder('/wx')], ['/w/.venv', '/w/.venv', '/w/sub/env', '', ''],
+    'a conversation gets the environment of the deepest folder it is in');
+  py.set([{ folder: '/w/sub', sysPrefix: '' }]);
+  eq(py.forFolder('/w/sub/c'), '/w/.venv', 'a folder reported with no environment has none of its own');
+
+  /* What the engine starts a program with: a stand-in that writes down its environment and exits. */
+  const { createEngine } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
+  const dir = tmp('claude-startenv');
+  const fake = path.join(dir, 'record-env.js');
+  const out = path.join(dir, 'env.json');
+  fs.writeFileSync(fake, "'use strict';\nconst e = process.env;\nrequire('fs').writeFileSync(e.FAKE_OUT, JSON.stringify({ name: e.CLAUDE_CODE_SESSION_NAME || '', venv: e.VIRTUAL_ENV || '', path: e.PATH || '', port: e.CLAUDE_CODE_SSE_PORT || '' }));\nprocess.exit(1);\n");
+  const cwd = tmp('claude-startenv-cwd');
+  const engine = createEngine({ env: { PATH: '/usr/bin', CLAUDE_CODE_SSE_PORT: '23456', CLAUDE_CONFIG_DIR: tmp('claude-startenv-config') }, storageDir: tmp('claude-startenv-store'),
+    channels: () => [{ name: 'Claude Code', program: process.execPath, args: [fake], env: { FAKE_OUT: out } }], log: () => {} });
+  eq(await engine.setPythonEnvironments([{ folder: cwd, sysPrefix: path.join(cwd, '.venv') }]), 1, 'a window reports its folder\'s Python environment through the engine');
+  const c = await engine.createSession(cwd, {});
+  const sent = c.send('Fix the retry delay\nand say why');
+  eq(c.title, 'Fix the retry delay', 'a new conversation has its title from its first message before its program starts');
+  for (let i = 0; i < 100 && !fs.existsSync(out); i++) await wait(50);
+  const got = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : {};
+  eq([got.name, got.venv, (got.path || '').split(path.delimiter)[0], got.port], ['Fix the retry delay', path.join(cwd, '.venv'), path.join(cwd, '.venv', process.platform === 'win32' ? 'Scripts' : 'bin'), ''],
+    'the program starts with the session named after the conversation, the folder\'s Python environment, and no other window\'s editor port');
+  await Promise.race([sent, wait(3000)]);
+  await engine.dispose();
+}
+
 module.exports = async (h) => {
   await programPart(h);
+  await startEnvPart(h);
   await versionPart(h);
   await signInPart(h);
   await effortPart(h);

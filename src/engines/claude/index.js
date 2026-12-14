@@ -74,7 +74,8 @@ const { writeAtomic } = require('../../files');
 const { pick } = require('../channels');
 const { EngineError } = require('../contract');
 const { createConversation, modelName } = require('./conversation');
-const { findProgram, programAndPlace, SESSION_ID, EFFORTS, MODES, NOT_FOUND } = require('./launch');
+const { findProgram, programAndPlace, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, NOT_FOUND } = require('./launch');
+const { createPythonEnvironments } = require('./python-env');
 const { withVersion, versionOf, statusLines } = require('./program');
 const { createEditorTools } = require('./ide-tools');
 const effortEnv = require('./effort-env');
@@ -134,6 +135,8 @@ function createEngine(ctx = {}) {
   const account =createAccount({ channels, env, extraRows: (id) => (followers.has(id) ? followers.get(id).rows() : []) });
   /* The editor's tools the programs get, answered by a window (ide-tools.js). */
   const editor = createEditorTools({ log });
+  /* The Python environments the windows found for their folders (python-env.js). */
+  const python = createPythonEnvironments();
   /* The effort level CLAUDE_CODE_EFFORT_LEVEL fixes for a conversation's program, or '' (effort-env.js). */
   const fixedEffort = (channel, cwd) => effortEnv.fixedLevel(account.variable(effortEnv.VAR, { channel, cwd }));
   if (typeof ctx.onDidChangeChannels === 'function') {
@@ -225,7 +228,8 @@ function createEngine(ctx = {}) {
 
   const make = (cwd, o) => {
     const c = createConversation({
-      ctx: { ...ctx, env: ctx.env || env, channels }, cwd, sessionId: o.sessionId, unsent: o.unsent, forkFrom: o.forkFrom, forkAt: o.forkAt, forkBefore: o.forkBefore,
+      /* Each start names the program's session after the conversation and activates its folder's Python environment. */
+      ctx: { ...ctx, env: atStart(ctx.env || env, (e) => pythonActivated(sessionNamed(e, c.title), python.forFolder(cwd))), channels }, cwd, sessionId: o.sessionId, unsent: o.unsent, forkFrom: o.forkFrom, forkAt: o.forkAt, forkBefore: o.forkBefore,
       model: o.model, effort: fixedEffort(o.channel, cwd) ? undefined : o.effort, channel: o.channel, permissionMode: o.permissionMode,
       mcpServers: () => editor.serversFor(c),
       rewound: () => { const k = o.sessionId ? choices.get(o.sessionId) : null; return k && k.rewindAt && k.rewindBefore ? { at: k.rewindAt, before: k.rewindBefore } : null; },
@@ -241,7 +245,9 @@ function createEngine(ctx = {}) {
     const since = Number(o.since) || 0;
     Object.defineProperty(c, 'lastActiveAt', { get: () => Math.max(since, Number(c.lastUserAt) || 0, Number(c.lastReplyAt) || 0), enumerable: true, configurable: true });
     /* What is chosen for the conversation is kept for its next start. */
-    const setModel = c.setModel, setOption = c.setOption, history = c.history, reload = c.reload, info = c.info, options = c.options;
+    const setModel = c.setModel, setOption = c.setOption, history = c.history, reload = c.reload, info = c.info, options = c.options, send = c.send;
+    /* A new conversation is named after its first message, as conversation.js names it, before its program starts. */
+    c.send = (text, extra) => { if (!c.title && typeof text === 'string' && text.trim()) c.title = text.trim().split('\n')[0].slice(0, 80); return send(text, extra); };
     /* The information box says whether the engine was checked with the program's version (program.js). */
     c.info = async () => withVersion(await info(), typeof c.programInfo === 'function' ? c.programInfo() : null);
     c.options = () => effortEnv.shown(options(), fixedEffort(c.channel(), c.cwd));
@@ -432,7 +438,9 @@ function createEngine(ctx = {}) {
     /* Its conversations send `pending` (conversation.js), so the conversation host may close one left idle. */
     reportsPending: true,
     /* A window keeps its session list's conversations from the transcript cleanup while this engine runs in the host. */
-    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows'],
+    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments'],
+    /* A window's Python environments for its folders, [{ folder, sysPrefix }] (python-env.js). */
+    setPythonEnvironments: async (list) => python.set(list),
     /* The programs' calls of the editor's tools, which a window answers with answerEditor() (ide-tools.js). */
     remoteEvents: ['onEditorRequest'],
     onEditorRequest: (fn) => editor.onEditorRequest(fn),

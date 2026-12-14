@@ -60,11 +60,52 @@ function argsFor({ session = {}, model = '', effort = '', permissionMode = '' } 
   return args;
 }
 
-/* `env` without the variables of a parent conversation or of another window's editor tools. */
+/*
+ * An environment given to one conversation may carry, under AT_START, a function that gives the variables of each of
+ * its starts from the others (atStart()): what is known only when the program starts, such as the conversation's
+ * title. The key is a symbol and not enumerable, so the environment reads and copies as it did.
+ */
+const AT_START = Symbol('claude.atStart');
+function atStart(env, fn) {
+  const out = { ...(env || {}) };
+  Object.defineProperty(out, AT_START, { value: fn, enumerable: false });
+  return out;
+}
+
+/* `env` without the variables of a parent conversation or of another window's editor tools, with what its AT_START
+   function adds. */
 function cleanEnv(env = process.env) {
   const out = {};
   for (const [k, v] of Object.entries(env || {})) if (typeof v === 'string' && !PARENT_VARS.includes(k) && !IDE_VARS.includes(k)) out[k] = v;
-  return out;
+  const more = env && typeof env[AT_START] === 'function' ? (() => { try { return env[AT_START](out); } catch (_) { return null; } })() : null;
+  return more && typeof more === 'object' ? more : out;
+}
+
+/*
+ * The program's session name, which other Claude Code sessions find it by (its record in <config>/sessions/ and their
+ * ListAgents): Claude Code names a session after its folder until it is renamed. The name given at start is the
+ * conversation's title as a chat page shows it; it is not written to the transcript, so it is not a title of the
+ * user's. A rename goes through the program (rename_session) and renames the session too.
+ */
+const SESSION_NAME_VAR = 'CLAUDE_CODE_SESSION_NAME';
+const NAME_MAX = 80;
+function sessionNamed(env, title) {
+  const name = String(title || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim();
+  return name ? { ...env, [SESSION_NAME_VAR]: name } : env;
+}
+
+/*
+ * `env` with the Python environment at `sysPrefix` activated, as Claude Code's panel activates the workspace's
+ * (claudeCode.usePythonEnvironment): VIRTUAL_ENV set to it and its bin folder (Scripts on Windows) first on PATH. As it
+ * is without one.
+ */
+function pythonActivated(env, sysPrefix, { platform = process.platform } = {}) {
+  const prefix = text(sysPrefix);
+  if (!prefix) return env;
+  const P = platform === 'win32' ? path.win32 : path.posix;
+  const key = Object.keys(env || {}).find((k) => (platform === 'win32' ? k.toUpperCase() === 'PATH' : k === 'PATH')) || 'PATH';
+  const rest = env && typeof env[key] === 'string' && env[key] ? `${P.delimiter}${env[key]}` : '';
+  return { ...env, VIRTUAL_ENV: prefix, [key]: `${P.join(prefix, platform === 'win32' ? 'Scripts' : 'bin')}${rest}` };
 }
 
 function fileExists(p) {
@@ -175,6 +216,6 @@ const NOT_FOUND = 'Claude Code was not found: install Claude Code\'s VS Code ext
   + 'terminal, or set "program" in a channel of the agentTower.chat.claude.channels setting to the path of the claude program.';
 
 module.exports = {
-  STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_ID, EFFORTS, MODES, NOT_FOUND, argsFor, cleanEnv, findProgram, programAndPlace,
-  extensionPrograms, installedPrograms, npmPrefix,
+  STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_NAME_VAR, SESSION_ID, EFFORTS, MODES, NOT_FOUND, argsFor, cleanEnv, atStart,
+  sessionNamed, pythonActivated, findProgram, programAndPlace, extensionPrograms, installedPrograms, npmPrefix,
 };
