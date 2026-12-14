@@ -87,8 +87,27 @@
  * While a permission prompt or a question waits, waitingTool names its tool and waitingInput what the call is about: its
  * command, its file, its address or pattern, or the question asked ('' when its input names none).
  *
->>>>NEW
-
+ * A turn names the model the program runs it on, and a replayed turn the model its replies name, either with the [1m]
+ * mark of the model the conversation runs on when it is that model (history.js withMillionMark): the one the program
+ * says it runs on in place of the one it was given, else the one chosen here, else the one the program says it applies,
+ * else the one Claude Code's settings start it with. Each usage event of a model call names the model its reply came
+ * from (its message.model), with that mark the same way and named as turnStart names one (claude/<model>). A
+ * replayed turn's usage event without a context window gets the one `windowOf` gives for its model; when the newest
+ * one still has none and
+ * the engine learns that window later (windowsChanged()), a usage event outside any turn gives it.
+ *
+ * The organization's settings may refuse the model the program is started with or switched to; the program then runs
+ * on another and says so (an informational message with model_restriction, or a set_model error restricted_by_org
+ * naming the model it keeps). Until the model changes again or the program exits, the conversation's model is that one:
+ * getModel(), its turns and the effort option name it, and the [1m] mark follows it. A program given a model named in
+ * full that applies another (get_settings) has run into the same before its first turn says so. While no program
+ * runs, the replay goes by the transcript's record of the refusal (history.js restrictionOf).
+ *
+ * What the program tells the user rather than the model (an informational message, mapper.js `notice`) goes to the log;
+ * the line of one Claude Code's panel shows goes to the chat page too, once the conversation shows anything (the panel's
+ * few shown anytime, at once). The program says it refused the model as it starts on the turn's message, before it
+ * replays that message: the line follows the message, as the panel shows it after the message it sent.
+ *
  * As a turn run here ends, the figures under its reply go to `figures` (keepFigure()): the uuid of the turn's last reply,
  * the context and window its usage reports, what the turn cost, and the conversation's cost so far, which is what the
  * transcript had when the program started and what each turn here cost since, as a page adds them up. The history is
@@ -114,6 +133,7 @@ const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
 const { stopWork } = require('./stop');
 const sessions = require('./sessions');
+const { withMillionMark, restrictionOf, baseModel } = require('./history');
 
 const INIT_TIMEOUT_MS = 60000;
 /* How many times a new conversation asks the program for a title, and how long the program has to answer. */
@@ -185,6 +205,8 @@ const modelName = (m) => {
   const id = String(typeof m === 'string' ? m : (m && (m.invokeId || m.id)) || '');
   return id.startsWith(`${PROVIDER}/`) ? id.slice(PROVIDER.length + 1) : id;
 };
+/* A model named as turnStart's modelId names one, `claude/<model>`: the page takes a usage event's model in its place. */
+const asModelId = (m) => (m.startsWith(`${PROVIDER}/`) ? m : `${PROVIDER}/${m}`);
 
 /* What Claude Code's own panel tells the model of the editor, after what it says the user opened or selected. */
 const IDE_TAIL = 'This may or may not be related to the current task.';
@@ -308,6 +330,19 @@ function settingsMode(cwd, home) {
   return '';
 }
 
+/* The model Claude Code starts a conversation in folder `cwd` with when none is passed: ANTHROPIC_MODEL in `env`, else
+   the `model` of the settings settingsMode() reads, in its order; '' when none names one. */
+function settingsModel(cwd, home, env = {}) {
+  if (typeof env.ANTHROPIC_MODEL === 'string' && env.ANTHROPIC_MODEL.trim()) return env.ANTHROPIC_MODEL.trim();
+  const files = [cwd && path.join(cwd, '.claude', 'settings.local.json'), cwd && path.join(cwd, '.claude', 'settings.json'), home && path.join(home, 'settings.json')];
+  for (const file of files.filter(Boolean)) {
+    let d;
+    try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { continue; }
+    if (d && typeof d === 'object' && typeof d.model === 'string' && d.model.trim()) return d.model.trim();
+  }
+  return '';
+}
+
 /* The work plan plugin's count of its notes in a transcript (chat/src/claude-workplan/injections.js planCategory), read
    when the context is asked for. A copy of the engine that does not carry that file adds no category for it. */
 const planCounter = () => require('../../../chat/src/claude-workplan/injections').planCategory;
@@ -378,6 +413,8 @@ function contextOf(u) {
  *                    `file`, a category contextUsage() adds; else planCounter()'s, when that file is there
  *   figures          optional: { of(), keep(f) } of reply-figures.js for the conversation: of() gives the replies kept,
  *                    a Map by uuid, and keep(f) keeps one, { id, contextUsed, contextWindow, costUsd, turnCostUsd }
+ *   windowOf(model)  optional: the context window of `model` the engine knows, 0 when it knows none; it fills the
+ *                    replayed usage events that have none
  *   spawn            optional: starts the program as child_process.spawn does; else ctx.spawn, which the conversation
  *                    host gives so that a runner of its own holds the program's input and output, else
  *                    child_process.spawn
@@ -441,6 +478,16 @@ function createConversation(opts) {
   let appliedTold = false;
   /* The applied model as the settings name it, with its context window (readApplied). */
   let appliedName = '';
+  /* The model the running program says it runs on in place of the one it was started with or switched to, which the
+     organization's settings refused; '' while it runs the one it was given. */
+  let ranOn = '';
+  const ranOnNow = (m) => {
+    const next = typeof m === 'string' ? m.trim() : '';
+    if (!next || next === ranOn) return;
+    ranOn = next;
+    mapper.switchedTo(next);
+    emit({ type: 'options', options: conv.options() });
+  };
   /* The `/model` message whose turn runs, for the model it leaves, and the name it was given, as the program's line on
      it says. */
   let modelCommand = false;
@@ -453,10 +500,55 @@ function createConversation(opts) {
   let queueKnown = false, canSendNow = false;
   const queueChanged = () => emit({ type: 'queue', messageIds: [...queuedIds] });
   const unqueue = (uuid) => { if (queuedIds.delete(uuid)) queueChanged(); };
-  const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}`, jobs: createJobs({ dir: () => sessions.homeOf(here()), now }) });
+  const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}`, jobs: createJobs({ dir: () => sessions.homeOf(here()), now }),
+    transcript: (sid) => sessions.transcriptOf(sid, { cwd, env: here() }) });
   /* The figures of each reply (opts.figures): the replies kept, and keeping one. */
   const keptFigures = () => { try { return opts.figures && typeof opts.figures.of === 'function' ? opts.figures.of() : null; } catch (_) { return null; } };
   const keepFigure = (f) => { try { if (opts.figures && typeof opts.figures.keep === 'function') opts.figures.keep(f); } catch (_) { /* not kept */ } };
+  /* The model the conversation runs on, as its name carries the [1m] mark: the one chosen here, else the one the
+     program applies, else the one its settings start it with (a folder Claude Code does not trust has its own unread). */
+  const pickNow = () => {
+    if (ranOn) return ranOn;
+    if (model) return model;
+    if (appliedName) return appliedName;
+    let projectOk = true;
+    try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
+    return settingsModel(projectOk ? cwd : '', sessions.homeOf(here()), here());
+  };
+  /* A turnStart's model with the [1m] mark of `pick`, pickNow() unless given, when it is that model. */
+  const markModel = (ev, pick) => {
+    if (!ev || ev.type !== 'turnStart' || typeof ev.modelId !== 'string' || !ev.modelId) return ev;
+    const name = modelName(ev.modelId);
+    const marked = withMillionMark(name, modelName(pick === undefined ? pickNow() : pick));
+    if (marked !== name) ev.modelId = `${PROVIDER}/${marked}`;
+    return ev;
+  };
+  const windowOf = (m) => { try { return typeof opts.windowOf === 'function' ? Number(opts.windowOf(m)) || 0 : 0; } catch (_) { return 0; } };
+  /* The newest replayed turn that shows its context with no window: { model, contextUsed }, until a turn begins; and
+     the figures the replay last handed over for keeping, which a window learned later completes. */
+  let unwindowed = null, newestKept = null;
+  /* True while catchUp() gives replayed events. */
+  let replaying = false;
+  const keepNewest = (f) => { newestKept = f; keepFigure(f); };
+  /* Replayed events with their turns' models marked and their usage events given the windows windowOf() knows; with
+     `whole`, the replay of the conversation up to now, whose newest context with no window is kept in `unwindowed`. */
+  const ownReplay = (events, whole, pick = pickNow()) => {
+    if (!Array.isArray(events)) return events;
+    let turnModel = '', last = null;
+    for (const ev of events) {
+      if (!ev) continue;
+      if (ev.type === 'turnStart') { markModel(ev, pick); turnModel = modelName(ev.modelId || ''); last = null; }
+      else if (ev.type === 'turnEnd') turnModel = '';
+      else if (ev.type === 'usage') {
+        if (typeof ev.model === 'string' && ev.model) ev.model = asModelId(withMillionMark(ev.model, modelName(pick)));
+        if (!turnModel) continue;
+        if (!(ev.contextWindow > 0)) { const w = windowOf(turnModel); if (w > 0) ev.contextWindow = w; }
+        if (ev.contextUsed > 0) last = { model: turnModel, contextUsed: ev.contextUsed, contextWindow: ev.contextWindow || 0 };
+      }
+    }
+    if (whole) unwindowed = last && !last.contextWindow ? { model: last.model, contextUsed: last.contextUsed } : null;
+    return events;
+  };
   /* The reply of the turn the program runs: the mapper's id of that turn and the uuids of its last main assistant
      message, one of the <synthetic> model apart; and the conversation's cost so far, as a page adds it up. */
   let reply = { turn: '', id: '', synthetic: '' };
@@ -537,15 +629,35 @@ function createConversation(opts) {
     if (s.title !== conv.title) emit({ type: 'title', title: s.title });
   };
 
+  /* The lines the program gave as it started on the turn's message before that message showed, which follow it. A line
+     is given the time it shows: the time the program gives it is when it began, which can be well before the message. */
+  let linesAfter = [];
+  const showLine = (l) => emit({ ...l, at: now() });
+  const lineUp = () => { const held = linesAfter; linesAfter = []; for (const l of held) showLine(l); };
+  /* Whether the conversation shows anything yet: a turn, a message on its way, or the transcript it was opened with. */
+  const showsAnything = () => shownTurns.size > 0 || !!current || inbox.size > 0 || (existing && opts.unsent !== true);
+  const messageToShow = () => !!current && [...inbox.values()].some((e) => e.turn === current && !e.shown);
+
   const emit = (ev) => {
     if (!ev) return;
+    /* A turn that ends before its message showed still shows the lines that waited for it. */
+    if (ev.type === 'turnEnd' && linesAfter.length) lineUp();
+    /* A replayed event (catchUp()) has its model marked already, by the replay's pick. */
+    if (ev.type === 'turnStart') { if (!replaying) markModel(ev); unwindowed = null; }
+    if (ev.type === 'usage' && !replaying && typeof ev.model === 'string' && ev.model) ev.model = asModelId(withMillionMark(ev.model, modelName(pickNow())));
     if (ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
     if (ev.type === 'turnEnd') { noteKnown(); if (modelCommand) { modelCommand = false; afterModelCommand(); } }
     if (ev.type === 'background' || ev.type === 'pending') watchJobs();
     /* The permission mode the program says it runs in (mapper.js): the mode option follows it. */
     if (ev.type === 'permissionMode') { modeSeen(ev.mode); return; }
-    /* The program's warnings (`notice`, mapper.js) go to the log, not to the chat page. */
-    if (ev.type === 'notice') { try { if (ctx.log) ctx.log(`Claude Code: ${ev.text}`); } catch (_) { /* not logged */ } return; }
+    /* What the program tells the user (`notice`, mapper.js) goes to the log, and its line, when it has one, to the page. */
+    if (ev.type === 'notice') {
+      try { if (ctx.log) ctx.log(`Claude Code: ${ev.text}`); } catch (_) { /* not logged */ }
+      if (!ev.line || !(ev.anytime || showsAnything())) return;
+      if (ev.onStart && messageToShow()) linesAfter.push(ev.line);
+      else showLine(ev.line);
+      return;
+    }
     if (ev.type === 'userMessage' && !ev.synthetic) conv.lastUserAt = ev.at || now();
     /* Until Claude Code names the conversation, its first message does, as Claude Code's own list shows it. */
     if (ev.type === 'userMessage' && !ev.synthetic && !conv.title && typeof ev.text === 'string' && ev.text.trim()) conv.title = ev.text.trim().split('\n')[0].slice(0, 80);
@@ -572,6 +684,7 @@ function createConversation(opts) {
     if (ev.type === 'commands') commands = ev.commands;
     if (ev.type === 'title') conv.title = ev.title;
     for (const l of [...listeners]) { try { l(ev); } catch (_) { /* one listener's error does not stop the others */ } }
+    if (ev.type === 'userMessage' && linesAfter.length) lineUp();
     if (ev.type === 'turnEnd') { try { titleOfTranscript(); } catch (_) { /* the title stays */ } }
   };
 
@@ -665,6 +778,14 @@ function createConversation(opts) {
       /* The applied model has no context-window suffix; the settings' one ([1m]) is the same model with its window. */
       const e = r && r.effective && typeof r.effective.model === 'string' ? r.effective.model : '';
       appliedName = e && applied.model && e.replace(/\[[^\]]*\]$/, '') === applied.model ? e : applied.model;
+      /* A model chosen here by its full name that the program does not apply: another model stands in for it. A name
+         with its provider's prefix applies as it is, the [1m] mark apart; one without may apply with a prefix or a date
+         added; an alias (sonnet, opus) applies as a model of another name. */
+      const bare = (m) => modelName(m).toLowerCase().replace(/\[[^\]]*\]$/, '');
+      const asked = baseModel(model), got = baseModel(applied.model);
+      const full = bare(model) !== asked;
+      if (/claude-/.test(asked) && got && (full ? bare(applied.model) !== bare(model)
+        : got !== asked && !got.startsWith(`${asked}-`) && !asked.startsWith(`${got}-`))) ranOnNow(applied.model);
       if (!model && applied.model) mapper.state.model = applied.model;
       if (applied.effort) appliedEfforts.set(effortKey(), applied.effort);
       if (!appliedTold && (applied.model || applied.effort) && typeof opts.onApplied === 'function') {
@@ -678,6 +799,7 @@ function createConversation(opts) {
     readApplied().then(() => {
       const next = modelName(appliedName);
       if (!next) return;
+      ranOn = '';
       mapper.switchedTo(next);
       if (next !== model) { model = next; emit({ type: 'options', options: conv.options() }); }
       const typed = modelTyped;
@@ -739,8 +861,9 @@ function createConversation(opts) {
     if (proto) proto.close();
     proto = null;
     starting = null;
-    /* The next process says again what it applies, maybe on another channel. */
+    /* The next process says again what it applies, maybe on another channel, and what it runs on in place of that. */
     applied = { ...applied, model: '', effort: '', ultracode: false, ultracodeAvailable: false };
+    ranOn = '';
     failTurn(message);
     for (const ev of mapper.processEnded()) emit(ev);
     const left = [...inbox.values()].filter((e) => !e.taken);
@@ -856,6 +979,9 @@ function createConversation(opts) {
         output: child.output, input: child.input,
         onMessage: (msg) => {
           if (typeof opts.onMessage === 'function') { try { opts.onMessage(msg); } catch (_) { /* the engine's own */ } }
+          /* The organization's settings refused the model: the program runs on the one it names instead. */
+          const refused = msg.type === 'system' && msg.subtype === 'informational' && msg.model_restriction && typeof msg.model_restriction === 'object' ? msg.model_restriction : null;
+          if (refused) ranOnNow(refused.effective_model);
           if (msg.type === 'system' && msg.subtype === 'init') {
             filed = true;
             const caps = Array.isArray(msg.capabilities) ? msg.capabilities : [];
@@ -1128,10 +1254,15 @@ function createConversation(opts) {
     const next = modelName(m);
     if (!next) return;
     if (proto && !proto.closed) {
-      await proto.request('set_model', { model: next }).catch((e) => { throw new Error(e.message); });
+      await proto.request('set_model', { model: next }).catch((e) => {
+        /* A model the organization's settings refuse: the program goes on with the one its answer names. */
+        if (e && e.code === 'restricted_by_org') ranOnNow(e.model);
+        throw new Error(e.message);
+      });
       /* A turn the program begins before its next init, such as a scheduled prompt's, runs on this model. */
       mapper.switchedTo(next);
     }
+    ranOn = '';
     model = next;
     /* Another model may have another effort of its own. */
     await readApplied();
@@ -1139,13 +1270,14 @@ function createConversation(opts) {
   };
 
   conv.getModel = () => {
-    const m = model || mapper.state.model;
+    const m = ranOn || model || mapper.state.model;
     return m ? `${PROVIDER}/${m}` : '';
   };
 
   conv.options = () => {
     const models = info && Array.isArray(info.models) ? info.models : [];
-    const now_ = models.find((x) => x && (x.value === model || x.resolvedModel === (model || mapper.state.model))) || models.find((x) => x && x.value === 'default');
+    const shownModel = ranOn || model;
+    const now_ = models.find((x) => x && (x.value === shownModel || x.resolvedModel === (shownModel || mapper.state.model))) || models.find((x) => x && x.value === 'default');
     const out = [];
     const chans = channelsOf();
     if (chans.length > 1) out.push({ id: 'channel', name: 'Channel', value: pick(chans, channel).name, values: chans.map((c) => ({ value: c.name, name: c.name })) });
@@ -1323,8 +1455,10 @@ function createConversation(opts) {
     const whole = !opts || opts.before === undefined;
     const size = whole && file ? sizeOf(file) : -1;
     /* The newest reply's figures are kept as shown once its turn is over: not while a turn runs here. */
-    const kept = { figures: keptFigures(), ...(whole && file && !current ? { onNewest: keepFigure } : {}) };
-    return Promise.resolve(file ? sessions.historyOf(file, { ...(opts || {}), ...ends(), ...kept }) : []).then((events) => {
+    const kept = { figures: keptFigures(), ...(whole && file && !current ? { onNewest: keepNewest } : {}) };
+    if (kept.onNewest) newestKept = null;
+    return Promise.all([file ? sessions.historyOf(file, { ...(opts || {}), ...ends(), ...kept }) : [], replayPick(file)]).then(([events, pick]) => {
+      ownReplay(events, whole && !current, pick);
       if (whole && file) {
         if (size >= 0) known = Math.max(known, size);
         for (const ev of Array.isArray(events) ? events : []) if (ev && ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
@@ -1332,6 +1466,13 @@ function createConversation(opts) {
       return events;
     });
   };
+  /* The model a replay marks its turns by (pickNow()): until the running program has said what it runs on in place of
+     the one it was given, the one the transcript last recorded running on in place of it. */
+  function replayPick(file) {
+    const p = pickNow();
+    if (ranOn || !file) return Promise.resolve(p);
+    return restrictionOf(file, modelName(p)).then((m) => m || p, () => p);
+  }
   /* The transcript's size now, -1 when it is not there. */
   function sizeOf(file) { try { return fs.statSync(file).size; } catch (_) { return -1; } }
   /* A turn of this conversation's own program ended: what the transcript holds so far is its own. */
@@ -1386,7 +1527,8 @@ function createConversation(opts) {
       if (running && messagesAfter(file, Math.max(known, procKnows), { ownWork: true }).size) conv.stop('another process added to its transcript');
       /* The next process carries the session's cost on from the transcript as it is now. */
       mapper.state.costSoFar = null;
-      const events = await sessions.historyOf(file, { ...ends(), figures: keptFigures(), onNewest: keepFigure });
+      const events = await sessions.historyOf(file, { ...ends(), figures: keptFigures(), onNewest: keepNewest });
+      const pick = await replayPick(file);
       if (current) return 0;
       known = Math.max(known, size);
       const list = Array.isArray(events) ? events : [];
@@ -1396,12 +1538,18 @@ function createConversation(opts) {
         && added.has(String(ev.turnId).replace(/^turn-/, '')));
       if (from < 0) return 0;
       let turns = 0;
-      for (const ev of list.slice(from)) {
-        if (ev && ev.type === 'turnStart') turns++;
-        if (ev && ev.type === 'userMessage' && !ev.synthetic && ev.at) conv.lastUserAt = Math.max(conv.lastUserAt, ev.at);
-        if (ev && ev.type === 'turnEnd' && ev.at) conv.lastReplyAt = Math.max(conv.lastReplyAt, ev.at);
-        if (ev && ev.type !== 'earlierHistory') emit(ev);
-      }
+      const given = ownReplay(list.slice(from), false, pick);
+      replaying = true;
+      try {
+        for (const ev of given) {
+          if (ev && ev.type === 'turnStart') turns++;
+          if (ev && ev.type === 'userMessage' && !ev.synthetic && ev.at) conv.lastUserAt = Math.max(conv.lastUserAt, ev.at);
+          if (ev && ev.type === 'turnEnd' && ev.at) conv.lastReplyAt = Math.max(conv.lastReplyAt, ev.at);
+          if (ev && ev.type !== 'earlierHistory') emit(ev);
+        }
+      } finally { replaying = false; }
+      /* Its turns are the newest now: whether the last of them shows its context with no window. */
+      if (!current) ownReplay(given, true, pick);
       /* A turn the other process did not finish, killed in the middle, ends here as stopped. */
       if (current && current.sent && !inbox.size) emit({ type: 'turnEnd', turnId: current.turnId, reason: 'aborted', at: now() });
       return turns;
@@ -1518,6 +1666,23 @@ function createConversation(opts) {
   conv.reuse = () => { disposed = false; };
   /* The program's answer to initialize (models, account, version), or null before it. */
   conv.programInfo = () => info;
+  /* The engine knows more of its models' windows (opts.windowOf): while no turn has begun since, the newest replayed
+     turn that showed its context with no window has it now, in a usage event outside any turn; and the newest reply
+     kept without a window, shown with none or with a million for the [1m] mark, is kept with the one its model now has,
+     as for a reply whose window was known when it was replayed. */
+  conv.windowsChanged = () => {
+    if (unwindowed && !current) {
+      const w = windowOf(unwindowed.model);
+      if (w > 0) {
+        const u = unwindowed;
+        unwindowed = null;
+        emit({ type: 'usage', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed: u.contextUsed, contextWindow: w });
+      }
+    }
+    const f = newestKept;
+    const kept = f && f.contextUsed > 0 && !(f.contextWindow > 0) && f.model ? windowOf(f.model) : 0;
+    if (kept > 0) { newestKept = null; keepFigure({ ...f, contextWindow: kept }); }
+  };
   /* The program's get_usage answer: under `session`, the session's cost (total_cost_usd), time in API calls and in all
      (total_api_duration_ms, total_duration_ms), lines added and removed, and each model's figures (model_usage); null
      when no process runs or it does not answer. */
@@ -1615,4 +1780,4 @@ function createConversation(opts) {
   return conv;
 }
 
-module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, planRequest, settingsMode, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP };
+module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP };

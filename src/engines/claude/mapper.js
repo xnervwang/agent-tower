@@ -15,7 +15,9 @@
  * A subagent's messages carry the id of the tool call that started it in parent_tool_use_id; they become `subagent`
  * events of that call, titled by the call's description. A subagent the program runs in the background answers its
  * call at once; it stays running until its task's notification, whose summary (its report) the `done` event carries.
- * A subagent's messages begin no turn: one in the background goes on after the turn that started it has ended, and as
+ * A subagent's events other than its steps carry its tokens so far, its own transcript and its model where they are
+ * known, when its call was made and when the event happened (subagent-data.js), and a running one has an event of its
+ * own each time its tokens change and once its transcript is known. A subagent's messages begin no turn: one in the background goes on after the turn that started it has ended, and as
  * in Claude Code's own panel that turn is over once its result has come, the subagent showing as work left running.
  * Its steps then come between turns, and what began them does not change: the turn the program begins next starts
  * when the program says it starts (see below).
@@ -48,28 +50,36 @@
  * Such a turn begins when the program says it starts (a command_lifecycle, init or status message while no turn runs),
  * not when its first content comes, so that its length is the program's.
  *
- * `notice` is an extra event for a warning the program showed the user (a model the organization does not allow, and
- * the model it used instead); the conversation logs it and does not pass it to the chat page. `permissionMode` is
- * another, the mode the program says it runs in (its init, and a status message after each switch), which the
- * conversation's mode option follows.
+ * `notice` is an extra event for a message the program showed the user (a model the organization does not allow, and
+ * the model it used instead), which the conversation logs. One that Claude Code's panel shows carries `line`, the line
+ * a chat page draws for it (noticeLine()), with `onStart` when the program gave it as it started on a message, and
+ * `anytime` when the panel shows it before the conversation shows anything; the conversation passes the line on.
+ * `permissionMode` is another, the mode the program says it runs in (its init, and a status message after each switch),
+ * which the conversation's mode option follows.
  *
  * What the program tells the user rather than the model comes as `other` events: the output of a command it ran itself
  * (/model, /rename, /cost), which it sends as a reply of its own making, is a line of kind 'localCommand', and a
  * /rename's new title a `title` event too; one the program ran outside a message, such as the switch a set_model request
  * made, comes between turns and begins none. A message a UserPromptSubmit hook blocked, which the program does not keep,
  * is one of kind 'promptBlocked' with the message as it was sent; ExitPlanMode's plan follows its call as one of kind
- * 'plan'. A compaction says what started it and the context's tokens before and after it, and a tool's result says
- * what became of the call (`outcome`, resultOutcome()) when the user declined or stopped it, or accepted a plan or
- * kept the model planning; a WebFetch call's says whether it got the page (`fetched`, fetchedOf()).
+ * 'plan'. A compaction says what started it and the context's tokens before and after it, and carries the summary
+ * the program wrote, which follows its compact_boundary as a message nobody typed and is not shown as a message of its
+ * own (compactSummaryOf()). A tool's result says what became of the call (`outcome`, resultOutcome()) when the user
+ * declined or stopped it, or accepted a plan or kept the model planning; a WebFetch call's says whether it got the page
+ * (`fetched`, fetchedOf()); an Edit's gives the lines it changed, numbered as in the file (`display.patch`,
+ * edit-patch.js).
  *
  * The blocks of the editor's own that Claude Code's panel puts before the user's words (the file open in the editor,
  * the lines selected in it) are not the user's: userText() leaves them out, and ideContextOf() gives them as the
  * attachments a page draws.
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createWork, durableJobs } = require('./background');
+const { patchOf } = require('./edit-patch');
+const { createSubagentData, decorate } = require('./subagent-data');
 
 const PROVIDER = 'claude';
 const AGENT_TOOLS = new Set(['Task', 'Agent']);
@@ -237,6 +247,40 @@ function promptBlockedOf(content, ending, { id = '', at } = {}) {
   return ev;
 }
 
+/* The tags of the informational messages Claude Code's panel shows whatever their level, also before the conversation
+   shows anything. */
+const SHOWN_TAGS = new Set(['brass_thimble', 'managed_mcp_arrived']);
+
+/*
+ * The line for an informational message of the program's (as it comes, or as a transcript keeps it) that Claude Code's
+ * panel shows in the conversation: an `other` event of kind 'localCommand', the grey line a command the program ran
+ * itself gives, with `title` its first line, `text` all of it, and `level` the program's level ('warning', 'error').
+ * Its `id` is made of the time the program gives it and its words, which the message and the transcript's record of it
+ * share, their uuids being different. null for one the panel leaves out: of level 'info' and no tag of SHOWN_TAGS,
+ * with no words, or a message a hook blocked (promptBlockedOf()).
+ */
+function noticeLine(msg, { at } = {}) {
+  const m = msg && typeof msg === 'object' ? msg : null;
+  if (!m || m.type !== 'system' || m.subtype !== 'informational' || typeof m.content !== 'string') return null;
+  const text = m.content.trim();
+  if (!text || (m.level === 'info' && !SHOWN_TAGS.has(m.tag))) return null;
+  if (promptBlockedOf(m.content, m.prompt_submit_outcome || m.promptSubmitEnding)) return null;
+  const title = text.split('\n').map((l) => l.trim()).find(Boolean);
+  const ev = { type: 'other', kind: 'localCommand', title, text, status: 'done', at };
+  if (typeof m.level === 'string' && m.level) ev.level = m.level;
+  if (typeof m.timestamp === 'string' && m.timestamp) ev.id = `informational:${m.timestamp}:${crypto.createHash('sha1').update(text).digest('hex').slice(0, 12)}`;
+  else if (typeof m.uuid === 'string' && m.uuid) ev.id = `informational:${m.uuid}`;
+  return ev;
+}
+
+/* When the organization's settings refused the model that informational message `msg` says they refused
+   (model_restriction, modelRestriction in a transcript): 'start' as the program started on a message, 'switch' as it
+   was switched to that model; '' for a message of another kind. */
+const restrictionAt = (msg) => {
+  const r = msg && typeof msg === 'object' ? msg.model_restriction || msg.modelRestriction : null;
+  return r && typeof r === 'object' && (r.at === 'start' || r.at === 'switch') ? r.at : '';
+};
+
 /* What a compaction's metadata says of it (compact_metadata, compactMetadata in a transcript): `trigger` 'manual' or
    'auto', and the context's tokens before and after it. */
 function compactionFields(meta) {
@@ -248,6 +292,19 @@ function compactionFields(meta) {
   if (pre > 0) out.preTokens = pre;
   if (post > 0) out.postTokens = post;
   return out;
+}
+
+/*
+ * The summary a compaction carries the conversation on with, from the message the program sends after its
+ * compact_boundary: a user message nobody typed (isSynthetic, or isCompactSummary as a transcript marks it) whose
+ * content is text only, as Claude Code's panel takes it. null for any other message.
+ */
+function compactSummaryOf(msg) {
+  if (!msg || msg.type !== 'user' || msg.parent_tool_use_id || msg.isReplay === true) return null;
+  if (msg.isSynthetic !== true && msg.isCompactSummary !== true) return null;
+  const c = msg.message ? msg.message.content : undefined;
+  if (Array.isArray(c) ? !c.length || c.some((b) => !b || b.type !== 'text') : typeof c !== 'string') return null;
+  return userText(c);
 }
 
 /*
@@ -445,11 +502,34 @@ function requestOf(req) {
  * One mapper per conversation. `now` stamps the events of a message that has no timestamp. `newTurnId()` names a turn
  * the program began. `jobs` follows the `claude --bg` sessions the conversation starts (background.js createJobs()),
  * and `durable(cwd, sessionId)` gives the durable prompts the program takes up again as it starts. `claudeDir` is the
- * Claude Code folder whose sessions/ records name the conversation a peer message came from.
+ * Claude Code folder whose sessions/ records name the conversation a peer message came from. `transcript(sessionId)`
+ * gives the conversation's transcript, '' when there is none yet, beside which its subagents' own are.
  */
-function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toString(36)}`, jobs = null, durable = durableJobs, claudeDir = claudeFolder } = {}) {
+function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toString(36)}`, jobs = null, durable = durableJobs, claudeDir = claudeFolder,
+  transcript = () => '' } = {}) {
   const state = { sessionId: '', model: '', permissionMode: '', tools: [], contextWindow: 0, costSoFar: null, cwd: '' };
   const work = createWork({ now, jobs });
+  /* The tokens, transcript and model of each subagent (subagent-data.js); the conversation's transcript is looked for
+     until it is found. */
+  let own = { sid: '', file: '' };
+  const ownTranscript = () => {
+    if (own.file && own.sid === state.sessionId) return own.file;
+    let file = '';
+    try { file = state.sessionId ? String(transcript(state.sessionId) || '') : ''; } catch (_) { file = ''; }
+    own = { sid: state.sessionId, file };
+    return file;
+  };
+  const subagentData = createSubagentData({ transcript: ownTranscript });
+  /* A running `subagent` event for each subagent in `changed` (whose tokens or transcript a message changed) that has
+     not ended and has none in `out`, and on each in `out` what its events carry and `at`, when they happened. */
+  const noteSubagents = (out, changed = [], at = now()) => {
+    for (const id of changed) {
+      const sub = subagents.get(id);
+      if (!sub || work.endOf(id) || out.some((e) => e && e.type === 'subagent' && !e.event && e.childId === id)) continue;
+      out.push({ type: 'subagent', childId: id, title: sub.title, status: 'running', toolId: id });
+    }
+    decorate(out, subagentData.fields, at);
+  };
   /* The last pending list sent, as JSON; null before the first. */
   let pendingKey = null;
   let seeded = false;
@@ -457,6 +537,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   /* The model the program was switched to (switchedTo()) since an init last named one, '' for none: the model of the
      turn it begins next, which a scheduled prompt begins before that turn's init comes. */
   let switched = '';
+  /* The model the main thread's last model call of the turn came from (its message.model), which its usage events
+     name; '' before the turn's first call. */
+  let callModel = '';
   /* When the program said it starts a turn of its own while none ran; 0 when it has not. */
   let opening = 0;
   /* The model call in progress, by its message's id, and whether the program streams its calls: a call begins at its
@@ -470,6 +553,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   const tasks = new Map();
   /* The prompts the conversation scheduled, latest last: { kind 'cron' | 'wake', prompt, label }. */
   const prompts = [];
+  /* The compaction that ended last, until the message after its compact_boundary has come: that message carries its
+     summary. null for none. */
+  let compacted = null;
   const streamed = new Set();
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
@@ -524,6 +610,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     lastText.clear();
     callKey = '';
     turn = { id: newTurnId(), interrupted: false };
+    callModel = '';
     if (switched) { state.model = switched; switched = ''; }
     const from = unsolicited && opening && opening < at ? opening : at;
     opening = 0;
@@ -581,6 +668,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const ev = msg.event || {};
     const key = `${msg.parent_tool_use_id || ''}:${msg.api_message_id || ''}`;
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && !msg.parent_tool_use_id && !state.model) state.model = ev.message.model;
+    if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && ev.message.model && !msg.parent_tool_use_id) callModel = ev.message.model;
     if (ev.type === 'message_start' && ev.message && ev.message.usage && !msg.parent_tool_use_id) started.set(key, ev.message.usage);
     if (ev.type === 'message_start' && !msg.parent_tool_use_id) { streams = true; nextCall(out, key); }
     if (ev.type === 'content_block_delta' && ev.delta) {
@@ -590,7 +678,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     }
     if (ev.type === 'message_delta' && ev.usage && !msg.parent_tool_use_id) {
       const u = usageOf(mergedUsage(key, ev.usage));
-      out.push({ type: 'usage', ...u, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}) });
+      out.push({ type: 'usage', ...u, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), ...(callModel ? { model: callModel } : {}) });
     }
   };
 
@@ -610,6 +698,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       return;
     }
     if (!msg.parent_tool_use_id && !streams) nextCall(out, key);
+    if (!msg.parent_tool_use_id && typeof m.model === 'string' && m.model && m.model !== '<synthetic>') callModel = m.model;
     for (const b of Array.isArray(m.content) ? m.content : []) {
       if (!b) continue;
       if (b.type === 'tool_use' && SCHEDULERS.has(b.name) && !msg.parent_tool_use_id && b.input && typeof b.input.prompt === 'string' && b.input.prompt) {
@@ -700,6 +789,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         const got = fetchedOf(ev.content, results.length === 1 ? msg.tool_use_result : null, msg.tool_result_meta);
         if (got !== null) ev.fetched = got;
       }
+      /* The lines an Edit changed, numbered as in the file, for its row. */
+      const patch = ev.isError ? null : patchOf(toolNames.get(id), meta);
+      if (patch) ev.display = { patch };
       if (subagents.has(id) && !msg.parent_tool_use_id) {
         out.push(ev);
         const async = !!meta && (meta.isAsync === true || meta.status === 'async_launched');
@@ -762,7 +854,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const total = num(msg.total_cost_usd);
     const cost = state.costSoFar === null || total < state.costSoFar ? total : total - state.costSoFar;
     state.costSoFar = total;
-    out.push({ type: 'usage', ...usageOf(msg.usage || {}), contextUsed: lastContext, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), costUsd: cost });
+    out.push({ type: 'usage', ...usageOf(msg.usage || {}), contextUsed: lastContext, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), costUsd: cost, ...(callModel ? { model: callModel } : {}) });
     const aborted = turn.interrupted || /^aborted/.test(String(msg.terminal_reason || ''));
     let reason, error;
     if (aborted) reason = 'aborted';
@@ -852,7 +944,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     } else if (s === 'status' && msg.status === 'compacting') {
       out.push({ type: 'compaction', status: 'running' });
     } else if (s === 'compact_boundary') {
-      out.push({ type: 'compaction', status: 'completed', id: msg.uuid || undefined, ...compactionFields(msg.compact_metadata) });
+      /* It waits for its summary (feed()). */
+      compacted = { type: 'compaction', status: 'completed', id: msg.uuid || undefined, ...compactionFields(msg.compact_metadata) };
     } else if (s === 'api_retry') {
       const ev = { type: 'retry', attempt: num(msg.attempt), at };
       if (num(msg.retry_delay_ms)) ev.waitMs = num(msg.retry_delay_ms);
@@ -861,14 +954,21 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     } else if (s === 'informational' && typeof msg.content === 'string' && msg.content) {
       const blocked = promptBlockedOf(msg.content, msg.prompt_submit_outcome, { id: msg.uuid, at });
       if (blocked) { begin(out, at, true); out.push(blocked); return; }
-      out.push({ type: 'notice', level: msg.level === 'warning' || msg.level === 'error' ? msg.level : 'info', text: msg.content, at });
+      const ev = { type: 'notice', level: msg.level === 'warning' || msg.level === 'error' ? msg.level : 'info', text: msg.content, at };
+      const line = noticeLine(msg, { at });
+      if (line) {
+        ev.line = line;
+        if (restrictionAt(msg) === 'start') ev.onStart = true;
+        if (SHOWN_TAGS.has(msg.tag)) ev.anytime = true;
+      }
+      out.push(ev);
     }
   };
 
   return {
     state,
     /* Sets the id of a turn the conversation began with a message, or '' when none runs. */
-    startTurn(turnId) { turn = { id: turnId, interrupted: false }; opening = 0; callKey = ''; lastText.clear(); },
+    startTurn(turnId) { turn = { id: turnId, interrupted: false }; opening = 0; callKey = ''; callModel = ''; lastText.clear(); },
     /* Marks the turn as stopped from here, so that its end is reported as aborted whatever the program says. */
     interrupted() { if (turn) turn.interrupted = true; },
     /* The program runs `model` from its next turn on (a set_model request, a /model message): a turn it begins before
@@ -879,17 +979,29 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const out = [];
       if (!msg || typeof msg !== 'object') return out;
       const at = timeOf(msg, now);
+      /* A compaction that ended goes with the message after it: its summary, which shows nowhere else, or anything
+         else, which it goes before without one. */
+      if (compacted) {
+        const ev = compacted;
+        const summary = compactSummaryOf(msg);
+        compacted = null;
+        if (summary) ev.summary = summary;
+        out.push(ev);
+        if (summary !== null) return out;
+      }
       if (msg.type === 'stream_event') {
         onStream(msg, out, at);
         const u = msg.event && msg.event.type === 'message_delta' && !msg.parent_tool_use_id && msg.event.usage;
         if (u) lastContext = usageOf(mergedUsage(`${msg.parent_tool_use_id || ''}:${msg.api_message_id || ''}`, u)).contextUsed;
         return out;
       }
+      const changed = subagentData.see(msg, at);
       if (msg.type === 'assistant') onAssistant(msg, out, at);
       else if (msg.type === 'user') onUser(msg, out, at);
       else if (msg.type === 'result') onResult(msg, out, at);
       else if (msg.type === 'system') onSystem(msg, out, at);
       else if (msg.type === 'command_lifecycle' && msg.state === 'started') onStarted(msg, out, at);
+      noteSubagents(out, changed, at);
       notePending(out);
       return out;
     },
@@ -898,6 +1010,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     check() {
       const out = [];
       take(work.check(), out);
+      noteSubagents(out);
       notePending(out);
       return out;
     },
@@ -908,11 +1021,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones. */
     processEnded() {
       const out = [];
+      if (compacted) { out.push(compacted); compacted = null; }
       take(work.ended(), out);
       for (const [id, sub] of [...subagents]) if (sub.background) { out.push({ type: 'subagent', childId: id, title: sub.title, status: 'stopped', toolId: id }); subagents.delete(id); }
       /* The notices it did not take up were never given to the model. */
       notices = [];
       opening = 0;
+      noteSubagents(out);
       notePending(out);
       return out;
     },
@@ -925,10 +1040,15 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
 }
 
+/* The program's commands: each one's name and description, and the other names it takes (`aliases`, as /usage takes
+   cost) when the program gives them, which Claude Code's panel matches what is typed after "/" against too. */
 function commandsOf(list) {
   return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name)
-    .map((c) => ({ name: c.name, description: String(c.description || '') }));
+    .map((c) => {
+      const aliases = Array.isArray(c.aliases) ? c.aliases.filter((a) => typeof a === 'string' && a) : [];
+      return { name: c.name, description: String(c.description || ''), ...(aliases.length ? { aliases } : {}) };
+    });
 }
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, noticeText, peerSession,
-  resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, compactionFields, ideContextOf, fetchedOf };
+  resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf };

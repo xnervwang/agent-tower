@@ -163,7 +163,8 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
   }
   {
     const m = mapper();
-    const evs = feedAll(m, [{ type: 'system', subtype: 'compact_boundary', session_id: SID, uuid: 'cb-1', compact_metadata: { trigger: 'manual', pre_tokens: 61234, post_tokens: 3202, duration_ms: 5406 } }]);
+    const evs = feedAll(m, [{ type: 'system', subtype: 'compact_boundary', session_id: SID, uuid: 'cb-1', compact_metadata: { trigger: 'manual', pre_tokens: 61234, post_tokens: 3202, duration_ms: 5406 } },
+      { type: 'user', message: { role: 'user', content: 'Summary:\n1. Primary Request and Intent' }, session_id: SID, parent_tool_use_id: null, isReplay: false, isSynthetic: true }]);
     eq(evs.map((e) => [e.type, e.status, e.trigger, e.preTokens, e.postTokens]), [['compaction', 'completed', 'manual', 61234, 3202]],
       'a compaction says what started it and the context\'s tokens before and after it');
   }

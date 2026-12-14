@@ -243,8 +243,8 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([start.slice(r, r + 2), staged.files.map((f) => f.file).sort(), staged.modes, disk()['c.txt']], [['--resume', id], ['a.txt', 'c.txt'], ['both', 'code', 'conversation'], 'gamma\n'],
       'with no program running, the dry run starts the conversation\'s program without a message');
     const done = await engine.rewindCommit(id);
-    eq([Object.keys(done).sort(), done.id !== id, done.cwd, disk()], [['cwd', 'id'], true, cwd, { 'a.txt': 'alpha\n', 'b.txt': 'one\n' }],
-      'Code and conversation puts the files back, then resolves the id and folder of a new conversation');
+    eq([Object.keys(done).sort(), done.id !== id, done.cwd, disk()], [['copiedFrom', 'cwd', 'id'], true, cwd, { 'a.txt': 'alpha\n', 'b.txt': 'one\n' }],
+      'Code and conversation puts the files back, then resolves the id and folder of a new conversation, with what it copied of the original');
     const copy = await engine.session(done.id);
     const before = await shown(copy);
     const m = records().filter((x) => x.args).length;

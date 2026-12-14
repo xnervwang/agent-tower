@@ -19,7 +19,8 @@
  * that called the model has what is worked out now for what was not kept: the context of its last call, the context
  * window where it is known (windowOf), and the session's total. Every other turn has none, as Claude Code's panel and
  * Claude Code Plus show a reply from before anything was kept: in the transcript a terminal's turns look like this
- * engine's.
+ * engine's. A copy's record that carries the time of the copy (fork.js) is replayed at the time it had in the original
+ * where one was kept for it (`figures`' `at`), so that the reply it ends shows its own time and how long it took.
  *
  * The cost comes from the transcript's last cost-state record, which Claude Code writes as a session goes on and
  * restores on --resume: for each model it holds the cost so far and the tokens it was for, which give the model's price
@@ -45,8 +46,12 @@
  * page puts it in the turn that follows.
  *
  * What a running conversation gives besides (mapper.js) is replayed the same way: ExitPlanMode's plan card, what became
- * of a declined or stopped call, a local command's output as a line in its command's turn, a message a hook blocked as a
- * turn of its own, and a compaction with its trigger and size, put after the /compact that asked for it.
+ * of a declined or stopped call, the lines an Edit changed numbered as in the file (`display.patch`), a local command's
+ * output as a line in its command's turn, a message a hook blocked as a turn of its own, and a compaction with its
+ * trigger, size and summary, put after the /compact that asked for it. The line of an informational record Claude
+ * Code's panel shows (mapper.js noticeLine) comes where the record is, as it came while the program ran: the refusal
+ * of a model the program started on a message with, which the transcript has before that message, follows the message,
+ * and the refusal of a switch made once a turn was over comes after that turn.
  *
  * A conversation rewound to before one of its messages (`claude --resume <id> --resume-session-at <uuid>`) goes on
  * from there in the same transcript: the next typed message has the same parent as the one rewound to, and the records
@@ -58,13 +63,19 @@
  * did not finish. A subagent started in the background (run_in_background) goes on after its call's result, which says
  * it was launched: it ends with the notice of its task (<task-notification>), done, failed or stopped as that says, its
  * `subagent` event carrying the report it handed back before, as the running conversation's does (mapper.js); one the
- * transcript does not end is stopped at its end. Records of subagents kept in the main transcript (isSidechain) and
+ * transcript does not end is stopped at its end. Its events other than its steps carry, as a running conversation's do,
+ * its transcript where the file is there, its model and its tokens: the count its end gave (its call's totalTokens, the
+ * <subagent_tokens> of its task's notice), else what its own transcript's last model call used (subagent-data.js); and
+ * each has the time of the record it comes from (`at`), its call's for its start and its end's for its end, and the
+ * time of its call (`startedAt`), from which the agent map tells how long it ran. Records of subagents kept in the main transcript (isSidechain) and
  * the ones Claude Code adds for the model only (isMeta) are not part of the conversation shown.
  */
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, compactionFields, ideContextOf, fetchedOf } = require('./mapper');
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf } = require('./mapper');
+const { patchOf } = require('./edit-patch');
+const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -95,6 +106,12 @@ const WANTED = ['"type":"user"', '"type":"assistant"', '"type":"system"', '"type
 
 const parse = (l) => { try { return JSON.parse(l); } catch (_) { return null; } };
 const timeOf = (rec) => { const t = rec && Date.parse(rec.timestamp); return t > 0 ? t : 0; };
+/* The time kept for record `rec` in `figures` (historyOf), 0 when none was. */
+const keptTimeOf = (figures, rec) => {
+  if (!figures || !figures.size || !rec || typeof rec.uuid !== 'string') return 0;
+  const k = figures.get(rec.uuid.toLowerCase());
+  return k && typeof k.at === 'number' && k.at > 0 ? k.at : 0;
+};
 const contentOf = (rec) => (rec && rec.message ? rec.message.content : undefined);
 const hasToolResult = (rec) => Array.isArray(contentOf(rec)) && contentOf(rec).some((b) => b && b.type === 'tool_result');
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -142,6 +159,57 @@ const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-report', 'sche
    version suffix (global.anthropic.claude-x-1-v1:0 and claude-x-1[1m] are both claude-x-1). */
 function baseModel(m) {
   return String(m || '').toLowerCase().replace(/\[[^\]]*\]$/, '').replace(/^.*?(?=claude-)/, '').replace(/-v\d+(?::\d+)?$/, '').replace(/@.*$/, '');
+}
+
+/* Model `m` with the [1m] mark of `pick`, the model the conversation runs on, when `m` is that model, as Claude Code Plus
+   names a reply's model: the program writes no mark in the names it records or reports (on Bedrock the long context
+   is a request header), so whether a reply came from the 1M model is a fact about the pick. Another model stays as it
+   is. */
+function withMillionMark(m, pick) {
+  const name = String(m || ''), p = String(pick || '');
+  if (!/\[1m\]$/i.test(p) || /\[1m\]$/i.test(name) || !baseModel(name) || baseModel(name) !== baseModel(p)) return name;
+  return `${name}[1m]`;
+}
+
+/* How far back from a transcript's end restrictionOf() looks. */
+const RESTRICTION_SCAN_MAX = 8 << 20;
+const bareName = (m) => String(m || '').toLowerCase().replace(/\[[^\]]*\]$/, '');
+
+/*
+ * The model the program ran on in place of `pick`, the model the conversation runs on, as transcript `file` last
+ * recorded it: the effective model of its newest modelRestriction record (the program writes one where the
+ * organization's settings refused the model it was started with or switched to), when that record refused `pick`
+ * and no reply after it was asked of `pick` itself (its requestedModel); '' otherwise. A refused switch to another
+ * model left the program on the model it ran on, so the records before it are looked at. The last RESTRICTION_SCAN_MAX
+ * bytes are read.
+ */
+async function restrictionOf(file, pick) {
+  const want = bareName(pick);
+  if (!file || !want) return '';
+  let fh;
+  try {
+    fh = await fs.promises.open(file, 'r');
+    const end = (await fh.stat()).size;
+    const from = Math.max(0, end - RESTRICTION_SCAN_MAX);
+    let found = '';
+    await eachLineBack(fh, end, (line, offset) => {
+      if (offset < from) return false;
+      if (line.indexOf('"modelRestriction"') < 0) {
+        if (line.indexOf('"type":"assistant"') < 0 || line.indexOf('"isSidechain":true') >= 0) return true;
+        /* The record's own fields come after its message. */
+        const at = line.lastIndexOf('"requestedModel":"');
+        const close = at >= 0 ? line.indexOf(0x22, at + 18) : -1;
+        return !(close > 0 && bareName(line.subarray(at + 18, close).toString('utf8')) === want);
+      }
+      const r = parse(line.toString('utf8'));
+      const m = r && r.modelRestriction;
+      if (!m || typeof m.effectiveModel !== 'string' || !m.effectiveModel) return true;
+      if (bareName(m.requestedModel) === want) found = m.effectiveModel;
+      else if (m.at === 'switch') return true;
+      return false;
+    });
+    return found;
+  } catch (_) { return ''; } finally { if (fh) await fh.close().catch(() => {}); }
 }
 
 /* A model call's tokens, priced in input tokens. */
@@ -395,7 +463,8 @@ function upToRecord(records, upTo, through = '') {
  *   through   the uuid of a record: the replay stops after it (a copy of the whole conversation, made when that record
  *             was its last)
  *   figures   the replies kept here (reply-figures.js), a Map of uuid to { contextUsed, contextWindow, costUsd,
- *             turnCostUsd }, each null when not kept: the turns they end show those figures
+ *             turnCostUsd }, each null when not kept: the turns they end show those figures; with `at`, the record of
+ *             that uuid is replayed at that time instead of its own (one with no figure besides counts as not kept)
  *   onNewest  called with the newest turn's figures as worked out here, { id, contextUsed, contextWindow, costUsd,
  *             turnCostUsd, model }, `id` the uuid of its last reply, when none were kept for it and it has ended: its last
  *             model call asked for no tool and a cost-state record follows it. Its window is there only where it is known
@@ -450,6 +519,11 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   /* Messages nobody typed that came once the turn before them was over, waiting for the model's answer to begin a
      turn: [{ ev, at, offset, origin }]. */
   let held = [];
+  /* The lines of informational records the program wrote as it started on a message, waiting for that message. A line
+     comes no earlier than what comes before it: the time the program gives one it wrote as it started is when it
+     began, which can be well before the message. */
+  let waiting = [];
+  const lineUp = (after) => { for (const l of waiting) out.push({ ...l, at: Math.max(l.at || 0, after || 0) }); waiting = []; };
   /* The Claude Code folder the transcript is in (<folder>/projects/<project>/<session>.jsonl). */
   const dir = path.dirname(path.dirname(path.dirname(file)));
   /* A subagent's title by its agent id, from the metadata beside its transcript. */
@@ -469,6 +543,21 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
      subagents handed back, by their agent id. */
   const inBackground = new Map();
   const reports = new Map();
+  /* What each subagent's events carry, by the id of its call: { tokens, transcript, model, resolved, asked, startedAt }. */
+  const subData = new Map();
+  const dataOf = (id) => { if (!subData.has(id)) subData.set(id, { tokens: 0, transcript: '', model: '', resolved: '', asked: '', startedAt: 0 }); return subData.get(id); };
+  const isFile = (f) => fs.promises.stat(f).then((s) => s.isFile(), () => false);
+  /* When a subagent's event happened, the time of the record it comes from, which the agent map's times go by. */
+  const when = (t) => (t > 0 ? { at: t } : {});
+  /* What the result of subagent call `id` says of it, `account` the call's toolUseResult. */
+  const fromResult = async (id, account) => {
+    if (!account || typeof account !== 'object') return;
+    const d = dataOf(id);
+    if (num(account.totalTokens) > 0) d.tokens = account.totalTokens;
+    if (typeof account.resolvedModel === 'string' && account.resolvedModel.trim()) d.resolved = account.resolvedModel.trim();
+    const f = d.transcript ? '' : subagentFile(file, account.agentId);
+    if (f && await isFile(f)) d.transcript = f;
+  };
   const tagOf = (text, name) => { const m = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(text); return m ? m[1].trim() : ''; };
   /* The `subagent` event that ends a subagent from the notice of its task, the record `r`; null for another task's. */
   const backgroundEnd = (r) => {
@@ -482,9 +571,11 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     const status = TASK_ENDS[tagOf(text, 'status')] || 'done';
     const result = tagOf(text, 'result');
     const report = reports.get(tagOf(text, 'task-id')) || (result && !REPORT_ELSEWHERE.test(result) ? result : '');
-    const ev = { type: 'subagent', childId: toolId, title: known ? known.title : named[1], status, toolId };
+    const ev = { type: 'subagent', childId: toolId, title: known ? known.title : named[1], status, toolId, ...when(timeOf(r) || lastAt) };
     if (report) ev.summary = report;
     if (status === 'failed' && (report || summary)) ev.error = report || summary;
+    const tokens = Number(tagOf(text, 'subagent_tokens'));
+    if (tokens > 0) dataOf(toolId).tokens = tokens;
     return ev;
   };
 
@@ -498,7 +589,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   /* `at`: the time of the turn's last record, not of the message that begins the next one. */
   const end = (reason = 'endTurn', at = lastAt) => {
     if (!open) return;
-    for (const [id, c] of callsOpen) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id });
+    for (const [id, c] of callsOpen) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id, ...when(at) });
     callsOpen.clear();
     /* Where the turn's usage event goes, which settle() fills or leaves out. */
     const slot = { type: 'usage' };
@@ -541,7 +632,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   const localLine = (ev, offset) => { if (!ev) return; if (!open) start(ev.at, offset, '', true); out.push(ev); };
 
   for (const { r, offset } of records) {
-    const at = timeOf(r) || lastAt;
+    const at = keptTimeOf(figures, r) || timeOf(r) || lastAt;
     if (r.type === 'system') {
       if (r.subtype === 'compact_boundary') {
         flushCompaction();
@@ -560,8 +651,18 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           release();
           start(at, offset, '');
           out.push(ev);
+          lineUp(at);
           lastAt = at;
           end('endTurn', at);
+        } else {
+          const line = noticeLine(r, { at });
+          const when = line ? restrictionAt(r) : '';
+          if (when === 'start') waiting.push(line);
+          else if (line) {
+            flushCompaction();
+            if (when === 'switch' && open && answered && !working) end('endTurn', lastAt);
+            out.push({ ...line, at: Math.max(at, lastAt) });
+          }
         }
       }
       continue;
@@ -608,6 +709,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const ide = ideContextOf(contentOf(r));
       if (ide.length || images.length) ev.attachments = [...ide, ...images];
       out.push(ev);
+      lineUp(at);
       if (compacted) { out.push(compacted); compaction = null; }
       continue;
     }
@@ -632,7 +734,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       start(last.at, last.offset, last.origin);
       for (const h of held) out.push(h.ev);
       held = [];
-    } else if (!open) start(at, offset, '', true);
+      lineUp(last.at);
+    } else if (!open) { start(at, offset, '', true); lineUp(at); }
     if (r.type === 'assistant') {
       const m = r.message || {};
       const model = typeof m.model === 'string' ? m.model : '';
@@ -661,10 +764,16 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
             if (!agents) agents = await subagentsOf(file);
             const title = String(input.description || input.subagent_type || 'Subagent');
             const id = String(b.id);
-            out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id });
+            out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id, ...when(at) });
             const a = agents.get(id);
             callsOpen.set(id, { title, meta: a ? a.meta : null });
-            if (a) for (const ev of await subagentEvents(a.file, (k, mdl, u) => addCost(`${id}:${k}`, mdl, u))) out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id, event: ev });
+            const d = dataOf(id);
+            d.startedAt = at;
+            if (typeof input.model === 'string') d.asked = input.model.trim();
+            if (a && a.meta && typeof a.meta.model === 'string') d.resolved = a.meta.model.trim();
+            if (a && await isFile(a.file)) d.transcript = a.file;
+            const seen = (m) => { if (tokensOf(m.usage)) d.tokens = tokensOf(m.usage); if (modelOf(m)) d.model = modelOf(m); };
+            if (a) for (const ev of await subagentEvents(a.file, (k, mdl, u) => addCost(`${id}:${k}`, mdl, u), seen)) out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id, event: ev });
           }
         }
       }
@@ -683,21 +792,26 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           const got = fetchedOf(ev.content, single ? r.toolUseResult : null, null);
           if (got !== null) ev.fetched = got;
         }
+        const patch = ev.isError || !single ? null : patchOf(tools.get(id), r.toolUseResult);
+        if (patch) ev.display = { patch };
         out.push(ev);
         const c = callsOpen.get(id);
         if (c) {
           callsOpen.delete(id);
+          if (single) await fromResult(id, r.toolUseResult);
           const launched = single && r.toolUseResult && typeof r.toolUseResult === 'object' && (r.toolUseResult.status === 'async_launched' || r.toolUseResult.isAsync === true);
           if (launched && b.is_error !== true) inBackground.set(id, { title: c.title });
-          else out.push({ type: 'subagent', childId: id, title: c.title, status: b.is_error === true ? 'failed' : c.meta && c.meta.finished === false ? 'stopped' : 'done', toolId: id });
+          else out.push({ type: 'subagent', childId: id, title: c.title, status: b.is_error === true ? 'failed' : c.meta && c.meta.finished === false ? 'stopped' : 'done', toolId: id, ...when(at) });
         }
       }
     }
   }
   flushCompaction();
+  lineUp(lastAt);
   end();
   release();
-  for (const [id, c] of inBackground) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id });
+  for (const [id, c] of inBackground) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id, ...when(lastAt) });
+  decorate(out, (id) => fieldsOf(subData.get(id)));
   const recorded = cost && typeof cost.totalCostUSD === 'number' ? cost.totalCostUSD : null;
   const shown = settle(out, ended, { total: carry ? recorded : null, newest: carry, lead: firstAt > 0, from: costFrom, until: carry ? null : recorded, figures, costAt, onNewest });
   if (title) shown.push({ type: 'title', title });
@@ -729,9 +843,11 @@ const costEvent = (costUsd) => ({ type: 'usage', input: 0, output: 0, cacheRead:
  * cost so far is less than what comes before it shows what comes before it.
  */
 function settle(out, ended, { total, newest, lead, from = null, until = null, figures, costAt, onNewest }) {
+  /* An entry kept only for its time has no figure. */
+  const figured = (k) => !!k && (k.contextUsed != null || k.costUsd != null || k.turnCostUsd != null);
   const keptOf = (t) => {
     if (!figures || !figures.size) return null;
-    for (let i = t.replies.length - 1; i >= 0; i--) { const k = figures.get(String(t.replies[i]).toLowerCase()); if (k) return k; }
+    for (let i = t.replies.length - 1; i >= 0; i--) { const k = figures.get(String(t.replies[i]).toLowerCase()); if (figured(k)) return k; }
     return null;
   };
   const ownOf = (t, k) => (k && typeof k.turnCostUsd === 'number' ? k.turnCostUsd : t.own);
@@ -755,7 +871,7 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
     if (to === null && newestHere) to = total !== null ? total : own !== null ? round6(sum + own) : null;
     if (!used && to === null) continue;
     const { contextWindow, ...tokens } = t.computed || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-    const ev = { type: 'usage', ...tokens, contextUsed: used, ...(win ? { contextWindow: win } : {}) };
+    const ev = { type: 'usage', ...tokens, contextUsed: used, ...(win ? { contextWindow: win } : {}), ...(t.model ? { model: t.model } : {}) };
     if (to !== null) {
       const ahead = round6(to - sum - (own || 0));
       if (own === null) {
@@ -792,10 +908,12 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
 }
 
 /* A subagent's steps as events: its text, reasoning, tool calls and their results; `priced(key, model, usage)` hears
-   each of its model calls. */
-async function subagentEvents(file, priced) {
+   each of its model calls, and `seen(message)` each of its assistant messages, in order. */
+async function subagentEvents(file, priced, seen = () => {}) {
   const out = [];
   let lastAt = 0;
+  /* The tool of each of its calls, by the call's id, for the lines an Edit changed (patchOf()). */
+  const tools = new Map();
   for (const r of await subagentRecords(file)) {
     const at = timeOf(r) || lastAt;
     lastAt = at;
@@ -804,15 +922,23 @@ async function subagentEvents(file, priced) {
     if (r.type === 'assistant') {
       const m = r.message || {};
       if (m.usage) priced(m.id || r.requestId || r.uuid || `${at}`, typeof m.model === 'string' ? m.model : '', m.usage);
+      seen(m);
       for (const b of content) {
         if (!b) continue;
         if (b.type === 'text' && b.text) out.push({ type: 'text', delta: String(b.text), at });
         else if (b.type === 'thinking' && b.thinking) out.push({ type: 'reasoning', delta: String(b.thinking), at });
-        else if (b.type === 'tool_use') out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input: b.input && typeof b.input === 'object' ? b.input : {}, at });
+        else if (b.type === 'tool_use') {
+          tools.set(String(b.id), String(b.name));
+          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input: b.input && typeof b.input === 'object' ? b.input : {}, at });
+        }
       }
     } else if (r.type === 'user' && !r.isMeta) {
-      for (const b of content) {
-        if (b && b.type === 'tool_result') out.push({ type: 'toolResult', id: String(b.tool_use_id || ''), content: resultText(b.content), isError: b.is_error === true, at });
+      const results = content.filter((b) => b && b.type === 'tool_result');
+      for (const b of results) {
+        const ev = { type: 'toolResult', id: String(b.tool_use_id || ''), content: resultText(b.content), isError: b.is_error === true, at };
+        const patch = ev.isError || results.length !== 1 ? null : patchOf(tools.get(ev.id), r.toolUseResult);
+        if (patch) ev.display = { patch };
+        out.push(ev);
       }
     }
   }
@@ -821,9 +947,9 @@ async function subagentEvents(file, priced) {
 
 /*
  * The messages the user typed, first to last: [{ messageId, text, at }], read through the whole transcript, without
- * those of the branches a rewind left (activeBranch); `upTo` and `through` as historyOf()'s.
+ * those of the branches a rewind left (activeBranch); `upTo`, `through` and the times kept in `figures` as historyOf()'s.
  */
-async function userMessagesOf(file, { upTo = '', through = '' } = {}) {
+async function userMessagesOf(file, { upTo = '', through = '', figures = null } = {}) {
   const typed = [];
   /* `through` may name a record that is not a typed message: the messages after its line are left out. */
   const last = through ? `"uuid":"${through}"` : '';
@@ -838,7 +964,7 @@ async function userMessagesOf(file, { upTo = '', through = '' } = {}) {
       typed.push({ r });
     });
   } catch (_) { /* gone */ }
-  const out = upToRecord(activeBranch(typed), upTo).map(({ r }) => ({ messageId: r.uuid || '', text: shownText(userText(contentOf(r))), at: timeOf(r) }));
+  const out = upToRecord(activeBranch(typed), upTo).map(({ r }) => ({ messageId: r.uuid || '', text: shownText(userText(contentOf(r))), at: keptTimeOf(figures, r) || timeOf(r) }));
   let at = 0;
   for (const m of out) { if (m.at) at = m.at; else m.at = at; }
   return out;
@@ -884,5 +1010,5 @@ async function recordOf(file, uuid) {
   return found;
 }
 
-module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, activeBranch, costSoFar, originOf, shownText, imagesOf, baseModel, weightOf, pricesOf, windowOf, eachLineBack,
+module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, activeBranch, costSoFar, originOf, shownText, imagesOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
   TURNS, WHOLE_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };
