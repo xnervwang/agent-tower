@@ -13,7 +13,8 @@
  *     "Changes: <title>". Its title bar's Show Latest Changes (the refreshSessionChanges command) counts them again, and
  *     Review Session Changes opens them for the conversation in front;
  *   - the prompt cache's record ('claudeCache'), from which the page tells how long the cache stays warm;
- *   - the Status, Sandbox, Skills and Plugins dialogs: /status, /sandbox, /skills and /plugin open them
+ *   - the Status, Sandbox, Skills and Plugins dialogs: /status, /sandbox, /skills and /plugin open them, and /rewind
+ *     the page's list of your messages to go back to before one of (Rewind to before…), which needs nothing from here
  *     ('claudeOpenDialog'), and the page asks for what fills them ('claudeDialog' { kind, seq }), which comes back
  *     under the same seq. The plugins come in two answers: the installed ones and the marketplaces first, then the
  *     marketplaces' other plugins, which take Claude Code a while to list;
@@ -49,6 +50,7 @@ const COMMANDS = Object.freeze([
   { name: 'sandbox', kind: 'sandbox', call: 'sandboxInfo', description: "Show the sandbox's mode, exclusions and restrictions", icon: 'shield' },
   { name: 'skills', kind: 'skills', call: 'skillsInfo', description: 'List available skills', icon: 'library' },
   { name: 'plugin', kind: 'plugins', call: '', description: 'List installed plugins and marketplaces', icon: 'extensions' },
+  { name: 'rewind', kind: 'rewind', call: '', description: 'Go back to before one of your messages', icon: 'discard' },
 ]);
 const MAX_ERROR = 2000;
 

@@ -1341,7 +1341,9 @@
      mode cards (claude-extras.js). */
   const CL = AGENT === 'Claude Code' && window.ClaudeExtras ? window.ClaudeExtras.create({ api, el, icon, tools: $('tools'), spacer: $('tools').querySelector('.spacer'),
     dock, form, input, modelBtn: modelSel, now: () => hostNow(), mode: () => (optionSels.mode ? optionSels.mode.value : ''),
-    openLink: (href) => api.postMessage({ type: 'openLink', href }), notice: (text) => showNote(text) }) : null;
+    openLink: (href) => api.postMessage({ type: 'openLink', href }), notice: (text) => showNote(text),
+    userMessages: () => userEntries.filter((u) => u.item && u.item.id).map((u) => ({ id: u.item.id, text: String(u.item.text || ''), at: u.item.at })),
+    rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }) }) : null;
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
