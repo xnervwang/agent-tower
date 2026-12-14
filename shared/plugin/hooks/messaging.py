@@ -15,7 +15,7 @@ against one set of examples. Both count code points and avoid regular expression
 differ between JavaScript and Python.
 
 request_message() writes <shared folder>/messages/<key>.json and waits for <key>.result.json, which the VS Code window
-that takes the request writes. message.py runs it for an agent whose commands name the conversation in their
+or Agent Tower's conversation host that takes the request writes. message.py runs it for an agent whose commands name the conversation in their
 environment; an agent's own tool can call it the same way.
 """
 import json
@@ -161,8 +161,8 @@ def request_message(kind, session_id, to="", text="", home=None, via="command", 
     "notReceived" and "uncertain" as deliver() gives them, "native" when the two conversations share a channel of their
     own (with "channel" and "instruction", the way to send there), or "refused" (the request was not taken further, as
     when the pair has reached its limit); for "list", "listed" with "conversations". Before any request is written, a
-    request that cannot be made is "refused". It is "untaken" when no window took the request within `wait` seconds,
-    which withdraws it, and "unclear" when a window took it and gave no answer within `claimed_wait` seconds of taking
+    request that cannot be made is "refused". It is "untaken" when neither a window nor Agent Tower's conversation host
+    took the request within `wait` seconds, which withdraws it, and "unclear" when a window took it and gave no answer within `claimed_wait` seconds of taking
     it. "failed" means the request could not be written.
     """
     def refused(why):
@@ -216,7 +216,8 @@ def request_message(kind, session_id, to="", text="", home=None, via="command", 
                 os.remove(withdrawn)
             except OSError:
                 pass
-            return {"outcome": "untaken", "reason": "no VS Code window took the request within %d seconds" % int(wait)}
+            return {"outcome": "untaken", "reason": "neither a VS Code window nor Agent Tower's conversation host took the "
+                                                    "request within %d seconds" % int(wait)}
         time.sleep(MESSAGE_POLL)
 
 
@@ -398,8 +399,9 @@ def describe(result, how):
         return ("Unclear whether %s got the message: %s. Do not send it again; check with the user if it matters."
                 % (who, reason or "no outcome came back in time"))
     if outcome == "untaken":
-        return ("Not sent: %s. A message goes through a VS Code window running Agent Tower and %s's extension."
-                % (reason, A.AGENT))
+        return ("Not sent: %s. A message needs a VS Code window running Agent Tower and the extension this conversation "
+                "runs in (Agent Tower itself for a conversation in its chat page), or Agent Tower's conversation host "
+                "running this conversation in the background." % reason)
     if outcome == "unclear":
         return "Unclear whether it was sent: %s. Do not send it again." % reason
     return "Not sent: %s." % (reason or "the request failed")

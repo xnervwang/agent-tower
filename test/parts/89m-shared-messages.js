@@ -177,7 +177,7 @@ cases = [
   {'outcome': 'refused', 'reason': 'the message is empty'},
   {'outcome': 'notReceived', 'reason': 'it is waiting for approval of bash in its window'},
   {'outcome': 'uncertain', 'to': 'codex:a', 'title': 'Alpha', 'reason': ''},
-  {'outcome': 'untaken', 'reason': 'no VS Code window took the request within 15 seconds'},
+  {'outcome': 'untaken', 'reason': "neither a VS Code window nor Agent Tower's conversation host took the request within 15 seconds"},
   {'outcome': 'unclear', 'reason': 'a VS Code window took the request but gave no answer within 50 seconds'},
 ]
 print(json.dumps([M.describe(c, how) for c in cases]))`);
@@ -195,9 +195,25 @@ print(json.dumps([M.describe(c, how) for c in cases]))`);
       'Not sent: the message is empty.',
       'Not sent: it is waiting for approval of bash in its window.',
       'Unclear whether "Alpha" (codex:a) got the message: no outcome came back in time. Do not send it again; check with the user if it matters.',
-      'Not sent: no VS Code window took the request within 15 seconds. A message goes through a VS Code window running Agent Tower and Claude Code\'s extension.',
+      'Not sent: neither a VS Code window nor Agent Tower\'s conversation host took the request within 15 seconds. A message needs a VS Code '
+        + 'window running Agent Tower and the extension this conversation runs in (Agent Tower itself for a conversation in its chat page), or '
+        + 'Agent Tower\'s conversation host running this conversation in the background.',
       'Unclear whether it was sent: a VS Code window took the request but gave no answer within 50 seconds. Do not send it again.',
     ], 'each answer is put to the model in a sentence or two, the list with how to reach each conversation');
+    /* What a request nobody takes says, from each agent's copy: Agent Tower's chat pages are the extension of their own
+       conversations, and its conversation host takes requests too, so no other agent's extension is asked for. */
+    const untakenSaid = {};
+    for (const agent of ['claude', 'codex', 'opencode']) {
+      untakenSaid[agent] = py(agent, `
+import json
+import messaging as M
+import plan_agent as A
+got = M.request_message('list', A.EXAMPLE_SESSION_ID, home=${JSON.stringify(tmp(`messages-untaken-${agent}`))}, wait=0.2)
+print(json.dumps([got['outcome'], M.describe(got, 'message.py send --to %s')]))`);
+    }
+    eq(Object.values(untakenSaid).map(([outcome, said]) => [outcome, /conversation host/.test(said), /(Claude Code|Codex|OpenCode)'s extension/.test(said)]),
+      [['untaken', true, false], ['untaken', true, false], ['untaken', true, false]],
+      'in each agent\'s copy a request nobody takes says that neither a window nor the conversation host took it, and asks for no agent\'s own extension');
   }
 
   /* ── The Python and the core together ── */
