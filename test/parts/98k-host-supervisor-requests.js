@@ -1,0 +1,145 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What the conversation host does with a Claude Code supervisor's requests (src/agent-host/host-supervisors.js), with a
+ * stand-in for the host's moduleApi and its own call always confirmed:
+ *   - resume: a conversation the host has open whose tab the user closed (no window attached) is opened in a window and
+ *     given the message; one a window shows is refused, naming that window;
+ *   - send: a message to a conversation no window shows has a window show it first; one shown goes straight in;
+ *   - open: refused while no window has the folder as its first folder, with nothing started; carried out once one has;
+ *   - archive: a conversation at work, waiting for the user or running background work is left with its reason, the
+ *     others go to a window;
+ *   - a request only the user may make is refused when the latest message typed in the supervisor is one Agent Tower
+ *     typed there for someone else (src/supervisors/typed.js), and carried out once the user has typed after it.
+ */
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const SUP = '5a000000-0000-4000-8000-0000000000a1';
+const M = '5a000000-0000-4000-8000-0000000000b2';
+const IDLE = '5a000000-0000-4000-8000-0000000000c3';
+
+module.exports = async ({ eq, tmp, root, wait }) => {
+  const { createHostSupervisors } = require(path.join(root, 'src', 'agent-host', 'host-supervisors.js'));
+  const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
+  const typed = require(path.join(root, 'src', 'supervisors', 'typed.js'));
+  const until = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await wait(25); } };
+
+  const shared = tmp('host-sup-requests');
+  const dir = path.join(shared, 'supervisors');
+  const project = tmp('host-sup-project');
+  const other = tmp('host-sup-other');
+  const listeners = new Set();
+  const log = { delivered: [], actions: [], opened: [], created: [] };
+  /* Host records by host key: attached is how many windows have a chat page of it open. */
+  const recs = new Map([[`claude:${SUP}`, { attached: 1 }], [`claude:${M}`, { attached: 0 }], [`claude:${IDLE}`, { attached: 1 }]]);
+  const rows = new Map([SUP, M, IDLE].map((id) => [id, { key: id, sourceId: 'claude-code', sessionId: id, engine: 'claude', title: id === SUP ? 'Lead' : id.slice(-3),
+    cwd: project, activity: 'stopped', running: true, lastUserAt: 0, lastActiveAt: 0, plan: '', open: true, shown: true, supervises: true }]));
+  const api = {
+    onEvent(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
+    hostKeyOf: (sourceId, sessionId) => (sourceId === 'claude-code' && sessionId ? `claude:${sessionId}` : ''),
+    engineOfSource: (s) => (s === 'claude-code' ? 'claude' : ''),
+    sourceIdOf: () => 'claude-code',
+    sessions: () => [...rows.values()].map((r) => ({ ...r })),
+    record: (hk) => { const r = recs.get(hk); return r ? { key: hk, id: hk.slice(7), engine: 'claude', cwd: project, status: 'idle', state: 'stopped', attached: r.attached } : null; },
+    open: async (id) => { log.opened.push(id); recs.set(`claude:${id}`, { attached: 0 }); return { key: `claude:${id}`, id }; },
+    create: async (folder) => { const id = crypto.randomUUID(); log.created.push(folder); recs.set(`claude:${id}`, { attached: 0 }); return { key: `claude:${id}`, id, engine: 'claude' }; },
+    deliver: async (hk, text) => { log.delivered.push([hk, text]); return { outcome: 'submitted', reason: '' }; },
+    windowAction: async (name, args) => {
+      log.actions.push([name, args]);
+      if (name === 'archive') return { outcome: 'done', reason: '', results: args.sessionIds.map((id) => ({ sessionId: id, outcome: 'archived', reason: '' })) };
+      return { outcome: 'opened', reason: '' };
+    },
+    rename: async () => ({ outcome: 'done' }), close: () => true, setModel: async () => ({ outcome: 'set' }),
+    handle: () => ({ dispose() {} }),
+  };
+  const sup = createHostSupervisors(api, { checks: { confirm: async () => true, forget() {} }, engines: ['claude'], shared, passMs: 3600000, log: () => {} });
+  await sup.start();
+  const svc = sup.service();
+  table.setManaged(SUP, [M, IDLE], { [M]: 'b2', [IDLE]: 'c3' }, { dir, title: 'Lead', now: Date.now() });
+  await svc.pass();
+
+  /* A window's entry beside the table, as src/supervisors/window.js writes it; another live process stands for the window. */
+  const windowEntry = (folders, sessions) => {
+    fs.mkdirSync(path.join(dir, 'windows'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'windows', `${process.ppid}.json`), JSON.stringify({ at: Date.now(), pid: process.ppid, name: 'budget - project', folders, sessions }));
+  };
+  const ask = async (req) => {
+    const id = crypto.randomUUID();
+    const term = (table.state(dir).leads[req.to] || {}).term;
+    fs.writeFileSync(path.join(dir, 'relay', `${id}.v4.json`), JSON.stringify(Object.assign({ id, at: Date.now(), seq: 1, steward: SUP, term, caller: SUP, via: 'command' }, req)));
+    await svc.take();
+    try { return JSON.parse(fs.readFileSync(path.join(dir, 'relay', `${id}.result.json`), 'utf8')); } catch (_) { return null; }
+  };
+  const SCRIPT = 'steward-relay.py';
+  const resume = (to, text) => ask({ action: 'resume', to, text, call: { tool: SCRIPT, text, to } });
+  const send = (to, text) => ask({ action: 'send', to, text, call: { tool: 'supervise_relay', text, to, action: 'send', asked: false } });
+
+  try {
+    /* ── resume ── */
+    windowEntry([project], [SUP, IDLE]);
+    const r1 = await resume(M, 'Pick it up again.');
+    eq([r1 && r1.outcome, r1 && r1.opened, log.opened, log.delivered.map(([k]) => k), log.actions.map(([n, a]) => [n, a.sessionId])],
+      ['submitted', true, [], [`claude:${M}`], [['openHere', M]]],
+      'a conversation the host has open with no window attached, its tab closed, is resumed: a window is asked to show it and it gets the message');
+    log.delivered.length = 0; log.actions.length = 0;
+    const r2 = await resume(IDLE, 'Again.');
+    eq([r2 && r2.outcome, r2 && r2.reason, log.delivered.length, log.actions.length],
+      ['refused', 'it is already open in the VS Code window "budget - project"; a plain send reaches it there while this supervisor leads it', 0, 0],
+      'one a window shows is refused, naming the window that shows it');
+
+    /* ── send ── */
+    recs.get(`claude:${M}`).attached = 0;
+    log.delivered.length = 0; log.actions.length = 0;
+    const s1 = await send(M, 'Check the totals.');
+    eq([s1 && s1.outcome, log.actions.map(([n, a]) => [n, a.sessionId, a.folder]), log.delivered.map(([k, t]) => [k, t.split('\n').pop()])],
+      ['submitted', [['openHere', M, project]], [[`claude:${M}`, 'Check the totals.']]],
+      'a message to a conversation no window shows has a window whose first folder is its folder show it, then reaches it');
+    recs.get(`claude:${M}`).attached = 1;
+    log.delivered.length = 0; log.actions.length = 0;
+    const s2 = await send(M, 'And this.');
+    eq([s2 && s2.outcome, log.actions.length, log.delivered.length], ['submitted', 0, 1], 'one a window shows gets it without being shown again');
+
+    /* ── open ── */
+    const open = (folder, text) => ask({ action: 'open', to: folder, text, temp: false, call: { tool: SCRIPT, text, folder, temp: false } });
+    const o1 = await open(other, 'Start the report.');
+    eq([o1 && o1.outcome, /no VS Code window has .* as its first folder/.test((o1 && o1.reason) || ''), log.created],
+      ['refused', true, []], 'a new conversation is not started in a folder no window has as its first folder');
+    windowEntry([other], [SUP]);
+    const o2 = await open(other, 'Start the report.');
+    eq([o2 && o2.outcome, log.created], ['submitted', [other]], 'it is started once a window has that folder first');
+
+    /* ── archive ── */
+    rows.get(M).activity = 'working';
+    rows.get(SUP).lastUserAt = Date.now();
+    await svc.pass();
+    log.actions.length = 0;
+    const a2 = await ask({ action: 'archive', to: M, ids: [M, IDLE], text: '', call: { tool: SCRIPT, text: '', ids: `${M} ${IDLE}` } });
+    eq([a2 && a2.outcome, (a2 && a2.results || []).map((r) => [r.sessionId, r.outcome, r.reason]), log.actions.map(([n, a]) => [n, a.sessionIds])],
+      ['submitted', [[M, 'refused', 'it is working; archive it once it has stopped'], [IDLE, 'archived', '']], [['archive', [IDLE]]]],
+      'a conversation at work is not archived, with its reason, and the idle one is');
+    rows.get(M).activity = 'stopped';
+
+    /* ── a request only the user may make, after a text typed there for someone else ── */
+    const answer = 'Stop managing the conversation b2.';
+    const typedIn = (text) => { for (const fn of listeners) fn({ key: `claude:${SUP}`, id: SUP, engine: 'claude', ev: { type: 'userMessage', text, at: Date.now() } }); };
+    typed.noteTyped(dir, answer);
+    typedIn(answer);
+    rows.get(SUP).lastUserAt = Date.now();
+    await svc.pass();
+    const drop = () => ask({ action: 'drop', to: IDLE, text: '', call: { op: 'drop', key: IDLE, value: '' } });
+    const d1 = await drop();
+    eq([d1 && d1.outcome, /the latest message there does not count: Agent Tower typed it into this conversation/.test((d1 && d1.reason) || ''), table.read(dir)[SUP].manages.includes(IDLE)],
+      ['refused', true, true], 'a list change is refused when the latest message there is one Agent Tower typed for someone else, as an Answer view answer');
+    typedIn('Stop managing c3, please.');
+    const d2 = await until(async () => { const r = await drop(); return r && r.outcome === 'submitted' ? r : null; }, 3000);
+    eq([d2 && d2.outcome, table.read(dir)[SUP].manages.includes(IDLE)], ['submitted', false], 'and carried out once the user has typed there after it');
+    eq([typed.typedForOthers(dir, answer), typed.typedForOthers(dir, 'Never typed for anyone.')], [true, false], 'the record holds the texts typed for others alone');
+  } finally {
+    sup.dispose();
+  }
+};
