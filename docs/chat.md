@@ -20,6 +20,10 @@ Start one with **New OpenCode Conversation**, **New Claude Code Conversation** o
 
 In the Conversations sidebar, right-click any Claude Code or Codex row and choose `Open in Agent Tower Chat` to open the conversation in a chat tab. This also works for conversations from Claude Code Plus or Codex Plus. Without the corresponding Plus extension, the sidebar still lists that agent's conversations and opens them in chat tabs.
 
+By default, a new chat tab opens in an editor group that already has chat tabs, or in the first group if none has chat tabs. Agent Tower does not create or lock a group by default. If you turn on `agentTower.chat.lockEditorGroups` (off by default), Agent Tower first looks for a group containing only chat tabs, then for an empty group; if it finds neither, it creates a group beside your active group.
+
+With `agentTower.chat.lockEditorGroups` on, Agent Tower locks the group it uses for the new tab so files you open go to other groups. Turn on `agentTower.chat.openSessionsInActiveGroup` (off by default) to open a conversation you select in the Conversations sidebar or the history list in your active editor group. If the conversation already has a chat tab, Agent Tower brings that tab to the front regardless of either setting.
+
 Your chat tab cannot run a Claude Code or Codex conversation while another process has it open. The conversation may be open in the agent's own panel, a terminal running the agent, `codex exec`, or another VS Code window. For Claude Code, the tab says `This conversation is open in <where>. Close it there to continue it here.`
 
 For Codex, you can read the conversation history. The message box is dimmed and does not accept input. Above the history, a banner says `Open in <where>. This tab opens it here once it is closed there.` The tab opens the conversation automatically when the other process closes it. If Agent Tower cannot tell which process has it open, the banner says only `Open in another Codex process.` In either case, you can click `Retry` in the banner to try again. For either agent, selecting the conversation again from a list or with **Open Conversation** retries it in its tab.
@@ -54,6 +58,7 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - The subagent filter under the message box shows all rows, only the main agent's (**Main**), or one subagent's.
 - Hover over or focus the context ring under the message box to see how much of the context window is in use and how much is left before the agent compacts on its own. **Compact now** compacts the conversation when its agent has a compact command.
 - A turn the agent began on its own starts with a line that names what began it: the background task that ended, the subagent that handed back its report, a scheduled prompt, or a message from another conversation.
+- Right-click a web link in a reply and choose **Open in Integrated Browser** to open it in VS Code's integrated browser (or its Simple Browser if your version has no integrated browser). For a file link, choose **Reveal in Explorer View** to show the file in the Explorer, or use **Copy Link** on either kind of link to copy it. To quote words from a reply, select them, right-click the selection, and choose **Quote Reply Text** to put them in the message box with `> ` before each line. Right-click elsewhere on the page and choose **Add to Group...** to add an unarchived conversation to a group in the Conversations sidebar: pick an existing group or choose **New Group...** and type a name.
 
 ## Conversations in the background
 
