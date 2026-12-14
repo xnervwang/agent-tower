@@ -14,10 +14,18 @@
  *   /feedback    Codex's Share feedback dialog. Sending puts the report, the conversation and maybe Codex's logs on
  *                OpenAI's servers, so the host asks the user once more before sendFeedback; Save locally… keeps the same
  *                report in a ZIP file (saveFeedback)
+ *   speeds       with a ChatGPT or Amazon Bedrock sign-in, a slash command for each speed the model offers (/fast,
+ *                /ultrafast: serviceTiers), which turns it on, or off again when it is on, and the Speed rows of the
+ *                model popup
+ *   /persistent  Persistent mode, while a model Codex offers takes the "persistent" effort (persistentModels): the
+ *                conversation's own model when it does, or the only one, else the one the user picks
+ *   the banner   of a model Codex is retiring, when its replacement is one the account can use (modelUpgrade), read
+ *                again each time the conversation's model changes
  *
- * The page asks with 'codexSkills', 'codexPlugins' and 'codexFeedback' and hears 'codexSkills', 'codexPlugins',
- * 'codexStatus', 'codexFeedbackOpen', 'codexFeedbackDone' and 'codexStale' (Codex's skills or plugins changed, so a
- * list it holds is to be read again).
+ * The page says 'codexReady' once it has loaded, asks with 'codexSkills', 'codexPlugins', 'codexFeedback' and
+ * 'codexSpeed', and hears 'codexSkills',
+ * 'codexPlugins', 'codexStatus', 'codexFeedbackOpen', 'codexFeedbackDone', 'codexStale' (Codex's skills or plugins
+ * changed, so a list it holds is to be read again), 'codexSpeeds' and 'codexUpgrade'.
  */
 const path = require('path');
 
@@ -31,6 +39,9 @@ const FEEDBACK_KINDS = Object.freeze([
   { id: 'safety_check', label: 'Safety check' }, { id: 'research-failure', label: 'Research failure' }, { id: 'other', label: 'Other' },
 ]);
 const SEND = 'Send to OpenAI';
+/* The page's own command names, which a speed does not take. */
+const TAKEN = new Set(['new', 'history', 'rename', 'fork', 'archive', 'goal', 'mcp', 'settings', 'status', 'feedback', 'persistent', 'compact']);
+const PERSISTENT = Object.freeze({ name: 'persistent', description: 'Persistent mode: keep working on long-running tasks', icon: 'sync' });
 
 const str = (v, max = MAX_TEXT) => (typeof v === 'string' ? v.slice(0, max) : '');
 const oneLine = (v) => str(v, 2000).replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
@@ -94,6 +105,31 @@ function statusForPage(st) {
   };
 }
 
+/* The slash commands for the speeds of serviceTiers()'s answer `st`, as Codex's composer offers them: each named by its
+   id, its description saying how to turn it off while it is the one in use. */
+function speedCommands(st) {
+  if (!st || st.available !== true || !Array.isArray(st.tiers)) return [];
+  return st.tiers.filter((t) => t && /^[a-z][a-z0-9_-]{0,31}$/i.test(String(t.id || '')) && !TAKEN.has(String(t.id).toLowerCase())).map((t) => ({
+    name: String(t.id).toLowerCase(), icon: 'zap',
+    description: t.id === st.selected ? `Turn off ${str(t.name, 80) || t.id} and return to standard speed` : str(t.description, 200) || `${str(t.name, 80) || t.id} speed`,
+  }));
+}
+
+/* What the page's Speed rows show: Standard, then each speed, and which is in use. */
+function speedsForPage(st) {
+  if (!st || st.available !== true || !Array.isArray(st.tiers) || !st.tiers.length) return { available: false, tiers: [], selected: null };
+  return { available: true, selected: str(st.selected, 80) || null,
+    tiers: st.tiers.filter((t) => t && str(t.id, 80)).map((t) => ({ id: str(t.id, 80), name: str(t.name, 80) || str(t.id, 80), description: str(t.description, 200) })) };
+}
+
+/* modelUpgrade()'s answer for the page's banner, every field checked; null for none. */
+function upgradeForPage(u) {
+  if (!u || typeof u !== 'object' || !u.replacement || !str(u.replacement.model, 200)) return null;
+  return { model: str(u.model, 200), modelName: str(u.modelName, 200) || str(u.model, 200), replacement: { model: str(u.replacement.model, 200),
+    displayName: str(u.replacement.displayName, 200) || str(u.replacement.model, 200) }, retirementAt: Number.isFinite(u.retirementAt) ? u.retirementAt : null,
+  hasRetired: u.hasRetired === true };
+}
+
 /* The fields of the page's 'codexFeedback' that the engine takes, or { error } for one it does not. */
 function feedbackOf(msg, kinds = FEEDBACK_KINDS) {
   const classification = str(msg && msg.classification, 40);
@@ -115,7 +151,7 @@ function feedbackFileName(now = Date.now()) {
  * while it has not started); `post(msg)` posts to the page; `vscode` gives the confirmation and the save dialog.
  * Returns { pageCommands(), runs(name), run(name), onMessage(msg), dispose() }.
  */
-function createCodexComposer({ conversation, engine, post, vscode, log = () => {}, now = Date.now } = {}) {
+function createCodexComposer({ conversation, engine, post, vscode, log = () => {}, now = Date.now, onCommands = () => {} } = {}) {
   const sid = () => String((conversation && conversation.id) || '');
   const cwd = () => String((conversation && conversation.cwd) || '');
   const codex = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
@@ -123,8 +159,10 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   const say = (msg) => { try { post(msg); } catch (_) { /* the page has gone */ } };
   let disposed = false;
 
-  /* Codex says its skills changed, or a plugin was switched: the page reads its list again when it next shows it. */
+  /* Codex says its skills changed, or a plugin was switched: the page reads its list again when it next shows it. A
+     speed or the account changed: the speeds and Persistent mode are read again. */
   let off = null;
+  let offAccount = null;
   const follow = () => {
     if (off || disposed) return;
     const e = codex();
@@ -133,9 +171,90 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       off = e.onDidChangeCodexSettings((ev) => {
         const what = ev && ev.what;
         if (what === 'skills' || what === 'plugins') say({ type: 'codexStale', what });
+        if (what === 'serviceTier' || what === 'account') readOffers();
       });
     } catch (_) { off = null; }
+    try { if (typeof e.onDidChangeAccountInfo === 'function') offAccount = e.onDidChangeAccountInfo(() => readOffers()); } catch (_) { offAccount = null; }
   };
+
+  /* What only some sign-ins and models have: the speeds, the models of Persistent mode, the retiring model's banner. */
+  let speeds = null;
+  let persistent = [];
+  let reading = null;
+  let again = false;
+  const commandsKey = () => JSON.stringify([speedCommands(speeds), persistent.length > 0]);
+  async function readOffers() {
+    if (disposed) return;
+    if (reading) { again = true; return; }
+    const e = codex();
+    if (!e) return;
+    const before = commandsKey();
+    reading = (async () => {
+      const o = { sessionId: sid() };
+      if (typeof e.serviceTiers === 'function') speeds = await e.serviceTiers(o).catch((err) => { log(`speeds of ${sid()}: ${messageOf(err)}`); return null; });
+      if (typeof e.persistentModels === 'function') {
+        const r = await e.persistentModels(o).catch(() => null);
+        persistent = r && Array.isArray(r.models) ? r.models.filter((m) => m && str(m.model, 200)) : [];
+      }
+      say({ type: 'codexSpeeds', ...speedsForPage(speeds) });
+    })();
+    try { await reading; } finally { reading = null; }
+    if (!disposed && commandsKey() !== before) { try { onCommands(); } catch (_) { /* the page has gone */ } }
+    if (again) { again = false; readOffers(); }
+  }
+  let upgradeOf = null;
+  async function readUpgrade() {
+    const e = codex();
+    const model = String((conversation && typeof conversation.getModel === 'function' && conversation.getModel()) || '');
+    if (disposed || !e || typeof e.modelUpgrade !== 'function' || model === upgradeOf) return;
+    upgradeOf = model;
+    const u = await e.modelUpgrade({ sessionId: sid() }).catch(() => null);
+    if (!disposed && upgradeOf === model) say({ type: 'codexUpgrade', upgrade: upgradeForPage(u) });
+  }
+  /* The conversation's model changed: its banner and its place in Persistent mode are read again. */
+  let offConv = null;
+  if (conversation && typeof conversation.on === 'function') {
+    try {
+      const o = conversation.on((ev) => {
+        if (ev && (ev.type === 'ui.model' || ev.type === 'turnStart' || ev.type === 'options')) {
+          const model = String((typeof conversation.getModel === 'function' && conversation.getModel()) || '');
+          if (model !== upgradeOf) { readUpgrade(); readOffers(); }
+        }
+      });
+      offConv = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;
+    } catch (_) { offConv = null; }
+  }
+
+  async function setSpeed(tier) {
+    const e = codex();
+    if (!e || typeof e.setServiceTier !== 'function') return;
+    const st = speeds && Array.isArray(speeds.tiers) ? speeds.tiers.find((t) => t.id === tier) : null;
+    try {
+      await e.setServiceTier({ sessionId: sid(), tier: tier || null });
+      say({ type: 'note', text: tier ? `${(st && st.name) || tier} speed is on for Codex: its conversations use it from their next turn.` : 'Codex is back to standard speed.' });
+    } catch (err) {
+      say({ type: 'note', text: `Codex did not change its speed: ${messageOf(err)}` });
+    }
+    await readOffers();
+  }
+
+  async function usePersistent() {
+    if (typeof conversation.usePersistent !== 'function') return;
+    const list = persistent;
+    let model;
+    if (list.length > 1 && !list.some((m) => m.current)) {
+      const pick = await vscode.window.showQuickPick(list.map((m) => ({ label: str(m.displayName, 200) || m.model, description: m.model, model: m.model })),
+        { placeHolder: 'The model to put this conversation on for Persistent mode' });
+      if (!pick) return;
+      model = pick.model;
+    }
+    try {
+      const on = await (model ? conversation.usePersistent(model) : conversation.usePersistent());
+      say({ type: 'note', text: `Persistent mode is on: ${on}, with the persistent effort.` });
+    } catch (err) {
+      say({ type: 'note', text: messageOf(err) });
+    }
+  }
 
   async function listSkills(seq) {
     follow();
@@ -228,26 +347,40 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       const list = [];
       if (has('statusInfo')) list.push({ name: 'status', description: 'Show the conversation ID, context usage and rate limits', icon: 'pulse' });
       if (has('sendFeedback')) list.push({ name: 'feedback', description: 'Share feedback with OpenAI about this conversation', icon: 'feedback' });
+      list.push(...speedCommands(speeds));
+      if (persistent.length && typeof conversation.usePersistent === 'function') list.push({ ...PERSISTENT });
       return list;
     },
-    runs: (name) => name === 'status' || name === 'feedback',
+    runs: (name) => name === 'status' || name === 'feedback' || name === PERSISTENT.name || speedCommands(speeds).some((c) => c.name === name),
     run(name) {
       if (name === 'status') return showStatus();
       if (name === 'feedback') return openFeedback();
+      if (name === PERSISTENT.name) return usePersistent();
+      const tier = speeds && Array.isArray(speeds.tiers) ? speeds.tiers.find((t) => String(t.id).toLowerCase() === name) : null;
+      if (tier) return setSpeed(speeds.selected === tier.id ? null : tier.id);
       return undefined;
     },
     /* True for a message of this part's, which it takes. */
     onMessage(msg) {
       if (!msg || typeof msg.type !== 'string' || disposed) return false;
       const seq = Number(msg.seq) || 0;
+      /* The page has loaded: what the sign-in and the model offer is read, and sent to it. */
+      if (msg.type === 'codexReady') { follow(); readOffers(); upgradeOf = undefined; readUpgrade(); return true; }
       if (msg.type === 'codexSkills') { listSkills(seq); return true; }
       if (msg.type === 'codexPlugins') { listPlugins(seq); return true; }
       if (msg.type === 'codexFeedback') { feedback(msg); return true; }
+      if (msg.type === 'codexSpeed') {
+        const tier = typeof msg.tier === 'string' && msg.tier ? msg.tier : null;
+        if (!tier || (speeds && Array.isArray(speeds.tiers) && speeds.tiers.some((t) => t.id === tier))) setSpeed(tier);
+        return true;
+      }
       return false;
     },
     dispose() {
       disposed = true;
       if (off) { try { off.dispose(); } catch (_) { /* gone */ } off = null; }
+      if (offAccount) { try { offAccount.dispose(); } catch (_) { /* gone */ } offAccount = null; }
+      if (offConv) { try { offConv(); } catch (_) { /* gone */ } offConv = null; }
     },
   };
 }
@@ -265,4 +398,5 @@ function mentionsOf(list) {
   return out;
 }
 
-module.exports = { createCodexComposer, skillsForPage, pluginsForPage, statusForPage, feedbackOf, feedbackFileName, skillTitle, mentionsOf, FEEDBACK_KINDS, SEND };
+module.exports = { createCodexComposer, skillsForPage, pluginsForPage, statusForPage, feedbackOf, feedbackFileName, skillTitle, mentionsOf, speedCommands,
+  speedsForPage, upgradeForPage, FEEDBACK_KINDS, SEND, PERSISTENT };

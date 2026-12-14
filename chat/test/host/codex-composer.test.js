@@ -107,3 +107,20 @@ test('a Codex chat tab gets the part and its commands', () => {
   assert.match(INDEX, /if \(cxComposer && cxComposer\.runs\(name\)\) return cxComposer\.run\(name\);/);
   assert.match(INDEX, /if \(cxComposer\) cxComposer\.dispose\(\);/, 'and lets go of it with the tab');
 });
+
+test('each speed is a slash command named by its id, the one in use saying how to turn it off', () => {
+  const st = { available: true, selected: 'fast', tiers: [{ id: 'fast', name: 'Fast', description: '1.5x speed' }, { id: 'ultrafast', name: 'Ultrafast', description: '' },
+    { id: 'status', name: 'Clash' }, { id: 'bad id', name: 'Bad' }] };
+  assert.deepEqual(X.speedCommands(st).map((c) => [c.name, c.description]), [['fast', 'Turn off Fast and return to standard speed'], ['ultrafast', 'Ultrafast speed']],
+    'a speed named as one of the page\'s commands, or not as a command, is left out');
+  assert.deepEqual(X.speedCommands({ ...st, available: false }), [], 'none without a sign-in that has speeds');
+  assert.deepEqual(X.speedsForPage(st).tiers.map((t) => t.id), ['fast', 'ultrafast', 'status', 'bad id']);
+  assert.deepEqual(X.speedsForPage({ available: true, tiers: [] }), { available: false, tiers: [], selected: null });
+});
+
+test('the banner gets the retiring model and its replacement, or nothing', () => {
+  assert.deepEqual(X.upgradeForPage({ model: 'gpt-test', modelName: 'GPT Test', replacement: { model: 'gpt-next', displayName: 'GPT Next' }, retirementAt: 5, hasRetired: false }),
+    { model: 'gpt-test', modelName: 'GPT Test', replacement: { model: 'gpt-next', displayName: 'GPT Next' }, retirementAt: 5, hasRetired: false });
+  assert.equal(X.upgradeForPage(null), null);
+  assert.equal(X.upgradeForPage({ model: 'x', replacement: {} }), null);
+});

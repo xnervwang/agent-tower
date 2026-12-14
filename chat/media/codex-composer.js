@@ -5,7 +5,8 @@
 'use strict';
 /*
  * What a Codex conversation's page adds to its message box, as Codex's own page has it: the `$` list of skills, the
- * Plugins group of the "+" menu, the /status box and the Share feedback dialog. The host's side is
+ * Plugins group of the "+" menu, the /status box, the Share feedback dialog, the Speed rows of the model popup, the
+ * banner of a retiring model and the card of a connector or plugin Codex suggests. The host's side is
  * chat/src/host/codex-composer.js. The page loads it as window.CodexComposer; chat.js creates it for a Codex page
  * only, and asks it for the rows of the `$` and "+" menus, which it draws in its own list over the message box.
  *
@@ -153,6 +154,29 @@
   /* Whether the Share feedback dialog can be sent: a kind picked and the required details given. */
   const feedbackReady = (kind, reason) => !!kind && !!String(reason || '').trim();
 
+  /* The conversation's options with Codex's persistent effort named as its composer names it. */
+  function namedOptions(options) {
+    return (Array.isArray(options) ? options : []).map((o) => (o && o.id === 'effort' && Array.isArray(o.values)
+      ? { ...o, values: o.values.map((v) => (v && v.value === 'persistent' && (!v.name || v.name === v.value) ? { ...v, name: 'Persistent' } : v)) } : o));
+  }
+
+  /* The title of a retiring model's banner, as Codex's composer words it. */
+  function upgradeTitle(u, now = Date.now()) {
+    if (!u) return '';
+    if (u.hasRetired || (u.retirementAt && u.retirementAt <= now)) return `${u.modelName} was retired`;
+    if (u.retirementAt) return `${u.modelName} retires on ${new Date(u.retirementAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`;
+    return `${u.modelName} is retiring`;
+  }
+
+  /* What a suggestion card's buttons say, as Codex's composer has them: the button that opens where it is installed or
+     connected, and the line after it. */
+  function suggestionWords(sg) {
+    const name = sg && sg.name ? sg.name : 'it';
+    const open = sg && sg.action === 'enable' ? 'Enable' : sg && sg.kind === 'plugin' ? 'Install' : 'Connect';
+    const after = sg && sg.kind === 'plugin' ? `Click Continue when you're done installing the ${name} plugin` : `Click Continue when you're done connecting ${name}`;
+    return { open, after, title: sg && sg.kind === 'plugin' ? `Codex suggests the ${name} plugin` : `Codex suggests connecting ${name}` };
+  }
+
   /* ---------- the page part ---------- */
 
   /*
@@ -170,6 +194,7 @@
     let pluginsSeq = 0;
     let pluginsAsked = 0;
     let picked = [];
+    let speeds = { available: false, tiers: [], selected: null };
 
     const askSkills = () => {
       if (skillsAsked && skillsAsked === skillsSeq) return;
@@ -230,6 +255,102 @@
       if (!m) return null;
       if (!picked.some((x) => x.kind === m.kind && x.path === m.path)) picked.push({ kind: m.kind, name: m.name, path: m.path });
       return insertAt(text, menu.token, tokenOf(m));
+    }
+
+    /* ---- the model popup's Speed rows ---- */
+
+    /* Standard and each speed, the one in use checked, drawn with chat.js's own rows (`row(cls, name, desc, data,
+       current)`); none without a sign-in that has speeds. */
+    function speedRows(row) {
+      if (!speeds.available || !speeds.tiers.length) return [];
+      return [el('div', 'model-group-label', 'Speed'), row('model-action speed', 'Standard', 'Default speed', { action: 'speed', tier: '' }, !speeds.selected),
+        ...speeds.tiers.map((t) => row('model-action speed', t.name, t.description, { action: 'speed', tier: t.id }, speeds.selected === t.id))];
+    }
+
+    /* ---- the banner of a retiring model ---- */
+
+    let banner = null;
+    const dismissed = () => { const st = api.getState() || {}; return Array.isArray(st.cxUpgradeDismissed) ? st.cxUpgradeDismissed : []; };
+    function showUpgrade(u) {
+      if (banner) banner.remove();
+      banner = null;
+      if (!u || dismissed().includes(`${u.model}>${u.replacement.model}`)) return;
+      const box = el('div', 'cx-upgrade');
+      box.setAttribute('role', 'status');
+      const text = el('div', 'cx-upgrade-text');
+      text.append(el('div', 'cx-upgrade-title', upgradeTitle(u)), el('div', 'cx-upgrade-desc', `This conversation will automatically switch to ${u.replacement.displayName}`));
+      const now = el('button', 'primary', 'Switch now');
+      now.type = 'button';
+      now.addEventListener('click', () => api.postMessage({ type: 'setModel', id: `codex/${u.replacement.model}` }));
+      const x = el('button', 'cx-icon-btn');
+      x.type = 'button';
+      x.title = 'Dismiss';
+      x.setAttribute('aria-label', 'Dismiss model upgrade banner');
+      x.append(icon('close'));
+      x.addEventListener('click', () => {
+        const st = api.getState() || {};
+        api.setState({ ...st, cxUpgradeDismissed: [...dismissed(), `${u.model}>${u.replacement.model}`].slice(-20) });
+        showUpgrade(null);
+      });
+      box.append(icon('info'), text, now, x);
+      deps.dock.insertBefore(box, deps.form);
+      banner = box;
+    }
+
+    /* ---- a connector or plugin Codex suggests ---- */
+
+    /* Draws question `item`, which carries a `suggestion`, as Codex's suggestion card: the name and why, a button that
+       opens where it is installed or connected, then Continue; Not now declines. */
+    function createSuggestion(entry, item) {
+      const sg = item.suggestion;
+      const words = suggestionWords(sg);
+      entry.item = item;
+      entry.suggestionCard = true;
+      entry.el = el('div', 'question cx-suggestion');
+      const meta = el('div', 'meta');
+      entry.time = el('span', 'time');
+      meta.append(entry.time);
+      entry.heading = el('div', 'perm-title');
+      entry.heading.append(el('span', 'perm-label', 'Suggestion'), el('span', 'perm-summary', words.title));
+      const reason = el('div', 'cx-suggestion-reason', sg.reason || '');
+      entry.hint = el('div', 'prompt-hint', '');
+      entry.result = el('div', 'perm-result');
+      entry.errors = el('div', 'q-errors');
+      entry.actions = el('div', 'perm-actions');
+      entry.open = el('button', 'primary', words.open);
+      entry.open.type = 'button';
+      entry.open.hidden = !sg.installUrl;
+      entry.submit = el('button', sg.installUrl ? '' : 'primary', 'Continue');
+      entry.submit.type = 'button';
+      entry.cancel = el('button', '', 'Not now');
+      entry.cancel.type = 'button';
+      const answer = (action) => {
+        if (entry.sent || (entry.item && entry.item.decision)) return;
+        entry.sent = true;
+        entry.submit.disabled = true;
+        entry.cancel.disabled = true;
+        api.postMessage({ type: 'question', requestId: entry.item.requestId, action, values: {} });
+      };
+      entry.open.addEventListener('click', () => {
+        api.postMessage({ type: 'openLink', href: entry.item.suggestion.installUrl });
+        entry.hint.textContent = words.after;
+        entry.submit.classList.add('primary');
+        entry.open.classList.remove('primary');
+      });
+      entry.submit.addEventListener('click', () => answer('accept'));
+      entry.cancel.addEventListener('click', () => answer('decline'));
+      entry.actions.append(entry.open, entry.submit, entry.cancel);
+      entry.el.append(meta, entry.heading, reason, entry.result, entry.actions, entry.errors, entry.hint);
+    }
+    function fillSuggestion(entry, item) {
+      entry.item = item;
+      if (typeof deps.stamp === 'function') entry.time.textContent = deps.stamp(item.at);
+      const decided = !!item.decision;
+      entry.el.classList.toggle('settled', decided);
+      entry.result.textContent = item.decision === 'answered' ? 'Continued' : decided ? 'Not now' : '';
+      entry.actions.hidden = decided;
+      entry.hint.hidden = decided;
+      if (!decided && !entry.sent) { entry.submit.disabled = false; entry.cancel.disabled = false; }
     }
 
     /* ---- the /status box ---- */
@@ -370,12 +491,19 @@
       text.focus();
     }
 
+    /* Tells the host the page is there, for what the sign-in and the model offer. */
+    api.postMessage({ type: 'codexReady' });
+
     return {
       dollarToken,
       skillMenu,
       plusMenu,
       rows,
       accept,
+      speedRows,
+      namedOptions,
+      createSuggestion,
+      fillSuggestion,
       /* The mentions that go with the message `text`; the picked ones are let go of. */
       take(text) {
         const out = mentionsIn(text, picked, skills || []);
@@ -397,6 +525,11 @@
         } else if (m.type === 'codexStale') {
           if (m.what === 'skills') { skills = null; skillsAsked = 0; deps.refresh('skill'); }
           if (m.what === 'plugins') { plugins = null; pluginsAsked = 0; deps.refresh('plus'); }
+        } else if (m.type === 'codexSpeeds') {
+          speeds = { available: m.available === true, selected: typeof m.selected === 'string' && m.selected ? m.selected : null,
+            tiers: (Array.isArray(m.tiers) ? m.tiers : []).filter((t) => t && t.id).map((t) => ({ id: String(t.id), name: String(t.name || t.id), description: String(t.description || '') })) };
+        } else if (m.type === 'codexUpgrade') {
+          showUpgrade(m.upgrade && m.upgrade.replacement ? m.upgrade : null);
         } else if (m.type === 'codexStatus') {
           showStatus(m);
         } else if (m.type === 'codexFeedbackOpen') {
@@ -409,5 +542,6 @@
     };
   }
 
-  return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, insertAt, kfmt, resetText, statusRows, feedbackReady, tokenOf, create };
+  return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, insertAt, kfmt, resetText, statusRows, feedbackReady, tokenOf, namedOptions,
+    upgradeTitle, suggestionWords, create };
 }));

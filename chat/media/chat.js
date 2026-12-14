@@ -1114,7 +1114,7 @@
   let menu = null;
   /* A Codex page's `$` list of skills, the "+" menu with its Plugins group, /status and /feedback
      (codex-composer.js), drawn in the same list as / and @. */
-  const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote,
+  const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp,
     images: () => caps.images, attachImages: () => attachFile.click(),
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } } }) : null;
   if (CX) attachBtn.title = 'Add images and plugins';
@@ -2616,6 +2616,7 @@
       }
       case 'question': {
         if (A.approvalChoices(item)) { createApproval(entry, item); break; }
+        if (CX && item.suggestion) { CX.createSuggestion(entry, item); break; }
         entry.el = el('div', 'question');
         const { meta, time } = metaRow();
         entry.time = time;
@@ -3131,6 +3132,7 @@
       }
       case 'question': {
         if (entry.approvalCard) { fillApproval(entry, item); break; }
+        if (entry.suggestionCard) { CX.fillSuggestion(entry, item); break; }
         if (item.decision) stampIn(entry.time, item);
         else entry.time.textContent = stamp(item.at);
         if (item.decision && item.doneAt) entry.time.textContent = `${stamp(item.at)}→${clock(item.doneAt)}`;
@@ -5063,6 +5065,7 @@
     const actions = [];
     if (caps.connect) actions.push(modelRow('model-action', 'Connect a provider…', '', { action: 'connect' }, false));
     actions.push(modelRow('model-action', 'Reload the model list', '', { action: 'reload' }, false));
+    if (CX) actions.push(...CX.speedRows(modelRow));
     modelActions.replaceChildren(...actions);
     const groupOf = (x) => (models.free ? "OpenCode's free models" : x.group || x.vendor || 'Other');
     const groups = C.filterModelFamilies(C.modelFamilies(models.list, groupOf), query);
@@ -5137,6 +5140,8 @@
       api.postMessage({ type: 'reloadModels' });
     } else if (row.dataset.action === 'connect') {
       api.postMessage({ type: 'connectProvider' });
+    } else if (row.dataset.action === 'speed') {
+      api.postMessage({ type: 'codexSpeed', tier: row.dataset.tier || '' });
     } else if (row.dataset.modelId && row.dataset.modelId !== (modelSel.dataset.current || '')) {
       api.postMessage({ type: 'setModel', id: row.dataset.modelId });
     }
@@ -6293,7 +6298,7 @@
       if (wasAtBottom) scheduleEnd();
     } else if (m.type === 'options') {
       modePolicy = m.policy && typeof m.policy === 'object' ? m.policy : null;
-      applyOptions(m.options);
+      applyOptions(CX ? CX.namedOptions(m.options) : m.options);
     } else if (m.type === 'permissionMode') {
       perm = { shown: m.shown === true, auto: m.auto === true, bypass: m.bypass === true };
       applyOptions(lastOptions);
