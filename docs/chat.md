@@ -128,6 +128,8 @@ For example, this entry in `agentTower.chat.claude.channels` runs Claude Code on
 
 ## Settings
 
+If you used Claude Code Plus, Agent Tower copies your changed user settings to their chat page equivalents when it next starts: for example, `claudeCodePlus.show.timestamps` becomes `agentTower.chat.timestamps`, and `claudeCodePlus.show.toc` becomes `agentTower.chat.conversationNavigation`. Each setting is copied only once and only if you haven't set its chat page equivalent yourself, so later resets stay in place. Claude Code Plus keeps its own values.
+
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `agentTower.chat.engine` | `opencode` | The agent of new conversations, `opencode`, `claude` or `codex`, when `agentTower.chat.model` names no Claude Code or Codex model |
