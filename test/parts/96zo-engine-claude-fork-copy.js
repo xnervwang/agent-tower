@@ -7,15 +7,15 @@
  * A copy of a Claude Code conversation written as Claude Code's panel writes one (src/engines/claude/fork.js), and the
  * engine's copies made that way (index.js forkSession, forkBefore, rewindCommit): the copy has a transcript and file
  * checkpoints of its own from the start, so its program resumes it, and a rewind of its code puts back only what its
- * own messages changed. The engine runs against a stand-in program (checkpointingProgram below) that keeps checkpoints
- * as Claude Code 2.1.346 does, with made-up ids.
+ * own messages changed; a copy of the whole conversation is refused while a turn runs. The engine runs against a
+ * stand-in program (checkpointingProgram below) that keeps checkpoints as Claude Code 2.1.346 does, with made-up ids.
  */
 const fs = require('fs');
 const path = require('path');
 
 /*
  * The stand-in. A message is a list of steps separated by ';': `write <file> <word>` writes the word and a newline to
- * the file in the program's folder, making its folder, and anything else does nothing. Each message and its reply go to
+ * the file in the program's folder, making its folder, `wait <ms>` waits that long, and anything else does nothing. Each message and its reply go to
  * the transcript of the session it resumes (--resume) or starts (--session-id), with their uuids and parents and the
  * entry point of a `claude -p` run, as Claude Code 2.1.346 writes them; it knows no --fork-session. Checkpoints are kept
  * as 2.1.346 keeps them: before a message's steps, a file-history-snapshot record of the message with a backup of each
@@ -87,6 +87,7 @@ function checkpointingProgram() {
     snaps.set(m.uuid, files);
     write({ type: 'file-history-snapshot', messageId: m.uuid, snapshot: { messageId: m.uuid, trackedFileBackups: files, timestamp: now() }, isSnapshotUpdate: false });
     for (const step of text.split(';').map((s) => s.trim().split(/\s+/))) {
+      if (step[0] === 'wait') { await new Promise((r) => setTimeout(r, Number(step[1]) || 0)); continue; }
       if (step[0] !== 'write' || !step[1]) continue;
       if (!versions.has(step[1])) {
         const b = backup(step[1]);
@@ -389,11 +390,20 @@ module.exports = async ({ eq, tmp, root }) => {
     const names = fs.readdirSync(path.join(hist, whole.id));
     eq([figures.length, figures.every((x) => replies.includes(x)), names.length > 0 && names.every((x) => fs.statSync(path.join(hist, whole.id, x)).ino === fs.statSync(path.join(hist, orig.id, x)).ino)], [2, true, true],
       'a copy keeps the figures of the replies it copied, under their new uuids, and links the backups of its checkpoints');
-    const ids = [copy.id, forked.id, whole.id, done.id];
+
+    /* The whole conversation while a turn runs */
+    const slow = orig.send('wait 1500');
+    await new Promise((r) => setTimeout(r, 400));
+    const refused = await engine.forkSession(orig.id).then(() => 'copied', (e) => `${e.code}: ${e.message}`);
+    await withTimeout(slow, 20000, 'the slow message');
+    const later = await engine.forkSession(orig.id);
+    eq([refused, await shown(later), later.title], ['busy: Claude is still working. Fork the session once it has finished.', [ONE, TWO, THREE, 'wait 1500'], `${ONE} (fork)`],
+      'a copy of the whole conversation is refused with the panel\'s words while a turn runs, and made once the turn has ended');
+    const ids = [copy.id, forked.id, whole.id, done.id, later.id];
     await engine.dispose();
     engine = make();
     const rows = await engine.listSessions({ folders: [cwd] });
-    eq(ids.map((id) => { const r = rows.find((x) => x.id === id); return r ? r.kind || 'user' : 'none'; }), ['user', 'user', 'user', 'user'],
+    eq(ids.map((id) => { const r = rows.find((x) => x.id === id); return r ? r.kind || 'user' : 'none'; }), ['user', 'user', 'user', 'user', 'user'],
       'in a window opened again the copies are listed as the user\'s conversations, as the original is');
   } finally {
     await engine.dispose();
