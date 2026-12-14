@@ -19,7 +19,6 @@ module.exports = async ({ eq, ok, tmp, wait, root }) => {
   const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
   const { createEngine } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
   const { fakeProgram } = require('./96b-engine-claude.js');
-  const workPlan = require(path.join(root, 'chat', 'src', 'claude-workplan'));
   const ID = (n) => `${String(n).padStart(8, '0')}-5555-4666-8777-${String(n).padStart(12, '0')}`;
   const line = (o) => JSON.stringify(o) + '\n';
   const until = async (f, ms = 15000, step = 50) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
@@ -33,6 +32,21 @@ module.exports = async ({ eq, ok, tmp, wait, root }) => {
     type: 'assistant', message: { role: 'assistant', model: 'claude-fake-1', content, stop_reason: stop }, uuid, timestamp: at });
   const result = (id, uuid, parent, toolId, at, cwd) => line({ parentUuid: parent, isSidechain: false, cwd, sessionId: id, version: '2.1.346', entrypoint: 'cli', type: 'user',
     message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'ok' }] }, uuid, timestamp: at });
+
+  /* The conversation host runs the engine from a copy of the folders src/agent-host/install.js names: whatever the
+     engine loads has to be among them. */
+  {
+    const { COPIED } = require(path.join(root, 'src', 'agent-host', 'install.js'));
+    const dir = path.join(root, 'src', 'engines', 'claude');
+    const outside = [];
+    for (const n of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) {
+      for (const m of fs.readFileSync(path.join(dir, n), 'utf8').matchAll(/require\('(\.[^']+)'\)/g)) {
+        const rel = path.relative(root, require.resolve(path.resolve(dir, m[1]))).split(path.sep).join('/');
+        if (!COPIED.some((c) => rel === c || rel.startsWith(`${c}/`))) outside.push(`${n}: ${m[1]}`);
+      }
+    }
+    eq(outside, [], 'the Claude Code engine loads nothing the conversation host\'s copy leaves out');
+  }
 
   try {
     /* ---------- when a row counts as answered ---------- */
@@ -217,7 +231,7 @@ module.exports = async ({ eq, ok, tmp, wait, root }) => {
         fs.writeFileSync(path.join(config, 'file-history', id, 'a@v1'), 'a');
         fs.mkdirSync(path.join(config, 'debug'), { recursive: true });
         fs.writeFileSync(path.join(config, 'debug', `${id}.txt`), 'log');
-        const plans = workPlan.planDir(path.resolve(config));
+        const plans = S.planDirOf(path.resolve(config));
         fs.mkdirSync(path.join(plans, 'closed'), { recursive: true });
         for (const n of [`${id}.json`, `${id}.reply.json`, `${id}.skills`, path.join('closed', `${id}.json`), `${other}.json`]) fs.writeFileSync(path.join(plans, n), '{}');
         const said = await engine.describeDeletion([id]);

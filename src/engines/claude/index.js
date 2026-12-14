@@ -61,7 +61,7 @@
  * process added to its transcript (conversation.js catchUp).
  *
  * Deleting a conversation also deletes what Claude Code keeps for it besides the transcript (its file checkpoints,
- * session environment, debug log and todo lists) and the work plan's files for it (src/claude-workplan sideFiles);
+ * session environment, debug log and todo lists) and the work plan's files for it (sessions.js planFilesOf);
  * describeDeletion() says what that is, for the confirmation.
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
@@ -84,7 +84,6 @@ const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
 const { createChoices, userSetting } = require('./choices');
 const retention = require('./retention');
-const workPlan = require('../../../chat/src/claude-workplan');
 
 const LIST_MAX = 200;
 const MODELS_FILE = 'claude-models.json';
@@ -494,7 +493,7 @@ function createEngine(ctx = {}) {
       const also = l ? sessions.sessionFilesOf(l.home.dir, id) : [];
       if (file) { sessions.removeTranscript(file); summaries.delete(file); }
       for (const f of also) { try { fs.rmSync(f.path, { recursive: true, force: true }); } catch (e) { log(`${f.path} could not be deleted: ${e.message}`); } }
-      for (const h of homes()) { try { workPlan.removeSessionFiles(id, workPlan.planDir(h.dir)); } catch (e) { log(`the work plan files of ${id} could not be deleted: ${e.message}`); } }
+      for (const h of homes()) { try { sessions.removePlanFiles(sessions.planDirOf(h.dir), id); } catch (e) { log(`the work plan files of ${id} could not be deleted: ${e.message}`); } }
       account.forget(id);
       unsent.drop(id);
       choices.drop(id);
@@ -508,7 +507,7 @@ function createEngine(ctx = {}) {
         const l = located(id);
         const found = l ? [{ kind: 'transcript', ...(sessions.measure(l.file) || { files: 1, bytes: 0 }) }, ...sessions.sessionFilesOf(l.home.dir, id, l.file)] : [];
         const plan = [];
-        for (const h of homes()) plan.push(...workPlan.sideFiles(id, workPlan.planDir(h.dir)));
+        for (const h of homes()) plan.push(...sessions.planFilesOf(sessions.planDirOf(h.dir), id));
         const count = (kind) => found.filter((f) => f.kind === kind).reduce((n, f) => n + f.files, 0);
         const n = (k, one, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
         const subs = found.filter((f) => f.kind === 'subagent').reduce((k, f) => { try { return k + fs.readdirSync(f.path).filter((x) => x.endsWith('.jsonl')).length; } catch (_) { return k; } }, 0);

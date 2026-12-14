@@ -482,6 +482,40 @@ function sessionFilesOf(config, id, file = '') {
   return out;
 }
 
+/*
+ * The work plan plugin's files for conversations, in its data folder <config>/plugins/data/PLAN_DATA
+ * (chat/src/claude-workplan, which uses these): the plan <id>.json, what the plugin's hooks and the extension keep
+ * beside it, <id><suffix> (PLAN_SUFFIXES), the rows closed a day ago in closed/<id>.json, the last notes about its lead
+ * supervisor in stewards-told/, and the plan's lock folder <id>.json.lock while a hook writes it. Here so that the
+ * engine, which the conversation host runs without the chat pages' modules, deletes them with the conversation.
+ */
+const PLAN_DATA = 'agent-work-plan-agent-tower';
+const PLAN_SUFFIXES = Object.freeze(['.json', '.turn', '.nudged', '.settled', '.offered', '.watermark', '.tz', '.images-told', '.compacted',
+  '.briefed', '.injected', '.skills', '.skills-seen', '.skill-search-told', '.model.json', '.tasks', '.steward-seen', '.reply.json',
+  '.steward.json', '.title.json', '.titling.json']);
+const planDirOf = (config) => path.join(config, 'plugins', 'data', PLAN_DATA);
+/* The plan files of conversation `id` in the plans folder `dir`: [{ path, bytes, plan }], `plan` true for the plan and
+   the rows closed from it. Only names built from a session id are looked at. */
+function planFilesOf(dir, id) {
+  if (!SESSION_ID.test(String(id || '')) || !dir) return [];
+  const names = [...PLAN_SUFFIXES.map((s) => `${id}${s}`), path.join('closed', `${id}.json`), path.join('stewards-told', `${id}.json`), path.join('stewards-told', `${id}.supervisor.json`)];
+  const out = [];
+  for (const name of names) {
+    try {
+      const st = fs.lstatSync(path.join(dir, name));
+      if (st.isFile()) out.push({ path: path.join(dir, name), bytes: st.size, plan: name === `${id}.json` || name === path.join('closed', `${id}.json`) });
+    } catch (_) { /* not there */ }
+  }
+  return out;
+}
+/* Deletes planFilesOf(dir, id), and the plan's lock folder when it is empty; returns the paths removed. */
+function removePlanFiles(dir, id) {
+  const removed = [];
+  for (const f of planFilesOf(dir, id)) { try { fs.unlinkSync(f.path); removed.push(f.path); } catch (_) { /* gone meanwhile */ } }
+  if (SESSION_ID.test(String(id || '')) && dir) { try { fs.rmdirSync(path.join(dir, `${id}.json.lock`)); removed.push(path.join(dir, `${id}.json.lock`)); } catch (_) { /* not there, or held */ } }
+  return removed;
+}
+
 /* Deletes a conversation's transcript and the folder beside it that holds its subagents' and tools' files. */
 function removeTranscript(file) {
   fs.rmSync(file, { force: true });
@@ -671,4 +705,4 @@ const isAlive = processAlive;
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf,
   summarize, list, recentTranscripts, kindOf, isBackground, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
   openProcesses, openElsewhere, placeOf, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
-  jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf };
+  jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf, PLAN_DATA, PLAN_SUFFIXES, planDirOf, planFilesOf, removePlanFiles };

@@ -29,21 +29,20 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { windowsLaunch } = require('../../../src/engines/claude/shim');
+const { PLAN_DATA, PLAN_SUFFIXES, planFilesOf, removePlanFiles } = require('../../../src/engines/claude/sessions');
 
 const PLUGIN = 'agent-work-plan';
 const MARKETPLACE = 'agent-tower';
 const REF = `${PLUGIN}@${MARKETPLACE}`;
-const DATA = 'agent-work-plan-agent-tower';
+const DATA = PLAN_DATA;
 /* The token mode's mark that it, not the user, stopped Claude Code loading the plugin. */
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
 /* What the plugin's hooks (plan_common.py, record-background.py, steward.py) and the extension (reply, steward, title and
-   model files) keep for one conversation beside its plan, <session id><suffix>. */
-const SIDE_SUFFIXES = Object.freeze(['.json', '.turn', '.nudged', '.settled', '.offered', '.watermark', '.tz', '.images-told', '.compacted',
-  '.briefed', '.injected', '.skills', '.skills-seen', '.skill-search-told', '.model.json', '.tasks', '.steward-seen', '.reply.json',
-  '.steward.json', '.title.json', '.titling.json']);
+   model files) keep for one conversation beside its plan, <session id><suffix>: the engine's list (sessions.js), which
+   deletes them with the conversation. */
+const SIDE_SUFFIXES = PLAN_SUFFIXES;
 const CLOSED_DIR = 'closed';
 const TOLD_DIR = 'stewards-told';
-const TOLD_SUFFIXES = Object.freeze(['.json', '.supervisor.json']);
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /* The session id of a file the plans folder keeps for a conversation: no suffix has a session id's shape before it. */
 const SIDE_FILE = new RegExp(`^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(${SIDE_SUFFIXES.map((s) => s.replace(/\./g, '\\.')).join('|')})$`, 'i');
@@ -247,35 +246,13 @@ async function followTokenMode({ unload, claude, env = process.env, config = con
   return 'loaded';
 }
 
-/**
- * The files the plans folder `dir` keeps for conversation `id`: [{ path, bytes, plan }], `plan` true for the plan
- * itself and the rows closed from it. Only names built from a session id are looked at.
- */
-function sideFiles(id, dir = planDir()) {
-  if (typeof id !== 'string' || !SESSION_ID.test(id) || !dir) return [];
-  const names = [...SIDE_SUFFIXES.map((s) => `${id}${s}`), path.join(CLOSED_DIR, `${id}.json`), ...TOLD_SUFFIXES.map((s) => path.join(TOLD_DIR, `${id}${s}`))];
-  const out = [];
-  for (const name of names) {
-    try {
-      const st = fs.lstatSync(path.join(dir, name));
-      if (st.isFile()) out.push({ path: path.join(dir, name), bytes: st.size, plan: name === `${id}.json` || name === path.join(CLOSED_DIR, `${id}.json`) });
-    } catch (_) { /* not there */ }
-  }
-  return out;
-}
+/** The files the plans folder `dir` keeps for conversation `id`: [{ path, bytes, plan }], `plan` true for the plan
+    itself and the rows closed from it (sessions.js planFilesOf). */
+const sideFiles = (id, dir = planDir()) => planFilesOf(dir, id);
 
 /** Deletes the files sideFiles() lists for conversation `id`, and its plan's lock folder when it is empty. Returns the
     paths removed. */
-function removeSessionFiles(id, dir = planDir()) {
-  const removed = [];
-  for (const f of sideFiles(id, dir)) {
-    try { fs.unlinkSync(f.path); removed.push(f.path); } catch (_) { /* gone meanwhile */ }
-  }
-  if (typeof id === 'string' && SESSION_ID.test(id) && dir) {
-    try { fs.rmdirSync(path.join(dir, `${id}.json.lock`)); removed.push(path.join(dir, `${id}.json.lock`)); } catch (_) { /* not there, or held */ }
-  }
-  return removed;
-}
+const removeSessionFiles = (id, dir = planDir()) => removePlanFiles(dir, id);
 
 /*
  * The session ids that still have a transcript under the projects folder `projects` (projects/<name>/<id>.jsonl), or
