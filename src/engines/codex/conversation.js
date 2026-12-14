@@ -54,8 +54,9 @@
  * the app-server, so one that exits takes them with it.
  *
  * sendNotice(text) starts a turn the user did not ask for, to tell the model something an extension saw, such as a
- * detached command's end (src/engines/codex/background.js): its turnStart is `unsolicited`, and its text a `synthetic`
- * userMessage, live and when the conversation is replayed.
+ * detached command's end (src/engines/codex/background.js): its text is a `synthetic` userMessage that comes before the
+ * turnStart, which is `unsolicited`, live and when the conversation is replayed. The page draws a turn that a message
+ * starts with that message, not with the line it gives a turn Codex starts on its own for a goal.
  */
 const fs = require('fs');
 const { randomUUID } = require('crypto');
@@ -253,7 +254,7 @@ const questionFields = (w) => ({ ...(w.blocking === false ? { blocking: false, .
   ...(w.approval ? { approval: { ...w.approval } } : {}) });
 
 /* A replay's notices from sendNotice(): the user message that begins with NOTICE_HEAD is synthetic, and the turn it
-   starts is unsolicited, as they were live. */
+   starts is unsolicited and comes after it, as they were live. */
 function markNotices(events) {
   const out = events.slice();
   let start = -1;
@@ -264,7 +265,11 @@ function markNotices(events) {
     if (ev.type !== 'userMessage' || ev.synthetic) continue;
     if (typeof ev.text === 'string' && ev.text.startsWith(NOTICE_HEAD)) {
       out[i] = { ...ev, synthetic: true };
-      if (first && start >= 0) out[start] = { ...out[start], unsolicited: true };
+      if (first && start >= 0) {
+        const [notice] = out.splice(i, 1);
+        out.splice(start, 0, notice);
+        out[start + 1] = { ...out[start + 1], unsolicited: true };
+      }
     }
     first = false;
   }
@@ -462,8 +467,8 @@ function createConversation(opts) {
       if (noticeText !== null) {
         const text = noticeText;
         noticeText = null;
-        emit({ ...ev, unsolicited: true });
         emit({ type: 'userMessage', text, at: ev.at, synthetic: true });
+        emit({ ...ev, unsolicited: true });
         return;
       }
     }
