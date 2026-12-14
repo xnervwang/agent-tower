@@ -527,25 +527,6 @@ function createConversation(opts) {
     emit({ type: 'turnEnd', turnId, reason: aborting ? 'aborted' : 'error', at: now(), ...(aborting ? {} : { error }) });
   };
 
-  /*
-   * A subagent the program runs in the background goes on after the turn that started it has ended, and its messages
-   * are not a turn of the conversation's: as in Claude Code's own panel, the turn is over once its result has come, and
-   * the subagent shows as work left running (its `subagent` events). The mapper begins a turn for any message with
-   * content while none runs; one it begins for a subagent's message is ended again at once, unseen, by a result that
-   * costs nothing.
-   */
-  const feedMessage = (msg) => {
-    const outside = !!msg.parent_tool_use_id && !mapper.turnId && !current;
-    const evs = mapper.feed(msg);
-    const opened = mapper.turnId;
-    if (!outside || !opened) return evs;
-    const cost = mapper.state.costSoFar;
-    const closing = mapper.feed({ type: 'result', subtype: 'success', is_error: false, num_turns: 1, stop_reason: 'end_turn', total_cost_usd: cost || 0, usage: {}, modelUsage: {} });
-    mapper.state.costSoFar = cost;
-    return evs.filter((ev) => !(ev.type === 'turnStart' && ev.turnId === opened))
-      .concat(closing.filter((ev) => ev.type !== 'usage' && !(ev.type === 'turnEnd' && ev.turnId === opened)));
-  };
-
   const stderrTail = () => stderr.trim().split('\n').slice(-5).join('\n');
   /* Each line of a program's error output goes to the log as it comes, as Claude Code's own panel logs it; the part of a
      line not ended yet waits for its end, or for the program's exit (`flush`). */
@@ -831,7 +812,7 @@ function createConversation(opts) {
             return;
           }
           const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
-          const evs = feedMessage(msg).map(savedModel);
+          const evs = mapper.feed(msg).map(savedModel);
           if (!mine) { for (const ev of evs) emit(ev); return; }
           const echo = evs.find((ev) => ev.type === 'userMessage');
           for (const e of mine) emit(shownMessage(e, echo && echo.at));

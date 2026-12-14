@@ -15,6 +15,10 @@
  * A subagent's messages carry the id of the tool call that started it in parent_tool_use_id; they become `subagent`
  * events of that call, titled by the call's description. A subagent the program runs in the background answers its
  * call at once; it stays running until its task's notification, whose summary (its report) the `done` event carries.
+ * A subagent's messages begin no turn: one in the background goes on after the turn that started it has ended, and as
+ * in Claude Code's own panel that turn is over once its result has come, the subagent showing as work left running.
+ * Its steps then come between turns, and what began them does not change: the turn the program begins next starts
+ * when the program says it starts (see below).
  *
  * What the conversation leaves running or scheduled (background.js) becomes `background` events, for commands and
  * monitors in the background and for `claude --bg` sessions, and `pending` events, the whole list of what it still
@@ -472,6 +476,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     out.push(ev);
     if (own) flushNotices(out, (n) => !n.during);
   };
+  /* begin() for content of message `msg`, which a subagent's message (parent_tool_use_id) does not begin. */
+  const beginFor = (msg, out, at) => { if (!msg.parent_tool_use_id) begin(out, at, true); };
 
   /* A new model call of the turn that runs takes up the notices that came during it; one that came while the call
      `key` ran is not in that call, and waits for the next one, or for the turn the program begins for it. */
@@ -514,8 +520,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (ev.type === 'message_start' && !msg.parent_tool_use_id) { streams = true; nextCall(out, key); }
     if (ev.type === 'content_block_delta' && ev.delta) {
       const d = ev.delta;
-      if (d.type === 'text_delta' && d.text) { begin(out, at, true); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(d.text)) })); }
-      else if (d.type === 'thinking_delta' && d.thinking) { begin(out, at, true); streamed.add(key); out.push(wrap(msg, { type: 'reasoning', delta: String(d.thinking) })); }
+      if (d.type === 'text_delta' && d.text) { beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(d.text)) })); }
+      else if (d.type === 'thinking_delta' && d.thinking) { beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'reasoning', delta: String(d.thinking) })); }
     }
     if (ev.type === 'message_delta' && ev.usage && !msg.parent_tool_use_id) {
       const u = usageOf(mergedUsage(key, ev.usage));
@@ -546,10 +552,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         prompts.push({ kind: wake ? 'wake' : 'cron', prompt: b.input.prompt, label: (wake && String(b.input.reason || '').replace(/\s+/g, ' ').trim()) || promptLine(b.input.prompt) });
         if (prompts.length > 50) prompts.shift();
       }
-      if (b.type === 'text' && b.text && !streamed.has(key)) { begin(out, at, true); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(b.text)), at })); }
-      else if (b.type === 'thinking' && b.thinking && !streamed.has(key)) { begin(out, at, true); out.push(wrap(msg, { type: 'reasoning', delta: String(b.thinking), at })); }
+      if (b.type === 'text' && b.text && !streamed.has(key)) { beginFor(msg, out, at); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(b.text)), at })); }
+      else if (b.type === 'thinking' && b.thinking && !streamed.has(key)) { beginFor(msg, out, at); out.push(wrap(msg, { type: 'reasoning', delta: String(b.thinking), at })); }
       else if (b.type === 'tool_use') {
-        begin(out, at, true);
+        beginFor(msg, out, at);
         lastText.delete(msg.parent_tool_use_id || '');
         const input = b.input && typeof b.input === 'object' ? b.input : {};
         work.call(b.id, b.name, input);
