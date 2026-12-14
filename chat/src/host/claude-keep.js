@@ -13,7 +13,8 @@
  * not delete by then (retention.idsToKeep), leaves out the temporary ones, and hands them to the Claude engine's
  * keepFromCleanup, which gives the older files a later modification time. The engine's margin is days, so a pass every
  * half hour is plenty; there is one a minute after the start, and one a few seconds after the list's deletion times
- * change. Nothing runs in an untrusted workspace, or while the core has no session list.
+ * change or the margin setting does (read every MARGIN_CHECK_MS). Nothing runs in an untrusted workspace, or while the
+ * core has no session list.
  *
  * deps:
  *   core       the Agent Tower core: features, sessionDeletionDue(sourceId), onDidChangeSessionDeletionDue,
@@ -33,9 +34,10 @@ const SOURCE = 'claude-code';
 const EVERY_MS = 30 * 60 * 1000;
 const FIRST_MS = 60 * 1000;
 const SOON_MS = 5 * 1000;
+const MARGIN_CHECK_MS = 10 * 1000;
 
-function createClaudeKeep(deps, { sourceId = SOURCE, everyMs = EVERY_MS, firstMs = FIRST_MS, soonMs = SOON_MS,
-  setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now } = {}) {
+function createClaudeKeep(deps, { sourceId = SOURCE, everyMs = EVERY_MS, firstMs = FIRST_MS, soonMs = SOON_MS, marginCheckMs = MARGIN_CHECK_MS,
+  setTimer = setTimeout, clearTimer = clearTimeout, setRepeat = setInterval, clearRepeat = clearInterval, now = Date.now } = {}) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const core = deps.core;
   let disposed = false;
@@ -83,17 +85,25 @@ function createClaudeKeep(deps, { sourceId = SOURCE, everyMs = EVERY_MS, firstMs
     timer = setTimer(() => { timer = null; pass().finally(() => schedule(everyMs)); }, ms);
     if (timer && typeof timer.unref === 'function') timer.unref();
   };
+  const passSoon = () => {
+    if (disposed || soon) return;
+    soon = setTimer(() => { soon = null; pass(); }, soonMs);
+    if (soon && typeof soon.unref === 'function') soon.unref();
+  };
   let sub = null;
   try {
     if (typeof core.onDidChangeSessionDeletionDue === 'function') {
       sub = core.onDidChangeSessionDeletionDue((e) => {
         if (disposed || (e && e.sourceId && String(e.sourceId) !== sourceId && !String(e.sourceId).endsWith(`:${sourceId}`))) return;
-        if (soon) return;
-        soon = setTimer(() => { soon = null; pass(); }, soonMs);
-        if (soon && typeof soon.unref === 'function') soon.unref();
+        passSoon();
       });
     }
   } catch (_) { sub = null; }
+  /* A new margin applies at once: the files it now reaches are moved without waiting for the next pass. */
+  const marginNow = () => { try { return typeof deps.marginDays === 'function' ? deps.marginDays() : undefined; } catch (_) { return undefined; } };
+  let margin = marginNow();
+  const marginTimer = typeof deps.marginDays === 'function' ? setRepeat(() => { const m = marginNow(); if (m !== margin) { margin = m; passSoon(); } }, marginCheckMs) : null;
+  if (marginTimer && typeof marginTimer.unref === 'function') marginTimer.unref();
   schedule(firstMs);
 
   return {
@@ -102,9 +112,10 @@ function createClaudeKeep(deps, { sourceId = SOURCE, everyMs = EVERY_MS, firstMs
       disposed = true;
       if (timer) { clearTimer(timer); timer = null; }
       if (soon) { clearTimer(soon); soon = null; }
+      if (marginTimer) clearRepeat(marginTimer);
       try { if (sub) sub.dispose(); } catch (_) { /* gone */ }
     },
   };
 }
 
-module.exports = { createClaudeKeep, SOURCE, EVERY_MS };
+module.exports = { createClaudeKeep, SOURCE, EVERY_MS, MARGIN_CHECK_MS };
