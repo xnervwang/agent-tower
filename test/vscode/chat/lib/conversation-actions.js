@@ -4,20 +4,20 @@
 
 'use strict';
 /*
- * Agent Plus's closeConversation() and resumeConversation() on this extension's conversations, on the fake backend,
- * called as a Claude Code Plus window calls them for a supervisor (Agent Plus docs/protocol.md, "Closing and reopening
+ * Agent Tower's closeConversation() and resumeConversation() on this extension's conversations, on the fake backend,
+ * called as a Claude Code Plus window calls them for a supervisor (Agent Tower docs/protocol.md, "Closing and reopening
  * a conversation for another extension"). An idle conversation's tab is closed and the conversation stays in the
  * session list. A conversation running a turn is not closed until the call is confirmed. The idle conversation is then
  * reopened with a message and replies to it.
  */
 const sessionList = require('./session-list');
 
-/* Agent Plus finds the extension's conversations under either of its ids (chat/src/host/source-id.js). */
+/* Agent Tower finds the extension's conversations under either of its ids (chat/src/host/source-id.js). */
 const SOURCE = 'opencode';
-const SCHEME = 'agentpluschat-session:';
+const SCHEME = 'agenttowerchat-session:';
 const EDITOR = '#workbench\\.parts\\.editor';
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
-const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-plus"); const ap = (e.isActive ? e.exports : await e.activate()).agentPlus;';
+const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';
 const T = { idle: 'Closed while idle', busy: 'Closed while working' };
 /* The fake backend answers a message by its whole text, so the message is a single line. */
 const WORDS = 'Reply with only the word reopened.';
@@ -28,7 +28,7 @@ async function run(t) {
   const { page, call, ext, check, shot, until, sleep, frameWith, chatUris, front } = t;
   const core = await call(`${CORE} return { features: ap.features, version: ap.version };`);
   check(!!core && core.features.includes('closeConversation') && core.features.includes('resumeConversation'),
-    "Agent Plus lists the 'closeConversation' and 'resumeConversation' features", core);
+    "Agent Tower lists the 'closeConversation' and 'resumeConversation' features", core);
   if (!core || !core.features.includes('closeConversation')) return;
   const actions = await ext('return api.test.source.sessionActions;');
   check(!!actions && actions.close === true, "this extension's session list source offers close", actions);
@@ -40,7 +40,7 @@ async function run(t) {
 
   // A1. Two conversations in tabs, each with a message.
   const fresh = async (title) => {
-    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentPlus.chat.newConversation");').catch(() => {});
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
     await sleep(1500);
     const f = await frameWith(page, '#input', 30000);
     const id = f ? await until(async () => (await inFront()) || null, 10000) : '';
@@ -80,12 +80,12 @@ async function run(t) {
   check(!!again && again.outcome === 'notShown', 'closing it again finds no window that shows it', again);
 
   const sl = sessionList.create({ page, call, until, sleep });
-  check(!!await sl.show(), "Agent Plus's session list opens");
+  check(!!await sl.show(), "Agent Tower's session list opens");
   const listed = await sl.wait((r) => [A, B].every((id) => { const x = sl.find(r, id, 'ungrouped'); return x && x.stripe === 'closed'; }), 20000);
   check(!!listed, 'the session list has both, with the grey stripe of a conversation closed in this window', (listed || await sl.rows().catch(() => [])).filter((r) => r.id === A || r.id === B));
   await sl.away();
-  await shot('ca1-closed-by-agent-plus', { part: SIDEBAR, features: ['conversation actions', 'close'],
-    expect: `The side bar shows Agent Plus's session list. Its rows include "${T.idle}" and "${T.busy}", each with the thin grey stripe at its left edge that marks a conversation closed in this window; they are also under RECENTLY CLOSED if that section is shown. Rows from earlier steps may be listed too. No error and no notice.` });
+  await shot('ca1-closed-by-agent-tower', { part: SIDEBAR, features: ['conversation actions', 'close'],
+    expect: `The side bar shows Agent Tower's session list. Its rows include "${T.idle}" and "${T.busy}", each with the thin grey stripe at its left edge that marks a conversation closed in this window; they are also under RECENTLY CLOSED if that section is shown. Rows from earlier steps may be listed too. No error and no notice.` });
 
   // A4. The first is reopened with a message.
   const resumed = await api('resumeConversation', { sourceId: SOURCE, sessionId: A, text: WORDS, title: T.idle, cwd: folder });
@@ -100,7 +100,7 @@ async function run(t) {
     return asked && replies.some((r) => /reopened/.test(r)) && document.body.dataset.status === 'idle' ? { asked, replies } : null;
   }, WORDS).catch(() => null), 30000) : null;
   check(!!got, 'the message is in the conversation as the user\'s, and the conversation answers it', got);
-  /* Agent Plus counts a reply as seen once its tab has been in front for a moment, and the row then reads it back. */
+  /* Agent Tower counts a reply as seen once its tab has been in front for a moment, and the row then reads it back. */
   const unread = () => sl.sl.evaluate((keys) => {
     const r = keys.map((key) => document.querySelector(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${key}']`)).find(Boolean);
     return r ? !!r.querySelector('.sl-unread') : null;
@@ -110,7 +110,7 @@ async function run(t) {
   const twice = await api('resumeConversation', { sourceId: SOURCE, sessionId: A, text: WORDS });
   check(!!twice && twice.outcome === 'alreadyOpen' && twice.opened === false, 'resuming it again finds it open and sends nothing', twice);
   await page.mouse.move(2, 450);
-  await shot('ca2-resumed-by-agent-plus', { part: EDITOR, features: ['conversation actions', 'resume'],
+  await shot('ca2-resumed-by-agent-tower', { part: EDITOR, features: ['conversation actions', 'resume'],
     expect: `The "${T.idle}" chat tab in front. Its page shows "Reply with only the word ready." and the reply "ready", then "${WORDS}" in the same kind of box as the user's other message and the reply "reopened". No tab is titled "${T.busy}". Tabs left from earlier steps may be beside it. No error notice.` });
   await sl.close(A);
 }

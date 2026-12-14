@@ -24,7 +24,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const missing = record.readAll({ home });
     fs.writeFileSync(file(home), '{ not json');
     const broken = record.readAll({ home });
-    fs.writeFileSync(file(home), JSON.stringify({ format: 1, parts: { claude: { state: 'agent-plus' }, codex: { state: 'gone' }, opencode: 'agent-plus', supervisors: { state: 'legacy' } } }));
+    fs.writeFileSync(file(home), JSON.stringify({ format: 1, parts: { claude: { state: 'agent-tower' }, codex: { state: 'gone' }, opencode: 'agent-tower', supervisors: { state: 'legacy' } } }));
     const mixed = record.readAll({ home });
     const legacyOnes = record.PARTS.filter((p) => record.isLegacy(p, { home }));
     fs.writeFileSync(file(home), JSON.stringify({ format: 7, parts: { claude: { state: 'migrating' } } }));
@@ -32,7 +32,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([missing, broken, mixed, legacyOnes, record.read('nothing', { home }), newer],
       [{ claude: 'legacy', codex: 'legacy', opencode: 'legacy', supervisors: 'legacy' },
         { claude: 'legacy', codex: 'legacy', opencode: 'legacy', supervisors: 'legacy' },
-        { claude: 'agent-plus', codex: 'gone', opencode: 'unknown', supervisors: 'legacy' }, ['supervisors'], 'legacy',
+        { claude: 'agent-tower', codex: 'gone', opencode: 'unknown', supervisors: 'legacy' }, ['supervisors'], 'legacy',
         { claude: 'migrating', codex: 'legacy', opencode: 'legacy', supervisors: 'legacy' }],
       'a missing record, one that does not parse, a part it does not name and the state legacy read as legacy; a state this build '
         + 'does not know, and a record of a newer format, do not');
@@ -40,11 +40,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
   {
     const home = tmp('switch-forward');
-    fs.writeFileSync(file(home), JSON.stringify({ format: 1, future: { kept: true }, parts: { robots: { state: 'agent-plus', extra: 1 }, opencode: { state: 'later' } } }));
+    fs.writeFileSync(file(home), JSON.stringify({ format: 1, future: { kept: true }, parts: { robots: { state: 'agent-tower', extra: 1 }, opencode: { state: 'later' } } }));
     const steps = [];
     const t0 = Date.now();
-    for (const [part, to] of [['claude', 'migrating'], ['claude', 'migrating'], ['claude', 'agent-plus'], ['claude', 'legacy'],
-      ['claude', 'migrating'], ['codex', 'done'], ['robots', 'legacy'], ['opencode', 'agent-plus'], ['supervisors', 'agent-plus']]) {
+    for (const [part, to] of [['claude', 'migrating'], ['claude', 'migrating'], ['claude', 'agent-tower'], ['claude', 'legacy'],
+      ['claude', 'migrating'], ['codex', 'done'], ['robots', 'legacy'], ['opencode', 'agent-tower'], ['supervisors', 'agent-tower']]) {
       const r = await record.advance(part, to, { home, by: part === 'claude' ? 'take-over' : undefined });
       steps.push([part, to, r.ok, r.state, !!r.changed]);
     }
@@ -52,18 +52,18 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq(steps, [
       ['claude', 'migrating', true, 'migrating', true],
       ['claude', 'migrating', true, 'migrating', false],
-      ['claude', 'agent-plus', true, 'agent-plus', true],
-      ['claude', 'legacy', false, 'agent-plus', false],
-      ['claude', 'migrating', false, 'agent-plus', false],
+      ['claude', 'agent-tower', true, 'agent-tower', true],
+      ['claude', 'legacy', false, 'agent-tower', false],
+      ['claude', 'migrating', false, 'agent-tower', false],
       ['codex', 'done', false, 'legacy', false],
-      ['robots', 'legacy', false, 'agent-plus', false],
-      ['opencode', 'agent-plus', false, 'later', false],
-      ['supervisors', 'agent-plus', true, 'agent-plus', true],
+      ['robots', 'legacy', false, 'agent-tower', false],
+      ['opencode', 'agent-tower', false, 'later', false],
+      ['supervisors', 'agent-tower', true, 'agent-tower', true],
     ], 'a part moves only forward, the same state again changes nothing, a part or state this build does not write is refused, '
       + 'and a part in a state it does not know is left alone');
     eq([kept.format, kept.future, kept.parts.robots, kept.parts.opencode, Object.keys(kept.parts).sort(), kept.parts.claude.by,
       kept.parts.supervisors.by, kept.parts.claude.since >= t0 && kept.parts.claude.since <= Date.now(), fs.existsSync(path.join(home, record.LOCK))],
-    [1, { kept: true }, { state: 'agent-plus', extra: 1 }, { state: 'later' }, ['claude', 'opencode', 'robots', 'supervisors'], 'take-over',
+    [1, { kept: true }, { state: 'agent-tower', extra: 1 }, { state: 'later' }, ['claude', 'opencode', 'robots', 'supervisors'], 'take-over',
       'host', true, false],
     'what the record held that this build does not know is kept, each step records since and by, and the lock is gone afterwards');
     const newer = tmp('switch-newer');
@@ -113,12 +113,12 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const w = record.watch((states) => heard.push(states.claude), { home, pollMs: 100 });
     await record.advance('claude', 'migrating', { home });
     await new Promise((r) => setTimeout(r, 400));
-    await record.advance('claude', 'agent-plus', { home });
+    await record.advance('claude', 'agent-tower', { home });
     await new Promise((r) => setTimeout(r, 400));
     w.dispose();
-    await record.advance('supervisors', 'agent-plus', { home });
+    await record.advance('supervisors', 'agent-tower', { home });
     await new Promise((r) => setTimeout(r, 300));
-    eq(heard, ['migrating', 'agent-plus'], 'a watcher hears each change of the record once, and nothing after it is disposed');
+    eq(heard, ['migrating', 'agent-tower'], 'a watcher hears each change of the record once, and nothing after it is disposed');
   }
 
   {
@@ -129,11 +129,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const made = fs.existsSync(home);
     await record.advance('claude', 'migrating', { home });
     await new Promise((r) => setTimeout(r, 400));
-    await record.advance('claude', 'agent-plus', { home });
+    await record.advance('claude', 'agent-tower', { home });
     await new Promise((r) => setTimeout(r, 400));
     w.dispose();
-    eq([made, heard], [false, ['migrating', 'agent-plus']],
-      'a watcher of a folder that is not there makes none, and hears the record once Agent Plus writes it');
+    eq([made, heard], [false, ['migrating', 'agent-tower']],
+      'a watcher of a folder that is not there makes none, and hears the record once Agent Tower writes it');
   }
 
   {
@@ -152,7 +152,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     fs.writeFileSync(file(home), '[1, 2]');
     cases.push([read(home), node(home)]);
     fs.unlinkSync(file(home));
-    await record.advance('claude', 'agent-plus', { home });
+    await record.advance('claude', 'agent-tower', { home });
     await record.advance('supervisors', 'migrating', { home });
     cases.push([read(home), node(home)]);
     fs.writeFileSync(file(home), JSON.stringify({ format: 3, parts: { codex: { state: 'gone' }, opencode: 'x', claude: null, supervisors: { state: 5 } } }));
@@ -161,7 +161,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       + 'print(json.dumps([list(s.PARTS), list(s.STATES)]))'], { encoding: 'utf8' }).stdout;
     eq([cases.map(([py, js]) => JSON.stringify(py) === JSON.stringify(js)), cases[2][0].claude, cases[2][0].supervisors,
       [cases[3][0].claude, cases[3][0].codex, cases[3][0].opencode, cases[3][0].supervisors], JSON.parse(pyParts)],
-      [[true, true, true, true], 'agent-plus', 'migrating', ['legacy', 'gone', 'unknown', 'unknown'], [[...record.PARTS], [...record.STATES]]],
+      [[true, true, true, true], 'agent-tower', 'migrating', ['legacy', 'gone', 'unknown', 'unknown'], [[...record.PARTS], [...record.STATES]]],
       'switch_record.py reads every part as the Node module does, with the same parts and states');
   }
 };

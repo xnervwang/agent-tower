@@ -26,12 +26,12 @@ test('sourceFile is the plugin this repository ships', () => {
 test('pluginDir and scriptsDir sit under the root, by default paths.root()', () => {
   assert.equal(workplan.pluginDir('/r'), path.join('/r', 'opencode-plugin', 'agent-work-plan'));
   assert.equal(workplan.scriptsDir('/r'), path.join('/r', 'opencode-plugin', 'agent-work-plan', 'hooks'));
-  const saved = process.env.AGENT_PLUS_CHAT_HOME;
-  process.env.AGENT_PLUS_CHAT_HOME = '/somewhere/home';
+  const saved = process.env.AGENT_TOWER_CHAT_HOME;
+  process.env.AGENT_TOWER_CHAT_HOME = '/somewhere/home';
   try {
     assert.equal(workplan.pluginDir(), path.join('/somewhere/home', 'opencode-plugin', 'agent-work-plan'));
   } finally {
-    if (saved === undefined) delete process.env.AGENT_PLUS_CHAT_HOME; else process.env.AGENT_PLUS_CHAT_HOME = saved;
+    if (saved === undefined) delete process.env.AGENT_TOWER_CHAT_HOME; else process.env.AGENT_TOWER_CHAT_HOME = saved;
   }
 });
 
@@ -104,10 +104,10 @@ test('configFor gives OpenCode 1 a file URL of the plugin and nothing else', () 
 
 test('pluginEnv names the scripts folder, the home folder and the extension\'s source id', () => {
   assert.deepEqual(workplan.pluginEnv({ hooksDir: '/h/hooks', home: '/h' }),
-    { AGENT_PLUS_CHAT_HOOKS_DIR: '/h/hooks', AGENT_PLUS_CHAT_HOME: '/h', AGENT_PLUS_OPENCODE_ID: 'opencode-plus' });
+    { AGENT_TOWER_CHAT_HOOKS_DIR: '/h/hooks', AGENT_TOWER_CHAT_HOME: '/h', AGENT_TOWER_OPENCODE_ID: 'opencode-plus' });
   const env = workplan.pluginEnv();
-  assert.equal(env.AGENT_PLUS_CHAT_HOOKS_DIR, workplan.scriptsDir());
-  assert.equal(env.AGENT_PLUS_CHAT_HOME, require('../../src/paths').root());
+  assert.equal(env.AGENT_TOWER_CHAT_HOOKS_DIR, workplan.scriptsDir());
+  assert.equal(env.AGENT_TOWER_CHAT_HOME, require('../../src/paths').root());
 });
 
 test('support: OpenCode 2 keeps a work plan; OpenCode 1 and an unknown version say it needs OpenCode 2', () => {
@@ -122,8 +122,8 @@ test('support: OpenCode 2 keeps a work plan; OpenCode 1 and an unknown version s
 });
 
 test('planDir is paths.plansDir(); planPath names a plan by an OpenCode session id and nothing else', () => {
-  const saved = process.env.AGENT_PLUS_CHAT_HOME;
-  process.env.AGENT_PLUS_CHAT_HOME = '/data/na';
+  const saved = process.env.AGENT_TOWER_CHAT_HOME;
+  process.env.AGENT_TOWER_CHAT_HOME = '/data/na';
   try {
     assert.equal(workplan.planDir(), path.join('/data/na', 'plans'));
     assert.equal(workplan.planPath(SID), path.join('/data/na', 'plans', `${SID}.json`));
@@ -131,7 +131,7 @@ test('planDir is paths.plansDir(); planPath names a plan by an OpenCode session 
       assert.equal(workplan.planPath(bad), null, String(bad));
     }
   } finally {
-    if (saved === undefined) delete process.env.AGENT_PLUS_CHAT_HOME; else process.env.AGENT_PLUS_CHAT_HOME = saved;
+    if (saved === undefined) delete process.env.AGENT_TOWER_CHAT_HOME; else process.env.AGENT_TOWER_CHAT_HOME = saved;
   }
 });
 

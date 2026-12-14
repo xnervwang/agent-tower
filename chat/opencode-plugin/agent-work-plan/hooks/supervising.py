@@ -1,9 +1,9 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/supervising.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/supervising.py; sync-shared.js copies it, so edit it there.
 
-"""A supervisor's requests for the conversations it looks after (Agent Plus's docs/protocol.md, "Supervisors in any
+"""A supervisor's requests for the conversations it looks after (Agent Tower's docs/protocol.md, "Supervisors in any
 agent"): pass the user's words on to a conversation or rename it (request_relay), change the supervisor's own list
 (request_manage), take a conversation over (request_take_lead), hand one over (request_hand_over) and change the model
 or effort a conversation uses (request_model). steward-relay.py runs them for a Claude Code supervisor, with "command"
@@ -11,10 +11,10 @@ as `via`; Codex Plus's MCP tools and OpenCode Agent Plus's plugin tools call the
 "codex:<thread>" or "opencode:<session id>".
 
 Each writes one request, <id>.v4.json in the relay folder beside the supervisors' table (steward_table.supervisors_dir():
-Claude Code Plus's plugin data directory, or Agent Plus's supervisors folder while Claude Code Plus is not installed),
+Claude Code Plus's plugin data directory, or Agent Tower's supervisors folder while Claude Code Plus is not installed),
 which a window of the extension keeping the table takes by renaming it and answers with <id>.result.json. The request has the fields steward-relay.py writes, plus three: `caller`, the caller's key, the same
 as `steward`; `via`; and `call`, the tool's or the command's parameters with their defaults filled in, which the window
-passes to Agent Plus's confirmRequest() for a caller that is not a Claude Code conversation.
+passes to Agent Tower's confirmRequest() for a caller that is not a Claude Code conversation.
 
 Before it writes a request, a function makes the same checks as steward-relay.py: a conversation another supervisor
 leads, a title the rules refuse, a take-over the user was not asked about, a hand-over by anyone but the lead handing
@@ -45,7 +45,7 @@ RELAY_DIR = "relay"
 REQUEST_SUFFIX = ".v4.json"
 RESULT_SUFFIX = ".result.json"
 WAIT = 15.0
-# A send to another agent's conversation waits for Agent Plus's deliver(), about 40 seconds, once the window has found
+# A send to another agent's conversation waits for Agent Tower's deliver(), about 40 seconds, once the window has found
 # the call.
 RELAY_CLAIMED_WAIT = 50.0
 CLAIMED_WAIT = 25.0
@@ -85,9 +85,9 @@ UNTAKEN_SUPERVISOR = "no VS Code window showing this supervisor conversation too
 UNTAKEN_ELSEWHERE = ("no VS Code window took the request within %s. A supervisor outside Claude Code acts "
                      "through Claude Code Plus, so it needs that extension installed on this machine and open in a "
                      "VS Code window.")
-# While Agent Plus keeps the supervisors' table, the window that shows the supervisor takes its requests, whatever agent
+# While Agent Tower keeps the supervisors' table, the window that shows the supervisor takes its requests, whatever agent
 # it is.
-UNTAKEN_AGENT_PLUS = ("no VS Code window showing this supervisor conversation took the request within %s. Agent Plus "
+UNTAKEN_AGENT_TOWER = ("no VS Code window showing this supervisor conversation took the request within %s. Agent Tower "
                       "carries out a supervisor's requests in the window that shows it, so the supervisor has to be open "
                       "in a VS Code window.")
 UNCLEAR = "a window took the request but gave no answer in time."
@@ -328,8 +328,8 @@ def _send(data, request, local, me, wait, claimed_wait, showing=""):
         return got
     tool = _tool(local.get("via"))
     if how == "untaken":
-        if claude_data.kept_by_agent_plus():
-            reason = UNTAKEN_AGENT_PLUS % _seconds(wait)
+        if claude_data.kept_by_agent_tower():
+            reason = UNTAKEN_AGENT_TOWER % _seconds(wait)
         elif steward_table.is_other(me):
             reason = UNTAKEN_ELSEWHERE % _seconds(wait)
         elif showing:
@@ -525,7 +525,7 @@ def request_hand_over(caller, key, text, via="tool", data=None, wait=WAIT, claim
 
 
 MAX_MODEL_TEXT = 200
-# Once a window has taken a model change, it checks the caller (up to 10 seconds) and Agent Plus's setModel() settles
+# Once a window has taken a model change, it checks the caller (up to 10 seconds) and Agent Tower's setModel() settles
 # within about 20 seconds.
 MODEL_CLAIMED_WAIT = 35.0
 SAID_FIRST = ("change a conversation's model only once the user has asked for it: run it again with --said-at and the "

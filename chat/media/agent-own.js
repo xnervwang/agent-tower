@@ -5,7 +5,7 @@
 'use strict';
 /*
  * How the chat page draws what is an agent's own (the view model's `other` items, src/ui/view-model.js), the asides it
- * folds to a line (a hook's feedback, a notice Agent Plus sent), and the answers a permission request offers beyond the
+ * folds to a line (a hook's feedback, a notice Agent Tower sent), and the answers a permission request offers beyond the
  * common three. Logic only, no DOM: the tests require it, and the page loads it as window.ChatOwn before chat.js.
  *
  * An other row is drawn as a tool call is: a name, then the rest of its line in grey, a dot for its state, and a body

@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/resume-work-plan.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/resume-work-plan.py; sync-shared.js copies it, so edit it there.
 
 """Right after a compaction, point the conversation at its work plan and say the context is now at its smallest.
 

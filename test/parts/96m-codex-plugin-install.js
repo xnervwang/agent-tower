@@ -17,7 +17,7 @@ const path = require('path');
 const ID = (n) => `01a20000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
 /* A plugin tree shaped like chat/codex-plugin/. */
-function makeTree(dir, { marketplace = 'agent-plus', version = '1.0.0', line = '' } = {}) {
+function makeTree(dir, { marketplace = 'agent-tower', version = '1.0.0', line = '' } = {}) {
   fs.rmSync(dir, { recursive: true, force: true });
   const w = (rel, text) => { const f = path.join(dir, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
   w('.agents/plugins/marketplace.json', JSON.stringify({ name: marketplace, owner: { name: 'test' },
@@ -73,8 +73,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const stage = path.join(tmp('codex-stage-wrong'), 'codex');
     let said = '';
     try { plugin.stageMarketplace(stage, { source: wrong }); } catch (e) { said = e.message; }
-    eq([/named "codex-plus", not agent-plus/.test(said), fs.existsSync(stage)], [true, false],
-      'a plugin tree whose marketplace is not agent-plus is refused before anything is staged');
+    eq([/named "codex-plus", not agent-tower/.test(said), fs.existsSync(stage)], [true, false],
+      'a plugin tree whose marketplace is not agent-tower is refused before anything is staged');
 
     const shipped = path.join(tmp('codex-stage'), 'codex');
     plugin.stageMarketplace(shipped, { source: tree, python: plugin.SHIPPED_PYTHON });
@@ -161,7 +161,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   }
 
   /* ── Codex Plus's plans, merged into the plan directory ── */
-  const aphMerge = tmp('agent-plus-merge');
+  const aphMerge = tmp('agent-tower-merge');
   {
     const home = tmp('codex-home-merge');
     const old = path.join(names.dataRoot(home), 'agent-work-plan-codex-plus');
@@ -186,10 +186,10 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     put(path.join(target, `${C}.json`), '{"nodes":[{"title":"c here"}]}', 5000);
     const sources = [listing(old), listing(backup), listing(precopy)];
 
-    eq(plugin.copyLegacyPlans({ home, agentPlusHome: aphMerge }).skipped ? 'skipped' : 'copied', 'skipped',
+    eq(plugin.copyLegacyPlans({ home, agentTowerHome: aphMerge }).skipped ? 'skipped' : 'copied', 'skipped',
       'while the switch record leaves Codex to Codex Plus, no plan is copied');
     await switchRecord.advance('codex', 'migrating', { home: aphMerge });
-    const r = plugin.copyLegacyPlans({ home, agentPlusHome: aphMerge });
+    const r = plugin.copyLegacyPlans({ home, agentTowerHome: aphMerge });
     eq([r.copied.sort(), r.kept, r.skipped.map((s) => s.id)], [[A, B, D, E].sort(), [C], [F]],
       'each conversation\'s newest plan that parses is copied, a newer one already here is kept, and one that parses nowhere is reported');
     const at = (rel) => fs.statSync(path.join(target, rel)).mtimeMs;
@@ -200,26 +200,26 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     'a conversation moves with its side files and closed rows and keeps its times; a plan that does not parse gives way to an older copy that does; settings stay behind');
     eq([listing(old), listing(backup), listing(precopy)], sources, 'and the sources are left exactly as they were');
     eq(fs.readdirSync(names.dataRoot(home)).filter((n) => n.startsWith('.')), [], 'no temporary folder is left beside the plan directory');
-    const twice = plugin.copyLegacyPlans({ home, agentPlusHome: aphMerge });
+    const twice = plugin.copyLegacyPlans({ home, agentTowerHome: aphMerge });
     eq([twice.copied, twice.files], [[], 0], 'copying again finds everything in place and copies nothing');
     eq(plans.pendingIn(target, plans.liveLegacyDirs(home)), [], 'nothing in Codex Plus\'s plan directory is newer than its copy now');
     put(path.join(old, `${A}.json`), '{"nodes":[{"title":"a later"}]}', 6000);
     eq(plans.pendingIn(target, plans.liveLegacyDirs(home)), [A], 'a plan Codex Plus wrote after the copy is pending again');
-    const third = plugin.copyLegacyPlans({ home, agentPlusHome: aphMerge });
+    const third = plugin.copyLegacyPlans({ home, agentTowerHome: aphMerge });
     eq([third.copied, read(path.join(target, `${A}.json`)), read(path.join(target, `${A}.wakeup`))], [[A], '{"nodes":[{"title":"a later"}]}', 'at 9'],
       'and copied by the next run, with its side files');
-    const pre = plugin.precopyLegacyPlans({ home, agentPlusHome: aphMerge });
+    const pre = plugin.precopyLegacyPlans({ home, agentTowerHome: aphMerge });
     eq([pre.copied.sort(), read(path.join(precopy, `${C}.json`)), read(path.join(precopy, `${E}.json`))], [[A, C].sort(), '{"nodes":[{"title":"c old"}]}', '{"nodes":[{"title":"e"}]}'],
       'the precopy takes Codex Plus\'s plans as they are now and keeps what it had of others');
   }
 
   /* ── through the engine, against the stand-in app-server ── */
   const home = tmp('codex-home-engine');
-  const aph = tmp('agent-plus-engine');
+  const aph = tmp('agent-tower-engine');
   const log = path.join(tmp('codex-fake-log'), 'requests.jsonl');
   const env = { FAKE_CODEX_EXTRA: extra, CODEX_HOME: home, FAKE_CODEX_LOG: log };
   const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fakeServer], env }], env: process.env,
-    agentPlusHome: aph, storageDir: tmp('codex-storage') });
+    agentTowerHome: aph, storageDir: tmp('codex-storage') });
   const requests = () => (read(log) || '').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l).method);
   const config = () => read(path.join(home, 'config.toml')) || '';
   const raw = (fn, e = {}) => plugin.withAppServer({ program: process.execPath, args: [fakeServer, 'app-server'], env: { ...process.env, ...env, ...e }, home }, fn);
@@ -234,21 +234,21 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
 
     const done = await engine.installPlugin({ source: tree, python: S });
     const st = await engine.pluginStatus({ source: tree, python: S });
-    eq([done.version, done.loaded, done.stage === names.stageDir(aph), config().includes('[marketplaces.agent-plus]'),
-      config().includes('[plugins."agent-work-plan@agent-plus"]'), st.installed.why, st.load, st.legacy, st.part],
+    eq([done.version, done.loaded, done.stage === names.stageDir(aph), config().includes('[marketplaces.agent-tower]'),
+      config().includes('[plugins."agent-work-plan@agent-tower"]'), st.installed.why, st.load, st.legacy, st.part],
     ['1.0.0', true, true, true, true, 'current', 'loaded', [], 'migrating'],
-    'installed through the engine: the marketplace is staged in the Agent Plus folder, registered, the plugin listed and loaded, and Codex\'s copy is this one');
+    'installed through the engine: the marketplace is staged in the Agent Tower folder, registered, the plugin listed and loaded, and Codex\'s copy is this one');
 
     /* A marketplace of the same name staged elsewhere, by another build, is pointed here again. */
     const elsewhere = path.join(tmp('codex-stage-elsewhere'), 'codex');
     await engine.installPlugin({ source: tree, python: S, stage: elsewhere });
     /* The source as a TOML basic string, whose backslashes (every one in a Windows path) are escaped. */
-    const sourceNow = () => JSON.parse(/source = ("(?:[^"\\]|\\.)*")/.exec(config().split('[marketplaces.agent-plus]')[1])[1]);
+    const sourceNow = () => JSON.parse(/source = ("(?:[^"\\]|\\.)*")/.exec(config().split('[marketplaces.agent-tower]')[1])[1]);
     const there = sourceNow();
     await engine.installPlugin({ source: tree, python: S });
     const here = sourceNow();
     eq([there === elsewhere, here === names.stageDir(aph)], [true, true],
-      'a marketplace of this name registered from another folder is registered again from the Agent Plus folder');
+      'a marketplace of this name registered from another folder is registered again from the Agent Tower folder');
 
     /* The trust in the hooks. */
     const first = await engine.pluginHooks();
@@ -338,10 +338,10 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const conf = config();
     eq([m1.copied.sort(), m1.removed.removed.length, m1.installed.loaded, /codex-plus|codex-extras/.test(conf), fs.existsSync(path.join(home, 'plugins', 'cache', 'codex-plus')),
       fs.existsSync(path.join(home, 'plugins', 'cache', 'codex-extras')), read(path.join(names.planDir(home), `${D}.json`)),
-      listing(path.join(legacyHome, 'agent-work-plan-codex-plus')), conf.includes('[plugins."agent-work-plan@agent-plus"]'),
+      listing(path.join(legacyHome, 'agent-work-plan-codex-plus')), conf.includes('[plugins."agent-work-plan@agent-tower"]'),
       (await engine.pluginHooks()).review.length],
     [[A, B, D].sort(), 8, true, false, false, false, '{"nodes":[{"title":"d"}]}', oldDir, true, 0],
-    'the take-over copies the plans, removes Codex Plus\'s plugin, marketplaces, load settings, trust and cache under both names, keeps its plan directory, and leaves Agent Plus\'s plugin trusted and loaded');
+    'the take-over copies the plans, removes Codex Plus\'s plugin, marketplaces, load settings, trust and cache under both names, keeps its plan directory, and leaves Agent Tower\'s plugin trusted and loaded');
     const m2 = await engine.migratePlugin({ source: tree, python: S });
     const st2 = await engine.pluginStatus({ source: tree, python: S });
     eq([m2.copied, m2.removed.removed, m2.installed.loaded, st2.legacy, st2.pendingPlans, st2.installed.why, st2.legacyRegistered], [[], [], true, [], 0, 'current', []],
@@ -359,22 +359,22 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq([c2.copied, rm.removed.length > 0, (await engine.pluginStatus({ source: tree })).legacy], [[A], true, []],
       'once the plan is copied, removing it goes through and leaves nothing of it');
 
-    /* A Codex Plus plugin the user had stopped: Agent Plus's is installed stopped too. */
+    /* A Codex Plus plugin the user had stopped: Agent Tower's is installed stopped too. */
     await engine.uninstallPlugin({ source: tree });
     await setUpLegacy(false);
     const m3 = await engine.migratePlugin({ source: tree, python: S });
     eq([m3.installed.loaded, (await engine.pluginStatus({ source: tree })).load], [false, 'not loaded'],
-      'a Codex Plus plugin the user stopped by hand gives an Agent Plus plugin that is installed and not loaded');
+      'a Codex Plus plugin the user stopped by hand gives an Agent Tower plugin that is installed and not loaded');
 
-    /* Agent Plus's own removal. */
+    /* Agent Tower's own removal. */
     await engine.setPluginLoaded({ enabled: true });
     await engine.trustPluginHooks({ shown: (await engine.pluginHooks()).review });
     const un = await engine.uninstallPlugin({ source: tree });
     const backups = fs.readdirSync(names.backupRoot(aph));
     eq([path.dirname(path.dirname(un.kept)) === names.backupRoot(aph), path.basename(un.kept), backups.length, fs.existsSync(path.join(un.kept, `${A}.json`)), fs.existsSync(path.join(un.kept, 'WHAT-THIS-IS.txt')),
-      /agent-plus/.test(config()), fs.existsSync(names.cacheDir(home)), fs.existsSync(path.join(names.planDir(home), `${A}.json`))],
+      /agent-tower/.test(config()), fs.existsSync(names.cacheDir(home)), fs.existsSync(path.join(names.planDir(home), `${A}.json`))],
     [true, 'codex', 2, true, true, false, false, true],
-    'removing the plugin copies the plans into a folder of their own in the Agent Plus backup folder first, one for each removal, then leaves nothing of the plugin in config.toml or the cache');
+    'removing the plugin copies the plans into a folder of their own in the Agent Tower backup folder first, one for each removal, then leaves nothing of the plugin in config.toml or the cache');
   } finally {
     await engine.dispose();
   }
@@ -382,8 +382,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   /* ── when Codex keeps what it was asked to remove ── */
   {
     const h2 = tmp('codex-home-keeps');
-    const a2 = tmp('agent-plus-keeps');
-    await switchRecord.advance('codex', 'agent-plus', { home: a2 });
+    const a2 = tmp('agent-tower-keeps');
+    await switchRecord.advance('codex', 'agent-tower', { home: a2 });
     const env2 = { FAKE_CODEX_EXTRA: extra, CODEX_HOME: h2 };
     const legacyTree = makeTree(path.join(tmp('codex-plus-tree-2'), 'codex-plugin'), { marketplace: 'codex-plus' });
     await plugin.withAppServer({ program: process.execPath, args: [fakeServer, 'app-server'], env: { ...process.env, ...env2 }, home: h2 }, async (s) => {
@@ -392,9 +392,9 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       await s.request('config/batchWrite', { edits: [{ keyPath: 'hooks.state."agent-work-plan@codex-plus:hooks/hooks.json:stop:0:0".trusted_hash', value: 'sha256:x', mergeStrategy: 'upsert' }] });
     });
     const stubborn = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fakeServer], env: { ...env2, FAKE_CODEX_WRITES_IGNORED: '1' } }],
-      env: process.env, agentPlusHome: a2 });
+      env: process.env, agentTowerHome: a2 });
     const overridden = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fakeServer], env: { ...env2, FAKE_CODEX_OVERRIDDEN: '1' } }],
-      env: process.env, agentPlusHome: a2 });
+      env: process.env, agentTowerHome: a2 });
     try {
       let said = '';
       try { await stubborn.removeLegacyPlugin(); } catch (e) { said = e.message; }

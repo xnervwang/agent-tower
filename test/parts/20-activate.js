@@ -27,7 +27,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const ext = require(path.join(root, 'extension.js'));
     let r, threw = '';
     try { r = ext.activate({ subscriptions: [], globalState: fake.memento() }); } catch (e) { threw = e.message; }
-    const refused = r && r.agentPlus && r.agentPlus.registerSource(source());
+    const refused = r && r.agentTower && r.agentTower.registerSource(source());
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
     eq([threw, typeof (r && r.then), refused && refused.accepted, refused && refused.code, /boom/.test(refused && refused.reason)],
       ['', 'undefined', false, 'failed', true], 'activate() returns synchronously and, when start() throws, an interface that refuses with the reason');
@@ -48,7 +48,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const hostPath = require.resolve(path.join(root, 'src', 'host.js'));
     const chatPath = require.resolve(path.join(root, 'chat', 'index.js'));
     const real = require(hostPath);
-    const core = Object.freeze({ family: 'agent-plus' });
+    const core = Object.freeze({ family: 'agent-tower' });
     require.cache[hostPath].exports = Object.assign({}, real, { start: () => core });
     let handle;
     require.cache[chatPath] = { id: chatPath, filename: chatPath, loaded: true, exports: { activate: () => handle, deactivate() {} } };
@@ -57,8 +57,8 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const plain = ext.activate(context());
     handle = { test: { restricted: () => false } };
     const tested = ext.activate(context());
-    eq([Object.keys(plain), plain.agentPlus === core, Object.keys(tested), tested.chat === handle], [['agentPlus'], true, ['agentPlus', 'chat'], true],
-      "activate() returns { agentPlus }, with `chat` beside it only when the chat pages give a test handle");
+    eq([Object.keys(plain), plain.agentTower === core, Object.keys(tested), tested.chat === handle], [['agentTower'], true, ['agentTower', 'chat'], true],
+      "activate() returns { agentTower }, with `chat` beside it only when the chat pages give a test handle");
     delete require.cache[hostPath];
     delete require.cache[chatPath];
     undo();
@@ -69,7 +69,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const b = boot(root, tmp, { views: false });
     const api = b.api;
     eq([api.family, api.protocol, api.accepts, api.features, api.version, Object.isFrozen(api)],
-      ['agent-plus', 1, [1], ['allConversations', 'waitingFor', 'planSummary', 'deliver', 'planPathOf', 'stewards', 'stewardList', 'stewardLead', 'prefill', 'heldMessage', 'messages', 'supervise', 'confirmRequest', 'stewardManaged', 'sessionList', 'archive', 'rename', 'temporary', 'answerDraft', 'closeConversation', 'resumeConversation', 'setModel', 'chatPages'], require(path.join(root, 'package.json')).version, true], 'the interface: family, protocol 1, accepted majors, features, version');
+      ['agent-tower', 1, [1], ['allConversations', 'waitingFor', 'planSummary', 'deliver', 'planPathOf', 'stewards', 'stewardList', 'stewardLead', 'prefill', 'heldMessage', 'messages', 'supervise', 'confirmRequest', 'stewardManaged', 'sessionList', 'archive', 'rename', 'temporary', 'answerDraft', 'closeConversation', 'resumeConversation', 'setModel', 'chatPages'], require(path.join(root, 'package.json')).version, true], 'the interface: family, protocol 1, accepted majors, features, version');
     {
       const offer = api.offerChatPages('claude-code', { sessions: () => ['S1'], shows: (id) => id === 'S1', reveal: async (id) => id === 'S1',
         deliver: async () => ({ outcome: 'submitted', reason: '' }), close: async () => ({ outcome: 'refused', reason: 'it is working', busy: 'working' }) });
@@ -86,7 +86,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const noDraft = await api.answerDraft({ sourceId: 'codex', sessionId: 'S', row: '1', text: 'yes' });
     eq([typeof api.answerDraft, noDraft.outcome, Object.isFrozen(noDraft)], ['function', 'notReceived', true],
       'answerDraft() is on it too, and with no views built it resolves to a frozen notReceived');
-    eq(b.control.state.context['agentPlus.alone'], false, 'a dependent in the installed manifests leaves the views showing');
+    eq(b.control.state.context['agentTower.alone'], false, 'a dependent in the installed manifests leaves the views showing');
     const r = api.registerSource(source());
     eq([r.accepted, r.code, r.reason, typeof (r.registration && r.registration.dispose), Object.isFrozen(r)], [true, '', '', 'function', true],
       'an accepted registration says so and carries a Disposable');
@@ -109,13 +109,13 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   {
     const memento = fake.memento();
     const b = boot(root, tmp, { extensions: [], views: false, memento });
-    eq(b.control.state.context['agentPlus.alone'], true, 'alone, the one key the views are hidden by is set');
+    eq(b.control.state.context['agentTower.alone'], true, 'alone, the one key the views are hidden by is set');
     await wait(20);
     const said = b.control.state.said.map((s) => [s.message.slice(0, 40), s.buttons]);
     /* Each extension is called what it is called in the Extensions view: a reader told to look for something else
        finds nothing. */
     const names = require(path.join(root, 'src', 'dependents.js')).KNOWN.map((k) => k.name);
-    eq(said, [[`Agent Plus is used by ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`.slice(0, 40), ['Install One...']]],
+    eq(said, [[`Agent Tower is used by ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`.slice(0, 40), ['Install One...']]],
       'alone, it says once what it is for, naming each extension as the Extensions view does, with one button that lists them');
     eq(names, ['Claude Code Plus', 'Codex Plus', 'OpenCode Agent Plus'], 'and those are the marketplace names');
     eq(fs.readdirSync(b.storage).concat(fs.existsSync(b.home) ? fs.readdirSync(b.home) : []), [], 'and writes nothing');
@@ -126,7 +126,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     /* Codex Plus is installed while the window is open. */
     again.control.state.extensions.push(CODEX());
     again.control.fireExtensions();
-    eq(again.control.state.context['agentPlus.alone'], false, 'installing an extension that uses it brings the views back');
+    eq(again.control.state.context['agentTower.alone'], false, 'installing an extension that uses it brings the views back');
     again.close();
     /* Then it is gone again. */
     const left = boot(root, tmp, { extensions: [], views: false, memento });
@@ -145,12 +145,12 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     b.control.fireExtensions();
     await wait(120);
     const said = b.control.state.said.map((s) => s.message);
-    eq([said, b.control.state.context['agentPlus.alone']], [[], false],
+    eq([said, b.control.state.context['agentTower.alone']], [[], false],
       'the extension that uses it arriving before the notice is due keeps the notice from being said at all');
     b.close();
     /* And a notice said too early is taken back, so the next window that really is alone still says it. */
     const early = fake.memento();
-    await early.update('agentPlus.toldAlone', { alone: true });
+    await early.update('agentTower.toldAlone', { alone: true });
     const c = boot(root, tmp, { extensions: [CODEX()], views: false, memento: early, noticeDelayMs: 0 });
     await wait(20);
     c.close();
@@ -171,8 +171,8 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const memento = fake.memento();
     const b = boot(root, tmp, { extensions: [], trusted: false, views: false, memento, noticeDelayMs: 0 });
     await wait(20);
-    const untrusted = [b.control.state.context['agentPlus.alone'], b.control.state.said.length,
-      memento.get('agentPlus.toldAlone', null)];
+    const untrusted = [b.control.state.context['agentTower.alone'], b.control.state.said.length,
+      memento.get('agentTower.toldAlone', null)];
     b.control.grantTrust();
     await wait(20);
     eq([untrusted, b.control.state.said.some((s) => /is used by/.test(s.message))],
@@ -182,13 +182,13 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     /* A dependent an untrusted window can see is a dependent: the views show. */
     const c = boot(root, tmp, { extensions: [CODEX()], trusted: false, views: false, noticeDelayMs: 0 });
     await wait(20);
-    eq([c.control.state.context['agentPlus.alone'], c.control.state.said.length], [false, 0],
+    eq([c.control.state.context['agentTower.alone'], c.control.state.said.length], [false, 0],
       'an untrusted window that can see a dependent shows the views, and still says nothing');
     c.close();
     /* Its own chat pages use it, though in Restricted Mode they register nothing until the workspace is trusted. */
     const d = boot(root, tmp, { extensions: [], trusted: false, views: false, noticeDelayMs: 0, chat: true });
     await wait(20);
-    eq([d.control.state.context['agentPlus.alone'], d.control.state.said.length], [false, 0],
+    eq([d.control.state.context['agentTower.alone'], d.control.state.said.length], [false, 0],
       'with the chat pages and nothing else installed, an untrusted window shows the views and says nothing');
     d.close();
   }
@@ -196,11 +196,11 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   /* The install buttons. */
   {
     const b = boot(root, tmp, { extensions: [], views: false });
-    b.control.answer('Agent Plus is used by', 'Install One...');
+    b.control.answer('Agent Tower is used by', 'Install One...');
     let listed = null;
     b.control.state.onQuickPick = (qp) => { listed = qp.items.map((i) => i.label); qp.accept(qp.items.find((i) => i.id === 'xnervwang.codex-plus')); };
     await wait(20);
-    eq(listed, ['Claude Code Plus', 'Codex Plus', 'OpenCode Agent Plus'], 'the button lists the extensions that use Agent Plus');
+    eq(listed, ['Claude Code Plus', 'Codex Plus', 'OpenCode Agent Plus'], 'the button lists the extensions that use Agent Tower');
     const asked = b.control.state.commands.filter((c) => c[0] === 'workbench.extensions.installExtension');
     eq(asked, [['workbench.extensions.installExtension', 'xnervwang.codex-plus']], 'and the one picked is installed');
     b.close();
@@ -217,31 +217,31 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
           properties: [{ key: 'Microsoft.VisualStudio.Code.Engine', value: '^1.96.0' }],
           files: [{ assetType: 'Microsoft.VisualStudio.Code.Manifest', source: 'https://gallery/manifest' }] }] }] }] }) };
       }
-      return { ok: true, json: async () => ({ agentPlus: { protocol: gallery.protocol, accepts: gallery.accepts } }) };
+      return { ok: true, json: async () => ({ agentTower: { protocol: gallery.protocol, accepts: gallery.accepts } }) };
     };
     const memento = fake.memento();
-    const b = boot(root, tmp, { extensions: [CODEX({ version: '0.2.0', agentPlus: { protocol: 2 } })], views: false, fetch: fetchFn, memento });
-    b.control.answer('needs a newer Agent Plus', 'Update Agent Plus');
+    const b = boot(root, tmp, { extensions: [CODEX({ version: '0.2.0', agentTower: { protocol: 2 } })], views: false, fetch: fetchFn, memento });
+    b.control.answer('needs a newer Agent Tower', 'Update Agent Tower');
     await wait(30);
     const said = b.control.state.said.map((s) => s.message);
     const r = b.api.registerSource(source({ protocol: 2 }));
     await wait(30);
     const installs = b.control.state.commands.filter((c) => c[0] === 'workbench.extensions.installExtension');
-    if (said.length >= 1 && /Codex Plus needs a newer Agent Plus: it uses protocol 2/.test(said[0])
-      && r.code === 'core-too-old' && JSON.stringify(installs) === JSON.stringify([['workbench.extensions.installExtension', 'xnervwang.agent-plus', { enable: true }]])
+    if (said.length >= 1 && /Codex Plus needs a newer Agent Tower: it uses protocol 2/.test(said[0])
+      && r.code === 'core-too-old' && JSON.stringify(installs) === JSON.stringify([['workbench.extensions.installExtension', 'xnervwang.agent-tower', { enable: true }]])
       && b.control.state.said.filter((s) => /needs a newer/.test(s.message)).length === 1 && fetched.length === 2) {
-      ok('a newer dependent is told about once, and the button installs the gallery\'s Agent Plus when that accepts it');
+      ok('a newer dependent is told about once, and the button installs the gallery\'s Agent Tower when that accepts it');
     } else bad(`core too old: ${JSON.stringify([said, r, installs, fetched])}`);
     b.close();
     /* The gallery has nothing newer. */
     const installed = require(path.join(root, 'package.json')).version;
     gallery.version = installed; gallery.protocol = 1; gallery.accepts = [1];
-    const c = boot(root, tmp, { extensions: [CODEX({ version: '0.3.0', agentPlus: { protocol: 2 } })], views: false, fetch: fetchFn, memento });
-    c.control.answer('needs a newer Agent Plus', 'Update Agent Plus');
+    const c = boot(root, tmp, { extensions: [CODEX({ version: '0.3.0', agentTower: { protocol: 2 } })], views: false, fetch: fetchFn, memento });
+    c.control.answer('needs a newer Agent Tower', 'Update Agent Tower');
     await wait(30);
     const opened = c.control.state.commands.filter((x) => x[0] === 'extension.open' || x[0] === 'workbench.extensions.installExtension');
     const why = c.control.state.said.map((s) => s.message).find((m) => /cannot be updated from here/.test(m)) || '';
-    eq([opened, why.includes(`the newest release, ${installed}, is the one installed`)], [[['extension.open', 'xnervwang.agent-plus']], true],
+    eq([opened, why.includes(`the newest release, ${installed}, is the one installed`)], [[['extension.open', 'xnervwang.agent-tower']], true],
       'when the gallery has no fix, the button opens the extension\'s page and says why');
     c.close();
   }
@@ -254,7 +254,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const pkg = require(path.join(root, 'package.json'));
     const here = pkg.version, id = `${pkg.publisher}.${pkg.name}`;
     const bump = (n) => here.split('.').map((x, i, a) => (i === a.length - 1 ? String(Number(x) + n) : x)).join('.');
-    const said = (v) => `Agent Plus ${v} is installed. Reload the window once to start it; until then this window runs ${here}.`;
+    const said = (v) => `Agent Tower ${v} is installed. Reload the window once to start it; until then this window runs ${here}.`;
     const exts = tmp('update-exts'), list = path.join(exts, 'extensions.json'), self = path.join(exts, `${id}-${here}`);
     fs.mkdirSync(self, { recursive: true });
     const put = (v) => {
@@ -300,11 +300,11 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       ? { ok: true, json: async () => ({ results: [{ extensions: [{ versions: [{ version: bump(3),
         properties: [{ key: 'Microsoft.VisualStudio.Code.Engine', value: '^1.96.0' }],
         files: [{ assetType: 'Microsoft.VisualStudio.Code.Manifest', source: 'https://gallery/manifest' }] }] }] }] }) }
-      : { ok: true, json: async () => ({ agentPlus: { protocol: 2, accepts: [2, 1] } }) });
+      : { ok: true, json: async () => ({ agentTower: { protocol: 2, accepts: [2, 1] } }) });
     const updated = async (extensionPath) => {
       put(here);
-      const u = boot(root, tmp, { extensions: [CODEX({ version: '0.2.0', agentPlus: { protocol: 2 } })], views: false, fetch: fetchFn, extensionPath });
-      u.control.answer('needs a newer Agent Plus', 'Update Agent Plus');
+      const u = boot(root, tmp, { extensions: [CODEX({ version: '0.2.0', agentTower: { protocol: 2 } })], views: false, fetch: fetchFn, extensionPath });
+      u.control.answer('needs a newer Agent Tower', 'Update Agent Tower');
       u.control.state.onCommand = (cmd) => { if (cmd === 'workbench.extensions.installExtension') put(bump(3)); };
       await wait(1500);
       const out = installedSaid(u).map((m) => m[0]);
@@ -314,16 +314,16 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const watched = await updated(self);
     const unwatched = await updated(root);
     if (!refused) {
-      eq([watched, unwatched], [[said(bump(3))], [`Agent Plus ${bump(3)} is installed. Reload the window to use it.`]],
-        'when the update button installs a later Agent Plus, the watch on the list says so once and the button stays quiet; in a window that does not watch the list, the button says so');
+      eq([watched, unwatched], [[said(bump(3))], [`Agent Tower ${bump(3)} is installed. Reload the window to use it.`]],
+        'when the update button installs a later Agent Tower, the watch on the list says so once and the button stays quiet; in a window that does not watch the list, the button says so');
     }
   }
 
   /* A dependent this build has left behind, and the gallery is unreachable. */
   {
-    const b = boot(root, tmp, { extensions: [CLAUDE({ version: '1.0.30', agentPlus: { protocol: 0 } })], views: false,
+    const b = boot(root, tmp, { extensions: [CLAUDE({ version: '1.0.30', agentTower: { protocol: 0 } })], views: false,
       fetch: async () => { throw new Error('offline'); } });
-    b.control.answer('is too old for Agent Plus', (m, buttons) => buttons[0]);
+    b.control.answer('is too old for Agent Tower', (m, buttons) => buttons[0]);
     const r = b.api.registerSource(source({ id: 'claude-code', protocol: 0, extensionId: 'xnervwang.claude-code-plus' }));
     eq(r.code, 'shape', 'protocol 0 is not a protocol');
     b.close();
@@ -332,12 +332,12 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq([compat.behind(1, accepts), compat.behind(2, [2]), compat.behind(1, [3, 2]), compat.behind(0, [1])], ['', '', 'source', ''],
       'behind() names the side to update');
     const { vscode, control } = fake.create();
-    control.answer('is too old for Agent Plus', (m, buttons) => buttons[0]);
+    control.answer('is too old for Agent Tower', (m, buttons) => buttons[0]);
     const out = await compat.offer({ vscode, memento: fake.memento(), who: 'source',
       ext: { id: 'xnervwang.claude-code-plus', name: 'Claude Code Plus', version: '1.0.30', protocol: 1 },
       core: { version: '2.0.0', accepts: [2] }, fetch: async () => { throw new Error('offline'); } });
     const msgs = control.state.said.map((s) => s.message);
-    if (out === 'page' && /Claude Code Plus 1\.0\.30 is too old for Agent Plus 2\.0\.0/.test(msgs[0]) && /Update Claude Code Plus/.test(JSON.stringify(control.state.said[0].buttons))
+    if (out === 'page' && /Claude Code Plus 1\.0\.30 is too old for Agent Tower 2\.0\.0/.test(msgs[0]) && /Update Claude Code Plus/.test(JSON.stringify(control.state.said[0].buttons))
       && /could not be reached \(offline\)/.test(msgs[1])
       && JSON.stringify(control.state.commands) === JSON.stringify([['extension.open', 'xnervwang.claude-code-plus']])) {
       ok('a dependent left behind is told to update itself; with the gallery unreachable its page opens with the reason');

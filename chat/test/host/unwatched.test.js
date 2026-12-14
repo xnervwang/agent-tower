@@ -20,7 +20,7 @@ const MIN = 60000;
 const H = 60 * MIN;
 const T0 = Date.UTC(2026, 0, 15, 9, 0, 0);
 const BUILD = { title: 'Wait for the nightly build', state: 'waiting', waitingOn: 'build', note: 'CI run on main' };
-const HEAD = 'Supervisor notice from Agent Plus, not a message from the user. Conversations you manage changed:\n';
+const HEAD = 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n';
 const TAIL = '\nFor each of these: if a command can tell when the wait is over, ask the conversation to start one background command that exits then. If none can, ask it to check once now. If the row waits for a person to act, leave it.'
   + '\nRead one with the supervisor skill\'s steward-peek.py only if you need its latest reply. If none of it needs the user, reply with exactly [[quiet]] or a single dash.';
 
@@ -30,7 +30,7 @@ const again = (h, since = '09:00', last = false) => `- "Two" (opencode-plus:${A}
   + `on the build, with nothing of its own running to wake it. You were told ${h} ago.${last ? ' This is the last notice about this row.' : ''}`;
 
 function harness({ platform = 'linux', sees = true, outcome = 'submitted' } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-unwatched-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-unwatched-'));
   const dir = path.join(root, 'plans');
   const store = path.join(root, 'store');
   fs.mkdirSync(dir, { recursive: true });
@@ -281,7 +281,7 @@ test('on macOS and Windows the first notice says detached commands and opencode 
       standard(h);
       const u = h.make();
       await u.check(T0 + 31 * MIN);
-      const said = `No background command or subagent of its own is running to wake it. Agent Plus cannot see detached commands or opencode runs on ${name}, so one may still be running for it.`;
+      const said = `No background command or subagent of its own is running to wake it. Agent Tower cannot see detached commands or opencode runs on ${name}, so one may still be running for it.`;
       assert.ok(h.sent[0].text.includes(said), h.sent[0].text);
       await u.check(T0 + 31 * MIN + 61 * MIN);
       assert.deepStrictEqual(h.lines(1), [HEAD + again('1 hour') + TAIL]);

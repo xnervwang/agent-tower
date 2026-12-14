@@ -6,7 +6,7 @@
 /*
  * VS Code's limit on the requests webview tabs can have in flight (src/webview-limit.js), looked at a few seconds after
  * the views start so the window is not held up, and only in a trusted window. It asks once for each new VS Code build
- * on each client or, if agentPlus.webviewRequestLimit says so, raises the limit again without asking. On Linux it never
+ * on each client or, if agentTower.webviewRequestLimit says so, raises the limit again without asking. On Linux it never
  * raises on its own: VS Code added the limit there because too many open files can crash a window. From the request
  * limit part of extension.js in vscode-claude-code-plus bb28f51, and src/request-limit.js of vscode-codex-plus,
  * which this replaces in both.
@@ -32,7 +32,7 @@ const { sharedHome, privateDir } = require('./files');
 const noticeTime = require('./notice-time');
 
 const SETTING = 'webviewRequestLimit';
-const ASKED_KEY = 'agentPlus.webviewLimitAsked';
+const ASKED_KEY = 'agentTower.webviewLimitAsked';
 const START_DELAY_MS = 8000;
 const HOLD_FILE = 'webview-limit.lock';
 /* A hold older than this was left by a window that died holding it; one whose process is gone on this machine is
@@ -142,7 +142,7 @@ function claimAsk(key, home) {
    shared folder, for tests. */
 function create(host, opts = {}) {
   const { vscode, context, say } = host;
-  const cfg = () => vscode.workspace.getConfiguration('agentPlus');
+  const cfg = () => vscode.workspace.getConfiguration('agentTower');
   const where = () => (opts.where ? opts.where() : place(vscode));
   const timing = Object.assign({}, opts.timing, { hold: (run) => holdMachine(opts.home, run, opts.timing) });
   const look = (at) => webviewLimit.find(Object.assign({}, at, { repair: true, timing }));
@@ -291,7 +291,7 @@ function create(host, opts = {}) {
     });
   };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (!started || !e.affectsConfiguration(`agentPlus.${SETTING}`)) return;
+    if (!started || !e.affectsConfiguration(`agentTower.${SETTING}`)) return;
     const mode = cfg().get(SETTING, 'ask');
     if (mode === 'raise') check(); else cancelRaise();
   }));

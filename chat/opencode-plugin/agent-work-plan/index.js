@@ -4,24 +4,24 @@
 
 'use strict';
 /*
- * The work plan on OpenCode 2. The Agent Plus extension copies this file to <AGENT_PLUS_CHAT_HOME>/opencode-plugin/
+ * The work plan on OpenCode 2. The Agent Tower extension copies this file to <AGENT_TOWER_CHAT_HOME>/opencode-plugin/
  * agent-work-plan/ and names that folder in OPENCODE_CONFIG_CONTENT (src/workplan). OpenCode 2 reads `id` and calls
  * setup(ctx); OpenCode 1 calls server(), which only says the plan needs OpenCode 2.
  *
  * What the model is told each turn and at the end of one, and every change to a plan, comes from the shared Python
- * scripts in AGENT_PLUS_CHAT_HOOKS_DIR, run as Claude Code runs its hooks: the plans folder as the first argument, the
+ * scripts in AGENT_TOWER_CHAT_HOOKS_DIR, run as Claude Code runs its hooks: the plans folder as the first argument, the
  * event as JSON on standard input. Without Python or those scripts nothing is injected and the tools say why.
  *
  *   prompt       the text inject-work-plan.py gives for this turn, with the notes from tell-time-zone.py and
  *                tell-reply-images.py (which run by their own settings in config.json, whether or not the plan is on)
- *                and from tell-message-from.py (on a message another conversation sent through Agent Plus), kept in
+ *                and from tell-message-from.py (on a message another conversation sent through Agent Tower), kept in
  *                the user message's metadata; run-hooks.py runs them in one Python process
  *   context      the text kept with each user message is added back to every request, so the request prefix never
  *                changes
  *   compaction   the same, plus the plan file, in the summary request
  *   tools        set_row, add_row, and set_summary and set_status while the brief is on, each one run of plan-row.py;
  *                steward_handoff too while a session this instance has seen has a steward; set_title, plans on or off,
- *                which writes a retitle request for the extension (Agent Plus docs/protocol.md "Retitle requests") and
+ *                which writes a retitle request for the extension (Agent Tower docs/protocol.md "Retitle requests") and
  *                waits for its answer
  *   unloaded     while config.json says so (the token mode's Interface features), none of the above or below: no tool,
  *                and nothing added to a user message; the text kept with earlier messages still goes back with them
@@ -30,10 +30,10 @@
  *                names the lead, or says no supervisor watches it, and stewards-told/<session id>.json records the lead
  *                it named last;
  *                steward_handoff writes <session id>.handoff-<key>.json there, which the extension sends to the lead
- *                with Agent Plus's deliver(), and reads the .result.json it writes back (src/host/steward.js in the
+ *                with Agent Tower's deliver(), and reads the .result.json it writes back (src/host/steward.js in the
  *                extension)
- *   messages     list_conversations and message_conversation, while Agent Plus takes messages between conversations
- *                on this machine: each one run of message-tool.py, which writes Agent Plus's request in its shared
+ *   messages     list_conversations and message_conversation, while Agent Tower takes messages between conversations
+ *                on this machine: each one run of message-tool.py, which writes Agent Tower's request in its shared
  *                folder (AGENT_WORK_PLAN_HOME, ~/.agent-work-plan by default) and says what came of it
  *   supervisor   while one of this instance's sessions supervises other conversations (the user picked it in Claude
  *                Code Plus's Supervisor panel), the seven supervise_* tools, each one run of supervise-tool.py with the
@@ -46,13 +46,13 @@
  *   skills       each user message writes the conversation's skill list, <plans>/<session id>.skills, from OpenCode's own
  *                (ctx.skill.list()), and the note from tell-skill-search.py goes with the others; the skill-search skill
  *                (../skills/skill-search/SKILL.md) is added to OpenCode's skills while config.json's skillSearch is on
- *                (Agent Plus docs/skill-search.md)
+ *                (Agent Tower docs/skill-search.md)
  *
- * Environment: AGENT_PLUS_CHAT_HOOKS_DIR (the scripts), AGENT_PLUS_CHAT_HOME (plans are in its plans/, ~/.agent-plus-chat by default),
- * AGENT_PLUS_CHAT_PLAN_NUDGE ("note", the default, keeps the reminder for the next turn; "resume" also runs a turn for it;
- * "off"), AGENT_PLUS_CHAT_PLAN_LOG (a file to append a JSON line to for each thing done, for tests),
- * AGENT_PLUS_CHAT_HANDOFF_WAIT_MS (for tests: a wait for steward_handoff shorter than its usual 45000 ms),
- * AGENT_PLUS_CHAT_RETITLE_WAIT_MS (for tests: each of set_title's two waits, shorter than its usual 15000 and 10000 ms),
+ * Environment: AGENT_TOWER_CHAT_HOOKS_DIR (the scripts), AGENT_TOWER_CHAT_HOME (plans are in its plans/, ~/.agent-tower-chat by default),
+ * AGENT_TOWER_CHAT_PLAN_NUDGE ("note", the default, keeps the reminder for the next turn; "resume" also runs a turn for it;
+ * "off"), AGENT_TOWER_CHAT_PLAN_LOG (a file to append a JSON line to for each thing done, for tests),
+ * AGENT_TOWER_CHAT_HANDOFF_WAIT_MS (for tests: a wait for steward_handoff shorter than its usual 45000 ms),
+ * AGENT_TOWER_CHAT_RETITLE_WAIT_MS (for tests: each of set_title's two waits, shorter than its usual 15000 and 10000 ms),
  * CLAUDE_CONFIG_DIR (~/.claude by default; Claude Code Plus's data folder is in <CLAUDE_CONFIG_DIR>/plugins/data, see
  * claudeDataDir()).
  */
@@ -84,17 +84,17 @@ const RUNNER = 'run-hooks.py';
 const SKILL_NOTE = 'tell-skill-search.py';
 const NOTES = ['tell-time-zone.py', 'tell-reply-images.py', 'tell-message-from.py', SKILL_NOTE];
 
-const home = () => process.env.AGENT_PLUS_CHAT_HOME || path.join(os.homedir(), '.agent-plus-chat');
+const home = () => process.env.AGENT_TOWER_CHAT_HOME || path.join(os.homedir(), '.agent-tower-chat');
 const plansDir = () => path.join(home(), 'plans');
 const planPath = (sessionID) => path.join(plansDir(), `${sessionID}.json`);
 const stewardPath = (sessionID) => path.join(plansDir(), `${sessionID}.steward.json`);
 const hooksDir = () => {
-  const d = process.env.AGENT_PLUS_CHAT_HOOKS_DIR || '';
+  const d = process.env.AGENT_TOWER_CHAT_HOOKS_DIR || '';
   return d && path.isAbsolute(d) ? d : '';
 };
 
 function log(kind, data) {
-  const file = process.env.AGENT_PLUS_CHAT_PLAN_LOG;
+  const file = process.env.AGENT_TOWER_CHAT_PLAN_LOG;
   if (!file) return;
   try { fs.appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), kind, ...data }) + '\n'); } catch (_) { /* never breaks a turn */ }
 }
@@ -161,7 +161,7 @@ function runScript(script, args, input, { timeout = PYTHON_TIMEOUT_MS, signal = 
   const file = dir ? path.join(dir, script) : '';
   if (!file || !fs.existsSync(file)) return Promise.resolve({ missing: MISSING_SCRIPTS });
   const words = launcher(dir);
-  const env = { ...process.env, AGENT_PLUS_CHAT_PLAN_TOOLS: 'tools', PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' };
+  const env = { ...process.env, AGENT_TOWER_CHAT_PLAN_TOOLS: 'tools', PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' };
   return new Promise((resolve) => {
     let child;
     try {
@@ -253,7 +253,7 @@ const COMMON = {
   waiting_on: { type: 'string', enum: [...WAITING_ON, ''], description: 'For a row in the waiting state: who or what it is waiting for (user, build, someone, session or other); an empty string removes it.' },
   question: { type: 'string', description: 'With waiting_on user: the one question the user has to answer.' },
   awaits: { type: 'string', description: "The conversation or the row of this plan that a waiting row waits for. Give a conversation by its key (a Claude Code session id, codex:<thread id> or opencode:<session id>) and a row by its number; an empty string removes it. If waiting_on is left out, the tool sets it to session for a key and to other for a row number." },
-  awaits_title: { type: 'string', description: 'The title of the conversation given in awaits, for when no Agent Plus window lists that conversation.' },
+  awaits_title: { type: 'string', description: 'The title of the conversation given in awaits, for when no Agent Tower window lists that conversation.' },
 };
 const TOOLS = [
   {
@@ -278,7 +278,7 @@ const TOOLS = [
   },
   {
     name: 'set_summary',
-    description: "Write this conversation's summary: its purpose, how far it has got, and the decisions that later work must follow. Agent Plus shows it when the conversation's row is clicked. Write it for someone returning to the conversation later, in its language, without names you made up along the way. "
+    description: "Write this conversation's summary: its purpose, how far it has got, and the decisions that later work must follow. Agent Tower shows it when the conversation's row is clicked. Write it for someone returning to the conversation later, in its language, without names you made up along the way. "
       + `At most ${BRIEF_WIDTH.summary} wide, a CJK character counting 2 and any other 1; a longer one is refused. The tool timestamps each change, so do not supply a time.`,
     input: { type: 'object', required: ['text'], additionalProperties: false, properties: { text: { type: 'string', description: 'The summary.' } } },
     argv: (a) => ['summary', '--', str(a.text)],
@@ -341,7 +341,7 @@ const STEWARD_TOOL = {
 /* deliver() settles within about 40 seconds once a window has the request. */
 const HANDOFF_WAIT_MS = 45000;
 const handoffWait = () => {
-  const n = Number(process.env.AGENT_PLUS_CHAT_HANDOFF_WAIT_MS);
+  const n = Number(process.env.AGENT_TOWER_CHAT_HANDOFF_WAIT_MS);
   return Number.isInteger(n) && n > 0 && n < HANDOFF_WAIT_MS ? n : HANDOFF_WAIT_MS;
 };
 const HANDOFF_POLL_MS = 250;
@@ -351,7 +351,7 @@ const ASK_USER = ' Ask the user in your reply instead.';
 const NO_STEWARD = 'Not done: no supervisor leads this conversation now.';
 
 /* set_title: the conversation's request to be renamed, sent to the window hosting it in the request and answer files of
-   Agent Plus's docs/protocol.md "Retitle requests" (plan_common.request_retitle on the Python side), with `asked` or
+   Agent Tower's docs/protocol.md "Retitle requests" (plan_common.request_retitle on the Python side), with `asked` or
    `suggest` when the call gave them. The extension (src/host/retitle.js) answers `done`, `suggested` (recorded,
    nothing renamed), `refused` or `failed`. */
 /* The tool's description is the shared retitle skill, ../skills/retitle/SKILL.md beside the plugin. OpenCode sends a
@@ -364,7 +364,7 @@ function titleGuide() {
 }
 const TITLE_TOOL = {
   name: 'set_title',
-  description: ("Rename this conversation: the title shown on its tab and in Agent Plus's conversation list. "
+  description: ("Rename this conversation: the title shown on its tab and in Agent Tower's conversation list. "
     + 'It returns whether the title was changed, and why not; do not call it again for the same title. '
     + 'It refuses a title wider than 32 or with a date, a percentage or a progress word. It also refuses to replace a title '
     + 'the user chose, and to rename again within a day of the last rename by this conversation or its supervisor.\n\n'
@@ -379,7 +379,7 @@ const RETITLE_MAX_CHARS = 500;
 const RETITLE_WAIT_MS = 15000;
 const RETITLE_CLAIMED_WAIT_MS = 10000;
 const retitleWaits = () => {
-  const n = Number(process.env.AGENT_PLUS_CHAT_RETITLE_WAIT_MS);
+  const n = Number(process.env.AGENT_TOWER_CHAT_RETITLE_WAIT_MS);
   return Number.isInteger(n) && n > 0 && n < RETITLE_WAIT_MS ? [n, n] : [RETITLE_WAIT_MS, RETITLE_CLAIMED_WAIT_MS];
 };
 const RETITLE_POLL_MS = 200;
@@ -443,9 +443,9 @@ async function retitle(sessionID, input, context) {
   return `Unclear whether it was renamed: a VS Code window took the request but gave no answer within ${Math.round((wait + claimedWait) / 1000)} seconds.`;
 }
 
-/* list_conversations and message_conversation: Agent Plus's messages between conversations (its docs/protocol.md,
+/* list_conversations and message_conversation: Agent Tower's messages between conversations (its docs/protocol.md,
    "Messages between conversations"). message-tool.py has the shared messaging.py write the request, naming this
-   session as the sender, and prints what came of it. The tools are in the set while Agent Plus has made its messages
+   session as the sender, and prints what came of it. The tools are in the set while Agent Tower has made its messages
    folder on this machine, which it does once a window of it takes such requests. message_conversation's description
    is the shared messages skill, ../skills/messages/SKILL.md beside the plugin, as set_title's is the retitle skill. */
 function messagesGuide() {
@@ -455,12 +455,12 @@ function messagesGuide() {
 }
 const LIST_TOOL = {
   name: 'list_conversations',
-  description: 'List the other conversations on this machine that this conversation can message through Agent Plus, each with its key. It takes no arguments.',
+  description: 'List the other conversations on this machine that this conversation can message through Agent Tower, each with its key. It takes no arguments.',
   input: { type: 'object', additionalProperties: false, properties: {} },
 };
 const MESSAGE_TOOL = {
   name: 'message_conversation',
-  description: ('Send a message to another conversation on this machine through Agent Plus. It returns whether the message got '
+  description: ('Send a message to another conversation on this machine through Agent Tower. It returns whether the message got '
     + 'there; do not call it again for the same message.\n\n' + messagesGuide()).trim(),
   input: { type: 'object', required: ['to', 'text'], additionalProperties: false, properties: {
     to: { type: 'string', description: 'The key of the conversation, <source id>:<session id>, as list_conversations gives it.' },
@@ -469,9 +469,9 @@ const MESSAGE_TOOL = {
 const MESSAGE_SCRIPT = 'message-tool.py';
 /* messaging.request_message() waits up to 15 seconds for a window to take the request and 50 more for its answer. */
 const MESSAGE_TIMEOUT_MS = 75000;
-const agentPlusHome = () => process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan');
+const agentTowerHome = () => process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan');
 const messagesOn = () => {
-  try { return fs.statSync(path.join(agentPlusHome(), 'messages')).isDirectory() && !!hooksDir() && fs.existsSync(path.join(hooksDir(), MESSAGE_SCRIPT)); } catch (_) { return false; }
+  try { return fs.statSync(path.join(agentTowerHome(), 'messages')).isDirectory() && !!hooksDir() && fs.existsSync(path.join(hooksDir(), MESSAGE_SCRIPT)); } catch (_) { return false; }
 };
 
 /* What list_conversations (`kind` 'list') or message_conversation ('send') returns: message-tool.py's words, or why it
@@ -502,28 +502,28 @@ async function messageTool(kind, sessionID, input, context) {
 }
 
 /*
- * A supervisor (Agent Plus's docs/protocol.md, "Supervisors in any agent"). Claude Code Plus keeps the supervisors'
+ * A supervisor (Agent Tower's docs/protocol.md, "Supervisors in any agent"). Claude Code Plus keeps the supervisors'
  * table, stewards.json in its data folder, and an OpenCode conversation it lists there under its key
  * "opencode:<session id>" (or "opencode-plus:<session id>", written before the move to "opencode") looks after the
  * conversations on its list. The shared Python does the work: the four
  * request functions of supervising.py, peeking.peek() and steward.py's list, all from supervise-tool.py, given the
  * caller's key. A request goes to a VS Code window running Claude Code Plus, which asks this extension, through Agent
- * Plus, whether this conversation made that call (src/host/supervise.js in the extension).
+ * Tower, whether this conversation made that call (src/host/supervise.js in the extension).
  *
  * One OpenCode process serves every conversation of its window and sends the tools' descriptions with every request,
  * so the tools are registered for all of them while any one supervises, and a session that does not supervise gets a
  * refusal instead. The skill is the model's guide to the role; it is too long for a tool description, so it
  * comes with the supervisor's turns instead (skillNote()).
  */
-/* This extension's source id at Agent Plus (Agent Plus's docs/protocol.md, "Source ids"): what the extension that
-   started this process picked, in AGENT_PLUS_OPENCODE_ID, else what source-ids.json in the shared folder names, else
+/* This extension's source id at Agent Tower (Agent Tower's docs/protocol.md, "Source ids"): what the extension that
+   started this process picked, in AGENT_TOWER_OPENCODE_ID, else what source-ids.json in the shared folder names, else
    the earlier id. Read on each call, as the shared Python reads it on each run. */
 const OPENCODE_IDS = ['opencode', 'opencode-plus'];
 function sourceId() {
-  const given = process.env.AGENT_PLUS_OPENCODE_ID;
+  const given = process.env.AGENT_TOWER_OPENCODE_ID;
   if (OPENCODE_IDS.includes(given)) return given;
   try {
-    const d = JSON.parse(fs.readFileSync(path.join(agentPlusHome(), 'source-ids.json'), 'utf8'));
+    const d = JSON.parse(fs.readFileSync(path.join(agentTowerHome(), 'source-ids.json'), 'utf8'));
     if (d && d.format === 1 && OPENCODE_IDS.includes(d.opencode)) return d.opencode;
   } catch (_) { /* none yet, or unreadable */ }
   return 'opencode-plus';
@@ -550,21 +550,21 @@ function claudeDataDir() {
 }
 
 /*
- * The folder of the supervisors' table: supervisors/ in Agent Plus's shared folder once the machine's switch record,
- * <home>/.agent-plus/switch.json, no longer has the part supervisors legacy (hooks/claude_data.py supervisors()), else
- * Claude Code Plus's data folder. The plugin runs inside OpenCode as one folder and cannot load Agent Plus's
+ * The folder of the supervisors' table: supervisors/ in Agent Tower's shared folder once the machine's switch record,
+ * <home>/.agent-tower/switch.json, no longer has the part supervisors legacy (hooks/claude_data.py supervisors()), else
+ * Claude Code Plus's data folder. The plugin runs inside OpenCode as one folder and cannot load Agent Tower's
  * src/switch-record.js, so it reads the record by that module's rule: legacy when the file is missing, does not parse,
- * does not name the part or gives it the state legacy. AGENT_PLUS_SUPERVISORS names the folder outright, for tests.
+ * does not name the part or gives it the state legacy. AGENT_TOWER_SUPERVISORS names the folder outright, for tests.
  */
 function supervisorsLegacy() {
   let d = null;
-  try { d = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.agent-plus', 'switch.json'), 'utf8')); } catch (_) { return true; }
+  try { d = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.agent-tower', 'switch.json'), 'utf8')); } catch (_) { return true; }
   const parts = d && typeof d === 'object' && d.parts && typeof d.parts === 'object' ? d.parts : {};
   const e = parts.supervisors;
   return e === null || e === undefined || (!!e && typeof e === 'object' && e.state === 'legacy');
 }
 function supervisorsDir() {
-  const given = process.env.AGENT_PLUS_SUPERVISORS || '';
+  const given = process.env.AGENT_TOWER_SUPERVISORS || '';
   if (given && path.isAbsolute(given)) return given;
   if (!supervisorsLegacy()) return path.join(process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan'), 'supervisors');
   return claudeDataDir();
@@ -1039,7 +1039,7 @@ function turnRecord(messages, sessionID, s, turn = {}) {
 async function withRecord(lines, fn) {
   let dir = '';
   try {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-plan-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-plan-'));
     const file = path.join(dir, 'turn.jsonl');
     fs.writeFileSync(file, lines.join('\n') + (lines.length ? '\n' : ''));
     return await fn(file);
@@ -1062,11 +1062,11 @@ async function setup(ctx) {
   const state = sessions();
   const registrations = [];
   const windows = new Map();
-  const nudgeMode = () => (['note', 'resume', 'off'].includes(process.env.AGENT_PLUS_CHAT_PLAN_NUDGE) ? process.env.AGENT_PLUS_CHAT_PLAN_NUDGE : 'note');
+  const nudgeMode = () => (['note', 'resume', 'off'].includes(process.env.AGENT_TOWER_CHAT_PLAN_NUDGE) ? process.env.AGENT_TOWER_CHAT_PLAN_NUDGE : 'note');
 
   /* The plan tools are there only while plans are on, set_summary and set_status only while the brief is on too;
      set_title always is. steward_handoff is in the set only while some session seen here has a steward file, so that
-     its description is sent only while a session can use it, the two message tools only while Agent Plus takes
+     its description is sent only while a session can use it, the two message tools only while Agent Tower takes
      messages on this machine (messagesOn), and the supervise_* tools only while some session seen here supervises,
      plans on or off. A change applies to the requests made after it and registers the whole set again. */
   let tools = null;
@@ -1204,7 +1204,7 @@ async function setup(ctx) {
       if (s) s.model = ev.model;
     }
     const kept = attach(ev && ev.messages);
-    if (process.env.AGENT_PLUS_CHAT_PLAN_LOG) {
+    if (process.env.AGENT_TOWER_CHAT_PLAN_LOG) {
       const tools = (ev && ev.tools) || {};
       const shell = tools.shell && tools.shell.input && tools.shell.input.properties;
       const watched = ((ev && ev.messages) || []).filter((m) => m && m.role === 'user' && Array.isArray(m.content)

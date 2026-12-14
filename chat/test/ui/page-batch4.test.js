@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The chat page's links to other conversations a reply names, the outline of the user's messages, and the subagent
- * filter: the logic that runs without the page (media/composer.js, Agent Plus's kit), and what the panel sends the page
+ * filter: the logic that runs without the page (media/composer.js, Agent Tower's kit), and what the panel sends the page
  * and opens for it.
  */
 const test = require('node:test');
@@ -77,9 +77,9 @@ test('the rail, the outline and Focus view are worked out again for a new row, a
 });
 
 const SELF = { sourceId: 'opencode-plus', sessionId: 'ses_selfselfselfselfselfself' };
-const opencodeRow = (sessionId, title = '', lastActiveAt = 1) => ({ sourceId: 'opencode-plus', label: 'Agent Plus', sessionId, title, lastActiveAt });
+const opencodeRow = (sessionId, title = '', lastActiveAt = 1) => ({ sourceId: 'opencode-plus', label: 'Agent Tower', sessionId, title, lastActiveAt });
 
-test("Agent Plus's kit finds an OpenCode session id in a reply whole and as written, not inside a path or a file name", () => {
+test("Agent Tower's kit finds an OpenCode session id in a reply whole and as written, not inside a path or a file name", () => {
   const ix = kit.mentionIndex([opencodeRow('ses_df2751c45ffeo343ehNzaBtgRH'), opencodeRow('ses_other00000000000000000')], SELF);
   const t = 'See ses_df2751c45ffeo343ehNzaBtgRH. Also `ses_other00000000000000000`, not /x/ses_df2751c45ffeo343ehNzaBtgRH or ses_df2751c45ffeo343ehNzaBtgRH.json or ses_df2751c45ffeo343ehNzaBtgRHx or ses_df2751c45ffeo343ehnzabtgrh.';
   assert.deepEqual(kit.mentions(t, ix).map((r) => [r.kind, r.sessionId, t.slice(r.start, r.end)]), [
@@ -90,7 +90,7 @@ test("Agent Plus's kit finds an OpenCode session id in a reply whole and as writ
   assert.deepEqual(kit.mentions('', ix), []);
 });
 
-test("Agent Plus's kit finds OpenCode conversations by title and by id, and never the page's own", () => {
+test("Agent Tower's kit finds OpenCode conversations by title and by id, and never the page's own", () => {
   const known = [
     opencodeRow('ses_aaaaaaaaaaaaaaaaaaaaaaaaaa', 'Fix the flaky upload test', 1),
     { sourceId: 'claude-code', label: 'Claude Code', sessionId: '0f9e8d7c-1111-4222-8333-444455556666', title: '整理测试清单', lastActiveAt: 2 },
@@ -102,10 +102,10 @@ test("Agent Plus's kit finds OpenCode conversations by title and by id, and neve
   assert.deepEqual(got, [['title', 'ses_aaaaaaaaaaaaaaaaaaaaaaaaaa'], ['quoted', '0f9e8d7c-1111-4222-8333-444455556666'],
     ['id', '0f9e8d7c-1111-4222-8333-444455556666'], ['id', 'ses_aaaaaaaaaaaaaaaaaaaaaaaaaa']]);
   assert.ok(kit.mentionIndex([known[2]], SELF).size === 0, 'a list of only the page itself names nothing');
-  assert.match(kit.mentionTip({ ...known[0], others: [] }, 61000), /Agent Plus conversation ses_aaaa, active 1m ago/);
+  assert.match(kit.mentionTip({ ...known[0], others: [] }, 61000), /Agent Tower conversation ses_aaaa, active 1m ago/);
 });
 
-test("Agent Plus's kit links an OpenCode session id in a reply's text and inline code, not in a code block or a link", () => {
+test("Agent Tower's kit links an OpenCode session id in a reply's text and inline code, not in a code block or a link", () => {
   /* The page walks its DOM with linkMentions; the HAST walk follows the same rules and needs no DOM here. */
   const ID = 'ses_df2751c45ffeo343ehNzaBtgRH';
   const ix = kit.mentionIndex([opencodeRow(ID)], SELF);

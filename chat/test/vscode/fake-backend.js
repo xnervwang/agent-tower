@@ -4,24 +4,24 @@
 
 'use strict';
 /*
- * AGENT_PLUS_CHAT_TEST_BACKEND for the chat checks: createOpenCode's shape (src/opencode/index.js) with the scripted
+ * AGENT_TOWER_CHAT_TEST_BACKEND for the chat checks: createOpenCode's shape (src/opencode/index.js) with the scripted
  * conversation of test/ui/fake-conversation.js as each session, so no OpenCode and no model are needed. A session's
  * first turn draws every kind of item, a permission request included; a message "Say: <text>" is answered with <text>,
  * for a reply the test writes itself, and "Demo: <name>" plays the turn listed under <name> in DEMOS, for the pictures
  * that compare the page with Claude Code's. Sessions and the events each one emitted are kept in
- * <AGENT_PLUS_CHAT_HOME>/fake-backend.json, so a reloaded window finds them again.
+ * <AGENT_TOWER_CHAT_HOME>/fake-backend.json, so a reloaded window finds them again.
  *
- * With AGENT_PLUS_CHAT_FAKE_DEMO=1 each session also offers what a real OpenCode 2 does: a mode and an effort to
+ * With AGENT_TOWER_CHAT_FAKE_DEMO=1 each session also offers what a real OpenCode 2 does: a mode and an effort to
  * pick, three slash commands, images, workspace files and selections in a message, and rewinding to before a message.
  * A message with images, files or selections gets a reply that describes them (an image by the colour of its first
  * pixel, a file by its text). Prompts that a window test would send to a real model get scripted answers like
  * a model's (PROMPTS below): a turn may write files in the folder, start a subagent, move a
  * command to the background, ask a question, or start a turn of its own when its background work ends.
- * A message a supervisor sent for the user, or one another conversation sent through Agent Plus, names its sender on
+ * A message a supervisor sent for the user, or one another conversation sent through Agent Tower, names its sender on
  * its first line. It is answered by the prompt or the "Demo: <name>" on its last line, or else with a short reply of
  * its own, never with the script's next turn. A supervisor's notice or hand-off gets a
  * short reply too.
- * With AGENT_PLUS_CHAT_FAKE_PLAIN=1, for a window test with several agents, a new session has no demo turns.
+ * With AGENT_TOWER_CHAT_FAKE_PLAIN=1, for a window test with several agents, a new session has no demo turns.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -40,7 +40,7 @@ const MODELS = [
   { id: 'amazon-bedrock/eu.fake.fake-geo', invokeId: 'eu.fake.fake-geo', providerId: 'amazon-bedrock', name: 'Fake Geo (EU)', vendor: 'Amazon Bedrock', contextWindow: 32000, maxOutputTokens: 4096, known: false },
 ];
 
-const DEMO = process.env.AGENT_PLUS_CHAT_FAKE_DEMO === '1';
+const DEMO = process.env.AGENT_TOWER_CHAT_FAKE_DEMO === '1';
 const SLOW_MS = 400;
 const COMMANDS = [
   { name: 'compact', description: 'Summarize the conversation to make room in the context window' },
@@ -241,7 +241,7 @@ const readText = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch
  * scripts write a request and wait for its answer.
  */
 function pluginScript(script, asked, args = [], not = 'Not sent') {
-  const home = process.env.AGENT_PLUS_CHAT_HOME || '';
+  const home = process.env.AGENT_TOWER_CHAT_HOME || '';
   const hooks = path.join(home, 'opencode-plugin', 'agent-work-plan', 'hooks');
   let words = ['python3'];
   try {
@@ -265,7 +265,7 @@ function pluginScript(script, asked, args = [], not = 'Not sent') {
 const messageTool = (asked) => pluginScript('message-tool.py', asked);
 /* The plugin's supervise_* tools ({ kind, session, ...the tool's parameters }), with the plans folder as the plugin
    passes it. */
-const superviseTool = (asked) => pluginScript('supervise-tool.py', asked, [path.join(process.env.AGENT_PLUS_CHAT_HOME || '', 'plans')], 'Not done');
+const superviseTool = (asked) => pluginScript('supervise-tool.py', asked, [path.join(process.env.AGENT_TOWER_CHAT_HOME || '', 'plans')], 'Not done');
 /* The turn for supervise_<kind> with `input`: the tool call, then the plugin script's answer, an error unless it
    matches `good`. */
 const supervising = (t, kind, input, good) => {
@@ -440,7 +440,7 @@ function retried(fn) {
 }
 
 function createOpenCode() {
-  const file = path.join(process.env.AGENT_PLUS_CHAT_HOME || '/tmp', 'fake-backend.json');
+  const file = path.join(process.env.AGENT_TOWER_CHAT_HOME || '/tmp', 'fake-backend.json');
   const read = () => { try { return JSON.parse(retried(() => fs.readFileSync(file, 'utf8'))); } catch (_) { return { sessions: {} }; } };
   const write = (db) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(`${file}.tmp`, JSON.stringify(db)); retried(() => fs.renameSync(`${file}.tmp`, file)); };
   const listeners = new Set();
@@ -473,7 +473,7 @@ function createOpenCode() {
     /* OpenCode 2 loads a session on the effort its last turn ran with, as a recorded session/load answer shows. */
     const picked = { mode: 'build', effort: saved.variant || 'default' };
     const messageId = () => `msg_${crypto.randomBytes(8).toString('hex')}`;
-    const plain = process.env.AGENT_PLUS_CHAT_FAKE_PLAIN === '1';
+    const plain = process.env.AGENT_TOWER_CHAT_FAKE_PLAIN === '1';
     const c = createFakeConversation({ turns: saved.events.length || plain ? [] : demoTurns(), stepMs: 60, messageId,
       turnStart: () => (picked.effort !== 'default' ? { effort: picked.effort } : {}) });
     let model = saved.model || MODELS[0].id;
@@ -537,7 +537,7 @@ function createOpenCode() {
     });
     /* For a test that has the model act by itself: plays the turn PROMPTS has for
        `prompt` without a user message. */
-    const own = globalThis.__agentPlusChatFakeOwnTurn || (globalThis.__agentPlusChatFakeOwnTurn = new Map());
+    const own = globalThis.__agentTowerChatFakeOwnTurn || (globalThis.__agentTowerChatFakeOwnTurn = new Map());
     own.set(saved.id, (prompt) => {
       for (const [re, make] of PROMPTS) {
         const m = re.exec(prompt);
@@ -563,7 +563,7 @@ function createOpenCode() {
       if (ev.type === 'turnEnd') { s.lastReplyAt = c.lastReplyAt = ev.at || Date.now(); c.status = 'idle'; }
       if (ev.type === 'title') s.title = ev.title;
       /* Adds each usage event to the session's totals, as the page's figures do; the session store gives the totals
-         to Agent Plus's Account & usage. */
+         to Agent Tower's Account & usage. */
       if (ev.type === 'usage') {
         s.cost = (s.cost || 0) + (Number(ev.costUsd) || 0);
         s.tokensIn = (s.tokensIn || 0) + (Number(ev.input) || 0);
@@ -740,10 +740,10 @@ function createOpenCode() {
     info: () => ({ path: '/fake/opencode', version: { major: 2, minor: 0, patch: 0, text: '2.0.0-fake' }, pid: process.pid, agent: { name: 'fake' } }),
     dataPaths: async () => ({ db: file }),
     mcpList: async () => 'No MCP servers configured (the fake backend has none)',
-    /* The credentials a window test wrote to <AGENT_PLUS_CHAT_HOME>/fake-credentials.json, in the shape of the real
+    /* The credentials a window test wrote to <AGENT_TOWER_CHAT_HOME>/fake-credentials.json, in the shape of the real
        backend's credentials(); none until it writes one. */
     credentials: async () => {
-      try { return JSON.parse(fs.readFileSync(path.join(process.env.AGENT_PLUS_CHAT_HOME || '/tmp', 'fake-credentials.json'), 'utf8')); } catch (_) { return []; }
+      try { return JSON.parse(fs.readFileSync(path.join(process.env.AGENT_TOWER_CHAT_HOME || '/tmp', 'fake-credentials.json'), 'utf8')); } catch (_) { return []; }
     },
     async deleteSession(id) { const c = live.get(id); if (c) c.dispose(); const db = read(); delete db.sessions[id]; write(db); changed(id); },
     /* The session list's records, as OpenCode 2's /api session.list rows (src/opencode/session-index.js). A

@@ -17,11 +17,11 @@ const vscode = require('vscode');
  * would read as a version older than any release.
  */
 function refusing(error) {
-  const reason = 'Agent Plus could not start: ' + String((error && error.message) || error || 'unknown error');
+  const reason = 'Agent Tower could not start: ' + String((error && error.message) || error || 'unknown error');
   let version = '';
   try { version = String(require('./package.json').version || ''); } catch (_) { version = ''; }
   return Object.freeze({
-    family: 'agent-plus', version, protocol: 1, accepts: [1], features: [],
+    family: 'agent-tower', version, protocol: 1, accepts: [1], features: [],
     registerSource: () => Object.freeze({ accepted: false, code: 'failed', reason, registration: null }),
   });
 }
@@ -29,15 +29,15 @@ function refusing(error) {
 /*
  * The chat pages (chat/index.js) start after the core, with chat/ as their extension folder, where their page, images
  * and plugin are. A failure there leaves the core running. The result is the chat pages' handle for the window tests
- * (AGENT_PLUS_CHAT_TEST_CONTROL), or undefined.
+ * (AGENT_TOWER_CHAT_TEST_CONTROL), or undefined.
  */
-function startChat(context, agentPlus, log) {
+function startChat(context, agentTower, log) {
   try {
     const chatContext = Object.create(context, {
       extensionPath: { value: require('path').join(context.extensionPath, 'chat') },
       extensionUri: { value: vscode.Uri.joinPath(context.extensionUri, 'chat') },
     });
-    return require('./chat').activate(chatContext, { core: agentPlus });
+    return require('./chat').activate(chatContext, { core: agentTower });
   } catch (e) {
     if (log) log.appendLine(`the chat pages could not start: ${(e && e.stack) || e}`);
     return undefined;
@@ -47,7 +47,7 @@ function startChat(context, agentPlus, log) {
 function activate(context) {
   let log = null;
   try {
-    log = vscode.window.createOutputChannel('Agent Plus');
+    log = vscode.window.createOutputChannel('Agent Tower');
     context.subscriptions.push(log);
   } catch (_) { log = null; }
   try {
@@ -58,8 +58,8 @@ function activate(context) {
     require('./src/notice-time').setReaderZone(() => (context.globalState && context.globalState.get(views.ZONE_KEY, '')) || '');
     const limit = require('./src/request-limit');
     const tokenChoice = require('./src/token-choice');
-    const agentPlus = host.start(context, log, { views: views.create, limit: limit.create, tokenMode: tokenChoice.create, chat: true });
-    const chat = startChat(context, agentPlus, log);
+    const agentTower = host.start(context, log, { views: views.create, limit: limit.create, tokenMode: tokenChoice.create, chat: true });
+    const chat = startChat(context, agentTower, log);
     const adopt = () => require('./src/old-settings').adopt(vscode, context).then((written) => {
       for (const [key, scope, value] of written) if (log) log.appendLine(`took over ${key} = ${value} (${scope}) from the old Claude Code extension's setting`);
     }, (e) => { if (log) log.appendLine(`taking over old settings: ${(e && e.message) || e}`); });
@@ -68,10 +68,10 @@ function activate(context) {
       context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => adopt()));
     }
     /* `chat`: the chat pages' handle for the window tests, there only while they ask for it. */
-    return chat === undefined ? { agentPlus } : { agentPlus, chat };
+    return chat === undefined ? { agentTower } : { agentTower, chat };
   } catch (e) {
     try { if (log) log.appendLine(`could not start: ${(e && e.stack) || e}`); } catch (_) { /* nothing left to report to */ }
-    return { agentPlus: refusing(e) };
+    return { agentTower: refusing(e) };
   }
 }
 

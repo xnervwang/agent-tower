@@ -7,26 +7,26 @@
  * Conversation links in the chat page (media/chat.js): when a reply names a conversation, the page shows the name as a
  * link.
  *
- * When Agent Plus offers allConversations (its docs/protocol.md), that list gives the conversations of every agent it
- * reads, as in Claude Code Plus. Agent Plus lists only the conversations open in some window, so this extension's saved
+ * When Agent Tower offers allConversations (its docs/protocol.md), that list gives the conversations of every agent it
+ * reads, as in Claude Code Plus. Agent Tower lists only the conversations open in some window, so this extension's saved
  * conversations are added from the backend's session list. A click on another agent's conversation goes to
- * agentPlus.openConversation: Agent Plus brings forward the window that shows it, or has its agent open it. One of this
- * extension's conversations opens in this window unless another window has it open. Without Agent Plus, only this
+ * agentTower.openConversation: Agent Tower brings forward the window that shows it, or has its agent open it. One of this
+ * extension's conversations opens in this window unless another window has it open. Without Agent Tower, only this
  * extension's conversations are linked, and open here.
  *
- * An entry keeps the title colour Agent Plus gives it.
+ * An entry keeps the title colour Agent Tower gives it.
  *
  * Nothing is read unless a chat page is open and the setting is on. No editor API here. openSession() is the exception:
  * the badge on a supervisor's message opens the supervisor by its id alone, setting or not (see there).
  */
 const ownId = require('./source-id');
 const ids = require('../shared/source-ids');
-/* The agent's name on this extension's own entries, as on its source (src/host/agentplus-source.js). */
+/* The agent's name on this extension's own entries, as on its source (src/host/agenttower-source.js). */
 const LABEL = 'OpenCode';
 const MAX_LISTED = 2000;
 const MAX_TITLE = 300;
 const COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan'];
-/* openSession() waits this long for Agent Plus's list of every conversation. Agent Plus builds that list only while
+/* openSession() waits this long for Agent Tower's list of every conversation. Agent Tower builds that list only while
    something listens. */
 const OPEN_WAIT_MS = 5000;
 
@@ -64,10 +64,10 @@ const ownEntries = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r &
 
 /*
  * deps:
- *   on()                     the setting agentPlus.chat.conversationLinks
+ *   on()                     the setting agentTower.chat.conversationLinks
  *   active()                 whether a chat page is open in this window
  *   own()                    Promise of this extension's sessions ({ id, title, cwd, lastActiveAt })
- *   openCore(target)         runs agentPlus.openConversation with { sourceId, sessionId, title, cwd }
+ *   openCore(target)         runs agentTower.openConversation with { sourceId, sessionId, title, cwd }
  *   openOwn(sessionId, handOff)
  *                            opens one of this extension's conversations here; with `handOff` true it resolves false
  *                            instead when another window has it open
@@ -111,7 +111,7 @@ function createConversationLinks(deps) {
     return reading;
   };
   const unhook = () => { if (sub) { try { sub.dispose(); } catch (_) { /* gone */ } sub = null; } };
-  /* Subscribes to Agent Plus only while a page wants the list: as long as anyone is subscribed, Agent Plus reads the
+  /* Subscribes to Agent Tower only while a page wants the list: as long as anyone is subscribed, Agent Tower reads the
      list of every source. */
   const follow = () => {
     if (closed) return;
@@ -124,7 +124,7 @@ function createConversationLinks(deps) {
   };
 
   return {
-    /* Called with the agentPlus interface once registration with Agent Plus succeeds. */
+    /* Called with the agentTower interface once registration with Agent Tower succeeds. */
     attach(next) { unhook(); core = next || null; coreList = []; follow(); recompute(); },
     refresh() { if (!closed && enabled() && active()) { follow(); readOwn(); } },
     /* The setting changed, or a page opened or closed. */
@@ -141,21 +141,21 @@ function createConversationLinks(deps) {
       return { rev, list };
     },
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
-    /* Resolves to 'here', 'agentPlus' or 'nowhere'. */
+    /* Resolves to 'here', 'agentTower' or 'nowhere'. */
     async open(sourceId, sessionId) {
       if (typeof sourceId !== 'string' || typeof sessionId !== 'string' || !sessionId) return 'nowhere';
       const c = list.find((e) => ids.same(e.sourceId, sourceId) && e.sessionId === sessionId);
       const target = { sourceId, sessionId, title: c ? c.title : '', cwd: c ? c.cwd : '' };
       if (ids.same(sourceId, ownId.current()) && (await deps.openOwn(sessionId, !!core)) !== false) return 'here';
-      if (core) { await deps.openCore(target); return 'agentPlus'; }
+      if (core) { await deps.openCore(target); return 'agentTower'; }
       return 'nowhere';
     },
     /*
      * A conversation known only by its id, such as the supervisor named on the first line of a supervisor's message;
      * `from` is this extension's conversation the message went to, and `sourceId`, when given, the agent the line names
      * it by. It belongs to the agent whose list it is found in.
-     * The lists are tried in order: the links' list; the supervisors that Agent Plus's stewardsOf() names for `from`;
-     * Agent Plus's list of every conversation, waiting up to `waitMs` for it; this extension's own sessions. Resolves
+     * The lists are tried in order: the links' list; the supervisors that Agent Tower's stewardsOf() names for `from`;
+     * Agent Tower's list of every conversation, waiting up to `waitMs` for it; this extension's own sessions. Resolves
      * as open() does.
      */
     async openSession(sessionId, { from = '', sourceId = '', waitMs = OPEN_WAIT_MS } = {}) {
@@ -185,7 +185,7 @@ function createConversationLinks(deps) {
       if (!hit) return 'nowhere';
       const target = { sourceId: text(hit.sourceId, 80), sessionId: hit.sessionId, title: text(hit.title, MAX_TITLE), cwd: text(hit.cwd, 1000) };
       if (ids.same(target.sourceId, ownId.current()) && (await deps.openOwn(target.sessionId, !!core)) !== false) return 'here';
-      if (core) { await deps.openCore(target); return 'agentPlus'; }
+      if (core) { await deps.openCore(target); return 'agentTower'; }
       return 'nowhere';
     },
     list: () => list,

@@ -6,16 +6,16 @@
 /*
  * This module finds Claude Code Plus's plugin data folder, which holds the supervisors' table. The folder named NAME is
  * in use if it contains the file MARK. Otherwise, the folder named EARLIER_NAME is in use. The work plan plugin defines
- * this rule in opencode-plugin/agent-work-plan/hooks/claude_data.py, a copy of the file from Agent Plus. The names are
+ * this rule in opencode-plugin/agent-work-plan/hooks/claude_data.py, a copy of the file from Agent Tower. The names are
  * read from that copy, so they are written only there. `names()` caches the names after the first read that finds all
  * three because the file is in the extension's own folder and does not change while the extension runs. The folder in
  * use is found again at every call of folder() and folderIn(), since Claude Code Plus can move it while this window
  * runs. The work plan plugin's index.js runs inside OpenCode as a single file and so picks the folder with code of its
  * own.
  *
- * Once the machine's switch record (the core's src/switch-record.js) says Agent Plus keeps the supervisors, the
- * supervisors' table is in supervisors/ of Agent Plus's shared folder instead (supervisors() below,
- * claude_data.supervisors() in the plugin). AGENT_PLUS_SUPERVISORS names the folder outright, for tests.
+ * Once the machine's switch record (the core's src/switch-record.js) says Agent Tower keeps the supervisors, the
+ * supervisors' table is in supervisors/ of Agent Tower's shared folder instead (supervisors() below,
+ * claude_data.supervisors() in the plugin). AGENT_TOWER_SUPERVISORS names the folder outright, for tests.
  */
 const fs = require('fs');
 const os = require('os');
@@ -58,7 +58,7 @@ function folderIn(parent, given = names()) {
 /** folderIn() for <config>/plugins/data, <config> being configDir(env). */
 const folder = (env = process.env) => folderIn(path.join(configDir(env), 'plugins', 'data'));
 
-const SUPERVISORS_ENV = 'AGENT_PLUS_SUPERVISORS';
+const SUPERVISORS_ENV = 'AGENT_TOWER_SUPERVISORS';
 /* Whether Claude Code Plus still keeps the supervisors, by the core's src/switch-record.js, which `record` stands in for
    in tests. */
 function legacy(record) {
@@ -66,15 +66,15 @@ function legacy(record) {
   if (!r) { try { r = require('../../../src/switch-record'); } catch (_) { r = null; } }
   try { return !r || r.isLegacy('supervisors') !== false; } catch (_) { return true; }
 }
-/** The folder of the supervisors' table while Agent Plus keeps it (the part no longer legacy), else ''. */
-function keptByAgentPlus(env = process.env, record = null) {
+/** The folder of the supervisors' table while Agent Tower keeps it (the part no longer legacy), else ''. */
+function keptByAgentTower(env = process.env, record = null) {
   const given = env[SUPERVISORS_ENV] || '';
   if (given && path.isAbsolute(given)) return given;
   if (legacy(record)) return '';
   return path.join(env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan'), 'supervisors');
 }
-/** The folder of the supervisors' table: Agent Plus's while it keeps the table, else folder(env); null without the
+/** The folder of the supervisors' table: Agent Tower's while it keeps the table, else folder(env); null without the
     names. */
-const supervisors = (env = process.env, record = null) => keptByAgentPlus(env, record) || folder(env);
+const supervisors = (env = process.env, record = null) => keptByAgentTower(env, record) || folder(env);
 
-module.exports = { RULE, namesIn, names, configDir, folderIn, folder, keptByAgentPlus, supervisors, SUPERVISORS_ENV };
+module.exports = { RULE, namesIn, names, configDir, folderIn, folder, keptByAgentTower, supervisors, SUPERVISORS_ENV };

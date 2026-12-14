@@ -77,7 +77,7 @@ function fakeAcp(n, { cancels = false } = {}) {
 }
 
 function setup(t, opts = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-stuck-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-stuck-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const agents = [];
   const logs = [];

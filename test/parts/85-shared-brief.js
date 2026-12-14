@@ -90,7 +90,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     for (const [agent, prefix] of [['claude', 'claudeCodePlus'], ['codex', 'codexPlus']]) {
       const planOff = fresh(agent, 'plan-off', { nodes: [{ title: 'A', state: 'todo' }] }, { enabled: false });
       const r = run(agent, 'plan-row.py', [planOff.file, 'set', '1', 'doing']);
-      eq([r.status, /agentPlus\.tokenMode/.test(r.stderr), r.stderr.includes(`${prefix}.workPlan when that mode is Custom`),
+      eq([r.status, /agentTower\.tokenMode/.test(r.stderr), r.stderr.includes(`${prefix}.workPlan when that mode is Custom`),
         planOff.read().nodes[0].state], [1, true, true, 'todo'],
         `${agent}: with work plans off, a write is refused naming the token mode, and the editor's own setting for Custom`);
     }

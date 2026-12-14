@@ -6,8 +6,8 @@
 """UserPromptSubmit hook: tell a Codex conversation whether it supervises others or has a supervisor.
 
 A conversation the user picked as a supervisor gets the list of the conversations it looks after and how each stands; a
-conversation with a supervisor gets a note naming its lead. Both come from steward.py, which Agent Plus shares with
-every agent (docs/protocol.md there, "Shared functions"), run here as Agent Plus's key for the conversation,
+conversation with a supervisor gets a note naming its lead. Both come from steward.py, which Agent Tower shares with
+every agent (docs/protocol.md there, "Shared functions"), run here as Agent Tower's key for the conversation,
 codex:<thread>, and its output goes into the turn unchanged.
 
 The table is Claude Code Plus's stewards.json (steward_table.claude_data_dir()), which only its VS Code windows write.

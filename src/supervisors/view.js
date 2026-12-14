@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The Supervisor panel, in VS Code's bottom panel, while Agent Plus keeps the supervisors. It is about the conversation
+ * The Supervisor panel, in VS Code's bottom panel, while Agent Tower keeps the supervisors. It is about the conversation
  * in front (the one the Work plan view shows), of any agent: it lists the other conversations open in a VS Code window
  * on this machine, one group per agent, and the ticked rows are what the conversation in front manages. It shows what
  * the supervisors service has (src/supervisors/service.js) and hands it what the user does: a tick, the two switches,
@@ -20,7 +20,7 @@ const leads = require('./leads');
 const table = require('./table');
 const titleMarks = require('../title-marks');
 
-const VIEW = 'agentPlus.supervisor';
+const VIEW = 'agentTower.supervisor';
 const MAX_ROWS = 500;
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

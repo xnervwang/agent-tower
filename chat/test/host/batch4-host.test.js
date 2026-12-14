@@ -33,7 +33,7 @@ function make(over = {}) {
   return { l, state };
 }
 
-test("the list joins Agent Plus's conversations with this extension's own, each once, and its revision moves only when the entries change", async () => {
+test("the list joins Agent Tower's conversations with this extension's own, each once, and its revision moves only when the entries change", async () => {
   const { l, state } = make();
   let fired = 0;
   l.onDidChange(() => fired++);
@@ -43,7 +43,7 @@ test("the list joins Agent Plus's conversations with this extension's own, each 
     { sourceId: 'codex', sessionId: '' },
   ]);
   l.attach(c);
-  assert.equal(c.listening(), 1, 'Agent Plus is listened to while a page is open');
+  assert.equal(c.listening(), 1, 'Agent Tower is listened to while a page is open');
   await settle();
   const got = l.current();
   assert.deepEqual(got.list.map((e) => [e.sourceId, e.sessionId, e.title]), [
@@ -96,7 +96,7 @@ test('nothing is read while no page is open or the setting is off, and turning t
   assert.equal(c.listening(), 0, 'the last page closed');
 });
 
-test('an Agent Plus without allConversations still links this extension\'s own conversations', async () => {
+test('an Agent Tower without allConversations still links this extension\'s own conversations', async () => {
   const { l } = make();
   l.attach({ features: ['planSummary'] });
   await settle();
@@ -106,28 +106,28 @@ test('an Agent Plus without allConversations still links this extension\'s own c
   assert.deepEqual(l.current().list.map((e) => e.sessionId), ['ses_own1']);
 });
 
-test('a click opens this extension\'s conversation here, hands one held by another window to Agent Plus, and any other agent\'s to Agent Plus', async () => {
+test('a click opens this extension\'s conversation here, hands one held by another window to Agent Tower, and any other agent\'s to Agent Tower', async () => {
   const { l, state } = make();
   const c = core([{ sourceId: 'claude-code', sessionId: '0f9e8d7c-1111-4222-8333-444455556666', title: 'Other agent', cwd: '/x' }]);
   l.attach(c);
   await settle();
   assert.equal(await l.open('opencode-plus', 'ses_own1'), 'here');
-  assert.deepEqual(state.own2, [['ses_own1', true]], 'with Agent Plus, one held elsewhere may be handed to it');
-  assert.equal(await l.open('claude-code', '0f9e8d7c-1111-4222-8333-444455556666'), 'agentPlus');
+  assert.deepEqual(state.own2, [['ses_own1', true]], 'with Agent Tower, one held elsewhere may be handed to it');
+  assert.equal(await l.open('claude-code', '0f9e8d7c-1111-4222-8333-444455556666'), 'agentTower');
   assert.deepEqual(state.core, [{ sourceId: 'claude-code', sessionId: '0f9e8d7c-1111-4222-8333-444455556666', title: 'Other agent', cwd: '/x' }]);
   assert.equal(await l.open('opencode-plus', ''), 'nowhere');
 
   const held = make({ ownResult: false });
   held.l.attach(core());
   await settle();
-  assert.equal(await held.l.open('opencode-plus', 'ses_own1'), 'agentPlus');
+  assert.equal(await held.l.open('opencode-plus', 'ses_own1'), 'agentTower');
   assert.deepEqual(held.state.core, [{ sourceId: 'opencode-plus', sessionId: 'ses_own1', title: 'Own one', cwd: '/w' }]);
 
   const alone = make();
   alone.l.attach(null);
   await settle();
   assert.equal(await alone.l.open('opencode-plus', 'ses_own1'), 'here');
-  assert.deepEqual(alone.state.own2, [['ses_own1', false]], 'without Agent Plus it opens here, taking it over if need be');
+  assert.deepEqual(alone.state.own2, [['ses_own1', false]], 'without Agent Tower it opens here, taking it over if need be');
   assert.equal(await alone.l.open('claude-code', 'x-y'), 'nowhere');
   assert.deepEqual(alone.state.core, []);
 });

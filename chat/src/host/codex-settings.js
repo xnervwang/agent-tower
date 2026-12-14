@@ -6,14 +6,14 @@
 /*
  * The Codex engine's ctx.codexSettings() (src/engines/codex/index.js), read anew on each call:
  *
- *   contextWindow, skillsListBudget, disabledSkills   agentPlus.chat.codex.*, as they are
+ *   contextWindow, skillsListBudget, disabledSkills   agentTower.chat.codex.*, as they are
  *   wakeUps              whether the wake-ups conversations set are sent (src/engines/codex/wakeup.js)
  *   detachedEndNotices   whether a conversation is told when a command it left running detached stops
  *                        (src/engines/codex/background.js)
  *
  * Both of those start a turn nobody asked for, so they are off in Restricted Mode. Otherwise the token mode decides
- * (src/shared/token-mode.js): outside Custom its table, and in Custom agentPlus.chat.codex.wakeUps and
- * agentPlus.chat.codex.detachedEndNotices, each on until it is turned off.
+ * (src/shared/token-mode.js): outside Custom its table, and in Custom agentTower.chat.codex.wakeUps and
+ * agentTower.chat.codex.detachedEndNotices, each on until it is turned off.
  */
 const brand = require('../brand');
 const tokenMode = require('../shared/token-mode');

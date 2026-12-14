@@ -61,7 +61,7 @@ function skillsDir(root = paths.root()) {
   return path.join(root, 'opencode-plugin', 'skills');
 }
 
-/* The shared scripts' folder beside the plugin: what AGENT_PLUS_CHAT_HOOKS_DIR names. */
+/* The shared scripts' folder beside the plugin: what AGENT_TOWER_CHAT_HOOKS_DIR names. */
 function scriptsDir(root = paths.root()) {
   return path.join(pluginDir(root), 'hooks');
 }
@@ -185,10 +185,10 @@ function configFor(version, { dir = pluginDir(), plans = planDir() } = {}) {
   return { plugin: [url.pathToFileURL(path.join(dir, 'index.js')).href] };
 }
 
-/* The environment of the plugin and the shared scripts it runs; AGENT_PLUS_OPENCODE_ID is the source id this window
+/* The environment of the plugin and the shared scripts it runs; AGENT_TOWER_OPENCODE_ID is the source id this window
    registered (src/host/source-id.js). */
 function pluginEnv({ hooksDir = scriptsDir(), home = paths.root() } = {}) {
-  return { AGENT_PLUS_CHAT_HOOKS_DIR: hooksDir, AGENT_PLUS_CHAT_HOME: home, [ownId.ENV]: ownId.current() };
+  return { AGENT_TOWER_CHAT_HOOKS_DIR: hooksDir, AGENT_TOWER_CHAT_HOME: home, [ownId.ENV]: ownId.current() };
 }
 
 /* Whether conversations on OpenCode `version` keep a work plan; `message` is what to tell the user when they do not. */
@@ -199,7 +199,7 @@ function support(version) {
   return { workPlan: false, message: `${NEEDS_V2}${named}. Update OpenCode to keep a work plan in these conversations.` };
 }
 
-/* For the Agent Plus source: the folder of plan files, and one conversation's plan (null when the id is not an OpenCode
+/* For the Agent Tower source: the folder of plan files, and one conversation's plan (null when the id is not an OpenCode
    session id). */
 function planDir() {
   return paths.plansDir();
@@ -211,7 +211,7 @@ function planPath(sessionId) {
 
 /*
  * Removes a deleted conversation's plan, the files the hooks and this extension keep beside it, any handoff to its steward
- * left behind, its rows moved to closed/ and the plugin's record in stewards-told/. Agent Plus only reads the plans folder, so nothing else clears them. Only
+ * left behind, its rows moved to closed/ and the plugin's record in stewards-told/. Agent Tower only reads the plans folder, so nothing else clears them. Only
  * names built from a session id of OpenCode's shape are touched. Returns the names removed, relative to `dir`.
  */
 function removePlan(sessionId, dir = planDir()) {

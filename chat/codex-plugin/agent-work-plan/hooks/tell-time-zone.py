@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/tell-time-zone.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/tell-time-zone.py; sync-shared.js copies it, so edit it there.
 
 """Tell the model which time zone the user reads the panel in, when that is not this machine's.
 

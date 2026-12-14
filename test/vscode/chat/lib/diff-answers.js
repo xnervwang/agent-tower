@@ -20,7 +20,7 @@ async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith, folder } = t;
   const { viaUi } = helpers(call);
   const diffOpen = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((x) => /proposed change/.test(x.label));');
-  await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentPlus.chat.newConversation");');
+  await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");');
   let chat = await frameWith(page, '#input', 20000);
   if (!check(!!chat, 'a new conversation opens for the diff answers')) return;
 
@@ -46,11 +46,11 @@ async function run(t) {
     return { asked: true, button: !!button, closed: !!closed, said };
   };
 
-  const denied = await answer('deny-me.txt', 'no', 'Deny', (act) => viaUi('agentPlus.chat.diffDeny', act), () => shot('diff-01-deny', { features: ['diff title bar answers'],
+  const denied = await answer('deny-me.txt', 'no', 'Deny', (act) => viaUi('agentTower.chat.diffDeny', act), () => shot('diff-01-deny', { features: ['diff title bar answers'],
     expect: 'A diff editor "deny-me.txt (proposed change)" is open in a group to the right of the conversation, empty on the left and "no" on the right; at the right end of its tab row a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny).' }));
   check(denied.asked && denied.button && denied.closed && /^Denied/.test(denied.said || '') && !fs.existsSync(path.join(folder, 'deny-me.txt')),
     "Deny in a diff's title bar refuses the request: the diff closes and the file is not written", denied);
-  const allowed = await answer('project-ok.txt', 'yes', 'Allow in This Project', (act) => viaUi('agentPlus.chat.diffAllowInProject', act), () => shot('diff-02-allow-in-project', { features: ['diff title bar answers'],
+  const allowed = await answer('project-ok.txt', 'yes', 'Allow in This Project', (act) => viaUi('agentTower.chat.diffAllowInProject', act), () => shot('diff-02-allow-in-project', { features: ['diff title bar answers'],
     expect: 'A diff editor "project-ok.txt (proposed change)" is open in a group to the right of the conversation, empty on the left and "yes" on the right; at the right end of its tab row the check, double check and cross icons.' }));
   const written = (() => { try { return fs.readFileSync(path.join(folder, 'project-ok.txt'), 'utf8'); } catch (_) { return null; } })();
   check(allowed.asked && allowed.button && allowed.closed && /^Allowed in this project/.test(allowed.said || '') && written === 'yes',

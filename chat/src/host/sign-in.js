@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Sign In to Claude Code or Codex (agentPlus.chat.signIn): the engine's login command (its loginArgs) in a terminal of
+ * Sign In to Claude Code or Codex (agentTower.chat.signIn): the engine's login command (its loginArgs) in a terminal of
  * this window, with the channel's program, arguments and environment, so the program keeps the account where it always
  * does and the extension never sees its tokens.
  *

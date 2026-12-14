@@ -9,7 +9,7 @@
  * supervisor's request confirmed by its own call and carried out, a notice when the conversation it leads waits, a
  * message held back while it waits, a rename. Then a window booted on the fake VS Code beside the host: it asks the
  * host to take over, its panel's tick goes to the host, a request and a message are carried out by the host alone;
- * with agentPlus.chat.runInBackground turned off the window asks the host to hand back, and the next ones are carried
+ * with agentTower.chat.runInBackground turned off the window asks the host to hand back, and the next ones are carried
  * out by the window alone.
  */
 const crypto = require('crypto');
@@ -37,7 +37,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const d = dirs(base);
     const fake = createFakeEngine();
     const out = { d, fake, api: null, mods: null };
-    const make = modules.create({ engines: ['opencode'], record: record('agent-plus'), shared, confirmMs: 3000, pollMs: 50, passMs: 150, stepMs: 60000,
+    const make = modules.create({ engines: ['opencode'], record: record('agent-tower'), shared, confirmMs: 3000, pollMs: 50, passMs: 150, stepMs: 60000,
       claimLaterMs: 0, verifyMs: 4000, messagePollMs: 100, log: () => {} });
     out.host = createHost({ d, version: 't', log: () => {}, descendants: async () => 0, idleHostMs: 60000, actionMs: 1000,
       makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
@@ -91,7 +91,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(r1 && r1.outcome, 'submitted', "the supervisor's request, confirmed by its own call, is carried out with no window");
     eq(userTexts(h.api, C).some((x) => x.includes('Check the build.')), true, 'and the conversation it leads gets the message');
     await until(() => (h.api.record(`opencode:${C}`) || {}).status === 'waiting');
-    const told = await until(() => userTexts(h.api, S).find((x) => /^Supervisor notice from Agent Plus/.test(x) && /wait/i.test(x)), 12000);
+    const told = await until(() => userTexts(h.api, S).find((x) => /^Supervisor notice from Agent Tower/.test(x) && /wait/i.test(x)), 12000);
     eq(!!told, true, 'the supervisor is told, with no window, that the conversation it leads waits for the user');
 
     await h.api.send(`opencode:${S}`, relayCall(kC, 'And then this.'));
@@ -115,15 +115,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   {
     const base = tmp('host-switch');
     const shared = tmp('shared-switch');
-    const had = process.env.AGENT_PLUS_HOST_HOME;
-    process.env.AGENT_PLUS_HOST_HOME = base;
+    const had = process.env.AGENT_TOWER_HOST_HOME;
+    process.env.AGENT_TOWER_HOST_HOME = base;
     const h = await hostWith(base, shared);
     const S = (await h.api.create(base, {})).id, C = (await h.api.create(base, {})).id;
     const kS = `${sid}:${S}`, kC = `${sid}:${C}`;
     let views = null;
-    const b = boot(root, tmp, { home: shared, config: { 'agentPlus.notifications.enabled': false, 'agentPlus.chat.runInBackground': true },
+    const b = boot(root, tmp, { home: shared, config: { 'agentTower.notifications.enabled': false, 'agentTower.chat.runInBackground': true },
       views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
-      viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10, switchRecord: record('agent-plus'), messageClaimLaterMs: 0 } });
+      viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10, switchRecord: record('agent-tower'), messageClaimLaterMs: 0 } });
     await until(() => views && views._parts.supervisors());
     await views._parts.supervisors().step();
     eq(h.mods.running(), false, 'a window that knows of no conversation yet does not ask the host to take over');
@@ -162,7 +162,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const mr1 = JSON.parse(fs.readFileSync(path.join(shared, 'messages', `${m1}.result.json`), 'utf8'));
     eq([mr1.outcome, asked.filter((a) => a[1] === 'send').length, delivered.length], ['submitted', 0, 0], 'and a message between conversations as well');
 
-    b.control.state.config['agentPlus.chat.runInBackground'] = false;
+    b.control.state.config['agentTower.chat.runInBackground'] = false;
     await sup.step();
     await until(() => !sup.hostKeeps() && !h.mods.running());
     eq([sup.hostKeeps(), h.mods.running(), owner.holder(owner.fileOf(shared))], [false, false, null], 'with runInBackground off the window asks the host to hand back, and it does');
@@ -175,6 +175,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     listen.dispose();
     b.close();
     await h.host.close({});
-    if (had === undefined) delete process.env.AGENT_PLUS_HOST_HOME; else process.env.AGENT_PLUS_HOST_HOME = had;
+    if (had === undefined) delete process.env.AGENT_TOWER_HOST_HOME; else process.env.AGENT_TOWER_HOST_HOME = had;
   }
 };

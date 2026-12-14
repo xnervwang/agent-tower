@@ -1,12 +1,12 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-plus shared/page/plan-bar.js; sync-shared.js copies it, so edit it there.
+// Source: vscode-agent-tower shared/page/plan-bar.js; sync-shared.js copies it, so edit it there.
 
 /*
  * The plan bar: one line above an agent's input box. Claude Code Plus draws it in Claude Code's panel, Codex Plus in the
- * Codex page and OpenCode Agent Plus in its chat page, each from the summary Agent Plus gives for the conversation
- * (planSummary in docs/protocol.md). Exported as one global, agentPlusPlanBar; under Node it is also a module, for the
+ * Codex page and OpenCode Agent Plus in its chat page, each from the summary Agent Tower gives for the conversation
+ * (planSummary in docs/protocol.md). Exported as one global, agentTowerPlanBar; under Node it is also a module, for the
  * tests. The source is ASCII and ES5, like the page scripts.
  *
  * Each state of BUBBLES (doing, waiting, discussing, todo) that has open rows gets a bubble counting them, except rows
@@ -27,7 +27,7 @@
  * naming what it waits for: another conversation or another row of the plan. A hover list with such a link takes the
  * pointer and stays up while the pointer is on it, and for LINGER_MS after the pointer leaves it or the bar.
  */
-var agentPlusPlanBar = (function () {
+var agentTowerPlanBar = (function () {
   'use strict';
   /* In CSS pixels of the bar's measured width; four bubbles and "to decide" still fit below it. */
   var COMPACT_BELOW = 400;
@@ -36,7 +36,7 @@ var agentPlusPlanBar = (function () {
   var MAX_LIST = 30;
   var HOVER_MS = 350;
   var LINGER_MS = 300;
-  var MARK = 'data-agent-plus-plan-bar';
+  var MARK = 'data-agent-tower-plan-bar';
 
   /* The states that get a bubble, in their order on the bar, from work under way to work not started. Parked and done
      rows have none. WORD names a state in the hover and the spoken label. */
@@ -158,7 +158,7 @@ var agentPlusPlanBar = (function () {
   };
   var DOT = ' \u00b7 ';
   /* SAY's key for `lang`: Traditional Chinese for Taiwan, Hong Kong, Macau and zh-Hant, Simplified Chinese for any other
-     Chinese, English otherwise. Agent Plus's src/supervisor-label.js picks its words the same way. */
+     Chinese, English otherwise. Agent Tower's src/supervisor-label.js picks its words the same way. */
   var langOf = function (lang) {
     var s = String(lang || '');
     if (!/^(zh|chinese)/i.test(s)) return 'en';
@@ -691,4 +691,4 @@ var agentPlusPlanBar = (function () {
     DEEP: DEEP, ASK: ASK, ASK_TEXT: ASK_TEXT, SUP_FILL: SUP_FILL, READABLE: READABLE, HOVER_MS: HOVER_MS, LINGER_MS: LINGER_MS, MARK: MARK, SAY: SAY,
     langOf: langOf, waitOf: waitOf, model: model, create: create };
 })();
-if (typeof module === 'object' && module) module['exports'] = agentPlusPlanBar;
+if (typeof module === 'object' && module) module['exports'] = agentTowerPlanBar;

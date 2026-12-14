@@ -262,7 +262,7 @@ print(json.dumps([both, calls, [messaging.last_user_at(k, home) for k in keys]])
   {
     writeTable({ [M]: { lead: CX, term: 4, at: 1, why: 'takeover' } });
     const codexManaged = run('codex', 'steward.py', ['--key', CXM]);
-    eq([codexManaged.out.startsWith(`Your lead supervisor is "Codex supervisor" (${CX}). It watches this conversation for the user through Claude Code Plus and Agent Plus: `
+    eq([codexManaged.out.startsWith(`Your lead supervisor is "Codex supervisor" (${CX}). It watches this conversation for the user through Claude Code Plus and Agent Tower: `
       + 'it reads your work plan and latest reply, and speaks for the user by sending messages here, which come as the user\'s own. Each such message starts with the line '
       + '`Sent by the supervisor "<title>" (<source id>:<session id>) for the user:`.'),
     codexManaged.out.includes('Do not send it status messages'), codexManaged.out.endsWith('do not start background work for it here: say in your reply where it seems to belong, so the user decides.'),

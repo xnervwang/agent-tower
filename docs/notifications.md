@@ -1,6 +1,6 @@
 # Notifications and the status bar
 
-Agent Plus counts conversations that need you across all VS Code windows on this machine. The window you're working in shows a notification when a conversation needs you or stops with a reply you haven't read.
+Agent Tower counts conversations that need you across all VS Code windows on this machine. The window you're working in shows a notification when a conversation needs you or stops with a reply you haven't read.
 
 ![The status bar entry and its hover, listing one conversation with a question in its plan](../images/shots/status.png)
 
@@ -16,7 +16,7 @@ The panel's **Conversations** tab has a badge with the same `N`. The badge on th
 
 ### Which conversations count
 
-[Temporary conversations](temporary-conversations.md) don't count. When [`agentPlus.sessions.hideBackground`](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) is on, the count also excludes background runs, sub-agents and empty conversations.
+[Temporary conversations](temporary-conversations.md) don't count. When [`agentTower.sessions.hideBackground`](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) is on, the count also excludes background runs, sub-agents and empty conversations.
 
 A plan question still counts after the turn ends and after the conversation stops. If the stopped conversation isn't open in any window, it stops counting 14 days after it was last active. Plan questions count only if the agent's extension reports the time of your last message.
 
@@ -28,9 +28,9 @@ Hover over the status bar entry for the list. Click the entry to focus the **Con
 
 The hover groups conversations under two headings: `Waiting for your answer to a question in their plan:` and `Waiting for you to approve something or answer:`. Each group lists up to 10 conversations, followed by a line counting the rest of that group, such as `and 3 more`. A conversation from another project has ` · in <project>` at the end of its line.
 
-With `agentPlus.conversationsView` off, the entry appears only when `N` is above zero. Clicking it opens a list of conversations to pick from. It includes those that need you and those that stopped with an unread reply.
+With `agentTower.conversationsView` off, the entry appears only when `N` is above zero. Clicking it opens a list of conversations to pick from. It includes those that need you and those that stopped with an unread reply.
 
-Run **Agent Plus: Show the Conversations That Need You** to open that list at any time. If the list is empty, you see `No conversation needs you now.`
+Run **Agent Tower: Show the Conversations That Need You** to open that list at any time. If the list is empty, you see `No conversation needs you now.`
 
 ## When a notification is shown
 
@@ -56,7 +56,7 @@ A window shows no notifications during its first 10 seconds. Changes within 2 se
 | Waits for you without saying why | `"<title>" is waiting for you.` |
 | Stopped with a reply you have not read | `"<title>" finished.` |
 
-Each notification starts with the time in your time zone, such as `[14:05]` (see [Limits](#limits) for the time before Agent Plus knows your time zone). For a notification from another day, the timestamp includes the date: `[Nov 25 20:05]`. If you have more than one agent installed, the text after the timestamp starts with the agent's name: `Codex: "<title>" finished.`
+Each notification starts with the time in your time zone, such as `[14:05]` (see [Limits](#limits) for the time before Agent Tower knows your time zone). For a notification from another day, the timestamp includes the date: `[Nov 25 20:05]`. If you have more than one agent installed, the text after the timestamp starts with the agent's name: `Codex: "<title>" finished.`
 
 ## Which window shows a notification
 
@@ -74,27 +74,27 @@ If no window shows the conversation, you see `"<title>" is not open in any VS Co
 
 You can turn off all notifications or just one kind. The status bar count stays the same.
 
-- Turn off `agentPlus.notifications.enabled` for all notifications.
-- Turn off `agentPlus.notifications.waiting` for conversations waiting for you, including plan questions and held messages from other conversations.
-- Turn off `agentPlus.notifications.finished` for unread replies from conversations that have stopped.
+- Turn off `agentTower.notifications.enabled` for all notifications.
+- Turn off `agentTower.notifications.waiting` for conversations waiting for you, including plan questions and held messages from other conversations.
+- Turn off `agentTower.notifications.finished` for unread replies from conversations that have stopped.
 
-Agent Plus discards the notifications that come while they're turned off.
+Agent Tower discards the notifications that come while they're turned off.
 
 ## Settings
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentPlus.notifications.enabled` | `true` | Shows notifications; off turns off both kinds below |
-| `agentPlus.notifications.waiting` | `true` | Notifications for conversations waiting for you |
-| `agentPlus.notifications.finished` | `true` | Notifications for conversations that stopped with a reply you have not read |
-| `agentPlus.conversationsView` | `true` | Also decides what a click on the status bar entry does (see [Conversations panel](conversations-panel.md#settings)) |
+| `agentTower.notifications.enabled` | `true` | Shows notifications; off turns off both kinds below |
+| `agentTower.notifications.waiting` | `true` | Notifications for conversations waiting for you |
+| `agentTower.notifications.finished` | `true` | Notifications for conversations that stopped with a reply you have not read |
+| `agentTower.conversationsView` | `true` | Also decides what a click on the status bar entry does (see [Conversations panel](conversations-panel.md#settings)) |
 
 ## Limits
 
 - VS Code windows share these counts and notifications through `~/.agent-work-plan` on the machine the extension runs on, so a Remote-SSH window hears only from the windows on that machine (see [Known limits](known-limits.md#windows-of-one-machine)).
 - **Open** brings the other window to the front with VS Code's `code` command, which needs that window to have a local folder or a saved workspace open, and does not reach a VS Code started with its own `--user-data-dir` (see [Known limits](known-limits.md#bringing-another-window-to-the-front)).
 - The notifications are in English.
-- Until Agent Plus learns your time zone from the [**Answer** view](conversations-panel.md#answer-a-question) or from the agent's extension, a notification shows the time on the machine the extension runs on, with the zone's name after it, such as `[14:05 UTC]`.
+- Until Agent Tower learns your time zone from the [**Answer** view](conversations-panel.md#answer-a-question) or from the agent's extension, a notification shows the time on the machine the extension runs on, with the zone's name after it, such as `[14:05 UTC]`.
 
 ## See also
 

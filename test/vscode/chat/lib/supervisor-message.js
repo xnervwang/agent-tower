@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A supervisor's message, delivered through the source's deliverAnswer() as Agent Plus delivers one. It goes into the
+ * A supervisor's message, delivered through the source's deliverAnswer() as Agent Tower delivers one. It goes into the
  * conversation without the message box, whose draft stays as it was; during a turn it waits in the queue with the
  * supervisor's compass and comes once the turn is over. The page draws it with a purple bar and tint, the time first,
  * then a badge naming the supervisor and a link that opens its conversation, and the supervisor's own sentences a shade
@@ -13,7 +13,7 @@
  * only the compass and the supervisor's name. The supervisor here is another of this extension's conversations, so
  * that its link can be followed in this window.
  */
-const SCHEME = 'agentpluschat-session:';
+const SCHEME = 'agenttowerchat-session:';
 const EDITOR = '#workbench\\.parts\\.editor';
 const LIGHT = 'Default Light Modern';
 const DARK = 'Default Dark Modern';
@@ -38,7 +38,7 @@ async function run(t) {
   const { page, call, ext, check, shot, until, sleep, frameWith, chatUris, front, real } = t;
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const helpers = require('./window').helpers(call);
-  const setting = (value) => helpers.setting('agentPlus.chat.supervisorBadgeLanguage', value);
+  const setting = (value) => helpers.setting('agentTower.chat.supervisorBadgeLanguage', value);
   const inFront = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";');
   /* The pointer goes to the activity bar's edge before each picture, so that no button looks hovered. */
   const picture = async (name, opts) => { await page.mouse.move(2, 450); await shot(name, { part: EDITOR, ...opts }); };
@@ -49,7 +49,7 @@ async function run(t) {
 
   /* Opens a new conversation in one editor group across the window: its page and its session id. */
   const fresh = async () => {
-    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentPlus.chat.newConversation");').catch(() => {});
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
     await sleep(1500);
     const f = await frameWith(page, '#input', 30000);
     const id = f ? await until(async () => (await inFront()) || null, 10000) : '';
@@ -150,13 +150,13 @@ async function run(t) {
     "the user's own message has the theme's focus colour for its bar and a fill of 18% of the theme's blue over the input background",
     { mine, focus: after1.focus, blue: after1.blue, input: after1.inputBg, want: mixed(after1.blue, after1.inputBg, 0.18), sup: s1 && s1.tint });
   /* A supervisor's message folds as the user's do: at two lines, the three lines of this one fold behind Show more. */
-  const foldTo = (n) => helpers.setting('agentPlus.chat.foldedMessageLines', n);
+  const foldTo = (n) => helpers.setting('agentTower.chat.foldedMessageLines', n);
   const supFold = () => chat.evaluate(() => { const m = [...document.querySelectorAll('#log .msg.user.supervisor')].pop(); const c = m && m.querySelector('.fold-clip');
     return m ? { folded: c.classList.contains('folded'), more: !m.querySelector('.fold-more').hidden, height: c.getBoundingClientRect().height, full: c.scrollHeight } : null; });
   check(!!(await supFold()) && !(await supFold()).folded, "at the default eight lines the supervisor's three-line message is shown whole", await supFold());
   await foldTo(2);
   const sf = await until(async () => { const x = await supFold(); return x && x.folded ? x : null; }, 5000);
-  check(!!sf && sf.more && sf.full > sf.height, "with agentPlus.chat.foldedMessageLines 2 the supervisor's three-line message folds behind Show more", sf || await supFold());
+  check(!!sf && sf.more && sf.full > sf.height, "with agentTower.chat.foldedMessageLines 2 the supervisor's three-line message folds behind Show more", sf || await supFold());
   await foldTo(undefined);
   await until(async () => { const x = await supFold(); return x && !x.folded ? x : null; }, 5000);
   check(!!s1 && !!s1.compass && s1.compass.width > 0 && s1.compass.color === s1.badgeFg && !s1.emoji,

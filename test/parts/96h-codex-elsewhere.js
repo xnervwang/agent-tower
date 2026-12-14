@@ -56,11 +56,11 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     if (has('writeHostRecord')) H.writeHostRecord(hosts, { pid: 20, open: [A], closed: { [B]: Date.now() - 1000 } });
     const kind = (pid, threadId) => H.holderKind(pid, { proc, hostPid: 10, hosts, threadId });
     eq([kind(21, A), kind(21, B), kind(22, A), kind(23, A), kind(24, A), kind(25, A)],
-      ['agentPlus', 'agentPlusLeaving', 'agentPlusGone', 'agentPlusGone', 'agentPlusGone', 'agentPlusHere'],
-      'an Agent Plus app-server keeping a conversation open in another window is told from one whose window let it go a moment ago, one whose extension host is gone, has become another program or a zombie, and one of this window\'s own');
+      ['agentTower', 'agentTowerLeaving', 'agentTowerGone', 'agentTowerGone', 'agentTowerGone', 'agentTowerHere'],
+      'an Agent Tower app-server keeping a conversation open in another window is told from one whose window let it go a moment ago, one whose extension host is gone, has become another program or a zombie, and one of this window\'s own');
     if (has('writeHostRecord')) H.writeHostRecord(hosts, { pid: 20, open: [A], stopping: true });
-    eq(kind(21, A), 'agentPlusLeaving', 'and one whose window is closing lets go of every conversation');
-    eq(H.holderKind(21, { proc, hostPid: 10 }), 'agentPlus', 'without host records, an app-server of another live extension host keeps the conversation open there');
+    eq(kind(21, A), 'agentTowerLeaving', 'and one whose window is closing lets go of every conversation');
+    eq(H.holderKind(21, { proc, hostPid: 10 }), 'agentTower', 'without host records, an app-server of another live extension host keeps the conversation open there');
   } catch (e) { bad(`holderKind: ${(e && e.stack) || e}`); }
 
   /* ── host records ── */
@@ -93,8 +93,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
         ['in a terminal of VS Code', 'codex exec in ~/proj', 'exec', 'another Codex process (pid 70)', 'other'],
         'one in a terminal of VS Code says so, `codex exec` is named with its folder, and a process with no terminal stays another Codex process');
     });
-    eq([at(21, 'agentPlus').place.kind, at(21, 'agentPlusGone').place, at(21, 'agentPlusLeaving').place, at(21, 'agentPlusHere').place],
-      ['vscode', null, null, null], 'Agent Plus in another window is a VS Code window, and a holder letting go has no place');
+    eq([at(21, 'agentTower').place.kind, at(21, 'agentTowerGone').place, at(21, 'agentTowerLeaving').place, at(21, 'agentTowerHere').place],
+      ['vscode', null, null, null], 'Agent Tower in another window is a VS Code window, and a holder letting go has no place');
   } catch (e) { bad(`placeOf: ${(e && e.stack) || e}`); }
 
   /* ── without a lock list ── */
@@ -108,8 +108,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     const of = (id) => H.holderOfThread(id, { proc: procOff, hostPid: 10, hosts, alive: (pid) => pid === 700 || pid === 702 });
     const x = of(X);
     eq([x && x.kind, x && x.leaving, x && x.where, x && x.place && x.place.kind, (of(Y) || {}).kind, (of(Y) || {}).leaving, (of(Z) || {}).kind, of('01a2abcd-0000-7000-8000-0000000000e4')],
-      ['agentPlus', false, 'Agent Plus in another window', 'vscode', 'agentPlusGone', true, 'agentPlusLeaving', null],
-      'with no lock list, the host records still say which Agent Plus window has a conversation open, and which one is letting it go');
+      ['agentTower', false, 'Agent Tower in another window', 'vscode', 'agentTowerGone', true, 'agentTowerLeaving', null],
+      'with no lock list, the host records still say which Agent Tower window has a conversation open, and which one is letting it go');
   } catch (e) { bad(`holderOfThread without a lock list: ${(e && e.stack) || e}`); }
 
   /* ── the engine ── */
@@ -184,7 +184,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const e = use(make({ FAKE_CODEX_RELEASING: R1 }));
       const where = await e.runningElsewhere(R1);
       const c = await e.session(R1, {}).catch((x) => x);
-      eq([where, c && c.id, count('thread/resume', R1) - before, lines.some((l) => /still held by Agent Plus in another window, which has let it go; waiting up to 4 s/.test(l))], ['', R1, 2, true],
+      eq([where, c && c.id, count('thread/resume', R1) - before, lines.some((l) => /still held by Agent Tower in another window, which has let it go; waiting up to 4 s/.test(l))], ['', R1, 2, true],
         'a conversation another live window has just let go of is waited for and opens, and the log says what it waited for');
       if (c && c.dispose) c.dispose();
     }
@@ -198,7 +198,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const where = await e.runningElsewhere(H1);
       const refused = await e.session(H1, {}).then(() => null, (x) => x);
       eq([where, refused && refused.code, refused && refused.retryable, refused && refused.where, count('thread/resume', H1)],
-        ['Agent Plus in another window', 'elsewhere', true, 'Agent Plus in another window', 0],
+        ['Agent Tower in another window', 'elsewhere', true, 'Agent Tower in another window', 0],
         'a conversation another window keeps open is refused before Codex is asked, with a retryable error naming the window');
       locks();
       const told = await until(() => events.some((ev) => ev.sessionId === H1 && ev.released === true));
@@ -214,7 +214,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const e = use(make({}));
       const where = await e.runningElsewhere(S1);
       const left = JSON.parse(fs.readFileSync(path.join(store, 'unsent.json'), 'utf8'));
-      eq([where, S1 in left], ['Agent Plus in another window', false],
+      eq([where, S1 in left], ['Agent Tower in another window', false],
         'an entry for a conversation with no message that Codex has kept since is dropped, and the window holding it is named');
       locks();
     }
@@ -241,7 +241,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const del = await e.deleteSession(D).then(() => null, (x) => x && [x.code, x.message, x.retryable]);
       const renamed = await e.renameSession(D, 'Kept name').then(() => true, (x) => x && x.message);
       eq([del, renamed, count('thread/delete', D), count('thread/name/set', D)],
-        [['elsewhere', 'Not deleted: it is still held by Agent Plus in a window that has reloaded or closed, which lets go within about a minute. Try again then.', true], true, 0, 1],
+        [['elsewhere', 'Not deleted: it is still held by Agent Tower in a window that has reloaded or closed, which lets go within about a minute. Try again then.', true], true, 0, 1],
         'a conversation being let go is not deleted yet, with a word to try again, and is renamed, which Codex allows');
       locks();
     }
@@ -259,8 +259,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       record({ pid: 4600, open: [], closed: { [R1]: Date.now() } });
       const where = await e2.runningElsewhere(H1);
       const c = await e2.session(R1, {}).catch((x) => x);
-      eq([where, c && c.id], ['Agent Plus in another window', R1],
-        'the host records name the other Agent Plus window that has it open, and a conversation another window let go of is waited for');
+      eq([where, c && c.id], ['Agent Tower in another window', R1],
+        'the host records name the other Agent Tower window that has it open, and a conversation another window let go of is waited for');
       if (c && c.dispose) c.dispose();
       const D2 = '01a2eeee-0000-7000-8000-0000000000a4';
       const e3 = use(make({ FAKE_CODEX_DELETE_HELD: D2 }, { proc: procOff, alive: () => false }));

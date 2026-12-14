@@ -8,7 +8,7 @@
  * message every few minutes while it is idle, so unfinished work goes on without the user.
  *
  * The model sets one with the work plan plugin's MCP tool set_wakeup, which writes <thread>.wakeup into the plugin's
- * data folder, $CODEX_HOME/plugins/data/agent-work-plan-agent-plus/: { thread, everyMinutes, prompt, setAt, expiresAt },
+ * data folder, $CODEX_HOME/plugins/data/agent-work-plan-agent-tower/: { thread, everyMinutes, prompt, setAt, expiresAt },
  * the times in epoch seconds and expiresAt seven days after setAt; clear_wakeup deletes it. <thread>.woke beside it is
  * written here: { firedAt }, in epoch milliseconds, when it was last sent, and `pausedAt` while it is paused.
  *
@@ -52,7 +52,7 @@ const os = require('os');
 const path = require('path');
 const { hostName } = require('../../agent-host/dirs');
 
-const PLAN_FOLDER = 'agent-work-plan-agent-plus';
+const PLAN_FOLDER = 'agent-work-plan-agent-tower';
 const SUFFIX = '.wakeup';
 const STATE = '.woke';
 const CLAIM = '.waking';
@@ -63,7 +63,7 @@ const PREFIX = '[Wake-up set in this conversation: sent by its timer, not by the
   + 'waiting for one.]\n';
 const THREAD = /^[0-9A-Fa-f][0-9A-Fa-f-]{7,}$/;
 const TICK_MS = 30e3;
-/* Agent Plus announces a reply after five seconds without a new turn; a wake-up sent inside that time would hold the
+/* Agent Tower announces a reply after five seconds without a new turn; a wake-up sent inside that time would hold the
    notice back until its own turn ended. */
 const SETTLE_MS = 10e3;
 

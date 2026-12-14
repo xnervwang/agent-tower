@@ -50,7 +50,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     put('shared/vendor/tool/LICENSE', 'MIT\n');
     put('shared/vendor/tool.json', JSON.stringify({ files: { 'tool/run.py': crypto.createHash('sha256').update('print("hi")\n').digest('hex'),
       LICENSE: crypto.createHash('sha256').update('MIT\n').digest('hex') } }));
-    put('shared/plain.py', '# Source: vscode-agent-plus shared/plain.py; sync-shared.js copies it, so edit it there.\n');
+    put('shared/plain.py', '# Source: vscode-agent-tower shared/plain.py; sync-shared.js copies it, so edit it there.\n');
     const ext = tmp('vendor-ext');
     const manifest = (files) => fs.writeFileSync(path.join(ext, 'shared.json'), JSON.stringify({ core: '', files }));
     const entries = [
@@ -66,7 +66,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     'a vendored file is copied as it is, with no line naming its source, under the name the entry gives it, and checked like any other copy');
     const harness = { got: [], ok() {}, bad(m) { harness.got.push(m); }, note() {}, eq(g, w, m) { if (JSON.stringify(g) !== JSON.stringify(w)) harness.got.push(m); } };
     await require(path.join(root, 'shared', 'test', 'shared-copies.js'))(harness, ext, core);
-    eq(harness.got.filter((m) => !/committed Agent Plus state/.test(m)), [], 'and the shared check of the copies does not ask a vendored file to name its source');
+    eq(harness.got.filter((m) => !/committed Agent Tower state/.test(m)), [], 'and the shared check of the copies does not ask a vendored file to name its source');
     put('shared/vendor/tool/tool/run.py', 'print("changed")\n');
     try { err = ''; sync.sync(ext, core); } catch (e) { err = e.message; }
     eq([/shared\/vendor\/tool\/tool\/run\.py is not the file shared\/vendor\/tool\.json records/.test(err),

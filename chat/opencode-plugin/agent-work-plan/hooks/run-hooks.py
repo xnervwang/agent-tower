@@ -7,14 +7,14 @@
 
     run-hooks.py <plans folder> [--key <key>] <script>... < event.json
 
-The Agent Plus plugin calls this on a user message and after a compaction, for the work plan, the time-zone note,
+The Agent Tower plugin calls this on a user message and after a compaction, for the work plan, the time-zone note,
 the reply-image note, the note on a message from another conversation and the skill search note together, instead of
 starting Python once for each. Each script's main() runs as if the script had been started on its own: it gets the plans
 folder as its first argument and the event on standard input, and what it prints is taken as its answer.
 steward.py is the exception: for a conversation the user picked as a supervisor it runs as `steward.py --key <key>
 <plans folder>` and prints plain text, not a hook answer.
 Prints {"texts": {"<script>": "<its additionalContext, or empty>"}}; a script that is missing, fails or says nothing
-gives "". This file is the plugin's own, not one of the scripts copied from Agent Plus.
+gives "". This file is the plugin's own, not one of the scripts copied from Agent Tower.
 """
 import importlib.util
 import io

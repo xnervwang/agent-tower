@@ -6,7 +6,7 @@
 /*
  * Which steps of test/vscode/chat/run.js to take. The steps share one window and run in their order in run.js, and a
  * step can rely on what one before it left: a conversation with messages in it, or tabs it opened.
- * AGENT_PLUS_CHAT_UI_STEPS holds a regular expression of step names; the steps it matches run, together with every step
+ * AGENT_TOWER_CHAT_UI_STEPS holds a regular expression of step names; the steps it matches run, together with every step
  * they rely on through NEEDS. Left empty, every step runs. A run with --restricted, --steward or --title-order is one
  * step of its own, named after that option.
  */
@@ -31,7 +31,7 @@ const NEEDS = {
   fork: ['fake-chat', 'opencode', 'replies'],
   outline: ['opencode'],
   compact: ['opencode', 'plan'],
-  'agent-plus': [],
+  'agent-tower': [],
   sessions: ['opencode'],
   reload: ['fake-chat', 'opencode'],
   'title-mark': [],
@@ -62,15 +62,15 @@ const BASE = ['new-conversation'];
 const RUNS = ['restricted', 'steward', 'title-order'];
 
 /*
- * The steps the run `run` takes for `pattern`, the text of AGENT_PLUS_CHAT_UI_STEPS; `run` is one of RUNS, or ''
+ * The steps the run `run` takes for `pattern`, the text of AGENT_TOWER_CHAT_UI_STEPS; `run` is one of RUNS, or ''
  * for the run whose steps are in NEEDS. Null when every step runs, otherwise a Set of names, empty when none of this
- * run's steps matches: the vscode workflow gives the same pattern to Agent Plus's own window test, whose steps have
+ * run's steps matches: the vscode workflow gives the same pattern to Agent Tower's own window test, whose steps have
  * other names. Throws when the pattern is not a regular expression.
  */
 function chosen(pattern, run = '') {
   if (!pattern) return null;
   let re;
-  try { re = new RegExp(pattern); } catch (e) { throw new Error(`AGENT_PLUS_CHAT_UI_STEPS is not a regular expression: ${e.message}`); }
+  try { re = new RegExp(pattern); } catch (e) { throw new Error(`AGENT_TOWER_CHAT_UI_STEPS is not a regular expression: ${e.message}`); }
   if (run) return new Set(re.test(run) ? [run] : []);
   const out = new Set();
   const add = (x) => { if (out.has(x)) return; out.add(x); for (const y of NEEDS[x]) add(y); };

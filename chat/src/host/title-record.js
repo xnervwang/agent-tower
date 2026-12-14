@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Who set each conversation's title, in two files beside its plan in the plans folder (Agent Plus docs/protocol.md):
+ * Who set each conversation's title, in two files beside its plan in the plans folder (Agent Tower docs/protocol.md):
  *
  *   <session id>.title.json    { format: 1, title, by, at, steward }: the title this extension last set or saw, without
  *                              the marks it draws, and who set it: `user`; `self`, the conversation's own set_title;
@@ -50,7 +50,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const SETTLE_MS = 2 * 60 * 1000;
 const SUGGESTED_KEPT = 50;
 const MAX_STEWARD = 200;
-/* A conversation id of any of the three agents, as Agent Plus takes one. */
+/* A conversation id of any of the three agents, as Agent Tower takes one. */
 const SESSION = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* Shown for a conversation OpenCode has not named yet. */
 const PLACEHOLDER = 'New conversation';
@@ -59,7 +59,7 @@ const PLACEHOLDER = 'New conversation';
 const OPENCODE_DEFAULT = /^(New session|Child session) - \d{4}-\d\d-\d\dT[\d:.]+Z$/;
 
 /*
- * The parts of a title that go stale: Agent Plus's plan_common.STALE, pattern for pattern, so this extension refuses
+ * The parts of a title that go stale: Agent Tower's plan_common.STALE, pattern for pattern, so this extension refuses
  * what the shared scripts refuse. `D` is any decimal digit, as \d is in Python's patterns.
  *   a date: 2026-11-30 or 2026/11/30, 2026年11月, 11月30日, or a month's name, capitalised, with a day (Nov 30, 3 March);
  *   a percentage: a number before % or ％, or 百分之;

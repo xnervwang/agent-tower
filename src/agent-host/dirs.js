@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Where the conversation host (src/agent-host/host.js) and its runners keep their files. Everything is under one
- * folder per machine user, ~/.agent-plus, or AGENT_PLUS_HOST_HOME when that is set (the tests point it into a
+ * folder per machine user, ~/.agent-tower, or AGENT_TOWER_HOST_HOME when that is set (the tests point it into a
  * temporary folder). What belongs to one running machine is under run/<host name>/, so that machines sharing a home
  * folder over NFS keep apart:
  *
@@ -23,8 +23,8 @@
  *   runner/<runner protocol>/        the runner script, which changes only with its protocol
  *   runtime/<hash>/                  a copy of the Node that runs them, when it came from VS Code's server (node.js)
  *
- * On Windows the entry is the named pipe \\.\pipe\agent-plus-<hash>-host, <hash> taken from the user and the folder
- * above, and a runner's is \\.\pipe\agent-plus-runner-<hash>.
+ * On Windows the entry is the named pipe \\.\pipe\agent-tower-<hash>-host, <hash> taken from the user and the folder
+ * above, and a runner's is \\.\pipe\agent-tower-runner-<hash>.
  */
 const crypto = require('crypto');
 const os = require('os');
@@ -40,7 +40,7 @@ const RUNNER_PROTOCOL = 1;
 const SOCKET_PATH_MAX = 100;
 
 function home(env = process.env) {
-  return env.AGENT_PLUS_HOST_HOME ? path.resolve(env.AGENT_PLUS_HOST_HOME) : path.join(os.homedir(), '.agent-plus');
+  return env.AGENT_TOWER_HOST_HOME ? path.resolve(env.AGENT_TOWER_HOST_HOME) : path.join(os.homedir(), '.agent-tower');
 }
 
 function hashOf(text) {
@@ -58,9 +58,9 @@ function hostName() {
 
 /* A Unix socket at `p`, or one in the system's temporary folder named after it when `p` is too long. */
 function socketAt(p, name, platform = process.platform) {
-  if (platform === 'win32') return `\\\\.\\pipe\\agent-plus-${name}-${hashOf(`${userName()}\0${p}`)}`;
+  if (platform === 'win32') return `\\\\.\\pipe\\agent-tower-${name}-${hashOf(`${userName()}\0${p}`)}`;
   if (Buffer.byteLength(p) <= SOCKET_PATH_MAX) return p;
-  return path.join(os.tmpdir(), `agent-plus-${name}-${hashOf(`${userName()}\0${p}`)}.sock`);
+  return path.join(os.tmpdir(), `agent-tower-${name}-${hashOf(`${userName()}\0${p}`)}.sock`);
 }
 
 /* Every path of the host under `base`. */
@@ -69,7 +69,7 @@ function dirs(base = home(), platform = process.platform) {
   return {
     base,
     run,
-    socket: platform === 'win32' ? `\\\\.\\pipe\\agent-plus-${hashOf(`${userName()}\0${base}`)}-host` : socketAt(path.join(run, 'host.sock'), 'host', platform),
+    socket: platform === 'win32' ? `\\\\.\\pipe\\agent-tower-${hashOf(`${userName()}\0${base}`)}-host` : socketAt(path.join(run, 'host.sock'), 'host', platform),
     lock: path.join(run, 'host.lock'),
     instances: path.join(run, 'instances'),
     leases: path.join(run, 'leases'),

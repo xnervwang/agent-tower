@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Runs the extension with a supervisors' table that makes one of its conversations a supervisor. Its tab shows the
- * crown after the title and Agent Plus lists it with `steward: true`; both follow the table when Agent Plus reports a
+ * crown after the title and Agent Tower lists it with `steward: true`; both follow the table when Agent Tower reports a
  * change of supervisors, and at the session list's poll when nothing reports it. tab-marks.test.js checks the crown's
  * place before the envelope.
  */
@@ -22,10 +22,10 @@ const { vscode, control } = fake.create();
 fake.install(vscode);
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-ext-crown-'));
 const CLAUDE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-ext-crown-claude-'));
-process.env.AGENT_PLUS_CHAT_HOME = HOME;
+process.env.AGENT_TOWER_CHAT_HOME = HOME;
 process.env.CLAUDE_CONFIG_DIR = CLAUDE_HOME;
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
 test.after(() => extension.deactivate());
@@ -35,7 +35,7 @@ const CLAUDE_ID = '3f2b6c1e-0000-4000-8000-00000000000a';
 const TABLE = path.join(claudeFolder(CLAUDE_HOME), 'stewards.json');
 const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); }, keys: () => [...m.keys()] });
 
-/* A fake Agent Plus with the supervisor members. No source here names a supervisor of these conversations; tell() fires
+/* A fake Agent Tower with the supervisor members. No source here names a supervisor of these conversations; tell() fires
    onDidChangeStewards as Claude Code Plus does after it changes the table. */
 const listeners = new Set();
 const core = {
@@ -74,10 +74,10 @@ const writeTable = (body) => {
   fs.renameSync(tmp, TABLE);
 };
 
-test('a supervisor\'s tab and its rows in Agent Plus have the crown only while the table names it', async () => {
+test('a supervisor\'s tab and its rows in Agent Tower have the crown only while the table names it', async () => {
   const api = extension.activate(context, { core });
   await api.test.registered;
-  assert.strictEqual(api.test.agentPlus.accepted, true);
+  assert.strictEqual(api.test.agentTower.accepted, true);
   const source = core.sources[0];
   let changes = 0;
   source.onDidChangeConversations(() => changes++);
@@ -88,7 +88,7 @@ test('a supervisor\'s tab and its rows in Agent Plus have the crown only while t
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
   const made = await source.runSessionAction('create', [], { where: 'tab' });
   const id = made.results[0].sessionId;
-  const provider = control.state.editors['agentPlus.chat.chat'].provider;
+  const provider = control.state.editors['agentTower.chat.chat'].provider;
   const panel = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(opened[0]), panel);
   assert.strictEqual(panel.title, 'New conversation', 'no table yet: no crown');
@@ -99,7 +99,7 @@ test('a supervisor\'s tab and its rows in Agent Plus have the crown only while t
   writeTable({ version: 5, stewards: { [`opencode-plus:${id}`]: { manages: [CLAUDE_ID], at: Date.now(), title: 'Lead' } }, leads: {}, tickets: {} });
   const before = changes, sessionsBefore = sessionChanges;
   core.tell();
-  assert.strictEqual(panel.title, `New conversation ${CROWN}`, 'the crown after the title once Agent Plus reports the change');
+  assert.strictEqual(panel.title, `New conversation ${CROWN}`, 'the crown after the title once Agent Tower reports the change');
   assert.deepStrictEqual(api.test.supervisors(), [id]);
   assert.strictEqual((await mine()).steward, true, 'listed with steward true');
   assert.strictEqual((await mine()).title, 'New conversation');

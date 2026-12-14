@@ -14,7 +14,7 @@
  * A mark is current when it is less than MAX_AGE_MS old and the conversation has not been written since, by Codex's
  * thread `updatedAt`: Codex writes nothing while it waits for an answer, and the turn that goes on after one writes its
  * next item, so a denied call, which gets no hook to clear its mark, stops counting at once. The marks are looked for
- * under Agent Plus's plan folder and under Codex Plus's, whose plugin leaves the same marks while it keeps the plugin.
+ * under Agent Tower's plan folder and under Codex Plus's, whose plugin leaves the same marks while it keeps the plugin.
  *
  * While a listing has shown rows, the folders are looked at every POLL_MS, and a conversation whose marks changed is
  * told to onDidChangeSessions listeners so the list reads it again.
@@ -74,7 +74,7 @@ function create(api) {
   let timer = null;
   let disposed = false;
 
-  /* The plan folders of this window's app-servers' CODEX_HOMEs: Agent Plus's and Codex Plus's. */
+  /* The plan folders of this window's app-servers' CODEX_HOMEs: Agent Tower's and Codex Plus's. */
   const dirs = () => {
     const homes = [...new Set(api.ownServers().map((o) => api.codexHomeOf(o)).filter(Boolean))];
     return homes.flatMap((h) => [names.planDir(h), ...names.LEGACY.map((l) => path.join(names.dataRoot(h), l.dataDir))]);

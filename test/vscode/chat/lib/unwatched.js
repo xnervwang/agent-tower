@@ -6,7 +6,7 @@
 /*
  * The unwatched-wait step, on the fake backend: a conversation led by the stand-in supervisor of lib/steward.js, whose
  * plan has a row waiting on the build, is checked through api.test.unwatched.check() with the clock set ahead. Its lead
- * is told after half an hour idle and again an hour after that, through Agent Plus's deliver(), and the record of it is
+ * is told after half an hour idle and again an hour after that, through Agent Tower's deliver(), and the record of it is
  * kept in this extension's global storage. While a background command runs, the next check sends nothing and ends
  * that round; once the conversation is idle half an hour after the command's own turn, the lead is told again from the
  * first notice. No notice is sent for a row waiting on the user. Before that, the plan bar's supervisor label is
@@ -19,7 +19,7 @@ const { DOCS, STAND_IN, SET_LIST } = require('./steward');
 const EDITOR = '#workbench\\.parts\\.editor';
 const LANG_KEY = 'supervisorBadgeLanguage';
 const MIN = 60000;
-const HEAD = 'Supervisor notice from Agent Plus, not a message from the user. Conversations you manage changed:\n';
+const HEAD = 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n';
 const TAIL = '\nFor each of these: if a command can tell when the wait is over, ask the conversation to start one background command that exits then. If none can, ask it to check once now. If the row waits for a person to act, leave it.'
   + '\nRead one with the supervisor skill\'s steward-peek.py only if you need its latest reply. If none of it needs the user, reply with exactly [[quiet]] or a single dash.';
 const ROW = { title: 'Wait for the nightly build', state: 'waiting', waitingOn: 'build', note: 'CI run on main' };
@@ -29,7 +29,7 @@ const SYSTEM = { darwin: 'macOS', win32: 'Windows' }[process.platform];
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep, frameWith } = t;
   const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
-  const gotNow = async () => (await call('return globalThis.__agentPlusChatStewardStandIn.got;')) || [];
+  const gotNow = async () => (await call('return globalThis.__agentTowerChatStewardStandIn.got;')) || [];
   const look = (at) => ext('return api.test.unwatched.check(arg);', at, 90000);
   const snapshot = (id) => ext('return api.test.snapshot(arg);', id);
   const standDir = path.join(t.root, 'unwatched-stand-in-plans');
@@ -43,11 +43,11 @@ async function run(t) {
   let planFile = '';
   try {
     // U1. The conversation, its lead and its plan.
-    const reg = await until(() => ext('return api.test.agentPlus.accepted ? api.test.agentPlus : null;'), 60000);
+    const reg = await until(() => ext('return api.test.agentTower.accepted ? api.test.agentTower : null;'), 60000);
     const stand = await call(STAND_IN, { list: [{ ...DOCS, lead: true }], dir: standDir, folder: t.folder });
-    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("agentPlus.chat.newConversation"); return true;');
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("agentTower.chat.newConversation"); return true;');
     const tab = await until(() => call(`const x = vscode.window.tabGroups.activeTabGroup.activeTab;
-      return x && x.input instanceof vscode.TabInputCustom && /^agentpluschat-session:/.test(x.input.uri.toString()) ? x.input.uri.path.split("/")[1] : null;`), 30000);
+      return x && x.input instanceof vscode.TabInputCustom && /^agenttowerchat-session:/.test(x.input.uri.toString()) ? x.input.uri.path.split("/")[1] : null;`), 30000);
     const id = tab || '';
     const chat = await frameWith(page, '#input', 30000);
     const idle = () => until(() => chat.evaluate(() => (document.body.dataset.status === 'idle' ? true : null)), 30000);
@@ -71,7 +71,7 @@ async function run(t) {
     // setting says, and the title alone in a bar narrower than 400 pixels.
     if (chat) {
       const label = () => chat.evaluate(() => {
-        const bar = document.querySelector('[data-agent-plus-plan-bar]');
+        const bar = document.querySelector('[data-agent-tower-plan-bar]');
         const sup = bar && bar.querySelector('.apb-sup');
         const words = sup && sup.querySelector('.apb-text');
         if (!sup || !words || bar.style.display === 'none') return null;
@@ -81,9 +81,9 @@ async function run(t) {
       });
       const labelIs = (text, compact) => until(async () => { const l = await label(); return l && l.text === text && l.compact === compact ? l : null; }, 15000);
       const { setting } = require('./window').helpers(call);
-      const setLang = (value) => setting('agentPlus.chat.supervisorBadgeLanguage', value);
+      const setLang = (value) => setting('agentTower.chat.supervisorBadgeLanguage', value);
       const picture = async (name, opts) => { await page.mouse.move(2, 450); await shot(name, { part: EDITOR, ...opts }); };
-      const langWas = await call('return vscode.workspace.getConfiguration("agentPlus.chat").inspect(arg).globalValue;', LANG_KEY);
+      const langWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect(arg).globalValue;', LANG_KEY);
       const en = await labelIs(`Supervisor: ${DOCS.title}`, '0');
       check(!!en && en.lang === 'en' && en.button && en.compass && en.inside && !en.cut,
         'the plan bar ends with a compass and "Supervisor: <lead>" as a button that opens the lead', en || await label());
@@ -95,12 +95,12 @@ async function run(t) {
       await picture('uw2-plan-bar-supervisor-chinese', { features: ['plan bar', 'supervisor label', 'badge language'],
         expect: `The same plan bar, its supervisor label now in Chinese: the compass and "主管：${DOCS.title}", the lead's title unchanged. The Chinese characters are drawn as characters, not boxes. "Plan" and the bubble are as before.` });
       await setLang(langWas);
-      await chat.evaluate(() => { document.querySelector('[data-agent-plus-plan-bar]').style.maxWidth = '340px'; });
+      await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = '340px'; });
       const narrowLabel = await labelIs(DOCS.title, '1');
       check(!!narrowLabel && narrowLabel.inside && !narrowLabel.cut, 'narrower than 400 pixels the label keeps the compass and the lead\'s title, without "Supervisor:"', narrowLabel || await label());
       await picture('uw3-plan-bar-supervisor-narrow', { features: ['plan bar', 'supervisor label'],
         expect: `The plan bar, only about 340 pixels wide: a list icon, the grey clock bubble with "1", and at the right end the compass and "${DOCS.title}" alone, with no "Supervisor:" before it; no "Plan" and no arrow.` });
-      await chat.evaluate(() => { document.querySelector('[data-agent-plus-plan-bar]').style.maxWidth = ''; });
+      await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = ''; });
       await labelIs(`Supervisor: ${DOCS.title}`, '0');
     }
 
@@ -119,7 +119,7 @@ async function run(t) {
     const text1 = got1.length ? got1[got1.length - 1].text : '';
     const opening = `${HEAD}- ${name} has been idle for 31 minutes, since `;
     const middle = ' UTC, and row 2 of its plan, "Wait for the nightly build", waits on the build: "CI run on main". '
-      + (SYSTEM ? 'No background command or subagent of its own is running to wake it. Agent Plus cannot see detached commands '
+      + (SYSTEM ? 'No background command or subagent of its own is running to wake it. Agent Tower cannot see detached commands '
         + `or opencode runs on ${SYSTEM}, so one may still be running for it.`
         : 'No background command, subagent, opencode run or detached command of its own is running to wake it.')
       + '\nFor each of these: if a command can tell when the wait is over';
@@ -171,7 +171,7 @@ async function run(t) {
 
     await call(SET_LIST, []);
     await until(() => !fs.existsSync(stewardFile), 15000);
-    await call('const st = globalThis.__agentPlusChatStewardStandIn; if (st && st.registration) st.registration.dispose(); return true;');
+    await call('const st = globalThis.__agentTowerChatStewardStandIn; if (st && st.registration) st.registration.dispose(); return true;');
     await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
     await sleep(500);
   } finally {

@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Moving work plans between folders without losing any: Codex Plus's plans into Agent Plus's plan directory when Agent
- * Plus takes Codex over, the same plans into a copy kept while Codex Plus still has them (the precopy), and Agent Plus's
+ * Moving work plans between folders without losing any: Codex Plus's plans into Agent Tower's plan directory when Agent
+ * Tower takes Codex over, the same plans into a copy kept while Codex Plus still has them (the precopy), and Agent Tower's
  * plans into a backup before its plugin is removed. Only files are copied; no source is changed or deleted.
  *
  * A plan directory holds, per conversation, <thread id>.json and the side files the plugin keeps beside it
@@ -98,8 +98,8 @@ function legacyBackups(home) {
 }
 
 /* Every folder Codex Plus's plans can be in: its plan directories, the precopy, and the backups of its uninstall. */
-function legacySources(home, agentPlusHome) {
-  const precopy = names.precopyDir(agentPlusHome);
+function legacySources(home, agentTowerHome) {
+  const precopy = names.precopyDir(agentTowerHome);
   return [...liveLegacyDirs(home), ...(kindAt(precopy) === 'dir' ? [precopy] : []), ...legacyBackups(home)];
 }
 

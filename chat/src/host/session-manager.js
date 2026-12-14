@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The conversations open in this window. Each has its session object from the backend (src/host/backend.js), the
- * panels showing it, and the state that Agent Plus and the Conversations view read through snapshot(). That state
+ * panels showing it, and the state that Agent Tower and the Conversations view read through snapshot(). That state
  * starts from the session object's own fields; after that its AgentEvents update it, and later session lists bring only
  * titles and times. A lock (src/host/locks.js), when given, keeps a conversation to one window: each window runs its
  * own OpenCode process, and two of them driving one session would talk over each other.

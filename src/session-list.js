@@ -23,7 +23,7 @@
  *
  * Temporary conversations (docs/protocol.md, Temporary conversations) are kept in the same store and left out of every
  * section. When one is no longer shown in any window and nothing runs in it, its closing time goes into the store,
- * and it is due for deletion agentPlus.temporaryConversations.deleteAfterMinutes later; every refresh asks the
+ * and it is due for deletion agentTower.temporaryConversations.deleteAfterMinutes later; every refresh asks the
  * sources to delete those past due. The window that closed it tells the user and offers Keep and Delete Now.
  */
 const fs = require('fs');
@@ -38,7 +38,7 @@ const { withoutMarks } = require('./title-marks');
 const noticeTime = require('./notice-time');
 const supervisorLabel = require('./supervisor-label');
 /* How long ago, as Claude Code's own session list writes it: now, then whole minutes, hours, days, months of 30 days
-   and years. The same rule as agentPlusKit.age in shared/page/kit.js, which the package does not carry. */
+   and years. The same rule as agentTowerKit.age in shared/page/kit.js, which the package does not carry. */
 function age(ms, now) {
   const sec = Math.max(0, Math.floor((now - ms) / 1000));
   const m = Math.floor(sec / 60), h = Math.floor(m / 60), d = Math.floor(h / 24), mo = Math.floor(d / 30), y = Math.floor(d / 365);
@@ -54,10 +54,10 @@ const RELIST_MS = 60000;
 const SEEN_AFTER_MS = 1500;
 const SWEEP_EVERY_MS = 3600e3;
 const SWEEP_LOCK_STALE_MS = 15 * 60e3;
-const CLOSED_KEY = 'agentPlus.sessions.closed';
+const CLOSED_KEY = 'agentTower.sessions.closed';
 const CLOSED_KEEP = 50;
 /* { where }: the half of the New bar picked last, 'tab' or 'sidebar'. */
-const LAST_NEW_KEY = 'agentPlus.sessions.lastNew';
+const LAST_NEW_KEY = 'agentTower.sessions.lastNew';
 /* The agent the New bar starts with when none is picked in its menu: the first of these that is registered and can
    start conversations, then any other source that can, in the registry's order. The ids are those Claude Code Plus,
    Codex Plus and OpenCode Agent Plus register. */
@@ -765,7 +765,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function runAction(e, action, ids, args) {
     const fn = sources.get(e.source, 'runSessionAction');
     /* Opening only reads; every other action is refused until the workspace is trusted. */
-    if (typeof fn !== 'function' || (action !== 'open' && host.trusted && !host.trusted())) return Promise.resolve(resultsOf(null, ids, 'Agent Plus does nothing in Restricted Mode'));
+    if (typeof fn !== 'function' || (action !== 'open' && host.trusted && !host.trusted())) return Promise.resolve(resultsOf(null, ids, 'Agent Tower does nothing in Restricted Mode'));
     const prev = queues.get(e.id) || Promise.resolve();
     const go = prev.then(() => settle(Promise.resolve().then(() => fn.call(e.source, action, ids, args || {})), actionMs, null))
       .then((answer) => resultsOf(answer, ids, answer ? '' : 'the agent did not answer in time'));
@@ -908,7 +908,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return { outcome: res.outcome, reason: res.outcome === 'done' ? '' : String(res.reason || res.outcome) };
   }
 
-  /* Mark as Unread on a tab of Agent Plus's own chat pages: the row menu's Mark as Unread, for the rows of `sourceId`
+  /* Mark as Unread on a tab of Agent Tower's own chat pages: the row menu's Mark as Unread, for the rows of `sourceId`
      this list has. Resolves to the session ids it marked. */
   async function markUnreadFor(sourceId, ids) {
     const keys = [...new Set((Array.isArray(ids) ? ids : []).map((id) => keyOf(sourceId, id)))].filter((k) => rows.has(k));
@@ -978,7 +978,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     switch (name) {
       case 'openTab': return list[0] && openRow(list[0], 'tab');
       case 'openSidebar': return list[0] && openRow(list[0], 'sidebar');
-      case 'openChat': return list[0] && Promise.resolve(vscode.commands.executeCommand('agentPlus.chat.openConversation', rows.get(list[0]).sessionId))
+      case 'openChat': return list[0] && Promise.resolve(vscode.commands.executeCommand('agentTower.chat.openConversation', rows.get(list[0]).sessionId))
         .catch((err) => say(`session list: opening in the chat pages: ${(err && err.message) || err}`));
       case 'pin': if (!ro) store.pin(pairs, true); break;
       case 'unpin': if (!ro) store.pin(pairs, false); break;
@@ -1034,7 +1034,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return [
       { name: 'openTab', title: 'Open in Tab', group: '1_open', when: 'row && !here && canTab' },
       { name: 'openSidebar', title: 'Open in Sidebar', group: '1_open', when: 'row && !here && canSidebar' },
-      { name: 'openChat', title: 'Open in Agent Plus Chat', group: '1_open', when: 'row && !here && chatOpen' },
+      { name: 'openChat', title: 'Open in Agent Tower Chat', group: '1_open', when: 'row && !here && chatOpen' },
       { name: 'rename', title: 'Rename', group: '2_edit', when: 'row && renamable' },
       { name: 'color', title: 'Title Color', group: '2_edit', when: 'row', submenu: 'color' },
       { name: 'pin', title: 'Pin', group: '3_pin', when: 'row && !pinned && !archived', rows: 'pinnable', plural: 'Pin {n} Conversations' },

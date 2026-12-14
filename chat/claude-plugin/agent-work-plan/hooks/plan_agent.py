@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/claude/plan_agent.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/claude/plan_agent.py; sync-shared.js copies it, so edit it there.
 
 """Claude Code's side of the work plan hooks: its plugin data directory, how a transcript line is read, and what it
 calls things. plan_common.py imports this module, which needs nothing from the plugin but claude_data.py.
@@ -15,7 +15,7 @@ import claude_data
 
 def _host():
     """What plugin-host.json beside this file says: the extension that installed the plugin, when it is not Claude Code
-    Plus. Agent Plus ships the file with its copy of the plugin; Claude Code Plus's copy has none. {} when it is missing
+    Plus. Agent Tower ships the file with its copy of the plugin; Claude Code Plus's copy has none. {} when it is missing
     or does not parse."""
     try:
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "plugin-host.json"), encoding="utf-8") as fh:
@@ -37,7 +37,7 @@ def _named(key, default):
 AGENT = "Claude Code"
 # Where the user switches the plan off: claudeCodePlus.workPlan, or the installing extension's own setting.
 SETTING_PREFIX = _named("settingPrefix", "claudeCodePlus")
-# The id its VS Code extension registers its conversations under in Agent Plus (messaging.py names the sender with it).
+# The id its VS Code extension registers its conversations under in Agent Tower (messaging.py names the sender with it).
 SOURCE_ID = "claude-code"
 
 # The platform gives every plugin a data directory named <plugin>-<marketplace>, and hooks.json passes ours in as
@@ -279,7 +279,7 @@ def remind_how(path):
 # What Claude Code sets CLAUDE_CODE_ENTRYPOINT to, in its own environment and so in its hooks', when the conversation runs
 # in the VS Code panel. The terminal and `claude -p` set other values, and nothing there draws a reply's images.
 PANEL_ENTRYPOINT = "claude-vscode"
-# A chat page that starts the program itself (Agent Plus's Claude Code engine) cannot set the panel's entry point, which
+# A chat page that starts the program itself (Agent Tower's Claude Code engine) cannot set the panel's entry point, which
 # also tells Claude Code what kind of run it is; it names the conversation it shows here instead. Only that conversation
 # counts: a `claude -p` the conversation runs from its Bash tool inherits the variable but has a session of its own.
 PANEL_SESSION_VAR = "AGENT_WORK_PLAN_PANEL_SESSION"

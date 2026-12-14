@@ -5,25 +5,25 @@
 'use strict';
 /*
  * The plan bar above each chat page's input box, which media/chat.js draws with media/plan-bar.js (copied from Agent
- * Plus). It shows the summary Agent Plus's planSummary() gives for the page's conversation (Plan bar in its
+ * Tower). It shows the summary Agent Tower's planSummary() gives for the page's conversation (Plan bar in its
  * docs/protocol.md).
  *
- * Agent Plus is asked for summaries, and listened to, only while some page follows one, the bar is switched on
- * (`on()`) and Agent Plus offers planSummary; otherwise the summary is null and the page draws no bar. No editor API
+ * Agent Tower is asked for summaries, and listened to, only while some page follows one, the bar is switched on
+ * (`on()`) and Agent Tower offers planSummary; otherwise the summary is null and the page draws no bar. No editor API
  * here.
  *
- * A click on the bar opens the conversation's plan in Agent Plus's Work plan view. Under a waiting row the bar can
+ * A click on the bar opens the conversation's plan in Agent Tower's Work plan view. Under a waiting row the bar can
  * name what the row waits for: a click on a row named there opens the view at that row, and one on a conversation
- * opens it with agentPlus.openConversation, as Agent Plus's own pages do.
+ * opens it with agentTower.openConversation, as Agent Tower's own pages do.
  */
 const ownId = require('./source-id');
 const ids = require('../shared/source-ids');
-/* A plan's row number, such as 2.1 (Agent Plus's src/workplan.js). */
+/* A plan's row number, such as 2.1 (Agent Tower's src/workplan.js). */
 const ROW_NUMBER = /^[1-9][0-9]{0,5}(?:\.[1-9][0-9]{0,5}){0,7}$/;
 const SOURCE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 /* `run(command, arg)` is vscode.commands.executeCommand, passed in so the tests need no editor. */
-/* `sourceOf(sessionId)` gives the id of the Agent Plus source that holds a conversation's plan. */
+/* `sourceOf(sessionId)` gives the id of the Agent Tower source that holds a conversation's plan. */
 function createPlanBar({ on, run, log = () => {}, sourceOf = () => ownId.current() }) {
   const srcOf = (sessionId) => { try { return sourceOf(sessionId) || ownId.current(); } catch (_) { return ownId.current(); } };
   let core = null, sub = null, closed = false;
@@ -56,7 +56,7 @@ function createPlanBar({ on, run, log = () => {}, sourceOf = () => ownId.current
   };
 
   return {
-    /* The agentPlus interface once this extension is registered with it, or null; every page is sent its summary. */
+    /* The agentTower interface once this extension is registered with it, or null; every page is sent its summary. */
     attach(next) {
       unhook();
       core = next || null;
@@ -84,9 +84,9 @@ function createPlanBar({ on, run, log = () => {}, sourceOf = () => ownId.current
     },
     async open(sessionId, part, row) {
       if (closed || typeof sessionId !== 'string' || !sessionId || !usesCore()) return false;
-      if (part === 'answer') await run('agentPlus.answerQuestionOf', { sourceId: srcOf(sessionId), sessionId });
-      else if (typeof row === 'string' && ROW_NUMBER.test(row)) await run('agentPlus.showWorkPlanOf', { sourceId: srcOf(sessionId), sessionId, row });
-      else await run('agentPlus.showWorkPlanOf', { sourceId: srcOf(sessionId), sessionId });
+      if (part === 'answer') await run('agentTower.answerQuestionOf', { sourceId: srcOf(sessionId), sessionId });
+      else if (typeof row === 'string' && ROW_NUMBER.test(row)) await run('agentTower.showWorkPlanOf', { sourceId: srcOf(sessionId), sessionId, row });
+      else await run('agentTower.showWorkPlanOf', { sourceId: srcOf(sessionId), sessionId });
       return true;
     },
     /* `target` can be another agent's conversation, so any well-formed source id is accepted. */
@@ -94,7 +94,7 @@ function createPlanBar({ on, run, log = () => {}, sourceOf = () => ownId.current
       const t = target && typeof target === 'object' ? target : {};
       if (closed || !usesCore() || typeof t.sourceId !== 'string' || !SOURCE_ID.test(t.sourceId)
         || typeof t.sessionId !== 'string' || !t.sessionId || t.sessionId.length > 200) return false;
-      await run('agentPlus.openConversation', { sourceId: t.sourceId, sessionId: t.sessionId, title: typeof t.title === 'string' ? t.title.slice(0, 200) : '' });
+      await run('agentTower.openConversation', { sourceId: t.sourceId, sessionId: t.sessionId, title: typeof t.title === 'string' ? t.title.slice(0, 200) : '' });
       return true;
     },
     following: () => [...followers.keys()],

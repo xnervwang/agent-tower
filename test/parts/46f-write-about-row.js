@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The pen on a row of the Work plan view (agentPlus.writeAboutRow in src/views.js, prefill in src/sources.js): the
+ * The pen on a row of the Work plan view (agentTower.writeAboutRow in src/views.js, prefill in src/sources.js): the
  * plan's conversation is asked to put "About row N (title): " in its message box, in the display language. The pen
  * shows only for a conversation whose source lists 'prefill', and not in Restricted Mode.
  */
@@ -13,7 +13,7 @@ const path = require('path');
 const { boot } = require('../boot');
 
 const S = 'aaaaaaaa-0000-4000-8000-00000000000a', N = 'bbbbbbbb-0000-4000-8000-00000000000b';
-const KEY = 'agentPlus.workPlanCanPrefill';
+const KEY = 'agentTower.workPlanCanPrefill';
 
 module.exports = async ({ eq, tmp, root, wait }) => {
   const sources = require(path.join(root, 'src', 'sources.js'));
@@ -35,7 +35,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   /* ── The pen in the Work plan view ── */
   const viewOptions = { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, debounceMs: 20, prefillWaitMs: 200 };
-  const b = boot(root, tmp, { viewOptions, config: { 'agentPlus.notifications.enabled': false } });
+  const b = boot(root, tmp, { viewOptions, config: { 'agentTower.notifications.enabled': false } });
   const ws = tmp('ws'), dir = tmp('plans');
   b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file(ws) }];
   const title = 'Rewrite the parser so that it reads every format the importer has ever written, old ones too';
@@ -52,8 +52,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   b.api.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', planPath: (id) => path.join(dir, id + '.json'), planDir: () => dir,
     listConversations: async () => [{ sessionId: N, title: 'No pen here', cwd: ws, state: 'idle', running: true }] });
   await wait(120);
-  const view = b.control.state.views['agentPlus.workPlan'];
-  const run = (element) => b.control.state.handlers['agentPlus.writeAboutRow'](element);
+  const view = b.control.state.views['agentTower.workPlan'];
+  const run = (element) => b.control.state.handlers['agentTower.writeAboutRow'](element);
   const rowOf = (label) => {
     const walk = (els) => {
       for (const e of els) {
@@ -66,7 +66,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     return walk(view.provider.getChildren());
   };
 
-  await b.control.state.handlers['agentPlus.showWorkPlanOf']({ sourceId: 'codex', sessionId: S });
+  await b.control.state.handlers['agentTower.showWorkPlanOf']({ sourceId: 'codex', sessionId: S });
   await wait(40);
   eq(b.control.state.context[KEY], true, 'a source that lists prefill gets the pen');
   b.control.state.said.length = 0;
@@ -82,12 +82,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   answer = { outcome: 'notReceived', reason: 'no tab in this window shows it' };
   await run(rowOf('2. Port it'));
   eq([b.control.state.clipboard, b.control.state.said.map((m) => m.message)],
-    ['About row 2 (Port it): ', ['Agent Plus could not put it in the conversation\'s message box: no tab in this window shows it. It is on the clipboard instead.']],
+    ['About row 2 (Port it): ', ['Agent Tower could not put it in the conversation\'s message box: no tab in this window shows it. It is on the clipboard instead.']],
     'when the source could not, the text goes on the clipboard and the user is told why');
   b.control.state.said.length = 0;
   answer = () => new Promise(() => {});
   await run(rowOf('2. Port it'));
-  eq(b.control.state.said.map((m) => m.message), ['Agent Plus could not tell whether it reached the conversation\'s message box. It is on the clipboard as well.'],
+  eq(b.control.state.said.map((m) => m.message), ['Agent Tower could not tell whether it reached the conversation\'s message box. It is on the clipboard as well.'],
     'when the source does not answer in time, the text goes on the clipboard as well and the notification says it could not tell');
   b.control.state.said.length = 0;
   answer = { outcome: 'notReceived', reason: 'no tab in this window shows it' };
@@ -96,30 +96,30 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await run(rowOf('2. Port it'));
   b.vscode.env.clipboard.writeText = writeText;
   eq(b.control.state.said.map((m) => m.message),
-    ['Agent Plus could not put it in the conversation\'s message box: no tab in this window shows it, nor on the clipboard. The text was: About row 2 (Port it): '],
+    ['Agent Tower could not put it in the conversation\'s message box: no tab in this window shows it, nor on the clipboard. The text was: About row 2 (Port it): '],
     'when the clipboard cannot be written either, the notification says so and gives the text');
 
-  await b.control.state.handlers['agentPlus.showWorkPlanOf']({ sourceId: 'claude-code', sessionId: N });
+  await b.control.state.handlers['agentTower.showWorkPlanOf']({ sourceId: 'claude-code', sessionId: N });
   await wait(40);
   eq(b.control.state.context[KEY], false, 'the Claude Code conversation, whose source does not list prefill, has none');
   b.close();
 
   /* ── Restricted Mode ── */
-  const r = boot(root, tmp, { trusted: false, viewOptions, config: { 'agentPlus.notifications.enabled': false } });
+  const r = boot(root, tmp, { trusted: false, viewOptions, config: { 'agentTower.notifications.enabled': false } });
   r.vscode.workspace.workspaceFolders = [{ uri: r.vscode.Uri.file(ws) }];
   const tried = [];
   r.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['prefill'], planPath: (id) => path.join(dir, id + '.json'), planDir: () => dir,
     listConversations: async () => [{ sessionId: S, title: 'Port the importer', cwd: ws, state: 'idle', running: true }],
     prefill: async (id, text) => { tried.push([id, text]); return { outcome: 'drafted' }; } });
   await wait(120);
-  await r.control.state.handlers['agentPlus.showWorkPlanOf']({ sourceId: 'codex', sessionId: S });
+  await r.control.state.handlers['agentTower.showWorkPlanOf']({ sourceId: 'codex', sessionId: S });
   await wait(40);
   eq(r.control.state.context[KEY], false, 'in Restricted Mode no row has the pen');
-  const restrictedView = r.control.state.views['agentPlus.workPlan'];
+  const restrictedView = r.control.state.views['agentTower.workPlan'];
   const pick = restrictedView.provider.getChildren().find((e) => restrictedView.provider.getTreeItem(e).label === '1. Pick the branch');
-  await r.control.state.handlers['agentPlus.writeAboutRow'](pick);
+  await r.control.state.handlers['agentTower.writeAboutRow'](pick);
   eq([tried.length, r.control.state.clipboard, r.control.state.said.map((m) => m.message)],
-    [0, 'About row 1 (Pick the branch): ', ['Agent Plus could not put it in the conversation\'s message box: this workspace is in Restricted Mode. It is on the clipboard instead.']],
+    [0, 'About row 1 (Pick the branch): ', ['Agent Tower could not put it in the conversation\'s message box: this workspace is in Restricted Mode. It is on the clipboard instead.']],
     'and the command, run anyway, does not ask the source to type: the text goes on the clipboard');
   r.control.grantTrust();
   await wait(40);

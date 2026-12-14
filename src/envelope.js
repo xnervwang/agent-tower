@@ -1,7 +1,7 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-plus src/envelope.js; sync-shared.js copies it, so edit it there.
+// Source: vscode-agent-tower src/envelope.js; sync-shared.js copies it, so edit it there.
 
 'use strict';
 /* A dark theme draws the envelope with an arrow, which a colour emoji font draws clearer there than the plain envelope ✉️.

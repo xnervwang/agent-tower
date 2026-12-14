@@ -10,7 +10,7 @@
  * windows then keep only the Supervisor panel and what only a window can do.
  *
  * The host does this only while a window asks it to, with the module request 'modules.run' { on: true }: a window
- * asks when agentPlus.chat.runInBackground is on and every agent with conversations on this machine runs in the host
+ * asks when agentTower.chat.runInBackground is on and every agent with conversations on this machine runs in the host
  * (src/supervisors/window.js), and asks { on: false } otherwise. Taking over, the host writes the record of owner.js,
  * which the windows read before each pass; handing back, it stops taking requests, waits for those it carries out, and
  * removes the record. The host keeps the last answer once the windows close, and hands back when it closes.

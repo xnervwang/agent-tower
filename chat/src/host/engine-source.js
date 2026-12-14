@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Agent Plus sources (docs/protocol.md) for the Claude Code and Codex conversations these chat pages run, registered
+ * Agent Tower sources (docs/protocol.md) for the Claude Code and Codex conversations these chat pages run, registered
  * as 'claude-code' and 'codex' while that agent's own extension (Claude Code Plus, Codex Plus) is not installed: that
- * extension registers a source under the same id, Agent Plus refuses a second one, and it knows its conversations
+ * extension registers a source under the same id, Agent Tower refuses a second one, and it knows its conversations
  * better.
  *
  *   conversations  the ones of this engine open in this window (deps.manager)
@@ -31,7 +31,7 @@
  *                  Codex's CODEX_HOME), as planDirFor() picks it
  *   answers        sent as a user message to a conversation open in this window; one waiting for an approval or an
  *                  answer to a form is refused
- *   messages       on Agent Plus's own channel ('messages', when deps.messages is given): a Claude Code conversation
+ *   messages       on Agent Tower's own channel ('messages', when deps.messages is given): a Claude Code conversation
  *                  sends with message.py send, a Codex one with the work plan server's tool, and madeRequest() finds the
  *                  call in its events (src/host/messages.js). A message from another conversation goes into the message
  *                  box unsent when the conversation runs tools without asking, or when that is not known yet
@@ -42,7 +42,7 @@
  *   close          the session list's close action closes the conversation's chat tab here
  *   accountInfo    'accountInfo', when the engine gives accountInfo() (src/engines/contract.js): its part of Account &
  *                  usage, passed on as it is
- *   logo           the mark in the agent's official extension while that is installed, else the one Agent Plus draws
+ *   logo           the mark in the agent's official extension while that is installed, else the one Agent Tower draws
  *                  for the agent (images/marks/ through src/host/logo.js), which is not the agent's own
  *
  * When that agent's own extension is installed, its source is the one registered, and these pages offer it their part
@@ -52,7 +52,7 @@
  * background work is closed only when confirmed, and its refusal says which with `busy`.
  *
  * registerAll(deps) returns { dispose }. deps:
- *   vscode, core            VS Code's API and Agent Plus's agentPlus interface (registerSource and the rest)
+ *   vscode, core            VS Code's API and Agent Tower's agentTower interface (registerSource and the rest)
  *   backend                 src/host/backend.js: listSessions(), onDidChangeSessions(fn),
  *                           engineOf(id), renameSession(id, title), deleteSession(id), engines() (each engine's
  *                           channels() and program(), for the notice)
@@ -68,10 +68,10 @@
  *   sidebarFront()          optional: the conversation the sidebar shows while the sidebar is on the screen, or '';
  *                           with no tab in front it is the one in front, as for the OpenCode source
  *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() may have changed
- *   isChatTab(tab), sessionOfUri(uri)   src/host/agentplus-source.js
+ *   isChatTab(tab), sessionOfUri(uri)   src/host/agenttower-source.js
  *   folders()               the window's folders as paths
  *   installed(extensionId)
- *   mark(engine)            optional: { light, dark } Uris of the mark Agent Plus draws for the agent (src/host/logo.js)
+ *   mark(engine)            optional: { light, dark } Uris of the mark Agent Tower draws for the agent (src/host/logo.js)
  *   messages                optional: { madeRequest(sessionId, kind, text, details), draft(sessionId, text, deadline) }
  *   supervise               optional: { madeRequest(sessionId, kind, text, details) }
  *   prefill(sessionId, text, deadline)   optional: Promise<{ outcome, reason? }>, putting text in the chat tab's box
@@ -91,15 +91,15 @@ const switchRecord = require('../shared/switch-record');
 const { removeThreadPlan } = require('../workplan');
 
 const PROTOCOL = 1;
-const EXTENSION_ID = 'xnervwang.agent-plus';
+const EXTENSION_ID = 'xnervwang.agent-tower';
 /* The agents these pages run besides OpenCode. */
 const AGENTS = Object.freeze([
   { engine: 'claude', id: 'claude-code', label: 'Claude Code', extension: 'xnervwang.claude-code-plus', part: 'claude',
-    planDirs: ['agent-work-plan-agent-plus', 'agent-work-plan-claude-code-plus', 'agent-work-plan-claude-code-extras'],
+    planDirs: ['agent-work-plan-agent-tower', 'agent-work-plan-claude-code-plus', 'agent-work-plan-claude-code-extras'],
     home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'),
     logo: { extension: 'anthropic.claude-code', light: 'resources/claude-logo.svg', dark: 'resources/claude-logo.svg' } },
   { engine: 'codex', id: 'codex', label: 'Codex', extension: 'xnervwang.codex-plus', part: 'codex',
-    planDirs: ['agent-work-plan-agent-plus', 'agent-work-plan-codex-plus', 'agent-work-plan-codex-extras'],
+    planDirs: ['agent-work-plan-agent-tower', 'agent-work-plan-codex-plus', 'agent-work-plan-codex-extras'],
     home: (env, home) => env.CODEX_HOME || path.join(home, '.codex'),
     logo: { extension: 'openai.chatgpt', light: 'resources/blossom-black.svg', dark: 'resources/blossom-white.svg' } },
 ]);
@@ -123,7 +123,7 @@ const GOAL_ACTIONS = Object.freeze({
   clear: { method: 'clearGoal', done: 'cleared', from: ['active', 'paused', 'blocked', 'usageLimited', 'budgetLimited', 'complete'] },
 });
 const placeOf = (args) => (args && args.where === 'sidebar' ? 'sidebar' : 'tab');
-/* Agent Plus waits ten seconds for a prefill and takes no answer as 'uncertain'; these answer a little before that. */
+/* Agent Tower waits ten seconds for a prefill and takes no answer as 'uncertain'; these answer a little before that. */
 const PREFILL_MS = 9500;
 const DRAFT_MS = 9500;
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
@@ -156,7 +156,7 @@ function within(dir, folder, platform = process.platform) {
   return !!f && (d === f || d.startsWith(f + sep));
 }
 
-/* Older Agent Plus versions read only `state`. */
+/* Older Agent Tower versions read only `state`. */
 function toConversation(s) {
   const activity = ['working', 'waiting', 'background'].includes(s.activity) ? s.activity : 'stopped';
   const out = {
@@ -279,7 +279,7 @@ async function changeGoal(backend, id, act) {
 }
 
 /* The agent's logo as { light, dark } file Uris: its official extension's while that is installed, else `mark(engine)`,
-   the one Agent Plus draws for it (src/host/logo.js); null when neither is there. */
+   the one Agent Tower draws for it (src/host/logo.js); null when neither is there. */
 function logoOf(agent, vscode, exists, mark) {
   const pair = (light, dark) => (exists(light) && exists(dark) ? { light: vscode.Uri.file(light), dark: vscode.Uri.file(dark) } : null);
   try {
@@ -292,8 +292,8 @@ function logoOf(agent, vscode, exists, mark) {
 }
 
 /*
- * The agent's work plan folder, in its home's plugin data folder: Agent Plus's own plugin's once the machine's switch
- * record (src/shared/switch-record.js) gives Agent Plus that agent's part; until then, while the part is legacy or
+ * The agent's work plan folder, in its home's plugin data folder: Agent Tower's own plugin's once the machine's switch
+ * record (src/shared/switch-record.js) gives Agent Tower that agent's part; until then, while the part is legacy or
  * migrating, the Plus extension's plugin's, under its present name or, when only that is there, its earlier one, since
  * that plugin may still write there (src/claude-workplan). A folder not there yet is still the answer: the core watches
  * for it to appear.
@@ -302,7 +302,7 @@ function planDirFor(agent, { env = process.env, home = os.homedir(), exists = (p
   const root = path.join(agent.home(env, home), 'plugins', 'data');
   const rec = record || switchRecord;
   let ours = false;
-  try { ours = rec.read(agent.part, { home: path.join(home, '.agent-plus') }) === 'agent-plus'; } catch (_) { ours = false; }
+  try { ours = rec.read(agent.part, { home: path.join(home, '.agent-tower') }) === 'agent-tower'; } catch (_) { ours = false; }
   if (ours) return path.join(root, agent.planDirs[0]);
   const own = agent.planDirs.slice(1).map((n) => path.join(root, n));
   return own.find(exists) || own[0];
@@ -350,7 +350,7 @@ function createEngineSource(agent, deps) {
   const supervise = deps.supervise && typeof deps.supervise === 'object' ? deps.supervise : null;
   const canPrefill = typeof deps.prefill === 'function';
 
-  /* Resolves `doing` to an answer Agent Plus takes, or to 'uncertain' after `ms`. Never rejects. */
+  /* Resolves `doing` to an answer Agent Tower takes, or to 'uncertain' after `ms`. Never rejects. */
   function settled(doing, ms) {
     let timer = null;
     const late = new Promise((resolve) => { timer = setTimeout(() => resolve({ outcome: 'uncertain', reason: 'this window took too long' }), ms); });
@@ -449,7 +449,7 @@ function createEngineSource(agent, deps) {
         }
         return { sessionId: id, outcome: 'done', reason: '' };
       }
-      /* Agent Plus's closeConversation() sends this only for a conversation that is not busy, or once confirmed. */
+      /* Agent Tower's closeConversation() sends this only for a conversation that is not busy, or once confirmed. */
       if (action === 'close') {
         if (!source.shows(id)) return { sessionId: id, outcome: 'refused', reason: 'Not closed: it is not shown in this window.' };
         if (typeof deps.closeTabs !== 'function') return { sessionId: id, outcome: 'refused', reason: 'Not closed: this window cannot close conversation tabs.' };
@@ -523,7 +523,7 @@ function createEngineSource(agent, deps) {
       if (typeof sessionId !== 'string' || !sessionId) return false;
       return frontSession() === sessionId && mine(sessionId);
     },
-    /* The ones open here, and the stopped ones of the last listing that have a plan file: Agent Plus keeps those whose
+    /* The ones open here, and the stopped ones of the last listing that have a plan file: Agent Tower keeps those whose
        plans have open rows (running: false). */
     async listConversations() {
       const here = open().map((s) => { const c = toConversation(s); if (stewardOf(s.sessionId)) c.steward = true; return c; });
@@ -559,7 +559,7 @@ function createEngineSource(agent, deps) {
   };
 
   if (messages) {
-    /* The work plan plugin's command and tool write requests on Agent Plus's channel. Claude Code's own SendMessage
+    /* The work plan plugin's command and tool write requests on Agent Tower's channel. Claude Code's own SendMessage
        between its sessions is Claude Code Plus's to offer. */
     source.messaging = Object.freeze({ generic: true, channels: Object.freeze([]) });
   }
@@ -616,7 +616,7 @@ function createEngineSource(agent, deps) {
         for (const x of Array.isArray(r) ? r : []) if (x && x.outcome === 'failed') log(`read mark of ${x.sessionId}: ${x.reason}`);
       }, (err) => log(`read marks: ${(err && err.message) || err}`));
     };
-    /* null while the engine is not running yet: Agent Plus asks again after the next change of the list. */
+    /* null while the engine is not running yet: Agent Tower asks again after the next change of the list. */
     source.importSessions = (args) => {
       const e = engine();
       if (!e) return Promise.resolve(null);
@@ -637,7 +637,7 @@ function createEngineSource(agent, deps) {
     };
   }
   /* The row above the session list while Codex's program is not found: neither on PATH nor in Codex's VS Code
-     extension (the engine's program()), and no channel of agentPlus.chat.codex.channels names one. It is looked for
+     extension (the engine's program()), and no channel of agentTower.chat.codex.channels names one. It is looked for
      again each time the list is read, and when deps.onDidChangeMissingNoted fires, and the row goes once it is found.
      Like OpenCode's, it is left out while deps.missingNoted(engine) is false, as in a window where no Codex
      conversation has been started or opened: many who use these pages never use Codex. */
@@ -674,13 +674,13 @@ function createEngineSource(agent, deps) {
     }
     source.onDidChangeSessionsNotice = noticeChanged.event;
     source.sessionsNotice = () => (shown ? {
-      text: 'Codex was not found. Install OpenAI\'s Codex extension, or codex with npm install -g @openai/codex, or set the program to start in agentPlus.chat.codex.channels.',
+      text: 'Codex was not found. Install OpenAI\'s Codex extension, or codex with npm install -g @openai/codex, or set the program to start in agentTower.chat.codex.channels.',
       actions: [{ label: 'Show Codex Extension', command: 'extension.open', arguments: [agent.logo.extension] },
-        { label: 'Open Settings', command: 'workbench.action.openSettings', arguments: ['agentPlus.chat.codex.channels'] }],
+        { label: 'Open Settings', command: 'workbench.action.openSettings', arguments: ['agentTower.chat.codex.channels'] }],
     } : null);
   }
   if (typeof deps.setModel === 'function') {
-    /* Never rejects, and always answers with every field Agent Plus reads (src/host/set-model.js does the change). */
+    /* Never rejects, and always answers with every field Agent Tower reads (src/host/set-model.js does the change). */
     source.setModel = (sessionId, args) => {
       const end = (r) => {
         const o = r && typeof r === 'object' ? r : {};
@@ -695,7 +695,7 @@ function createEngineSource(agent, deps) {
     };
   }
   if (canPrefill) {
-    /* Never rejects, as Agent Plus requires. */
+    /* Never rejects, as Agent Tower requires. */
     source.prefill = (sessionId, text) => {
       if (!trusted()) return Promise.resolve({ outcome: 'notReceived', reason: 'the workspace is not trusted' });
       if (!mine(sessionId)) return Promise.resolve({ outcome: 'notReceived', reason: 'no such conversation' });
@@ -804,10 +804,10 @@ function registerAll(deps) {
       let r;
       try { r = core.registerSource(s.source); } catch (e) { r = { accepted: false, code: 'failed', reason: String((e && e.message) || e) }; }
       if (r && r.accepted && r.registration) {
-        log(`${agent.label} source: registered with Agent Plus as ${agent.id}`);
+        log(`${agent.label} source: registered with Agent Tower as ${agent.id}`);
         made.push({ s, registration: r.registration });
       } else {
-        log(`${agent.label} source: Agent Plus did not accept it (${(r && r.code) || 'failed'}): ${(r && r.reason) || ''}`);
+        log(`${agent.label} source: Agent Tower did not accept it (${(r && r.code) || 'failed'}): ${(r && r.reason) || ''}`);
         s.dispose();
       }
     } catch (e) {

@@ -10,7 +10,7 @@ Turn on the hourglass beside the New bar. The next conversation you start from t
 
 If the agent selected in the New bar cannot start temporary conversations, the hourglass is disabled and shows `<Agent> cannot start temporary conversations`. While the hourglass is on, `New in tab` is disabled if the agent cannot start a temporary conversation in a tab, and `New in sidebar` is disabled if it cannot start one in the sidebar.
 
-From the **Command Palette**, run **Agent Plus: New Temporary Conversation** to start one where the New bar last opened a conversation. The command uses the bar's selected agent if it supports temporary conversations. Otherwise, it uses the first agent that supports them.
+From the **Command Palette**, run **Agent Tower: New Temporary Conversation** to start one where the New bar last opened a conversation. The command uses the bar's selected agent if it supports temporary conversations. Otherwise, it uses the first agent that supports them.
 
 ## Make an open conversation temporary
 
@@ -20,11 +20,11 @@ The `Make "<title>" temporary?` dialog says the conversation leaves the list and
 
 ## After you close it
 
-The wait starts when no VS Code window shows the conversation, no terminal or other program has it open, and nothing is running or waiting in it. If a window shows the conversation again before the time is up, Agent Plus cancels the wait. Otherwise, after the number of minutes set in `agentPlus.temporaryConversations.deleteAfterMinutes`, Agent Plus asks the agent's extension to delete the conversation.
+The wait starts when no VS Code window shows the conversation, no terminal or other program has it open, and nothing is running or waiting in it. If a window shows the conversation again before the time is up, Agent Tower cancels the wait. Otherwise, after the number of minutes set in `agentTower.temporaryConversations.deleteAfterMinutes`, Agent Tower asks the agent's extension to delete the conversation.
 
 The window that showed the conversation displays `Temporary conversation "<title>" was closed. It will be deleted in 10 minutes.` (with the default of 10 minutes). Choose **Keep** to make it an ordinary conversation and return it to the list, or **Delete Now** to delete it without waiting.
 
-When the time is up, the agent's extension determines what it removes. Agent Plus saves the deletion time on disk. If deletion is due while VS Code is closed, the agent's extension deletes the conversation the next time you start VS Code.
+When the time is up, the agent's extension determines what it removes. Agent Tower saves the deletion time on disk. If deletion is due while VS Code is closed, the agent's extension deletes the conversation the next time you start VS Code.
 
 If you change the number of minutes, the new wait applies to conversations you close after the change.
 
@@ -32,7 +32,7 @@ If you change the number of minutes, the new wait applies to conversations you c
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentPlus.temporaryConversations.deleteAfterMinutes` | `10` | Minutes, 1 to 1440, to keep a closed temporary conversation before it is deleted, unless you choose **Keep** |
+| `agentTower.temporaryConversations.deleteAfterMinutes` | `10` | Minutes, 1 to 1440, to keep a closed temporary conversation before it is deleted, unless you choose **Keep** |
 
 ## See also
 

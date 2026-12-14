@@ -62,7 +62,7 @@ const LOOK = {
 /* A state written by a newer writer. Its row says so rather than passing for something this build understands: it is
    left out of every count, and a reader who saw no mark on it would take those counts as the whole of the work. */
 const unknownLook = (state) => ({ icon: 'question', color: 'descriptionForeground', word: String(state || ''), unknown: true });
-const UNKNOWN_NOTE = 'this version of Agent Plus does not know this state';
+const UNKNOWN_NOTE = 'this version of Agent Tower does not know this state';
 /* hasOwnProperty, so a state named toString or __proto__ is unknown rather than an Object.prototype member. */
 const lookOf = (state) => (Object.prototype.hasOwnProperty.call(LOOK, state) ? LOOK[state] : unknownLook(state));
 
@@ -100,7 +100,7 @@ function waitsOn(node) {
 }
 
 /* The only commands a row's hover link may run (MarkdownString.isTrusted). */
-const LINKED = ['agentPlus.openConversation', 'agentPlus.showWorkPlanOf'];
+const LINKED = ['agentTower.openConversation', 'agentTower.showWorkPlanOf'];
 const AWAITED_CHARS = 40;
 const cutTitle = (s, max = AWAITED_CHARS) => (String(s).length > max ? String(s).slice(0, max - 1) + '\u2026' : String(s));
 /* `s` with every Markdown markup character escaped, so that a hover shows it as written. */
@@ -387,8 +387,8 @@ class WorkPlanProvider {
       item.id = element.key;
       item.description = `format ${element.plan.format}; this version reads ${PLAN_FORMAT}`;
       item.iconPath = new vscode.ThemeIcon('warning', new vscode.ThemeColor('charts.orange'));
-      item.tooltip = `${element.plan.file}\n\nIt was written in plan format ${element.plan.format}, and this version of Agent Plus `
-        + `reads format ${PLAN_FORMAT}. Rows are drawn as far as format ${PLAN_FORMAT} goes. Update Agent Plus to see the rest.`;
+      item.tooltip = `${element.plan.file}\n\nIt was written in plan format ${element.plan.format}, and this version of Agent Tower `
+        + `reads format ${PLAN_FORMAT}. Rows are drawn as far as format ${PLAN_FORMAT} goes. Update Agent Tower to see the rest.`;
       return item;
     }
     if (element.kind === 'error') {
@@ -439,11 +439,11 @@ class WorkPlanProvider {
     const asks = asksUser(node) && !!this.focus;
     item.iconPath = asks ? new vscode.ThemeIcon('question', new vscode.ThemeColor('charts.yellow'))
       : new vscode.ThemeIcon(look.icon, new vscode.ThemeColor(look.color));
-    item.contextValue = 'agentPlusNode';
+    item.contextValue = 'agentTowerNode';
     let aim = '';
     if (tg && (tg.kind === 'session' || this.focus)) {
-      const link = tg.kind === 'row' ? commandLink('agentPlus.showWorkPlanOf', { sourceId: this.source, sessionId: this.focus, row: tg.row })
-        : commandLink('agentPlus.openConversation', { sourceId: tg.sourceId, sessionId: tg.sessionId, title: tg.title });
+      const link = tg.kind === 'row' ? commandLink('agentTower.showWorkPlanOf', { sourceId: this.source, sessionId: this.focus, row: tg.row })
+        : commandLink('agentTower.openConversation', { sourceId: tg.sourceId, sessionId: tg.sessionId, title: tg.title });
       aim = `\n\n[${plain(waits)}](${link})`;
       if (tg.kind === 'session' && tg.doing.length) aim += '\n\n' + plain(t.awaitsDoing(tg.doing));
       if (tg.kind === 'session' && tg.gone) aim += '\n\n' + plain(t.awaitsGone);
@@ -463,16 +463,16 @@ class WorkPlanProvider {
      * looks like it will do. The file has a button in the title bar and an entry in the row's context menu.
      */
     if (asks) {
-      item.command = { command: 'agentPlus.answerQuestionOf', title: 'Answer it',
+      item.command = { command: 'agentTower.answerQuestionOf', title: 'Answer it',
         arguments: [{ sourceId: this.source, sessionId: this.focus, row: element.num }] };
       return item;
     }
-    item.command = { command: 'agentPlus.showWorkPlanDetail', title: 'Show the description', arguments: [this.detailOf(element, word, times)] };
+    item.command = { command: 'agentTower.showWorkPlanDetail', title: 'Show the description', arguments: [this.detailOf(element, word, times)] };
     return item;
   }
 
   /*
-   * The argument of agentPlus.showWorkPlanDetail for a row element: what the row's dialog shows. `word` and `times` are
+   * The argument of agentTower.showWorkPlanDetail for a row element: what the row's dialog shows. `word` and `times` are
    * getTreeItem()'s, worked out here when not given. `awaits` carries the words for the row's target and what the
    * dialog's button opens.
    */

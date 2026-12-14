@@ -5,7 +5,7 @@
 'use strict';
 /*
  * confirmRequest(sourceId, sessionId, kind, text, details) (docs/protocol.md): whether a conversation made a request
- * that a supervisor's tool or command wrote. It is for an extension that depends on Agent Plus and takes those
+ * that a supervisor's tool or command wrote. It is for an extension that depends on Agent Tower and takes those
  * requests, when the supervisor is a conversation of another agent.
  *
  * No editor API here: the tests load this file directly.
@@ -50,7 +50,7 @@ function create({ registry, trusted, closing, say = () => {}, verifyMs = message
     const no = (why) => { tell(`confirm request: no, ${why}`); return false; };
     try {
       if (closing()) return no('this window is closing');
-      if (!trusted()) return no('Agent Plus confirms nothing in Restricted Mode');
+      if (!trusted()) return no('Agent Tower confirms nothing in Restricted Mode');
       if (!KINDS.includes(kind)) return no('not a kind of request it confirms');
       if (!sources.usableId(sourceId) || !sources.usableId(sessionId)) return no('there is no usable source id and session id');
       if (typeof text !== 'string' || text.length > MAX_TEXT) return no(`the text is not a string of at most ${MAX_TEXT} characters`);

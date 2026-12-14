@@ -16,7 +16,7 @@ const path = require('path');
 
 module.exports = async ({ note, eq, tmp, root }) => {
   const un = require(path.join(root, 'src', 'update-notice'));
-  const ID = 'xnervwang.agent-plus';
+  const ID = 'xnervwang.agent-tower';
   const entry = (version, id = ID) => ({ identifier: { id }, version, relativeLocation: `${id}-${version}` });
   eq([un.older('1.16.2', '1.17.0'), un.older('1.9.0', '1.10.0'), un.older('1.17.0', '1.17.0'), un.older('1.17.1', '1.17.0'),
     un.older('1.17', '1.17.0'), un.older('1.17.0', '1.17'), un.older('1.17.0', '1.17.0-beta'), un.older('', '1.0.0')],
@@ -31,7 +31,7 @@ module.exports = async ({ note, eq, tmp, root }) => {
     ['uninstalled, its entry gone', [entry('0.1.0', 'xnervwang.codex-plus')], ''],
     ['a later version it was told of before', [entry('1.17.5')], ''],
     ['two entries of it, and another extension of a higher version', [entry('1.17.1'), entry('1.18.0'), entry('9.0.0', 'other.thing')], '1.18.0'],
-    ['its id capitalized differently', [{ identifier: { id: 'XnervWang.Agent-Plus' }, version: '1.17.2' }], '1.17.2'],
+    ['its id capitalized differently', [{ identifier: { id: 'XnervWang.Agent-Tower' }, version: '1.17.2' }], '1.17.2'],
     ['a list that is not an array', { version: '9.0.0' }, ''],
   ];
   eq(cases.map(([, list]) => un.toTell(list, ID, '1.17.0', toldBefore)), cases.map(([, , want]) => want),
@@ -170,7 +170,7 @@ module.exports = async ({ note, eq, tmp, root }) => {
 
   /* How src/host.js starts the watch. */
   const hostText = fs.readFileSync(path.join(root, 'src', 'host.js'), 'utf8');
-  eq([/updates = updateNotice\.create\(\{\s*file: updateNotice\.listFile\(context\.extensionPath, context\.globalStorageUri\.fsPath\), id: dependents\.SELF, running,\s*offer: \(version\) => offerReload\(`Agent Plus \$\{version\} is installed\. Reload the window once to start it; until then this window runs \$\{running\}\.`\)/.test(hostText),
+  eq([/updates = updateNotice\.create\(\{\s*file: updateNotice\.listFile\(context\.extensionPath, context\.globalStorageUri\.fsPath\), id: dependents\.SELF, running,\s*offer: \(version\) => offerReload\(`Agent Tower \$\{version\} is installed\. Reload the window once to start it; until then this window runs \$\{running\}\.`\)/.test(hostText),
     /onDidChange\([^)]*update/i.test(hostText)],
   [true, false],
   'the host watches the list of the window\'s profile for a version later than its own and offers a reload naming it, and does not wait for an extensions event');

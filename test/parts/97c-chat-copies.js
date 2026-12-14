@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The chat pages ship copies of Agent Plus's shared files: the work plan plugin's Python, the page fragments and a few
+ * The chat pages ship copies of Agent Tower's shared files: the work plan plugin's Python, the page fragments and a few
  * host modules, because shared/ is not packed and the plugin is copied into the agent's folder as one directory. Each
  * copy here has to be the same as the file it is copied from; a change goes into that file, then is copied over.
  * The skills' SKILL.md files are filled in for OpenCode from templates and plan_agent.py is the chat's own, so neither

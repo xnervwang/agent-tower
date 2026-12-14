@@ -207,7 +207,7 @@ function createUnwatched(deps) {
       const text = noticeText(lines);
       let outcome = 'notReceived';
       let reason = '';
-      if (!core || typeof core.deliver !== 'function') reason = 'Agent Plus cannot send messages in this window';
+      if (!core || typeof core.deliver !== 'function') reason = 'Agent Tower cannot send messages in this window';
       else {
         try {
           const r = await core.deliver({ sourceId: lead.sourceId, sessionId: lead.sessionId, text });
@@ -232,10 +232,10 @@ function createUnwatched(deps) {
   }
 
   return {
-    /* Starts the timer once Agent Plus can deliver messages; false otherwise. */
-    attach(agentPlus) {
-      if (gone || core || !agentPlus || typeof agentPlus.deliver !== 'function') return false;
-      core = agentPlus;
+    /* Starts the timer once Agent Tower can deliver messages; false otherwise. */
+    attach(agentTower) {
+      if (gone || core || !agentTower || typeof agentTower.deliver !== 'function') return false;
+      core = agentTower;
       timer = setInterval(() => { check(); }, deps.checkMs || CHECK_MS);
       if (timer.unref) timer.unref();
       return true;

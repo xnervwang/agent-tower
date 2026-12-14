@@ -22,17 +22,17 @@ const dependents = require('./dependents');
 const compat = require('./compat');
 const PACKAGE = require('../package.json');
 const noticeTime = require('./notice-time');
-/* The button of the notice shown while nothing that uses Agent Plus is installed. */
+/* The button of the notice shown while nothing that uses Agent Tower is installed. */
 const INSTALL_ONE = 'Install One...';
 const confirmRequest = require('./confirm-request');
 const setModel = require('./set-model');
 const updateNotice = require('./update-notice');
 const { withChatPages } = require('./chat-pages');
 
-const FAMILY = 'agent-plus';
+const FAMILY = 'agent-tower';
 /*
  * The views, the status bar entry and the commands are hidden by one context key, and it reads the other way round:
- * they show unless agentPlus.alone says this extension is installed with nothing that uses it. A key this extension
+ * they show unless agentTower.alone says this extension is installed with nothing that uses it. A key this extension
  * sets does not exist until activate() has run, and VS Code puts a window's panel back while extensions are still
  * starting: a view whose `when` wants a key of ours would be inactive at that moment (viewContainerModel.ts sets
  * state.active from the `when` when the view is added, which happens as the manifests are read), its container would
@@ -46,9 +46,9 @@ const FAMILY = 'agent-plus';
  * window does not do is say anything or write down that it has: a dependent that is only disabled, not missing, would
  * make that notice wrong, and once said it is said for good. It is worked out again on onDidGrantWorkspaceTrust.
  */
-const ALONE_KEY = 'agentPlus.alone';
-const HAD_KEY = 'agentPlus.hadDependents';
-const TOLD_KEY = 'agentPlus.toldAlone';
+const ALONE_KEY = 'agentTower.alone';
+const HAD_KEY = 'agentTower.hadDependents';
+const TOLD_KEY = 'agentTower.toldAlone';
 /* How long after start the one-off notices wait, so they do not compete with the window opening. */
 const NOTICE_DELAY_MS = 4000;
 /* Every command the manifest declares. They are registered at once, so none is ever missing, and handed to the views
@@ -60,7 +60,7 @@ const COMMANDS = ['refreshWorkPlan', 'openWorkPlanFile', 'showWorkPlanDetail', '
 
 /* The interface returned when start() threw: present, so a dependent extension can tell why it was not taken. */
 function unavailable(error) {
-  const why = 'Agent Plus could not start: ' + String((error && error.message) || error || 'unknown error');
+  const why = 'Agent Tower could not start: ' + String((error && error.message) || error || 'unknown error');
   return Object.freeze({
     family: FAMILY, version: PACKAGE.version, protocol: sources.PROTOCOL, accepts: sources.ACCEPTS.slice(), features: [],
     registerSource: () => ({ accepted: false, code: sources.REFUSED.failed, reason: why, registration: null }),
@@ -155,9 +155,9 @@ function start(context, log, opts = {}) {
   const deliverTo = (target) => {
     const no = (reason) => Promise.resolve(Object.freeze({ outcome: 'notReceived', reason }));
     if (closing) return no('this window is closing');
-    if (!host.trusted()) return no('Agent Plus sends nothing in Restricted Mode');
+    if (!host.trusted()) return no('Agent Tower sends nothing in Restricted Mode');
     try {
-      if (!views || typeof views.deliver !== 'function') return no('nothing in this window uses Agent Plus');
+      if (!views || typeof views.deliver !== 'function') return no('nothing in this window uses Agent Tower');
       return Promise.resolve(views.deliver(localTarget(target))).catch((e) => Object.freeze({ outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) }));
     } catch (e) { return no(String((e && e.message) || e).slice(0, 200)); }
   };
@@ -166,9 +166,9 @@ function start(context, log, opts = {}) {
   const answerDraftTo = (target) => {
     const no = (reason) => Promise.resolve(Object.freeze({ outcome: 'notReceived', reason }));
     if (closing) return no('this window is closing');
-    if (!host.trusted()) return no('Agent Plus takes no answers in Restricted Mode');
+    if (!host.trusted()) return no('Agent Tower takes no answers in Restricted Mode');
     try {
-      if (!views || typeof views.answerDraft !== 'function') return no('nothing in this window uses Agent Plus');
+      if (!views || typeof views.answerDraft !== 'function') return no('nothing in this window uses Agent Tower');
       return Promise.resolve(views.answerDraft(localTarget(target))).catch((e) => Object.freeze({ outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) }));
     } catch (e) { return no(String((e && e.message) || e).slice(0, 200)); }
   };
@@ -177,9 +177,9 @@ function start(context, log, opts = {}) {
      the call does not reach src/views.js or fails there. */
   const viewsDo = (name, target, none) => {
     if (closing) return Promise.resolve(none('this window is closing'));
-    if (!host.trusted()) return Promise.resolve(none(`Agent Plus ${{ closeConversation: 'closes', setModel: 'changes' }[name] || 'opens'} nothing in Restricted Mode`));
+    if (!host.trusted()) return Promise.resolve(none(`Agent Tower ${{ closeConversation: 'closes', setModel: 'changes' }[name] || 'opens'} nothing in Restricted Mode`));
     try {
-      if (!views || typeof views[name] !== 'function') return Promise.resolve(none('nothing in this window uses Agent Plus'));
+      if (!views || typeof views[name] !== 'function') return Promise.resolve(none('nothing in this window uses Agent Tower'));
       return Promise.resolve(views[name](localTarget(target))).catch((e) => none(String((e && e.message) || e).slice(0, 200), 'failed'));
     } catch (e) { return Promise.resolve(none(String((e && e.message) || e).slice(0, 200), 'failed')); }
   };
@@ -245,7 +245,7 @@ function start(context, log, opts = {}) {
   /* Merges the sources' lists in registration order. A steward that several sources list appears once, with the title
      the first of them gives, and the list stops at sources.MAX_STEWARDS. The first steward a source marks as lead goes
      first; a lead that a later source marks is kept as an ordinary entry. */
-  /* While Agent Plus keeps the supervisors (src/supervisors/window.js sets host.supervisors), its own table answers
+  /* While Agent Tower keeps the supervisors (src/supervisors/window.js sets host.supervisors), its own table answers
      first, as a source listing 'stewardList' would. */
   const ownStewards = (q) => {
     const own = host.supervisors;
@@ -402,14 +402,14 @@ function start(context, log, opts = {}) {
      nothing and writes nothing down: a dependent it cannot see may only be a disabled one (see the comment on
      ALONE_KEY), and a notice is said once for good. */
   const tellIfAlone = async () => {
-    /* With the chat pages (opts.chat) Agent Plus is useful with no dependent, so it is never alone. */
+    /* With the chat pages (opts.chat) Agent Tower is useful with no dependent, so it is never alone. */
     if (closing || !host.trusted() || opts.chat) return;
     const told = (memento && memento.get(TOLD_KEY, {})) || {};
     const kind = dependents.notice({ dependents: rescan(), hadDependents: !!(memento && memento.get(HAD_KEY)), told });
     if (!kind) return;
     if (memento) await memento.update(TOLD_KEY, Object.assign({}, told, { [kind]: true }));
     if (kind === 'orphaned') {
-      const text = 'Agent Plus does nothing on its own, and no extension that uses it is installed here any more. You can '
+      const text = 'Agent Tower does nothing on its own, and no extension that uses it is installed here any more. You can '
         + 'uninstall it in the Extensions view.';
       /* Uninstalling cannot put VS Code's request limit back: the uninstall hook runs where this extension is
          installed, which in a remote window is not the client, and deactivate runs after the extension host has
@@ -424,11 +424,11 @@ function start(context, log, opts = {}) {
     }
     /* One button opening a list: a button per extension no longer fits on a notification once there are three. */
     const used = dependents.nameList(dependents.KNOWN.map((k) => k.name));
-    const pick = await noticeTime.info(vscode, `Agent Plus is used by ${used}, `
+    const pick = await noticeTime.info(vscode, `Agent Tower is used by ${used}, `
       + 'which install it themselves. On its own it does nothing.', INSTALL_ONE);
     if (pick !== INSTALL_ONE) return;
     const qp = vscode.window.createQuickPick();
-    qp.title = 'Install an extension that uses Agent Plus';
+    qp.title = 'Install an extension that uses Agent Tower';
     qp.items = dependents.KNOWN.map((k) => ({ label: k.name, description: k.id, id: k.id }));
     const chosen = await new Promise((resolve) => {
       qp.onDidAccept(() => { resolve(qp.selectedItems[0] || qp.activeItems[0]); qp.hide(); });
@@ -451,7 +451,7 @@ function start(context, log, opts = {}) {
     try {
       updates = updateNotice.create({
         file: updateNotice.listFile(context.extensionPath, context.globalStorageUri.fsPath), id: dependents.SELF, running,
-        offer: (version) => offerReload(`Agent Plus ${version} is installed. Reload the window once to start it; until then this window runs ${running}.`)
+        offer: (version) => offerReload(`Agent Tower ${version} is installed. Reload the window once to start it; until then this window runs ${running}.`)
           .catch((e) => say(`reloading for ${version}: ${(e && e.message) || e}`)),
         log: say,
       });
@@ -500,7 +500,7 @@ function start(context, log, opts = {}) {
   const register = (source) => {
     const fail = (code, reason) => ({ accepted: false, code, reason, registration: null });
     if (closing) return fail(sources.REFUSED.closing, 'the window is closing');
-    /* The core reads the source together with the part Agent Plus's chat pages offer under its id (src/chat-pages.js). */
+    /* The core reads the source together with the part Agent Tower's chat pages offer under its id (src/chat-pages.js). */
     const sid = sources.idOf(source);
     const reserved = registry.reserve(withChatPages(source, () => chatPagesOf(sid), chatChanges.event, sid), sid);
     if (!reserved.ok) {
@@ -552,7 +552,7 @@ function start(context, log, opts = {}) {
   };
 
   /*
-   * Agent Plus's own chat pages (chat/) show conversations of Claude Code and Codex in tabs of this window. When the
+   * Agent Tower's own chat pages (chat/) show conversations of Claude Code and Codex in tabs of this window. When the
    * agent's own extension keeps that agent's source, the pages register none and offer it their part instead, under
    * the source id (chat/src/host/engine-source.js): the conversations they show here, a message sent into one as the
    * user's, bringing its tab to the front, and closing it. chatPages() hands that part to the extension.
@@ -604,7 +604,7 @@ function start(context, log, opts = {}) {
     return Object.freeze({ dispose: () => { statusParts.delete(part); } });
   };
 
-  const agentPlus = Object.freeze({
+  const agentTower = Object.freeze({
     family: FAMILY,
     version: core.version,
     protocol: core.protocol,
@@ -635,14 +635,14 @@ function start(context, log, opts = {}) {
     /* With 'setModel': has the conversation's source change the model and effort it uses from its next message, in the
        window that shows it (src/set-model.js). */
     setModel: modelTo,
-    /* With 'chatPages': the part of Agent Plus's chat pages for the conversations of `sourceId` they show in this window,
+    /* With 'chatPages': the part of Agent Tower's chat pages for the conversations of `sourceId` they show in this window,
        or null (docs/protocol.md, the interface). */
     chatPages: chatPagesOf,
-    /* Agent Plus's own chat pages offer their part here; returns { dispose }. */
+    /* Agent Tower's own chat pages offer their part here; returns { dispose }. */
     offerChatPages: offerChat,
-    /* Agent Plus's own chat pages hand Show Status their engines here; returns { dispose }. */
+    /* Agent Tower's own chat pages hand Show Status their engines here; returns { dispose }. */
     offerStatus,
-    /* For Agent Plus's own chat pages too: their Mark as Unread marks the conversations' rows unread in this window's
+    /* For Agent Tower's own chat pages too: their Mark as Unread marks the conversations' rows unread in this window's
        session list, as its row menu does. Resolves to a frozen array of the session ids marked; never rejects. */
     async markUnread(sourceId, sessionIds) {
       const id = typeof sourceId === 'string' ? local(sourceId.trim()) : '';
@@ -732,7 +732,7 @@ function start(context, log, opts = {}) {
   const statusWait = Number.isFinite(opts.statusWaitMs) ? opts.statusWaitMs : undefined;
   const status = async () => {
     const lines = [
-      `Agent Plus ${core.version}: protocol ${core.protocol}, accepts ${core.accepts.join(', ')}`,
+      `Agent Tower ${core.version}: protocol ${core.protocol}, accepts ${core.accepts.join(', ')}`,
       `Workspace trusted: ${host.trusted() ? 'yes' : 'no (Restricted Mode: read only)'}`,
       `Extensions using it: ${deps.map((d) => `${d.id} ${d.version} (protocol ${d.protocol || 'not declared'})`).join(', ') || 'none'}`,
       ...(choice ? choice.statusLines() : []),
@@ -760,11 +760,11 @@ function start(context, log, opts = {}) {
   };
   for (const name of COMMANDS) {
     try {
-      context.subscriptions.push(vscode.commands.registerCommand(`agentPlus.${name}`, (...args) => {
+      context.subscriptions.push(vscode.commands.registerCommand(`agentTower.${name}`, (...args) => {
         try { return Promise.resolve(run(name, args)).catch((e) => say(`${name}: ${(e && e.message) || e}`)); }
         catch (e) { say(`${name}: ${(e && e.message) || e}`); return undefined; }
       }));
-    } catch (e) { say(`could not register agentPlus.${name}: ${(e && e.message) || e}`); }
+    } catch (e) { say(`could not register agentTower.${name}: ${(e && e.message) || e}`); }
   }
 
   context.subscriptions.push({ dispose: () => {
@@ -783,10 +783,10 @@ function start(context, log, opts = {}) {
     tempChanges.dispose();
     statusParts.clear();
   } });
-  host.api = agentPlus;
+  host.api = agentTower;
   host.views = () => views;
   host.tokenChoice = () => choice;
-  return agentPlus;
+  return agentTower;
 }
 
 module.exports = { start, unavailable, FAMILY, ALONE_KEY, HAD_KEY, TOLD_KEY, NOTICE_DELAY_MS, COMMANDS };

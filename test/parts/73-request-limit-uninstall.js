@@ -16,11 +16,11 @@ const { client } = require('../limit-fs');
 
 module.exports = async ({ eq, root, tmp, wait }) => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const entry = (pkg.contributes.menus.commandPalette || []).find((m) => m.command === 'agentPlus.restoreWebviewRequestLimit');
-  eq(!entry || !/agentPlus\.alone/.test(entry.when || ''), true, 'the put-back command is in the command palette when nothing uses this extension');
+  const entry = (pkg.contributes.menus.commandPalette || []).find((m) => m.command === 'agentTower.restoreWebviewRequestLimit');
+  eq(!entry || !/agentTower\.alone/.test(entry.when || ''), true, 'the put-back command is in the command palette when nothing uses this extension');
 
   const doc = fs.readFileSync(path.join(root, 'docs', 'uninstall.md'), 'utf8');
-  eq(doc.split('\n').some((l) => /uninstall/i.test(l) && l.includes("Agent Plus: Put Back VS Code's Request Limit")), true,
+  eq(doc.split('\n').some((l) => /uninstall/i.test(l) && l.includes("Agent Tower: Put Back VS Code's Request Limit")), true,
     'the handbook\'s Uninstall chapter says to put the limit back before uninstalling');
 
   const wl = require(path.join(root, 'src', 'webview-limit.js'));
@@ -31,7 +31,7 @@ module.exports = async ({ eq, root, tmp, wait }) => {
   const orphaned = async (limitNow) => {
     const fake = require('../fake-vscode');
     const memento = fake.memento();
-    await memento.update('agentPlus.hadDependents', true);
+    await memento.update('agentTower.hadDependents', true);
     const c = client({ [`${APP}/product.json`]: '{"commit":"abc"}', [SW]: text(limitNow) });
     const b = boot(root, tmp, { extensions: [], views: false, memento,
       limit: (h, o) => require(path.join(root, 'src', 'request-limit.js')).create(h, Object.assign({}, o,

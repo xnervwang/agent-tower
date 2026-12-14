@@ -21,7 +21,7 @@
  * which managed.js reads. A value that is not a whole number of at least 1, or a settings file that fails to parse,
  * stops the cleanup of the processes that read it instead.
  *
- * So the conversations Agent Plus's session list still keeps are given a later modification time before they reach
+ * So the conversations Agent Tower's session list still keeps are given a later modification time before they reach
  * the cutoff: a transcript, or a tool output of a kept transcript, older than the cutoff plus `margin` days (the floor)
  * is set to a little past the floor. Nothing in the file changes, and a newer file is left alone, so back-to-back
  * passes change nothing. The time is kept as old as it can be because Claude Code picks the conversation that
@@ -40,7 +40,7 @@ const { managedSources } = require('./managed');
 const DAY = 86400000;
 /* Claude Code's own retention when no settings file sets one. */
 const DEFAULT_DAYS = 30;
-/* How long Agent Plus may go without a pass before a kept file is lost: a window has to run one within that time.
+/* How long Agent Tower may go without a pass before a kept file is lost: a window has to run one within that time.
    Half the retention when that is shorter, so the floor is never past now. */
 const MARGIN_DAYS = 14;
 /* How far past the floor a moved file is set: a day, or a quarter of the retention when that is shorter. */
@@ -146,7 +146,7 @@ async function toolResults(file, id) {
  * to keep every transcript of the id in that Claude Code folder (sessions.claudeDir() when neither is given). `days`,
  * when given, is the retention for every folder; otherwise each folder's is read with `folders` (settingsFiles) and
  * `documents`, the managed sources (managed.js; this machine's, read now, when not given).
- * `ours(id)` says whether a conversation was started from Agent Plus's chat page: its program writes transcripts as a
+ * `ours(id)` says whether a conversation was started from Agent Tower's chat page: its program writes transcripts as a
  * `claude -p` run does, and it is kept although it reads as a background session.
  *
  * Resolves to { moved, errors, results }: the count of files given a later time, the count of files that could not be

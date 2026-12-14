@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Claude Code Plus keeps the supervisors of a conversation open here. One of them, its lead, acts on it and gets its
- * handoffs; the others only observe it. Agent Plus marks the lead in stewardsOf() when it lists 'stewardLead'; an Agent
- * Plus without that feature keeps the lead first and names it with stewardOf(). OpenCode's plugin cannot ask Agent Plus,
+ * handoffs; the others only observe it. Agent Tower marks the lead in stewardsOf() when it lists 'stewardLead'; an Agent
+ * Tower without that feature keeps the lead first and names it with stewardOf(). OpenCode's plugin cannot ask Agent Tower,
  * so the lead of each conversation open in this window is kept beside its plan, and the handoffs that the plugin's
  * steward_handoff tool writes there are sent from here with deliver():
  *
@@ -18,7 +18,7 @@
  *   <plans>/<id>.handoff-<key>.json            { format: 1, text, at }, written by the plugin
  *   <plans>/<id>.handoff-<key>.result.json     { format: 1, outcome, reason, steward?, title? }, what came of it
  *
- * This window asks Agent Plus for the lead when a conversation opens here, whenever onDidChangeStewards fires, and at
+ * This window asks Agent Tower for the lead when a conversation opens here, whenever onDidChangeStewards fires, and at
  * every poll, since whether a window shows the lead can change without that event. It asks once more as it takes a
  * handoff, which goes to the lead; the `to` that plugins of earlier releases may write is ignored. Taking a request means
  * renaming it, so only one extension host sends it, and only for a conversation open in its window. The folder is watched, with a slow poll
@@ -37,7 +37,7 @@ const REQUEST = /^(ses_[0-9A-Za-z]{8,64})\.handoff-([0-9A-Za-z]{8,64})\.json$/;
 const RESULT = /^(ses_[0-9A-Za-z]{8,64})\.handoff-[0-9A-Za-z]{8,64}\.result\.json$/;
 /* deliver() takes at most this many characters. */
 const MAX_TEXT = 20000;
-/* Agent Plus reads at most this many entries of a source's stewardsOf() list. */
+/* Agent Tower reads at most this many entries of a source's stewardsOf() list. */
 const MAX_LISTED = 200;
 const MAX_TITLE = 200;
 const POLL_MS = 5000;
@@ -70,7 +70,7 @@ const usable = (s) => !!s && typeof s === 'object' && typeof s.sourceId === 'str
 const titleOf = (t) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE) : '');
 /* OpenCode's conversations may carry either of its two ids (src/host/source-id.js). */
 const same = (a, b) => ids.same(a.sourceId, b.sourceId) && a.sessionId.toLowerCase() === b.sessionId.toLowerCase();
-/* { sourceId, sessionId, title, open } for a usable supervisor; `open` is false only when Agent Plus says no window
+/* { sourceId, sessionId, title, open } for a usable supervisor; `open` is false only when Agent Tower says no window
    shows it. */
 const leadOf = (s, title = s.title, open = s.open) => ({ sourceId: s.sourceId, sessionId: s.sessionId, title: titleOf(title), open: open !== false });
 
@@ -126,7 +126,7 @@ function createStewards(deps) {
   let soon = null;
   let gone = false;
   const busy = new Set();
-  /* Listeners of onDidChange: told when Agent Plus's supervisors may have changed. */
+  /* Listeners of onDidChange: told when Agent Tower's supervisors may have changed. */
   const moved = new Set();
   const tell = () => { for (const fn of [...moved]) { try { fn(); } catch (e) { log(`a supervisors listener failed: ${(e && e.message) || e}`); } } };
 
@@ -135,7 +135,7 @@ function createStewards(deps) {
 
   /*
    * { lead, watched }: the lead of `id`, or null, and whether any supervisor looks after it. The lead is the entry
-   * stewardsOf() marks when Agent Plus lists 'stewardLead', failing that stewardOf()'s answer, and with no stewardOf() at
+   * stewardsOf() marks when Agent Tower lists 'stewardLead', failing that stewardOf()'s answer, and with no stewardOf() at
    * all the first entry.
    */
   function ask(id) {
@@ -218,7 +218,7 @@ function createStewards(deps) {
     }
   }
 
-  /* Asks Agent Plus about every conversation open here (`all`), or only about those opened since the last call. */
+  /* Asks Agent Tower about every conversation open here (`all`), or only about those opened since the last call. */
   function refresh(all) {
     if (!core || gone) return;
     const open = openIds();
@@ -251,8 +251,8 @@ function createStewards(deps) {
     let title = '';
     try { title = String(deps.title(id) || ''); } catch (_) { /* none */ }
     const text = handoffText(id, title === NO_TITLE ? '' : title, said, body.kind === 'user' ? 'user' : '');
-    if (text.length > MAX_TEXT) return { outcome: 'notReceived', reason: `the text is over the ${MAX_TEXT} characters Agent Plus sends once its heading is added` };
-    if (!core || typeof core.deliver !== 'function') return { outcome: 'notReceived', reason: 'Agent Plus cannot send messages in this window' };
+    if (text.length > MAX_TEXT) return { outcome: 'notReceived', reason: `the text is over the ${MAX_TEXT} characters Agent Tower sends once its heading is added` };
+    if (!core || typeof core.deliver !== 'function') return { outcome: 'notReceived', reason: 'Agent Tower cannot send messages in this window' };
     let r;
     try { r = await core.deliver({ sourceId: lead.sourceId, sessionId: lead.sessionId, text }); } catch (e) { r = { outcome: 'notReceived', reason: String((e && e.message) || e) }; }
     const outcome = r && typeof r.outcome === 'string' ? r.outcome : 'notReceived';
@@ -283,14 +283,14 @@ function createStewards(deps) {
 
   return {
     fileOf,
-    /* Without 'stewardList' or 'stewards' in agentPlus.features this does nothing. */
-    attach(agentPlus) {
+    /* Without 'stewardList' or 'stewards' in agentTower.features this does nothing. */
+    attach(agentTower) {
       if (gone || core) return false;
-      const ok = !!agentPlus && Array.isArray(agentPlus.features) && typeof agentPlus.onDidChangeStewards === 'function'
-        && ((agentPlus.features.includes('stewardList') && typeof agentPlus.stewardsOf === 'function')
-          || (agentPlus.features.includes('stewards') && typeof agentPlus.stewardOf === 'function'));
-      if (!ok) { log("this Agent Plus lists neither 'stewardList' nor 'stewards'"); return false; }
-      core = agentPlus;
+      const ok = !!agentTower && Array.isArray(agentTower.features) && typeof agentTower.onDidChangeStewards === 'function'
+        && ((agentTower.features.includes('stewardList') && typeof agentTower.stewardsOf === 'function')
+          || (agentTower.features.includes('stewards') && typeof agentTower.stewardOf === 'function'));
+      if (!ok) { log("this Agent Tower lists neither 'stewardList' nor 'stewards'"); return false; }
+      core = agentTower;
       try { sub = core.onDidChangeStewards(() => { refresh(true); tell(); }); } catch (e) { log(`onDidChangeStewards: ${(e && e.message) || e}`); }
       refresh(true);
       tell();

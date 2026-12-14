@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * markUnread(), the way Mark as Unread on a tab of Agent Plus's own chat pages reaches the session list: the row menu's
+ * markUnread(), the way Mark as Unread on a tab of Agent Tower's own chat pages reaches the session list: the row menu's
  * Mark as Unread for the rows this window's list has, with the source told as for that menu (noteSeen(ids, false)).
  */
 const { boot } = require('../boot');

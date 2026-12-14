@@ -117,7 +117,7 @@ const readSmall = (file) => (fs.statSync(file).size > DIFF_FILE_MAX ? null : fs.
 const modelIdOf = (m) => (typeof m === 'string' ? m.replace(/^codex\//, '') : m && (m.invokeId || String(m.id || '').replace(/^codex\//, ''))) || '';
 
 /* How the text of a notice from sendNotice() begins, so that a replay tells it from a message the user wrote. */
-const NOTICE_HEAD = 'Agent Plus notice, not a message from the user:';
+const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
 /* The turns kept as ended, against items that come after their turn/completed, and the commands kept as ended, against
    a list of background terminals Codex wrote before one of them exited. */
 const ENDED_KEPT = 50;

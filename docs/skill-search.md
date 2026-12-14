@@ -18,7 +18,7 @@ With `auto`, skill search turns on only when the agent's list for your conversat
 | --- | --- |
 | [Claude Code Plus](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/token-costs.md#skill-search) | On in a conversation whose list, as Claude Code sent it to the model, gives a skill only its name or cuts a description short. |
 | [Codex Plus](https://github.com/xnervwang/vscode-codex-plus/blob/main/docs/skills.md#skill-search) | With Codex's default settings, the list leaves out every description, so skill search is on. A new conversation's first message usually comes before Codex Plus has written the conversation's skill list, so the note comes with a later message. |
-| [OpenCode Agent Plus](https://github.com/xnervwang/vscode-opencode-agent-plus/blob/main/docs/token-costs.md#skill-search) | OpenCode lists every skill with its full description, so `auto` leaves search off. Set `agentPlus.skillSearch` to `on` to use it. OpenCode 1 gives the plugin no skill list, so search does nothing there. |
+| [OpenCode Agent Plus](https://github.com/xnervwang/vscode-opencode-agent-plus/blob/main/docs/token-costs.md#skill-search) | OpenCode lists every skill with its full description, so `auto` leaves search off. Set `agentTower.skillSearch` to `on` to use it. OpenCode 1 gives the plugin no skill list, so search does nothing there. |
 
 ## What skill search adds to your conversation
 
@@ -47,11 +47,11 @@ When that directory can't be written, skillfind uses a private folder in the sys
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentPlus.skillSearch` | `auto` | `auto` turns search on when the agent's list omits skills or cuts descriptions short. `on` enables search in every conversation, except in OpenCode 1, which gives the plugin no skill list. `off` disables it in every conversation. |
+| `agentTower.skillSearch` | `auto` | `auto` turns search on when the agent's list omits skills or cuts descriptions short. `on` enables search in every conversation, except in OpenCode 1, which gives the plugin no skill list. `off` disables it in every conversation. |
 
 All three extensions use the same user setting. You cannot set it for a single workspace.
 
-If you set `agentPlus.tokenMode` to `interface` (**Interface features**), skill search is off regardless of `agentPlus.skillSearch`. In every other token mode, `agentPlus.skillSearch` controls skill search. The other per-feature settings apply only in **Custom**. See [Token costs](token-costs.md#custom-each-features-own-setting).
+If you set `agentTower.tokenMode` to `interface` (**Interface features**), skill search is off regardless of `agentTower.skillSearch`. In every other token mode, `agentTower.skillSearch` controls skill search. The other per-feature settings apply only in **Custom**. See [Token costs](token-costs.md#custom-each-features-own-setting).
 
 ## Limits
 

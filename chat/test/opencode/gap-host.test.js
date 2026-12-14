@@ -30,13 +30,13 @@ const FORK_REPLY = JSON.stringify({ data: { id: FORKED, fork: { sessionID: ORIGI
   cost: 0, time: { created: 1795598730412, updated: 1795598730412 }, title: 'ALPHA reply instruction (fork #1)', location: { directory: CWD } } });
 
 function setup(t, version, reply = () => [null, '', '']) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-gaphost-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-gaphost-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const starter = fakeStarter('v2-rewind.jsonl');
   const calls = [];
   const execFile = (file, args, opts, cb) => { calls.push({ file, args, opts }); const [err, out, errOut] = reply(args); cb(err, out, errOut); };
   const oc = createOpenCode({ root, findOpenCode: () => ({ path: '/fake/bin/opencode', version }), startAcp: starter.start, idleStopMs: 0, execFile, exportWaitMs: 300,
-    env: { AWS_PROFILE: 'self', AGENT_PLUS_CHAT_HOME: '/x' } });
+    env: { AWS_PROFILE: 'self', AGENT_TOWER_CHAT_HOME: '/x' } });
   t.after(() => oc.dispose());
   return { oc, agents: starter.agents, calls };
 }
@@ -126,7 +126,7 @@ function effortScript() {
 }
 function effortSetup(t, script) {
   const { fakeAgent } = require('./fake-agent');
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-effort-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-effort-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const agents = [];
   const oc = createOpenCode({ root, findOpenCode: () => ({ path: '/fake/bin/opencode', version: V2 }), idleStopMs: 0, exportWaitMs: 200,
@@ -191,7 +191,7 @@ test('a model chosen while a turn runs is set before the next message', async (t
    `script`, which saves nothing between them: every session/load reports Grok 4.7 with effort low. */
 function windowsOn(t, version, script) {
   const { fakeAgent } = require('./fake-agent');
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-choices-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-choices-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   return () => {
     const agents = [];

@@ -1,4 +1,4 @@
-# Source: vscode-agent-plus shared/plugin/claude/maintain-skill.txt; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/claude/maintain-skill.txt; sync-shared.js copies it, so edit it there.
 # What Claude Code puts in each {{name}} line of shared/plugin/skills/maintain/SKILL.md: each block runs from its "=== name"
 # line to the blank line before the next one.
 
@@ -87,7 +87,7 @@ does not.
 In `plan-row.py`, both `set` and `add` accept `--awaits KEY|ROW`. Use a conversation's key or the number of a row in
 this plan. The command requires `--waiting-on` to be `session` for a key and `other` for a row number, and sets it to
 the required value if you omit it. `--awaits ""` removes `awaits`. For a key, the command looks for that conversation's
-title first in the Agent Plus VS Code windows open on this machine, then, for a conversation of this agent or of Claude
+title first in the Agent Tower VS Code windows open on this machine, then, for a conversation of this agent or of Claude
 Code, in the title saved beside its plan file. If it finds no title, it refuses the change and asks for
 `--awaits-title TEXT`. If the command refuses a change, it leaves the plan file untouched. Only a `waiting` row can use
 `--awaits`. A key must belong to another conversation. A row number must exist in this plan and cannot refer to the
