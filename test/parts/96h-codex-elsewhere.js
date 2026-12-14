@@ -112,6 +112,12 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     eq([x && x.kind, x && x.leaving, x && x.where, x && x.place && x.place.kind, (of(Y) || {}).kind, (of(Y) || {}).leaving, (of(Z) || {}).kind, of('01a2abcd-0000-7000-8000-0000000000e4')],
       ['agentTower', false, 'Agent Tower in another window', 'vscode', 'agentTowerGone', true, 'agentTowerLeaving', null],
       'with no lock list, the host records still say which Agent Tower window has a conversation open, and which one is letting it go');
+    /* A window killed with W open, whose extension host's id the system has given to another process since. */
+    const W = '01a2abcd-0000-7000-8000-0000000000e5';
+    H.writeHostRecord(hosts, { pid: 703, open: [W] }, { now: Date.now() - H.RECORD_STALE_MS - 1000 });
+    const w = H.holderOfThread(W, { proc: procOff, hostPid: 10, hosts, alive: (pid) => pid === 703 });
+    eq([w && w.kind, w && w.leaving], ['agentTowerGone', true],
+      'with no lock list, a record its window has not written again for longer than it rewrites one is of a window that has gone, though some process has its id');
   } catch (e) { bad(`holderOfThread without a lock list: ${(e && e.stack) || e}`); }
 
   /* ── the engine ── */
@@ -275,12 +281,20 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const del = await e3.deleteSession(D2).then(() => null, (x) => x && [x.code, x.message]);
       eq(del, ['elsewhere', 'Not deleted: it is open in another Codex process, which this system cannot name. Close it there first.'],
         'Codex refusing to delete a conversation another process holds is told as open elsewhere');
+      /* A record of a window killed long enough ago for it to have been written again, whose id a process has now. */
+      fs.mkdirSync(H.recordFolder(hosts), { recursive: true });
+      fs.writeFileSync(path.join(H.recordFolder(hosts), `${FP(4900)}.json`),
+        JSON.stringify({ pid: FP(4900), open: [D2], closed: {}, stopping: false, servers: [], at: Date.now() - H.RECORD_STALE_MS - 1000 }));
+      use(make({}, { proc: procOff, alive: () => true }));
+      eq(readRecord(FP(4900)), null, 'with no lock list, a window starting drops a record not written again for longer than a window rewrites its own');
     }
     /* This window's host record. */
     {
-      const e = make({});
+      const e = make({}, { recordBeatMs: 30 });
       const c = await e.createSession('/w');
       const rec1 = readRecord(FP(10));
+      const again = await until(() => ((readRecord(FP(10)) || {}).at || 0) > ((rec1 && rec1.at) || Infinity));
+      eq(again, true, 'this window writes its host record again while its engine runs, with nothing opened or closed meanwhile');
       c.dispose();
       const rec2 = readRecord(FP(10));
       await e.dispose();
