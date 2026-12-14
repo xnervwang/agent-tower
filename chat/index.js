@@ -61,7 +61,7 @@ const path = require('path');
 const brand = require('./src/brand');
 const paths = require('./src/paths');
 const { createLocks, windowToken } = require('./src/host/locks');
-const { createSessionManager } = require('./src/host/session-manager');
+const { createSessionManager, historyFrom } = require('./src/host/session-manager');
 const { newFolder } = require('./src/host/new-folder');
 const { createUnsent } = require('./src/host/unsent');
 const { placeChat } = require('./src/host/chat-group');
@@ -482,7 +482,9 @@ function start(context, log, gate, channel, core) {
       made.delete(id);
       noteVersion();
       let events = [];
-      try { events = await inner.history(); } catch (e) { log(`history of ${id}: ${(e && e.message) || e}`); }
+      /* What comes while the rest is read below goes with the history: nothing else here listens to it yet. */
+      let took = () => [];
+      try { ({ events, took } = await historyFrom(inner)); } catch (e) { log(`history of ${id}: ${(e && e.message) || e}`); }
       /* The goal achieved last while the conversation was open, which its engine keeps and Codex's replay lacks
          (contract.js achievedGoal()): the replay ends with it, so that the page labels the turn that achieved it. */
       if (typeof inner.achievedGoal === 'function') {
@@ -509,6 +511,7 @@ function start(context, log, gate, channel, core) {
       }
       autoEditing.guard(conv, { enabled: () => autoEdit.get(id), folder: () => conv.cwd || (folders.get(id) || ''),
         answer: (requestId) => saveEdited().then(() => conv.respond(requestId, 'allowOnce')), log });
+      events = [...events, ...took()];
       conv.saved = historyFor(events);
       conv.on(onAuth);
       replies.track(id, conv, events);
