@@ -216,6 +216,18 @@ test("a subagent that has ended under its call", () => {
   assert.match(CSS, /\.child\.ended:has\(\.child-steps\[open\]\) \.child-last \{\s*display: none;/, 'the opened list ends with the last step, so that step is not shown twice');
 });
 
+test('a step a stopped subagent sends after its end is kept, and its row stays stopped until the subagent itself runs again', () => {
+  let s = vm.reduce(begin(), { type: 'toolCall', id: 'call_sub', name: 'Agent', input: { description: 'bg sleeper' }, at: 11 });
+  const sub = (extra) => ({ type: 'subagent', childId: 'call_sub', title: 'bg sleeper', status: 'running', toolId: 'call_sub', ...extra });
+  s = vm.reduceAll([sub(), sub({ event: { type: 'toolCall', id: 'call_b', name: 'Bash', input: { command: 'sleep 90' } } }), sub({ status: 'stopped' })], s, 12);
+  s = vm.reduce(s, sub({ event: { type: 'toolResult', id: 'call_b', content: 'User rejected tool use', isError: true } }), 20);
+  let child = s.items.find((it) => it.toolId === 'call_sub').child;
+  assert.deepEqual([child.status, child.ended, child.entries.length], ['stopped', 12, 1], 'stopped when it was stopped, with the late step under it');
+  s = vm.reduce(s, sub(), 30);
+  child = s.items.find((it) => it.toolId === 'call_sub').child;
+  assert.deepEqual([child.status, child.ended], ['running', 0], 'an event of the subagent itself starts it again');
+});
+
 test('only the last steps of a long-running subagent are kept', () => {
   let s = vm.reduce(begin(), { type: 'toolCall', id: 'call_sub', name: 'subagent', input: {}, at: 11 });
   for (let i = 0; i < 70; i++) {

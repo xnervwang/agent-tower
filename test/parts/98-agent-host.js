@@ -215,6 +215,24 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       'a window that attaches again gets the claude --bg session that ended and the subagent that handed back a report, even after a later end without one; '
       + 'a subagent without a report and a command that ended are gone');
     eq(c6.workLeft()[0].costPending, true, 'the session\'s end comes whole, as the engine gave it');
+    const late = { type: 'toolResult', id: 'call_9', content: 'User rejected tool use', isError: true };
+    await c6.send(`emit ${JSON.stringify([
+      { type: 'subagent', childId: 'toolu_3', title: 'Sleep', status: 'running' },
+      { type: 'subagent', childId: 'toolu_3', title: 'Sleep', status: 'stopped', summary: 'Sleep' },
+      { type: 'subagent', childId: 'toolu_3', title: 'Sleep', status: 'running', event: late },
+      { type: 'subagent', childId: 'toolu_4', title: 'Wait', status: 'running' },
+      { type: 'subagent', childId: 'toolu_4', title: 'Wait', status: 'stopped' },
+      { type: 'subagent', childId: 'toolu_4', title: 'Wait', status: 'running', event: late },
+    ])}`);
+    await c6.history();
+    const rec6 = host.records.get(`opencode:${c6.id}`);
+    eq([c6.workLeft().map(said), [...rec6.background.keys()].filter((k) => k.startsWith('subagent:'))],
+      [['background:session:done:', 'subagent:toolu_1:done:REPORT-OK', 'subagent:toolu_3:stopped:Sleep'], []],
+      'a step a stopped subagent sends after its end leaves it ended, with its report or without one');
+    await c6.send(`emit ${JSON.stringify([{ type: 'subagent', childId: 'toolu_4', title: 'Wait', status: 'running' }])}`);
+    await c6.history();
+    eq([...rec6.background.keys()].filter((k) => k.startsWith('subagent:')), ['subagent:toolu_4'], 'an event of the subagent itself starts it again');
+    await c6.send(`emit ${JSON.stringify([{ type: 'subagent', childId: 'toolu_4', title: 'Wait', status: 'done' }])}`);
     await c6.send(`emit ${JSON.stringify(Array.from({ length: 25 }, (_, i) => ({ type: 'background', id: `s${i}`, kind: 'session', title: `s${i}`, status: 'done', state: 'done' })))}`);
     await c6.history();
     const left = c6.workLeft();
