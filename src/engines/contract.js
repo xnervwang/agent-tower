@@ -356,7 +356,8 @@
  *   },
  *   choices?: Array<{ id: string, label: string, description?: string }>,
  *   heading?: string,
- *   title?: string
+ *   title?: string,
+ *   url?: string
  * }} PermissionRequest
  * `other` is any permission outside the four, such as fetching a web page or starting a subagent: `summary` names it and
  * `detail` carries its input.
@@ -379,6 +380,8 @@
  * `heading` and `title`, from Codex, are what its own panel shows: `heading` the card's top line (Terminal, Internet
  * access, Edit files, Permissions), `title` the question the card asks, which a page shows in place of its own "Allow
  * <tool>?". A command's `title` is the reason Codex gave for it when it gave one, and is then the same as `detail`.
+ * `url`, from Codex, is the https page an MCP server asks the user to open (its Action required card): a page opens it
+ * in the browser before it answers with the choice that opens it.
  */
 
 /** @typedef {'allowOnce' | 'allowSession' | 'deny'} PermissionDecision */
@@ -434,7 +437,7 @@
  *                    not required, and the answer gives it only when none of `<key>`'s answers was picked. A question from a replay comes settled:
  *                    `settled` says how, and an accepted one carries the `answer` content. Codex's `blocking: false`
  *                    marks one the agent answers by itself when nobody does, after `autoResolveMs` when it says; the
- *                    conversation stays 'working' meanwhile. Its `approval` marks one asking to approve an MCP tool's
+ *                    conversation stays 'working' meanwhile; its `questionSettled` then carries `timedOut: true`. Its `approval` marks one asking to approve an MCP tool's
  *                    call, `tool` named as Codex's hooks name it (`mcp__<server>__<tool>`) when Codex says which; the
  *                    conversation's waitingKind is then 'permission', and its waitingTool that name when there is one.
  *                    Its `suggestion`, from Codex, marks a connector or plugin Codex suggests installing or turning on:
@@ -471,7 +474,7 @@
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
  *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, blocking?: false, autoResolveMs?: number, approval?: { tool?: string },
  *     suggestion?: { kind: 'connector' | 'plugin', action: 'install' | 'enable', id: string, name: string, reason: string, installUrl?: string, remotePluginId?: string, suggestionId?: string } } |
- *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel' } |
+ *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel', timedOut?: true } |
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
  *     reasoning?: number, totals?: { input: number, cacheRead: number, cacheWrite: number, output: number, reasoning: number, total: number },
  *     compactAt?: number, compactSource?: 'limit' | 'window',
@@ -547,6 +550,8 @@
  *                    of one of the request's `choices`; the permissionSettled then names that choice and gives the
  *                    decision closest to it.
  *   respondQuestion  answers a `question` event; false when that request is no longer open.
+ *   abort            stops the conversation's turn. Codex's returns a Promise, settled once every step of the stop is
+ *                    done and never rejected; a caller need not wait for it.
  *   reload           used after a rewind.
  *   info             optional: Promise of [{ label, value }], rows for the conversation's information box beyond the
  *                    session, folder and program the chat page shows itself: the program's process, where it keeps the
@@ -596,6 +601,12 @@
  *                    as Codex's panel's "Stop all background terminals" does. Promise of { ok, said }, as stopBackground's.
  *                    Codex's abort() leaves those commands running when it stops a turn, as Codex's panel does, and
  *                    stops them all when no turn runs.
+ *   deniedReviews, approveDenied   optional (Codex, among its remoteCalls): deniedReviews() lists the actions automatic
+ *                    review denied in this conversation, the most recent first, [{ reviewId, action, rationale,
+ *                    riskLevel, at }]; approveDenied(reviewId) records the user's approval of one, as Codex's panel's
+ *                    /approve does: the model may retry it once, still through automatic review, and nothing runs by
+ *                    itself. Promise of true, after an `other` row of kind autoReviewApproval; rejects for a review it
+ *                    does not know.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
  *   waitingKind: '' | 'permission' | 'question', turnRunning?: boolean,
@@ -603,7 +614,7 @@
  *   on(listener: (ev: AgentEvent) => void): () => void,
  *   send(text: string, extra?: { images?: Array<{ mediaType: string, data: string, name?: string }>, files?: FileRef[],
  *     mentions?: Array<{ kind: 'skill' | 'plugin', name: string, path: string }> }): Promise<AgentEvent | null>,
- *   abort(): void,
+ *   abort(): void | Promise<void>,
  *   setModel(model: ModelInfo | string): Promise<void>,
  *   getModel(): string,
  *   options(): ConfigOption[],
@@ -621,6 +632,8 @@
  *   contextUsage?(opts?: { estimate?: boolean }): Promise<object | null>,
  *   stopBackground?(id: string): Promise<{ ok: boolean, said: string }>,
  *   stopAllBackground?(): Promise<{ ok: boolean, said: string }>,
+ *   deniedReviews?(): Array<{ reviewId: string, action: string, rationale: string, riskLevel: string, at: number }>,
+ *   approveDenied?(reviewId: string): Promise<true>,
  *   compact?(): Promise<void>,
  *   usePersistent?(model?: string): Promise<string>,
  *   policy?(): { approvalPolicy: string | object, sandbox: object | null } | null,
