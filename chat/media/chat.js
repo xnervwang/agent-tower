@@ -4504,7 +4504,7 @@
         const words = el('span', 'ask-words');
         words.append(el('span', 'ask-label', c.label));
         if (typeof c.description === 'string' && c.description) words.append(el('span', 'ask-desc', c.description));
-        row.append(el('span', 'ask-radio'), words);
+        row.append(words, el('span', 'ask-check'));
         row.addEventListener('click', (e) => { e.stopPropagation(); pickAskChoice(box, row); });
         list.append(row);
       });

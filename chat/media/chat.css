@@ -5995,8 +5995,9 @@ body:not([data-agent="Codex"]) .question.cc-ask .perm-actions button.q-submit {
 }
 
 /* A question the host asks on the page (chat.js showAsk), as the Claude Code panel's new look asks before a rewind: a
-   raised box at the top of the page, over the log, the message it is about quoted, the lines removed in red and added
-   in green, the files in a well, the warning in a block of its own, and the answers as numbered rows. */
+   raised box at the top of the page, over the log, the message it is about quoted with a bar at its side, the lines
+   removed in red and added in green, the files in an outlined box, the warning in a block of its own, and the answers
+   as numbered rows. */
 .page-ask {
   position: absolute;
   top: 8px;
@@ -6020,9 +6021,9 @@ body:not([data-agent="Codex"]) .question.cc-ask .perm-actions button.q-submit {
 }
 .page-ask .ask-quote {
   margin-bottom: 8px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--at-fill);
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--at-ink-quiet);
+  color: var(--at-ink-read);
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -6041,8 +6042,8 @@ body:not([data-agent="Codex"]) .question.cc-ask .perm-actions button.q-submit {
 .page-ask .ask-files {
   margin: 0 0 8px;
   padding: 6px 10px;
+  border: 1px solid var(--at-float-border);
   border-radius: 6px;
-  background: var(--at-well);
   font-family: var(--vscode-editor-font-family);
   font-size: var(--small);
 }
@@ -6064,7 +6065,8 @@ body:not([data-agent="Codex"]) .question.cc-ask .perm-actions button.q-submit {
   line-height: 1.4;
   color: var(--vscode-editorWarning-foreground, #cca700);
 }
-/* The choices of what goes back, one picked (chat.js pickAskChoice); the program's words in a grey or a red box. */
+/* The choices of what goes back, the picked one filled with a check at its end (chat.js pickAskChoice); the program's
+   words in a grey or a red box. */
 .page-ask .ask-choices {
   display: flex;
   flex-direction: column;
@@ -6073,7 +6075,7 @@ body:not([data-agent="Codex"]) .question.cc-ask .perm-actions button.q-submit {
 }
 .page-ask .ask-choice {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   padding: 4px 10px;
   border: 1px solid transparent;
@@ -6083,21 +6085,32 @@ body:not([data-agent="Codex"]) .question.cc-ask .perm-actions button.q-submit {
 .page-ask .ask-choice:hover {
   background: var(--at-fill-hover);
 }
+.page-ask .ask-choice:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
 .page-ask .ask-choice.picked {
-  border-color: var(--vscode-focusBorder);
   background: var(--at-fill);
 }
-.page-ask .ask-radio {
-  flex: none;
-  box-sizing: border-box;
-  width: 13px;
-  height: 13px;
-  border: 1px solid var(--at-ink-quiet);
-  border-radius: 50%;
-  transform: translateY(2px);
+body.vscode-high-contrast .page-ask .ask-choice.picked {
+  border-color: var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
 }
-.page-ask .ask-choice.picked .ask-radio {
-  border: 4px solid var(--vscode-focusBorder);
+.page-ask .ask-choice .ask-words {
+  flex: 1;
+  min-width: 0;
+}
+.page-ask .ask-check {
+  flex: none;
+  visibility: hidden;
+  font-family: codicon;
+  font-size: 14px;
+  color: var(--at-ink-strong);
+}
+.page-ask .ask-check::before {
+  content: '\eab2';
+}
+.page-ask .ask-choice.picked .ask-check {
+  visibility: visible;
 }
 .page-ask .ask-note {
   margin: 0 0 8px;
