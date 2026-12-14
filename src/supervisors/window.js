@@ -30,6 +30,7 @@ const { sharedHome } = require('../files');
 const keys = require('./keys');
 const service = require('./service');
 const windowEntries = require('../../chat/src/shared/window-entries');
+const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 const owner = require('../agent-host/owner');
 const { engineOfSource } = require('../agent-host/module-api');
 const brand = require('../../chat/src/brand');
@@ -184,7 +185,7 @@ function create(deps) {
     subs.push(svc.onDidChange(() => { if (typeof host.stewardsMoved === 'function') host.stewardsMoved(); if (view) view.paint(); }));
     try { listening = api() ? api().onDidChangeAllConversations(() => steerSoon()) : null; } catch (_) { listening = null; }
     publish = windowEntries.publisher(dir, () => ({ name: vscode.workspace.name || '', folders: folders(),
-      sessions: (svc ? svc.sessions() : []).filter((c) => c.here).map((c) => c.key) }), { log: say });
+      sessions: (svc ? svc.sessions() : []).filter((c) => c.here).map((c) => c.key) }), { log: say, domain: ownDomain() });
     try { watcher = fs.watch(path.join(dir, 'relay'), () => { if (svc && !hostKeeps) svc.take().catch(() => {}); }); watcher.on('error', () => { watcher = null; }); } catch (_) { watcher = null; }
     /* While the host keeps them, the host's changes to the table reach this window's chat pages (table-watch.js). */
     const tableMoved = require('./table-watch').createTableWatch({ dir, stewardsOf: (k) => svc.stewardsOf(k) });
@@ -323,7 +324,7 @@ function create(deps) {
       clearInterval(stepTimer);
       if (watcher) { try { watcher.close(); } catch (_) { /* closed */ } }
       if (listening) { try { listening.dispose(); } catch (_) { /* gone */ } }
-      if (svc) { svc.dispose(); try { windowEntries.withdraw(svc.dir); } catch (_) { /* gone */ } }
+      if (svc) { svc.dispose(); try { windowEntries.withdraw(svc.dir, process.pid, ownDomain()); } catch (_) { /* gone */ } }
       for (const d of subs.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } }
       if (host.supervisors) host.supervisors = null;
     },

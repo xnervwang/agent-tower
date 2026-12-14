@@ -40,8 +40,11 @@ function nameOf(domain) {
   return (m ? `${m[1]}-${m[2]}-${m[3]}` : d).replace(/:/g, '-').replace(/[^A-Za-z0-9._-]/g, '_');
 }
 
-/** This machine's file name: AGENT_WORK_PLAN_PID_DOMAIN in `env` when it is set, else this process's pid domain. */
-const machineName = (env = process.env) => nameOf((env && env[DOMAIN_ENV]) || pidDomain());
+/** This machine's pid domain: AGENT_WORK_PLAN_PID_DOMAIN in `env` when it is set, else this process's. */
+const ownDomain = (env = process.env) => (env && env[DOMAIN_ENV]) || pidDomain();
+
+/** This machine's file name: the name of ownDomain(env). */
+const machineName = (env = process.env) => nameOf(ownDomain(env));
 
 /** What a machine's file holds for `python`, findPython's answer (null for none). */
 function recordOf(python) {
@@ -113,4 +116,4 @@ function carry(from, to) {
   }
 }
 
-module.exports = { DIR, DOMAIN_ENV, RECORD_TTL_MS, nameOf, machineName, recordOf, readRecord, names, othersHavePython, writeRecord, carry };
+module.exports = { DIR, DOMAIN_ENV, RECORD_TTL_MS, nameOf, ownDomain, machineName, recordOf, readRecord, names, othersHavePython, writeRecord, carry };
