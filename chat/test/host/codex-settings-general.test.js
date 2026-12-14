@@ -16,6 +16,10 @@ const { createCodexSettings, SECTIONS, GENERAL } = require('../../src/host/codex
 function make(config = {}, engine = null) {
   const { vscode, control } = fake.create();
   Object.assign(control.state.config, config);
+  /* VS Code's inspect, which General reads to tell a three-way choice the user set from the default. */
+  const plain = vscode.workspace.getConfiguration;
+  vscode.workspace.getConfiguration = (section) => Object.assign(plain(section), {
+    inspect: (k) => { const full = section ? `${section}.${k}` : k; return full in control.state.config ? { key: full, globalValue: control.state.config[full] } : { key: full }; } });
   const posts = [];
   const opened = [];
   vscode.window.createWebviewPanel = () => ({
@@ -36,8 +40,8 @@ test('General comes first and is read from this extension\'s settings, with no C
   const t = make({ 'agentTower.chat.codex.reviewDelivery': 'detached', 'agentTower.chat.codex.followUpQueueMode': 'steer', 'agentTower.chat.contextMeter': false,
     'agentTower.chat.useCtrlEnterToSend': true });
   await t.s.onMessage({ type: 'ready' });
-  assert.deepEqual(t.section('general').data, { reviewDelivery: 'detached', followUp: 'steer', contextMeter: false, send: 'cmdAlways', threeSends: false, language: 'auto' },
-    'Send message follows the Ctrl+Enter switch while the three-way setting is not there');
+  assert.deepEqual(t.section('general').data, { reviewDelivery: 'detached', followUp: 'steer', contextMeter: false, send: 'cmdAlways', threeSends: true, language: 'auto' },
+    'Send message follows the Ctrl+Enter switch while the three-way setting is not set');
 });
 
 test('each of General\'s rows writes its setting, a value it does not take is left alone, and the section is read again', async () => {
@@ -50,8 +54,8 @@ test('each of General\'s rows writes its setting, a value it does not take is le
   await t.s.onMessage({ type: 'setGeneral', key: 'followUp', value: 'sideways' });
   await t.s.onMessage({ type: 'setGeneral', key: 'tokenMode', value: 'x' });
   assert.deepEqual(t.control.state.configWrites.map((w) => [w[0], w[1]]), [['agentTower.chat.codex.reviewDelivery', 'detached'], ['agentTower.chat.codex.followUpQueueMode', 'steer'],
-    ['agentTower.chat.contextMeter', false], ['agentTower.chat.useCtrlEnterToSend', true]]);
-  assert.deepEqual(t.section('general').data.send, 'cmdAlways');
+    ['agentTower.chat.contextMeter', false], ['agentTower.chat.codex.composerEnterBehavior', 'cmdAlways'], ['agentTower.chat.codex.composerEnterBehavior', 'cmdIfMultiline']]);
+  assert.deepEqual(t.section('general').data.send, 'cmdIfMultiline', 'Send message writes the three-way setting, so all three choices are kept');
   assert.deepEqual(Object.keys(GENERAL), ['reviewDelivery', 'followUp', 'contextMeter']);
 });
 

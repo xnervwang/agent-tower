@@ -284,7 +284,7 @@ test('the hooks are not offered for trust until the window starts or opens a Cod
   await t.plan.whenIdle();
   assert.deepEqual([said(t, 'Trust the work plan hooks in Codex?').length, (t.plan.planNotice() || {}).command], [0, COMMANDS.trust],
     'a pass finds them waiting and the row above a Codex plan says so, but no dialog opens');
-  t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust Them']);
+  t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust them']);
   used = true;
   t.plan.offerTrust();
   await t.plan.whenIdle();
