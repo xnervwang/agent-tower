@@ -101,17 +101,17 @@ process.exit(3);
     eq([again.outcome, t.claude.calls().length], ['not registered', 2], 'running it again finds nothing registered and runs nothing');
   }
 
-  /* The copy cannot be made: nothing changes. */
+  /* The copy cannot be made: the registration and the plans stay, and the plugin's folder goes, so it is not loaded. */
   {
     const t = setup('copyfail');
     write(path.join(t.home, 'backup', `plans-${STAMP}`, 'claude', 'there.txt'), 'x');
     const r = cw.removeSync({ claude: t.claude.file, config: t.config, home: t.home, stamp: STAMP });
     eq([r.outcome, r.kept, t.claude.calls(), records(t.config)[0], exists(path.join(t.dir, `${SID(1)}.json`)), exists(t.market)],
-      ['copy failed', '', [], true, true, true], 'when the plans cannot be copied, nothing is run and the plugin, its plans and its folder stay');
+      ['copy failed', '', [], true, true, false], 'when the plans cannot be copied, nothing is run, the plugin stays registered with its plans, and its folder is deleted so that no Claude Code loads it');
   }
 
-  /* A Claude Code folder the commands cannot write: nothing changes, since an uninstall there can delete the plans and
-     fail after. */
+  /* A Claude Code folder the commands cannot write: nothing is run, since an uninstall there can delete the plans and
+     fail after; the plugin's folder goes, so it is not loaded. */
   if (process.platform === 'win32' || (typeof process.getuid === 'function' && process.getuid() === 0)) {
     note('a folder that cannot be written is not checked here: on Windows and as root a mode does not stop writes');
   } else {
@@ -120,7 +120,7 @@ process.exit(3);
     let r;
     try { r = cw.removeSync({ claude: t.claude.file, config: t.config, home: t.home, stamp: STAMP }); } finally { fs.chmodSync(path.join(t.config, 'plugins'), 0o755); }
     eq([r.outcome, t.claude.calls(), exists(path.join(t.home, 'backup')), exists(path.join(t.dir, `${SID(1)}.json`)), exists(t.market), r.said.includes(path.join(t.config, 'plugins'))],
-      ['not writable', [], false, true, true, true], 'with part of Claude Code\'s folder read only, nothing is copied or run, and the line names what cannot be written');
+      ['not writable', [], false, true, false, true], 'with part of Claude Code\'s folder read only, nothing is copied or run, its folder is deleted so that it is not loaded, and the line names what cannot be written');
   }
 
   /* The uninstall fails: the plans are copied, the folder stays, the marketplace is not removed. */

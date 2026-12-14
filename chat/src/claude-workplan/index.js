@@ -541,8 +541,10 @@ function runSync(claude, args, env = process.env, platform = process.platform) {
  *   1. Neither the plugin nor its marketplace registered in `config`: the marketplace folder is deleted.
  *   2. No claude program: the marketplace folder is deleted, so that no Claude Code loads the plugin, and the
  *      registration and the plans are left where they are.
- *   3. A file or folder of `config` the commands write cannot be written: nothing changes.
- *   4. The plans are copied to <home>/backup/plans-<stamp>/claude/ (backupPlans()); nothing changes when they cannot be.
+ *   3. A file or folder of `config` the commands write cannot be written: the registration and the plans are left
+ *      where they are, and the marketplace folder is deleted, so that no Claude Code loads the plugin.
+ *   4. The plans are copied to <home>/backup/plans-<stamp>/claude/ (backupPlans()); when they cannot be, the
+ *      registration and the plans are left where they are, and the marketplace folder is deleted as in step 3.
  *   5. `claude plugin uninstall`, which deletes the plans folder, and `claude plugin marketplace remove`, each read back
  *      from Claude Code's records; the marketplace folder stays while either is still there.
  *   6. The marketplace folder is deleted.
@@ -566,10 +568,14 @@ function removeSync({ claude, env = process.env, config = configDir(env), home, 
       + `its marketplace folder is deleted, so Claude Code does not load it${dropStaged()}` };
   }
   const locked = unwritable(config);
-  if (locked.length) return { outcome: 'not writable', kept: '', said: `${locked.join(', ')} cannot be written, so ${REF} was left registered in ${config} with its plans` };
+  if (locked.length) {
+    return { outcome: 'not writable', kept: '', said: `${locked.join(', ')} cannot be written, so ${REF} was left registered in ${config} with its plans; `
+      + `its marketplace folder is deleted, so Claude Code does not load it${dropStaged()}` };
+  }
   let kept = '';
   try { kept = backupPlans(planDir(config), path.join(home || path.join(os.homedir(), '.agent-tower'), 'backup', `plans-${stamp}`, 'claude'), savedNote(config)); } catch (e) {
-    return { outcome: 'copy failed', kept: '', said: `the plans in ${planDir(config)} could not be copied (${(e && e.message) || e}), so ${REF} was left registered with them` };
+    return { outcome: 'copy failed', kept: '', said: `the plans in ${planDir(config)} could not be copied (${(e && e.message) || e}), so ${REF} was left registered with them; `
+      + `its marketplace folder is deleted, so Claude Code does not load it${dropStaged()}` };
   }
   const copied = kept ? `; its plans were copied to ${kept}` : '';
   if (registered) {
