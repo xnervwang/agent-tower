@@ -57,6 +57,7 @@ const { startOf, sameStart, isAlive: processAlive, descendsFrom } = require('./p
 const { claudeRecordElsewhere } = require('./machine');
 const history = require('./history');
 const { messageFrom } = require('../../message-line');
+const supervisorLine = require('../../supervisor-line');
 const { isNotice } = require('../../../chat/src/notices');
 
 const { originOf, shownText } = history;
@@ -227,13 +228,20 @@ function transcriptOf(sessionId, { cwd = '', env = process.env, platform = proce
   return '';
 }
 
-/* The words a typed record gives the conversation for a title: of a message from another conversation, the message
-   without its first line; none from a notice. */
+/* The words of a message without the line that names who sent it: another conversation (src/message-line.js), or a
+   supervisor that passed it on for the user (src/supervisor-line.js). */
+function wordsOf(text) {
+  const t = String(text == null ? '' : text);
+  const peer = messageFrom(t.replace(/^\s+/, ''));
+  return peer ? peer.body : supervisorLine.bodyOf(t);
+}
+
+/* The words a typed record gives the conversation for a title: of a message from another conversation, or of one a
+   supervisor passed on, the message without its first line (wordsOf); none from a notice. */
 function promptOf(rec) {
   const text = userText(contentOf(rec));
-  const peer = messageFrom(text.replace(/^\s+/, ''));
-  if (!peer && !byUser(text)) return '';
-  const line = (peer ? peer.body : text).replace(/<[^>]+>[^<]*<\/[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!messageFrom(text.replace(/^\s+/, '')) && !byUser(text)) return '';
+  const line = wordsOf(text).replace(/<[^>]+>[^<]*<\/[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   return line.length > MAX_PROMPT ? line.slice(0, MAX_PROMPT - 1) + '…' : line;
 }
 
@@ -855,6 +863,24 @@ function placeOf(p, { drivenElsewhere = () => false, tty = ttyOf, home = os.home
   return at('other', 'another Claude Code process');
 }
 
+/* The place of the process this engine runs a conversation in, for processRow(). */
+const HERE = Object.freeze({ kind: 'here', label: 'Agent Tower' });
+/*
+ * A session list row's `procs` entry, for the supervisors: process `p` ({ pid, startedAt }, an openProcesses() entry or
+ * the engine's own process) at place `e` (placeOf(), or HERE): { pid, startedAt, kind, label, host? }. `startedAt` is
+ * when the process started, 0 where that is not known; `host` names the extension host that drives the engine's own
+ * process or a process another window of this extension drives, as `hostOf(pid)` gives it, so that the window can be
+ * found from it.
+ */
+function processRow(p, e, { hostOf = () => 0 } = {}) {
+  const at = Number(p && p.startedAt);
+  const row = { pid: p.pid, startedAt: Number.isFinite(at) && at > 0 ? at : 0, kind: String((e && e.kind) || 'other'), label: String((e && e.label) || '') };
+  if (row.kind === 'here' || row.kind === 'vscode') { const h = Number(hostOf(p.pid)) || 0; if (h > 0) row.host = h; }
+  return row;
+}
+/* A row's processes, oldest first by start, those whose start is not known last. */
+const byStart = (list) => list.slice().sort((a, b) => (a.startedAt || Infinity) - (b.startedAt || Infinity) || a.pid - b.pid);
+
 /*
  * Calls `onChange()` when the processes that have conversations open in the Claude Code folder of `env` change: a
  * record of the sessions folder is written or removed (fs.watch, where it works), or a process that has a record stops
@@ -889,6 +915,6 @@ function watchOpen({ env = process.env, onChange, everyMs = 3000, alive = isAliv
 const isAlive = processAlive;
 
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf,
-  summarize, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
-  openProcesses, openElsewhere, placeOf, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
+  summarize, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
+  openProcesses, openElsewhere, placeOf, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
   jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf, PLAN_DATA, PLAN_SUFFIXES, planDirOf, planFilesOf, removePlanFiles };
