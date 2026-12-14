@@ -914,7 +914,8 @@
   /* The card of something that went with a message, as Codex's own page draws a message's attachments: `name`, the
      file's name or Image; `label`, its type and for a selection its lines (MD · 3-6); `icon`; `path`, which a click
      opens; `thumb`, the image file a picture's card shows small, when the agent names one by an absolute path; `line`,
-     the first line of a selection. */
+     the first line of a selection. A selection that comes with its `startLine` and `endLine` (Claude's) is named as
+     Claude Code's own panel names it, name#from-to, or name#line for one line. */
   const ATT_ICONS = Object.freeze({ image: 'file-media', selection: 'list-selection', file: 'file' });
   function attachmentCard(a) {
     const kind = a && typeof a.kind === 'string' ? a.kind : 'file';
@@ -926,7 +927,10 @@
     if (m) { name = m[1]; lines = m[2]; }
     if (kind === 'image' && (!name || name === 'image')) name = 'Image';
     const ext = /\.([A-Za-z0-9]{1,8})$/.exec(name);
-    const label = [ext ? ext[1].toUpperCase() : '', lines].filter(Boolean).join(' · ');
+    const from = kind === 'selection' && !m && a && Number(a.startLine) > 0 ? Math.floor(Number(a.startLine)) : 0;
+    const to = from ? Math.max(from, Math.floor(Number(a.endLine) || from)) : 0;
+    if (from) { name = `${name}#${from === to ? from : `${from}-${to}`}`; lines = String(from); }
+    const label = [ext ? ext[1].toUpperCase() : '', from ? '' : lines].filter(Boolean).join(' · ');
     const url = kind === 'image' && a && typeof a.url === 'string' ? a.url : '';
     const dataUrl = /^data:image\/(?:png|jpeg|gif|webp|svg\+xml)[;,]/i.test(url) ? url : '';
     const webUrl = !dataUrl && /^https?:\/\//i.test(url) ? url : '';

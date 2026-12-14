@@ -827,8 +827,11 @@ function leftRunning(s, id, status, at) {
 
 /* What went with a message, with the file's path when the agent gives it, so that its card can open the file or show
    the image, and an image's `url` (Codex's): the image itself as a data: URL, which its card draws, or the web address
-   it was sent as, which its card links. */
+   it was sent as, which its card links. A selection's `startLine` and `endLine` are kept when the agent gives them
+   (Claude's, whose card names them as name#from-to), and `opened` for what went with the message from the editor by
+   itself. */
 const ATTACHMENT_DATA_MAX = 12e6;
+const lineOf = (n) => (Number.isInteger(n) && n > 0 && n < 1e7 ? n : 0);
 function urlOf(a) {
   const u = a && a.kind === 'image' && typeof a.url === 'string' ? a.url : '';
   if (/^data:image\/[\w.+-]+[;,]/i.test(u)) return u.length <= ATTACHMENT_DATA_MAX ? u : '';
@@ -838,7 +841,9 @@ function attachmentsOf(list) {
   return (Array.isArray(list) ? list : []).filter((a) => a && typeof a.kind === 'string')
     .map((a) => ({ kind: a.kind, name: String(a.name || a.kind),
       ...(typeof a.path === 'string' && a.path && a.path.length <= 1024 && !/[\0\n]/.test(a.path) ? { path: a.path } : {}),
-      ...(urlOf(a) ? { url: urlOf(a) } : {}) }));
+      ...(urlOf(a) ? { url: urlOf(a) } : {}),
+      ...(a.kind === 'selection' && lineOf(a.startLine) ? { startLine: lineOf(a.startLine), endLine: Math.max(lineOf(a.startLine), lineOf(a.endLine)) } : {}),
+      ...(a.opened === true ? { opened: true } : {}) }));
 }
 
 /* A connector or plugin Codex suggests (a question's `suggestion`, src/engines/contract.js), its fields checked: the
