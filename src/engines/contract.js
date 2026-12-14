@@ -146,13 +146,33 @@
  *                              one they would get (0 for either: none given, Codex's own for the model), `reported` the
  *                              window Codex last reported (0 before any). `contextWindow` is the setting's value as the
  *                              window has it; without it the engine reads its own settings
- *   forkBefore(id, messageId)  optional, with canForkBefore(): a new conversation with the history before the typed
- *                              message `messageId` (a userMessage event's messageId); resolves to it, with id and cwd
- *   rewindStage(id, messageId), rewindCommit(id), rewindClear(id)   optional, with canRewind(): rewinds the
- *                              conversation to before a typed message. Staging resolves { messageId, tracked, files }
- *                              (the files it put back); commit removes the messages, clear undoes the staging. Claude
- *                              Code's rewinds the conversation only: no file changes, `files` empty and
- *                              `conversationOnly: true`
+ *   forkBefore(id, messageId, opts)   optional, with canForkBefore(): a new conversation with the history before the
+ *                              typed message `messageId` (a userMessage event's messageId); resolves to it, with id and
+ *                              cwd. opts.code true (for an engine whose rewindModes() has 'code') also puts the files
+ *                              back as they were before that message once the new conversation is made; without it the
+ *                              files stay as they are
+ *   rewindModes(id)            optional: what a rewind of the conversation can take back, an array of 'both' (the code
+ *                              and the conversation), 'code' (the files only; the conversation stays) and
+ *                              'conversation' (the messages only; the files stay), or a Promise of one. An engine
+ *                              without it that canRewind() rewinds the conversation only, as ['conversation']. OpenCode's
+ *                              is ['both'].
+ *   rewindStage(id, messageId, { mode }), rewindCommit(id), rewindClear(id)   optional, with canRewind(): rewinds the
+ *                              conversation to before a typed message, taking back what `mode` (one of rewindModes(),
+ *                              'conversation' when not given) names. Staging resolves { messageId, tracked, files:
+ *                              [{ file, status, additions, deletions, patch }], restored?, forks?, conversationOnly? }: `files`
+ *                              the files the rewind puts back, `tracked` false where the engine keeps no copies of the
+ *                              folder's files (then only the conversation goes back), `restored` true when staging has
+ *                              already put them back (OpenCode's does; Claude Code's only works out what commit will
+ *                              do), `forks` true when commit will go on in a new conversation (below), and for
+ *                              'conversation' `files` empty with `conversationOnly: true`. Commit carries
+ *                              it out: 'both' and 'conversation' remove the messages, 'code' leaves them and puts the
+ *                              files back. It resolves undefined when the conversation goes on in place, or { id, cwd? }
+ *                              when the engine goes on in a new conversation instead (Claude Code's panel forks the
+ *                              conversation and keeps the old one as it was), which the page then opens. Clear undoes
+ *                              the staging, putting back what staging restored. Each rejects when it cannot; an EngineError
+ *                              'unsupported' for a mode the conversation does not take. The Undo on a Codex turn's
+ *                              change card stages mode 'code' with `turnId` beside it: that turn's changes only, as
+ *                              Codex's panel undoes them, `messageId` the user message the turn answered
  *   accountInfo(sessionId)     optional: the engine's part of the session list's Account & usage section, returned at
  *                              once, in the shape of a source's accountInfo() in docs/protocol.md ({ rows, bars, links,
  *                              conversation }), or null; `sessionId` is the engine's conversation in front, or ''.
@@ -691,6 +711,8 @@ const ENGINE_IDS = Object.freeze(['opencode', 'claude', 'codex']);
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
 const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);
+/* What a rewind takes back (rewindModes()), in the order Claude Code's panel lists them. */
+const REWIND_MODES = Object.freeze(['both', 'conversation', 'code']);
 
 class EngineError extends Error {
   /* code: 'notFound' (no such program or engine), 'elsewhere' (another process runs the conversation), 'unsupported',
@@ -708,4 +730,4 @@ class EngineError extends Error {
   }
 }
 
-module.exports = { ENGINE_IDS, STOP_REASONS, ERROR_KINDS, PERMISSION_DECISIONS, EngineError };
+module.exports = { ENGINE_IDS, STOP_REASONS, ERROR_KINDS, PERMISSION_DECISIONS, REWIND_MODES, EngineError };
