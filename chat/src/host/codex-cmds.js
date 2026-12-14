@@ -37,7 +37,8 @@
  *                                           composer buttons (home(), media/codex-home.js): the approval mode the
  *                                           conversation it starts gets, "+" and "@" with Files and folders, Goal, Plan
  *                                           mode, Codex's plugins for the window's folder and the folder's files
- *                                           (homeAsk), the model and effort it runs, and IDE context. What it picked
+ *                                           (homeAsk), the model and effort it runs, IDE context, and the information
+ *                                           and chime buttons a conversation's page has (homeTools). What it picked
  *                                           goes to the conversation (startInSidebar): the model and effort as it
  *                                           starts, the mode and plan mode as its own settings before its first
  *                                           message, which carries the files (an image as an image), the plugins named
@@ -202,6 +203,8 @@ function enterBehavior(config) {
  *   newModel()              optional: the model the setting names for new conversations ('codex/…' or '')
  *   findFiles(query)        optional: Promise of the window's files for an @ ([{ path, rel, name, folder? }])
  *   ideContext              optional: the IDE context switch every chat page shares, { on(), set(on), text(cwd) }
+ *   sound                   optional: the chimes every chat page shares, { on(), set(on) }, which the home page's
+ *                           chime button mutes and unmutes
  */
 function createCodexCmds(deps) {
   const { vscode } = deps;
@@ -302,8 +305,17 @@ function createCodexCmds(deps) {
   }
   const homeFolder = () => { const folders = vscode.workspace.workspaceFolders || []; return folders[0] && folders[0].uri ? folders[0].uri.fsPath : ''; };
   const codexEngine = () => { try { return typeof deps.codexEngine === 'function' ? deps.codexEngine() : null; } catch (_) { return null; } };
+  /* The home page's information and chime buttons, as a conversation's page has them: each left out where its
+     setting (agentTower.chat.infoButton, .chimeButton) turns it off, and whether the chimes are on. */
+  function homeTools() {
+    const on = (k) => { try { return config().get(k, true) !== false; } catch (_) { return true; } };
+    let chimes = true;
+    try { chimes = deps.sound && typeof deps.sound.on === 'function' ? deps.sound.on() !== false : true; } catch (_) { chimes = true; }
+    return { info: on('infoButton'), sound: { shown: !!(deps.sound && typeof deps.sound.set === 'function') && on('chimeButton'), on: chimes } };
+  }
   /* The home page's asks: Codex's plugins for the window's folder (homePlugins), the files for the words after an @
-     (homeFiles), and IDE context turned on or off (homeIde). Resolves with the answer to post, or null. */
+     (homeFiles), IDE context turned on or off (homeIde), the chimes muted or not (homeSound) and a value of its
+     information box copied (homeCopy). Resolves with the answer to post, or null. */
   async function homeAsk(m) {
     const seq = Number(m && m.seq) || 0;
     if (m && m.type === 'homePlugins') {
@@ -324,6 +336,13 @@ function createCodexCmds(deps) {
     if (m && m.type === 'homeIde' && typeof m.on === 'boolean' && deps.ideContext && typeof deps.ideContext.set === 'function') {
       try { await deps.ideContext.set(m.on); } catch (err) { log(`codex commands: IDE context: ${(err && err.message) || err}`); }
     }
+    if (m && m.type === 'homeSound' && typeof m.on === 'boolean' && deps.sound && typeof deps.sound.set === 'function') {
+      try { deps.sound.set(m.on); } catch (err) { log(`codex commands: the chimes: ${(err && err.message) || err}`); }
+      return { type: 'homeTools', ...homeTools() };
+    }
+    if (m && m.type === 'homeCopy' && typeof m.text === 'string' && vscode.env && vscode.env.clipboard) {
+      try { await vscode.env.clipboard.writeText(m.text.slice(0, 2000)); } catch (err) { log(`codex commands: copying: ${(err && err.message) || err}`); }
+    }
     return null;
   }
   /* The home page follows IDE context turned on another chat page at once, as Codex's does. */
@@ -332,6 +351,10 @@ function createCodexCmds(deps) {
     const sub = deps.ideContext.onDidChange((on) => homeSays({ type: 'homeIdeState', on: on === true }));
     if (sub && typeof sub.dispose === 'function') subs.push(sub);
   }
+  /* And the chimes muted on another chat page, or its buttons turned off in the settings. */
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (e && typeof e.affectsConfiguration === 'function' && ['chime', 'infoButton', 'chimeButton'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) homeSays({ type: 'homeTools', ...homeTools() });
+  }));
   /* What the sidebar's home page draws of Codex's composer, while Codex is the agent of new conversations: the approval
      modes and the one a new conversation gets, with the menu's question and Learn more. Null otherwise. */
   async function home() {
@@ -356,7 +379,7 @@ function createCodexCmds(deps) {
     let ide = null;
     try { ide = deps.ideContext && typeof deps.ideContext.on === 'function' ? deps.ideContext.on() !== false : null; } catch (_) { ide = null; }
     return { modes, mode: given && typeof given.mode === 'string' ? given.mode : '', title: CHROME.APPROVAL_TITLE, learn: CHROME.APPROVAL_LEARN,
-      ...(model && typeof model.model === 'string' && model.model ? { model: modelForPage(model) } : {}), ...(ide !== null ? { ide } : {}) };
+      ...(model && typeof model.model === 'string' && model.model ? { model: modelForPage(model) } : {}), ...(ide !== null ? { ide } : {}), tools: homeTools() };
   }
   /* newConversationModel()'s answer as the home page takes it, every field checked. */
   function modelForPage(m) {

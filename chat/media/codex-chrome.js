@@ -17,10 +17,12 @@
  *                  use, a bar across the window with a mark where Codex compacts, a row per figure with where the window
  *                  comes from, this conversation's tokens, what the work plan has added, and "Click to compact now."
  *   the box        the placeholder Codex writes, the plan switch only while plan mode is on, the approval mode's menu
- *                  with its question and Learn more and its hover "Change permissions", Work locally over the box, the
- *                  IDE context switch's two-line hover; on a narrow page the approval mode only its icon, and on a
+ *                  with its question and Learn more and its hover "Change permissions", Work locally over the box, IDE
+ *                  context only while it is on, a click turning it off and /ide (in Codex's words) on again, with its
+ *                  two-line hover; on a narrow page the approval mode only its icon, and on a
  *                  narrower one the model and IDE context only theirs too (codex-chrome.css), as Codex's composer;
- *                  the model named as "5.5 Medium" with the effort on a slider and Codex's hover ("Select model" or
+ *                  the model named as "5.5 Medium" with the effort on a slider (the efforts Codex's model controls
+ *                  offer, and the one in use; the arrow keys go on stepping) and Codex's hover ("Select model" or
  *                  "Select effort", Ctrl+Shift+M), Ctrl+Shift+M for the model popup; a
  *                  model Codex does not list named "Custom Medium" after the effort Codex runs the conversation with,
  *                  which the host sends ('cxChromeEffort'), and that effort on the slider; Reset to default in the
@@ -86,6 +88,32 @@
     return { values, value, name: effortName(value), fixed: '', given: true };
   }
 
+  /* The efforts Codex knows, lowest first, and those its model controls offer by default: a model's slider has those
+     it offers and the effort in use, so Max only while it is the one in use. */
+  const EFFORT_ORDER = Object.freeze(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']);
+  const OFFERED_EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'ultra', 'persistent']);
+  const offeredOf = (efforts, effort) => (Array.isArray(efforts) ? efforts : []).filter((v) => typeof v === 'string' && v && (OFFERED_EFFORTS.includes(v) || v === effort));
+  /*
+   * The effort a model picked from the list runs at, as Codex's composer picks it (a conversation's engine does the same,
+   * src/engines/codex/effort-pick.js): the effort the composer shows, Medium for one the model in use does not offer,
+   * stays when the new model offers it among OFFERED_EFFORTS, else the new model's default among them, else the first
+   * of them, else its default; Persistent stands for the highest the new model has. `from` and `to` are models of the
+   * list ({ efforts, defaultEffort }), `from` null for one Codex does not list.
+   */
+  function pickEffort({ from = null, effort = '', to = null } = {}) {
+    if (!to) return String(effort || '');
+    const known = (list) => (Array.isArray(list) ? list : []).filter((v) => EFFORT_ORDER.includes(v));
+    const def = typeof to.defaultEffort === 'string' ? to.defaultEffort : '';
+    const efforts = known(to.efforts);
+    const was = effort || (from && from.defaultEffort) || '';
+    let want = (from ? known(from.efforts) : GIVEN_EFFORTS).includes(was) ? was : 'medium';
+    if (want === 'persistent') want = [...EFFORT_ORDER].reverse().find((v) => efforts.includes(v)) || want;
+    const offered = efforts.filter((v) => OFFERED_EFFORTS.includes(v));
+    if (offered.includes(want)) return want;
+    if (offered.includes(def)) return def;
+    return offered[0] || def;
+  }
+
   /*
    * The effort box's Reset to default, as Codex's composer has it. Codex's default slider is a set of model and effort
    * pairs: 5.6 Terra Light and 5.6 Sol from Light to Ultra, else 5.6 Terra from Light to Extra High, each kept only
@@ -134,7 +162,8 @@
   /*
    * The slider the effort box draws, as Codex's composer picks it: while the model and effort are a pair of the default
    * set and no model was picked from the list, the set's pairs, each named by its model and effort ("5.6 Sol Light",
-   * the model by the name Codex gives it in `names`); otherwise the model's own efforts (`efforts`).
+   * the model by the name Codex gives it in `names`); otherwise the model's own efforts (`efforts`) that the model
+   * controls offer (OFFERED_EFFORTS), with the one in use.
    *   { kind: 'default' | 'model', stops: [{ model, effort, name }], at }
    */
   function sliderOf({ set = [], names = {}, model = '', effort = '', picked = false, efforts = [] } = {}) {
@@ -148,7 +177,7 @@
       });
       return { kind: 'default', stops, at: ids.indexOf(`${slug}:${effort}`) };
     }
-    const list = (Array.isArray(efforts) ? efforts : []).filter((v) => typeof v === 'string' && v);
+    const list = offeredOf(efforts, effort);
     return { kind: 'model', stops: list.map((v) => ({ model: slug, effort: v, name: effortName(v) })), at: Math.max(0, list.indexOf(effort)) };
   }
 
@@ -262,6 +291,10 @@
   const APPROVAL_TITLE = 'How should Codex actions be approved?';
   const APPROVAL_LEARN = 'https://developers.openai.com/codex/concepts/sandboxing#how-you-control-it';
   const IDE_HOVER = Object.freeze(['Include context from IDE such as selection state and open files', '/ide to toggle']);
+  /* IDE context shows only while it is on, as on Codex's composer, where a click turns it off and /ide on again: the
+     button's name, and the slash menu's words for /ide while IDE context is on and while it is off. */
+  const IDE_OFF = 'Turn off IDE context';
+  const ideSlashWords = (on) => (on ? 'Turn IDE context off' : 'Include current selection, open files, and other context from your IDE');
   /* The approval mode's hover and the model pill's, as Codex's composer has them. */
   const MODE_HOVER = Object.freeze(['Change permissions']);
   const MODEL_KEY = 'Ctrl+Shift+M';
@@ -581,7 +614,13 @@
     function paint() {
       /* Hidden by its class, so that /plan, which lists the switch while it is not hidden, stays in the slash menu. */
       if (planBtn) planBtn.classList.toggle('cx-off', !planBtn.classList.contains('on'));
-      if (ideBtn) ideBtn.removeAttribute('title');
+      /* IDE context too, the same way, so that /ide stays in the slash menu while it is off. */
+      if (ideBtn) {
+        ideBtn.removeAttribute('title');
+        ideBtn.classList.toggle('cx-off', !ideBtn.classList.contains('on'));
+        ideBtn.setAttribute('aria-label', IDE_OFF);
+        ideBtn.removeAttribute('aria-pressed');
+      }
       paintMode();
       paintTitle();
       const h = deps.head();
@@ -724,7 +763,12 @@
         });
       }
       box.classList.add('cx-effort');
+      /* The slider keeps the focus as the box is drawn again after a step, so that the arrow keys go on stepping, as on
+         Codex's slider. */
+      const had = document.activeElement;
+      const focused = !!had && box.contains(had) && had.classList.contains('cx-effort-track');
       box.replaceChildren(top, track);
+      if (focused) track.focus({ preventScroll: true });
       return true;
     }
     /* Ctrl+Shift+M opens the model popup, as on Codex's page. */
@@ -788,6 +832,10 @@
         const share = h && num(h.contextWindow) && typeof h.contextUsed === 'number' ? (100 * h.contextUsed) / h.contextWindow : null;
         const d = row.querySelector('.menu-desc');
         if (d) d.textContent = compactDescription(share);
+      }
+      if (it.name === 'ide') {
+        const d = row.querySelector('.menu-desc');
+        if (d) d.textContent = ideSlashWords(!!ideBtn && ideBtn.classList.contains('on'));
       }
       if (SUBMENUS[it.name] && it.page) row.append(icon('chevron-right'));
     }
@@ -876,6 +924,6 @@
     };
   }
 
-  return { EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead,
-    placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, create };
+  return { EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead,
+    placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_OFF, ideSlashWords, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, create };
 }));
