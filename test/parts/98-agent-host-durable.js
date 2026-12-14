@@ -6,7 +6,8 @@
 /*
  * The conversation host across hosts (src/agent-host/): a new host answers no conversation request before the runners
  * an earlier one left have stopped; a window of a newer build has the host hand over once no conversation is busy,
- * and starts the claimed build; a window of an older build does not; a host from before handing over is stopped once
+ * and starts the claimed build; a window of an older build does not, nor one of the build installed earlier that loaded
+ * since; a window of a build installed later does, though it loaded before; a host from before handing over is stopped once
  * idle; the restart command; an engine's accountInfo and each conversation's environment through the host; the
  * journal. In temporary folders, with the fake engine of test/fake-host-engine.js. Then real hosts, each a process of
  * its own, running the OpenCode module on test/fake-opencode.js through runners: one is killed while a turn waits on a
@@ -31,14 +32,27 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
 
   /* ── Which build is newer, and the claim ── */
   {
-    eq([handoff.newer({ build: 'b2', loadedAt: 200 }, { hostBuild: 'b1', hostBuildAt: 100 }), handoff.newer({ build: 'b1', loadedAt: 50 }, { hostBuild: 'b2', hostBuildAt: 100 }),
-      handoff.newer({ build: 'b1', loadedAt: 300 }, { hostBuild: 'b1', hostBuildAt: 100 }), handoff.newer({ build: '', loadedAt: 300 }, { hostBuild: 'b1', hostBuildAt: 0 })],
-    [true, false, false, false], 'a window is newer than the host when its build differs and it loaded after the host\'s windows; the same build or an unknown one never is');
+    const n = handoff.newer;
+    eq([n({ build: 'b2', at: 50, installed: 2000, version: '1.0.0' }, { build: 'b1', at: 100, installed: 1000, version: '1.1.0' }),
+      n({ build: 'b1', at: 900, installed: 1000, version: '1.1.0' }, { build: 'b2', at: 100, installed: 2000, version: '1.0.0' })],
+    [true, false], 'of two builds VS Code installed, the one installed later is newer, whichever window loaded last and whatever the versions');
+    eq([n({ build: 'b2', at: 50, version: '1.2.0' }, { build: 'b1', at: 100, installed: 1000, version: '1.1.0' }),
+      n({ build: 'b1', at: 900, installed: 1000, version: '1.1.0' }, { build: 'b2', at: 100, version: '1.2.0' })],
+    [true, false], 'with an install stamp on one side only, the higher version is newer, whichever window loaded last');
+    eq([n({ build: 'b2', at: 200, version: 't' }, { build: 'b1', at: 100, version: 't' }), n({ build: 'b1', at: 50, version: 't' }, { build: 'b2', at: 100, version: 't' }),
+      n({ build: 'b1', at: 300, installed: 3000 }, { build: 'b1', at: 100, installed: 1000 }), n({ build: '', at: 300, installed: 3000 }, { build: 'b1', at: 0 })],
+    [true, false, false, false], 'with neither telling two builds apart, the one whose window loaded later is newer; the same build or an unknown one never is');
     const cd = dirs(tmp('claim'));
-    eq([handoff.claim(cd, { build: 'b2', at: 200, main: '/m2' }), handoff.claim(cd, { build: 'b1', at: 100, main: '/m1' }), handoff.readClaim(cd)],
-      [true, false, { build: 'b2', at: 200, main: '/m2' }], 'a later window\'s claim stands, and an earlier window cannot claim over it');
-    eq([handoff.claimedMain(cd, { build: 'b1', loadedAt: 100 }, () => true), handoff.claimedMain(cd, { build: 'b1', loadedAt: 100 }, () => false), handoff.claimedMain(cd, { build: 'b2', loadedAt: 200 }, () => true)],
-      ['/m2', null, null], 'a window of an older build starts the claimed one when its copy is there; the claiming build starts its own');
+    eq([handoff.claim(cd, { build: 'b2', at: 100, main: '/m2', installed: 2000, version: 't' }), handoff.claim(cd, { build: 'b1', at: 900, main: '/m1', installed: 1000, version: 't' }), handoff.readClaim(cd)],
+      [true, false, { build: 'b2', at: 100, main: '/m2', installed: 2000, version: 't' }], 'the later install\'s claim stands, and a window of the earlier install, loaded since, cannot claim over it');
+    const mine = { build: 'b1', at: 900, installed: 1000, version: 't' };
+    eq([handoff.claimedMain(cd, mine, () => true), handoff.claimedMain(cd, mine, () => false), handoff.claimedMain(cd, { build: 'b2', at: 100, installed: 2000, version: 't' }, () => true)],
+      ['/m2', null, null], 'a window of an older build starts the claimed one when its copy is there, though it loaded later; the claiming build starts its own');
+    const old = dirs(tmp('claim-old'));
+    fs.mkdirSync(old.run, { recursive: true });
+    fs.writeFileSync(path.join(old.run, handoff.FILE), JSON.stringify({ build: 'b0', at: 5000, main: '/m0' }));
+    eq([handoff.claimedMain(old, { build: 'b1', at: 100, installed: 1000, version: '1.0.0' }, () => true), handoff.claim(old, { build: 'b1', at: 100, main: '/m1', installed: 1000, version: '1.0.0' })],
+      [null, true], 'a claim from before builds were compared, with no install stamp or version, gives way to a versioned build');
   }
 
   /* ── A host and its windows, of two builds ── */
@@ -59,10 +73,10 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   const window = (build, loadedAt, over = {}) => remote.createBackend({ dirs: d, version: 't', build, loadedAt, reconnectMs: 100, connectMs: 5000, notice: (t) => notices.push(t),
     install: () => ({ main: path.join(base, `main-${build}.js`) }),
     start: () => {
-      const claimed = handoff.claimedMain(d, { build, loadedAt }, () => true);
+      const claimed = handoff.claimedMain(d, { build, at: loadedAt, installed: Number(over.installed) || 0, version: 't' }, () => true);
       const b = claimed ? path.basename(claimed).slice(5, -3) : build;
       starts.push(b);
-      makeHost({ build: b }).listen();
+      makeHost({ build: b, installed: claimed ? handoff.readClaim(d).installed : Number(over.installed) || 0 }).listen();
     },
     engines: { opencode: { channels: () => [], storageDir: base } }, ...over });
   const notices = [];
@@ -161,6 +175,41 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq([Array.isArray(got) && got.some((e) => e.type === 'turnEnd'), hq.exited === true], [true, true],
       `a conversation the newer window opens while the host hands over reads whole on the next host${got instanceof Error ? `: ${got.message}` : ''}`);
     await wq.dispose(); await wn.dispose();
+    for (const h of hosts) if (!h.exited) await h.close();
+  }
+
+  /* Two builds VS Code installed: the one installed later keeps the host, whichever window loaded last. */
+  {
+    const NEW = 2000, OLD = 1000;
+    const from = hosts.length;
+    handoff.claim(d, { build: 'n1', at: 800, main: path.join(base, 'main-n1.js'), installed: NEW, version: 't' });
+    const hn = makeHost({ build: 'n1', installed: NEW });
+    await hn.listen();
+    const wn = window('n1', 800, { installed: NEW });
+    const cn = await wn.createSession(base, {});
+    await cn.history();
+    await cn.send('hello');
+    /* A window of the build installed before, loaded after every window of the host's build: an editor that still has
+       that build, reloaded. */
+    const told = notices.length;
+    const wo = window('o1', 900, { installed: OLD });
+    await wo.listSessions();
+    await wait(150);
+    const refused = await remote.askHost('yield', { d, params: { build: 'o1', loadedAt: 900, installed: OLD, version: 't' } }).catch((e) => e);
+    eq([hn.exited || false, handoff.readClaim(d).build, notices.length - told, refused && refused.refused], [false, 'n1', 0, 'notNewer'],
+      'a window of the build installed earlier, reloaded after the host\'s windows, leaves the host where it is and claims nothing, and the host refuses it');
+    eq(handoff.claimedMain(d, { build: 'o1', at: 900, installed: OLD, version: 't' }, () => true), path.join(base, 'main-n1.js'),
+      'when that window starts a host, it starts the build installed later');
+    /* A window of a build installed after the host's, loaded before any of the host's windows. */
+    const wl = window('n2', 50, { installed: 3000 });
+    await wl.listSessions();
+    const next = await until(() => hn.exited && starts[starts.length - 1] === 'n2' && hosts.slice(from).find((h) => h !== hn && h.instanceId), 5000);
+    eq([hn.exited || false, handoff.readClaim(d).build, starts[starts.length - 1]], [true, 'n2', 'n2'],
+      'a window of a build installed later takes the host over once it is quiet, though it loaded before the host\'s windows');
+    await wo.listSessions();
+    await wait(150);
+    eq([!!next, !!next && (next.exited || false)], [true, false], 'and the window of the earlier install leaves the next host running');
+    await wo.dispose(); await wn.dispose(); await wl.dispose();
     for (const h of hosts) if (!h.exited) await h.close();
   }
 

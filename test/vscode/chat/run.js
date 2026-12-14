@@ -393,15 +393,15 @@ async function main() {
   win = w;
   const { page, call } = w;
   /* Another window on the same home, for a step that needs two (lib/agent-host.js): extensions, user data and control
-     folders of its own, Agent Tower installed in it as in the first, `settings` added to its user settings. Its ext()
-     is the first window's for it; close() it when done. */
-  const second = async (settings = {}) => {
-    const q = { exts: path.join(root, 'exts-2'), user: path.join(root, 'user-2'), folder: p.folder, control: path.join(root, 'ctl-2') };
+     folders of its own, named after `name`, Agent Tower installed in it as in the first, `settings` added to its user
+     settings. Its ext() is the first window's for it; close() it when done. */
+  const second = async (settings = {}, name = '2') => {
+    const q = { exts: path.join(root, `exts-${name}`), user: path.join(root, `user-${name}`), folder: p.folder, control: path.join(root, `ctl-${name}`) };
     for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
     const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], env);
-    if (r.status !== 0) throw new Error(`installing ${vsix} for the second window failed: ${r.out}`);
+    if (r.status !== 0) throw new Error(`installing ${vsix} for window ${name} failed: ${r.out}`);
     writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
-    const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, 'vscode-2.log') });
+    const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, `vscode-${name}.log`) });
     const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
     await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
     return { ...two, ext: ext2 };

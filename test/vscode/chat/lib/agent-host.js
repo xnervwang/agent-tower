@@ -14,7 +14,8 @@
  * reload the same host still holds it once with no window on it, and the list still has one row of it besides Recently
  * closed. Last, Stop Background Conversations asks, names the conversation, and stops the host, and the window starts
  * no other by itself; nor does another window on the same home, opened and reloaded since, until a message sent there
- * starts it; the setting goes back off.
+ * starts it. A third window, Agent Tower installed into it after the other two and so of a build of its own, has the
+ * host hand over to that build, and this window, reloaded since, leaves the host there. The setting goes back off.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -40,12 +41,21 @@ function hostProcesses(base) {
   return lines.map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && /agent-host[\\/]+main\.js/.test(m[2]) && m[2].includes(base)).map((m) => ({ pid: Number(m[1]), args: m[2] }));
 }
 
+/* The build a host process runs, read from the copy its main.js is in (src/agent-host/install.js): { build, installed },
+   `installed` the install stamp in the copy's manifest. */
+function copyOf(proc) {
+  const m = /([^\s"]*[\\/]host[\\/][^\\/\s"]+-([0-9a-f]{12}))[\\/]+src[\\/]+agent-host[\\/]+main\.js/.exec(proc ? proc.args : '');
+  if (!m) return { build: '', installed: 0 };
+  return { build: m[2], installed: require(path.join(ROOT, 'src', 'build-order.js')).buildOrder(m[1]).installed };
+}
+
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatUris, front, second? } */
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatUris, front, second } = t;
   const { setting } = require('./window').helpers(call);
   const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
   const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
+  const { readClaim } = require(path.join(ROOT, 'src', 'agent-host', 'handoff.js'));
   const base = path.join(home, '.agent-tower');
   const d = dirs(base);
   const inFront = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";');
@@ -185,7 +195,7 @@ async function run(t) {
   // H6. A message sent there is what the user does: the host starts, and the mark goes.
   if (second) {
     check(fs.existsSync(d.stopped), 'Stop Background Conversations leaves the mark that the user stopped the host', d.stopped);
-    let b = null;
+    let b = null, c = null;
     try {
       b = await second({ 'agentTower.chat.runInBackground': true });
       const listB = require('./session-list').create({ page: b.page, call: b.call, until, sleep });
@@ -219,7 +229,27 @@ async function run(t) {
       const sent2 = await b.ext('return api.test.hostStarts();');
       check(!!fb && !!up && sent2 === 1 && !fs.existsSync(d.stopped), 'a message the user sends there starts the host, once, and the mark goes',
         { page: !!fb, hosts: hostProcesses(base), starts: sent2, mark: fs.existsSync(d.stopped) });
+
+      // H7. A third window on the same home, Agent Tower installed into its folder after the other two. VS Code's
+      //     install stamp is in the manifest, which a build includes, so each window runs a build of its own and the
+      //     third one's was installed last. Once nothing is busy the host hands over to it. Then this window, of the
+      //     build installed first, reloads and so loads after the others: the host stays on the build installed last.
+      const from = up ? up[0] : null;
+      c = await second({ 'agentTower.chat.runInBackground': true }, '3');
+      await c.ext('return api.test.sessions();').catch(() => null);
+      const moved = from ? await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== from.pid ? now : null; }, 30000) : null;
+      const was = copyOf(from), last = copyOf(moved && moved[0]);
+      check(!!moved && !!was.build && !!last.build && last.build !== was.build && last.installed > was.installed && (readClaim(d) || {}).build === last.build,
+        'a window of the build installed last, opened since, has the host hand over to that build once nothing is busy', { from, was, now: hostProcesses(base), last, claim: readClaim(d) });
+      await reloaded();
+      await ext('return api.test.sessions();').catch(() => null);
+      /* A handover back would follow within seconds of this window's connecting: the host is watched for 10 s. */
+      let kept = !!moved;
+      for (const end = Date.now() + 10000; kept && Date.now() < end; await sleep(500)) { const now = hostProcesses(base); kept = now.length === 1 && now[0].pid === moved[0].pid; }
+      check(kept && (readClaim(d) || {}).build === last.build, 'this window, of the build installed first, reloaded since, leaves the host on the build installed last',
+        { moved, now: hostProcesses(base), claim: readClaim(d) });
     } finally {
+      if (c) await c.close().catch(() => {});
       if (b) await b.close().catch(() => {});
       /* The host H6 started goes, stopped the way a window hands a host over, which leaves no mark. */
       await askHost('stop', { d }).catch(() => null);

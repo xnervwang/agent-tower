@@ -22,8 +22,8 @@
  * belongs to. isChild() answers false for an id it has not asked about yet, asks the host, and reports a change of the
  * session list when the answer is yes.
  *
- * When the host runs another build than this window's and this window loaded after that build's windows (handoff.js),
- * the window claims its build and asks the host to hand over once no conversation is busy; the status bar says so,
+ * When the host runs an older build than this window's (handoff.js), the window claims its build and asks the host to
+ * hand over once no conversation is busy; the status bar says so,
  * and again once the window reaches the host of its build. A request the host turns away because it is stopping is
  * sent again to the next host.
  *
@@ -43,13 +43,19 @@ const windowActions = require('./window-actions');
 const { pack, packOpenCode, windowEnv, LABELS } = require('./context');
 const { createBackend: createRouter, engineOfModel } = require('../engines/index');
 
-/* When this window loaded the extension, which says how new its build is (handoff.js). */
+/* When this window loaded the extension, which tells two builds apart when nothing else does (handoff.js). */
 const LOADED_AT = Date.now();
 let ownBuild = null;
 /* This window's build: the hash of the scripts a host would run from its copy (install.js). */
 function windowBuild() {
   if (ownBuild === null) { try { ownBuild = require('./install').buildOf(path.join(__dirname, '..', '..')); } catch (_) { ownBuild = ''; } }
   return ownBuild;
+}
+let ownOrder = null;
+/* When VS Code installed this window's build, 0 when it did not (build-order.js). */
+function windowInstalled() {
+  if (ownOrder === null) ownOrder = require('../build-order').buildOrder(path.join(__dirname, '..', '..'));
+  return ownOrder.installed;
 }
 
 /* A short line in this window's status bar, where there is one. */
@@ -93,7 +99,7 @@ async function askHost(method, { d = dirsOf(home()), version = '', log = () => {
 /*
  * options: { engines, log } as src/engines/index.js createBackend takes them; only the contexts of `hostEngines` go to
  * the host. Test seams: dirs (dirs.js dirs()), start() (in place of install.js and launch.js), makeClient(deps),
- * version, connectMs, reconnectMs, build and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
+ * version, connectMs, reconnectMs, build, installed and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
  * install() (in place of install.js, for the claim), oldHostCheckMs, env (in place of process.env).
  */
 function connectHost(options = {}) {
@@ -123,6 +129,9 @@ function connectHost(options = {}) {
   let disposed = false;
   const build = options.build !== undefined ? String(options.build || '') : windowBuild();
   const loadedAt = Number(options.loadedAt) || LOADED_AT;
+  const installed = options.installed !== undefined ? Number(options.installed) || 0 : windowInstalled();
+  /* This window's build as handoff.js compares two. */
+  const mine = { build, at: loadedAt, installed, version };
   const notice = options.notice || statusLine;
   const installCopy = options.install || (() => require('./install').install({ hostDir: d.host, version }));
   /* While this window hands an older host over with `stop` (a host without `yield`), its stopping is not the user's. */
@@ -136,11 +145,11 @@ function connectHost(options = {}) {
   const start = options.start || (() => {
     const { launch } = require('./launch');
     /* The newest claimed build starts when its copy is there, even from a window of an older one. */
-    let main = handoff.claimedMain(d, { build, loadedAt });
+    let main = handoff.claimedMain(d, mine);
     if (!main) {
       const copy = installCopy();
       main = copy.main;
-      if (build) handoff.claim(d, { build, at: loadedAt, main });
+      if (build) handoff.claim(d, { ...mine, main });
     }
     const pid = launch({ main, d, log });
     log(`started the conversation host (process ${pid || 'unknown'}) from ${main}`);
@@ -150,7 +159,7 @@ function connectHost(options = {}) {
   const make = options.makeClient || createClient;
   const client = make({
     d, version, log,
-    client: { build, loadedAt },
+    client: { build, loadedAt, installed },
     start: () => { starts += 1; return start(); },
     /* After the user stopped the host another starts only for what the user does next (request() and live()), in this
        window or in any other of the machine, which removes the mark (stopped.js). */
@@ -178,13 +187,13 @@ function connectHost(options = {}) {
       return;
     }
     const canYield = Array.isArray(h.capabilities) && h.capabilities.includes('yield');
-    if (canYield && !handoff.newer({ build, loadedAt }, { hostBuild: h.build, hostBuildAt: h.buildAt })) return;
+    if (canYield && !handoff.newer(mine, { build: h.build, at: h.buildAt, installed: h.installed, version: h.hostVersion })) return;
     let copy;
     try { copy = installCopy(); } catch (e) { log(`copying this window's host for the handover: ${(e && e.message) || e}`); return; }
-    if (!handoff.claim(d, { build, at: loadedAt, main: copy.main })) return;
+    if (!handoff.claim(d, { ...mine, main: copy.main })) return;
     askedOver = true;
     if (!canYield) { stopOldWhenIdle(); return; }
-    direct('yield', { build, loadedAt }).then((r) => {
+    direct('yield', { build, loadedAt, installed, version }).then((r) => {
       if (r && r.yielding) log('the conversation host hands over to this window\'s version now');
       else if (r && r.refused) log(`the conversation host did not hand over: ${r.refused}`);
       else { log('the conversation host hands over to this window\'s version once no conversation is busy'); notice('Agent Tower: background conversations move to this version once none is busy.'); }
