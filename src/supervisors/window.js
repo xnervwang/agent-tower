@@ -266,7 +266,7 @@ function create(deps) {
     deliver: ({ sourceId, sessionId, text }) => (shownHere(sourceId, sessionId) ? call('deliver', { sourceId, sessionId, text }, no('nothing in this window delivers it')) : notHere('this window does not show it')),
     archive: async ({ sourceId, sessionIds }) => ({ outcome: 'done', reason: '', results: await call('archive', { sourceId, sessionIds }, []) }),
     /* As the chat tab's own picker does, so the tab shows the new model and the user is told here. */
-    setModel: ({ sourceId, sessionId, model, effort, by }) => (shownHere(sourceId, sessionId)
+    setModel: ({ sourceId, sessionId, model, effort, by }) => (deps.showsHere(sourceId, sessionId) === true
       ? call('setModel', { sourceId, sessionId, model, effort, by }, { outcome: 'failed', reason: 'this window cannot change its model' })
       : notHere('this window does not show it')),
     temporary: async ({ sourceId, sessionId }) => {

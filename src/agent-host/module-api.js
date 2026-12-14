@@ -190,7 +190,12 @@ function createModuleApi(inner) {
   };
 
   async function setModel(hostKey, { model = '', effort = '' } = {}) {
-    const out = (outcome, reason, extra = {}) => Object.assign({ outcome, reason, model: '', effort: '', label: '', from: { model: '', effort: '' } }, extra);
+    /* Model ids as the conversation's agent names them: Claude Code's and Codex's without the engine's prefix. */
+    const named = (v) => { const s = String(v || ''), e = String(hostKey || '').split(':')[0]; return e && e !== 'opencode' && s.startsWith(`${e}/`) ? s.slice(e.length + 1) : s; };
+    const out = (outcome, reason, extra = {}) => {
+      const r = Object.assign({ outcome, reason, model: '', effort: '', label: '', from: { model: '', effort: '' } }, extra);
+      return Object.assign(r, { model: named(r.model), from: { model: named(r.from.model), effort: r.from.effort } });
+    };
     const want = String(model || '').trim(), level = String(effort || '').trim();
     const key = String(hostKey || '');
     const rec = inner.records.get(key);

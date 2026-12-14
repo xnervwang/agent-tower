@@ -205,6 +205,20 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       b.vscode.workspace.workspaceFolders = [];
     }
 
+    /* A supervisor's model change the host asks of the window: done by the source of a conversation this window shows,
+       left to another window for one it does not. */
+    {
+      const changed = [];
+      b.api.registerSource({ protocol: 1, id: 'model-source', label: 'Models', features: ['shows', 'setModel'], listConversations: async () => [],
+        shows: (sessionId) => sessionId === 'ses_shown0001',
+        setModel: async (sessionId, a) => { changed.push([sessionId, a.model, a.by && a.by.key, a.shown]); return { outcome: 'set', reason: '', model: a.model, effort: '', label: 'Model B', from: { model: 'model-a', effort: '' } }; } });
+      const by = { key: kS, title: 'Supervisor' };
+      const shown = await h.api.windowAction('setModel', { sourceId: 'model-source', sessionId: 'ses_shown0001', model: 'model-b', effort: '', by }, {});
+      const other = await h.api.windowAction('setModel', { sourceId: 'model-source', sessionId: 'ses_other0001', model: 'model-b', effort: '', by }, {});
+      eq([shown.outcome, shown.label, changed, other.outcome], ['set', 'Model B', [['ses_shown0001', 'model-b', kS, true]], 'noWindow'],
+        'the window changes the model of a conversation it shows through its source, as its chat tab would, and leaves one it does not show');
+    }
+
     b.control.state.config['agentTower.chat.runInBackground'] = false;
     await sup.step();
     await until(() => !sup.hostKeeps() && !h.mods.running());
