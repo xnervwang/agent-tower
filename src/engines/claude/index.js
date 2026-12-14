@@ -507,6 +507,8 @@ function createEngine(ctx = {}) {
    * last message. A copy from before the first message is a new conversation. The copy's title is the original's with
    * " (fork)" after it, or with `takesPlace`, for a copy that takes the original's place (a rewind), the original's
    * own; it keeps the model, effort and mode chosen for the original, and the figures under the replies it copies.
+   * The copy's `copiedFrom` is { sessionId, records }: the original's id, and the uuid in the copy of each record it
+   * copied, by the original's uuid, for what a page keeps by record (a bookmark under a turn named after its message).
    */
   const copyOf = async (id, place = null, { takesPlace = false } = {}) => {
     const where = await elsewhereNow(id);
@@ -533,6 +535,7 @@ function createEngine(ctx = {}) {
       figures.copy(id, written.id, written.rows);
       const cs = sessions.summarize(written.file);
       c = make(cwd, { sessionId: written.id, since: cs ? cs.lastActiveAt : 0, ...base });
+      c.copiedFrom = { sessionId: id, records: Object.fromEntries(written.rows) };
       log(`copied ${id} as ${written.id}, ${written.rows.size} record(s)`);
     } else c = make(cwd, base);
     if (k.model || k.effort || k.mode) choices.set(c.id, { model: k.model, effort: k.effort, mode: k.mode });

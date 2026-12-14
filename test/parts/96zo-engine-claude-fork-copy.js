@@ -340,8 +340,9 @@ module.exports = async ({ eq, tmp, root }) => {
     const mine = typedIn(copy.id);
     const events = [];
     copy.on((ev) => events.push(ev));
-    eq([await shown(copy), copy.title, mine.length, transcript(copy.id).find((r) => r.type === 'user').forkedFrom.messageUuid], [[ONE], `${ONE} (fork)`, 1, u3[0]],
-      'a copy from before the second message shows the first, under the original\'s title with " (fork)", in a transcript of its own');
+    eq([await shown(copy), copy.title, mine.length, transcript(copy.id).find((r) => r.type === 'user').forkedFrom.messageUuid, copy.copiedFrom.sessionId, copy.copiedFrom.records[u3[0]] === mine[0]],
+      [[ONE], `${ONE} (fork)`, 1, u3[0], orig.id, true],
+      'a copy from before the second message shows the first, under the original\'s title with " (fork)", in a transcript of its own, and says which record of the original each of its records is');
     const n = records().length;
     const heardBefore = heard.length;
     const staged = await engine.rewindStage(copy.id, mine[0], { mode: 'code' });
