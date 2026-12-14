@@ -1567,11 +1567,12 @@
           const repo = p.scopeFor === a.id ? '' : a.link.repo;
           const line = el('div', 'cl-plugin-from', `${repo ? 'GitHub:' : 'Source:'} `);
           const link = el('a', 'cl-link', `${repo || a.link.href}${repo && a.link.sha ? `\u00a0·\u00a0${a.link.sha}` : ''}`);
-          /* One link to the address itself, as the panel has it; the browser opens it through the host. */
+          /* One link to the address itself, as the panel has it. VS Code's webview opens a clicked link in the
+             browser itself (it does not wait for the page), so the page adds no click of its own: that would open it
+             twice. */
           link.href = a.link.href;
           link.title = a.link.href;
           link.classList.add('cl-source-link');
-          link.addEventListener('click', (e) => { e.preventDefault(); if (typeof deps.openLink === 'function') deps.openLink(a.link.href); });
           line.append(link);
           if (a.link.folder) line.append(document.createTextNode(` · ${a.link.folder}`));
           li.append(line);

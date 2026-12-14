@@ -798,7 +798,7 @@ test('the bidirectional controls in a plugin\'s strings are written out before t
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8'), /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u, 'and the page\'s own code has none of them');
 });
 
-test('the dialog draws installs, the official mark and the source link, and opens the link through the host', () => {
+test('the dialog draws installs, the official mark and the source link', () => {
   const p = openWith('plugins', MARKET_ROWS);
   const row = (id) => p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.availableId === id);
   assert.equal(byClass(row('sub@claude-plugins-official'), 'cl-plugin-installs').textContent, '67.9k installs');
@@ -807,8 +807,6 @@ test('the dialog draws installs, the official mark and the source link, and open
   const link = byClass(row('sub@claude-plugins-official'), 'cl-link');
   assert.equal(link.parentNode.textContent, 'GitHub: owner/tools\u00A0·\u00A00123456 · plugin');
   assert.equal(link.title, `https://github.com/owner/tools/tree/${SHA}`);
-  link.fire('click');
-  assert.deepEqual(p.links, [`https://github.com/owner/tools/tree/${SHA}`]);
   assert.equal(byClass(row('url@claude-plugins-official'), 'cl-link').parentNode.textContent, 'Source: https://git.example.com/team/a.git');
   assert.ok(texts(row('npm@claude-plugins-official'), 'cl-plugin-from').includes('Source: npm: @example/plugin'));
   assert.deepEqual(p.box().querySelectorAll('.cl-plugin').map((li) => li.dataset.availableId).slice(0, 3), ['npm@claude-plugins-official', 'sub@claude-plugins-official', 'few@claude-plugins-official']);
@@ -911,16 +909,16 @@ test('/rewind\'s list says how long ago each message was sent, as the panel\'s l
 
 /* ---------- the Plugins dialog's source links, boxes, Built-in tab and Marketplaces tab, as the panel has them ---------- */
 
-test('a source link is one link to its address, which a click opens through the host', () => {
+test('a source link is one link to its address, which VS Code\'s webview opens as it opens the panel\'s', () => {
   const p = openWith('plugins', MARKET_ROWS);
   const row = p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.availableId === 'sub@claude-plugins-official');
   const links = row.querySelectorAll('.cl-link');
   assert.equal(links.length, 1, 'the repository and the commit are one link');
   assert.equal(links[0].href, `https://github.com/owner/tools/tree/${SHA}`);
+  assert.equal(links[0].title, `https://github.com/owner/tools/tree/${SHA}`);
   assert.ok(links[0].classList.contains('cl-source-link'));
   const ev = links[0].fire('click');
-  assert.equal(ev.defaultPrevented, true, 'the page does not go there itself');
-  assert.deepEqual(p.links, [`https://github.com/owner/tools/tree/${SHA}`]);
+  assert.deepEqual([ev.defaultPrevented, p.links], [false, []], 'the page adds no opening of its own, which would open it a second time');
 });
 
 test('a box\'s answers: the main one filled, one that removes in red, two side by side', () => {
