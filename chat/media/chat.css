@@ -35,6 +35,87 @@ body.vscode-high-contrast {
   --fail: var(--vscode-errorForeground);
 }
 
+/* The page's design tokens, worked out from the theme's colours as the Claude Code panel's new look works out its
+   own: thin lines, the fill of a control and of your messages, the raised surface of a menu or dialog with its edge
+   and shadow, three inks for text, the main and quiet buttons, and the fills of added and removed lines. */
+:root {
+  --at-fg: var(--vscode-foreground);
+  --at-bg: var(--page-bg);
+  --at-hairline: color-mix(in srgb, var(--at-fg) 11%, transparent);
+  --at-hairline-strong: color-mix(in srgb, var(--at-fg) 19%, transparent);
+  --at-box-border: color-mix(in srgb, var(--at-fg) 14%, transparent);
+  --at-fill: color-mix(in srgb, var(--at-fg) 8%, transparent);
+  --at-fill-control: color-mix(in srgb, var(--at-fg) 10%, transparent);
+  --at-fill-hover: color-mix(in srgb, var(--at-fg) 14%, transparent);
+  --at-raised: oklab(from var(--at-bg) max(calc(l + 0.05), 0.195) a b);
+  --at-float-border: color-mix(in srgb, var(--at-fg) 16%, transparent);
+  --at-float-shadow: 0 0 0 1px rgb(0 0 0 / 0.28), 0 2px 6px rgb(0 0 0 / 0.24), 0 14px 36px rgb(0 0 0 / 0.44);
+  --at-ink-strong: oklab(from var(--at-fg) max(l, min(calc(l + 0.13), 0.95)) a b);
+  --at-ink-read: oklab(from var(--at-fg) max(l, min(calc(l + 0.07), 0.9)) a b);
+  --at-ink-quiet: color-mix(in oklab, var(--at-fg) 62%, var(--at-bg));
+  --at-main-button-fill: var(--vscode-button-background);
+  --at-main-button-text: var(--vscode-button-foreground);
+  --at-main-button-hover: var(--vscode-button-hoverBackground);
+  --at-quiet-button-fill: var(--vscode-button-secondaryBackground, transparent);
+  --at-quiet-button-text: var(--vscode-button-secondaryForeground, var(--at-fg));
+  --at-quiet-button-hover: var(--vscode-button-secondaryHoverBackground, var(--at-fill-hover));
+  --at-quiet-button-border: var(--at-hairline-strong);
+  --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b);
+  --at-slider-fill: oklab(from var(--vscode-button-background) max(l, 0.5) a b);
+  --at-diff-add-bg: rgb(from var(--vscode-diffEditor-insertedTextBackground, #9ccc2c33) r g b / calc(alpha * 0.6));
+  --at-diff-del-bg: rgb(from var(--vscode-diffEditor-removedTextBackground, #ff000033) r g b / max(calc(alpha * 0.45), 0.1));
+  --at-radius: 12px;
+}
+/* A light theme's inks go darker rather than lighter, its raised surface is paler than the page, and its shadows
+   lighter. */
+body.vscode-light {
+  --at-fill: color-mix(in srgb, var(--at-fg) 6%, transparent);
+  --at-fill-control: color-mix(in srgb, var(--at-fg) 7%, transparent);
+  --at-fill-hover: color-mix(in srgb, var(--at-fg) 11%, transparent);
+  --at-raised: color-mix(in srgb, white 40%, var(--at-bg));
+  --at-float-shadow: 0 1px 3px rgb(0 0 0 / 0.07), 0 12px 32px rgb(0 0 0 / 0.14);
+  --at-ink-strong: oklab(from var(--at-fg) min(l, max(calc(l - 0.08), 0.17)) a b);
+  --at-ink-read: oklab(from var(--at-fg) min(l, max(calc(l - 0.04), 0.24)) a b);
+  --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b);
+  --at-slider-fill: oklab(from var(--vscode-button-background) min(l, 0.56) a b);
+}
+/* High contrast themes draw every edge with their contrast border and fill nothing. */
+body.vscode-high-contrast {
+  --at-hairline: var(--vscode-contrastBorder);
+  --at-hairline-strong: var(--vscode-contrastBorder);
+  --at-box-border: var(--vscode-contrastBorder);
+  --at-fill: transparent;
+  --at-fill-control: transparent;
+  --at-fill-hover: transparent;
+  --at-raised: var(--at-bg);
+  --at-float-border: var(--vscode-contrastBorder);
+  --at-float-shadow: none;
+  --at-ink-strong: var(--at-fg);
+  --at-ink-read: var(--at-fg);
+  --at-quiet-button-fill: transparent;
+  --at-quiet-button-border: var(--vscode-contrastBorder);
+  --at-accent: var(--vscode-focusBorder);
+  --at-diff-add-bg: transparent;
+  --at-diff-del-bg: transparent;
+}
+/* The lines and fills the page's rules already use, from the tokens. */
+body:not([data-agent="Codex"]) {
+  --line: var(--at-hairline);
+  --rule: var(--at-box-border);
+  --box-edge: var(--at-box-border);
+  --pill: var(--at-fill-control);
+  --pill-hover: var(--at-fill-hover);
+}
+/* A Codex page follows Codex's own panel (codex-*.css): the tokens give the colours its rules had before. */
+body[data-agent="Codex"] {
+  --at-raised: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  --at-float-border: var(--rule);
+  --at-float-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+  --at-quiet-button-border: var(--vscode-button-border, transparent);
+  --at-diff-add-bg: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2));
+  --at-diff-del-bg: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2));
+}
+
 html, body {
   height: 100%;
 }
@@ -61,20 +142,20 @@ button {
   cursor: pointer;
 }
 button.primary {
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
 }
 button.primary:hover {
-  background: var(--vscode-button-hoverBackground);
+  background: var(--at-main-button-hover);
 }
 /* A theme can give a secondary button no fill and draw it by its border alone, as Dark Modern does. */
 button.secondary {
-  border: 1px solid var(--vscode-button-border, transparent);
-  background: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
+  border: 1px solid var(--at-quiet-button-border);
+  background: var(--at-quiet-button-fill);
+  color: var(--at-quiet-button-text);
 }
 button.secondary:hover {
-  background: var(--vscode-button-secondaryHoverBackground);
+  background: var(--at-quiet-button-hover);
 }
 button:disabled {
   opacity: 0.5;
@@ -835,11 +916,11 @@ body.vscode-high-contrast .md pre {
   flex-direction: column;
   min-width: 200px;
   padding: 4px 0;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--at-float-border);
   border-radius: 6px;
-  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  background: var(--at-raised);
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
-  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+  box-shadow: var(--at-float-shadow);
 }
 .copy-menu[hidden] {
   display: none;
@@ -3513,9 +3594,9 @@ body[data-agent="Codex"] .ring-label:not(:empty) {
   overflow-y: auto;
   margin-bottom: 7px;
   padding: 4px 0;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--at-float-border);
   border-radius: 6px;
-  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  background: var(--at-raised);
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
 }
 #menu .menu-item {
@@ -3526,11 +3607,11 @@ body[data-agent="Codex"] .ring-label:not(:empty) {
   max-width: min(100%, 480px);
   margin-bottom: 4px;
   padding: 4px 0;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--at-float-border);
   border-radius: 6px;
-  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  background: var(--at-raised);
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
-  box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+  box-shadow: var(--at-float-shadow);
 }
 .model-filter {
   display: block;
@@ -3695,11 +3776,11 @@ body.vscode-high-contrast .menu-item.active {
   max-width: 100%;
   box-sizing: border-box;
   padding: 8px;
-  background: var(--vscode-editorWidget-background);
+  background: var(--at-raised);
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
-  border: 1px solid var(--rule);
+  border: 1px solid var(--at-float-border);
   border-radius: 6px;
-  box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.35));
+  box-shadow: var(--at-float-shadow);
 }
 #infoBox {
   right: 0;
@@ -3751,11 +3832,11 @@ body.vscode-high-contrast .menu-item.active {
   overflow-y: auto;
   box-sizing: border-box;
   padding: 4px 0;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--at-float-border);
   border-radius: 6px;
-  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  background: var(--at-raised);
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
-  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+  box-shadow: var(--at-float-shadow);
 }
 #subMenu:focus {
   outline: none;
@@ -3783,11 +3864,11 @@ body.vscode-high-contrast .menu-item.active {
   overflow-y: auto;
   box-sizing: border-box;
   padding: 8px 12px;
-  border: 1px solid var(--vscode-editorHoverWidget-border, var(--rule));
+  border: 1px solid var(--at-float-border);
   border-radius: 6px;
-  background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background));
+  background: var(--at-raised);
   color: var(--vscode-editorHoverWidget-foreground, var(--vscode-editorWidget-foreground, var(--vscode-foreground)));
-  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+  box-shadow: var(--at-float-shadow);
   font-size: var(--small);
   line-height: 1.5;
 }
@@ -4326,10 +4407,10 @@ button.ctx-compact {
   min-width: 0;
 }
 .diff-row.d-add {
-  background: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2));
+  background: var(--at-diff-add-bg);
 }
 .diff-row.d-del {
-  background: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2));
+  background: var(--at-diff-del-bg);
 }
 .d-add .diff-sign, .n-add {
   color: var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-charts-green, #81b88b));

@@ -50,11 +50,11 @@
   width: max-content;
   max-width: 280px;
   padding: 6px 8px;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--at-float-border);
   border-radius: 6px;
-  background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background));
+  background: var(--at-raised);
   color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
-  box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+  box-shadow: var(--at-float-shadow);
   white-space: normal;
   line-height: 1.4;
 }
@@ -135,11 +135,11 @@
   margin: 16px;
   padding: 16px;
   overflow: hidden;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--at-float-border);
   border-radius: 8px;
-  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  background: var(--at-raised);
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
-  box-shadow: 0 8px 24px var(--vscode-widget-shadow, transparent);
+  box-shadow: var(--at-float-shadow);
   outline: none;
   user-select: text;
 }
@@ -446,14 +446,22 @@
 .cl-action {
   flex: none;
   padding: 3px 10px;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--at-quiet-button-border);
   border-radius: 4px;
+  background: var(--at-quiet-button-fill);
+  color: var(--at-quiet-button-text);
   cursor: pointer;
 }
+.cl-action:hover:not(:disabled) {
+  background: var(--at-quiet-button-hover);
+}
 .cl-action.primary {
-  border-color: var(--vscode-button-background);
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
+  border-color: var(--at-main-button-fill);
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+}
+.cl-action.primary:hover:not(:disabled) {
+  background: var(--at-main-button-hover);
 }
 .cl-action:disabled {
   opacity: 0.5;
@@ -494,11 +502,11 @@ button.cl-skill-state:hover:not(:disabled) {
   min-width: 240px;
   margin-top: 2px;
   padding: 4px;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--at-float-border);
   border-radius: 6px;
-  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  background: var(--at-raised);
   color: var(--vscode-menu-foreground, var(--vscode-foreground));
-  box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+  box-shadow: var(--at-float-shadow);
 }
 .cl-menu-item {
   display: flex;
@@ -578,10 +586,10 @@ button.cl-skill-state:hover:not(:disabled) {
   box-sizing: border-box;
   width: min(400px, calc(100% - 32px));
   padding: 16px;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--at-float-border);
   border-radius: 8px;
-  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
-  box-shadow: 0 8px 24px var(--vscode-widget-shadow, transparent);
+  background: var(--at-raised);
+  box-shadow: var(--at-float-shadow);
 }
 .cl-subtitle {
   margin: 0 0 8px;
