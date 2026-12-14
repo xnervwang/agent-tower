@@ -42,6 +42,10 @@ body.cx-tl #log .tool.cx-call .tool-name {
 body.cx-tl #log .tool.cx-call .tool-summary {
   color: var(--muted);
 }
+/* In a group, an MCP call is named by its tool: the group's line names the server. */
+body.cx-tl #log .tool.cx-mcp.cx-in-group .tool-name {
+  display: none;
+}
 body.cx-tl #log .tool.cx-call:hover .tool-name,
 body.cx-tl #log .tool.cx-call:hover .tool-summary {
   color: var(--vscode-foreground);
@@ -180,4 +184,202 @@ body.cx-tl #log .day-line {
 .msg.reply:hover .cx-reply-time,
 .msg.reply:focus-within .cx-reply-time {
   opacity: 1;
+}
+
+/* A request waiting for an answer takes the message box's place, as on Codex's page: the box is put away meanwhile.
+   What it asks heads it in small grey words with its icon (Terminal), its question under them, the command in a box,
+   and at the bottom right Deny with Esc and Allow once with Enter, whose ⌄ lists the numbered answers; a question's
+   options are numbered, and Skip with Esc stands where Cancel was. */
+body.cx-tl.cx-request-open #composer {
+  display: none;
+}
+body.cx-tl .cx-asking > .meta,
+body.cx-tl .cx-asking .prompt-hint,
+body.cx-tl .cx-asking .q-self,
+body.cx-tl .permission.cx-asking > .perm-actions {
+  display: none;
+}
+body.cx-tl .permission.cx-asking .perm-fold {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+body.cx-tl .permission.cx-asking .perm-title {
+  flex-direction: column;
+  gap: 4px;
+  font-size: 1em;
+}
+body.cx-tl .permission.cx-asking .perm-title .perm-label {
+  font-weight: normal;
+  font-size: var(--small);
+  color: var(--muted);
+}
+body.cx-tl .permission.cx-asking .perm-title .tool-name {
+  font-weight: normal;
+}
+body.cx-tl .permission.cx-asking .perm-what.mono {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-family: var(--mono);
+  background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent);
+}
+.cx-req-acts {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.cx-req-acts[hidden] {
+  display: none;
+}
+.cx-req-deny, .cx-q-skip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+}
+.cx-req-split {
+  display: inline-flex;
+  align-items: stretch;
+}
+.cx-req-allow, .cx-req-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+.cx-req-allow {
+  padding: 3px 10px;
+  border-radius: 999px 0 0 999px;
+}
+.cx-req-more {
+  padding: 3px 6px;
+  border-radius: 0 999px 999px 0;
+  border-left: 1px solid color-mix(in srgb, var(--vscode-button-foreground) 25%, transparent);
+}
+.cx-req-allow:hover, .cx-req-more:hover {
+  background: var(--vscode-button-hoverBackground, var(--vscode-button-background));
+}
+.cx-req-more[hidden] + *, .cx-req-split:has(.cx-req-more[hidden]) .cx-req-allow {
+  border-radius: 999px;
+}
+.cx-key {
+  padding: 0 4px;
+  font-family: inherit;
+  font-size: 0.85em;
+  line-height: 1.4;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.cx-req-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+.cx-req-menu[hidden] {
+  display: none;
+}
+.cx-req-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  text-align: left;
+  border-radius: 6px;
+}
+.cx-req-item:hover, .cx-req-item:focus-visible {
+  background: var(--vscode-list-hoverBackground);
+}
+.cx-req-n {
+  min-width: 1em;
+  color: var(--muted);
+}
+.cx-req-info {
+  margin-left: auto;
+  color: var(--muted);
+}
+body.cx-tl .question.cx-asking .q-field {
+  counter-reset: cx-option;
+}
+body.cx-tl .question.cx-asking .q-option {
+  counter-increment: cx-option;
+}
+body.cx-tl .question.cx-asking .q-option > input {
+  display: none;
+}
+body.cx-tl .question.cx-asking .q-option::before {
+  content: counter(cx-option) '.';
+  min-width: 1.4em;
+  color: var(--muted);
+}
+body.cx-tl .question.cx-asking .q-option:has(> input:checked) {
+  border-color: var(--vscode-focusBorder);
+}
+body.cx-tl .question.cx-asking .perm-actions {
+  flex-direction: row;
+  justify-content: flex-end;
+}
+body.cx-tl .question.cx-asking .perm-actions > button {
+  width: auto;
+}
+
+/* A model changed between turns, or a request routed to another model: its words centred on a line across the log,
+   with an ⓘ whose tip says more. */
+body.cx-tl #log .tool.other.cx-divider > .tool-head,
+body.cx-tl #log .tool.other.cx-divider > .tool-body {
+  display: none;
+}
+.cx-divider-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92em;
+  color: var(--muted);
+}
+.cx-divider-line::before, .cx-divider-line::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.cx-divider-info {
+  display: inline-flex;
+  cursor: default;
+}
+.cx-divider-info .codicon {
+  font-size: 13px;
+}
+
+/* A tip drawn over the page, as Codex's page draws its own, in place of the browser's. */
+.cx-tip {
+  position: fixed;
+  z-index: 100;
+  max-width: 360px;
+  padding: 5px 8px;
+  font-size: var(--small);
+  color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
+  background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background));
+  border: 1px solid var(--vscode-editorHoverWidget-border, var(--rule));
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  white-space: pre-line;
+}
+.cx-tip[hidden] {
+  display: none;
 }

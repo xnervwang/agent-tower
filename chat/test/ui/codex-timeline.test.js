@@ -209,3 +209,32 @@ test('the page loads codex-timeline.js and its styles, and draws with it on a Co
   assert.match(CSS, /^body\.cx-tl #log \.tl::before,\nbody\.cx-tl #log \.tl::after \{\n  display: none;/m);
   assert.match(CSS, /\.cx-work-out,\n\.cx-group-out,\n\.cx-rep-out \{\n  display: none !important;/);
 });
+
+test("a request's answers are laid out as on Codex's page: Deny, Allow once, and every answer but Deny under its ⌄, numbered", () => {
+  const b = CT.requestButtons([{ id: 'accept', label: 'Allow once' }, { id: 'acceptWithExecpolicyAmendment', label: 'Allow similar commands' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Deny and stop the turn' }]);
+  assert.equal(b.allow.id, 'accept');
+  assert.equal(b.deny.id, 'decline');
+  assert.deepEqual(b.menu.map((c) => `${c.key} ${c.label}`), ['1 Allow once', '2 Allow similar commands', '4 Deny and stop the turn'], 'each keeps the number its key answers it by');
+  const common = CT.requestButtons([{ id: 'allowOnce', label: 'Allow once' }, { id: 'allowSession', label: 'Allow in this project' }, { id: 'deny', label: 'Deny' }]);
+  assert.deepEqual([common.allow.id, common.deny.id], ['allowOnce', 'deny']);
+  assert.equal(CT.headedRequest({ heading: 'Internet access', title: 'Connect to the internet?', summary: 'network' }), true, 'a request headed by its heading and question draws no summary');
+  assert.equal(CT.headedRequest({ heading: 'Terminal', title: 'Write the summary next to the project.', command: 'touch a' }), false, "a command's request shows its command");
+});
+
+test('a model change and a rerouted request are lines across the log with their tip', () => {
+  assert.deepEqual(CT.dividerOf({ otherKind: 'modelChanged', title: 'Model changed from GPT-6.2 Sol to GPT-5.5.' }), { text: 'Model changed from GPT-6.2 Sol to GPT-5.5.', tip: CT.MODEL_CHANGE_TIP });
+  assert.equal(CT.MODEL_CHANGE_TIP, 'Switching models mid-chat may affect response quality and compact context');
+  assert.deepEqual(CT.dividerOf({ otherKind: 'model/rerouted', title: 'Your request was routed to GPT-5.2.', text: 'Heads up, your request was re-routed.' }),
+    { text: 'Your request was routed to GPT-5.2.', tip: 'Heads up, your request was re-routed.' });
+  assert.equal(CT.dividerOf({ otherKind: 'warning', title: 'x' }), null);
+});
+
+test('on a Codex page a waiting request takes the message box\'s place, and its keys are Codex\'s', () => {
+  assert.match(PAGE, /if \(CT && \(item\.kind === 'permission' \|\| item\.kind === 'question'\)\) CT\.paintRequest\(entry, item\);/);
+  assert.match(PAGE, /menuOpen: \(\) => !!menu/);
+  assert.match(CSS, /body\.cx-tl\.cx-request-open #composer \{\n  display: none;/);
+  assert.match(CSS, /body\.cx-tl \.cx-asking \.q-self,/, 'the line counting down to the agent answering by itself is not drawn');
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /deps\.api\.postMessage\(\{ type: 'question', requestId: entry\.item\.requestId, action: 'decline', values: \{\} \}\);/, 'Skip answers with nothing');
+  assert.match(SRC, /if \(entry\.cxDeny && !entry\.cxDeny\.hidden\) \{ e\.preventDefault\(\); entry\.cxDeny\.click\(\); return; \}/, 'Esc denies');
+});

@@ -661,6 +661,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <script src="${media('codex-composer.js')}"></script>
 <script src="${media('page-extras.js')}"></script>
 <script src="${media('goal-bar.js')}"></script>
+<script src="${media('codex-timeline.js')}"></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
@@ -669,7 +670,6 @@ ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('agent-own.js')}"></script>
 <script src="${media('codex-turn.js')}"></script>
 <script src="${media('asks.js')}"></script>
-<script src="${media('codex-timeline.js')}"></script>
 <script src="${media('chat.js')}"></script>
 <script src="${rows('session-row.js')}"></script>
 <script src="${media('history-list.js')}"></script>

@@ -352,6 +352,37 @@
      show. */
   const otherDetailShown = (item) => !(item && REVIEW_KIND.test(String(item.otherKind || '')));
 
+  /* The rows Codex's page draws as a line across the log with its words in the middle and an ⓘ, whose tip says more: a
+     model changed between turns, and a request routed to another model (with Codex's warning when it says why). */
+  const MODEL_CHANGE_TIP = 'Switching models mid-chat may affect response quality and compact context';
+  function dividerOf(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    const title = String(it.title || '').trim();
+    if (it.otherKind === 'modelChanged') return { text: title, tip: MODEL_CHANGE_TIP };
+    if (it.otherKind === 'model/rerouted') return { text: title, tip: String(it.text || '').trim() };
+    return null;
+  }
+
+  /* ---------- requests, in the place of the message box ---------- */
+
+  /* Answers of a permission request that deny it, the one Deny sends first. */
+  const DENIES = ['decline', 'deny'];
+  const STOPS = ['cancel'];
+  /*
+   * How Codex's page lays out a request's answers: { allow, deny, menu }, `allow` the answer of the main button (Allow
+   * once), `deny` the one Deny sends (Esc), and `menu` every answer but Deny, numbered in Codex's order, which the
+   * button's ⌄ lists. `choices` are [{ id, label }] in the request's order.
+   */
+  function requestButtons(choices) {
+    const list = (Array.isArray(choices) ? choices : []).filter((c) => c && c.id);
+    const deny = list.find((c) => DENIES.includes(c.id)) || null;
+    const allow = list.find((c) => !DENIES.includes(c.id) && !STOPS.includes(c.id)) || null;
+    const menu = list.filter((c) => c !== deny).map((c) => ({ ...c, key: String(list.indexOf(c) + 1) }));
+    return { allow, deny, menu };
+  }
+  /* Whether a request is headed in Codex's words (its heading and its question), which then says all a summary would. */
+  const headedRequest = (req) => !!(req && String(req.heading || '').trim() && String(req.title || '').trim() && !String(req.command || '').trim());
+
   /* ---------- the page part ---------- */
 
   /*
@@ -408,6 +439,9 @@
       /* The row says what it does; its state word and line count are Codex's card's, not the row's. */
       if (entry.state && !entry.state.classList.contains('declined') && !item.change) put(entry.state, '');
       if (entry.exit) entry.exit.hidden = true;
+      /* The row's tips are drawn over the page, as Codex's page draws its own. */
+      tip(entry.head, entry.head.getAttribute('title') || entry.head.dataset.tip || '');
+      tip(entry.summary, entry.summary.getAttribute('title') || entry.summary.dataset.tip || '');
       /* A command's card opens on the line it ran, as Codex's Shell card: `$ <command>`. chat.js keeps the text it
          shows for the call's input by the input it came from, so the line goes there, and an open card shows it now. */
       if (shell && !(w && w.icon === ICONS.explore) && entry.inPre) {
@@ -417,10 +451,179 @@
         if (entry.open && entry.inShown !== line) { entry.inShown = line; entry.inPre.textContent = line; }
       }
     }
-    /* An other row's detail, which chat.js shows as it is: none for automatic review. */
+    /* An other row's detail, which chat.js shows as it is: none for automatic review. A model change or a rerouted
+       request is a line across the log with an ⓘ. */
     function paintOther(entry, item) {
-      if (!entry || !entry.detailBox || otherDetailShown(item)) return;
-      entry.detailBox.hidden = true;
+      if (!entry || !entry.el) return;
+      if (entry.detailBox && !otherDetailShown(item)) entry.detailBox.hidden = true;
+      const d = dividerOf(item);
+      entry.el.classList.toggle('cx-divider', !!d);
+      if (!d) { if (entry.cxDivider) entry.cxDivider.hidden = true; return; }
+      if (!entry.cxDivider) {
+        entry.cxDivider = el('div', 'cx-divider-line');
+        entry.cxDividerText = el('span', 'cx-divider-text');
+        entry.cxDividerInfo = el('span', 'cx-divider-info');
+        entry.cxDividerInfo.append(icon('info'));
+        entry.cxDivider.append(entry.cxDividerText, entry.cxDividerInfo);
+        entry.el.append(entry.cxDivider);
+      }
+      entry.cxDivider.hidden = false;
+      put(entry.cxDividerText, d.text);
+      entry.cxDividerInfo.hidden = !d.tip;
+      tip(entry.cxDividerInfo, d.tip);
+      if (entry.head) { entry.head.removeAttribute('title'); }
+      if (entry.summary) entry.summary.removeAttribute('title');
+    }
+
+    /* ---- requests, in the place of the message box ---- */
+
+    function key(label, cls) {
+      const k = el('kbd', `cx-key${cls ? ` ${cls}` : ''}`, label);
+      k.setAttribute('aria-hidden', 'true');
+      return k;
+    }
+    /* Draws an open permission request as Codex's page draws it in the message box's place: what it asks, then Deny
+       (Esc) and Allow once (Enter) with ⌄, which lists every answer but Deny, numbered. The answers' buttons carry the
+       same decisions as chat.js's own, so its click on the log answers them. */
+    function paintPermission(entry, item) {
+      const open = !item.decision && !entry.sent;
+      const req = item.request || {};
+      const choices = (entry.decide || []).filter((b) => b && b.dataset && b.dataset.decision).map((b) => ({ id: b.dataset.decision, label: b.textContent.trim(), title: b.title || '' }));
+      const b = requestButtons(choices);
+      if (!entry.cxActs) {
+        entry.cxActs = el('div', 'cx-req-acts');
+        entry.cxDeny = el('button', 'cx-req-deny secondary');
+        entry.cxDeny.type = 'button';
+        entry.cxAllow = el('button', 'cx-req-allow primary');
+        entry.cxAllow.type = 'button';
+        entry.cxMore = el('button', 'cx-req-more primary');
+        entry.cxMore.type = 'button';
+        entry.cxMore.setAttribute('aria-label', 'Approval options');
+        entry.cxMore.setAttribute('aria-haspopup', 'menu');
+        entry.cxMore.append(icon('chevron-down'));
+        entry.cxMenu = el('div', 'cx-req-menu');
+        entry.cxMenu.setAttribute('role', 'menu');
+        entry.cxMenu.hidden = true;
+        const split = el('span', 'cx-req-split');
+        split.append(entry.cxAllow, entry.cxMore);
+        entry.cxActs.append(entry.cxDeny, split, entry.cxMenu);
+        entry.cxMore.addEventListener('click', (e) => {
+          e.stopPropagation();
+          entry.cxMenu.hidden = !entry.cxMenu.hidden;
+          entry.cxMore.setAttribute('aria-expanded', entry.cxMenu.hidden ? 'false' : 'true');
+        });
+        (entry.actions || entry.el).after(entry.cxActs);
+      }
+      const label = (node, words, k) => { node.replaceChildren(el('span', 'cx-req-label', words), key(k)); };
+      entry.cxDeny.hidden = !b.deny;
+      if (b.deny) { entry.cxDeny.dataset.decision = b.deny.id; entry.cxDeny.dataset.request = item.requestId || ''; label(entry.cxDeny, 'Deny', 'Esc'); }
+      entry.cxAllow.hidden = !b.allow;
+      if (b.allow) { entry.cxAllow.dataset.decision = b.allow.id; entry.cxAllow.dataset.request = item.requestId || ''; label(entry.cxAllow, b.allow.label, '⏎'); }
+      const menuKey = JSON.stringify(b.menu.map((c) => [c.id, c.label, c.key]));
+      if (entry.cxMenuKey !== menuKey) {
+        entry.cxMenuKey = menuKey;
+        entry.cxMenu.replaceChildren(...b.menu.map((c) => {
+          const row = el('button', 'cx-req-item');
+          row.type = 'button';
+          row.setAttribute('role', 'menuitem');
+          row.dataset.decision = c.id;
+          row.dataset.request = item.requestId || '';
+          row.append(el('span', 'cx-req-n', c.key), el('span', 'cx-req-label', c.label));
+          if (c.title) { const i = el('span', 'cx-req-info'); i.append(icon('info')); tip(i, c.title); row.append(i); }
+          return row;
+        }));
+      }
+      entry.cxMore.hidden = b.menu.length < 2;
+      entry.cxActs.hidden = !open;
+      if (!open) entry.cxMenu.hidden = true;
+      entry.el.classList.toggle('cx-asking', open);
+      if (entry.path && !req.path) entry.path.hidden = true;
+      if (entry.what && headedRequest(req)) entry.what.hidden = true;
+      if (entry.fold) entry.fold.removeAttribute('title');
+    }
+    /* Draws an open question as Codex's page draws it in the message box's place: its options numbered, and Skip (Esc),
+       which answers it with nothing, in the place of Cancel, which would stop the turn. */
+    function paintQuestion(entry, item) {
+      const open = !item.decision && !entry.sent;
+      entry.el.classList.toggle('cx-asking', open);
+      if (!entry.cancel || !entry.actions) return;
+      if (!entry.cxSkip) {
+        entry.cxSkip = el('button', 'cx-q-skip secondary');
+        entry.cxSkip.type = 'button';
+        entry.cxSkip.append(el('span', 'cx-req-label', 'Skip'), key('Esc'));
+        entry.cxSkip.addEventListener('click', (e) => { e.stopPropagation(); skip(entry); });
+        entry.actions.prepend(entry.cxSkip);
+      }
+      entry.cancel.hidden = true;
+      entry.cxSkip.disabled = !open;
+    }
+    function skip(entry) {
+      if (!entry || !entry.item || entry.item.decision || entry.sent || !deps.api) return;
+      entry.sent = true;
+      if (entry.submit) entry.submit.disabled = true;
+      if (entry.cxSkip) entry.cxSkip.disabled = true;
+      deps.api.postMessage({ type: 'question', requestId: entry.item.requestId, action: 'decline', values: {} });
+    }
+    function paintRequest(entry, item) {
+      if (!entry || !entry.el || !item) return;
+      if ((item.kind === 'permission' || entry.approvalCard) && entry.decide) paintPermission(entry, item);
+      else if (item.kind === 'question') paintQuestion(entry, item);
+    }
+    /* The request waiting in the message box's place, the latest one shown. */
+    function openRequest() {
+      const entries = typeof deps.entries === 'function' ? deps.entries() : [];
+      for (let i = entries.length - 1; i >= 0; i--) {
+        const e = entries[i];
+        if (e && e.el && e.el.classList.contains('cx-asking') && e.el.isConnected && !e.el.hidden) return e;
+      }
+      return null;
+    }
+    /* Esc denies the request or skips the question, and Enter allows a request once, as on Codex's page; not while a
+       list is open over the message box, and Enter not in a text box. */
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', (e) => {
+        if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key !== 'Escape' && e.key !== 'Enter') return;
+        if (typeof deps.menuOpen === 'function' && deps.menuOpen()) return;
+        const entry = openRequest();
+        if (!entry) return;
+        const typing = !!(e.target && e.target.closest && e.target.closest('input, textarea, [contenteditable="true"]'));
+        if (e.key === 'Escape') {
+          if (entry.cxMenu && !entry.cxMenu.hidden) { e.preventDefault(); entry.cxMenu.hidden = true; return; }
+          if (entry.cxDeny && !entry.cxDeny.hidden) { e.preventDefault(); entry.cxDeny.click(); return; }
+          if (entry.cxSkip) { e.preventDefault(); skip(entry); }
+          return;
+        }
+        if (!typing && entry.cxAllow && !entry.cxAllow.hidden && !entry.cxActs.hidden) { e.preventDefault(); entry.cxAllow.click(); }
+      }, true);
+    }
+
+    /* ---- tips drawn over the page, in place of the browser's own ---- */
+
+    let tipBox = null;
+    function tip(node, text) {
+      if (!node) return;
+      node.removeAttribute('title');
+      if (text) node.dataset.tip = text; else delete node.dataset.tip;
+    }
+    function showTip(node) {
+      if (!tipBox) { tipBox = el('div', 'cx-tip'); tipBox.setAttribute('role', 'tooltip'); document.body.append(tipBox); }
+      tipBox.textContent = node.dataset.tip;
+      tipBox.hidden = false;
+      const at = node.getBoundingClientRect();
+      const w = tipBox.offsetWidth;
+      const h = tipBox.offsetHeight;
+      tipBox.style.left = `${Math.max(6, Math.min(at.left, window.innerWidth - w - 6))}px`;
+      tipBox.style.top = `${at.bottom + 6 + h > window.innerHeight - 6 ? Math.max(6, at.top - h - 6) : at.bottom + 6}px`;
+    }
+    const hideTip = () => { if (tipBox) tipBox.hidden = true; };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('mouseover', (e) => {
+        const node = e.target && e.target.closest ? e.target.closest('[data-tip]') : null;
+        if (node && node.dataset.tip) showTip(node); else hideTip();
+      });
+      document.addEventListener('mouseleave', hideTip);
+      document.addEventListener('scroll', hideTip, true);
     }
     /* A reasoning row's title. */
     function paintReasoning(entry, item) {
@@ -567,6 +770,9 @@
         if (anchor.previousElementSibling !== r.el) anchor.before(r.el);
       }
 
+      /* While a request waits in its place, the message box is put away, as on Codex's page. */
+      if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('cx-request-open', !!openRequest());
+
       for (const e of entries) {
         if (!e.acts || !e.item || e.item.kind !== 'text') continue;
         let t = timeOf.get(e);
@@ -582,9 +788,9 @@
       for (const e of entries) if (e && e.item && e.item.kind === 'tool' && e.item.state === 'running' && e.head) paintTool(e, e.item);
     }
 
-    return { paintTool, paintOther, paintReasoning, paintTimeline, tick, clockName };
+    return { paintTool, paintOther, paintReasoning, paintRequest, paintTimeline, tick, clockName };
   }
 
   return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, exploreWords, callWords, clockName, reasoningTitle,
-    workFolds, workedWords, groupRole, groupLabel, activityGroups, repeatRuns, otherDetailShown, create };
+    workFolds, workedWords, groupRole, groupLabel, activityGroups, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP, requestButtons, headedRequest, create };
 }));
