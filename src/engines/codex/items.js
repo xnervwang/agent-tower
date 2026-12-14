@@ -20,6 +20,12 @@
  *                              nothing. `path` is relative to the conversation's folder when the file is in it.
  *   diffTitleOf(files)         the one line of such a row, for the live one (src/engines/codex/native.js) as for a
  *                              replayed one.
+ *   generatedImageOf(item)     the image an imageGeneration item made, as Codex's own page shows it: { path } for the
+ *                              file Codex saved it to, else { url } for the image the item carries inline, a data URL
+ *                              of the kind its data begins with (PNG when it says none), up to IMAGE_URL_MAX; null for
+ *                              one with neither, as one running or failed has.
+ *   imageFailureOf(item)       why it made none, as that page says it (the image limit, failed, timed out, stopped), ''
+ *                              for one that made it.
  *   indexName(codexHome, id)   the name session_index.jsonl gives thread `id`, or ''; named(thread, codexHome) the
  *                              Thread with that name when Codex gave it none.
  *   mcpOf(server, tool, appContext)   an MCP call's names as Codex's own page shows them: { server, tool, serverTitle,
@@ -193,6 +199,42 @@ function turnChangesOf(items, cwd) {
   return files.length ? { files, diff: `${texts.join('\n')}\n` } : null;
 }
 
+/* The largest image an image generation gives inline that the page is given as a data URL: about 8 MiB of data. */
+const IMAGE_URL_MAX = 11 * 1024 * 1024;
+/* A base64 image's kind, from how its data begins; Codex's own page takes PNG for any it does not name. */
+const IMAGE_KINDS = [['/9j/', 'image/jpeg'], ['iVBOR', 'image/png'], ['R0lGOD', 'image/gif'], ['UklGR', 'image/webp']];
+
+function generatedImageOf(item) {
+  if (!item || item.type !== 'imageGeneration') return null;
+  const saved = typeof item.savedPath === 'string' ? item.savedPath.trim() : '';
+  if (saved) return { path: saved };
+  const raw = typeof item.result === 'string' ? item.result.trim() : '';
+  if (!raw || raw.length > IMAGE_URL_MAX) return null;
+  if (/^data:image\/[\w.+-]+;base64,/i.test(raw)) return { url: raw };
+  const data = raw.replace(/\s+/g, '');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return null;
+  const kind = (IMAGE_KINDS.find(([head]) => data.startsWith(head)) || [null, 'image/png'])[1];
+  return { url: `data:${kind};base64,${data}` };
+}
+
+/* Why an image generation made no image, in the words of Codex's own page, '' for one that made it. */
+function imageFailureOf(item) {
+  const f = item && item.failure;
+  if (f && typeof f === 'object') {
+    if (f.type === 'usageLimitExceeded') {
+      const at = Number(f.resetsAt) > 0 ? new Date(Number(f.resetsAt) * 1000) : null;
+      return `You’ve reached your image creation limit. Try again ${at ? `at ${at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : 'later'}`;
+    }
+    return String(f.message || f.type || 'Image generation failed');
+  }
+  if (typeof f === 'string' && f.trim()) return f.trim();
+  const st = String((item && item.status) || '');
+  if (/timed?_?out/i.test(st)) return 'Image generation timed out';
+  if (/^(stopped|cancel+ed|interrupted|aborted)$/i.test(st)) return 'Image generation stopped';
+  if (/^(failed|error|errored)$/i.test(st)) return 'Image generation failed';
+  return '';
+}
+
 function diffTitleOf(files) {
   if (!files.length) return 'No changes in this turn';
   const add = files.reduce((n, f) => n + f.added, 0);
@@ -358,4 +400,4 @@ function create(api) {
 }
 
 module.exports = { create, commandActionsOf, planUpdatesOf, turnChangesOf, diffTitleOf, shortPath, todosOf, indexName, named, mcpOf, learnMcp, titleOf,
-  readMcpNames, waitMcpNames, MAX_BYTES };
+  readMcpNames, waitMcpNames, generatedImageOf, imageFailureOf, MAX_BYTES, IMAGE_URL_MAX };

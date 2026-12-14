@@ -289,10 +289,13 @@ function toolResultOf(item) {
       const structured = item.result && item.result.structuredContent != null ? JSON.stringify(item.result.structuredContent) : '';
       return { id: call.id, content: clip(said || structured), isError: item.status === 'failed' };
     }
+    /* The content names the file Codex saved the image to, as the page draws it; `display.image` is the image as Codex's
+       own page shows it, the file or else the data the item carries inline (items.js generatedImageOf). */
     case 'imageGeneration': {
-      const failure = item.failure && typeof item.failure === 'object' ? String(item.failure.message || JSON.stringify(item.failure)) : String(item.failure || '');
+      const failure = items.imageFailureOf(item);
+      const image = failure ? null : items.generatedImageOf(item);
       return { id: call.id, content: clip([item.savedPath ? String(item.savedPath) : '', failure].filter(Boolean).join('\n')),
-        isError: item.status === 'failed' || !!failure };
+        isError: !!failure, ...(image ? { display: { image } } : {}) };
     }
     case 'dynamicToolCall':
       return { id: call.id, content: clip(contentText(item.contentItems)), isError: item.success === false };
@@ -341,9 +344,15 @@ const innerTurn = (turn) => !!(turn && turn.rootTurnId && turn.id && String(turn
  * One mapper per conversation. `solicited(turnId)`, when given, says whether the conversation asked for the turn Codex
  * starts; one it did not ask for, such as the next turn of an active goal, is marked unsolicited. `userMessage(text)`,
  * when given, hears each message of the user's that Codex reports in a turn, the one that began it as well as those
- * sent into it, also from another client; the prompt of a review is not one.
+ * sent into it, also from another client; the prompt of a review is not one. `shownMessage(item)`, when given, says
+ * whether the conversation gives the userMessage of such a message itself, as it does for those it sent; each one it
+ * does not, such as one another client sent into the turn, is given here, as Codex's own page draws every message of
+ * a turn. Without it the conversation gives them all.
+ *
+ * A turn's turnEnd lists its hook runs as `hookRuns` (native.js), each that finished in it, in order, the ones whose
+ * output is no row of their own too: Codex's own page keeps them for the turn's Hook stats.
  */
-function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = () => '', solicited = null, userMessage = null } = {}) {
+function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = () => '', solicited = null, userMessage = null, shownMessage = null } = {}) {
   const tracker = native.createTracker();
   const streamed = new Set();
   /* Reasoning items whose summary is streaming, and those whose own text streamed as the reasoning for want of one. */
@@ -354,6 +363,8 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
   const phases = new Map();
   /* Hook prompts already given, by item id: Codex reports one as started and again as completed. */
   const hooked = new Set();
+  /* The messages of the user's this mapper gave, by item id. */
+  const usersGiven = new Set();
   let planSeq = 0;
   let turnId = '';
   /* The turns Codex runs inside another, as a review runs inside the turn that asked for it. */
@@ -407,12 +418,20 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       /* The user's own message is the conversation's to give; the one of a review's own turn is the prompt Codex wrote
          for the review. Codex names the turn that asked for the review on that turn's items, so the turn running is
          the one that tells. */
-      case 'userMessage':
+      case 'userMessage': {
         if (phase !== 'completed') return;
         if (innerTurns.has(turnId) || innerTurns.has(String(itemTurn || ''))) {
           for (const ev of tracker.reviewPrompt(userInputOf(item.content).text, at)) emit(ev);
-        } else if (typeof userMessage === 'function') userMessage(userInputOf(item.content).text);
+          return;
+        }
+        const u = userInputOf(item.content);
+        if (typeof userMessage === 'function') userMessage(u.text);
+        if (typeof shownMessage === 'function' && !usersGiven.has(id) && !shownMessage(item)) {
+          usersGiven.add(id);
+          emit({ type: 'userMessage', text: u.text, at, ...(u.attachments.length ? { attachments: u.attachments } : {}), messageId: id });
+        }
         return;
+      }
       case 'plan':
       case 'enteredReviewMode':
       case 'exitedReviewMode':
@@ -448,11 +467,14 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         const reason = stopReasonOf(turn);
         const ev = { type: 'turnEnd', turnId: String(turn.id || turnId), reason, at };
         if (reason === 'error') ev.error = errorOf(turn.error);
+        const runs = tracker.hookRuns(ev.turnId);
+        if (runs.length) ev.hookRuns = runs;
         turnId = '';
         streamed.clear();
         phases.clear();
         called.clear();
         hooked.clear();
+        usersGiven.clear();
         emit(ev);
         return true;
       }
