@@ -1217,7 +1217,7 @@
       if (!TITLES[kind]) return;
       closeDialog();
       const cover = el('div', 'cl-cover');
-      const box = el('div', `cl-dialog-box${kind === 'hooks' ? ' cl-hooks-box' : kind === 'permissions' || kind === 'memory' ? ' cl-settings-box' : ''}`);
+      const box = el('div', `cl-dialog-box${kind === 'hooks' ? ' cl-hooks-box' : kind === 'permissions' || kind === 'memory' ? ' cl-settings-box' : kind === 'plugins' ? ' cl-plugins-box' : ''}`);
       /* The Memory dialog opened at its Instructions page is the panel's Instructions dialog. */
       const title = kind === 'memory' && page === 'instructions' ? 'Instructions' : TITLES[kind];
       box.setAttribute('role', 'dialog');

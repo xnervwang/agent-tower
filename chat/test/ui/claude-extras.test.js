@@ -1309,6 +1309,29 @@ test('a marketplace is added from the Marketplaces tab and removed after the pan
   assert.deepEqual(X.loadFailedBox(lost).buttons.map((b) => [b.label, b.primary]), [['Add marketplace again', true], ['Remove marketplace', false], ['Disable', false], ['Uninstall', false], ['Copy error', undefined]]);
 });
 
+test("the Plugins dialog is the panel's 600px, Add beside the marketplace box, and the question before a removal over the dialog's top, 378px wide, the name in the code font and the answers side by side", async () => {
+  const data = { installed: [], marketplaces: [{ name: 'm', source: 'directory', path: '/m' }], available: [] };
+  const p = openWith('plugins', data);
+  assert.ok(p.box().classList.contains('cl-plugins-box'));
+  byClass(p.box(), 'cl-tabs').querySelectorAll('.cl-tab').find((b) => b.dataset.tab === 'marketplaces').fire('click');
+  assert.deepEqual(byClass(p.box(), 'cl-market-add').childNodes.map((c) => c.className), ['cl-input cl-search cl-market-input', 'cl-action']);
+  p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.marketplace === 'm').querySelectorAll('.cl-icon-btn')
+    .find((b) => b.getAttribute('aria-label') === 'Remove marketplace m').fire('click');
+  p.answer({ ok: true, data });
+  await settle();
+  const ask = byClass(p.doc.body, 'cl-subbox');
+  assert.deepEqual(ask.childNodes.map((c) => c.className), ['cl-subtitle', 'cl-detail', 'cl-submessage', 'cl-subactions halves']);
+  assert.ok(byClass(byClass(ask, 'cl-subtitle'), 'cl-caution'), 'with the mark the name lines up with');
+  assert.match(CSS, /\.cl-dialog-box\.cl-plugins-box \{\n\s*width: min\(600px, calc\(100vw - 32px\)\);/);
+  assert.match(CSS, /\.cl-market-add \{\n\s*display: flex;\n\s*align-items: stretch;\n\s*gap: 8px;\n\s*margin-bottom: 12px;/);
+  assert.match(CSS, /\.cl-market-add > \.cl-market-input \{\n\s*flex: 1;\n\s*width: auto;\n\s*margin-bottom: 0;/);
+  assert.match(CSS, /\.cl-subcover \{[^}]*align-items: flex-start;/, 'not in the middle of the page');
+  assert.match(CSS, /\.cl-subbox \{\n\s*box-sizing: border-box;\n\s*width: min\(378px, calc\(100% - 48px\)\);\n\s*margin: 59px clamp\(24px, 8vw, 32px\) 0;\n\s*padding: 16px 8px 16px 16px;/);
+  assert.match(CSS, /\.cl-detail:not\(\.boxed\) \{\n\s*font-family: var\(--mono\);/);
+  assert.match(CSS, /\.cl-subbox:has\(> \.cl-subtitle > \.cl-caution\) > \.cl-detail:not\(\.boxed\) \{\n\s*padding-left: 22px;/);
+  assert.match(CSS, /\.cl-subactions\.halves \.cl-subbutton \{\n\s*flex: none;\n\s*width: auto;\n\s*min-width: 7em;\n\s*min-height: 28px;/, 'not stretched across the box');
+});
+
 test('the marketplace Agent Tower\'s work plan plugin comes from has no Remove, as removing it would uninstall that plugin and delete the plans', () => {
   const plan = { id: 'agent-work-plan@agent-tower', name: 'agent-work-plan', marketplace: 'agent-tower', scope: 'user', enabled: true, workPlan: true };
   const data = { installed: [plan], marketplaces: [{ name: 'agent-tower', source: 'directory', path: '/t' }, { name: 'm', source: 'directory', path: '/m' }], available: [] };
