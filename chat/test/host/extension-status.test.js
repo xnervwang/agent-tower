@@ -68,7 +68,8 @@ test('Show Status gets the Codex engine of the chat pages\' backend', async () =
   const codex = part.engine('codex');
   assert.ok(codex && typeof codex.statusRows === 'function', 'and the Codex engine is the one with statusRows()');
   const lines = await engineStatus.engineLines(part, { waitMs: 10000 });
-  assert.match(lines[0] || '', /^Codex program: /, 'its lines come first with the codex program');
+  assert.match(lines[0] || '', /^Claude Code: /, 'Claude Code\'s lines come first');
+  assert.match(lines.find((l) => l.startsWith('Codex')) || '', /^Codex program: /, 'then Codex\'s, first with the codex program');
   assert.ok(lines.includes(`Codex channel "Codex" (default): no app-server started in this window; it would run ${NO_CODEX} app-server with CODEX_HOME ${path.join(os.homedir(), '.codex')}`),
     'and say what the channel would start, since asking starts nothing');
   assert.strictEqual(part.engine('nothing'), null, 'an engine the backend has not loaded is null');
