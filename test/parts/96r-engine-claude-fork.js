@@ -20,6 +20,11 @@ const path = require('path');
  * appends its arguments and pid to FAKE_FORK_LOG, and the MCP servers its initialize request names; FAKE_STDERR is
  * written to its error output as it starts. Asked for a title (generate_session_title), it logs the description and
  * answers FAKE_TITLE, which it keeps in the transcript as Claude Code keeps a title it made, or no title without one.
+ * With FAKE_QUEUE it says, as Claude Code 2.1.346 does, when each message is queued, started, completed or cancelled
+ * (command_lifecycle), and takes back a queued one (cancel_async_message) or stops its turn for it (interrupt with
+ * send_now); the message `slow` takes a second and a half, or until it is stopped. The message `ask` asks to run a
+ * command (can_use_tool) and logs the answer. FAKE_SWITCHES makes the default model one whose thinking can be turned
+ * off and Ultracode available, and logs the requests that set them.
  */
 function forkingProgram() {
   const fs = require('fs');
@@ -44,17 +49,34 @@ function forkingProgram() {
   if (process.env.FAKE_STDERR) process.stderr.write(process.env.FAKE_STDERR);
   const out = (m) => process.stdout.write(`${JSON.stringify({ session_id: sessionId, ...m })}\n`);
   const model = 'claude-fake-1';
+  let ultracode = false;
   let seq = 0;
   const queue = [];
-  let running = false, ended = false;
-  const turn = (m) => {
+  let running = false, ended = false, stopNow = null, asking = null;
+  const lifecycle = (uuid, state) => { if (process.env.FAKE_QUEUE) out({ type: 'command_lifecycle', command_uuid: uuid, state }); };
+  const turn = async (m) => {
     const text = (m.message.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
     if (!copied) { for (const r of chain) write(r); copied = true; }
     const now = new Date().toISOString();
     write({ type: 'user', message: { role: 'user', content: m.message.content }, uuid: m.uuid, parentUuid: last, timestamp: now, cwd: process.cwd() });
     last = m.uuid;
-    out({ type: 'system', subtype: 'init', model, permissionMode: 'default', tools: [], cwd: process.cwd(), uuid: crypto.randomUUID() });
+    out({ type: 'system', subtype: 'init', model, permissionMode: 'default', tools: [], cwd: process.cwd(), uuid: crypto.randomUUID(),
+      ...(process.env.FAKE_QUEUE ? { capabilities: ['lifecycle_idle_v1', 'interrupt_send_now_v1'] } : {}) });
     out({ type: 'user', message: { role: 'user', content: m.message.content }, parent_tool_use_id: null, uuid: m.uuid, isReplay: true });
+    if (text === 'ask') {
+      const answer = await new Promise((resolve) => { asking = resolve; out({ type: 'control_request', request_id: 'perm-1', request: { subtype: 'can_use_tool', tool_name: 'Edit',
+        input: { file_path: '/w/a.txt', old_string: 'one\ntwo', new_string: 'ONE\nTWO' }, tool_use_id: 'tu-1' } }); });
+      if (process.env.FAKE_FORK_LOG) fs.appendFileSync(process.env.FAKE_FORK_LOG, `${JSON.stringify({ pid: process.pid, permission: answer })}\n`);
+    }
+    if (text === 'slow') {
+      const stopped = await new Promise((resolve) => { stopNow = () => resolve(true); setTimeout(() => resolve(false), 1500); });
+      stopNow = null;
+      if (stopped) {
+        out({ type: 'result', subtype: 'error_during_execution', is_error: true, stop_reason: null, terminal_reason: 'aborted_streaming', usage: {}, num_turns: 1, uuid: crypto.randomUUID() });
+        lifecycle(m.uuid, 'cancelled');
+        return;
+      }
+    }
     const msgId = `msg_fake_${++seq}`;
     const reply = `echo: ${text}`;
     out({ type: 'stream_event', event: { type: 'message_start', message: { model, id: msgId, role: 'assistant', content: [] } }, parent_tool_use_id: null, api_message_id: msgId });
@@ -69,10 +91,11 @@ function forkingProgram() {
     out({ type: 'stream_event', event: { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { input_tokens: 10, output_tokens: 5 } }, parent_tool_use_id: null, api_message_id: msgId });
     out({ type: 'stream_event', event: { type: 'message_stop' }, parent_tool_use_id: null, api_message_id: msgId });
     out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', total_cost_usd: 0.01, usage: { input_tokens: 10, output_tokens: 5 }, num_turns: 1, result: reply, uuid: crypto.randomUUID() });
+    lifecycle(m.uuid, 'completed');
   };
-  const pump = () => {
+  const pump = async () => {
     running = true;
-    while (queue.length) turn(queue.shift());
+    while (queue.length) { const m = queue.shift(); lifecycle(m.uuid, 'started'); await turn(m); }
     running = false;
     if (ended) process.exit(0);
   };
@@ -81,9 +104,26 @@ function forkingProgram() {
     const ok = (response) => out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
     if (req.subtype === 'initialize') {
       if (process.env.FAKE_FORK_LOG) fs.appendFileSync(process.env.FAKE_FORK_LOG, `${JSON.stringify({ pid: process.pid, mcp: Array.isArray(req.sdkMcpServers) ? req.sdkMcpServers : [] })}\n`);
-      ok({ commands: [], models: [{ value: 'default', resolvedModel: model, displayName: 'Default', description: 'The default model', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high'] }],
+      ok({ commands: [], models: [{ value: 'default', resolvedModel: model, displayName: 'Default', description: 'The default model', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high'],
+        ...(process.env.FAKE_SWITCHES ? { supportsThinkingOff: true } : {}) }],
         current_permission_mode: 'default', account: {}, claude_code_version: '2.1.346', pid: process.pid });
-    } else if (req.subtype === 'get_settings') ok({ effective: {}, sources: [], applied: { model, effort: 'medium' } });
+    } else if (req.subtype === 'get_settings') ok({ effective: {}, sources: [], applied: { model, effort: 'medium', ...(process.env.FAKE_SWITCHES ? { ultracode: ultracode, ultracodeAvailable: true } : {}) } });
+    else if (req.subtype === 'apply_flag_settings' || req.subtype === 'set_max_thinking_tokens') {
+      if (req.settings && Object.prototype.hasOwnProperty.call(req.settings, 'ultracode')) ultracode = req.settings.ultracode === true;
+      if (process.env.FAKE_FORK_LOG) fs.appendFileSync(process.env.FAKE_FORK_LOG, `${JSON.stringify({ pid: process.pid, set: req })}\n`);
+      ok({});
+    }
+    else if (req.subtype === 'cancel_async_message') {
+      const i = queue.findIndex((x) => x.uuid === req.message_uuid);
+      if (i >= 0) { queue.splice(i, 1); lifecycle(req.message_uuid, 'cancelled'); }
+      ok({ cancelled: i >= 0, message_uuid: req.message_uuid });
+    } else if (req.subtype === 'interrupt' && req.send_now) {
+      const i = queue.findIndex((x) => x.uuid === req.message_uuid);
+      if (i < 0) { ok({ send_now: 'nothing_waiting' }); return; }
+      queue.unshift(...queue.splice(i, 1));
+      ok({ still_queued: queue.map((x) => x.uuid), send_now: 'stopped' });
+      if (stopNow) stopNow();
+    } else if (req.subtype === 'interrupt') { ok({}); if (stopNow) stopNow(); }
     else if (req.subtype === 'generate_session_title') {
       if (process.env.FAKE_FORK_LOG) fs.appendFileSync(process.env.FAKE_FORK_LOG, `${JSON.stringify({ pid: process.pid, titleAsked: req.description, persist: req.persist })}\n`);
       const title = process.env.FAKE_TITLE || null;
@@ -103,7 +143,8 @@ function forkingProgram() {
       if (!line.trim()) continue;
       const m = JSON.parse(line);
       if (m.type === 'control_request') onControl(m);
-      else if (m.type === 'user') { queue.push(m); if (!running) pump(); }
+      else if (m.type === 'control_response' && asking && m.response.request_id === 'perm-1') { const a = asking; asking = null; a(m.response.response); }
+      else if (m.type === 'user') { queue.push(m); lifecycle(m.uuid, 'queued'); if (!running) pump(); }
     }
   });
   process.stdin.on('end', () => { ended = true; if (!running) process.exit(0); });
@@ -301,6 +342,105 @@ module.exports = async ({ eq, tmp, root }) => {
         eq(records().slice(k).filter((r) => r.titleAsked !== undefined).length, 0, 'a conversation that has a title asks for none');
       } finally {
         await e4.dispose();
+      }
+    }
+
+    /* The permission mode a new conversation starts in, and Bypass permissions only where the settings allow it */
+    {
+      let settings = { initialPermissionMode: 'plan' };
+      const e7 = createEngine({ env, storageDir: tmp('claude-mode-store'), log: () => {}, claudeSettings: () => settings,
+        channels: () => [{ name: 'Fake', program: process.execPath, args: [fake], env: { FAKE_FORK_LOG: log, FAKE_SWITCHES: '1' } }] });
+      try {
+        const modeOf = (c) => c.options().find((o) => o.id === 'mode');
+        const argsOf = async (c) => { const n = starts().length; await withTimeout(c.send('hi'), 20000, 'a start'); return (starts().slice(n)[0] || { args: [] }).args; };
+        const plan = await e7.createSession(cwd, {});
+        const planShown = modeOf(plan).value;
+        const planArgs = await argsOf(plan);
+        settings = { initialPermissionMode: 'manual' };
+        const manual = await e7.createSession(cwd, {});
+        settings = { initialPermissionMode: 'bypassPermissions' };
+        const refused = await e7.createSession(cwd, {});
+        const refusedArgs = await argsOf(refused);
+        const err = await refused.setOption('mode', 'bypassPermissions').then(() => '', (e) => e.message);
+        const refusedOffers = modeOf(refused).values.some((v) => v.value === 'bypassPermissions');
+        settings = { initialPermissionMode: 'bypassPermissions', allowDangerouslySkipPermissions: true };
+        const bypass = await e7.createSession(cwd, {});
+        const bypassArgs = await argsOf(bypass);
+        const at = (a, k) => (a.includes(k) ? a[a.indexOf(k) + 1] : null);
+        eq([planShown, at(planArgs, '--permission-mode'), modeOf(manual).value, at(refusedArgs, '--permission-mode'), refusedArgs.includes('--allow-dangerously-skip-permissions'),
+          refusedOffers, /not allowed/.test(err),
+          at(bypassArgs, '--permission-mode'), bypassArgs.includes('--allow-dangerously-skip-permissions'), modeOf(bypass).values.some((v) => v.value === 'bypassPermissions')],
+        ['plan', 'plan', 'default', 'default', false, false, true, 'bypassPermissions', true, true],
+        'a new conversation starts in the settings\' initial mode, manual being the default mode; Bypass permissions is the default mode, not offered and refused, unless the settings allow it, and then the program may switch to it');
+
+        /* The three switches of Claude Code's model menu */
+        const sw = (c, id) => { const o = c.options().find((x) => x.id === id); return o ? o.value : null; };
+        const n = records().length;
+        await plan.setOption('ultracode', 'on');
+        await plan.setOption('thinking', 'off');
+        const sets = records().slice(n).filter((r) => r.set).map((r) => r.set.subtype === 'apply_flag_settings' ? ['flags', r.set.settings] : ['thinking', r.set.max_thinking_tokens]);
+        const later = await e7.createSession(cwd, {});
+        const laterArgs = await argsOf(later);
+        const userSettings = path.join(config, 'settings.json');
+        await later.setOption('switchModelsOnFlag', 'off');
+        const written = JSON.parse(fs.readFileSync(userSettings, 'utf8')).switchModelsOnFlag;
+        eq([sw(plan, 'ultracode'), sw(plan, 'thinking'), sets, laterArgs.includes('--thinking=disabled'), sw(later, 'switchModelsOnFlag'), written],
+          ['on', 'off', [['flags', { ultracode: true }], ['thinking', 0]], true, 'off', false],
+          'Ultracode is set as a flag of the session, thinking off sets no budget and the conversations after it start with thinking off, and Switch models when a message is flagged is written to the user\'s settings');
+
+        /* An edit accepted in part: the call runs with the input the page gives */
+        const m = records().length;
+        const asked = new Promise((resolve) => later.on((ev) => { if (ev.type === 'permission') resolve(ev); }));
+        const turn = later.send('ask');
+        const ev = await withTimeout(asked, 10000, 'the permission prompt');
+        later.respondPermission(ev.requestId, 'allowOnce', { input: { new_string: 'ONE\ntwo' } });
+        await withTimeout(turn, 10000, 'the turn after the answer');
+        const answer = (records().slice(m).find((r) => r.permission) || {}).permission;
+        eq([later.waitingInput, answer && answer.behavior, answer && answer.updatedInput], ['', 'allow', { file_path: '/w/a.txt', old_string: 'one\ntwo', new_string: 'ONE\ntwo' }],
+          'an allow can change the call\'s input, its fields over the call\'s own, as accepting a part of an edit does');
+      } finally {
+        await e7.dispose();
+      }
+    }
+
+    /* A message queued while a turn runs, taken back or sent at once */
+    {
+      const e6 = createEngine({ env, storageDir: tmp('claude-queue-store'), log: () => {}, channels: () => [{ name: 'Queue', program: process.execPath, args: [fake], env: { FAKE_FORK_LOG: log, FAKE_QUEUE: '1' } }] });
+      try {
+        const c = await e6.createSession(cwd, {});
+        const queues = [];
+        const ends = [];
+        c.on((ev) => { if (ev.type === 'queue') queues.push(ev.messageIds.length); if (ev.type === 'turnEnd') ends.push(ev.reason); });
+        const waitFor = async (pred, what) => { const until = Date.now() + 10000; while (!pred()) { if (Date.now() > until) throw new Error(`${what} did not come`); await new Promise((r) => setTimeout(r, 20)); } };
+        const first = c.send('slow');
+        await waitFor(() => c.status === 'working' && c.running(), 'the slow turn');
+        await new Promise((r) => setTimeout(r, 200));
+        const later = c.send('not this one');
+        await waitFor(() => c.queued().length === 1, 'the queued message');
+        const listed = c.queued().map((q) => q.text);
+        const took = await c.takeBack(c.queued()[0].messageId);
+        const gone = await withTimeout(later, 5000, 'the taken-back message');
+        const end1 = await withTimeout(first, 10000, 'the slow turn after a take-back');
+        const ran = typed(c.id).includes('not this one');
+        eq([c.queueActions(), listed, took, gone, end1.reason, c.queued().length, queues.slice(-1)[0]], [{ takeBack: true, sendNow: true }, ['not this one'], true, null, 'endTurn', 0, 0],
+          'a message sent while a turn runs is queued, listed with its text, and taken back before the program starts on it; its send() resolves with nothing and the turn goes on');
+
+        const evs = [];
+        c.on((ev) => evs.push(ev));
+        const slow = c.send('slow');
+        await waitFor(() => c.status === 'working', 'the second slow turn');
+        await new Promise((r) => setTimeout(r, 200));
+        const now = c.send('right away');
+        await waitFor(() => c.queued().length === 1, 'the second queued message');
+        const sent = await c.sendNow(c.queued()[0].messageId);
+        const stopped = await withTimeout(slow, 5000, 'the turn stopped for the queued message');
+        const after = await withTimeout(now, 10000, 'the message sent at once');
+        const reply = evs.filter((ev) => ev.type === 'text').map((ev) => ev.delta).join('');
+        eq([sent, stopped.reason, after.reason, reply.endsWith('echo: right away'), ran], [true, 'aborted', 'endTurn', true, false],
+          'sending a queued message at once stops the turn that runs, which ends as stopped, and the message runs next');
+        eq([await c.takeBack('00000000-0000-4000-8000-000000000000'), await c.sendNow('00000000-0000-4000-8000-000000000000')], [false, false], 'a message that is not queued cannot be taken back or sent at once');
+      } finally {
+        await e6.dispose();
       }
     }
 

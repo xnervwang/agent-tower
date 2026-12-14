@@ -1052,7 +1052,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   let chans = [channel('Fake')];
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config, CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: '99999999-9999-4999-8999-999999999999' };
   const storageDir = tmp('claude-storage');
-  const engine = createEngine({ env, storageDir, channels: () => chans, log: () => {} });
+  /* Bypass permissions is allowed, as the window's settings allow it, so that its mode can be checked. */
+  const engine = createEngine({ env, storageDir, channels: () => chans, log: () => {}, claudeSettings: () => ({ allowDangerouslySkipPermissions: true }) });
   const cwd = tmp('claude-conv-cwd');
   const records = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((x) => JSON.parse(x)) : []);
   const starts = () => records().filter((r) => r.args);
@@ -1085,7 +1086,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       eq([s.args.slice(s.args.indexOf('--session-id'), s.args.indexOf('--session-id') + 2), s.env.CLAUDECODE, s.env.CLAUDE_CODE_SESSION_ID, s.env.FAKE_CHANNEL, s.cwd === fs.realpathSync(cwd)],
         [['--session-id', c.id], null, null, 'Fake', true], 'a new conversation starts the channel\'s program with the id chosen here, in its folder, without a parent conversation\'s variables');
       eq([c.commands(), c.options().map((o) => [o.id, o.values.map((v) => v.value).join(',')]), c.getModel(), c.status],
-        [[{ name: 'review', description: 'Review the changes' }], [['effort', 'low,medium,high'], ['mode', 'default,acceptEdits,plan,auto,bypassPermissions']], 'claude/claude-fake-1', 'idle'],
+        [[{ name: 'review', description: 'Review the changes' }], [['effort', 'low,medium,high'], ['mode', 'default,acceptEdits,plan,auto,bypassPermissions'], ['switchModelsOnFlag', 'on,off']], 'claude/claude-fake-1', 'idle'],
         'the slash commands and the model\'s effort levels come from the program\'s answer to initialize; with a single channel the options have no channel choice');
       const usage = evs.filter((e) => e.type === 'usage').pop();
       eq([usage.costUsd, usage.contextWindow], [0.01, 200000], 'the turn\'s cost and the model\'s context window are reported');
@@ -1262,7 +1263,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
 
     {
       await c.setModel('claude/claude-fake-2');
-      eq([c.getModel(), c.options().map((o) => o.id)], ['claude/claude-fake-2', ['mode']], 'a model is changed in the running program, and a model without effort levels gets no effort option');
+      eq([c.getModel(), c.options().map((o) => o.id)], ['claude/claude-fake-2', ['mode', 'switchModelsOnFlag']], 'a model is changed in the running program, and a model without effort levels gets no effort option');
       const refused = await c.setModel('restricted').then(() => '', (e) => e.message);
       eq([refused.includes('restricted by your organization'), c.getModel()], [true, 'claude/claude-fake-2'], 'when the program refuses a model, the one in use stays and the error says why');
       const proj = path.join(config, 'projects', require(path.join(root, 'src', 'engines', 'claude', 'sessions.js')).projectName(cwd));

@@ -61,6 +61,26 @@
  * transcript. A conversation renamed, or with a title in its transcript, asks no more. At the end of each turn the
  * transcript's title, a rename or one Claude Code gave the conversation, is the conversation's (a `title` event).
  *
+ * Bypass permissions is offered, and passed to the program, only while the window's settings allow it
+ * (ctx.claudeSettings().allowDangerouslySkipPermissions, as Claude Code's own claudeCode.allowDangerouslySkipPermissions):
+ * the program then starts with --allow-dangerously-skip-permissions, without which it refuses the switch. A
+ * conversation set to it while that is off starts in the default mode; one switched to it whose program started
+ * without the flag starts the program again.
+ *
+ * A message the program keeps waiting while a turn runs is queued, as its command_lifecycle says (`queued`, from a
+ * program whose init names lifecycle_idle_v1): a `queue` event lists the ids (uuid) of the messages queued, in the order
+ * sent, whenever that changes, and queued() gives them with their text. takeBack(id) takes one back before the program
+ * starts on it (cancel_async_message), as Claude Code's own Remove from queue and Edit do: its send() resolves with null.
+ * sendNow(id) has the program stop what it does and start on it (interrupt with send_now), where its init names
+ * interrupt_send_now_v1. Each resolves to whether the program did it.
+ *
+ * Three switches of Claude Code's own model menu are options too, each 'on' or 'off', offered when the program says it
+ * has them: Ultracode (`ultracode`, where get_settings says ultracodeAvailable; for this conversation only, as a flag
+ * setting the next start applies again), Thinking (`thinking`, for a model whose entry says supportsThinkingOff: off
+ * starts the program with --thinking=disabled and sets the thinking budget to 0 while it runs, on gives it the budget
+ * Claude Code's panel gives) and `switchModelsOnFlag`, Switch models when a message is flagged, Claude Code's user
+ * setting of that name, on unless it says false, written to the user's settings.json.
+ *
  * While a permission prompt or a question waits, waitingTool names its tool and waitingInput what the call is about: its
  * command, its file, its address or pattern, or the question asked ('' when its input names none).
  *
@@ -81,6 +101,7 @@ const { launchOf, pick } = require('../channels');
 const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionPrograms, PANEL_SESSION_VAR } = require('./launch');
 const { createProtocol } = require('./protocol');
 const { versionOf, startFailure } = require('./program');
+const { userSetting } = require('./choices');
 const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, PROVIDER, PLAN_TOOL } = require('./mapper');
 const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
@@ -121,6 +142,15 @@ const NO_BACKGROUND = 'Background tasks are disabled in this session.';
 /* The effort levels as Claude Code's own panel names them; with none set, it says Auto. */
 const EFFORT_NAMES = Object.freeze({ low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' });
 const EFFORT_UNSET = 'Auto';
+/* The thinking budget Claude Code's panel gives when thinking is turned back on. */
+const THINKING_BUDGET = 31999;
+/* The words of Claude Code's own model menu for its three switches. */
+const SWITCHES = Object.freeze({
+  ultracode: { name: 'Ultracode', description: 'Run dynamic workflows on every task (this session only)' },
+  thinking: { name: 'Thinking', description: 'Toggle extended thinking mode' },
+  switchModelsOnFlag: { name: 'Switch models when a message is flagged', description: 'When safeguards flag a message, automatically switch to a different model to keep chatting. When off, your session will pause instead.' },
+});
+const ON_OFF = Object.freeze([{ value: 'on', name: 'On' }, { value: 'off', name: 'Off' }]);
 /* How many characters of one line of the program's error output go to the log. */
 const LOGGED_LINE = 2000;
 const MODE_NAMES = Object.freeze({
@@ -333,11 +363,20 @@ function createConversation(opts) {
   let initMode = '';
   /* The model and effort the running program applies as its settings stand (get_settings), '' when it has not said:
      what a turn runs with when none was chosen here. */
-  let applied = { model: '', effort: '' };
+  let applied = { model: '', effort: '', ultracode: false, ultracodeAvailable: false, switchModelsOnFlag: true };
+  /* The switches chosen here: Ultracode for this conversation (null: as the program has it), thinking off. */
+  let ultracodeWanted = null;
+  let thinkingOff = opts.thinking === 'off';
   /* The effort a turn runs with: the one chosen here, else the program's own. */
   const effortNow = () => effort || applied.effort;
   let channel = (opts.channel && channelsOf().some((c) => c.name === opts.channel)) ? opts.channel : '';
   let filed = existing && opts.unsent !== true;
+  /* Whether the window's settings allow Bypass permissions (see above), read at each start and each offer. */
+  const allowBypass = () => {
+    try { const s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; return !!(s && s.allowDangerouslySkipPermissions === true); } catch (_) { return false; }
+  };
+  /* Whether the program that runs was started allowing Bypass permissions. */
+  let launchedAllowing = false;
   let proc = null, proto = null, starting = null, info = null, commands = [];
   let stderr = '';
   /* The program the conversation last started, for its information box. */
@@ -355,6 +394,12 @@ function createConversation(opts) {
   let modelTyped = '';
   const listeners = new Set();
   const pendingAsks = new Map();
+  /* The messages the program says it keeps queued, by uuid in the order sent, and what its init says it can do with
+     them. */
+  const queuedIds = new Set();
+  let queueKnown = false, canSendNow = false;
+  const queueChanged = () => emit({ type: 'queue', messageIds: [...queuedIds] });
+  const unqueue = (uuid) => { if (queuedIds.delete(uuid)) queueChanged(); };
   const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}`, jobs: createJobs({ dir: () => sessions.homeOf(here()), now }) });
   /* The order messages are written in; a message waits only for the one before it to be written. */
   let queue = Promise.resolve();
@@ -530,7 +575,9 @@ function createConversation(opts) {
     if (!proto || proto.closed) return Promise.resolve();
     return proto.request('get_settings', {}, { timeout: SETTINGS_WAIT_MS }).then((r) => {
       const a = r && r.applied && typeof r.applied === 'object' ? r.applied : {};
-      applied = { model: typeof a.model === 'string' ? a.model : '', effort: EFFORTS.includes(a.effort) ? a.effort : '' };
+      const eff = r && r.effective && typeof r.effective === 'object' ? r.effective : {};
+      applied = { model: typeof a.model === 'string' ? a.model : '', effort: EFFORTS.includes(a.effort) ? a.effort : '',
+        ultracode: a.ultracode === true, ultracodeAvailable: a.ultracodeAvailable === true, switchModelsOnFlag: eff.switchModelsOnFlag !== false };
       /* The applied model has no context-window suffix; the settings' one ([1m]) is the same model with its window. */
       const e = r && r.effective && typeof r.effective.model === 'string' ? r.effective.model : '';
       appliedName = e && applied.model && e.replace(/\[[^\]]*\]$/, '') === applied.model ? e : applied.model;
@@ -607,11 +654,12 @@ function createConversation(opts) {
     proto = null;
     starting = null;
     /* The next process says again what it applies, maybe on another channel. */
-    applied = { model: '', effort: '' };
+    applied = { ...applied, model: '', effort: '', ultracode: false, ultracodeAvailable: false };
     failTurn(message);
     for (const ev of mapper.processEnded()) emit(ev);
     const left = [...inbox.values()].filter((e) => !e.taken);
     inbox.clear();
+    if (queuedIds.size) { queuedIds.clear(); queueChanged(); }
     for (const e of left) { if (disposed) e.finish(null); else deliver(e); }
   };
 
@@ -670,7 +718,11 @@ function createConversation(opts) {
       const so = await sessions.costSoFar(transcript());
       if (typeof so === 'number') mapper.state.costSoFar = so;
     }
-    const l = launchOf(ch, { program: own, args: argsFor({ session, model, effort, permissionMode: mode }), baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id } });
+    const bypassOk = allowBypass();
+    if (mode === 'bypassPermissions' && !bypassOk) mode = 'default';
+    const args = argsFor({ session, model, effort, permissionMode: mode, allowBypass: bypassOk });
+    if (thinkingOff) args.push('--thinking=disabled');
+    const l = launchOf(ch, { program: own, args, baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id } });
     if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
     /* A program that is not there is said before a start (a spawn given in opts, for checks, starts what it is given). */
     const missing = opts.spawn ? '' : unusable(l.command);
@@ -683,6 +735,7 @@ function createConversation(opts) {
     let child;
     try { child = startLink(l, { cwd, spawn }); } catch (e) { throw Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }); }
     proc = child;
+    launchedAllowing = bypassOk;
     /* Recorded once the process has its pid, which a runner's child gets only after it started. */
     let recorded = false;
     const record = () => { if (!recorded && opts.processes && Number.isInteger(child.pid)) { recorded = true; opts.processes.started(child.pid, id); } };
@@ -706,12 +759,19 @@ function createConversation(opts) {
         onMessage: (msg) => {
           if (msg.type === 'system' && msg.subtype === 'init') {
             filed = true;
+            const caps = Array.isArray(msg.capabilities) ? msg.capabilities : [];
+            queueKnown = caps.includes('lifecycle_idle_v1');
+            canSendNow = caps.includes('interrupt_send_now_v1');
             if (typeof msg.permissionMode === 'string') initMode = msg.permissionMode;
             if (pendingTitle) { const t = pendingTitle; pendingTitle = ''; proto.request('rename_session', { title: t, source: 'host', session_id: id }).catch(() => {}); }
           }
           /* The program says when it starts on a message it was sent; that one is in the turn from then on. */
           if (msg.type === 'command_lifecycle') {
             const e = inbox.get(String(msg.command_uuid || ''));
+            if (e && msg.state === 'queued' && !e.taken && !queuedIds.has(e.uuid)) { queuedIds.add(e.uuid); queueChanged(); }
+            if (e && msg.state !== 'queued') unqueue(e.uuid);
+            /* A message taken back (takeBack) is not run: its send() resolves with nothing. */
+            if (e && msg.state === 'cancelled' && !e.taken) { inbox.delete(e.uuid); e.finish(null); }
             if (e && msg.state === 'started') {
               take(e);
               /* A slash command shows as it starts: the program gives the output of one it runs itself before it
@@ -748,8 +808,10 @@ function createConversation(opts) {
         }
         if (current) initMode = current;
         if (Array.isArray(info.models) && typeof opts.onModels === 'function') { try { opts.onModels(info.models); } catch (_) { /* the start does not depend on it */ } }
-        /* The default model's entry does not know a model the settings choose; the applied one does. */
-        return readApplied().then(() => {
+        /* The default model's entry does not know a model the settings choose; the applied one does. Ultracode chosen
+           here is a flag of the session, which a new process takes again. */
+        const flags = ultracodeWanted === null ? Promise.resolve() : proto.request('apply_flag_settings', { settings: { ultracode: ultracodeWanted ? true : null } }).catch(() => {});
+        return flags.then(() => readApplied()).then(() => {
           emit({ type: 'options', options: conv.options() });
           /* The first list of what it waits for, empty or with the durable timers it keeps. */
           emit(mapper.pendingNow());
@@ -867,6 +929,35 @@ function createConversation(opts) {
     deliver({ uuid: crypto.randomUUID(), blocks, text: userText(blocks), attachments, finish, taken: false, shown: false, notice: true });
   });
 
+  /* The messages the program keeps queued: [{ messageId, text, attachments }], in the order sent. */
+  conv.queued = () => [...queuedIds].map((uuid) => inbox.get(uuid)).filter(Boolean).map((e) => ({ messageId: e.uuid, text: e.text, attachments: e.attachments.slice() }));
+  /* Takes queued message `messageId` back before the program starts on it; false when it has started or is not queued. */
+  conv.takeBack = async (messageId) => {
+    const e = inbox.get(String(messageId || ''));
+    if (!e || e.taken || !queuedIds.has(e.uuid) || !proto || proto.closed) return false;
+    let r;
+    try { r = await proto.request('cancel_async_message', { message_uuid: e.uuid }, { timeout: STOP_WAIT_MS }); } catch (_) { return false; }
+    if (!r || r.cancelled !== true) return false;
+    if (inbox.get(e.uuid) === e && !e.taken) { inbox.delete(e.uuid); e.finish(null); }
+    unqueue(e.uuid);
+    return true;
+  };
+  /* Has the program stop the turn it runs and start on queued message `messageId`; false when it cannot or there is
+     nothing of it waiting. */
+  conv.sendNow = async (messageId) => {
+    const e = inbox.get(String(messageId || ''));
+    if (!e || e.taken || !queuedIds.has(e.uuid) || !canSendNow || !proto || proto.closed) return false;
+    const c = current;
+    let r;
+    try { r = await proto.request('interrupt', { send_now: true, message_uuid: e.uuid }, { timeout: STOP_WAIT_MS }); } catch (_) { return false; }
+    const done = !!r && r.send_now !== undefined && r.send_now !== 'nothing_waiting';
+    /* The turn the program stopped for it ends as stopped, not as failed. */
+    if (done && r.send_now === 'stopped' && c && current === c) { c.aborting = true; mapper.interrupted(); }
+    return done;
+  };
+  /* Whether the program keeps messages queued that takeBack() and sendNow() can act on, as its init says. */
+  conv.queueActions = () => ({ takeBack: queueKnown, sendNow: queueKnown && canSendNow });
+
   conv.abort = () => {
     if (!current) return;
     /* A turn stopped before it began still begins, so that its end has a turn to end. */
@@ -922,7 +1013,12 @@ function createConversation(opts) {
     }
     /* Before the program has said, the mode its settings start it in. */
     const shown = mode || initMode || settingsMode(cwd, sessions.homeOf(here())) || 'default';
-    out.push({ id: 'mode', name: 'Permission mode', value: shown, values: MODES.map((m) => ({ value: m, name: MODE_NAMES[m] })) });
+    const offered = MODES.filter((m) => m !== 'bypassPermissions' || shown === m || allowBypass());
+    out.push({ id: 'mode', name: 'Permission mode', value: shown, values: offered.map((m) => ({ value: m, name: MODE_NAMES[m] })) });
+    const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });
+    if (applied.ultracodeAvailable) out.push(toggle('ultracode', ultracodeWanted === null ? applied.ultracode : ultracodeWanted));
+    if (now_ && now_.supportsThinkingOff === true) out.push(toggle('thinking', !thinkingOff));
+    if (info) out.push(toggle('switchModelsOnFlag', applied.switchModelsOnFlag));
     return out;
   };
 
@@ -950,8 +1046,37 @@ function createConversation(opts) {
       await readApplied();
     } else if (optionId === 'mode') {
       if (!MODES.includes(value)) throw new Error(`Unknown permission mode: ${value}`);
-      if (proto && !proto.closed) await proto.request('set_permission_mode', { mode: value });
-      mode = value;
+      if (value === 'bypassPermissions' && !allowBypass()) throw new Error('Bypass permissions is not allowed: turn on the setting that allows it (Allow Dangerously Skip Permissions) first.');
+      if (value === 'bypassPermissions' && proto && !proto.closed && !launchedAllowing) {
+        /* The program was started without the flag: the next message starts it again with it. */
+        if (current) throw new Error('Wait for the turn to end before switching to Bypass permissions.');
+        mode = value;
+        conv.stop();
+      } else {
+        if (proto && !proto.closed) await proto.request('set_permission_mode', { mode: value });
+        mode = value;
+      }
+    } else if (optionId === 'ultracode' || optionId === 'thinking' || optionId === 'switchModelsOnFlag') {
+      if (value !== 'on' && value !== 'off') throw new Error(`${SWITCHES[optionId].name} is on or off, not ${value}`);
+      const on = value === 'on';
+      const running = proto && !proto.closed;
+      if (optionId === 'ultracode') {
+        if (running) await proto.request('apply_flag_settings', { settings: { ultracode: on ? true : null } });
+        ultracodeWanted = on;
+      } else if (optionId === 'thinking') {
+        if (running) await proto.request('set_max_thinking_tokens', { max_thinking_tokens: on ? THINKING_BUDGET : 0 });
+        thinkingOff = !on;
+        if (typeof opts.onThinking === 'function') { try { opts.onThinking(value); } catch (_) { /* the engine's own */ } }
+      } else {
+        if (!userSetting(sessions.homeOf(here()), 'switchModelsOnFlag', on) && applied.switchModelsOnFlag !== on) {
+          const file = path.join(sessions.homeOf(here()), 'settings.json');
+          throw new Error(`The setting could not be written to ${file}.`);
+        }
+        if (running) await proto.request('apply_flag_settings', { settings: { switchModelsOnFlag: on } }).catch(() => {});
+        applied.switchModelsOnFlag = on;
+      }
+      await readApplied();
+      if (optionId === 'switchModelsOnFlag') applied.switchModelsOnFlag = on;
     } else if (optionId === 'channel') {
       if (!channelsOf().some((c) => c.name === value)) throw new Error(`Unknown channel: ${value}`);
       if (current) throw new Error('Wait for the turn to end before changing the channel.');
@@ -971,12 +1096,15 @@ function createConversation(opts) {
    * too). As with Claude Code's own No and a reason,
    * the model reads it in place of the call's result and the turn goes on. Without one the turn stops there and waits
    * for what the user says next. allowSession applies what the request's allowSession names (mapper.js grantOf()).
+   * With an allowing decision, `opts.input` changes the call's input before it runs, its fields over the call's own
+   * (updatedInput): a part of an edit accepted, its new_string or content the part kept.
    */
   conv.respondPermission = (requestId, decision, opts) => {
     const ask = pendingAsks.get(requestId);
     if (!ask || ask.isQuestion) return false;
     if (ask.isPlan) return answerPlan(requestId, ask, decision, opts);
-    const input = ask.req.input || {};
+    const edited = opts && typeof opts === 'object' && opts.input && typeof opts.input === 'object' && !Array.isArray(opts.input) ? opts.input : null;
+    const input = { ...(ask.req.input || {}), ...(edited || {}) };
     if (decision === 'allowOnce') return settle(requestId, decision, { behavior: 'allow', updatedInput: input });
     if (decision === 'allowSession') {
       return settle(requestId, decision, { behavior: 'allow', updatedInput: input, updatedPermissions: grantOf(ask.req.permission_suggestions) });
