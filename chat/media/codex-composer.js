@@ -8,8 +8,8 @@
  * Plugins group of the "+" menu, the /status box, the Share feedback dialog, the Speed rows of the model popup, the
  * banner of a retiring model and the card of a connector or plugin Codex suggests; and around approvals, the Open link
  * of a server's Action required card, which opens its page first, the suggestion of Approve for me with its two
- * buttons, and the banner over the message box of a turn Codex stopped for a cybersecurity request or as a precaution.
- * The host's side is
+ * buttons, the banner over the message box of a turn Codex stopped for a cybersecurity request or as a precaution, and
+ * the list of /approve. The host's side is
  * chat/src/host/codex-composer.js. The page loads it as window.CodexComposer; chat.js creates it for a Codex page
  * only, and asks it for the rows of the `$` and "+" menus, which it draws in its own list over the message box.
  *
@@ -213,6 +213,9 @@
     return out;
   }
 
+  /* What /approve's list says above the denied actions, in Codex's words. */
+  const APPROVE_WORDS = 'Select an auto-review denial to approve one retry. The retry will still go through auto-review.';
+
   /* ---------- the page part ---------- */
 
   /*
@@ -255,10 +258,23 @@
       return { items: plusItems({ images: deps.images(), plugins: plugins || [] }), loading: plugins === null };
     }
 
-    /* The rows of an open `$` or "+" menu ({ kind, items, index, token, loading, error }), drawn as chat.js draws its
-       own: a row per item, and the group names of the "+" menu above their rows. */
+    /* The rows of an open `$`, "+" or /approve menu ({ kind, items, index, token, loading, error }), drawn as chat.js
+       draws its own: a row per item, the group names of the "+" menu above their rows, and /approve's words above its
+       denied actions, each with why it was denied, as Codex's composer lists them. */
     function rows(menu) {
       const out = [];
+      if (menu.kind === 'approve') {
+        out.push(el('div', 'cx-menu-note', APPROVE_WORDS));
+        menu.items.forEach((it, i) => {
+          const row = el('div', `menu-item approve${i === menu.index ? ' active' : ''}`);
+          row.dataset.index = String(i);
+          row.setAttribute('role', 'option');
+          row.append(el('span', 'menu-name', it.action || 'Action'), el('span', 'menu-desc', it.rationale || 'Auto-review did not include a rationale'));
+          row.title = [it.action, it.riskLevel ? `Risk: ${it.riskLevel}` : ''].filter(Boolean).join('\n');
+          out.push(row);
+        });
+        return out;
+      }
       const q = menu.kind === 'skill' ? menu.token.query : '';
       menu.items.forEach((it, i) => {
         if (menu.kind === 'plus' && (i === 0 || it.group !== menu.items[i - 1].group)) out.push(el('div', 'model-group-label', it.group));
@@ -283,6 +299,10 @@
 
     /* Picks item `it` of an open menu: the text and caret to put in the box, or null when the item did its own thing. */
     function accept(menu, it, text) {
+      if (menu.kind === 'approve') {
+        if (it && it.reviewId) api.postMessage({ type: 'codexApproveDenied', reviewId: it.reviewId });
+        return null;
+      }
       if (it.kind === 'action') {
         if (it.id === 'images') deps.attachImages();
         return null;
@@ -678,6 +698,8 @@
       plusMenu,
       rows,
       accept,
+      /* The menus this part draws in chat.js's list. */
+      owns: (kind) => kind === 'skill' || kind === 'plus' || kind === 'approve',
       speedRows,
       /* The conversation's options as the page draws them; their approval mode decides what the suggestion of Approve
          for me shows. */
@@ -724,6 +746,9 @@
           showStatus(m);
         } else if (m.type === 'codexFeedbackOpen') {
           openFeedback(m);
+        } else if (m.type === 'codexDenials') {
+          const items = (Array.isArray(m.denials) ? m.denials : []).filter((d) => d && d.reviewId);
+          if (items.length && typeof deps.openMenu === 'function') deps.openMenu({ kind: 'approve', items, index: 0 });
         } else if (m.type === 'codexNudge') {
           nudgeOff = m.off === true;
           paintNudges();
@@ -736,5 +761,5 @@
   }
 
   return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, insertAt, kfmt, resetText, statusRows, feedbackReady, tokenOf, namedOptions,
-    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, create };
+    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, create };
 }));

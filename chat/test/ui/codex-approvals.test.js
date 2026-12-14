@@ -16,6 +16,7 @@ const X = require('../../src/host/codex-composer');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const settle = () => new Promise((r) => setTimeout(r, 15));
 
 /* A small stand-in for the elements the part makes: children, classes, attributes, listeners and the text in them. */
 function fakeEl(tag = 'div') {
@@ -246,4 +247,80 @@ test('the precaution banner takes the message box\'s place, with Start new chat'
 test('chat.js gives the part its log and asks it to paint it with the log\'s other marks', () => {
   assert.match(PAGE, /entries: \(\) => ordered, hasCommand: \(name\) => hostCommands\.some\(\(c\) => c\.name === name\)/);
   assert.match(PAGE, /markLines\(\);\n {4}if \(CX\) CX\.paintTimeline\(\);\n {4}schedulePin\(\);/);
+});
+
+const DENIALS = [{ reviewId: 'rv-2', action: "/bin/bash -lc 'rm -rf /var/tmp/ledger-cache'", rationale: 'Deleting files outside the workspace was not asked for.', riskLevel: 'high', at: 2 },
+  { reviewId: 'rv-1', action: 'curl https://example.com', rationale: '', riskLevel: 'medium', at: 1 }];
+
+test('/approve lists the denied actions under Codex\'s words, and the one picked is approved', () => {
+  let opened = null;
+  const { part, posted } = makePart({ openMenu: (m) => { opened = m; } });
+  part.onMessage({ type: 'codexDenials', denials: DENIALS });
+  assert.equal(opened.kind, 'approve');
+  assert.deepEqual(opened.items.map((d) => d.reviewId), ['rv-2', 'rv-1']);
+  const rows = part.rows(opened);
+  assert.equal(rows[0].textContent, 'Select an auto-review denial to approve one retry. The retry will still go through auto-review.');
+  assert.equal(rows[1].textContent, `${DENIALS[0].action}${DENIALS[0].rationale}`);
+  assert.equal(rows[2].textContent, 'curl https://example.comAuto-review did not include a rationale', 'Codex\'s words when it gave no reason');
+  assert.equal(rows[1].className, 'menu-item approve active');
+  assert.equal(part.accept(opened, opened.items[1], '/approve'), null);
+  assert.deepEqual(posted.filter((m) => m.type === 'codexApproveDenied'), [{ type: 'codexApproveDenied', reviewId: 'rv-1' }]);
+  opened = null;
+  part.onMessage({ type: 'codexDenials', denials: [] });
+  assert.equal(opened, null, 'an empty list opens nothing');
+});
+
+function hostWith(conv, more = {}) {
+  const said = [];
+  let changed = 0;
+  const listeners = [];
+  const conversation = { id: 'c1', on: (fn) => { listeners.push(fn); return () => {}; }, ...conv };
+  const part = X.createCodexComposer({ conversation, engine: () => null, post: (m) => said.push(m), vscode: { env: {}, window: {} }, onCommands: () => { changed++; }, ...more });
+  return { part, said, emit: (ev) => listeners.forEach((fn) => fn(ev)), changes: () => changed };
+}
+
+test('the host offers /approve while the conversation has denied actions, and approves the one picked', async () => {
+  let list = [];
+  const approved = [];
+  const h = hostWith({ deniedReviews: async () => list, approveDenied: async (id) => { approved.push(id); list = list.filter((d) => d.reviewId !== id); return true; } });
+  h.part.onMessage({ type: 'codexReady' });
+  await settle();
+  assert.equal(h.part.pageCommands().some((c) => c.name === 'approve'), false, 'none before a denial');
+  list = DENIALS.slice();
+  h.emit({ type: 'other', kind: 'item/autoApprovalReview/completed', id: 'autoReview:rv-2' });
+  await settle();
+  assert.deepEqual(h.part.pageCommands().find((c) => c.name === 'approve'), { name: 'approve', description: 'Approve a recent auto-review denial', icon: 'shield' });
+  assert.equal(h.changes(), 1, 'the page is told its commands changed');
+  assert.equal(h.part.runs('approve'), true);
+  await h.part.run('approve');
+  assert.deepEqual(h.said.filter((m) => m.type === 'codexDenials').map((m) => m.denials.map((d) => d.reviewId)), [['rv-2', 'rv-1']]);
+  h.part.onMessage({ type: 'codexApproveDenied', reviewId: 'rv-2' });
+  await settle();
+  assert.deepEqual(approved, ['rv-2']);
+  list = [];
+  h.emit({ type: 'other', kind: 'autoReviewApproval', id: 'autoReviewApproval:rv-1' });
+  await settle();
+  assert.equal(h.part.pageCommands().some((c) => c.name === 'approve'), false, 'gone once none is left');
+  assert.equal(h.changes(), 2);
+  h.part.dispose();
+});
+
+test('a failed approval is said as Codex\'s panel says it, and /approve with nothing to approve says so', async () => {
+  const h = hostWith({ deniedReviews: async () => [], approveDenied: async () => { throw new Error('Codex has no denied action of that review in this conversation.'); } });
+  h.part.onMessage({ type: 'codexApproveDenied', reviewId: 'rv-9' });
+  await settle();
+  assert.deepEqual(h.said.filter((m) => m.type === 'note').map((m) => m.text), ['Could not record auto-review approval: Codex has no denied action of that review in this conversation.']);
+  await h.part.run('approve');
+  assert.equal(h.said.filter((m) => m.type === 'note')[1].text, 'No recent auto-review denial to approve.');
+  h.part.dispose();
+});
+
+test('a denied action is listed on one line, its fields clipped', () => {
+  assert.deepEqual(X.denialsForPage([{ reviewId: 'a', action: 'ls\n  -la', rationale: ' why ', riskLevel: 'low', at: 'x' }, { action: 'no id' }, null]),
+    [{ reviewId: 'a', action: 'ls -la', rationale: 'why', riskLevel: 'low', at: 0 }]);
+});
+
+test('chat.js lets the part open /approve\'s list and pick from it', () => {
+  assert.match(PAGE, /openMenu: \(m\) => \{ menu = m; renderMenu\(\); \},/);
+  assert.match(PAGE, /if \(CX && CX\.owns\(menu\.kind\)\) \{\n {6}const put = CX\.accept\(menu, it, input\.value\);/);
 });

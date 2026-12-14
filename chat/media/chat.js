@@ -1110,12 +1110,13 @@
   const selections = [];
   let picked = [];
   let attSeq = 0;
-  /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus', items, index, token, loading? }. */
+  /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus' | 'approve', items, index, token, loading? }. */
   let menu = null;
   /* A Codex page's `$` list of skills, the "+" menu with its Plugins group, /status and /feedback
      (codex-composer.js), drawn in the same list as / and @. */
   const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp,
     images: () => caps.images, attachImages: () => attachFile.click(), entries: () => ordered, hasCommand: (name) => hostCommands.some((c) => c.name === name),
+    openMenu: (m) => { menu = m; renderMenu(); },
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } } }) : null;
   if (CX) attachBtn.title = 'Add images and plugins';
   let fileSeq = 0;
@@ -5549,7 +5550,7 @@
     /* With both kinds in the menu, page commands go under 'This page', then the agent's under its name. */
     const grouped = menu.kind === 'slash' && menu.items.some((it) => it.page) && menu.items.some((it) => !it.page);
     if (menu.kind === 'review') rows.push(el('div', 'model-group-label', menu.branches ? 'Review against a base branch' : '/review'));
-    if (CX && (menu.kind === 'skill' || menu.kind === 'plus')) rows.push(...CX.rows(menu));
+    if (CX && CX.owns(menu.kind)) rows.push(...CX.rows(menu));
     else menu.items.forEach((it, i) => {
       if (grouped && (i === 0 || it.page !== menu.items[i - 1].page)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
@@ -5637,7 +5638,7 @@
   function accept(i) {
     const it = menu && menu.items[i];
     if (!it) return;
-    if (CX && (menu.kind === 'skill' || menu.kind === 'plus')) {
+    if (CX && CX.owns(menu.kind)) {
       const put = CX.accept(menu, it, input.value);
       closeMenu();
       if (put) {
