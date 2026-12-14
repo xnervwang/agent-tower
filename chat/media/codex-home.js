@@ -27,7 +27,10 @@
  *                          it, a round button after the track, which goes back to the effort it came from when clicked
  *                          again (codex-chrome.js persistentApart); Ultra or Persistent picked while the choice is
  *                          explicit, Codex's "Consumes usage limits faster" in the model's place for a while
- *                          (codex-chrome.js usageNote)
+ *                          (codex-chrome.js usageNote); the slider dragged and pulled towards Persistent
+ *                          (pickerDrag), the speeds of the model at the head's left (homeSpeeds), the experimental
+ *                          models in a section of the list; while Codex lists its models the button loads, and once
+ *                          they could not be listed it is Retry loading models (codex-chrome.js modelPillState)
  *   IDE context            what every chat page shares (homeIde), drawn only while it is on, as on Codex's home page:
  *                          a click turns it off and /ide on again; Codex's two-line hover; turned on or off on another
  *                          chat page, it follows at once (homeIdeState)
@@ -190,7 +193,7 @@
     const $ = (id) => document.getElementById(id);
     const CH = chromeOf();
     const CC = composerOf();
-    const H = { codex: null, mode: '', plan: false, goal: false, files: [], refs: [], model: '', effort: '', picked: false, explicit: null, ide: null, plugins: null, found: [], foundFor: null,
+    const H = { codex: null, mode: '', plan: false, goal: false, files: [], refs: [], model: '', effort: '', picked: false, explicit: null, ide: null, plugins: null, found: [], foundFor: null, speeds: null,
       tools: { info: false, sound: { shown: false, on: true } } };
     const form = $('home'), tools = $('homeTools'), gear = $('homeSettings'), chips = $('homeChips'), pop = $('homePop');
     const addBtn = $('homeAdd'), modeBtn = $('homeMode'), goalBtn = $('homeGoal'), modelBtn = $('homeModel'), ideBtn = $('homeIde');
@@ -201,6 +204,8 @@
     let seq = 0;
 
     const modeName = (v) => { const m = ((H.codex && H.codex.modes) || []).find((x) => x.value === v); return m ? CH.approvalWord(m.name) : ''; };
+    /* 'loading' or 'failed' while Codex has not listed its models (the host's modelState), '' once it has. */
+    const modelState = () => (H.codex && !H.codex.model && ['loading', 'failed'].includes(H.codex.modelState) ? H.codex.modelState : '');
     const modelInfo = () => (H.codex && H.codex.model) || null;
     /* A toolbar button's icon, shown when the row has no room for its words, then its words. */
     const iconWords = (btn, iconName, words) => {
@@ -221,11 +226,23 @@
       modeBtn.setAttribute('aria-label', 'Approval mode: ' + mode);
       goalBtn.hidden = !H.goal;
       const label = H.model ? modelLabel(modelInfo(), H.model, H.effort) : '';
-      modelBtn.hidden = !label;
-      iconWords(modelBtn, 'gauge', label);
-      sizeTo(modelBtn, label);
-      /* Named by its words, as Codex's is, which names its popup too; also when a narrow page shows only its icon. */
-      modelBtn.setAttribute('aria-label', label || 'Model');
+      /* While Codex has not listed its models the button says so, as Codex's composer (codex-chrome.js modelPillState). */
+      const state = modelState();
+      modelBtn.hidden = !label && !state;
+      /* Codex's loading bar keeps its width while the row is short, the IDE context giving up its words first. */
+      if (fitOf(modelBtn)) fitOf(modelBtn).classList.toggle('home-fit-loading', state === 'loading');
+      if (state) {
+        const ico = svg('gauge');
+        ico.classList.add('home-ico');
+        CH.modelPillState(modelBtn, state, { icon: ico, words: 'home-words' });
+        sizeTo(modelBtn, state === 'failed' ? CH.MODEL_STATE_WORDS.retry : '');
+      } else {
+        CH.modelPillState(modelBtn, 'ready');
+        iconWords(modelBtn, 'gauge', label);
+        sizeTo(modelBtn, label);
+        /* Named by its words, as Codex's is, which names its popup too; also when a narrow page shows only its icon. */
+        modelBtn.setAttribute('aria-label', label || 'Model');
+      }
       /* IDE context only while it is on, as on Codex's home page. */
       ideBtn.hidden = H.ide !== true;
       if (!ideBtn.querySelector('.home-words')) iconWords(ideBtn, 'code', 'IDE context');
@@ -596,11 +613,20 @@
     /* Ultra or Persistent picked while the choice is explicit: Codex's words in the head for a while (codex-chrome.js
        usageNote), until the box closes. */
     const homeUsage = CH.usageNote({ win: window, end: () => CH.pickerHeadPlain(pop.querySelector('.cx-mp-top')) });
+    /* The speeds the host offers for the model the new conversation runs ('homeSpeeds'), for the head's speed control
+       (codex-chrome.js speedControl): asked as the box opens and as its model changes, and again once one is picked. */
+    let speedSeq = 0;
+    let speedsFor = '';
+    const askSpeeds = (more = {}) => { speedsFor = H.model; api.postMessage({ type: more.type || 'homeSpeeds', seq: ++speedSeq, model: H.model, ...(more.tier !== undefined ? { tier: more.tier } : {}) }); };
     function openModel() {
+      /* Retry loading models: the host asks Codex again and tells the page; a click while they load does nothing. */
+      if (modelState() === 'failed') { H.codex.modelState = 'loading'; paint(); api.postMessage({ type: 'homeRetryModels' }); return; }
+      if (modelState()) return;
       const again = popFor === modelBtn;
       closePop(false);
       homeUsage.clear();
       if (again || !modelInfo()) return;
+      askSpeeds();
       if (!modelShell) modelShell = CH.pickerShell(pop, { doc: document, win: window, close: (refocus) => closePop(refocus) });
       popFor = modelBtn;
       modelBtn.setAttribute('aria-expanded', 'true');
@@ -610,9 +636,13 @@
       drawModel();
       modelShell.open(modelBtn);
     }
+    /* The slider's drag under way (codex-chrome.js pickerDrag): the box is drawn again once it is let go. */
+    let homeDrag = null;
+    let homeHeld = false;
     function drawModel() {
       const info = modelInfo();
       if (!info || !modelShell) return;
+      if (homeDrag && homeDrag.dragging()) { homeHeld = true; return; }
       const models = info.models || [];
       const known = models.find((x) => x.id === H.model) || null;
       const efforts = known && Array.isArray(known.efforts) && known.efforts.length ? known.efforts : H.effort ? [H.effort] : [];
@@ -648,14 +678,30 @@
         });
       }
       const pair = s.kind === 'default';
-      const { top, toggle } = CH.pickerHead(document, {
-        pair,
-        effort: { text: CH.effortName(H.effort), cls: pair ? 'home-pair-effort' : `home-effort-name${H.effort === 'persistent' ? ' home-orbit' : CH.isMax(H.effort) ? ' home-max' : ''}` },
-        model: pair ? CH.shortName(names[slug] || slug) : CH.modelShort(H.model, known),
-        reset,
-        usage: !pair && homeUsage.shows(H.model, H.effort),
-      });
-      toggle.addEventListener('click', (c) => modelShell.flip('advanced', { keyboard: c.detail === 0 }));
+      /* The speed control, lit in the colour of the effort in use, as Codex's. */
+      if (speedsFor !== H.model) askSpeeds();
+      let speedEl = null;
+      const headSpeed = (tone) => {
+        if (speedEl && speedEl.closeMenu) speedEl.closeMenu();
+        speedEl = CH.speedControl(document, { speeds: H.speeds, set: (tier) => askSpeeds({ type: 'homeSpeed', tier: tier || '' }), tip: (el, lines) => hover(el, () => lines), win: window });
+        if (speedEl) speedEl.dataset.tone = tone;
+        return speedEl;
+      };
+      /* The head for `value` (the effort in use, or one the pointer drags over), Persistent's words while it is held. */
+      const headFor = ({ value = H.effort, model = slug, note = '', held = false } = {}) => {
+        const h = CH.pickerHead(document, {
+          pair,
+          effort: { text: CH.effortName(value), cls: pair ? 'home-pair-effort' : `home-effort-name${value === 'persistent' ? ' home-orbit' : CH.isMax(value) ? ' home-max' : ''}${held ? ' cx-mp-hold' : ''}` },
+          model: pair ? CH.shortName(names[model] || model) : CH.modelShort(H.model, known),
+          reset,
+          usage: !pair && !note && homeUsage.shows(H.model, value),
+          note,
+          speed: headSpeed(value === 'persistent' ? 'orbit' : CH.isMax(value) ? 'max' : ''),
+        });
+        h.toggle.addEventListener('click', (c) => modelShell.flip('advanced', { keyboard: c.detail === 0 }));
+        return h;
+      };
+      let { top } = headFor();
       /* Persistent is apart from the track, as on Codex's slider (codex-chrome.js persistentApart). */
       const apart = CH.persistentApart(s, H.effort);
       const stops = apart.track;
@@ -666,13 +712,9 @@
       /* Ultra, Codex's highlighted effort (codex-chrome.js isMax). */
       const max = !apart.on && !!stops[at] && CH.isMax(stops[at].effort);
       const track = node('div', `home-effort-track${max ? ' max' : ''}`);
-      track.setAttribute('role', 'slider');
       track.tabIndex = 0;
-      track.setAttribute('aria-valuemin', '1');
-      track.setAttribute('aria-valuemax', String(all));
-      track.setAttribute('aria-valuenow', String(place));
-      const said = s.kind === 'default' ? s.stops[at].name : `${CH.modelShort(H.model, known)} ${CH.effortName(H.effort)}`;
-      track.setAttribute('aria-label', `${said}, ${place} of ${all}. Use Left and Right arrow keys to adjust power`);
+      /* The live line names the stop in use (codex-chrome.js powerSaid), on the default slider by its model. */
+      const said = CH.powerSaid({ model: s.kind === 'default' ? CH.shortName(names[s.stops[at].model] || s.stops[at].model) : CH.modelShort(H.model, known), effort: H.effort, place, all });
       const fill = node('span', 'home-effort-fill');
       fill.style.width = n > 1 ? CH.stopPlace(at / (n - 1)) : '100%';
       track.append(fill);
@@ -708,9 +750,11 @@
       });
       /* Persistent's button: a click goes to Persistent, and again back to the effort it came from. */
       let row = track;
+      let persistentBtn = null;
       if (apart.persistent) {
         row = node('div', `home-effort-row${apart.on ? ' orbit' : ''}`);
         const b = node('button', `home-effort-persistent${apart.on ? ' current' : ''}`);
+        persistentBtn = b;
         b.type = 'button';
         b.setAttribute('role', 'menuitemcheckbox');
         b.setAttribute('aria-checked', apart.on ? 'true' : 'false');
@@ -735,10 +779,29 @@
         }
       }
       H.orbitWas = apart.on;
+      /* The pointer and the wheel, as on a conversation's page (codex-chrome.js pickerDrag). */
+      const redrawHead = (opts) => { const next = headFor(opts).top; if (top.parentNode) top.replaceWith(next); top = next; };
+      homeDrag = CH.pickerDrag(track, {
+        doc: document, win: window, persistent: persistentBtn, at, on: apart.on, pull: !pair && !!apart.persistent,
+        start: () => { if (homeUsage.clear()) CH.pickerHeadPlain(top); },
+        show: (i, picked) => {
+          const st = i === null ? null : stops[i];
+          redrawHead(st ? { value: st.effort, model: st.model } : {});
+          if (picked && st) modelShell.said.textContent = CH.powerSaid({ model: pair ? CH.shortName(names[st.model] || st.model) : CH.modelShort(H.model, known), effort: st.effort, place: i + 1, all });
+        },
+        pick: (i) => { pick(stops[i]); if (!pair && apart.persistent) redrawHead({ value: stops[i].effort }); },
+        pickPersistent: () => { H.persistentFrom = H.effort; pick(apart.persistent); redrawHead({ value: 'persistent' }); },
+        confirm: () => { closePop(false); box.focus(); },
+        hold: (state) => redrawHead(state === 'holding' ? { value: 'persistent', note: CH.KEEP_WORDS, held: true } : state === 'ready' ? { value: 'persistent' } : { value: stops[Math.max(0, stops.length - 1)].effort }),
+        end: () => { if (homeHeld) { homeHeld = false; drawModel(); } },
+      });
       /* The track in Codex's room round it. */
       const slide = node('div', 'cx-mp-slide');
       slide.append(row);
-      modelShell.simple.replaceChildren(top, slide);
+      const had = document.activeElement;
+      const focused = !!had && pop.contains(had) && (had.classList.contains('home-effort-track') || had.classList.contains('home-effort-persistent'));
+      modelShell.slider(modelShell.simple, top, slide, { track, persistent: persistentBtn, words: said });
+      if (focused && document.activeElement !== track) track.focus();
       /* The list: Default, then the models Codex lists; a pick takes the model at the effort Codex's composer gives it
          (codex-chrome.js pickEffort), Default the default slider's pair, and either flips back to the slider. */
       const rows = CH.pickerRows({ models, model: H.model, effort: H.effort, set, explicit: s.kind !== 'default' });
@@ -810,27 +873,47 @@
     /* The hovers of the approval mode, the model and the IDE context switch, in Codex's words. */
     let tipBox = null;
     let tipTimer = 0;
-    const hideTip = () => { clearTimeout(tipTimer); if (tipBox) { tipBox.remove(); tipBox = null; } };
+    let tipFor = null;
+    let tipSeq = 0;
+    const hideTip = () => {
+      clearTimeout(tipTimer);
+      if (tipBox) { tipBox.remove(); tipBox = null; }
+      if (tipFor && tipFor.getAttribute('aria-describedby') === tipFor.dataset.homeTipId) tipFor.removeAttribute('aria-describedby');
+      tipFor = null;
+    };
+    /* The box over `btn`, which it describes while it shows, as Codex's tooltips do. */
+    const showTip = (btn, lines) => {
+      hideTip();
+      if (!btn.isConnected || btn.hidden) return;
+      tipBox = node('div', 'home-tip');
+      tipBox.setAttribute('role', 'tooltip');
+      tipBox.id = `home-tip-${++tipSeq}`;
+      lines().forEach((w, i) => tipBox.append(node('div', i ? 'home-tip-sub' : 'home-tip-main', w)));
+      document.body.append(tipBox);
+      const a = btn.getBoundingClientRect();
+      tipBox.style.left = Math.max(8, Math.min(a.left, innerWidth - tipBox.offsetWidth - 8)) + 'px';
+      tipBox.style.top = Math.max(8, a.top - tipBox.offsetHeight - 6) + 'px';
+      if (!btn.hasAttribute('aria-describedby')) { btn.dataset.homeTipId = tipBox.id; btn.setAttribute('aria-describedby', tipBox.id); }
+      tipFor = btn;
+    };
     const hover = (btn, lines) => {
       btn.addEventListener('mouseenter', () => {
         clearTimeout(tipTimer);
-        tipTimer = setTimeout(() => {
-          hideTip();
-          if (!btn.isConnected || btn.hidden) return;
-          tipBox = node('div', 'home-tip');
-          tipBox.setAttribute('role', 'tooltip');
-          lines().forEach((w, i) => tipBox.append(node('div', i ? 'home-tip-sub' : 'home-tip-main', w)));
-          document.body.append(tipBox);
-          const a = btn.getBoundingClientRect();
-          tipBox.style.left = Math.max(8, Math.min(a.left, innerWidth - tipBox.offsetWidth - 8)) + 'px';
-          tipBox.style.top = Math.max(8, a.top - tipBox.offsetHeight - 6) + 'px';
-        }, 300);
+        tipTimer = setTimeout(() => showTip(btn, lines), 300);
       });
       btn.addEventListener('mouseleave', hideTip);
       btn.addEventListener('mousedown', hideTip);
+      /* The focus come from the keys shows it at once, as Codex's: back on the pill after its popup closes, among others. */
+      btn.addEventListener('focus', () => {
+        let keys = false;
+        try { keys = btn.matches(':focus-visible'); } catch (_) { keys = false; }
+        if (keys) showTip(btn, lines);
+      });
+      btn.addEventListener('blur', () => { if (tipFor === btn) hideTip(); });
     };
     hover(modeBtn, () => MODE_HOVER);
     hover(modelBtn, () => {
+      if (modelState()) return [modelState() === 'failed' ? CH.MODEL_STATE_WORDS.unavailable : CH.MODEL_STATE_WORDS.loading];
       const info = modelInfo();
       const set = info ? CH.defaultSet((info.models || []).map((m) => ({ id: m.id, efforts: m.efforts }))) : [];
       return modelHover(CH.sliderOf({ set, model: H.model, effort: H.effort, picked: H.picked || H.explicit === true }).kind !== 'default');
@@ -843,7 +926,11 @@
       openModel();
     });
 
-    document.addEventListener('mousedown', (e) => { if (!pop.hidden && !pop.contains(e.target) && !(popFor && popFor.contains(e.target)) && e.target !== box) closePop(false); }, true);
+    document.addEventListener('mousedown', (e) => {
+      /* The model box's speed menu sits over it, outside the box: a click in it is the box's. */
+      if (e.target && e.target.closest && e.target.closest('.cx-mp-speeds')) return;
+      if (!pop.hidden && !pop.contains(e.target) && !(popFor && popFor.contains(e.target)) && e.target !== box) closePop(false);
+    }, true);
     box.addEventListener('input', onInput);
     box.addEventListener('click', onInput);
     /* The caret moved back into a "/" or an "@" by the keys opens its menu again, as in Codex's composer. */
@@ -890,7 +977,7 @@
       if (!m || typeof m.type !== 'string') return false;
       if (m.type === 'homeCodex') {
         H.codex = m.on === true ? { modes: Array.isArray(m.modes) ? m.modes : [], title: String(m.title || ''), learn: m.learn === true, model: m.model && typeof m.model === 'object' ? m.model : null,
-          init: m.init === true } : null;
+          init: m.init === true, modelState: ['loading', 'failed'].includes(m.modelState) ? m.modelState : '' } : null;
         if (H.codex && !H.codex.modes.some((x) => x.value === H.mode)) H.mode = typeof m.mode === 'string' ? m.mode : '';
         const info = modelInfo();
         if (info && (!H.model || !H.picked)) { H.model = String(info.model || ''); H.effort = String(info.effort || ''); }
@@ -904,6 +991,13 @@
         for (const f of m.items) if (f && typeof f.path === 'string' && !H.files.some((x) => x.path === f.path) && H.files.length < MAX_PICKED) H.files.push({ path: f.path, name: String(f.name || f.path) });
         paint();
         box.focus();
+        return true;
+      }
+      if (m.type === 'homeSpeeds') {
+        if (m.seq !== speedSeq) return true;
+        const sp = m.speeds && Array.isArray(m.speeds.tiers) ? m.speeds : null;
+        H.speeds = sp && sp.tiers.length ? { tiers: sp.tiers.filter((t) => t && typeof t.id === 'string' && t.id).slice(0, 8), selected: typeof sp.selected === 'string' && sp.selected ? sp.selected : null } : null;
+        if (popFor === modelBtn && !pop.hidden) drawModel();
         return true;
       }
       if (m.type === 'homePlugins') {
