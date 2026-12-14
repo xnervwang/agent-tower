@@ -5,8 +5,9 @@
 'use strict';
 /*
  * The Supervisor panel, in VS Code's bottom panel, while Agent Tower keeps the supervisors. It is about the conversation
- * in front (the one the Work plan view shows), of any agent: it lists the other conversations open in a VS Code window
- * on this machine, one group per agent, and the ticked rows are what the conversation in front manages. It shows what
+ * in front (the one the Work plan view shows), of any agent: it lists the other conversations Agent Tower knows on this
+ * machine, one group per agent, those a VS Code window shows first and the others after them, the most recent first,
+ * each saying how long ago it was active; the ticked rows are what the conversation in front manages. It shows what
  * the supervisors service has (src/supervisors/service.js) and hands it what the user does: a tick, the two switches,
  * Select all and Clear, unticking the conversations no window shows, and making the conversation in front the lead of
  * one it observes. Everything it draws comes from model(), which the tests read too.
@@ -23,6 +24,16 @@ const titleMarks = require('../title-marks');
 const VIEW = 'agentTower.supervisor';
 const MAX_ROWS = 500;
 
+/* How long ago, for a row of a conversation no window shows: '' when its time is not known. */
+function agoOf(ms, at) {
+  if (!at) return '';
+  const m = Math.floor(Math.max(0, ms) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  return h < 48 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
+}
+
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
 const DOT = { working: 'working', background: 'background', waiting: 'waiting' };
@@ -30,7 +41,8 @@ const DOT = { working: 'working', background: 'background', waiting: 'waiting' }
 /*
  * What the panel shows for the conversation `front` ({ sourceId, sessionId } or null), from the service `svc`:
  *   { front: { key, title } | null, why: '' | 'none' | 'cannot' | 'managed', managers: [title], all, newer, groups:
- *     [{ label, rows: [{ key, title, dot, ticked, role, leadTitle, supervisor, others }] }], count, closed, full }
+ *     [{ label, rows: [{ key, title, dot, ticked, role, leadTitle, supervisor, others, open, ago }] }], count, closed, full }
+ * `ago` says how long ago a conversation no window shows was active ('5m ago'), '' for one a window shows.
  */
 function model(svc, front) {
   const out = { front: null, why: 'none', managers: [], all: false, newer: false, groups: [], count: 0, closed: 0, full: false };
@@ -53,19 +65,24 @@ function model(svc, front) {
   out.closed = mine ? mine.manages.filter((k) => !open.has(k)).length : 0;
   out.full = !!(mine && table.fullReason(mine)) && !svc.roomOf(key).length;
   const groups = new Map();
-  for (const c of list.filter((x) => x.open && x.key !== key).slice(0, MAX_ROWS)) {
+  const nowMs = typeof svc.now === 'function' ? svc.now() : Date.now();
+  const activeAt = (c) => Number(c.lastActiveAt) || 0;
+  const others = list.filter((x) => x.key !== key).sort((a, b) => (!!b.open - !!a.open) || (a.open ? 0 : activeAt(b) - activeAt(a)));
+  for (const c of others.slice(0, MAX_ROWS)) {
     const ticked = !!mine && table.manages(t, key, c.key);
     const role = ticked ? leads.roleOf(t, st.leads, key, c.key) || (out.all ? (leads.leadNow(t, st.leads, c.key, table.stewardsOf(t, c.key)) === key ? 'lead' : 'observer') : '') : '';
     const lead = leads.leadNow(t, st.leads, c.key, table.stewardsOf(t, c.key));
     const others = table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => plain(svc.titleOf(s)) || s);
-    const row = { key: c.key, title: plain(c.title) || c.sessionId, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
-      leadTitle: lead && lead !== key ? plain(svc.titleOf(lead)) || lead : '', others };
+    const row = { key: c.key, title: plain(c.title) || c.sessionId, dot: c.open ? DOT[c.activity] || '' : '', ticked, role, supervisor: !!t[c.key],
+      leadTitle: lead && lead !== key ? plain(svc.titleOf(lead)) || lead : '', others, open: !!c.open, ago: c.open ? '' : agoOf(nowMs - activeAt(c), activeAt(c)) };
     const label = c.label || keys.labelOf(c.key) || c.sourceId;
     if (!groups.has(label)) groups.set(label, []);
     groups.get(label).push(row);
   }
   for (const [label, rows] of groups) {
-    rows.sort((a, b) => (b.ticked - a.ticked) || a.title.localeCompare(b.title));
+    /* Ticked first; then the open ones by title and the others in the order above, the most recent first. */
+    const at = new Map(rows.map((r, i) => [r.key, i]));
+    rows.sort((a, b) => (b.ticked - a.ticked) || (b.open - a.open) || (a.open ? a.title.localeCompare(b.title) : at.get(a.key) - at.get(b.key)));
     out.groups.push({ label, rows });
   }
   return out;
@@ -85,7 +102,7 @@ function body(m) {
     `<button data-act="selectAll"${m.all ? ' disabled' : ''}>Select all</button>`, `<button data-act="clear"${m.all ? ' disabled' : ''}>Clear</button>`, '</div>',
     `<p class="count">Manages ${m.count}${m.closed ? `, ${m.closed} not open` : ''}${m.closed ? ' <button data-act="untickClosed">Untick those not open</button>' : ''}</p>`];
   if (m.full) lines.push('<p class="note">This supervisor\'s list is full, and every conversation on it is in use or joined it in the last hour; untick one to add another.</p>');
-  if (!m.groups.length) lines.push('<p class="note">No other conversation is open in a VS Code window.</p>');
+  if (!m.groups.length) lines.push('<p class="note">Agent Tower lists no other conversation on this machine.</p>');
   for (const g of m.groups) {
     lines.push(`<h3>${esc(g.label)}</h3><ul>`);
     for (const r of g.rows) {
@@ -95,7 +112,8 @@ function body(m) {
       const take = r.role === 'observer' ? ` <button data-lead="${esc(r.key)}">Lead it from here</button>` : '';
       const eye = r.others.length ? ` <span class="eye" title="${esc(`Also managed by ${r.others.join(', ')}`)}">👁 ${r.others.length}</span>` : '';
       lines.push(`<li><label><input type="checkbox" data-key="${esc(r.key)}"${r.ticked ? ' checked' : ''}${disabled ? ' disabled' : ''}>`
-        + ` <span class="dot ${r.dot}"></span>${role} <span class="title">${esc(r.title)}</span>${r.supervisor ? ' <span class="dim">a supervisor</span>' : ''}</label>${take}${eye}</li>`);
+        + ` <span class="dot ${r.dot}"></span>${role} <span class="title">${esc(r.title)}</span>${r.supervisor ? ' <span class="dim">a supervisor</span>' : ''}`
+        + `${r.open ? '' : ` <span class="dim">not open${r.ago ? ` · ${esc(r.ago)}` : ''}</span>`}</label>${take}${eye}</li>`);
     }
     lines.push('</ul>');
   }
@@ -159,7 +177,8 @@ function create({ vscode, front, service, say = () => {} }) {
       const r = await svc.panel.tick(me, msg.key, msg.on === true);
       if (r && (r.outcome === 'full' || r.outcome === 'failed')) vscode.window.showInformationMessage(`Not ticked: ${r.reason}.`);
     } else if (msg.type === 'switch' && (msg.which === 'all' || msg.which === 'new')) await svc.panel.setSwitch(me, msg.which, msg.on === true);
-    else if (msg.type === 'selectAll') await svc.panel.selectAll(me, cur.groups.flatMap((g) => g.rows).filter((r) => !r.supervisor).map((r) => r.key));
+    /* Select all ticks the rows a window shows, not every conversation listed below them. */
+    else if (msg.type === 'selectAll') await svc.panel.selectAll(me, cur.groups.flatMap((g) => g.rows).filter((r) => !r.supervisor && r.open).map((r) => r.key));
     else if (msg.type === 'clear') await svc.panel.clear(me);
     else if (msg.type === 'untickClosed') await svc.panel.untickClosed(me);
     else if (msg.type === 'lead' && typeof msg.key === 'string') {

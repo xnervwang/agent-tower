@@ -303,7 +303,7 @@ function create(deps) {
   };
 
   return {
-    pass, take: () => relayer.take(), refresh, sessions: () => sessions, titleOf, roomOf, stewardsOf, managedBy, list, tickOpened, panel,
+    pass, take: () => relayer.take(), refresh, sessions: () => sessions, titleOf, roomOf, stewardsOf, managedBy, list, tickOpened, panel, now,
     state: () => table.state(dir), dir,
     onDidChange: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     release: () => relayer.release(), settled: () => relayer.settled(),

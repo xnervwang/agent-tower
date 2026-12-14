@@ -14,7 +14,7 @@ With `agentTower.takeOverFromPlusExtensions` on, Agent Tower takes over the supe
 
 ## Make a conversation a supervisor
 
-The panel lists other conversations open in any VS Code window on this machine, grouped by agent. Tick a row to have the conversation in front supervise that conversation. The first tick makes the conversation in front a supervisor.
+The panel lists the other conversations on this machine, grouped by agent: those open in a VS Code window first, then the others, the most recent first, each marked "not open" with how long ago it was active. Tick a row to have the conversation in front supervise that conversation. The first tick makes the conversation in front a supervisor.
 
 A conversation can become a supervisor only if its agent's extension gives it the supervisor's tools. Otherwise, the panel says the conversation cannot be a supervisor. If other supervisors manage the conversation in front, the panel shows their names in place of the list. You can make it a supervisor once all of them have unticked it.
 
@@ -26,7 +26,7 @@ Turn on "All, including new ones" to manage every conversation open in a window 
 
 Turn on "New conversations" to add conversations that were missing from the list when you turned it on, as they open in a window. If you untick a conversation while the switch is on, it stays unticked. Turning the switch off keeps the conversations it added.
 
-Use "Select all" to tick every listed conversation that is not a supervisor, or "Clear" to untick them all. A line under the switches shows how many conversations the supervisor manages and how many of those no window shows. If any are not shown, use "Untick those not open" to untick them.
+Use "Select all" to tick every listed conversation that is open in a window and is not a supervisor, or "Clear" to untick them all. A line under the switches shows how many conversations the supervisor manages and how many of those no window shows. If any are not shown, use "Untick those not open" to untick them.
 
 The list holds up to 100 managed conversations. If you tick a row when the list is full, the new conversation replaces the one idle longest among those that meet three conditions: no window shows it, it is neither working nor waiting, and it has been on the list for more than an hour. If none qualifies, the panel says the list is full.
 
