@@ -86,7 +86,8 @@
  *
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
  * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself, and
- * `origin` 'task-notification'), not a user item, and leaves whose turn it is as it was. A message the engine marks
+ * `origin` 'task-notification'), or an aside that opens to the result when a subagent's notice has one (`<result>`),
+ * not a user item, and leaves whose turn it is as it was. A message the engine marks
  * `synthetic` with an `origin` is drawn as the Claude Code panel draws it (originMessage): a background task's end as
  * that line, a subagent's report as an aside that opens to the report, a scheduled prompt as a user item with `wakeup`
  * and what fired it, and another conversation's message as a message from it. Whichever follows the turn's own line
@@ -226,14 +227,19 @@ function crossSessionOf(text) {
   return { sourceId: 'claude-code', sessionId: '', title: attrOf(m[1], 'from-name').replace(/\s+/g, ' ').trim().slice(0, 200), body: m[2] };
 }
 
-/* Claude Code tells the model of a background task that ended in a message of its own: { summary, status } of it. */
+/* Claude Code tells the model of a background task that ended in a message of its own: { summary, status, result } of
+   it, `result` being what a subagent answered ('' for none). */
 const TASK_NOTICE = /^\s*<task-notification>([\s\S]*?)(?:<\/task-notification>|$)/;
 function taskNoticeOf(text) {
   const m = TASK_NOTICE.exec(typeof text === 'string' ? text : '');
   if (!m) return null;
   const tag = (name) => { const t = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(m[1]); return t ? t[1].replace(/\s+/g, ' ').trim().slice(0, 300) : ''; };
-  return { summary: tag('summary'), status: tag('status') };
+  const result = /<result>([\s\S]*?)<\/result>/.exec(m[1]);
+  return { summary: tag('summary'), status: tag('status'), result: result ? clip(result[1].trim()) : '' };
 }
+/* The row of a task's end: an aside that opens to what the subagent answered when the notice has it, as the Claude Code
+   panel's row of a subagent's end opens to its result, else an info line. */
+const taskRow = (task, line) => (task && task.result ? { kind: 'aside', label: line, text: task.result } : { kind: 'notice', level: 'info', text: line, unsolicited: true });
 const taskNoticeText = (t) => t.summary || (/^[a-z]+$/i.test(t.status) ? `A background task ${t.status.toLowerCase()}.` : 'A background task ended.');
 
 /* { sourceId, sessionId, title, body } when `text` is a message from another conversation, `body` being its words: the
@@ -1163,8 +1169,10 @@ function originMessage(s, ev, at) {
   if (ev.origin === 'task-notification') {
     const task = taskNoticeOf(text);
     const line = task ? taskNoticeText(task) : 'A background task ended.';
-    if (own) return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at }), lastAt: at };
-    return placed(append({ ...s, lastAt: at }, { kind: 'notice', turn, at, level: 'info', text: line, unsolicited: true, origin: ev.origin }), keptBy);
+    const row = taskRow(task, line);
+    if (own && row.kind === 'notice') return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at }), lastAt: at };
+    if (own) s = replace(s, own.id, { hidden: true, own: false });
+    return placed(append({ ...s, lastAt: at }, { ...row, turn, at, origin: ev.origin }), keptBy);
   }
   if (own) s = replace(s, own.id, { hidden: true, own: false });
   if (ev.origin === 'subagent-report') {
@@ -1221,7 +1229,7 @@ function reduce(s, ev, now) {
       if (task) {
         /* The end of a background task, which Claude Code tells the model as a message: a line, and no change to whose
            turn it is. */
-        const r = append({ ...s, queued, lastAt: at }, { kind: 'notice', turn: s.turn ? s.turn.id : null, at, level: 'info', text: taskNoticeText(task), unsolicited: true, origin: 'task-notification' });
+        const r = append({ ...s, queued, lastAt: at }, { ...taskRow(task, taskNoticeText(task)), turn: s.turn ? s.turn.id : null, at, origin: 'task-notification' });
         return s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose ? s.loose.by : '' } };
       }
       const woke = WAKEUP_LINE.exec(text);

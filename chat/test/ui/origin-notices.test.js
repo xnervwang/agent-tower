@@ -68,6 +68,20 @@ test('the line of a turn begun for no named reason gives way to the first messag
   assert.deepEqual(lines(oc), ['OpenCode started this turn on its own, for a background subagent or command.'], 'with nothing that says why, it stays');
 });
 
+test('a subagent\'s end that brings its result is an aside that opens to it, in place of the turn\'s own line', () => {
+  const ended = `<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<summary>Agent "Count to three" finished</summary>\n<result>three\n\nNothing else.</result>\n</task-notification>`;
+  const s = run('claude', [
+    { type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'task-notification' },
+    { type: 'userMessage', text: ended, at: T0, synthetic: true, origin: 'task-notification' },
+  ]);
+  assert.deepEqual(lines(s), []);
+  const aside = shown(s).find((i) => i.kind === 'aside');
+  assert.deepEqual([aside.label, aside.text, aside.origin], ['Agent "Count to three" finished', 'three\n\nNothing else.', 'task-notification']);
+  const plain = run('claude', [{ type: 'turnStart', turnId: 'r1', at: T0 }, { type: 'userMessage', text: ended, at: T0 }]);
+  assert.deepEqual(shown(plain).map((i) => [i.kind, i.label || i.text]), [['aside', 'Agent "Count to three" finished']], 'told in a message nobody marked, the same');
+  assert.equal(vm.taskNoticeOf(NOTICE).result, '', 'a command\'s end has no result');
+});
+
 test('a task\'s end told in a message nobody marked still carries its origin, for the page\'s time', () => {
   const s = run('claude', [{ type: 'turnStart', turnId: 'r1', at: T0 }, { type: 'userMessage', text: NOTICE, at: T0 }]);
   const line = s.items.find((i) => i.kind === 'notice');
