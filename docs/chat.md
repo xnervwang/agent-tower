@@ -158,7 +158,7 @@ For example, this entry in `agentTower.chat.claude.channels` runs Claude Code on
 | `agentTower.chat.infoButton` | `true` | Shows the information button in the message box's toolbar |
 | `agentTower.chat.lowContextOutline` | `true` | Outlines the context meter once little of the context window is left |
 | `agentTower.chat.contextMeter` | `true` | Shows the context meter in the message box's toolbar, with its details on hover |
-| `agentTower.chat.chime` | `true` | Plays a short sound when a turn finishes or stops for you. The note button in the toolbar sets it |
+| `agentTower.chat.chime` | `true` | Plays a short sound when a turn finishes or stops for you. A turn that a scheduled prompt or another conversation's message started, or that answered with only a quiet reply (a dash or `[[quiet]]`, which the page hides), finishes without one. The note button in the toolbar sets it |
 | `agentTower.chat.chimeButton` | `true` | Shows the note button in the toolbar that turns the chimes on and off |
 | `agentTower.chat.loadRestoredTabs` | `false` | After a reload, loads the conversations of the chat tabs behind the one in front too, instead of each one when you click its tab. Tabs with a message not yet sent or a reply you have not read are loaded either way, so that the reply keeps its envelope |
 | `agentTower.chat.runInBackground` | `true` | Runs OpenCode and Claude Code conversations in a background process, so that they go on when the window reloads or closes: [Conversations in the background](#conversations-in-the-background) |

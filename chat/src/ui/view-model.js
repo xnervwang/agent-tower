@@ -80,9 +80,11 @@
  * opened; `text` is what the envelope holds. When the Claude engine names the sending session (`fromSession`), that is
  * the `sessionId`, and `nameOnly` says the title is only Claude Code's name for it. head().byMessage is true while the latest turn has such a
  * message or a supervisor's notice or hand-off (src/notices.js) and nothing the user typed; the page then plays no
- * chime when the turn ends. A turn the agent started by itself (after background work, or a scheduled prompt) is
- * nobody's message, so it ends with a chime for every agent. A message that comes before its turnStart, as Codex sends
- * it, belongs to the turn that starts next, and a turn it starts gets no line saying the agent started it.
+ * chime when the turn ends. A turn the agent started by itself after background work carries on what it was asked to
+ * do, so it ends with a chime for every agent; one a scheduled prompt started does not (below). head().quietEnd is true
+ * once the latest turn answered with quiet replies only (QUIET), which the page hides and does not chime for. A message
+ * that comes before its turnStart, as Codex sends it, belongs to the turn that starts next, and a turn it starts gets no
+ * line saying the agent started it.
  *
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
  * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself, and
@@ -103,7 +105,7 @@
  * is or leaves the queue. A message a scheduled wake-up sent (WAKEUP_LINE) is a user item with `wakeup: true` and the
  * prompt as its text, and the turn it starts is not the user's: it ends without a chime, as one another conversation
  * started does, unless the user also wrote in it. Claude Code's scheduled prompt is a user item with `wakeup: true` too,
- * and `fired`, the panel's words for what fired it; its turn chimes, as Claude Code's own turns do.
+ * and `fired`, the panel's words for what fired it; its turn is not the user's either.
  *
  * An `other` event, something of the agent's own that no event type carries, is an `other` item: `otherKind` is the
  * agent's name for it, `title` its line, `text` and `detail` (as JSON) what opening it shows, and `state` 'running',
@@ -635,11 +637,10 @@ function takeLoose(s, loose) {
 }
 
 /* A reply that is only a dash or [[quiet]]: the answer a supervisor gives a notice that needs nothing from the user. */
-const QUIET = /^\s*(?:-|\[\[quiet\]\])\s*$/;
+const QUIET = /^\s*(?:[-\u2013\u2014\u00b7\u2022]|\[\[quiet\]\])\s*$/;
 
 /* Text and reasoning deltas extend the last item when it is the same kind in the same turn, and for text the same
-   `phase`. A text item that holds a quiet reply carries `quiet: true`, so that the page can show it as it is: as
-   Markdown, a lone dash is an empty list. */
+   `phase`. A text item that holds a quiet reply carries `quiet: true`, and the page hides it. */
 function addDelta(s, kind, delta, at, phase = '') {
   if (!delta) return s;
   s = ensureTurn(s, at);
@@ -666,6 +667,18 @@ function rememberDiff(s, requestId, diff) {
   const diffOrder = [...s.diffOrder, requestId];
   while (diffOrder.length > 20) delete diffs[diffOrder.shift()];
   return { ...s, diffs, diffOrder };
+}
+
+/* Whether turn `id` answered with quiet replies only: some text, all of it quiet, and no tool call or other work beside
+   it (thinking, notices and the user's own messages aside). */
+const LOUD = new Set(['tool', 'subagent', 'other', 'question', 'permission']);
+function quietTurn(s, id) {
+  let quiet = false;
+  for (const it of s.items) {
+    if (!it || it.turn !== id) continue;
+    if (it.kind === 'text') { if (it.quiet !== true) return false; quiet = true; } else if (LOUD.has(it.kind)) return false;
+  }
+  return quiet;
 }
 
 function endTurn(s, ev, at) {
@@ -703,6 +716,7 @@ function endTurn(s, ev, at) {
     reason: ev.reason || 'endTurn',
   };
   figures.text = figuresText(figures);
+  if (quietTurn(s, turn.id)) figures.quiet = true;
   s = append(s, { kind: 'figures', turn: turn.id, at, ...figures }).s;
   return settle({ ...s, turn: null, retry: null, lastAt: at });
 }
@@ -1154,11 +1168,11 @@ function peerSender(text, from, fromSession) {
 /*
  * A userMessage the program marked `synthetic` with an `origin` (src/contracts.js), drawn as the Claude Code panel draws
  * it: a message from another conversation as a user item with its sender; a scheduled prompt as a user item with
- * `wakeup` and `fired`, what fired it, which leaves whose turn it is as it was; a subagent's report as an aside, its
- * label naming the subagent and its text the report; a background task's end as an info line. The turn's own line
- * saying the agent began it (`own`) gives way to what follows it when that is the latest item: the task's line takes
- * its words, and it is hidden before anything else, so the turn shows one row for what began it. A second message of
- * the same origin in the turn adds a row of its own.
+ * `wakeup` and `fired`, what fired it, whose turn is not the user's unless the user also wrote in it; a subagent's
+ * report as an aside, its label naming the subagent and its text the report; a background task's end as an info line.
+ * The turn's own line saying the agent began it (`own`) gives way to what follows it when that is the latest item: the
+ * task's line takes its words, and it is hidden before anything else, so the turn shows one row for what began it. A
+ * second message of the same origin in the turn adds a row of its own.
  */
 function originMessage(s, ev, at) {
   const text = String(ev.text || '');
@@ -1183,7 +1197,9 @@ function originMessage(s, ev, at) {
   const messageId = typeof ev.messageId === 'string' && ev.messageId ? { messageId: ev.messageId } : {};
   if (ev.origin === 'scheduled') {
     const item = { kind: 'user', turn, at, text, wakeup: true, fired: WAKEUPS[ev.wakeup] || WAKEUP_ANY, ...messageId };
-    return placed(append({ ...s, lastAt: at }, item), keptBy);
+    const r = append({ ...s, lastAt: at }, item);
+    if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
+    return placed(r, keptBy === 'user' ? 'user' : 'message');
   }
   const fromSession = typeof ev.fromSession === 'string' ? ev.fromSession.trim() : '';
   const peer = peerSender(text, from, fromSession);
@@ -1633,6 +1649,12 @@ function backgroundOf(s) {
   return out.sort((a, b) => a.since - b.since);
 }
 
+/* The figures of the latest turn that ended, or null. */
+function lastFigures(s) {
+  for (let i = s.items.length - 1; i >= 0; i--) if (s.items[i] && s.items[i].kind === 'figures') return s.items[i];
+  return null;
+}
+
 function head(s) {
   const window = s.model ? s.model.contextWindow || 0 : 0;
   const waits = waitingIds(s);
@@ -1668,6 +1690,8 @@ function head(s) {
     /* A question that asks to approve a tool's call waits as a permission request does. */
     waitingFor: waits.some((id) => { const it = s.items[indexOf(id)] || {}; return it.kind === 'question' && !it.approval; }) || (!waits.length && asked) ? 'question' : 'permission',
     byMessage: s.turnBy === 'message',
+    /* The latest turn is over and answered with quiet replies only (its figures' `quiet`). */
+    quietEnd: !s.turn && lastFigures(s) !== null && lastFigures(s).quiet === true,
     earlier: !!s.earlier,
   };
 }
@@ -1684,7 +1708,11 @@ function changedItems(prev, next) {
   return out;
 }
 
+/** Whether `text` is a quiet reply (QUIET). */
+const isQuietReply = (text) => QUIET.test(String(text == null ? '' : text));
+
 module.exports = {
+  isQuietReply,
   initialState,
   reduce,
   reduceAll,

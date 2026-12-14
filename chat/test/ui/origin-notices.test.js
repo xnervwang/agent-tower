@@ -99,7 +99,7 @@ test('a scheduled prompt is a wake-up box with its words and what fired it, in t
   assert.deepEqual(lines(s), []);
   const box = shown(s).find((i) => i.kind === 'user');
   assert.deepEqual([box.text, box.wakeup, box.fired, box.turn], ['Check the build again.', true, 'Scheduled task started', 'r1']);
-  assert.equal(vm.head(s).byMessage, false, 'its turn chimes, as Claude Code\'s own turns do');
+  assert.equal(vm.head(s).byMessage, true, 'its turn is not the user\'s, so it ends without a chime');
   const fired = (wakeup) => shown(run('claude', [
     { type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'scheduled' },
     { type: 'userMessage', text: 'x', at: T0, synthetic: true, origin: 'scheduled', ...(wakeup ? { wakeup } : {}) },

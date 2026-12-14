@@ -2761,7 +2761,7 @@
      ended with something else. */
   function figuresHost(item) {
     const last = turnLast.get(item.turn);
-    return last && last.item && last.item.kind === 'text' && last.meta ? last : null;
+    return last && last.item && last.item.kind === 'text' && last.item.quiet !== true && last.meta ? last : null;
   }
   function placeFigures(entry, item) {
     const host = figuresHost(item);
@@ -2776,6 +2776,8 @@
       entry.row = el('div', 'figures-row');
       entry.row.dataset.id = `${item.id}-row`;
     }
+    /* A turn that answered with quiet replies only shows nothing of its reply, its figures included. */
+    entry.row.classList.toggle('quiet', item.quiet === true);
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
@@ -3040,6 +3042,8 @@
         break;
       case 'text':
       case 'reasoning':
+        /* A quiet reply (a dash or [[quiet]]) is hidden, as Claude Code Plus hides it. */
+        if (item.kind === 'text') entry.el.classList.toggle('quiet', item.quiet === true);
         stampIn(entry.time, item);
         if (item.text !== entry.text) {
           entry.text = item.text;
@@ -4379,7 +4383,7 @@
   /* ---------- chimes ---------- */
 
   function chimeFor(h) {
-    const now = { status: h.status, pending: h.pending || 0, waitingFor: h.waitingFor, byMessage: h.byMessage === true };
+    const now = { status: h.status, pending: h.pending || 0, waitingFor: h.waitingFor, byMessage: h.byMessage === true, quietEnd: h.quietEnd === true };
     const was = heard;
     heard = now;
     const kind = C.chimeKind(was, now);

@@ -207,12 +207,13 @@
 
   /* The chime for a change from head `was` to `now` ({ status, pending, waitingFor }): 'permission' or 'question' for a
      new request, 'done' for a turn going idle. Null otherwise, and for the first head after a reset. */
-  /* A turn started only by another conversation's message ends without a chime (`byMessage`), as Agent Tower sends no
-     notice for its reply; a request in it still chimes, since it waits for the user. */
+  /* A turn started only by another conversation's message or a scheduled prompt ends without a chime (`byMessage`), as
+     Agent Tower sends no notice for its reply, and so does one that answered with quiet replies only (`quietEnd`); a
+     request in either still chimes, since it waits for the user. */
   function chimeKind(was, now) {
     if (!was || !now) return null;
     if ((now.pending || 0) > (was.pending || 0)) return now.waitingFor === 'question' ? 'question' : 'permission';
-    return was.status !== 'idle' && now.status === 'idle' && now.byMessage !== true ? 'done' : null;
+    return was.status !== 'idle' && now.status === 'idle' && now.byMessage !== true && now.quietEnd !== true ? 'done' : null;
   }
 
   /* The ring is outlined once 15% of the window or less is left. */

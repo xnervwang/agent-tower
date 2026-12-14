@@ -4564,6 +4564,12 @@ body[data-off~="timestamps"] #pinned > .time,
 body[data-off~="timestamps"] .elapsed {
   display: none;
 }
+/* A quiet reply, and the figures of a turn that gave only quiet replies (chat.js). */
+.msg.reply.quiet,
+.figures-row.quiet {
+  display: none;
+}
+
 /* agentTower.chat.turnFigures, and agentTower.chat.replyDuration for the duration at their front (chat.js figuresInto). */
 body[data-off~="turnFigures"] .figures,
 body[data-off~="turnFigures"] .figures-row,
