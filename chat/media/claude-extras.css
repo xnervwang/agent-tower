@@ -767,3 +767,18 @@ button.cl-skill-state:hover:not(:disabled) {
 .cl-plugin-official .codicon {
   font-size: 12px;
 }
+
+/* The mark before a box's title, as the panel puts it there. */
+.cl-caution {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+  vertical-align: -2px;
+  color: var(--vscode-editorWarning-foreground);
+}
+.cl-caution.failed {
+  color: var(--vscode-errorForeground);
+}
+.cl-caution.locked {
+  color: var(--muted);
+}

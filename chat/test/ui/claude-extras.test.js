@@ -754,6 +754,12 @@ test('the load-failed box: its title, the first error\'s words, and Disable, Uni
   assert.deepEqual([old.title, old.message, old.buttons.map((b) => [b.label, b.primary])], ["old isn't loaded", 'It needs another version of Claude Code.', [['Disable', false], ['Copy error', undefined]]]);
   assert.equal(X.loadFailedBox({ ...by['bad@m'], errors: ['?'], errorDetails: [{ type: 'mystery' }] }).message, 'Copy the error to see why.');
   assert.deepEqual(X.loadFailedBox(by['lsp@builtin']).buttons.map((b) => b.label), ['Disable', 'Copy error'], 'a built-in plugin has nothing to uninstall');
+  /* The mark before a box's title, as the panel chooses it. */
+  assert.equal(X.boxCaution("bad couldn't be loaded", 'x', ['Disable', 'Uninstall', 'Copy error']), 'failed');
+  assert.equal(X.boxCaution("old isn't loaded", 'x', ['Disable', 'Copy error']), '', 'a plugin only not loaded is no failure');
+  assert.equal(X.boxCaution('This plugin is turned on for your whole team.', 'x', ['Disable for me', 'Uninstall for everyone']), 'warning');
+  assert.equal(X.boxCaution("This plugin can't be uninstalled here.", 'Your organization manages it. Ask your admin to remove it.', []), 'locked');
+  assert.equal(X.boxCaution('Reload plugins', "This session couldn't reload its plugins.", ['Try again', 'Restart Claude']), 'failed');
 });
 
 test('a plugin\'s MCP servers: their status, the program not running them, and none read yet', () => {
@@ -824,6 +830,7 @@ test('an installed row draws its dot, its errors as a button to the load-failed 
   assert.deepEqual(texts(errs, 'cl-load-error'), ["Its plugin.json isn't valid JSON.", 'It needs "dep@m", which isn\'t installed.', "It couldn't be loaded."]);
   errs.fire('click');
   assert.equal(byClass(p.box(), 'cl-subtitle').textContent, "bad couldn't be loaded");
+  assert.equal(byClass(byClass(p.box(), 'cl-subtitle'), 'cl-caution').className, 'cl-caution failed');
   assert.equal(byClass(p.box(), 'cl-submessage').textContent, "Its plugin.json isn't valid JSON. Copy the error to see 2 more problems.");
   assert.deepEqual(p.box().querySelectorAll('.cl-subbutton').map((x) => x.textContent), ['Disable', 'Uninstall', 'Copy error', 'Cancel']);
   p.box().querySelectorAll('.cl-subbutton').find((x) => x.textContent === 'Copy error').fire('click');

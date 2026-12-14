@@ -526,6 +526,16 @@
     return { installed, attention, builtin, available, marketplaces, pending,
       counts: { plugins: rows.filter((p) => !p.builtin).length, builtin: rows.filter((p) => p.builtin).length, marketplaces: markets.length } };
   }
+  /* The mark the panel puts before a box's title, from its title, message and the labels of its answers: 'failed' where
+     they are to copy the error or try again (but not for a plugin that is only not loaded), 'locked' where the
+     organization decides, 'warning' where an answer removes something for good or for everyone, '' for none. */
+  const ORG_DECIDES = /your organization( doesn't| requires| manages| provides| already|'s settings decide|\.)/i;
+  function boxCaution(title, message, labels) {
+    const has = (re) => labels.some((l) => re.test(String(l || '')));
+    if (has(/^(Run command .*|Remove|Uninstall (for everyone|and delete data))$/)) return 'warning';
+    if (ORG_DECIDES.test(`${title} ${message}`)) return 'locked';
+    return has(/^(Copy error|Copied|Try again)$/) && !String(title || '').endsWith("isn't loaded") ? 'failed' : '';
+  }
   /*
    * The box a row's load errors open (`row` as pluginTabs() gives it): { title, message, buttons: [{ label, primary,
    * step }], copy }, `step` 'disable', 'uninstall' or 'copy', and `copy` the errors as Copy error copies them.
@@ -1304,7 +1314,14 @@
       const box = el('div', 'cl-subbox');
       box.setAttribute('role', 'alertdialog');
       box.setAttribute('aria-label', b.title);
-      box.append(el('h3', 'cl-subtitle', b.title));
+      const title = el('h3', 'cl-subtitle', b.title);
+      const caution = boxCaution(b.title, b.message, (b.actions || []).map((a) => a.label));
+      if (caution) {
+        const mark = el('span', `cl-caution ${caution}`);
+        mark.append(icon(caution === 'failed' ? 'error' : caution === 'locked' ? 'lock' : 'warning'));
+        title.insertBefore(mark, title.childNodes[0] || null);
+      }
+      box.append(title);
       for (const [i, line] of (b.detail || []).filter(Boolean).entries()) box.append(el('p', `cl-detail${i > 0 ? ' boxed' : ''}`, line));
       if (b.message) box.append(el('p', 'cl-submessage', b.message));
       const actions = el('div', 'cl-subactions');
@@ -1605,5 +1622,5 @@
 
   return { cacheWindow, idleText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
     autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
-    loadFailedBox, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
+    loadFailedBox, boxCaution, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
 }));
