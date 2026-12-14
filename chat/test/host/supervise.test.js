@@ -63,7 +63,7 @@ test('each of the five tool kinds is confirmed by a call of its tool with the sa
     t.clock.at += 500;
     assert.equal(await ask(t, kind), true, kind);
   }
-  assert.deepEqual(Object.keys(KINDS), ['relay', 'manage', 'take-lead', 'hand-over', 'model', 'close', 'open', 'resume', 'handoff']);
+  assert.deepEqual(Object.keys(KINDS), ['relay', 'manage', 'take-lead', 'hand-over', 'model', 'close', 'open', 'resume', 'handoff', 'draft', 'archive']);
   const t = setup();
   t.conv.call('supervise_relay', { to: CX, text: 'New title', action: 'rename', asked: true });
   t.conv.call('supervise_manage', { op: 'all', value: 'on' });

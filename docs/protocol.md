@@ -504,7 +504,7 @@ A Claude Code Plus window takes the request and confirms that the supervisor mad
 
 | Item | Rule |
 | --- | --- |
-| Source feature `'supervise'` | The source gives its model the supervisor skill (`shared/plugin/skills/supervisor/SKILL.md`, which `sync-shared.js` fills in from the agent's `supervisor-skill.txt`) and the seven tools in Supervisor tools. Its `madeRequest` recognises `relay`, `manage`, `take-lead`, `hand-over` and `model` (see Confirming a request), and a Claude Code conversation's source also `close`, `open`, `resume` and `handoff`, which only `steward-relay.py` makes. |
+| Source feature `'supervise'` | The source gives its model the supervisor skill (`shared/plugin/skills/supervisor/SKILL.md`, which `sync-shared.js` fills in from the agent's `supervisor-skill.txt`) and the seven tools in Supervisor tools. Its `madeRequest` recognises `relay`, `manage`, `take-lead`, `hand-over` and `model` (see Confirming a request), and a Claude Code conversation's source also `close`, `open`, `resume`, `handoff`, `draft` and `archive`, which only `steward-relay.py` makes. |
 | Core feature `'supervise'` | An entry of `allConversations()` has `supervises: true` when its source lists `'supervise'` in its `features`. The field is absent otherwise. |
 | Core feature `'confirmRequest'` | The core provides `confirmRequest(sourceId, sessionId, kind, text, details)`. Claude Code Plus calls it for a supervisor other than a Claude Code conversation, and Agent Tower for every supervisor while it keeps the table (see Confirming a request). |
 | Codex and OpenCode supervisors | While Claude Code Plus keeps the table, it must be installed on the machine and open in a VS Code window; while Agent Tower does, the supervisor must be open in a VS Code window. Without such a window, a request that passes the shared functions' checks comes back `untaken`, and the `reason` says so. |
@@ -574,7 +574,7 @@ Claude Code Plus, Codex Plus and OpenCode Agent Plus each copy the Python functi
 | --- | --- |
 | `confirmRequest(sourceId, sessionId, kind, text, details)` | Returns `Promise<boolean>` and never rejects. It resolves to `true` only when every rule below holds. |
 | Window and source | The window is outside Restricted Mode. A source with id `sourceId` is registered in that window, lists `'supervise'` in its `features` and has `madeRequest`. |
-| Arguments | `sourceId` and `sessionId` are usable ids (see Ids in Timing and limits). `kind` is `relay`, `manage`, `take-lead`, `hand-over`, `model`, `close`, `open`, `resume` or `handoff`. `text` is a string of at most 20000 characters and may be `''`. `details` is a plain object. |
+| Arguments | `sourceId` and `sessionId` are usable ids (see Ids in Timing and limits). `kind` is `relay`, `manage`, `take-lead`, `hand-over`, `model`, `close`, `open`, `resume`, `handoff`, `draft` or `archive`. `text` is a string of at most 20000 characters and may be `''`. `details` is a plain object. |
 | Copy of `details` | The core passes `madeRequest` a frozen shallow copy of `details` that keeps only fields whose values are strings, finite numbers or booleans. |
 | Source's answer | `madeRequest(sessionId, kind, text, details)` returns `true` or a `Promise` that resolves to `true` within 10 seconds. |
 
@@ -597,6 +597,8 @@ Claude Code Plus, Codex Plus and OpenCode Agent Plus each copy the Python functi
 | `open` | `steward-relay.py --open` | What it read on standard input: the new conversation's first message. | `folder`: the folder, an absolute path. `temp`: boolean, `true` only with `--temp`. |
 | `resume` | `steward-relay.py --resume` | What it read on standard input, `''` without a here-document. | `to`: the conversation's key or bare id. |
 | `handoff` | `steward-relay.py --handoff` | What it read on standard input. | None. |
+| `draft` | `steward-relay.py --draft` | What it read on standard input: the suggested answer. | `to`: the conversation's key or bare id, as `steward_table.managed_id()` gives it. `row`: the row number, such as `'3'` or `'2.1'`. |
+| `archive` | `steward-relay.py --archive` | `''` | `ids`: the conversations named, each as `steward_table.managed_id()` gives it, each once, in the order given, joined with single spaces. |
 
 ### The supervisor's first line
 

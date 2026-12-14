@@ -18,6 +18,7 @@
  *
  * No editor API here: the conversation host loads this file too.
  */
+const sourceIds = require('../shared/source-ids');
 
 /* Operators that end a simple command. */
 const OPERATORS = ['&&', '||', ';;', '|&', '<<-', '<<<', '<<', '>>', '&>', '2>', ';', '|', '&', '<', '>', '(', ')'];
@@ -169,17 +170,52 @@ const SWITCHES = ['--all', '--new'];
 /* Python's str.strip() and " ".join(s.split()). */
 const pyStrip = (s) => s.replace(/^[\s\u0085]+|[\s\u0085]+$/g, '');
 const pyWords = (s) => s.split(/[\s\u0085]+/).filter(Boolean).join(' ');
+/* A plan row number, as steward-relay.py's ROW takes one. */
+const ROW = /^[0-9]+(\.[0-9]+)*$/;
+/* steward_table.managed_id(): a Claude Code session id in lower case, another agent's key with OpenCode's id in use,
+   or '' for anything else. */
+const CLAUDE_ID = /^[0-9A-Fa-f][0-9A-Fa-f-]{7,}$/;
+const KEY = /^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$/;
+function managedId(x) {
+  if (CLAUDE_ID.test(x)) return x.toLowerCase();
+  const m = KEY.exec(x);
+  if (!m) return '';
+  const source = sourceIds.canonical(m[1]);
+  if (source !== 'claude-code') return `${source}:${m[2]}`;
+  return CLAUDE_ID.test(m[2]) ? m[2].toLowerCase() : '';
+}
+
+/* --archive, as archive() in steward-relay.py reads it: the conversations from the arguments, or else from standard
+   input, and a last argument that is a path names the plugin data directory. */
+function archiveRequest(args, stdin) {
+  const rest = args.filter((a) => a !== '--archive');
+  if (rest.some((a) => FLAGS.includes(a) || MODIFIERS.includes(a) || a === '--said-at' || a === '--effort')) return null;
+  if (rest.length && isAbs(rest[rest.length - 1])) rest.pop();
+  let names = rest;
+  if (!names.length) {
+    if (typeof stdin !== 'string') return null;
+    names = stdin.split(/[\s\u0085]+/).filter(Boolean);
+  }
+  const ids = [];
+  for (const n of names) {
+    const id = managedId(n);
+    if (!id) return null;
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return ids.length ? { kind: 'archive', text: '', fields: { ids: ids.join(' ') } } : null;
+}
 
 /*
  * The supervisor request one run of steward-relay.py writes, as { kind, text, fields }, the way its main() and model()
- * read their arguments: one of the five kinds it writes through supervising.py, or close, open, resume or handoff,
- * which it writes itself with the fields its stamped() gives them. null for a run that writes none of these or that
+ * read their arguments: one of the five kinds it writes through supervising.py, or close, open, resume, handoff, draft
+ * or archive, which it writes itself with the fields its stamped() gives them. null for a run that writes none of these or that
  * the script would refuse as wrongly used. `text` is null when the script read standard input from something other than a
  * here-document on its line.
  */
 function relayRequest(args, stdin) {
   /* A resume's message is optional, and without a here-document the script reads none. */
   if (args.includes('--resume') && stdin === null) stdin = '';
+  if (args.includes('--archive')) return archiveRequest(args, stdin);
   if (stdin === undefined) return null;
   const read = () => (stdin === null ? null : pyStrip(stdin));
   if (args.includes('--model')) {
@@ -237,6 +273,13 @@ function relayRequest(args, stdin) {
     named = pyWords(stdin);
   }
   if (switching || unnamed) rest = [''].concat(rest);
+  if (action === '--draft') {
+    /* --draft <conversation> <row> [<plugin data directory>], the suggested answer on standard input. */
+    const row = rest.length > 1 ? rest.splice(1, 1)[0] : '';
+    const to = rest.length ? managedId(rest[0]) : '';
+    if (rest.length > 2 || !ROW.test(row) || !to) return null;
+    return { kind: 'draft', text: read(), fields: { to, row } };
+  }
   if (rest.length > 2) return null;
   const target = named || (rest.length ? rest[0] : '');
   if (switching) {
