@@ -26,14 +26,14 @@ const session = (o = {}) => ({ key: 'session:0:c00adc6b', kind: 'session', id: '
 test("a Claude Code conversation's pill counts its work as Claude Code Plus does", () => {
   const A = 'Claude Code';
   assert.equal(C.mapSummary(map({ background: [{}, {}, {}] }), A), '3 tasks', 'a background command is a task');
-  assert.equal(C.mapSummary(map({ subagents: [{}], detached: [{}, {}], background: [{}] }), A), '1 subagent · 2 detached · 1 task');
+  assert.equal(C.mapSummary(map({ subagents: [{}], detached: [{}, {}], background: [{}] }), A), '1 agent · 2 detached · 1 task');
   assert.equal(C.mapSummary(map({ background: [{}], detached: [{}], scheduled: [{}] }), A), '1 detached · 1 timer · 1 task');
   assert.equal(C.mapSummary(map({ workers: [{}], sessions: [session(), session({ state: 'blocked' }), session({ ended: true, state: 'done' })] }), A),
     '1 worker · 2 bg (1 waiting)', 'the sessions that run, one waiting for an answer; an ended one is not counted while others are');
   assert.equal(C.mapSummary(map({ sessions: [session({ needs: 'approve Write: x' })] }), A), '1 bg (1 waiting)', 'one that waits on a permission prompt waits too');
   assert.equal(C.mapSummary(map({ sessions: [session({ ended: true, state: 'done' }), session({ ended: true, state: 'stopped' })] }), A), '2 bg done',
     'ended sessions are named when nothing else is');
-  assert.equal(C.mapSummary(map({ subagents: [{ ended: true, status: 'done', summary: 'R' }] }), A), '1 subagent done');
+  assert.equal(C.mapSummary(map({ subagents: [{ ended: true, status: 'done', summary: 'R' }] }), A), '1 agent done');
   assert.equal(C.mapSummary(map({ subagents: [{}], background: [{}] })), '1 subagent · 1 command', "OpenCode's words are as before");
 });
 

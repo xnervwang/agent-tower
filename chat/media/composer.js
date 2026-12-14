@@ -254,8 +254,8 @@
    * The words on the background pill for an agent map. In the order Codex Plus writes its own, the running work before
    * the timers and the goal: "2 subagents · 1 detached · 1 command · 1 opencode run · 1 codex exec · 1 timer · goal".
    * `agent` is the page's agent. A Codex conversation's subagents are all those Codex keeps, finished ones too, counted
-   * as Codex Plus does: "2 agents". A Claude Code conversation's are counted as Claude Code Plus counts them, the
-   * subagents that run first: "1 subagent · 2 detached · 1 timer · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
+   * as Codex Plus does: "2 agents". A Claude Code conversation's work is counted as Claude Code Plus counts it, the
+   * subagents that run first: "1 agent · 2 detached · 1 timer · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
    * claude --bg sessions and subagents are named only when nothing else is: "2 bg done".
    */
   function mapSummary(map, agent = '') {
@@ -266,10 +266,10 @@
     if (agent === 'Claude Code') {
       const subs = listOf(map, 'subagents'), sessions = listOf(map, 'sessions');
       const live = sessions.filter(runsNow), waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
-      const parts = [part(subs.filter(runsNow).length, 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled'), 'timer', 'timers'),
+      const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled'), 'timer', 'timers'),
         part(n('background'), 'task', 'tasks'), part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
       if (parts.length) return parts.join(' · ');
-      return [part(sessions.length, 'bg done', 'bg done'), part(subs.length, 'subagent done', 'subagents done')].filter(Boolean).join(' · ');
+      return [part(sessions.length, 'bg done', 'bg done'), part(subs.length, 'agent done', 'agents done')].filter(Boolean).join(' · ');
     }
     return [agent === 'Codex' ? part(n('subagents'), 'agent', 'agents') : part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
       part(n('background'), 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
