@@ -25,7 +25,14 @@ test('the time goes on from Codex\'s count while the goal is active, and stays a
   assert.strictEqual(GB.elapsedMs(goal(), T0 + 4000), 10000);
   assert.strictEqual(GB.elapsedMs(goal({ status: 'paused' }), T0 + 4000), 6000);
   assert.strictEqual(GB.elapsedMs(goal({ updatedAt: 0 }), T0 + 4000), 6000, 'without a time of its count, the count alone');
-  assert.deepStrictEqual([GB.duration(6000), GB.duration(65000), GB.duration(3725000), GB.duration(-5)], ['6s', '1m 5s', '1h 2m', '0s']);
+  assert.deepStrictEqual([GB.duration(6000), GB.duration(65000), GB.duration(3725000), GB.duration(-5)], ['6s', '1m 5s', '1h 2m 5s', '0s']);
+});
+
+test("times are written as Codex's panel writes them, a part that is 0 left out from a minute on", () => {
+  assert.deepStrictEqual([0, 999, 59999, 60000, 120000, 3600000, 3605000, 90061000].map(GB.duration),
+    ['0s', '0s', '59s', '1m', '2m', '1h', '1h 5s', '1d 1h 1m 1s']);
+  assert.deepStrictEqual([GB.achievedText(9), GB.achievedText(27), GB.achievedText(125), GB.achievedText(undefined)],
+    ['Goal achieved in 9s', 'Goal achieved in 27s', 'Goal achieved in 2m 5s', 'Goal achieved in 0s']);
 });
 
 test('the figure is the time, or the tokens used of the budget while a goal with one runs or has spent it', () => {
@@ -40,9 +47,30 @@ test('the bar shows the first line of the objective, Clear and Pause or Resume a
   assert.deepStrictEqual([b.label, b.objective, b.tooltip, b.figure, b.ticking, b.buttons],
     ['Pursuing goal', 'Keep the import tests green', 'Keep the import tests green\nand tidy up', '6s', true, ['clear', 'pause', 'edit']]);
   assert.deepStrictEqual(GB.barOf(goal({ status: 'paused', actions: ['resume', 'clear'] }), T0).buttons, ['clear', 'resume', 'edit']);
-  assert.deepStrictEqual(GB.barOf(goal({ status: 'complete', actions: ['clear'] }), T0).buttons, ['clear', 'edit']);
+  assert.strictEqual(GB.barOf(goal({ status: 'complete', actions: ['clear'] }), T0), null, 'an achieved goal has no bar, as Codex clears it');
   assert.strictEqual(GB.barOf(goal({ tokenBudget: 100 }), T0).ticking, false, 'tokens do not tick');
   assert.deepStrictEqual([GB.barOf(null, T0), GB.barOf({ objective: 'x' }, T0), GB.barOf('active', T0)], [null, null, null]);
+});
+
+test("each of Codex's five bars: its words, the figure, and Resume only where Codex lets the goal go on", () => {
+  const bars = [
+    goal({ actions: ['pause', 'clear'], tokenBudget: 5000000, tokensUsed: 2000 }),
+    goal({ status: 'paused', actions: ['resume', 'clear'], timeUsedSeconds: 1 }),
+    goal({ status: 'blocked', actions: ['resume', 'clear'], timeUsedSeconds: 4 }),
+    goal({ status: 'budgetLimited', actions: ['clear'], tokenBudget: 4000, tokensUsed: 5600 }),
+    goal({ status: 'usageLimited', actions: ['resume', 'clear'], timeUsedSeconds: 75 }),
+  ].map((g) => GB.barOf(g, T0)).map((b) => [b.label, b.figure, b.buttons]);
+  assert.deepStrictEqual(bars, [
+    ['Pursuing goal', '2K / 5M', ['clear', 'pause', 'edit']],
+    ['Paused goal', '1s', ['clear', 'resume', 'edit']],
+    ['Goal stalled', '4s', ['clear', 'resume', 'edit']],
+    ['Goal limited', '5.6K / 4K', ['clear', 'edit']],
+    ['Goal usage limited', '1m 15s', ['clear', 'resume', 'edit']],
+  ]);
+  assert.deepStrictEqual(GB.barOf(goal({ status: 'budgetLimited', actions: ['resume', 'clear'] }), T0).buttons, ['clear', 'edit'],
+    'a goal that spent its budget offers no Resume even from an engine that lists it');
+  assert.deepStrictEqual(GB.barOf(goal({ status: 'paused', actions: ['pause', 'clear'] }), T0).buttons, ['clear', 'edit'], 'Pause only while active');
+  assert.deepStrictEqual(GB.RESUMABLE, ['paused', 'blocked', 'usageLimited']);
 });
 
 /* Just enough of a document for the bar. */
@@ -77,7 +105,9 @@ test('the bar in the page: hidden without a goal, its buttons ask the extension 
   assert.strictEqual(bar.el.hidden, true);
   assert.strictEqual(doc.head.children.length, 1, 'its style goes in once');
   GB.create(doc, {});
+  GB.ensureStyle(doc);
   assert.strictEqual(doc.head.children.length, 1);
+  assert.match(doc.head.children[0].textContent, /\.goal-achieved \{/, 'the style holds the achieved line\'s too');
   bar.update(goal({ status: 'paused', actions: ['resume', 'clear'] }));
   assert.strictEqual(bar.el.hidden, false);
   assert.strictEqual(bar.el.textContent, 'Paused goal Keep the import tests green• 6s');
