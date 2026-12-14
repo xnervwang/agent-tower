@@ -5,8 +5,10 @@
 'use strict';
 /*
  * The Claude Code engine's turn and status while a subagent it runs in the background goes on after the turn that
- * started it (src/engines/claude/conversation.js). The subagent's messages come after its turn's result, as Claude Code
- * 2.1.346 sends them, from a stand-in program that plays a script, with made-up ids.
+ * started it (src/engines/claude/conversation.js), and whether Claude Code trusts a conversation's folder and marking it
+ * trusted (trust.js, index.js). The subagent's messages come after its turn's result, as Claude Code 2.1.346 sends them,
+ * from a stand-in program that plays a script; the trust checks use Claude Code folders and project folders of the
+ * check's own, with made-up ids.
  */
 const fs = require('fs');
 const path = require('path');
@@ -54,6 +56,8 @@ function scriptProgram() {
 module.exports = async ({ eq, tmp, wait, root }) => {
   const C = path.join(root, 'src', 'engines', 'claude');
   const { createConversation } = require(path.join(C, 'conversation.js'));
+  const T = require(path.join(C, 'trust.js'));
+  const { createEngine } = require(path.join(C, 'index.js'));
   const until = async (f, ms = 15000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await wait(step); } };
   const fakeDir = tmp('bgstate-fake');
   const fake = path.join(fakeDir, 'script-claude.js');
@@ -153,6 +157,80 @@ module.exports = async ({ eq, tmp, wait, root }) => {
         'a permission the subagent asks after its turn makes the conversation wait, and once answered it is idle again, not at work');
     }
 
+    /* ---------- whether Claude Code trusts a folder ---------- */
+    {
+      const home = tmp('trust-home');
+      const env = { HOME: home };
+      const plain = fs.realpathSync(tmp('trust-plain'));
+      const t = T.folderTrust(plain, { env });
+      eq([t.trusted, t.key, t.root, t.home, t.file, t.dialog.title, t.dialog.trust, t.dialog.dontTrust],
+        [false, plain, '', false, path.join(home, '.claude.json'), 'Trust this folder in Claude Code?', 'Trust folder', 'Don\u2019t trust'],
+        'a folder without a record is not trusted; the record is in the home folder\'s .claude.json, and the box has Claude Code\'s words');
+      eq([t.dialog.detail.split('\n\n')[0], t.dialog.detail.includes('They can run programs on your computer'), t.dialog.detail.includes('for your home folder')], [plain, true, false],
+        'the box names the folder and says what trusting it lets run');
+      fs.mkdirSync(path.join(home, 'sub'));
+      write(path.join(home, '.claude.json'), { numStartups: 4, projects: { '/elsewhere': { allowedTools: ['Read'], hasTrustDialogAccepted: false } }, userID: 'x' });
+      fs.chmodSync(path.join(home, '.claude.json'), 0o600);
+      const w = T.trustFolder(plain, { env });
+      const after = JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8'));
+      eq([w.written, w.trusted, T.folderTrust(plain, { env }).trusted, after, (fs.statSync(path.join(home, '.claude.json')).mode & 0o777).toString(8)],
+        [true, true, true, { numStartups: 4, projects: { '/elsewhere': { allowedTools: ['Read'], hasTrustDialogAccepted: false }, [plain]: { hasTrustDialogAccepted: true } }, userID: 'x' }, '600'],
+        'marking it trusted sets that one key, keeps the rest of the file and its mode');
+      eq([T.trustFolder(plain, { env }).written, T.folderTrust(path.join(plain, 'x', '..'), { env }).trusted], [false, true], 'a trusted folder is not written again');
+      const inner = path.join(plain, 'inner');
+      fs.mkdirSync(inner);
+      eq(T.folderTrust(inner, { env }).trusted, false, 'a folder inside a trusted one that is not a repository is not trusted');
+      const link = path.join(tmp('trust-links'), 'to-plain');
+      fs.symlinkSync(plain, link);
+      eq([T.folderTrust(link, { env }).trusted, T.folderTrust(link, { env }).key], [true, plain], 'a folder reached through a link is its real path\'s');
+      const h = T.trustFolder(home, { env });
+      eq([h.home, h.trusted, h.written, h.reason, h.dialog.detail.endsWith('so it asks again in each new window.')], [true, false, false, 'home', true],
+        'the home folder is never marked trusted, and the box says it asks again');
+    }
+    {
+      const home = tmp('trust-repo-home');
+      const env = { HOME: home };
+      const repo = fs.realpathSync(tmp('trust-repo'));
+      fs.mkdirSync(path.join(repo, '.git'));
+      const deep = path.join(repo, 'a', 'b');
+      fs.mkdirSync(deep, { recursive: true });
+      write(path.join(home, '.claude.json'), { projects: { [deep]: { hasTrustDialogAccepted: true } } });
+      const t = T.folderTrust(deep, { env });
+      eq([t.trusted, t.root, t.key, t.dialog.detail.split('\n\n').slice(0, 2)],
+        [false, repo, repo, [deep, `This folder is part of the repository at ${repo}. Trusting it trusts the whole repository.`]],
+        'in a repository only its root\'s record counts, and the box says trusting the folder trusts the repository');
+      eq([T.trustFolder(deep, { env }).written, Object.keys(JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8')).projects), T.folderTrust(path.join(repo, 'a'), { env }).trusted],
+        [true, [deep, repo], true], 'marking a folder of a repository trusted records the repository\'s root, which every folder of it then is');
+      const wt = fs.realpathSync(tmp('trust-worktree'));
+      write(path.join(wt, '.git'), 'gitdir: /nowhere/.git/worktrees/x\n');
+      eq(T.folderTrust(wt, { env }).root, wt, 'a linked worktree, whose .git is a file, is a repository of its own');
+    }
+    {
+      const config = tmp('trust-config-dir');
+      const env = { HOME: tmp('trust-config-home'), CLAUDE_CONFIG_DIR: config };
+      const dir = fs.realpathSync(tmp('trust-config-cwd'));
+      eq([T.trustFolder(dir, { env }).written, fs.existsSync(path.join(config, '.claude.json')), fs.existsSync(path.join(env.HOME, '.claude.json'))], [true, true, false],
+        'with CLAUDE_CONFIG_DIR the record is in that folder\'s .claude.json, made when there is none');
+      write(path.join(config, '.claude.json'), '{ not json');
+      let code = '';
+      try { T.trustFolder(fs.realpathSync(tmp('trust-config-cwd2')), { env }); } catch (e) { code = e.code; }
+      eq([code, fs.readFileSync(path.join(config, '.claude.json'), 'utf8')], ['unreadable', '{ not json'], 'a file that is not JSON is left as it is, and the call says so');
+    }
+
+    /* ---------- the engine's calls ---------- */
+    {
+      const config = tmp('trust-engine-config');
+      const cwd = fs.realpathSync(tmp('trust-engine-cwd'));
+      const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
+      const engine = createEngine({ env, storageDir: tmp('trust-engine-store'), channels: () => [{ name: 'Claude Code', program: '', args: [], env: {} }] });
+      const before = await engine.folderTrust(cwd);
+      const c = await engine.createSession(cwd);
+      const marked = await c.trustFolder();
+      eq([['folderTrust', 'trustFolder'].every((n) => engine.remoteCalls.includes(n) && c.remoteCalls.includes(n)), before.trusted, marked.written, (await c.folderTrust()).trusted, (await engine.folderTrust(cwd)).trusted],
+        [true, false, true, true, true], 'the engine and each conversation say whether the folder is trusted and mark it so, which a window calls through the conversation host');
+      c.dispose();
+      await engine.dispose();
+    }
   } finally {
     for (const c of convs) { try { c.dispose(); } catch (_) { /* gone */ } }
   }
