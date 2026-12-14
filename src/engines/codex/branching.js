@@ -23,8 +23,10 @@
  *                                one, or of that turn alone with `scope: 'turn'` (the Undo of the card under one turn's
  *                                edits), and answers { messageId, tracked, files: [{ file, status, additions, deletions,
  *                                patch }] }, `tracked` whether its files are put back; clear applies them again, and
- *                                commit keeps them as they are, dropping nothing from the conversation under 'code'
- *   rewindCheck(id, messageId, { mode, scope })   Promise of { ok, why, files }: whether staging would put the files
+ *                                commit keeps them as they are, dropping nothing from the conversation under 'code'.
+ *                                With mode 'code' and `reapply: true` staging applies those changes again instead, as the
+ *                                card's Reapply does once its Undo has been done (files and refusals in its words for that)
+ *   rewindCheck(id, messageId, { mode, scope, reapply })   Promise of { ok, why, files }: whether staging would put the files
  *                                back, without doing it. `why` is '' or 'running' (a turn runs), 'notGitRepo',
  *                                'outsideRepo', 'tooLarge', 'unknownChange' (turn-patch.js planOf), 'noTurn'; `files` as
  *                                staging gives them, [] for nothing to put back
@@ -109,7 +111,7 @@ function create(api) {
 
   /* What putting back the files of `messageId`'s turn (and the later ones unless `scope` is 'turn') would do:
      { messageId, turnId, root, patches, files } or { why }. */
-  async function filePlan(id, messageId, scope) {
+  async function filePlan(id, messageId, scope, reapply = false) {
     const s = await serverOf(id);
     const { turn, turns } = await turnAndAfter(s, id, messageId);
     const cwd = cwdOf(id, turn);
@@ -118,7 +120,7 @@ function create(api) {
     if (!batches.length) return { ...base, root: '', patches: [], files: [] };
     const root = await patch.gitRootOf(batches[0].cwd || cwd) || await patch.gitRootOf(cwd);
     if (!root) return { ...base, why: FILE_REASONS.notGitRepo };
-    const plan = patch.planOf(batches, root);
+    const plan = patch.planOf(batches, root, { reapply });
     if (plan.why) return { ...base, why: FILE_REASONS[plan.why] || plan.why };
     return { ...base, root, patches: plan.patches, files: plan.files };
   }
@@ -132,6 +134,7 @@ function create(api) {
   const modeOf = (o) => {
     const m = o && o.mode !== undefined ? String(o.mode) : 'conversation';
     if (!MODES.includes(m)) throw new EngineError('unsupported', `Codex cannot rewind with mode ${m}.`);
+    if (o && o.reapply && m !== 'code') throw new EngineError('unsupported', 'Only the files can be applied again, with mode code.');
     return m;
   };
 
@@ -198,7 +201,7 @@ function create(api) {
         }
         if (busy(id)) return { ok: false, why: 'running', files: [] };
         let plan;
-        try { plan = await filePlan(id, messageId, o.scope); } catch (e) { return noTurn(e); }
+        try { plan = await filePlan(id, messageId, o.scope, !!o.reapply); } catch (e) { return noTurn(e); }
         return plan.why ? { ok: false, why: plan.why, files: [] } : { ok: true, why: '', files: plan.files };
       },
       async rewindStage(id, messageId, o = {}) {
@@ -211,15 +214,17 @@ function create(api) {
           return { messageId: String(messageId), tracked: false, files: [] };
         }
         if (busy(id)) throw new Error(RUNNING);
-        const plan = await filePlan(id, messageId, o.scope);
-        if (plan.why) throw refusal('undo', plan.why);
-        const back = [...plan.patches].reverse();
-        if (back.length) {
-          const r = await patch.applyAll(plan.root, back, true);
-          if (!r.ok) throw refusal('undo', '', r.result);
-          log(`rewind of ${id} put back ${plan.files.length} files from turn ${plan.turnId}${o.scope === 'turn' ? ' alone' : ' on'}`);
+        const again = !!o.reapply;
+        const action = again ? 'reapply' : 'undo';
+        const plan = await filePlan(id, messageId, o.scope, again);
+        if (plan.why) throw refusal(action, plan.why);
+        const order = again ? plan.patches : [...plan.patches].reverse();
+        if (order.length) {
+          const r = await patch.applyAll(plan.root, order, !again);
+          if (!r.ok) throw refusal(action, '', r.result);
+          log(`rewind of ${id} ${again ? 'applied again' : 'put back'} ${plan.files.length} files from turn ${plan.turnId}${o.scope === 'turn' ? ' alone' : ' on'}`);
         }
-        staged.set(id, { before: plan.turnId, mode, root: plan.root, patches: back });
+        staged.set(id, { before: plan.turnId, mode, root: plan.root, patches: order, reapply: again });
         return { messageId: String(messageId), tracked: true, files: plan.files };
       },
       async rewindCommit(id) {
@@ -237,10 +242,9 @@ function create(api) {
         const st = staged.get(id);
         if (!st) return;
         if (st.patches.length) {
-          const again = [...st.patches].reverse();
-          const r = await patch.applyAll(st.root, again, false);
-          if (!r.ok) throw refusal('reapply', '', r.result);
-          log(`rewind of ${id} cleared: its files applied again`);
+          const r = await patch.applyAll(st.root, [...st.patches].reverse(), !!st.reapply);
+          if (!r.ok) throw refusal(st.reapply ? 'undo' : 'reapply', '', r.result);
+          log(`rewind of ${id} cleared: its files ${st.reapply ? 'put back' : 'applied again'}`);
         }
         staged.delete(id);
       },

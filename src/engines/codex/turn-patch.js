@@ -19,12 +19,13 @@
  *                                of the last command before it, as the page reads it, else the conversation's
  *   gitRootOf(dir)               Promise of the work tree `dir` is in (its real path), or '' outside any
  *   insideGitRepo(dir)           whether `dir` or a folder above it has a .git, read at once
- *   planOf(batches, root)        { patches: [{ cwd, diff }], files } for `root`, or { why } when it cannot be undone:
+ *   planOf(batches, root, { reapply })   { patches: [{ cwd, diff }], files } for `root`, or { why } when it cannot be undone:
  *                                'outsideRepo' (a file outside the work tree), 'tooLarge', 'unknownChange' (a kind of
  *                                change Codex 0.177 does not make); `files` what undoing does to
  *                                each file, [{ file, status, additions, deletions, patch }], `status` 'deleted' for one
  *                                undoing removes, 'added' for one it brings back, 'modified', the counts and the patch
- *                                those of undoing it
+ *                                those of undoing it; with `reapply`, of applying the changes again (status 'added' for a
+ *                                file that brings back, 'deleted' for one it removes)
  *   applyAll(root, patches, revert)   Promise of { ok: true } or { ok: false, result }: each patch applied in turn (with
  *                                -R when `revert`), and when one fails, those applied before it applied back the other
  *                                way, so that the files are left as they were. `result` is git's answer to the one that
@@ -202,7 +203,7 @@ function counts(diff) {
   return { add, del };
 }
 
-function planOf(batches, root) {
+function planOf(batches, root, { reapply = false } = {}) {
   const patches = [];
   const touched = [];
   let size = 0;
@@ -225,7 +226,7 @@ function planOf(batches, root) {
     patches.push({ cwd: b.cwd, diff });
   }
   if (patches.reduce((n, p) => n + p.diff.length, 0) > PATCH_MAX) return { why: 'tooLarge' };
-  return { patches, files: filesOf(touched) };
+  return { patches, files: reapply ? reappliedOf(touched) : filesOf(touched) };
 }
 
 /* What undoing `touched` (each change in the order the turns made them) does to each file, newest change first. */
@@ -257,6 +258,16 @@ function filesOf(touched) {
     files.push({ file: p, status: is && !was ? 'deleted' : !is && was ? 'added' : 'modified', additions: c.add, deletions: c.del, patch });
   }
   return files;
+}
+
+/* What applying `touched` again does to each file: the undone files' own patches, oldest first, the other way round. */
+function reappliedOf(touched) {
+  const back = { deleted: 'added', added: 'deleted', modified: 'modified' };
+  return filesOf(touched).map((f) => {
+    const own = touched.filter((t) => t.rel === f.file).map((t) => t.diff).join('\n');
+    const c = counts(own);
+    return { file: f.file, status: back[f.status], additions: c.add, deletions: c.del, patch: own };
+  });
 }
 
 /* git apply's report of a patch, read as Codex's panel reads it: the files applied cleanly, skipped, and in conflict. */

@@ -113,6 +113,15 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
       'committing keeps the files as they are and drops nothing from the conversation: Codex keeps no record of the undo, as with Codex\'s own panel');
     const replay = (await conv.history()).filter((e) => e.type === 'other' && e.kind === 'turn/diff/updated');
     eq(replay.map((e) => e.turnId), [turnId], 'the replayed row of the files a turn changed names its turn too');
+    const again = await engine.rewindStage(conv.id, turnId, { mode: 'code', scope: 'turn', reapply: true });
+    await engine.rewindCommit(conv.id);
+    eq([readAll(ws), again.files.map((f) => [f.file, f.status])], [AFTER_BIG, [['a.txt', 'modified'], ['new.txt', 'added'], ['c.txt', 'deleted'], ['sub/d.txt', 'deleted'], ['sub/e.txt', 'added']]],
+      'the card\'s Reapply, by the turn\'s id, applies the turn\'s changes again and says what it did to each file');
+    const twice = await refusalOf(engine.rewindStage(conv.id, turnId, { mode: 'code', scope: 'turn', reapply: true }));
+    eq([twice && twice.message, twice && twice.detail && twice.detail.split('\n')[0]], ['No changes reapplied', 'There were issues reapplying some files'],
+      'applying them again once more is refused in the words of Codex\'s panel for reapplying');
+    const both = await refusalOf(engine.rewindStage(conv.id, turnId, { mode: 'both', reapply: true }));
+    eq(both && both.code, 'unsupported', 'only the files are applied again');
     conv.dispose();
   });
 
