@@ -45,7 +45,17 @@
  * not when its first content comes, so that its length is the program's.
  *
  * `notice` is an extra event for a warning the program showed the user (a model the organization does not allow, and
- * the model it used instead); the conversation logs it and does not pass it to the chat page.
+ * the model it used instead); the conversation logs it and does not pass it to the chat page. `permissionMode` is
+ * another, the mode the program says it runs in (its init, and a status message after each switch), which the
+ * conversation's mode option follows.
+ *
+ * What the program tells the user rather than the model comes as `other` events: the output of a command it ran itself
+ * (/model, /rename, /cost), which it sends as a reply of its own making, is a line of kind 'localCommand', and a
+ * /rename's new title a `title` event too; a message a UserPromptSubmit hook blocked, which the program does not keep,
+ * is one of kind 'promptBlocked' with the message as it was sent; ExitPlanMode's plan follows its call as one of kind
+ * 'plan'. A compaction says what started it and the context's tokens before and after it, and a tool's result says
+ * what became of the call (`outcome`, resultOutcome()) when the user declined or stopped it, or accepted a plan or
+ * kept the model planning.
  */
 const fs = require('fs');
 const os = require('os');
@@ -66,6 +76,17 @@ const INTERRUPTED = '[Request interrupted by user';
 const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
 /* The output of a command run in the program itself (/model and the like), which goes to the user and not to the model. */
 const LOCAL_OUTPUT = /^\s*<local-command-(?:stdout|stderr|caveat)>/;
+/* What a declined call's result begins with, as the program words it whatever the denial said; the reason the user
+   gave follows DECLINED_REASON, and a call stopped while it ran carries STOPPED_RUNNING. */
+const DECLINED_HEAD = 'The user doesn\'t want to proceed with this tool use.';
+const DECLINED_REASON = 'The user provided the following reason for the rejection: ';
+const STOPPED_RUNNING = 'this call was stopped while running';
+/* The program's account of a declined or stopped call (tool_use_result, toolUseResult in a transcript). */
+const REJECTED = 'User rejected tool use';
+/* How ExitPlanMode's result begins once the plan is accepted, and once the user keeps the model planning. */
+const PLAN_APPROVED = 'User has approved your plan';
+const PLAN_KEPT = 'User chose to stay in plan mode';
+const PLAN_TOOL = 'ExitPlanMode';
 /* How many ended subagents keep their titles, for messages of theirs that come after they ended. */
 const ENDED_TITLES = 200;
 const STOP = Object.freeze({ end_turn: 'endTurn', stop_sequence: 'endTurn', tool_use: 'endTurn', pause_turn: 'endTurn', max_tokens: 'maxTokens', refusal: 'refused' });
@@ -85,6 +106,93 @@ function userText(content) {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
   return content.filter((p) => p && p.type === 'text').map((p) => String(p.text || '')).join('\n');
+}
+
+/*
+ * What became of tool call `tool` by its result `text`, for a page to say in a word what the result tells the model at
+ * length: { outcome: 'declined' } when the user said no, with `reason` when the user said what to do instead;
+ * { outcome: 'interrupted' } for a call stopped while it ran; for ExitPlanMode, { outcome: 'approved' } once the plan is
+ * accepted and { outcome: 'kept' } (with `reason`) when the model is told to go on planning. null for any other
+ * result. `meta` is the program's own account of the call (tool_use_result), which for both of the first two is
+ * REJECTED.
+ */
+function resultOutcome(text, { isError = false, meta = null, tool = '' } = {}) {
+  const t = String(text || '');
+  if (tool === PLAN_TOOL && !isError && t.startsWith(PLAN_APPROVED)) return { outcome: 'approved' };
+  if (tool === PLAN_TOOL && t.startsWith(PLAN_KEPT)) return { outcome: 'kept' };
+  if (!isError || !(meta === REJECTED || t.startsWith(DECLINED_HEAD))) return null;
+  if (t.includes(STOPPED_RUNNING)) return { outcome: 'interrupted' };
+  const i = t.indexOf(DECLINED_REASON);
+  const reason = i >= 0 ? t.slice(i + DECLINED_REASON.length).trim() : '';
+  return { outcome: tool === PLAN_TOOL ? 'kept' : 'declined', ...(reason ? { reason } : {}) };
+}
+
+/*
+ * The plan an ExitPlanMode call `id` puts to the user, as an `other` event of kind 'plan' that a page draws as the plan's
+ * card: `text` the plan in Markdown, `detail.file` the file the program keeps it in. null for a call with no plan.
+ */
+function planOf(id, input, at) {
+  const plan = input && typeof input.plan === 'string' ? input.plan : '';
+  if (!plan.trim()) return null;
+  const ev = { type: 'other', kind: 'plan', id: `plan:${id}`, title: 'Claude’s plan', text: plan, status: 'done', at };
+  if (typeof input.planFilePath === 'string' && input.planFilePath) ev.detail = { file: input.planFilePath };
+  return ev;
+}
+
+/* A local command's output without the program's tags around it. */
+const localText = (raw) => String(raw || '').replace(/<\/?local-command-(?:stdout|stderr)>/g, '').trim();
+
+/*
+ * The output of a command the program ran itself (/model, /rename and the like) as a line for the user: an `other` event
+ * of kind 'localCommand', `title` its first line without Markdown code marks, `text` the whole of it, `detail` the
+ * command and its arguments when the program names them, and status 'failed' for what it wrote to stderr. null for
+ * none.
+ */
+function localCommandOf(raw, { command = '', args = '', id = '', at } = {}) {
+  const text = localText(raw);
+  if (!text) return null;
+  const title = (text.split('\n').map((l) => l.trim()).find(Boolean) || '').replace(/`([^`]*)`/g, '$1');
+  const ev = { type: 'other', kind: 'localCommand', title, text, status: /<local-command-stderr>/.test(String(raw)) ? 'failed' : 'done', at };
+  if (id) ev.id = `local:${id}`;
+  if (command) ev.detail = { command: String(command), args: String(args || '') };
+  return ev;
+}
+
+/* The title a /rename gave the conversation, by its output; '' for any other output. */
+const renamedTo = (text) => { const m = /^Session renamed to:\s*(.+)$/m.exec(String(text || '')); return m ? m[1].trim() : ''; };
+
+/*
+ * A message a UserPromptSubmit hook stopped before the model saw it, which the program does not keep: an `other` event of
+ * kind 'promptBlocked', `title` the hook's reason, `text` what the program told the user, and `detail` { reason, prompt },
+ * the message as it was sent, for a page to give back to the user. `ending` is the program's prompt_submit_outcome
+ * (promptSubmitEnding in a transcript); null when it says the message went on or was kept.
+ */
+function promptBlockedOf(content, ending, { id = '', at } = {}) {
+  const e = ending && typeof ending === 'object' ? ending : null;
+  const kind = e ? String((e.ending && e.ending.kind) || e.kind || '') : '';
+  const kept = e ? (e.prompt_kept !== undefined ? e.prompt_kept : e.promptKept) : true;
+  if (kept !== false || (kind !== 'blocked_by_hook' && kind !== 'no_verdict')) return null;
+  const reason = String((e.ending && e.ending.reason) || e.reason || '').trim();
+  const text = String(content || '');
+  const cut = text.lastIndexOf('Original prompt: ');
+  const prompt = cut >= 0 ? text.slice(cut + 'Original prompt: '.length) : '';
+  const ev = { type: 'other', kind: 'promptBlocked', title: reason ? `A UserPromptSubmit hook blocked this message: ${reason}` : 'A UserPromptSubmit hook blocked this message.',
+    text, detail: { reason, prompt }, status: 'failed', at };
+  if (id) ev.id = `blocked:${id}`;
+  return ev;
+}
+
+/* What a compaction's metadata says of it (compact_metadata, compactMetadata in a transcript): `trigger` 'manual' or
+   'auto', and the context's tokens before and after it. */
+function compactionFields(meta) {
+  const m = meta && typeof meta === 'object' ? meta : {};
+  const out = {};
+  if (m.trigger === 'manual' || m.trigger === 'auto') out.trigger = m.trigger;
+  const pre = num(m.pre_tokens !== undefined ? m.pre_tokens : m.preTokens);
+  const post = num(m.post_tokens !== undefined ? m.post_tokens : m.postTokens);
+  if (pre > 0) out.preTokens = pre;
+  if (post > 0) out.postTokens = post;
+  return out;
 }
 
 /*
@@ -147,7 +255,7 @@ const ENDED = Object.freeze({ completed: 'finished', failed: 'failed', killed: '
  * The text of the notice the program gives the model when a background task ends, as its transcript writes it, from
  * the task_notification system message: the task, its status and its summary. A subagent's summary is `Agent "<title>"
  * finished` as the transcript has it, the message's own summary being its report or a note that the report came as a
- * message.
+ * message; the report itself, when the summary is one (summary_is_report), follows as the transcript's <result>.
  */
 function noticeText(msg, task) {
   const status = String(msg.status || 'completed');
@@ -158,6 +266,8 @@ function noticeText(msg, task) {
   if (msg.tool_use_id) lines.push(`<tool-use-id>${msg.tool_use_id}</tool-use-id>`);
   lines.push(`<status>${status}</status>`);
   if (summary) lines.push(`<summary>${summary}</summary>`);
+  const report = agent && msg.summary_is_report === true && typeof msg.summary === 'string' ? msg.summary.trim() : '';
+  if (report) lines.push(`<result>${report}</result>`);
   lines.push('</task-notification>');
   return lines.join('\n');
 }
@@ -291,6 +401,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   let turn = null;
   /* When the program said it starts a turn of its own while none ran; 0 when it has not. */
   let opening = 0;
+  /* The model call in progress, by its message's id, and whether the program streams its calls: a call begins at its
+     message_start, or, without streaming, at its first assistant message. */
+  let callKey = '';
+  let streams = false;
   /* The notices of background tasks that ended, not yet taken up by the program: { ev, during, runId }, `during` the
      turn that ran when it came ('' for none). */
   let notices = [];
@@ -299,6 +413,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   /* The prompts the conversation scheduled, latest last: { kind 'cron' | 'wake', prompt, label }. */
   const prompts = [];
   const streamed = new Set();
+  /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
+  const toolNames = new Map();
   const subagents = new Map();
   /* The titles of subagents that ended, by their call's id, oldest first. */
   const ended = new Map();
@@ -345,6 +461,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   const begin = (out, at, unsolicited, origin = '') => {
     if (turn) return;
     lastText.clear();
+    callKey = '';
     turn = { id: newTurnId(), interrupted: false };
     const from = unsolicited && opening && opening < at ? opening : at;
     opening = 0;
@@ -356,8 +473,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (own) flushNotices(out, (n) => !n.during);
   };
 
-  /* A new model call of the turn that runs takes up the notices that came during it. */
-  const nextCall = (out) => { if (turn && notices.length) flushNotices(out, (n) => n.during === turn.id); };
+  /* A new model call of the turn that runs takes up the notices that came during it; one that came while the call
+     `key` ran is not in that call, and waits for the next one, or for the turn the program begins for it. */
+  const nextCall = (out, key = '') => {
+    if (key && key === callKey) return;
+    callKey = key;
+    if (turn && notices.length) flushNotices(out, (n) => n.during === turn.id);
+  };
 
   /* What a scheduled prompt that fired asked, from what firing it took off the conversation's list; '' when unknown. */
   const firedPrompt = (source, before, after) => {
@@ -389,7 +511,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const key = `${msg.parent_tool_use_id || ''}:${msg.api_message_id || ''}`;
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && !msg.parent_tool_use_id && !state.model) state.model = ev.message.model;
     if (ev.type === 'message_start' && ev.message && ev.message.usage && !msg.parent_tool_use_id) started.set(key, ev.message.usage);
-    if (ev.type === 'message_start' && !msg.parent_tool_use_id) nextCall(out);
+    if (ev.type === 'message_start' && !msg.parent_tool_use_id) { streams = true; nextCall(out, key); }
     if (ev.type === 'content_block_delta' && ev.delta) {
       const d = ev.delta;
       if (d.type === 'text_delta' && d.text) { begin(out, at, true); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(d.text)) })); }
@@ -404,7 +526,19 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   const onAssistant = (msg, out, at) => {
     const m = msg.message || {};
     const key = `${msg.parent_tool_use_id || ''}:${m.id || ''}`;
-    if (!msg.parent_tool_use_id) nextCall(out);
+    /* The output of a command the program ran itself comes as a reply of its own making: a line, not a reply. */
+    if (!msg.parent_tool_use_id && (typeof msg.local_command_source === 'string' || (msg.local_command_run && typeof msg.local_command_run === 'object'))) {
+      const run = msg.local_command_run && typeof msg.local_command_run === 'object' ? msg.local_command_run : {};
+      const ev = localCommandOf(typeof msg.local_command_source === 'string' ? msg.local_command_source : userText(m.content),
+        { command: run.command, args: run.args, id: msg.uuid, at });
+      if (!ev) return;
+      begin(out, at, true);
+      out.push(ev);
+      const title = renamedTo(ev.text);
+      if (title) out.push({ type: 'title', title });
+      return;
+    }
+    if (!msg.parent_tool_use_id && !streams) nextCall(out, key);
     for (const b of Array.isArray(m.content) ? m.content : []) {
       if (!b) continue;
       if (b.type === 'tool_use' && SCHEDULERS.has(b.name) && !msg.parent_tool_use_id && b.input && typeof b.input.prompt === 'string' && b.input.prompt) {
@@ -419,12 +553,14 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         lastText.delete(msg.parent_tool_use_id || '');
         const input = b.input && typeof b.input === 'object' ? b.input : {};
         work.call(b.id, b.name, input);
+        if (!msg.parent_tool_use_id) { toolNames.set(String(b.id), String(b.name)); if (toolNames.size > 500) toolNames.delete(toolNames.keys().next().value); }
         if (AGENT_TOOLS.has(b.name)) {
           const title = String(input.description || input.subagent_type || 'Subagent');
           subagents.set(b.id, { title });
           out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at });
           out.push({ type: 'subagent', childId: String(b.id), title, status: 'running', toolId: String(b.id) });
         } else out.push(wrap(msg, { type: 'toolCall', id: String(b.id), name: String(b.name), input, at }));
+        if (b.name === PLAN_TOOL && !msg.parent_tool_use_id) { const plan = planOf(String(b.id), input, at); if (plan) out.push(plan); }
       }
     }
   };
@@ -437,7 +573,12 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (!text || text.startsWith(INTERRUPTED)) return;
       /* A local command's output, and a model change the program carried out for the chat page as if /model had been
          typed, are not messages of the user's (history.js leaves them out of a replay too). */
-      if (LOCAL_OUTPUT.test(text) || msg.noCommandRan === true) return;
+      if (msg.noCommandRan === true) return;
+      if (LOCAL_OUTPUT.test(text)) {
+        const ev = /^\s*<local-command-caveat>/.test(text) || /^Compacted\b/.test(localText(text)) ? null : localCommandOf(text, { id: msg.uuid, at });
+        if (ev) { begin(out, at, true); out.push(ev); }
+        return;
+      }
       /* Another conversation's message or a subagent's report: it begins a turn of its own when none runs. */
       const kind = msg.isSynthetic ? syntheticOrigin(msg) : '';
       if (kind) {
@@ -460,6 +601,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     for (const b of results) {
       const id = String(b.tool_use_id || '');
       const ev = { type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at };
+      if (!msg.parent_tool_use_id) {
+        const how = resultOutcome(ev.content, { isError: ev.isError, meta: results.length === 1 ? msg.tool_use_result : null, tool: toolNames.get(id) || '' });
+        if (how) Object.assign(ev, how);
+      }
       if (subagents.has(id) && !msg.parent_tool_use_id) {
         out.push(ev);
         const async = !!meta && (meta.isAsync === true || meta.status === 'async_launched');
@@ -526,6 +671,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     out.push(ev);
     turn = null;
     opening = 0;
+    callKey = '';
     streamed.clear();
     /* What came during the turn and its calls did not take up waits for the next turn, as one that came between turns. */
     for (const n of notices) n.during = '';
@@ -561,13 +707,21 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     out.push(ev);
   };
 
+  /* The permission mode the program says it runs in, as a `permissionMode` event when it changes; the conversation
+     takes it in and does not pass it on. */
+  const noteMode = (m, out) => {
+    if (typeof m !== 'string' || !m || m === state.permissionMode) return;
+    state.permissionMode = m;
+    out.push({ type: 'permissionMode', mode: m });
+  };
+
   const onSystem = (msg, out, at) => {
     const s = msg.subtype;
+    if (s === 'init' || s === 'status') noteMode(msg.permissionMode, out);
     if (!turn && !opening && (s === 'init' || (s === 'status' && msg.status === 'requesting'))) opening = at;
     if (s === 'init') {
       if (typeof msg.session_id === 'string') state.sessionId = msg.session_id;
       if (typeof msg.model === 'string') state.model = msg.model;
-      if (typeof msg.permissionMode === 'string') state.permissionMode = msg.permissionMode;
       if (Array.isArray(msg.tools)) state.tools = msg.tools.slice();
       if (typeof msg.cwd === 'string') state.cwd = msg.cwd;
       if (!seeded && state.cwd && state.sessionId && typeof durable === 'function') {
@@ -596,13 +750,15 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     } else if (s === 'status' && msg.status === 'compacting') {
       out.push({ type: 'compaction', status: 'running' });
     } else if (s === 'compact_boundary') {
-      out.push({ type: 'compaction', status: 'completed', id: msg.uuid || undefined });
+      out.push({ type: 'compaction', status: 'completed', id: msg.uuid || undefined, ...compactionFields(msg.compact_metadata) });
     } else if (s === 'api_retry') {
       const ev = { type: 'retry', attempt: num(msg.attempt), at };
       if (num(msg.retry_delay_ms)) ev.waitMs = num(msg.retry_delay_ms);
       if (msg.error_status || msg.error) ev.error = errorOf({ api_error_status: msg.error_status, result: typeof msg.error === 'string' ? msg.error : '' });
       out.push(ev);
     } else if (s === 'informational' && typeof msg.content === 'string' && msg.content) {
+      const blocked = promptBlockedOf(msg.content, msg.prompt_submit_outcome, { id: msg.uuid, at });
+      if (blocked) { begin(out, at, true); out.push(blocked); return; }
       out.push({ type: 'notice', level: msg.level === 'warning' || msg.level === 'error' ? msg.level : 'info', text: msg.content, at });
     }
   };
@@ -610,7 +766,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   return {
     state,
     /* Sets the id of a turn the conversation began with a message, or '' when none runs. */
-    startTurn(turnId) { turn = { id: turnId, interrupted: false }; opening = 0; lastText.clear(); },
+    startTurn(turnId) { turn = { id: turnId, interrupted: false }; opening = 0; callKey = ''; lastText.clear(); },
     /* Marks the turn as stopped from here, so that its end is reported as aborted whatever the program says. */
     interrupted() { if (turn) turn.interrupted = true; },
     get turnId() { return turn ? turn.id : ''; },
@@ -669,4 +825,5 @@ function commandsOf(list) {
     .map((c) => ({ name: c.name, description: String(c.description || '') }));
 }
 
-module.exports = { PROVIDER, NOTICE_HEAD, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, noticeText, peerSession };
+module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, noticeText, peerSession,
+  resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, compactionFields };

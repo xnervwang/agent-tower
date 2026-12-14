@@ -33,6 +33,10 @@
  * turn: it goes into the turn the next answer begins, or comes in no turn before a typed message or at the end, and the
  * page puts it in the turn that follows.
  *
+ * What a running conversation gives besides (mapper.js) is replayed the same way: ExitPlanMode's plan card, what became
+ * of a declined or stopped call, a local command's output as a line in its command's turn, a message a hook blocked as a
+ * turn of its own, and a compaction with its trigger and size, put after the /compact that asked for it.
+ *
  * A conversation rewound to before one of its messages (`claude --resume <id> --resume-session-at <uuid>`) goes on
  * from there in the same transcript: the next typed message has the same parent as the one rewound to, and the records
  * in between belong to the abandoned branch, which the replay leaves out (activeBranch).
@@ -45,7 +49,8 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, syntheticOrigin, syntheticMessage } = require('./mapper');
+const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, resultOutcome, planOf, localCommandOf,
+  promptBlockedOf, compactionFields } = require('./mapper');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -464,32 +469,70 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
   };
   /* The held messages, in no turn; the page puts them in the turn that follows. */
   const release = () => { for (const h of held) out.push(h.ev); held = []; };
+  /* A compaction waits for the /compact that asked for it, which the transcript writes after it, so that the command
+     shows first as it does live; anything else that comes lets it go where it is. */
+  let compaction = null;
+  const flushCompaction = () => { if (compaction) { out.push(compaction); compaction = null; } };
+  /* The tool of each call, by its id, for what its result says (mapper.js resultOutcome()). */
+  const tools = new Map();
+  /* What a record that is a local command's output shows: a line in the turn of the command. */
+  const localLine = (ev, offset) => { if (!ev) return; if (!open) start(ev.at, offset, '', true); out.push(ev); };
 
   for (const { r, offset } of records) {
     const at = timeOf(r) || lastAt;
     if (r.type === 'system') {
-      if (r.subtype === 'compact_boundary') out.push({ type: 'compaction', status: 'completed', id: r.uuid || undefined });
+      if (r.subtype === 'compact_boundary') {
+        flushCompaction();
+        compaction = { type: 'compaction', status: 'completed', id: r.uuid || undefined, ...compactionFields(r.compactMetadata) };
+      } else if (r.subtype === 'local_command' && r.isSidechain !== true) {
+        const run = r.commandRun && typeof r.commandRun === 'object' ? r.commandRun : {};
+        flushCompaction();
+        lastAt = at;
+        localLine(localCommandOf(r.content, { command: run.command, args: run.args, id: r.uuid, at }), offset);
+      } else if (r.subtype === 'informational' && r.isSidechain !== true) {
+        /* A message a hook stopped is not kept: its line is a turn of its own, as the turn begun for it ran live. */
+        const ev = promptBlockedOf(r.content, r.promptSubmitEnding, { id: r.uuid, at });
+        if (ev) {
+          flushCompaction();
+          end('endTurn', lastAt);
+          release();
+          start(at, offset, '');
+          out.push(ev);
+          lastAt = at;
+          end('endTurn', at);
+        }
+      }
       continue;
     }
     if (r.type !== 'user' && r.type !== 'assistant') continue;
     if (r.isSidechain === true) continue;
     const o = r.type === 'user' ? originOf(r) : '';
     if (o === 'compact') {
-      const last = out[out.length - 1];
+      const last = compaction || out[out.length - 1];
       const summary = userText(contentOf(r));
       if (last && last.type === 'compaction' && !last.summary) last.summary = summary;
-      else out.push({ type: 'compaction', status: 'completed', summary });
+      else { flushCompaction(); out.push({ type: 'compaction', status: 'completed', summary }); }
       continue;
     }
     if (r.type === 'user' && !o) continue;
     if (r.type === 'assistant' && r.isMeta) continue;
     const before = lastAt;
     lastAt = at;
-    if (o === 'interrupted') { end('aborted'); continue; }
+    if (o === 'interrupted') { flushCompaction(); end('aborted'); continue; }
     if (o === 'typed') {
-      const shown = shownText(userText(contentOf(r)));
+      const said = userText(contentOf(r));
+      const shown = shownText(said);
       const images = imagesOf(r);
-      if (!shown.trim() && !images.length) continue;
+      if (!shown.trim() && !images.length) {
+        /* A local command's output; /compact's own word is the compaction's line. */
+        if (/^\s*<local-command-(?:stdout|stderr)>/.test(said) && !/^\s*<local-command-stdout>\s*Compacted\b/.test(said)) {
+          flushCompaction();
+          localLine(localCommandOf(said, { id: r.uuid, at }), offset);
+        }
+        continue;
+      }
+      const compacted = compaction && /^\/compact(?:\s|$)/.test(shown.trim()) ? compaction : null;
+      if (!compacted) flushCompaction();
       end('endTurn', before);
       release();
       /* A notice the engine sent (mapper.js NOTICE_HEAD) is a message nobody typed, and the turn it began the
@@ -500,9 +543,11 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
       if (notice) ev.synthetic = true;
       if (images.length) ev.attachments = images;
       out.push(ev);
+      if (compacted) { out.push(compacted); compaction = null; }
       continue;
     }
     if (SYNTHETIC.has(o)) {
+      flushCompaction();
       if (o === 'subagent-report' && !agents) agents = await subagentsOf(file);
       const ev = syntheticMessage(r, o, at, { title: titleOf, dir });
       /* It goes into a turn still at work; else it waits for the model's answer to begin one. */
@@ -513,6 +558,7 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
     }
     const content = contentOf(r);
     if (!Array.isArray(content)) continue;
+    flushCompaction();
     if (!open && held.length) {
       const last = held[held.length - 1];
       start(last.at, last.offset, last.origin);
@@ -537,6 +583,8 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
         else if (b.type === 'tool_use') {
           const input = b.input && typeof b.input === 'object' ? b.input : {};
           out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at });
+          tools.set(String(b.id), String(b.name));
+          if (b.name === PLAN_TOOL) { const plan = planOf(String(b.id), input, at); if (plan) out.push(plan); }
           if (AGENT_TOOLS.has(b.name)) {
             if (!agents) agents = await subagentsOf(file);
             const title = String(input.description || input.subagent_type || 'Subagent');
@@ -552,7 +600,11 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
       for (const b of content) {
         if (!b || b.type !== 'tool_result') continue;
         const id = String(b.tool_use_id || '');
-        out.push({ type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at });
+        const ev = { type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at };
+        const single = content.filter((x) => x && x.type === 'tool_result').length === 1;
+        const how = resultOutcome(ev.content, { isError: ev.isError, meta: single ? r.toolUseResult : null, tool: tools.get(id) || '' });
+        if (how) Object.assign(ev, how);
+        out.push(ev);
         const c = callsOpen.get(id);
         if (c) {
           callsOpen.delete(id);
@@ -561,6 +613,7 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
       }
     }
   }
+  flushCompaction();
   end();
   release();
   /* The turns shown cost less than the whole conversation when earlier ones are left out, or when the session paid
