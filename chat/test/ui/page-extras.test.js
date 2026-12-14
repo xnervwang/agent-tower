@@ -217,7 +217,7 @@ test("the mode's tooltip says the approval policy and sandbox the next turn runs
   assert.equal(X.modeTitle('Mode: Full access', { approval: 'never', sandbox: '' }), 'Mode: Full access. The next turn runs with approval never');
   assert.equal(X.modeTitle('Mode: Codex settings', null), 'Mode: Codex settings', 'while Codex has reported none');
   assert.equal(X.modeTitle('Mode: Codex settings', { approval: '' }), 'Mode: Codex settings');
-  assert.match(PAGE, /\} else if \(m\.type === 'options'\) \{\n {6}modePolicy = m\.policy && typeof m\.policy === 'object' \? m\.policy : null;\n {6}applyOptions\((?:CX \? CX\.namedOptions\(m\.options\) : )?m\.options\);/);
+  assert.match(PAGE, /\} else if \(m\.type === 'options'\) \{\n {6}modePolicy = m\.policy && typeof m\.policy === 'object' \? m\.policy : null;\n {6}applyOptions\(CX \? CX\.namedOptions\(m\.options\) : m\.options\);/);
   assert.match(fn('applyOptions'), /if \(id === 'mode' && modePolicy\) sel\.title = X\.modeTitle\(sel\.title, modePolicy\);/);
 });
 

@@ -88,7 +88,8 @@ test('the Share feedback dialog can be sent once a kind is picked and its detail
 
 test('chat.js makes the part on a Codex page only and draws its rows in the / and @ list', () => {
   assert.match(PAGE, /const CX = AGENT === 'Codex' && window\.CodexComposer \? window\.CodexComposer\.create\(/);
-  assert.match(PAGE, /if \(CX && \(menu\.kind === 'skill' \|\| menu\.kind === 'plus'\)\) rows\.push\(\.\.\.CX\.rows\(menu\)\);/);
+  assert.match(PAGE, /if \(CX && CX\.owns\(menu\.kind\)\) rows\.push\(\.\.\.CX\.rows\(menu\)\);/);
+  assert.deepEqual(['skill', 'plus', 'approve', 'slash', 'at'].map((k) => CX.create({ api: { postMessage() {} }, el: () => ({}), icon: () => ({}) }).owns(k)), [true, true, true, false, false]);
   assert.match(PAGE, /const dollar = CX \? CX\.dollarToken\(text, caret\) : null;/);
   assert.match(PAGE, /const mentions = CX \? CX\.take\(text\) : \[\];\n {4}if \(mentions\.length\) msg\.mentions = mentions;/, 'the mentions go with the message');
   assert.match(PAGE, /if \(CX && CX\.handles\(m\.type\)\) \{ CX\.onMessage\(m\); return; \}/);

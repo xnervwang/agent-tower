@@ -1176,12 +1176,13 @@
   const selections = [];
   let picked = [];
   let attSeq = 0;
-  /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus', items, index, token, loading? }. */
+  /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus' | 'approve', items, index, token, loading? }. */
   let menu = null;
   /* A Codex page's `$` list of skills, the "+" menu with its Plugins group, /status and /feedback
      (codex-composer.js), drawn in the same list as / and @. */
   const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp,
-    images: () => caps.images, attachImages: () => attachFile.click(),
+    images: () => caps.images, attachImages: () => attachFile.click(), entries: () => ordered, hasCommand: (name) => hostCommands.some((c) => c.name === name),
+    openMenu: (m) => { menu = m; renderMenu(); }, busy: () => !!head && head.status !== 'idle', now: () => hostNow(), secs: seconds,
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } } }) : null;
   if (CX) attachBtn.title = 'Add images and plugins';
   let fileSeq = 0;
@@ -1958,6 +1959,8 @@
      its text and its detail. Raw reasoning is drawn folded, as Thinking is. */
   function createOther(entry, item) {
     if (A.isAsk(item) && A.asksOf(item).length) { createAsk(entry, item); return; }
+    /* Codex's own rows around approvals (codex-composer.js). */
+    if (CX && CX.ownsOther(item)) { CX.createOther(entry, item); return; }
     const style = O.otherStyle(item);
     if (style === 'plan') { createPlan(entry); return; }
     if (style === 'review') { createReview(entry); return; }
@@ -2000,6 +2003,7 @@
   }
   function fillOther(entry, item, prev) {
     if (entry.ask) { fillAsk(entry, item); return; }
+    if (entry.cxOwn) { CX.fillOther(entry, item); return; }
     if (entry.plan) { fillPlan(entry, item); return; }
     if (entry.review) { fillReview(entry, item); return; }
     if (entry.changes) { fillChanges(entry, item); return; }
@@ -3908,6 +3912,7 @@
       focusMarked = view.focus;
     }
     markLines();
+    if (CX) CX.paintTimeline();
     schedulePin();
   }
   /* Focus view's line for each turn whose calls it hides (P.focusLines), by turn: in front of the first row it hides,
@@ -4796,10 +4801,14 @@
     top.append(el('h3', 'map-title', 'Agent map'), shut);
     const body = el('div', 'map-body');
     const subs = listOf(m.subagents);
-    const work = [...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs), ...listOf(m.codexExec)];
+    /* On a Codex page the commands Codex still runs after their turn are its Background processes, as on Codex's
+       overview panel, each card with Stop all background terminals (codex-composer.js). */
+    const terminals = CX ? listOf(m.background).filter((e) => e.kind === 'command') : [];
+    const work = [...listOf(m.detached), ...listOf(m.background).filter((e) => !terminals.includes(e)), ...listOf(m.runs), ...listOf(m.codexExec)];
     const wakes = listOf(m.wakeups);
     body.append(mapSection('map-me', 'This conversation', null, '', [meItem(m)]));
     if (subs.length) body.append(mapSection('map-agents', 'Subagents', subs.length, SUBS_NOTE, subs.map(subItem)));
+    if (terminals.length) body.append(mapSection('map-terminals', 'Background processes', terminals.length, CX.TERMINALS_NOTE, terminals.map((e) => CX.withStopAll(workItem(e), e.key))));
     if (work.length) body.append(mapSection('map-work', 'Work left running', work.length, WORK_NOTE, work.map(workItem)));
     if (wakes.length) body.append(mapSection('map-wakeups', 'Wake-ups', wakes.length, WAKE_NOTE, wakes.map(wakeupItem)));
     if (m.goal && typeof m.goal === 'object') body.append(mapSection('map-goal', 'Goal', 1, GOAL_NOTE, [goalItem(m.goal)]));
@@ -5102,6 +5111,8 @@
      that the message box can take it back. */
   function answer(entry, decision) {
     if (entry.approvalCard) { answerApproval(entry, decision); return; }
+    /* A Codex server's Action required card opens its page first (codex-composer.js). */
+    if (CX && CX.openFirst(entry, decision)) return;
     entry.sent = true;
     for (const b of entry.decide) b.disabled = true;
     const message = decision === 'deny' && !entry.denyBox.hidden ? P.denyWords(entry.denyBox.value) : '';
@@ -5164,6 +5175,7 @@
 
   function renderStatus() {
     if (view.focus) tickFocusLines();
+    if (CX) CX.tickTimeline();
     if (!head || head.status === 'idle') {
       /* Questions the agent left in its reply wait for the next message once the turn is over. */
       const asked = !!head && head.asking > 0;
@@ -5794,7 +5806,7 @@
     /* With both kinds in the menu, page commands go under 'This page', then the agent's under its name. */
     const grouped = menu.kind === 'slash' && menu.items.some((it) => it.page) && menu.items.some((it) => !it.page);
     if (menu.kind === 'review') rows.push(el('div', 'model-group-label', menu.branches ? 'Review against a base branch' : '/review'));
-    if (CX && (menu.kind === 'skill' || menu.kind === 'plus')) rows.push(...CX.rows(menu));
+    if (CX && CX.owns(menu.kind)) rows.push(...CX.rows(menu));
     else menu.items.forEach((it, i) => {
       if (grouped && (i === 0 || it.page !== menu.items[i - 1].page)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
@@ -5882,7 +5894,7 @@
   function accept(i) {
     const it = menu && menu.items[i];
     if (!it) return;
-    if (CX && (menu.kind === 'skill' || menu.kind === 'plus')) {
+    if (CX && CX.owns(menu.kind)) {
       const put = CX.accept(menu, it, input.value);
       closeMenu();
       if (put) {

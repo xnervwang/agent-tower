@@ -6,7 +6,11 @@
 /*
  * What a Codex conversation's page adds to its message box, as Codex's own page has it: the `$` list of skills, the
  * Plugins group of the "+" menu, the /status box, the Share feedback dialog, the Speed rows of the model popup, the
- * banner of a retiring model and the card of a connector or plugin Codex suggests. The host's side is
+ * banner of a retiring model and the card of a connector or plugin Codex suggests; and around approvals, the Open link
+ * of a server's Action required card, which opens its page first, the suggestion of Approve for me with its two
+ * buttons, the banner over the message box of a turn Codex stopped for a cybersecurity request or as a precaution, the
+ * list of /approve, the rows of automatic review folded into each turn's Worked for, and the agent map's Background
+ * processes with Stop all background terminals. The host's side is
  * chat/src/host/codex-composer.js. The page loads it as window.CodexComposer; chat.js creates it for a Codex page
  * only, and asks it for the rows of the `$` and "+" menus, which it draws in its own list over the message box.
  *
@@ -177,6 +181,88 @@
     return { open, after, title: sg && sg.kind === 'plugin' ? `Codex suggests the ${name} plugin` : `Codex suggests connecting ${name}` };
   }
 
+  /* An address a server's Action required card may open: an https URL with nothing around it, else ''. */
+  function httpsUrl(u) {
+    const t = typeof u === 'string' ? u.trim() : '';
+    return /^https:\/\/[^\s]+$/i.test(t) && t.length <= 4096 ? t : '';
+  }
+
+  /* The suggestion of Approve for me in Codex's words, without the sentence that points at the mode menu: its row has
+     the button. */
+  const NUDGE_KIND = 'autoReviewNudge';
+  function nudgeText(t) {
+    return String(t || '').replace(/\s*Approve for me is in the approval mode menu\.\s*$/, '').trim();
+  }
+
+  /* The turns Codex stops for a safety reason that its panel tells of in a banner over the message box, with the
+     links of its words. Learn more of a precaution goes to the help article Codex's panel opens. */
+  const STOP_BANNERS = Object.freeze({
+    cyberPolicy: { icon: 'shield', links: { 'apply for Daybreak': 'https://chatgpt.com/cyber' },
+      learn: 'https://help.openai.com/en/articles/20001258-openai-daybreak-trusted-access-for-cyber-overview', buttons: ['feedback', 'learn'] },
+    misalignmentPolicyViolation: { icon: 'comment-discussion', learn: 'https://help.openai.com/articles/20001509', inline: true, buttons: ['new'], closes: true },
+  });
+
+  /* The banner the conversation shows now: the latest of those stops when no message of the user's came after it, as
+     { kind, item }; else null. `items` are the log's items in order. */
+  function stopBanner(items) {
+    let out = null;
+    for (const it of Array.isArray(items) ? items : []) {
+      if (!it) continue;
+      if (it.kind === 'user') out = null;
+      else if (it.kind === 'other' && STOP_BANNERS[it.otherKind]) out = { kind: it.otherKind, item: it };
+    }
+    return out;
+  }
+
+  /* Automatic review's rows of a turn (src/engines/codex/approvals.js reviewOf), folded into a line in front of the
+     first of them as Codex's panel folds them into the turn's Worked for: by turn, { turn, before (the id of the first
+     row), ids, denied (how many actions it denied), startAt, endAt (when the turn's rows began and last ended) }.
+     `items` are the log's items in order. */
+  const REVIEW_KIND = /^item\/autoApprovalReview\//;
+  const DENIED_TITLE = /^(Command|File change) declined by auto-review\b|^Auto-review denied\b/;
+  const isReview = (it) => !!it && it.kind === 'other' && REVIEW_KIND.test(String(it.otherKind || ''));
+  function reviewFolds(items) {
+    const out = new Map();
+    const span = new Map();
+    for (const it of Array.isArray(items) ? items : []) {
+      if (!it || it.turn == null) continue;
+      const t = span.get(it.turn) || { startAt: Infinity, endAt: 0 };
+      if (it.at) t.startAt = Math.min(t.startAt, it.at);
+      t.endAt = Math.max(t.endAt, it.doneAt || it.at || 0);
+      span.set(it.turn, t);
+      if (!isReview(it)) continue;
+      let f = out.get(it.turn);
+      if (!f) { f = { turn: it.turn, before: it.id, ids: [], denied: 0 }; out.set(it.turn, f); }
+      f.ids.push(it.id);
+      if (it.state === 'error' && DENIED_TITLE.test(String(it.title || ''))) f.denied += 1;
+    }
+    for (const [turn, f] of out) {
+      const t = span.get(turn);
+      f.startAt = Number.isFinite(t.startAt) ? t.startAt : 0;
+      f.endAt = t.endAt;
+    }
+    return out;
+  }
+  /* What a fold's line says, as Codex's panel words it: Working for while its turn runs, Worked for once it is over,
+     and how many actions automatic review denied, with the line's tooltip. `secs` writes a span of milliseconds. */
+  function foldWords(f, running, now, secs) {
+    const n = f.denied;
+    const time = f.startAt ? secs(Math.max(0, (running ? now : f.endAt) - f.startAt)) : '';
+    return {
+      label: time ? `${running ? 'Working' : 'Worked'} for ${time}` : running ? 'Working' : 'Worked',
+      denied: n ? `${n} denied action${n === 1 ? '' : 's'}` : '',
+      tip: !n ? '' : n === 1 ? 'Auto-review denied 1 action. View the action and why it was denied.'
+        : `Auto-review denied ${n} actions. View the actions and why they were denied.`,
+    };
+  }
+
+  /* The agent map's section of the commands Codex still runs after their turn, as Codex's overview panel names it. */
+  const TERMINALS_NOTE = 'The commands Codex still runs after their turn. Stop all background terminals, on a card, stops every one of them; '
+    + 'Stop stops that one. Click one to show it in the conversation.';
+
+  /* What /approve's list says above the denied actions, in Codex's words. */
+  const APPROVE_WORDS = 'Select an auto-review denial to approve one retry. The retry will still go through auto-review.';
+
   /* ---------- the page part ---------- */
 
   /*
@@ -219,10 +305,23 @@
       return { items: plusItems({ images: deps.images(), plugins: plugins || [] }), loading: plugins === null };
     }
 
-    /* The rows of an open `$` or "+" menu ({ kind, items, index, token, loading, error }), drawn as chat.js draws its
-       own: a row per item, and the group names of the "+" menu above their rows. */
+    /* The rows of an open `$`, "+" or /approve menu ({ kind, items, index, token, loading, error }), drawn as chat.js
+       draws its own: a row per item, the group names of the "+" menu above their rows, and /approve's words above its
+       denied actions, each with why it was denied, as Codex's composer lists them. */
     function rows(menu) {
       const out = [];
+      if (menu.kind === 'approve') {
+        out.push(el('div', 'cx-menu-note', APPROVE_WORDS));
+        menu.items.forEach((it, i) => {
+          const row = el('div', `menu-item approve${i === menu.index ? ' active' : ''}`);
+          row.dataset.index = String(i);
+          row.setAttribute('role', 'option');
+          row.append(el('span', 'menu-name', it.action || 'Action'), el('span', 'menu-desc', it.rationale || 'Auto-review did not include a rationale'));
+          row.title = [it.action, it.riskLevel ? `Risk: ${it.riskLevel}` : ''].filter(Boolean).join('\n');
+          out.push(row);
+        });
+        return out;
+      }
       const q = menu.kind === 'skill' ? menu.token.query : '';
       menu.items.forEach((it, i) => {
         if (menu.kind === 'plus' && (i === 0 || it.group !== menu.items[i - 1].group)) out.push(el('div', 'model-group-label', it.group));
@@ -247,6 +346,10 @@
 
     /* Picks item `it` of an open menu: the text and caret to put in the box, or null when the item did its own thing. */
     function accept(menu, it, text) {
+      if (menu.kind === 'approve') {
+        if (it && it.reviewId) api.postMessage({ type: 'codexApproveDenied', reviewId: it.reviewId });
+        return null;
+      }
       if (it.kind === 'action') {
         if (it.id === 'images') deps.attachImages();
         return null;
@@ -351,6 +454,264 @@
       entry.actions.hidden = decided;
       entry.hint.hidden = decided;
       if (!decided && !entry.sent) { entry.submit.disabled = false; entry.cancel.disabled = false; }
+    }
+
+    /* ---- a server's Action required card ---- */
+
+    /* Open link on a card that carries the page to open (`request.url`), pressed the first time: the page asks the host
+       to open the address in the browser, and the button becomes Continue, whose press answers, as Codex's panel does.
+       True when the press opened the page, and so is not the answer. */
+    function openFirst(entry, decision) {
+      const req = entry && entry.item && entry.item.request;
+      if (!req || !req.url || decision !== 'open' || entry.urlOpened) return false;
+      entry.urlOpened = true;
+      const url = httpsUrl(req.url);
+      if (url) api.postMessage({ type: 'codexOpenUrl', url });
+      else deps.showNote('Codex asked to open an address that is not https; it was not opened.');
+      const b = (entry.decide || []).find((x) => x.dataset.decision === 'open');
+      if (b) { b.textContent = 'Continue'; b.title = 'Go on once you are done on the page'; }
+      return true;
+    }
+
+    /* ---- the suggestion of Approve for me ---- */
+
+    /* Its row, as Codex's panel draws it over the message box: the question, why, Keep manual approvals and Approve
+       for me. Approve for me puts the conversation in that mode; Keep manual approvals tells the host, which keeps it
+       for every conversation, and the suggestion is not shown again. Once chosen, or while the conversation is in
+       Approve for me mode, the row says what was chosen. */
+    let nudgeOff = false;
+    let mode = '';
+    const nudges = new Set();
+    const ownsOther = (item) => !!item && item.kind === 'other' && item.otherKind === NUDGE_KIND;
+    function createOther(entry, item) {
+      entry.cxOwn = true;
+      entry.el = el('div', 'cx-nudge');
+      const meta = el('div', 'meta');
+      entry.time = el('span', 'time');
+      meta.append(entry.time);
+      const head = el('div', 'cx-nudge-head');
+      entry.title = el('span', 'cx-nudge-title');
+      head.append(icon('shield'), entry.title);
+      entry.text = el('div', 'cx-nudge-text');
+      entry.actions = el('div', 'cx-nudge-actions');
+      const keep = el('button', 'secondary', 'Keep manual approvals');
+      keep.type = 'button';
+      const approve = el('button', 'primary', 'Approve for me');
+      approve.type = 'button';
+      keep.addEventListener('click', () => { entry.cxChoice = 'keep'; api.postMessage({ type: 'codexNudgeOff' }); paintNudge(entry); });
+      approve.addEventListener('click', () => { entry.cxChoice = 'approve'; api.postMessage({ type: 'setOption', id: 'mode', value: 'auto-review' }); paintNudge(entry); });
+      entry.actions.append(keep, approve);
+      entry.result = el('div', 'perm-result');
+      entry.el.append(meta, head, entry.text, entry.actions, entry.result);
+      nudges.add(entry);
+      fillOther(entry, item);
+    }
+    function fillOther(entry, item) {
+      entry.item = item;
+      if (typeof deps.stamp === 'function') entry.time.textContent = deps.stamp(item.at);
+      entry.title.textContent = item.title || 'Want fewer approval prompts?';
+      entry.text.textContent = nudgeText(item.text);
+      paintNudge(entry);
+    }
+    function paintNudge(entry) {
+      const chosen = entry.cxChoice || (mode === 'auto-review' ? 'approve' : '');
+      entry.el.hidden = nudgeOff && !entry.cxChoice;
+      entry.actions.hidden = !!chosen;
+      entry.result.textContent = chosen === 'approve' ? 'Approve for me' : chosen === 'keep' ? 'Keep manual approvals' : '';
+      entry.el.classList.toggle('settled', !!chosen);
+    }
+    /* A row the page has let go of (its log was drawn again) is forgotten. */
+    const paintNudges = () => {
+      for (const e of nudges) {
+        if (e.el.isConnected) e.seen = true;
+        else if (e.seen) { nudges.delete(e); continue; }
+        paintNudge(e);
+      }
+    };
+
+    /* ---- the banner of a turn stopped for a safety reason ---- */
+
+    /* Over the message box, as Codex's panel draws it: the stop's title and words, with their links; Give feedback and
+       Learn more for a cybersecurity request; Start new chat, in place of the message box, after a precaution. The
+       stop's own row stays in the log, folded away while the banner tells of it. */
+    let stopBox = null;
+    let stopRow = null;
+    function link(text, href) {
+      const a = el('a', 'cx-link', text);
+      a.setAttribute('href', href);
+      a.addEventListener('click', (e) => { if (e && e.preventDefault) e.preventDefault(); api.postMessage({ type: 'openLink', href }); });
+      return a;
+    }
+    function wordsWithLinks(text, links) {
+      const box = el('span', 'cx-stop-text');
+      let rest = String(text || '');
+      for (const [words, href] of Object.entries(links || {})) {
+        const at = rest.indexOf(words);
+        if (at < 0) continue;
+        box.append(rest.slice(0, at), link(words, href));
+        rest = rest.slice(at + words.length);
+      }
+      box.append(rest);
+      return box;
+    }
+    /* Give feedback shows while the page has /feedback, which may come after the banner. */
+    const paintFeedback = () => { if (stopBox && stopBox.feedback) stopBox.feedback.hidden = typeof deps.hasCommand === 'function' && !deps.hasCommand('feedback'); };
+    function showStop(b) {
+      const key = b ? `${b.kind}:${b.item.id}` : '';
+      if (stopBox && stopBox.dataset.key === key) { paintFeedback(); return; }
+      if (stopBox) stopBox.remove();
+      stopBox = null;
+      deps.form.hidden = false;
+      if (!b) return;
+      const how = STOP_BANNERS[b.kind];
+      const box = el('div', `cx-stop cx-stop-${b.kind}`);
+      box.dataset.key = key;
+      box.setAttribute('role', 'status');
+      const text = el('div', 'cx-stop-words');
+      const desc = el('div', 'cx-stop-desc');
+      desc.append(wordsWithLinks(b.item.text, how.links));
+      if (how.inline) desc.append(' ', link('Learn more', how.learn));
+      text.append(el('div', 'cx-stop-title', b.item.title || ''), desc);
+      const acts = el('div', 'cx-stop-acts');
+      let feedback = null;
+      for (const k of how.buttons) {
+        const btn = el('button', k === 'new' ? 'primary' : 'secondary', k === 'feedback' ? 'Give feedback' : k === 'new' ? 'Start new chat' : 'Learn more');
+        btn.type = 'button';
+        btn.addEventListener('click', () => {
+          if (k === 'learn') api.postMessage({ type: 'openLink', href: how.learn });
+          else api.postMessage({ type: 'pageCommand', name: k });
+        });
+        if (k === 'feedback') feedback = btn;
+        acts.append(btn);
+      }
+      box.append(icon(how.icon), text, acts);
+      deps.dock.insertBefore(box, deps.form);
+      if (how.closes) deps.form.hidden = true;
+      stopBox = box;
+      stopBox.feedback = feedback;
+      paintFeedback();
+    }
+
+    /* ---- automatic review's rows, folded into Worked for ---- */
+
+    /* A turn's fold line goes in front of its first review row. It is open while the turn runs and folded once it is
+       over, as Codex's panel folds a turn's work, until the user opens or folds it; the rows it holds show only while it
+       is open. */
+    const foldOf = new Map();
+    const opened = new Map();
+    let busyWas = null;
+    const busyNow = () => (typeof deps.busy === 'function' ? !!deps.busy() : false);
+    const now = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
+    const secsOf = (ms) => (typeof deps.secs === 'function' ? deps.secs(ms) : `${Math.round(ms / 1000)}s`);
+    function foldRow(turn) {
+      const r = { turn, el: el('div', 'cx-worked tl') };
+      r.el.setAttribute('role', 'button');
+      r.el.tabIndex = 0;
+      r.label = el('span', 'cx-worked-label');
+      r.chev = el('span', 'chev');
+      r.denied = el('span', 'cx-worked-denied');
+      r.deniedWords = el('span', '');
+      r.denied.append(icon('circle-slash'), r.deniedWords);
+      r.el.append(r.label, r.chev, r.denied);
+      const toggle = () => { opened.set(turn, !r.open); paintTimeline(); };
+      r.el.addEventListener('click', toggle);
+      r.el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      return r;
+    }
+    function paintFold(r) {
+      const w = foldWords(r.fold, r.running, now(), secsOf);
+      const cls = `cx-worked tl${r.open ? ' open' : ''}${r.running ? ' running' : ''}`;
+      if (r.el.className !== cls) r.el.className = cls;
+      if (r.label.textContent !== w.label) r.label.textContent = w.label;
+      r.denied.hidden = !w.denied;
+      if (r.deniedWords.textContent !== w.denied) r.deniedWords.textContent = w.denied;
+      r.el.title = w.tip || (r.open ? 'Fold automatic review away' : 'Show what automatic review did');
+      r.el.setAttribute('aria-expanded', r.open ? 'true' : 'false');
+    }
+    function placeFolds(entries) {
+      const items = entries.map((e) => e && e.item);
+      const folds = reviewFolds(items);
+      const byId = new Map();
+      let last = null;
+      for (const e of entries) {
+        if (!e || !e.item) continue;
+        byId.set(e.item.id, e);
+        if (e.item.turn != null) last = e.item.turn;
+      }
+      const busy = busyNow();
+      busyWas = busy;
+      for (const [turn, r] of foldOf) {
+        if (folds.has(turn)) continue;
+        r.el.remove();
+        foldOf.delete(turn);
+      }
+      for (const [turn, f] of folds) {
+        const anchor = byId.get(f.before);
+        if (!anchor || !anchor.el) continue;
+        let r = foldOf.get(turn);
+        if (!r) { r = foldRow(turn); foldOf.set(turn, r); }
+        r.fold = f;
+        r.running = busy && turn === last;
+        r.open = opened.has(turn) ? opened.get(turn) : r.running;
+        paintFold(r);
+        if (anchor.el.previousElementSibling !== r.el) anchor.el.before(r.el);
+        for (const id of f.ids) { const e = byId.get(id); if (e && e.el) e.el.classList.toggle('cx-review-out', !r.open); }
+      }
+    }
+    /* Each second while a turn runs: the time on its fold, and the folds again once the conversation is idle. */
+    function tickTimeline() {
+      if (busyWas !== null && busyNow() !== busyWas) { paintTimeline(); return; }
+      for (const r of foldOf.values()) if (r.running) paintFold(r);
+    }
+
+    /* What the log's rows say beyond each row: the stop banner, with its row folded away meanwhile, and the folds of
+       automatic review. */
+    function paintTimeline() {
+      const entries = typeof deps.entries === 'function' ? deps.entries() : [];
+      const b = stopBanner(entries.map((e) => e && e.item));
+      showStop(b);
+      const row = b ? entries.find((e) => e && e.item === b.item) : null;
+      if (stopRow && stopRow !== row && stopRow.el) stopRow.el.classList.remove('cx-in-banner');
+      if (row && row.el) row.el.classList.add('cx-in-banner');
+      stopRow = row;
+      placeFolds(entries);
+    }
+
+    /* ---- the agent map's Background processes ---- */
+
+    /* Each card of a command Codex still runs after its turn gets Stop all background terminals, as on Codex's overview
+       panel: a stop button shown while the pointer is over the card or the focus in it, which stops every one of them.
+       While they are being stopped every such button is disabled, the one pressed spinning; a failure is said. The
+       card's own Stop still stops that one alone. */
+    let stoppingAll = '';
+    const stopAllButtons = new Set();
+    function paintStopAll(b) {
+      b.disabled = !!stoppingAll;
+      b.classList.toggle('busy', stoppingAll === b.dataset.key);
+      b.glyph.className = stoppingAll === b.dataset.key ? 'codicon codicon-loading codicon-modifier-spin' : 'codicon codicon-debug-stop';
+    }
+    function withStopAll(item, key) {
+      const acts = [...(item.children || [])].find((c) => c && c.classList && c.classList.contains('map-acts'));
+      if (!acts) return item;
+      const b = el('button', 'map-act cx-stop-all');
+      b.type = 'button';
+      b.dataset.key = String(key || '');
+      b.title = 'Stop all background terminals';
+      b.setAttribute('aria-label', 'Stop all background terminals');
+      b.glyph = icon('debug-stop');
+      b.append(b.glyph);
+      b.addEventListener('click', (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (stoppingAll) return;
+        stoppingAll = b.dataset.key || 'all';
+        for (const x of stopAllButtons) { if (x.isConnected) paintStopAll(x); else stopAllButtons.delete(x); }
+        paintStopAll(b);
+        api.postMessage({ type: 'codexStopAll' });
+      });
+      stopAllButtons.add(b);
+      paintStopAll(b);
+      acts.append(b);
+      return item;
     }
 
     /* ---- the /status box ---- */
@@ -500,10 +861,27 @@
       plusMenu,
       rows,
       accept,
+      /* The menus this part draws in chat.js's list. */
+      owns: (kind) => kind === 'skill' || kind === 'plus' || kind === 'approve',
       speedRows,
-      namedOptions,
+      /* The conversation's options as the page draws them; their approval mode decides what the suggestion of Approve
+         for me shows. */
+      namedOptions(options) {
+        const m = (Array.isArray(options) ? options : []).find((o) => o && o.id === 'mode');
+        const now = m ? String(m.value || '') : '';
+        if (now !== mode) { mode = now; paintNudges(); }
+        return namedOptions(options);
+      },
+      ownsOther,
+      createOther,
+      fillOther,
+      paintTimeline,
+      tickTimeline,
+      withStopAll,
+      TERMINALS_NOTE,
       createSuggestion,
       fillSuggestion,
+      openFirst,
       /* The mentions that go with the message `text`; the picked ones are let go of. */
       take(text) {
         const out = mentionsIn(text, picked, skills || []);
@@ -534,6 +912,16 @@
           showStatus(m);
         } else if (m.type === 'codexFeedbackOpen') {
           openFeedback(m);
+        } else if (m.type === 'codexDenials') {
+          const items = (Array.isArray(m.denials) ? m.denials : []).filter((d) => d && d.reviewId);
+          if (items.length && typeof deps.openMenu === 'function') deps.openMenu({ kind: 'approve', items, index: 0 });
+        } else if (m.type === 'codexStopAllDone') {
+          stoppingAll = '';
+          for (const x of stopAllButtons) { if (x.isConnected) paintStopAll(x); else stopAllButtons.delete(x); }
+          if (m.ok !== true) deps.showNote(`Unable to stop background terminals${m.said ? `: ${m.said}` : ''}`);
+        } else if (m.type === 'codexNudge') {
+          nudgeOff = m.off === true;
+          paintNudges();
         } else if (m.type === 'codexFeedbackDone') {
           if (dialog && dialog.done) dialog.done(m);
           else if (m.ok && m.said) deps.showNote(m.said);
@@ -543,5 +931,5 @@
   }
 
   return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, insertAt, kfmt, resetText, statusRows, feedbackReady, tokenOf, namedOptions,
-    upgradeTitle, suggestionWords, create };
+    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, create };
 }));

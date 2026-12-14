@@ -4391,10 +4391,13 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 .md {
   overflow-wrap: break-word;
 }
-/* In a narrow log, as in a side bar, a turn's figures wrap rather than run past the log's edge. */
+/* In a narrow log, as in a side bar, a turn's figures wrap rather than run past the log's edge, under its last reply
+   or on their own row after a turn that ended with something else, a long model name breaking where it must. */
 @container (max-width: 480px) {
-  .tl > .meta.with-figures .figures {
+  .tl > .meta.with-figures .figures,
+  .figures-row .figures {
     white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 /* Under a reply the time takes a line of its own, so neither the reply's last words nor its headings, tables and

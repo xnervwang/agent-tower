@@ -21,13 +21,22 @@
  *                conversation's own model when it does, or the only one, else the one the user picks
  *   the banner   of a model Codex is retiring, when its replacement is one the account can use (modelUpgrade), read
  *                again each time the conversation's model changes
+ *   /approve     while the conversation has actions automatic review denied (deniedReviews), the list of them; the one
+ *                picked is approved for one retry (approveDenied)
+ *   approvals    Open link of a server's Action required card opens its https page in the browser; Keep manual
+ *                approvals on the suggestion of Approve for me is kept in the extension's global state, for every
+ *                conversation
+ *   stop all     Stop all background terminals on the agent map stops every command Codex still runs after its turn
+ *                (stopAllBackground)
  *
- * The page says 'codexReady' once it has loaded, asks with 'codexSkills', 'codexPlugins', 'codexFeedback' and
- * 'codexSpeed', and hears 'codexSkills',
+ * The page says 'codexReady' once it has loaded, asks with 'codexSkills', 'codexPlugins', 'codexFeedback',
+ * 'codexSpeed', 'codexOpenUrl', 'codexNudgeOff', 'codexApproveDenied' and 'codexStopAll', and hears 'codexSkills',
  * 'codexPlugins', 'codexStatus', 'codexFeedbackOpen', 'codexFeedbackDone', 'codexStale' (Codex's skills or plugins
- * changed, so a list it holds is to be read again), 'codexSpeeds' and 'codexUpgrade'.
+ * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexNudge', 'codexDenials' and
+ * 'codexStopAllDone'.
  */
 const path = require('path');
+const brand = require('../brand');
 
 const MAX_SKILLS = 500;
 const MAX_PLUGINS = 100;
@@ -40,8 +49,18 @@ const FEEDBACK_KINDS = Object.freeze([
 ]);
 const SEND = 'Send to OpenAI';
 /* The page's own command names, which a speed does not take. */
-const TAKEN = new Set(['new', 'history', 'rename', 'fork', 'archive', 'goal', 'mcp', 'settings', 'status', 'feedback', 'persistent', 'compact']);
+const TAKEN = new Set(['new', 'history', 'rename', 'fork', 'archive', 'goal', 'mcp', 'settings', 'status', 'feedback', 'persistent', 'compact', 'approve']);
 const PERSISTENT = Object.freeze({ name: 'persistent', description: 'Persistent mode: keep working on long-running tasks', icon: 'sync' });
+/* /approve, as Codex's composer offers it while the conversation has an action automatic review denied. */
+const APPROVE = Object.freeze({ name: 'approve', description: 'Approve a recent auto-review denial', icon: 'shield' });
+const DENIALS_MAX = 20;
+
+/* The denied actions the page lists for /approve, from the conversation's deniedReviews(), the most recent first. */
+function denialsForPage(list) {
+  return (Array.isArray(list) ? list : []).filter((d) => d && str(d.reviewId, 200)).slice(0, DENIALS_MAX)
+    .map((d) => ({ reviewId: str(d.reviewId, 200), action: str(d.action, 2000).replace(/\s+/g, ' ').trim(), rationale: str(d.rationale, 2000).trim(),
+      riskLevel: str(d.riskLevel, 40), at: Number(d.at) || 0 }));
+}
 
 const str = (v, max = MAX_TEXT) => (typeof v === 'string' ? v.slice(0, max) : '');
 const oneLine = (v) => str(v, 2000).replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
@@ -130,6 +149,9 @@ function upgradeForPage(u) {
   hasRetired: u.hasRetired === true };
 }
 
+/* Where the extension keeps the user's Keep manual approvals. */
+const NUDGE_OFF_KEY = `${brand.prefix}.codexKeepManualApprovals`;
+
 /* The fields of the page's 'codexFeedback' that the engine takes, or { error } for one it does not. */
 function feedbackOf(msg, kinds = FEEDBACK_KINDS) {
   const classification = str(msg && msg.classification, 40);
@@ -148,16 +170,18 @@ function feedbackFileName(now = Date.now()) {
 
 /*
  * The part for one chat page. `conversation` is the page's Codex conversation; `engine()` the Codex engine (or null
- * while it has not started); `post(msg)` posts to the page; `vscode` gives the confirmation and the save dialog.
+ * while it has not started); `post(msg)` posts to the page; `vscode` gives the confirmation and the save dialog;
+ * `memo` (the extension's global state) keeps the user's Keep manual approvals for every conversation.
  * Returns { pageCommands(), runs(name), run(name), onMessage(msg), dispose() }.
  */
-function createCodexComposer({ conversation, engine, post, vscode, log = () => {}, now = Date.now, onCommands = () => {} } = {}) {
+function createCodexComposer({ conversation, engine, post, vscode, log = () => {}, now = Date.now, onCommands = () => {}, memo = null } = {}) {
   const sid = () => String((conversation && conversation.id) || '');
   const cwd = () => String((conversation && conversation.cwd) || '');
   const codex = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
   const has = (name) => { const e = codex(); return !!(e && typeof e[name] === 'function'); };
   const say = (msg) => { try { post(msg); } catch (_) { /* the page has gone */ } };
   let disposed = false;
+  const nudgeOff = () => !!(memo && typeof memo.get === 'function' && memo.get(NUDGE_OFF_KEY, false) === true);
 
   /* Codex says its skills changed, or a plugin was switched: the page reads its list again when it next shows it. A
      speed or the account changed: the speeds and Persistent mode are read again. */
@@ -211,6 +235,49 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     const u = await e.modelUpgrade({ sessionId: sid() }).catch(() => null);
     if (!disposed && upgradeOf === model) say({ type: 'codexUpgrade', upgrade: upgradeForPage(u) });
   }
+  /* The actions automatic review denied in the conversation, for /approve: read again when a review ends, an approval
+     is recorded or a turn ends; the page's commands change when the conversation comes to have some or none. */
+  let denials = [];
+  let readingDenials = null;
+  let denialsAgain = false;
+  /* A read asked for while one is under way is made once that one is over, so the last change is not missed. */
+  async function readDenials() {
+    if (disposed || typeof conversation.deniedReviews !== 'function') return denials;
+    if (readingDenials) { denialsAgain = true; return readingDenials; }
+    const had = denials.length > 0;
+    readingDenials = (async () => {
+      try { denials = denialsForPage(await conversation.deniedReviews()); } catch (err) { log(`denied reviews of ${sid()}: ${messageOf(err)}`); }
+      return denials;
+    })();
+    try { await readingDenials; } finally { readingDenials = null; }
+    if (!disposed && had !== denials.length > 0) { try { onCommands(); } catch (_) { /* the page has gone */ } }
+    if (denialsAgain) { denialsAgain = false; return readDenials(); }
+    return denials;
+  }
+  async function showDenials() {
+    const list = await readDenials();
+    if (!list.length) { say({ type: 'note', text: 'No recent auto-review denial to approve.' }); return; }
+    say({ type: 'codexDenials', denials: list });
+  }
+  async function approveDenied(reviewId) {
+    if (typeof conversation.approveDenied !== 'function') return;
+    try {
+      await conversation.approveDenied(reviewId);
+    } catch (err) {
+      say({ type: 'note', text: `Could not record auto-review approval: ${messageOf(err)}` });
+    }
+    await readDenials();
+  }
+
+  async function stopAll() {
+    let r;
+    try {
+      r = typeof conversation.stopAllBackground === 'function' ? await conversation.stopAllBackground()
+        : { ok: false, said: 'This Codex cannot stop the commands it left running.' };
+    } catch (err) { r = { ok: false, said: messageOf(err) }; }
+    say({ type: 'codexStopAllDone', ok: !!(r && r.ok === true), said: str(r && r.said, MAX_TEXT) });
+  }
+
   /* The conversation's model changed: its banner and its place in Persistent mode are read again. */
   let offConv = null;
   if (conversation && typeof conversation.on === 'function') {
@@ -220,6 +287,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
           const model = String((typeof conversation.getModel === 'function' && conversation.getModel()) || '');
           if (model !== upgradeOf) { readUpgrade(); readOffers(); }
         }
+        /* After the event's own turn of the engine, which notes the denial once it has sent the review's row. */
+        if (ev && (ev.type === 'turnEnd' || (ev.type === 'other' && (ev.kind === 'item/autoApprovalReview/completed' || ev.kind === 'autoReviewApproval')))) setTimeout(readDenials, 0);
       });
       offConv = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;
     } catch (_) { offConv = null; }
@@ -349,11 +418,13 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (has('sendFeedback')) list.push({ name: 'feedback', description: 'Share feedback with OpenAI about this conversation', icon: 'feedback' });
       list.push(...speedCommands(speeds));
       if (persistent.length && typeof conversation.usePersistent === 'function') list.push({ ...PERSISTENT });
+      if (denials.length && typeof conversation.approveDenied === 'function') list.push({ ...APPROVE });
       return list;
     },
-    runs: (name) => name === 'status' || name === 'feedback' || name === PERSISTENT.name || speedCommands(speeds).some((c) => c.name === name),
+    runs: (name) => name === 'status' || name === 'feedback' || name === PERSISTENT.name || name === APPROVE.name || speedCommands(speeds).some((c) => c.name === name),
     run(name) {
       if (name === 'status') return showStatus();
+      if (name === APPROVE.name) return showDenials();
       if (name === 'feedback') return openFeedback();
       if (name === PERSISTENT.name) return usePersistent();
       const tier = speeds && Array.isArray(speeds.tiers) ? speeds.tiers.find((t) => String(t.id).toLowerCase() === name) : null;
@@ -365,10 +436,35 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (!msg || typeof msg.type !== 'string' || disposed) return false;
       const seq = Number(msg.seq) || 0;
       /* The page has loaded: what the sign-in and the model offer is read, and sent to it. */
-      if (msg.type === 'codexReady') { follow(); readOffers(); upgradeOf = undefined; readUpgrade(); return true; }
+      if (msg.type === 'codexReady') {
+        follow(); readOffers(); upgradeOf = undefined; readUpgrade();
+        say({ type: 'codexNudge', off: nudgeOff() });
+        readDenials();
+        return true;
+      }
+      /* Stop all background terminals on the agent map: every command Codex still runs after its turn is stopped. */
+      if (msg.type === 'codexStopAll') { stopAll(); return true; }
+      /* An action picked in /approve's list: Codex records the approval, and lets the model retry it once. */
+      if (msg.type === 'codexApproveDenied') {
+        const id = str(msg.reviewId, 200);
+        if (id) approveDenied(id);
+        return true;
+      }
+      /* Keep manual approvals: Codex's suggestion of Approve for me is not shown again, in any conversation. */
+      if (msg.type === 'codexNudgeOff') {
+        if (memo && typeof memo.update === 'function') Promise.resolve(memo.update(NUDGE_OFF_KEY, true)).catch(() => {});
+        say({ type: 'codexNudge', off: true });
+        return true;
+      }
       if (msg.type === 'codexSkills') { listSkills(seq); return true; }
       if (msg.type === 'codexPlugins') { listPlugins(seq); return true; }
       if (msg.type === 'codexFeedback') { feedback(msg); return true; }
+      /* Open link of a server's Action required card: only an https page goes to the browser. */
+      if (msg.type === 'codexOpenUrl') {
+        const url = typeof msg.url === 'string' ? msg.url.trim() : '';
+        if (/^https:\/\/\S+$/i.test(url) && url.length <= 4096) Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(url))).catch((err) => log(`open ${url}: ${messageOf(err)}`));
+        return true;
+      }
       if (msg.type === 'codexSpeed') {
         const tier = typeof msg.tier === 'string' && msg.tier ? msg.tier : null;
         if (!tier || (speeds && Array.isArray(speeds.tiers) && speeds.tiers.some((t) => t.id === tier))) setSpeed(tier);
@@ -399,4 +495,4 @@ function mentionsOf(list) {
 }
 
 module.exports = { createCodexComposer, skillsForPage, pluginsForPage, statusForPage, feedbackOf, feedbackFileName, skillTitle, mentionsOf, speedCommands,
-  speedsForPage, upgradeForPage, FEEDBACK_KINDS, SEND, PERSISTENT };
+  speedsForPage, upgradeForPage, denialsForPage, FEEDBACK_KINDS, SEND, PERSISTENT, APPROVE, NUDGE_OFF_KEY };
