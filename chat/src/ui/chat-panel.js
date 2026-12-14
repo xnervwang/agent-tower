@@ -217,6 +217,9 @@ const PAUSED_ASK = Object.freeze({ title: 'Send message?', detail: 'The queue is
 /* How often the agent map asks an engine in the conversation host for its goal and wake-ups again, besides when they
    change. */
 const MAP_ASK_MS = 5000;
+/* The notice when a page still lacks a script after it was built again (src/ui/page-rebuild.js). */
+const PAGE_DID_NOT_LOAD = 'The chat page couldn’t load. Reload the window to try again.';
+const RELOAD_WINDOW = 'Reload Window';
 const codexMentions = require('../host/codex-composer').mentionsOf;
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
@@ -479,6 +482,12 @@ class ChatPanel {
       webview, build,
       onBuild: () => { this.ready = false; },
       log: (line) => { try { if (log) log(`the chat page${who} ${line}`); } catch (_) { /* not logged */ } },
+      /* As Claude Code's panel says it couldn't load: the page looks whole but will never work. */
+      gaveUp: () => {
+        if (this.disposed) return;
+        Promise.resolve(vscode.window.showWarningMessage(PAGE_DID_NOT_LOAD, RELOAD_WINDOW))
+          .then((pick) => (pick === RELOAD_WINDOW ? vscode.commands.executeCommand('workbench.action.reloadWindow') : undefined)).catch(() => {});
+      },
     });
     webview.html = build();
 

@@ -30,7 +30,7 @@ function setup(t) {
   const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation: conversation(), listModels: async () => [MODEL],
     respond() {}, model: MODEL, log: (l) => lines.push(l) });
   t.after(() => chat.dispose());
-  return { panel, chat, lines };
+  return { panel, chat, lines, vscode };
 }
 
 const nonceOf = (html) => (/'nonce-([^']+)'/.exec(html) || [])[1];
@@ -49,7 +49,7 @@ function fakeWindow() {
 }
 
 test('a page whose script did not arrive is built again twice', (t) => {
-  const { panel, chat, lines } = setup(t);
+  const { panel, chat, lines, vscode } = setup(t);
   const first = panel.webview.html;
   assert.equal(markOf(first), undefined);
 
@@ -78,6 +78,8 @@ test('a page whose script did not arrive is built again twice', (t) => {
     'the chat page of ses_rebuild did not get chat.js; built again (2 of 2)',
     'the chat page of ses_rebuild still did not get chat.js after being built again 2 times; left as it is',
   ], 'a line for each build and one when it gives up');
+  assert.deepEqual(vscode.rec.warnings, [['The chat page couldn’t load. Reload the window to try again.', 'Reload Window']],
+    'and once it gives up the user is told the page will not load, with a button that reloads the window');
 });
 
 test('each build differs from the last only in its nonce and in the count at the end of the HTML', (t) => {
