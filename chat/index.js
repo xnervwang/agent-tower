@@ -172,6 +172,9 @@ const TAKE_OVER = 'Take over here';
 const TAKE_ANYWAY = 'Take over anyway';
 const BUSY_TEXT = 'This conversation is open in another VS Code window, which may have lost its connection. '
   + 'Take it over to continue here. The other window stops any running turn and closes the conversation.';
+/* In the conversation host the other window only closes its tab (locks.onTakeover below), and a turn goes on here. */
+const BUSY_TEXT_HOST = 'This conversation is open in another VS Code window, which may have lost its connection. '
+  + 'Take it over to continue here. The other window closes its tab, and a running turn goes on.';
 const FORCE_TEXT = 'The other window did not release the conversation within 10 seconds. Take it over anyway? '
   + 'If that window is still running, both windows may change the conversation at the same time.';
 let running = null;
@@ -1093,7 +1096,7 @@ function start(context, log, gate, channel, core) {
 
   async function takeOver(id) {
     if (locks.ownWindow(id)) return takeBack(id);
-    const choice = await ask(BUSY_TEXT, TAKE_OVER);
+    const choice = await ask(backend.usesHost ? BUSY_TEXT_HOST : BUSY_TEXT, TAKE_OVER);
     if (choice !== TAKE_OVER) return false;
     const r = await locks.requestTakeover(id);
     log(`taking over ${id}: ${r}`);
