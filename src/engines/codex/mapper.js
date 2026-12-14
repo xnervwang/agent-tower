@@ -147,14 +147,37 @@ function contentText(parts) {
   return out.join('\n');
 }
 
+/* The largest image, decoded, that an attachment carries as its data: URL: as much as the chat page's host reads of an
+   image file it shows, and more than the page sends with a message. */
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const DATA_IMAGE = /^data:image\/[\w.+-]+((?:;[^,;]*)*),/i;
+
+/*
+ * An image of a user message as Codex reports it (the input it was sent with, live and replayed), with what the chat
+ * page draws it from: a local file by its path as Codex was given it, a relative one too, since Codex reads that from
+ * its own folder and not the conversation's; an inline image by its data: URL, unless the image is larger than
+ * MAX_IMAGE_BYTES; one sent by its web address by that address. One Codex keeps as an uploaded file's id has nothing
+ * to draw it from. Only a file has a name in Codex.
+ */
+function imageOf(c) {
+  if (c.type === 'localImage') return { kind: 'image', name: String(c.path).split(/[\\/]/).pop(), path: String(c.path) };
+  const url = typeof c.url === 'string' ? c.url : '';
+  const data = DATA_IMAGE.exec(url);
+  if (data) {
+    const body = url.slice(data[0].length);
+    const bytes = /;base64$/i.test(data[1]) ? Buffer.byteLength(body, 'base64') : body.length;
+    return { kind: 'image', name: 'image', ...(bytes <= MAX_IMAGE_BYTES ? { url } : {}) };
+  }
+  return { kind: 'image', name: 'image', ...(/^https?:\/\//i.test(url) ? { url } : {}) };
+}
+
 function userInputOf(content) {
   const text = [];
   const attachments = [];
   for (const c of Array.isArray(content) ? content : []) {
     if (!c || typeof c !== 'object') continue;
     if (c.type === 'text' && typeof c.text === 'string') text.push(c.text);
-    else if (c.type === 'localImage' && c.path) attachments.push({ kind: 'image', name: String(c.path).split(/[\\/]/).pop(), path: c.path });
-    else if (c.type === 'image') attachments.push({ kind: 'image', name: 'image' });
+    else if ((c.type === 'localImage' && c.path) || c.type === 'image') attachments.push(imageOf(c));
     else if ((c.type === 'mention' || c.type === 'skill') && c.path) attachments.push({ kind: 'file', name: c.name || String(c.path).split(/[\\/]/).pop(), path: c.path });
   }
   return { text: text.join('\n'), attachments };
