@@ -4,20 +4,28 @@
 
 'use strict';
 /*
- * agentTower.chat.rememberModelPerConversation and agentTower.chat.rememberEffortPerConversation, for the Claude Code
- * engine (src/engines/claude/index.js setRemember): whether a model and an effort picked in a chat page stay with the
- * conversation, each on by default.
+ * Passes two settings to the Claude Code engine's setRemember method in src/engines/claude/index.js:
+ *   agentTower.chat.rememberModelPerConversation
+ *   agentTower.chat.rememberEffortPerConversation
+ * Both default to true. Each keeps the model or effort picked on a chat page for that conversation.
  *
- * The engine is told once it is there: once the backend has made its engines and, with the conversation host, once the
- * host has said its engine takes setRemember. Until then each change of the session list tries again. It is told again
- * at each change of either setting, and each time the session list changes as a whole, as when the window connects to
- * a conversation host again, whose engine starts with both on.
+ * backend.engine('claude') returns null until the backend creates its engines. When the engines run in the
+ * conversation host, setRemember is callable only after the host reports that the Claude Code engine offers it.
+ * Until the engine accepts the settings, any session list change triggers a retry. This includes retries after
+ * a failed call.
  *
- * createClaudeRemember({ vscode, section, engine, onDidChangeSessions, log }) returns { tell(), dispose() }:
- *   section                   the settings section, 'agentTower.chat' by default
- *   engine()                  the backend's Claude Code engine, or null (backend.engine('claude'))
- *   onDidChangeSessions(fn)   optional, the backend's: { dispose }; fn(e) with e.sessionId when one conversation changed
- *   tell()                    tells the engine now when it is there, and returns whether it was
+ * Sends both values again when either setting changes or when a session list change names no single conversation.
+ * The latter event occurs when the window reconnects to a conversation host, whose engine starts with both settings on.
+ *
+ * createClaudeRemember({ vscode, section, engine, onDidChangeSessions, log }) returns { tell(), dispose() }.
+ *   vscode                    VS Code API for reading settings and watching for changes.
+ *   section                   Settings section. Defaults to 'agentTower.chat'.
+ *   engine()                  Returns the backend's Claude Code engine or null (backend.engine('claude')).
+ *   onDidChangeSessions(fn)   Optional backend subscription. Returns { dispose }; fn(e) gets e.sessionId
+ *                             when only one conversation changed.
+ *   log                       Logging callback.
+ *   tell()                    Sends the settings if the engine is present. Returns whether the engine was present.
+ *   dispose()                 Stops listening for changes.
  */
 const KEYS = Object.freeze({ model: 'rememberModelPerConversation', effort: 'rememberEffortPerConversation' });
 
