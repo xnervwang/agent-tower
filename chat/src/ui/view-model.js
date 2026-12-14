@@ -730,8 +730,18 @@ function addDelta(s, kind, delta, at, phase = '') {
   s = ensureTurn(s, at);
   const last = s.items[s.items.length - 1];
   const quiet = (text, was) => (kind !== 'text' ? {} : QUIET.test(text) ? { quiet: true } : was && was.quiet ? { quiet: false } : {});
-  if (last && last.kind === kind && last.turn === s.turn.id && (last.phase || '') === phase) return replace(s, last.id, { text: last.text + delta, ...quiet(last.text + delta, last) });
-  return append(s, { kind, turn: s.turn.id, at, text: delta, ...quiet(delta, null), ...(phase ? { phase } : {}) }).s;
+  if (last && last.kind === kind && last.turn === s.turn.id && (last.phase || '') === phase && !last.closed) return replace(s, last.id, { text: last.text + delta, ...quiet(last.text + delta, last) });
+  /* A reply after one a hook closed (wentOn) starts without the blank line the agent put between its two messages. */
+  const text = last && last.closed && last.turn === s.turn.id ? delta.replace(/^\n+/, '') : delta;
+  if (!text) return s;
+  return append(s, { kind, turn: s.turn.id, at, text, ...quiet(text, null), ...(phase ? { phase } : {}) }).s;
+}
+/* A Stop hook sent the agent on after its reply (a synthetic userMessage with `hook: true` and origin 'stop-hook'):
+   what it says next is another reply, as Claude Code Plus draws it, and the hook's words are not drawn. */
+function hookWentOn(s, at) {
+  const last = s.items[s.items.length - 1];
+  if (s.turn && last && last.kind === 'text' && last.turn === s.turn.id) s = replace(s, last.id, { closed: true });
+  return { ...s, lastAt: at };
 }
 /* What Codex calls a text's part of its reply (src/engines/contract.js text `phase`): 'commentary' for its narration
    between tool calls, 'final_answer' for the answer; '' when the agent does not say. */
@@ -1456,6 +1466,7 @@ function reduce(s, ev, now) {
          message, a subagent's report or a scheduled prompt (`origin`), each drawn as what it is; otherwise a hook's
          feedback and a notice about work left running are drawn folded, and text a plugin added is left out. */
       if (ev.synthetic === true) {
+        if (ev.hook === true && ev.origin === 'stop-hook') return hookWentOn(s, at);
         if (typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin]) return originMessage(s, ev, at);
         return addAside(String(ev.text || '').startsWith(NOTICE_HEAD) ? noticeBegan(s) : s, asideOf(ev), at);
       }
