@@ -814,6 +814,10 @@
           "when": "false"
         },
         {
+          "command": "agentTower.chat.reviewSessionChanges",
+          "when": "isWorkspaceTrusted"
+        },
+        {
           "command": "agentTower.chat.refreshSessionChanges",
           "when": "false"
         },

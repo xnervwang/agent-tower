@@ -22,6 +22,7 @@
  *     that pages draw that card (setUserDialogs), so that the programs started after it put it to the user.
  */
 const path = require('path');
+const noticeTime = require('../shared/notice-time');
 
 const CHANGES_SCHEME = 'agenttowerchat-changes';
 const CHANGES_LIST_SCHEME = 'agenttowerchat-changes-list';
@@ -145,7 +146,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     const files = (sum && Array.isArray(sum.files) ? sum.files : []).filter((f) => f && typeof f.path === 'string' && f.path);
     say({ type: 'claudeChanges', ...totals({ count: files.length, added: sum && sum.added, removed: sum && sum.removed }) });
     if (!files.length) {
-      Promise.resolve(vscode.window.showInformationMessage('No changes to show for this session.')).catch(() => {});
+      Promise.resolve(noticeTime.info(vscode, 'No changes to show for this session.')).catch(() => {});
       return 'empty';
     }
     const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -179,7 +180,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       if (replaces) closeTabsOf(replaces);
     }
     const line = skippedLine(skipped);
-    if (line) Promise.resolve(vscode.window.showInformationMessage(line)).catch(() => {});
+    if (line) Promise.resolve(noticeTime.info(vscode, line)).catch(() => {});
     return resources.length ? (skipped.length ? 'partial' : 'opened') : 'empty';
   }
   /* Closes the tabs of an earlier set of changes, once its replacement is open. */
@@ -304,7 +305,7 @@ function reviewActive(vscode) {
   const list = [...instances];
   const pick = list.find((x) => { try { return x.active(); } catch (_) { return false; } }) || (list.length === 1 ? list[0] : null);
   if (!pick) {
-    Promise.resolve(vscode.window.showInformationMessage('No open Claude Code session to review. Open one first.')).catch(() => {});
+    Promise.resolve(noticeTime.info(vscode, 'No open Claude Code session to review. Open one first.')).catch(() => {});
     return false;
   }
   pick.review().catch(() => {});
