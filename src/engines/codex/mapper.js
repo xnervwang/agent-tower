@@ -9,7 +9,8 @@
  *
  * Codex's items become the tool calls the page already knows: a command is `shell` with its command line, a file
  * change is `apply_patch` with the change as patch text, update_plan's plan is `todowrite`, an MCP call is
- * `<server>_<tool>`. Agent messages and reasoning arrive as deltas.
+ * `<server>_<tool>` with `mcp` naming the two apart and their titles (src/engines/codex/items.js mcpOf). Agent messages
+ * and reasoning arrive as deltas.
  */
 
 const TEXT_MAX = 200000;
@@ -131,15 +132,13 @@ function diffOfChange(change, read) {
   return after == null ? null : { path: (change.kind && change.kind.move_path) || change.path, before: now, after };
 }
 
-const TODO_STATE = { pending: 'pending', inProgress: 'in_progress', completed: 'completed' };
+/* What items say beyond their call, and what a replay takes from the rollout (src/engines/codex/items.js). */
+const items = require('./items');
+const { todosOf } = items;
 
-const todosOf = (plan) => (Array.isArray(plan) ? plan : [])
-  .filter((s) => s && typeof s.step === 'string' && s.step.trim())
-  .map((s) => ({ content: s.step, status: TODO_STATE[s.status] || 'pending' }));
-
-function contentText(items) {
+function contentText(parts) {
   const out = [];
-  for (const c of Array.isArray(items) ? items : []) {
+  for (const c of Array.isArray(parts) ? parts : []) {
     if (!c || typeof c !== 'object') continue;
     if (typeof c.text === 'string') out.push(c.text);
     else if (c.type === 'image' || c.type === 'inputImage') out.push('[image]');
@@ -180,14 +179,19 @@ function toolCallOf(item) {
   if (!item || typeof item !== 'object' || !item.id) return null;
   const id = String(item.id);
   switch (item.type) {
-    case 'commandExecution':
-      return { id, name: 'shell', input: { command: String(item.command || ''), ...(item.cwd ? { cwd: String(item.cwd) } : {}) } };
+    case 'commandExecution': {
+      /* What Codex read the command as (a file read, a listing, a search), for the page to name the call by. */
+      const actions = items.commandActionsOf(item.commandActions);
+      return { id, name: 'shell', input: { command: String(item.command || ''), ...(item.cwd ? { cwd: String(item.cwd) } : {}), ...(actions.length ? { commandActions: actions } : {}) } };
+    }
     case 'fileChange': {
       const changes = Array.isArray(item.changes) ? item.changes : [];
       return { id, name: 'apply_patch', input: { patchText: patchTextOf(changes), ...(changes[0] ? { path: changes[0].path } : {}) } };
     }
     case 'mcpToolCall':
-      return { id, name: `${item.server || 'mcp'}_${item.tool || 'tool'}`, input: item.arguments && typeof item.arguments === 'object' ? item.arguments : { arguments: item.arguments } };
+      /* `mcp` names the server and the tool apart, with the titles the page shows for them when Codex listed them. */
+      return { id, name: `${item.server || 'mcp'}_${item.tool || 'tool'}`, input: item.arguments && typeof item.arguments === 'object' ? item.arguments : { arguments: item.arguments },
+        mcp: items.mcpOf(item.server || 'mcp', item.tool || 'tool', item.appContext) };
     case 'dynamicToolCall':
       return { id, name: item.namespace ? `${item.namespace}_${item.tool}` : String(item.tool || 'tool'), input: item.arguments && typeof item.arguments === 'object' ? item.arguments : { arguments: item.arguments } };
     case 'webSearch':
@@ -247,7 +251,8 @@ function toolResultOf(item) {
       const failed = item.status === 'failed' || item.status === 'declined' || (Number.isInteger(item.exitCode) && item.exitCode !== 0);
       const out = item.aggregatedOutput == null ? '' : String(item.aggregatedOutput);
       const note = item.status === 'declined' ? 'The command was declined.' : Number.isInteger(item.exitCode) && item.exitCode !== 0 ? `Exit code ${item.exitCode}` : '';
-      return { id: call.id, content: clip([out, note].filter(Boolean).join('\n')), isError: failed };
+      /* The exit code as Codex gives it, null when it gives none: Codex's own page says a command succeeded only for 0. */
+      return { id: call.id, content: clip([out, note].filter(Boolean).join('\n')), isError: failed, display: { exitCode: Number.isInteger(item.exitCode) ? item.exitCode : null } };
     }
     case 'fileChange': {
       const failed = item.status === 'failed' || item.status === 'declined';
@@ -326,6 +331,8 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
   const hooked = new Set();
   let planSeq = 0;
   let turnId = '';
+  /* The turns Codex runs inside another, as a review runs inside the turn that asked for it. */
+  const innerTurns = new Set();
   /* Whether this turn's compaction came as a contextCompaction item, which makes thread/compacted, the older notice of
      the same compaction, a repeat. */
   let compactedItem = false;
@@ -334,10 +341,10 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
     const call = toolCallOf(item);
     if (!call || called.has(call.id)) return;
     called.add(call.id);
-    emit({ type: 'toolCall', id: call.id, name: call.name, input: call.input, at });
+    emit({ type: 'toolCall', id: call.id, name: call.name, input: call.input, at, ...(call.mcp ? { mcp: call.mcp } : {}) });
   };
 
-  function onItem(item, phase, at) {
+  function onItem(item, phase, at, itemTurn = '') {
     if (!item || !item.id) return;
     const id = String(item.id);
     switch (item.type) {
@@ -371,7 +378,13 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       case 'subAgentActivity':
         for (const ev of subagentEventsOf(item)) emit({ ...ev, at });
         return;
+      /* The user's own message is the conversation's to give; the one of a review's own turn is the prompt Codex wrote
+         for the review. Codex names the turn that asked for the review on that turn's items, so the turn running is
+         the one that tells. */
       case 'userMessage':
+        if (phase === 'completed' && (innerTurns.has(turnId) || innerTurns.has(String(itemTurn || '')))) {
+          for (const ev of tracker.reviewPrompt(userInputOf(item.content).text, at)) emit(ev);
+        }
         return;
       case 'plan':
       case 'enteredReviewMode':
@@ -386,7 +399,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         for (const ev of subagentEventsOf(item)) emit({ ...ev, at });
         if (phase === 'completed') {
           const r = toolResultOf(item);
-          if (r) emit({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at });
+          if (r) emit({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at, ...(r.display ? { display: r.display } : {}) });
           called.delete(id);
         }
     }
@@ -398,6 +411,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       case 'turn/started': {
         turnId = String((p.turn && p.turn.id) || '');
         compactedItem = false;
+        if (innerTurn(p.turn)) innerTurns.add(turnId);
         const asked = innerTurn(p.turn) || typeof solicited !== 'function' || solicited(turnId);
         emit({ type: 'turnStart', turnId, at, ...(modelId() ? { modelId: modelId() } : {}), ...(effort() ? { effort: effort() } : {}), ...(asked ? {} : { unsolicited: true }) });
         return true;
@@ -415,8 +429,8 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         emit(ev);
         return true;
       }
-      case 'item/started': onItem(p.item, 'started', ms(p.startedAtMs) || at); return true;
-      case 'item/completed': onItem(p.item, 'completed', ms(p.completedAtMs) || at); return true;
+      case 'item/started': onItem(p.item, 'started', ms(p.startedAtMs) || at, p.turnId); return true;
+      case 'item/completed': onItem(p.item, 'completed', ms(p.completedAtMs) || at, p.turnId); return true;
       case 'item/agentMessage/delta':
         if (p.itemId) streamed.add(String(p.itemId));
         if (p.delta) emit({ type: 'text', delta: String(p.delta), ...phaseOf(phases.get(String(p.itemId || ''))) });
@@ -478,13 +492,19 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
  * A turn with items and no message from the user, such as the next turn of an active goal, is one Codex began itself
  * and is marked unsolicited; one that only compacts, or runs a review, was asked for. Codex keeps a review's own turn
  * before the turn that asked for it, ended as interrupted, with a prompt Codex wrote: its work replays inside that
- * turn, after the review's start, as it came live, and its prompt and ends do not.
+ * turn, after the review's start, as it came live, its prompt as the text of the review's row, and its ends do not.
+ *
+ * What came live and Codex's turns leave out comes back as it came: each plan update, read from the rollout, after the
+ * item it followed (at the turn's start when nothing came before it, at its end when none of what came before is
+ * there), and the files the turn changed, from its applied file changes, as the turn/diff/updated row after its first.
  */
 function historyEvents(thread) {
   const out = [];
   const tracker = native.createTracker();
   const turns = thread && Array.isArray(thread.turns) ? thread.turns : [];
   const figures = turns.length ? page.turnFiguresOf(thread) : new Map();
+  const plans = turns.length ? items.planUpdatesOf(thread && thread.path) : new Map();
+  const cwd = String((thread && thread.cwd) || '');
   const threadId = thread && thread.id;
   const ids = new Set(turns.map((t) => String(t.id || '')));
   const inner = new Map();
@@ -494,7 +514,7 @@ function historyEvents(thread) {
     inner.set(key, [...(inner.get(key) || []), t]);
   }
 
-  function itemEvents(item, start) {
+  function itemEvents(item, start, more) {
     const at = ms(item.startedAtMs);
     switch (item.type) {
       case 'userMessage': {
@@ -528,40 +548,80 @@ function historyEvents(thread) {
       case 'enteredReviewMode':
       case 'exitedReviewMode':
       case 'functionCallOutput':
-        out.push(...tracker.item(item, 'completed', at || ms(item.completedAtMs)));
+        out.push(...tracker.item(item, 'completed', at || ms(item.completedAtMs), more));
         break;
       default: {
         const call = toolCallOf(item);
         if (!call) { out.push(...tracker.item(item, 'completed', ms(item.completedAtMs) || at)); break; }
-        out.push({ type: 'toolCall', id: call.id, name: call.name, input: call.input, at });
+        out.push({ type: 'toolCall', id: call.id, name: call.name, input: call.input, at, ...(call.mcp ? { mcp: call.mcp } : {}) });
         for (const ev of subagentEventsOf(item)) out.push({ ...ev, at });
         const r = toolResultOf(item);
-        if (r) out.push({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at: ms(item.completedAtMs) });
+        if (r) out.push({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at: ms(item.completedAtMs), ...(r.display ? { display: r.display } : {}) });
       }
     }
   }
+
+  /* A plan update as the live mapper gives turn/plan/updated. */
+  const planEvents = (turnId, p) => {
+    const id = `plan:${turnId}:${p.callId}`;
+    out.push({ type: 'toolCall', id, name: 'todowrite', input: { todos: p.todos }, at: p.at });
+    out.push({ type: 'toolResult', id, content: p.explanation, isError: false, at: p.at });
+  };
 
   for (const turn of turns) {
     if (innerTurn(turn) && ids.has(String(turn.rootTurnId))) continue;
     const start = ms(turn.startedAt) ? secondsToMs(turn.startedAt) : 0;
     const fig = figures.get(String(turn.id || ''));
-    const items = Array.isArray(turn.items) ? turn.items : [];
+    const own = Array.isArray(turn.items) ? turn.items : [];
     const nested = inner.get(String(turn.id || '')) || [];
-    const unasked = items.length > 0 && !items.some((i) => i && (i.type === 'userMessage' || i.type === 'enteredReviewMode'))
-      && !items.every((i) => i && i.type === 'contextCompaction');
+    const nestedItems = [].concat(...nested.map((t) => (Array.isArray(t.items) ? t.items : [])));
+    const unasked = own.length > 0 && !own.some((i) => i && (i.type === 'userMessage' || i.type === 'enteredReviewMode'))
+      && !own.every((i) => i && i.type === 'contextCompaction');
     out.push({ type: 'turnStart', turnId: String(turn.id || ''), at: start, ...(fig && fig.model ? { modelId: `codex/${fig.model}` } : {}), ...(fig && fig.effort ? { effort: fig.effort } : {}),
       ...(unasked ? { unsolicited: true } : {}) });
+    /* Each plan update of this turn and of the turns inside it, by the item it comes after. */
+    const present = new Set([...own, ...nestedItems].filter(Boolean).map((i) => String(i.id || '')));
+    const after = new Map();
+    const first = [];
+    const last = [];
+    for (const t of [turn, ...nested]) {
+      const got = plans.get(String(t.id || ''));
+      if (!got) continue;
+      for (const p of got.plans) {
+        let anchor = '';
+        for (let k = p.index - 1; k >= 0 && !anchor; k--) if (present.has(got.ids[k])) anchor = got.ids[k];
+        if (anchor) after.set(anchor, [...(after.get(anchor) || []), [String(t.id), p]]);
+        else (p.index ? last : first).push([String(t.id), p]);
+      }
+    }
+    const changes = items.turnChangesOf([...own, ...nestedItems], cwd);
+    let changesGiven = false;
+    /* The prompt Codex wrote for a review, the user's message of the review's own turn, goes with the review's start. */
+    const asked = nestedItems.find((i) => i && i.type === 'userMessage');
+    const prompt = asked ? userInputOf(asked.content).text : '';
+    const replay = (item) => {
+      itemEvents(item, start, item.type === 'enteredReviewMode' && prompt ? { prompt } : undefined);
+      if (changes && !changesGiven && item.type === 'fileChange' && item.status === 'completed') {
+        changesGiven = true;
+        const turnId = String(turn.id || '');
+        out.push(native.other('turn/diff/updated', items.diffTitleOf(changes.files), ms(item.completedAtMs) || ms(item.startedAtMs),
+          { id: `diff:${turnId}`, status: 'done', text: clip(changes.diff), detail: { files: changes.files } }));
+      }
+      for (const [tid, p] of after.get(String(item.id || '')) || []) planEvents(tid, p);
+    };
+    for (const [tid, p] of first) planEvents(tid, p);
     let nestedDone = !nested.length;
     const replayNested = () => {
       nestedDone = true;
-      for (const t of nested) for (const item of Array.isArray(t.items) ? t.items : []) if (item && item.type !== 'userMessage') itemEvents(item, start);
+      for (const item of nestedItems) if (item && item.type !== 'userMessage') replay(item);
     };
-    for (const item of items) {
+    for (const item of own) {
       if (!item) continue;
-      itemEvents(item, start);
+      replay(item);
       if (item.type === 'enteredReviewMode' && !nestedDone) replayNested();
     }
     if (!nestedDone) replayNested();
+    for (const [tid, p] of last) planEvents(tid, p);
     if (fig && fig.tokenUsage) out.push({ ...usageOf(fig.tokenUsage), ...page.usageDetail(fig.tokenUsage, threadId) });
     if (turn.status !== 'inProgress') {
       const end = { type: 'turnEnd', turnId: String(turn.id || ''), reason: stopReasonOf(turn), at: secondsToMs(turn.completedAt) };
