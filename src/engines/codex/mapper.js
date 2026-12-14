@@ -206,6 +206,15 @@ function mentionsOf(text) {
   }
   return { words: t.slice(at + REQUEST_HEAD.length + 2).replace(/\n$/, ''), files };
 }
+/* The user's words of a first message, as Codex's own page titles a conversation it has no name for: what follows the
+   last "## My request:" (or "## My request for Codex:"), trimmed, when the message has that heading (files, a
+   selection, the IDE's context before it); the message as it is otherwise. */
+const REQUEST_HEADS = /## My request(?: for Codex)?:/g;
+function requestOf(text) {
+  const t = String(text == null ? '' : text);
+  const parts = t.split(REQUEST_HEADS);
+  return parts.length <= 1 ? t : parts[parts.length - 1].trim();
+}
 /* A file a message named, as the card the chat page draws for it: a selection named with its lines. */
 const fileCardOf = (f) => (f.startLine
   ? { kind: 'selection', name: `${f.name}:${f.startLine}${f.endLine && f.endLine !== f.startLine ? `-${f.endLine}` : ''}`, path: f.path }
@@ -789,7 +798,7 @@ function sessionInfoOf(t) {
   const origin = originOf(t);
   const info = {
     id: String(t.id),
-    title: String(origin.nickname || t.name || previewTitle(t.preview) || '').split('\n')[0].slice(0, 200),
+    title: String(origin.nickname || t.name || requestOf(previewTitle(t.preview)) || '').split('\n')[0].slice(0, 200),
     cwd: String(t.cwd || ''),
     createdAt: secondsToMs(t.createdAt),
     lastActiveAt: secondsToMs(t.recencyAt) || secondsToMs(t.updatedAt),
@@ -799,13 +808,16 @@ function sessionInfoOf(t) {
     kind: origin.kind,
   };
   if (origin.parentId) info.parentId = origin.parentId;
+  /* Codex has named it, from its first message or by a rename; its title is otherwise the start of that message. When
+     it did is the row's namedAt (items.js, from Codex's session index). */
+  if (typeof t.name === 'string' && t.name.trim()) info.named = true;
   const branch = t.gitInfo && typeof t.gitInfo.branch === 'string' ? t.gitInfo.branch : '';
   if (branch) info.branch = branch.slice(0, 200);
   if (waiting) info.waitingFor = { kind: waiting, tool: '' };
   return info;
 }
 
-module.exports = { filesHead, mentionsOf, subagentEventsOf, agentNameOf,
+module.exports = { filesHead, mentionsOf, requestOf, subagentEventsOf, agentNameOf,
   errorOf, stopReasonOf, patchTextOf, applyUnifiedDiff, diffOfChange, todosOf, userInputOf, toolCallOf, toolResultOf, reasoningTextOf, usageOf,
   createLiveMapper, historyEvents, sessionInfoOf, secondsToMs,
 };

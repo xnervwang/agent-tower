@@ -40,7 +40,11 @@
  *                              the program's own VS Code extension), or '' when there is none
  *   owns(id)                   whether a conversation id is this engine's (a boolean or a Promise of one). Asked only
  *                              for an id the router has not seen listed or created, such as a tab VS Code restored,
- *                              which may be a conversation the engine started and that has had no message yet.
+ *                              which may be a conversation the engine started and that has had no message yet. An id
+ *                              no engine owns goes to the one engine whose ids have its shape (src/engines/index.js
+ *                              SHAPES: Codex's thread ids are UUIDs of version 7, where Claude Code's are of version
+ *                              4 and OpenCode's start with ses_), so that it is that engine that says it has no record
+ *                              of it; to OpenCode when none has.
  *   listSessions(opts)         Promise of the engine's conversations, each SessionInfo: { id, title, cwd, createdAt,
  *                              lastActiveAt, status: 'working' | 'waiting' | 'idle', waitingFor?: { kind: 'permission' |
  *                              'question', tool, input? }, lastUserAt, lastReplyAt }, times in epoch milliseconds (`input`,
@@ -56,10 +60,15 @@
  *                              other holder true while the latest turn of the conversation has not ended; the row's
  *                              `status` is then 'working', or 'waiting' while it waits for an approval. `status`
  *                              'waiting' with `waitingFor` comes from Claude Code for a conversation it runs, and from
- *                              Codex as Codex lists the conversation (`tool` '') or, for one not open in this window, as
- *                              the work plan plugin's mark says it waits for a permission, `tool` then the name Codex's
- *                              hooks give the tool: Bash, write_stdin, request_permissions or mcp__<server>__<tool>.
- *                              Codex's rows also have (src/engines/codex/session-list.js and goals.js):
+ *                              Codex as Codex lists the conversation (`tool` ''), with `tool` the name Codex's hooks give
+ *                              the tool (Bash, write_stdin, request_permissions or mcp__<server>__<tool>): for one open
+ *                              in this engine, its waitingTool (src/engines/codex/waiting-tool.js), as when its tab is
+ *                              closed while it goes on in the conversation host; for one not open, as the work plan
+ *                              plugin's mark says it waits for a permission.
+ *                              A Codex row's `title` is the name Codex gave it, else its first message as Codex's page
+ *                              titles one it has no name for: the words after that message's last "## My request:" when
+ *                              it went with files or the IDE's context (mapper.js requestOf). The conversation's title
+ *                              is the same. Codex's rows also have (src/engines/codex/session-list.js and goals.js):
  *                                kind       'user', 'subagent' (its title the nickname Codex gave it) or 'background'
  *                                           (`codex exec`, and the threads Codex starts on its own to review an
  *                                           approval request, compact or review)
@@ -78,6 +87,10 @@
  *                                           line of its command
  *                                leftRunning  { detached, codexExec }, for one not open in this window: how many
  *                                           commands it detached and `codex exec` runs it started still run
+ *                                named      true once Codex has named it, from its first message or by a rename;
+ *                                           without it the title is the start of its first message
+ *                                namedAt    when Codex last named it, epoch milliseconds: the time of its line in
+ *                                           Codex's session index (src/engines/codex/items.js); absent when not known
  *                              opts, when given, is { folders }: the folders whose conversations the caller wants,
  *                              which an engine that lists only its newest conversations lists in full
  *   onDidChangeSessions(fn)    { dispose }; fn({ sessionId }) when one changes, fn({}) when the list does. Codex calls
@@ -92,7 +105,12 @@
  *                              start only when the first message is sent. `temporary` true starts a temporary
  *                              conversation (docs/protocol.md, Temporary conversations): Codex notes it with the
  *                              conversations sent no message, so that their `notKept` error says so; the other engines
- *                              ignore it.
+ *                              ignore it. Codex's given no folder ('' or '/', as the window has none open) is a
+ *                              conversation for which no thread is started and whose every message is refused, as
+ *                              Codex's own page refuses it (src/engines/codex/no-folder.js): its id has the shape of
+ *                              Codex's, its cwd is '', its sendBlocked() says why, and session() opens it again as it
+ *                              was, still refusing, after the engine restarts (as adding the window's first folder
+ *                              restarts the extension host).
  *   session(id, { cwd, folders })   Promise of a Conversation for an existing conversation id. `folders`, the
  *                              opening window's, are where Codex's goes on when the folder it was recorded in is gone
  *                              (src/engines/codex/missing-cwd.js), also for one already open; the others ignore them.
@@ -132,8 +150,10 @@
  *                              renameSession() do so themselves for one in it.
  *   describeDeletion(ids, { planDir })   optional (Codex): Promise of [{ sessionId, what }], what deleting each removes,
  *                              for the confirmation: Codex's record of it and of its subagents with their size on disk,
- *                              its work plan and wake-up in `planDir` when the caller gives it, and a word when it or
- *                              a subagent is open elsewhere and so is not deleted now
+ *                              its work plan and wake-up in `planDir` when the caller gives it, the long pastes it was
+ *                              sent ("the pasted text", "N pasted texts": the folders the chat page keeps them in,
+ *                              src/engines/codex/pasted.js), and a word when it or a subagent is open elsewhere and so
+ *                              is not deleted now
  *   canTemporary(), deleteTemporary(id)   optional (Codex, src/engines/codex/temporary.js): canTemporary() true says
  *                              deleteTemporary(id) deletes a temporary conversation once Agent Tower asks. It never
  *                              rejects: Promise of { sessionId, outcome: 'done' | 'refused' | 'failed', reason, gone,
@@ -204,6 +224,15 @@
  *   dispose()                  Promise; stops every process the engine started
  *   Codex's engine and conversations have more calls of their own (wake-ups, the work plan plugin, commands left
  *   running, readHistory), each described in its part of the engine; src/engines/codex/features.js lists the parts.
+ *   Among the work plan plugin's (src/engines/codex/plugin.js):
+ *     dropStrayPlugins({ channel?, installed? })   Promise of { dropped: [id], left: [{ id, said }] }: takes out of
+ *                              config.toml, with Codex's config/batchWrite, the registration of each other copy of the
+ *                              plugin Codex loads that no installed extension keeps (an uninstalled extension can leave
+ *                              one registered), so that this extension's copy is loaded; its hooks' trust, cache and
+ *                              plans are left. `installed(id)` says whether extension `id` is installed (a window gives
+ *                              its editor's and the other editors' on the machine); without it, the editors'
+ *                              extension folders on the machine are read. `left` names those still registered, `said`
+ *                              why (src/engines/codex/plugin-strays.js).
  *
  *   Codex's own settings and the composer's lists (src/engines/codex/settings.js and account.js), all of them Promises
  *   and all of them remote calls. `o` is { sessionId?, channel?, cwd? }: a conversation open in this window, whose
@@ -494,7 +523,8 @@
  *                    carries `hookRuns`, the hook runs that finished in the turn in order: [{ id, eventName, source,
  *                    status: 'completed' | 'blocked' | 'failed' | 'stopped', statusMessage (null without one), entries:
  *                    [{ kind: 'warning' | 'stop' | 'feedback' | 'context' | 'error', text }], durationMs }]; a replayed one
- *                    has none, as Codex keeps no hook runs.
+ *                    has none, as Codex keeps no hook runs. Codex's turnEnd, live and replayed, carries `durationMs`, how
+ *                    long the turn took as Codex measured it, for the time a "Worked for" line says, when Codex gives it.
  *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
@@ -552,6 +582,12 @@
  *                    'Working folder changed', 'Working folder missing' or 'Current working directory missing', `text`
  *                    what Codex does now, `detail` { from, to, worktree } (`to` '' when it could not move on, with
  *                    `status` 'failed'), in a conversation's history where it happened and live once for an open one.
+ *                    Codex's `kind` 'turn/diff/updated' is the files a turn changed, for the page's change card: `id`
+ *                    'diff:<turnId>', `title` "Changed <file or N files> (+added -removed)", `text` the unified diff and
+ *                    `detail.files` [{ path, added, removed }], `path` relative to the conversation's folder when the
+ *                    file is in it. Live, it is Codex's own; for a turn whose applied changes Codex sent none for (one
+ *                    the user approved before Codex applied it), the engine gives the same row a replay gives, before
+ *                    the turn's turnEnd (src/engines/codex/turn-changes.js).
  *                    Claude Code's `kind` 'plan' is the plan an ExitPlanMode call puts to the user, `text` its
  *                    Markdown, for a card of its own; 'localCommand' is what a command the program ran itself said
  *                    (/model, /cost), `title` its first line, `text` all of it, `detail` { command, args } when the
@@ -578,7 +614,7 @@
  *     reasoning?: number, totals?: { input: number, cacheRead: number, cacheWrite: number, output: number, reasoning: number, total: number },
  *     compactAt?: number, compactSource?: 'limit' | 'window',
  *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, file?: string } } |
- *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[] } |
+ *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[], durationMs?: number } |
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
  *   { type: 'options', options: ConfigOption[] } |
@@ -648,7 +684,13 @@
  *                    (Claude Code's goes in after a tool's result). `extra` may also be the images array alone.
  *                    Codex's takes `extra.mentions`, [{ kind: 'skill' | 'plugin', name, path }], the `mention` of a
  *                    skill (skillList) or a plugin (pluginList) picked in the message box; it sends them after the
- *                    text as Codex's own page does, and the other engines ignore them.
+ *                    text as Codex's own page does, and the other engines ignore them. Codex's also takes
+ *                    `extra.followUp`, 'queue' or 'steer': what this message does when a turn runs, in place of the
+ *                    followUpQueueMode setting (queued in Codex's queue for a turn of its own, or steered into the
+ *                    running turn), as a message from another conversation is steered in. A Codex conversation started
+ *                    with no folder resolves at once with a turnEnd whose reason is 'error' and whose error is
+ *                    { kind: 'unavailable', message: sendBlocked(), noFolder: true }; nothing reaches Codex or the
+ *                    page's log, and its sendNotice() resolves with null.
  *   options          returns [] when the agent offers no settings. Claude Code's has, besides its model, effort, mode
  *                    and channel, three switches of its own model menu, each with `name` and `description` and the
  *                    values 'on' and 'off': `ultracode` (Ultracode, for this conversation only) and `thinking`
@@ -733,6 +775,10 @@
  *                    readOnly() is '' when the
  *                    conversation takes messages, else a sentence saying why it does not; send() then resolves with a
  *                    turnEnd whose reason is 'error' ('unavailable', that sentence) and nothing reaches the agent.
+ *   sendBlocked      optional (Codex, among its remoteFields): '' when a message can be sent, else the sentence each one
+ *                    is refused with, "Please open a folder or workspace to continue" for one started with no folder
+ *                    open. Unlike readOnly(), the page is a new conversation's as any other: it says the sentence in a
+ *                    dialog when a message is sent, and keeps the message in the box (chat/src/host/send-blocked.js).
  *   stopBackground   optional: stops one item of what the conversation left running after its turn, named by the id its
  *                    events gave it: a `background` event's id, or a `subagent` event's childId. Promise of { ok, said },
  *                    `said` a sentence for the user when nothing was stopped. Claude Code's stops its commands,
@@ -753,7 +799,7 @@
  *   lastUserAt: number, lastReplyAt: number,
  *   on(listener: (ev: AgentEvent) => void): () => void,
  *   send(text: string, extra?: { images?: Array<{ mediaType: string, data: string, name?: string }>, files?: FileRef[],
- *     mentions?: Array<{ kind: 'skill' | 'plugin', name: string, path: string }> }): Promise<AgentEvent | null>,
+ *     mentions?: Array<{ kind: 'skill' | 'plugin', name: string, path: string }>, followUp?: 'queue' | 'steer' }): Promise<AgentEvent | null>,
  *   abort(): void | Promise<void>,
  *   setModel(model: ModelInfo | string): Promise<void>,
  *   getModel(): string,
@@ -791,6 +837,7 @@
  *   takeBack?(messageId: string): Promise<boolean>,
  *   sendNow?(messageId: string): Promise<boolean>,
  *   queueActions?(): { takeBack: boolean, sendNow: boolean },
+ *   sendBlocked?(): string,
  *   dispose(): void
  * }} Conversation
  */

@@ -8,7 +8,10 @@
  * date from Codex's list (chat/src/host/codex-titles.js) each time the Codex source reads it
  * (chat/src/host/engine-source.js): a new conversation's record goes from the placeholder to its first message and to
  * the name Codex makes up from it, as Codex's own; a later change is the user's; a record just written by a rename here
- * is left alone; sub-agents, older conversations with no record and Claude Code's conversations get none.
+ * is left alone. Whether Codex named it within ten minutes of its start goes by the time Codex named it (the row's
+ * namedAt), and by the time of the list read only for a row without one. A conversation with no record gets one as
+ * Codex's own list records it: Codex's while Codex has not named it or named it that early, else the user's.
+ * Sub-agents and Claude Code's conversations get none.
  */
 const fs = require('fs');
 const path = require('path');
@@ -17,6 +20,10 @@ const NEW = '01a20000-0000-7000-8000-0000000f0001';
 const FRESH = '01a20000-0000-7000-8000-0000000f0002';
 const OLD = '01a20000-0000-7000-8000-0000000f0003';
 const CHILD = '01a20000-0000-7000-8000-0000000f0004';
+const LATE = '01a20000-0000-7000-8000-0000000f0005';
+const UNNAMED = '01a20000-0000-7000-8000-0000000f0006';
+const NOTIME = '01a20000-0000-7000-8000-0000000f0007';
+const SLOW = '01a20000-0000-7000-8000-0000000f0008';
 const CC = 'c1a0d000-1111-4222-8333-4444555500f1';
 
 module.exports = async ({ eq, root, tmp }) => {
@@ -40,10 +47,15 @@ module.exports = async ({ eq, root, tmp }) => {
     eq([records.read(NEW).title, records.read(NEW).by, records.read(NEW).at], ['Fix the parser bug in budget.py', 'extension', now],
       'once Codex lists its first message as its title, the record holds it, as Codex\'s, at once');
     now += 2 * MIN;
-    noteCodexTitles(records, [row(NEW, 'Parser bug fix')], { now });
-    eq([records.read(NEW).title, records.read(NEW).by], ['Parser bug fix', 'extension'], 'the name Codex makes up from it within ten minutes of the start is Codex\'s too');
-    now = t0 + NAMED_WITHIN_MS + MIN;
-    noteCodexTitles(records, [row(NEW, 'Budget parser')], { now });
+    noteCodexTitles(records, [row(NEW, 'Parser bug fix', { named: true, namedAt: now })], { now });
+    eq([records.read(NEW).title, records.read(NEW).by, records.read(NEW).at], ['Parser bug fix', 'extension', now],
+      'the name Codex makes up from it within ten minutes of the start is Codex\'s too, kept with the time Codex named it');
+    now = t0 + NAMED_WITHIN_MS + 5 * MIN;
+    noteCodexTitles(records, [row(NEW, 'Parser bug fix, read late', { named: true, namedAt: t0 + 3 * MIN })], { now });
+    eq([records.read(NEW).title, records.read(NEW).by], ['Parser bug fix, read late', 'extension'],
+      'a name Codex gave within ten minutes is Codex\'s even when the list is read after them: the time Codex named it counts, not the read');
+    now += MIN;
+    noteCodexTitles(records, [row(NEW, 'Budget parser', { named: true, namedAt: now })], { now });
     eq([records.read(NEW).title, records.read(NEW).by], ['Budget parser', 'user'], 'a later change of title, made outside this window, is the user\'s');
     await records.rename(NEW, 'Supervisor title', { by: 'supervisor', steward: 'codex:x' }, async () => {});
     now += 1000;
@@ -53,18 +65,30 @@ module.exports = async ({ eq, root, tmp }) => {
     noteCodexTitles(records, [row(NEW, 'Supervisor title')], { now });
     eq(records.read(NEW).by, 'supervisor', 'and once the list shows that title, the record is as the rename wrote it');
 
-    noteCodexTitles(records, [row(FRESH, 'Started in a terminal', { createdAt: now - MIN }), row(OLD, 'Long ago', { createdAt: now - 60 * MIN }),
+    const old = now - 60 * MIN;
+    noteCodexTitles(records, [row(FRESH, 'Started in a terminal', { createdAt: now - MIN }),
+      row(OLD, 'Named by Codex long ago', { createdAt: old, named: true, namedAt: old + 2 * MIN }),
+      row(LATE, 'Renamed by the user', { createdAt: old, named: true, namedAt: old + 30 * MIN }),
+      row(UNNAMED, 'The first words, never named', { createdAt: old }),
+      row(NOTIME, 'Named, no time known', { createdAt: old, named: true }),
       row(CHILD, 'Hubble', { kind: 'subagent', parentId: NEW, createdAt: now - MIN })], { now });
-    eq([records.read(FRESH) && [records.read(FRESH).title, records.read(FRESH).by], records.read(OLD), records.read(CHILD)],
-      [['Started in a terminal', 'extension'], null, null],
-      'a new conversation with no record gets one, as Codex\'s; an older one with none and a sub-agent get none');
-    eq(fs.readdirSync(dir).sort(), [`${NEW}.title.json`, `${FRESH}.title.json`], 'and nothing else is written beside the plans');
+    const got = (id) => { const r = records.read(id); return r && [r.title, r.by, r.at]; };
+    eq([got(FRESH), got(OLD), got(LATE), got(UNNAMED), got(NOTIME), records.read(CHILD)],
+      [['Started in a terminal', 'extension', now - MIN], ['Named by Codex long ago', 'extension', old + 2 * MIN], ['Renamed by the user', 'user', old + 30 * MIN],
+        ['The first words, never named', 'extension', old], ['Named, no time known', 'user', now], null],
+      'a conversation with no record gets one as Codex\'s list records it: Codex\'s while unnamed or named within ten minutes of its start, the user\'s when named later or when the time is not known; a sub-agent gets none');
+    records.write(SLOW, { title: 'Started an hour ago, named now', by: 'extension', at: now - SETTLE_MS - 1000 });
+    noteCodexTitles(records, [row(SLOW, 'Codex named it late', { createdAt: old, named: true })], { now });
+    eq(records.read(SLOW).by, 'user', 'without the time Codex named it, the start of the conversation decides: an hour after it, a new name is the user\'s');
+    eq(fs.readdirSync(dir).sort(), [NEW, FRESH, OLD, LATE, UNNAMED, NOTIME, SLOW].map((id) => `${id}.title.json`).sort(), 'and nothing else is written beside the plans');
   }
 
   /* ── wired to the Codex source ── */
   {
     const { registerAll } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
-    const { createBackend } = require(path.join(root, 'chat', 'src', 'host', 'backend.js'));
+    const { createBackend, normInfo } = require(path.join(root, 'chat', 'src', 'host', 'backend.js'));
+    eq([normInfo({ id: NEW, named: true, namedAt: 1234 }), normInfo({ id: NEW, named: 'yes', namedAt: -1 })].map((r) => [r.named, r.namedAt]), [[true, 1234], [undefined, undefined]],
+      'the row\'s naming, when Codex has named it, and the time it did, reach the Codex source as the engine gives them');
     const t = Date.now();
     const rows = [
       { id: NEW, title: 'First words of the user', cwd: '/w', createdAt: t - MIN, lastActiveAt: t, status: 'idle', kind: 'user' },

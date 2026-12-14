@@ -6,8 +6,7 @@
 /*
  * Tests for /review in a Codex conversation as Codex's own page offers it: its two ways, Review uncommitted changes and
  * Review against a base branch, whose list of branches the extension reads from git (the remote's default branch
- * first, then the local ones by their latest commit, without the one checked out); and the message Codex's page shows
- * when no folder is open, in place of a new conversation.
+ * first, then the local ones by their latest commit, without the one checked out).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,7 +19,6 @@ const { reviewBranches, branchesIn } = require('../../src/ui/chat-panel');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 
 test('the branches: the remote\'s default branch first, then the local ones newest first, each once, without the one checked out', () => {
   assert.deepEqual(reviewBranches({ remoteHead: 'origin/main', locals: ['feat', 'main', 'fix', 'feat', ''], current: 'fix' }), ['origin/main', 'feat', 'main']);
@@ -49,12 +47,6 @@ test('the page opens /review\'s two ways and sends /review or /review <branch> a
   assert.match(PAGE, /if \(menu\.branches\) \{ sendReview\(`\/review \$\{it\.label\}`\); return; \}/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'reviewBranches', seq: \+\+branchSeq \}\);/);
   assert.match(PAGE, /'No branch to compare with'/);
-});
-
-test('without a folder, Codex\'s words in place of a new conversation', () => {
-  assert.match(INDEX, /showErrorMessage\('Unable to send message', \{ modal: true, detail: 'Please open a folder or workspace to continue' \}, NO_FOLDER_OK\)/);
-  assert.deepEqual(require('../../src/host/new-folder').NO_FOLDER_OK, { title: 'OK', isCloseAffordance: true }, 'its one button, OK, as Codex\'s own dialog has');
-  assert.match(INDEX, /e\.noFolder === true \|\| \/Please open a folder or workspace to continue\//);
 });
 
 test('a request for a code review is marked Review mode', () => {

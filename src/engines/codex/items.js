@@ -27,7 +27,8 @@
  *   imageFailureOf(item)       why it made none, as that page says it (the image limit, failed, timed out, stopped), ''
  *                              for one that made it.
  *   indexName(codexHome, id)   the name session_index.jsonl gives thread `id`, or ''; named(thread, codexHome) the
- *                              Thread with that name when Codex gave it none.
+ *                              Thread with that name when Codex gave it none; indexTime(codexHome, id) when the index
+ *                              last named it (its line's updated_at, epoch milliseconds), or 0.
  *   mcpOf(server, tool, appContext)   an MCP call's names as Codex's own page shows them: { server, tool, serverTitle,
  *                              toolTitle?, invoking?, invoked? }. `serverTitle` is the app the call went through
  *                              (appContext.appName), else the server's name made readable as that page makes it
@@ -45,7 +46,8 @@
  * home. A row can lose its name while the index keeps it (a database Codex built again from the rollouts has none), and
  * the conversation would then be titled by its first message. So as part of the engine (features.js) this fills a
  * listed row's title from the index when Codex gives no name; a name Codex gives wins, and a sub-agent keeps its
- * nickname. The index is read again only once it changes.
+ * nickname. Each row also gets `namedAt`, the time of the index's last line for it, which is when Codex named it, and
+ * `named` when only the index has the name. The index is read again only once it changes.
  *
  * The MCP tools' titles are read (readMcpNames) for the conversations the window opens: when one opens, and again when
  * Codex says one of its servers is ready, since a server that has not started has no tools listed yet. A replay waits
@@ -245,8 +247,8 @@ function diffTitleOf(files) {
 
 const INDEX_MAX = 32 << 20;
 const indexes = new Map();
-/* id -> the name of its last line in `codexHome`'s session_index.jsonl. */
-function indexNames(codexHome) {
+/* id -> the name of its last line in `codexHome`'s session_index.jsonl; with `times`, id -> that line's time. */
+function indexNames(codexHome, { times = false } = {}) {
   if (!codexHome) return new Map();
   const file = path.join(String(codexHome), 'session_index.jsonl');
   let st;
@@ -254,23 +256,29 @@ function indexNames(codexHome) {
   if (!st.isFile() || st.size > INDEX_MAX) return new Map();
   const key = `${st.size}:${st.mtimeMs}`;
   const have = indexes.get(file);
-  if (have && have.key === key) return have.names;
+  if (have && have.key === key) return times ? have.times : have.names;
   const names = new Map();
+  const at = new Map();
   let text = '';
   try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return names; }
   for (const line of text.split('\n')) {
     if (!line.includes('thread_name')) continue;
     let r;
     try { r = JSON.parse(line); } catch (_) { continue; }
-    if (r && typeof r.id === 'string' && typeof r.thread_name === 'string' && r.thread_name.trim()) names.set(r.id, r.thread_name);
+    if (r && typeof r.id === 'string' && typeof r.thread_name === 'string' && r.thread_name.trim()) {
+      names.set(r.id, r.thread_name);
+      const t = Date.parse(String(r.updated_at || ''));
+      if (Number.isFinite(t) && t > 0) at.set(r.id, t); else at.delete(r.id);
+    }
   }
   indexes.delete(file);
-  indexes.set(file, { key, names });
+  indexes.set(file, { key, names, times: at });
   while (indexes.size > FILES_KEPT) indexes.delete(indexes.keys().next().value);
-  return names;
+  return times ? at : names;
 }
 
 const indexName = (codexHome, id) => String(indexNames(codexHome).get(String(id || '')) || '');
+const indexTime = (codexHome, id) => Number(indexNames(codexHome, { times: true }).get(String(id || '')) || 0);
 
 /* A Thread with the index's name when Codex gave it none. */
 function named(thread, codexHome) {
@@ -389,15 +397,21 @@ function create(api) {
     },
     dispose() { if (timer) clearTimeout(timer); timer = null; },
     sessionInfo(info, t) {
-      if (!t || (typeof t.name === 'string' && t.name.trim()) || (info.kind === 'subagent' && t.agentNickname)) return null;
+      if (!t) return null;
       /* The list is read from the app-server of the channel picked by default. */
       const own = api.ownServers();
       const s = own.find((o) => o.name === api.pick().name) || own[0];
-      const name = indexName(api.codexHomeOf(s), t.id);
-      return name ? { title: name.split('\n')[0].slice(0, 200) } : null;
+      const home = api.codexHomeOf(s);
+      const at = indexTime(home, t.id);
+      const out = at ? { namedAt: at } : {};
+      if (!(typeof t.name === 'string' && t.name.trim()) && !(info.kind === 'subagent' && t.agentNickname)) {
+        const name = indexName(home, t.id);
+        if (name) Object.assign(out, { title: name.split('\n')[0].slice(0, 200), named: true });
+      }
+      return Object.keys(out).length ? out : null;
     },
   };
 }
 
-module.exports = { create, commandActionsOf, planUpdatesOf, turnChangesOf, diffTitleOf, shortPath, todosOf, indexName, named, mcpOf, learnMcp, titleOf,
+module.exports = { create, commandActionsOf, planUpdatesOf, turnChangesOf, diffTitleOf, shortPath, todosOf, indexName, indexTime, named, mcpOf, learnMcp, titleOf,
   readMcpNames, waitMcpNames, generatedImageOf, imageFailureOf, MAX_BYTES, IMAGE_URL_MAX };

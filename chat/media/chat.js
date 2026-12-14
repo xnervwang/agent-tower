@@ -1333,7 +1333,7 @@
     effort: () => { const o = (lastOptions || []).find((x) => x && x.id === 'effort'); return o ? String(o.value || '') : ''; },
     entries: () => ordered, now: () => hostNow(), secs: seconds, repaint: () => placeholder() }) : null;
   /* A Codex page's header, menus, meter box and toolbar words (codex-chrome.js). */
-  const CH = AGENT === 'Codex' && window.CodexChrome ? window.CodexChrome.create({ api, el, icon, form, showNote, head: () => head, caps: () => caps,
+  const CH = AGENT === 'Codex' && window.CodexChrome ? window.CodexChrome.create({ api, el, icon, form, showNote, head: () => (window.ResumeFailed ? window.ResumeFailed.head(head) : head), caps: () => caps,
     effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
     markdown: () => P.conversationMarkdown(ordered.map((e) => e.item), AGENT), addImageFile: (f) => addImageFile(f) }) : null;
   /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox, Skills and Plugins dialogs and auto
@@ -6569,6 +6569,8 @@
     if (CH) input.placeholder = CH.placeholder({ plan: T.planOn(lastOptions), started: userEntries.length > 0 });
     if (goalMode) input.placeholder = T.GOAL_PLACEHOLDER;
     if (childNote) input.placeholder = childNote;
+    /* A conversation that did not open has the placeholder of one under way, as on Codex's page (resume-failed.js). */
+    if (CH && !goalMode && !childNote && window.ResumeFailed && window.ResumeFailed.active()) input.placeholder = CH.placeholder({ plan: T.planOn(lastOptions), started: true });
     const more = [];
     if (anyCommand) more.push('/ for commands');
     if (caps.files) more.push('@ for workspace files');
@@ -7048,6 +7050,9 @@
       if (caps.queue && head && head.status !== 'idle' && agentQueueNow && agentQueueNow.items.length && !agentQueueNow.paused) api.postMessage({ type: 'queueAction', action: 'steer' });
       return;
     }
+    /* A conversation that takes no message, as one started with no folder: a dialog says so, and the box keeps it all
+       (send-blocked.js). */
+    if (window.SendBlocked && window.SendBlocked.refuse()) return;
     /* In goal mode, or as /goal <objective> in a Codex conversation, the words are the conversation's goal. */
     const typedGoal = X.typedPageCommand(text, hostCommands, commands);
     if ((goalMode || (typedGoal && typedGoal.name === 'goal')) && caps.goal) {
@@ -7522,6 +7527,8 @@
     retry.hidden = m.retry !== true;
     retry.disabled = m.busy === true;
     retry.classList.toggle('secondary', !failed);
+    /* One that did not open: a close button after Retry, and the header and placeholder of Codex's page (resume-failed.js). */
+    if (window.ResumeFailed) window.ResumeFailed.decorate(heldBar, failed, icon);
     document.body.classList.add('read-only');
     form.inert = true;
     form.setAttribute('aria-disabled', 'true');
