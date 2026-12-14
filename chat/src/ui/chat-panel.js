@@ -169,6 +169,10 @@ const FLUSH_MS = 16;
 const CHILD_FLUSH_MS = 200;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
+/* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
+const FULL_ACCESS = 'full-access';
+const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
+  detail: 'Codex will be able to run commands, use the internet, and create and edit files anywhere on this computer without your permission.' });
 /* The most of the words typed after a page command that reach the host. */
 const PAGE_COMMAND_TEXT_MAX = 20000;
 
@@ -1408,7 +1412,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         const value = String(msg.value || '');
         const opt = this.options.find((o) => o && o.id === id);
         if (!opt || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === value)) break;
-        Promise.resolve().then(() => this.conversation.setOption(id, value)).then(
+        Promise.resolve().then(() => this.confirmOption(opt, value)).then((go) => (go ? this.conversation.setOption(id, value) : undefined)).then(
           () => { this.options = this.readOptions(); this.postOptions(); },
           (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
         break;
@@ -1439,6 +1443,16 @@ ${hl}<script src="${media('kit.js')}"></script>
       default:
         break;
     }
+  }
+
+  /* Whether to set option `opt` to `value`: Codex's Full access asks first, in the words of Codex's own panel; every
+     other choice goes as it is. A cancelled one leaves the option as it was, which the page is sent again. */
+  confirmOption(opt, value) {
+    if (!this.conversation || this.conversation.engine !== 'codex' || opt.id !== 'mode' || value !== FULL_ACCESS || opt.value === FULL_ACCESS) return true;
+    const w = this.vscode && this.vscode.window;
+    if (!w || typeof w.showWarningMessage !== 'function') return true;
+    return Promise.resolve(w.showWarningMessage(FULL_ACCESS_ASK.title, { modal: true, detail: FULL_ACCESS_ASK.detail }, FULL_ACCESS_ASK.confirm))
+      .then((pick) => pick === FULL_ACCESS_ASK.confirm, () => false);
   }
 
   /* 'build' is OpenCode's build mode, in which each edit asks first, 'build:auto' the same mode with edits allowed

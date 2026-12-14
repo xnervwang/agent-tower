@@ -646,3 +646,25 @@ test("the head keeps where the agent compacts, the last call's reasoning and cou
   assert.equal(head({ ...codex, compactAt: 0, compactSource: 'odd' }).compactAt, null, 'no point without a count');
   assert.equal(head({ ...codex, compactSource: 'odd' }).compactSource, '', 'only the sources the contract names');
 });
+
+test('the ring takes the latest window the usage events report while the model list has none', () => {
+  const model = { id: 'codex/gpt-6.2-sol', name: 'gpt-6.2-sol', contextWindow: 0 };
+  const s = run([
+    { type: 'turnStart', turnId: 't1', at: T0, modelId: 'codex/gpt-6.2-sol' },
+    { type: 'usage', input: 10, output: 1, contextUsed: 20000, contextWindow: 258400 },
+    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: T0 + 1000 },
+    { type: 'turnStart', turnId: 't2', at: T0 + 2000, modelId: 'codex/gpt-6.2-sol' },
+    { type: 'usage', input: 10, output: 1, contextUsed: 47500, contextWindow: 475000 },
+    { type: 'turnEnd', turnId: 't2', reason: 'endTurn', at: T0 + 3000 },
+  ], { model });
+  assert.equal(vm.head(s).contextWindow, 475000);
+  assert.equal(vm.head(s).contextPct, 10);
+  const figures = s.items.filter((i) => i.kind === 'figures');
+  assert.deepEqual(figures.map((f) => f.contextWindow), [258400, 475000], 'each reply keeps the window of its own turn');
+  const again = vm.reduce(s, { type: 'ui.model', model: { id: 'codex/gpt-6.2-sol', name: 'gpt-6.2-sol', contextWindow: 0 } }, T0 + 4000);
+  assert.equal(vm.head(again).contextWindow, 475000, 'the same model named again without a window keeps it');
+  const listed = vm.reduce(s, { type: 'ui.model', model: { id: 'codex/gpt-6.2-sol', name: 'gpt-6.2-sol', contextWindow: 448400 } }, T0 + 4000);
+  assert.equal(vm.head(listed).contextWindow, 448400, "the model's own window comes first");
+  const after = vm.reduce(listed, { type: 'usage', input: 1, output: 1, contextUsed: 1000, contextWindow: 258400 }, T0 + 5000);
+  assert.equal(vm.head(after).contextWindow, 448400, 'and a usage event does not replace it');
+});
