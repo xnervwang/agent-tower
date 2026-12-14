@@ -22,8 +22,10 @@
 const fs = require('fs');
 const path = require('path');
 
+/* checkpoint-diff.js is optional: a build without it lists the dry run's files. It sits in this folder, which the
+   conversation host copies whole, so it is loaded by its path. */
 let checkpointDiff = null;
-try { checkpointDiff = require('./checkpoint-diff'); } catch (_) { checkpointDiff = null; }
+try { checkpointDiff = require(path.join(__dirname, 'checkpoint-diff.js')); } catch (_) { checkpointDiff = null; }
 
 const MODES = Object.freeze(['both', 'code', 'conversation']);
 /* Claude Code's panel's words for a rewind that skipped files, after their number. */
