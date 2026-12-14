@@ -13,6 +13,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, tmp, root, wait }) => {
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
@@ -28,7 +29,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const base = tmp('codex-host-relay');
   const d = dirs(base);
   const log = path.join(base, 'requests.jsonl');
-  const requests = () => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
+  const requests = () => { try { return readJsonLines(log); } catch (_) { return []; } };
   /* The plans folder of the Codex conversations is under CODEX_HOME, here a folder of this check. */
   const codexHome = tmp('codex-host-relay-home');
   const homeWas = process.env.CODEX_HOME;

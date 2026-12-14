@@ -11,6 +11,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, bad, tmp, root }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -46,7 +47,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   const set = (thread, { every = 5, prompt = 'Check the build.', setAt = clock - 6 * 60e3, days = 7 } = {}) =>
     fs.writeFileSync(fileOf(thread), JSON.stringify({ thread, everyMinutes: every, prompt, setAt: setAt / 1000, expiresAt: setAt / 1000 + days * 86400 }));
   const woke = (thread) => { try { return JSON.parse(fs.readFileSync(fileOf(thread, '.woke'), 'utf8')); } catch (_) { return null; } };
-  const started = () => (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+  const started = () => readJsonLines(logFile)
     .filter((m) => m.method === 'turn/start').map((m) => m.params.input[0].text);
   /* The next event of `conv` that `pred` takes, or null when none came within `ms`. */
   const next = (conv, pred, ms = 15000) => new Promise((resolve) => {

@@ -13,6 +13,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 function makeTree(dir, marketplace) {
   const w = (rel, text) => { const f = path.join(dir, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
@@ -41,7 +42,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const log = path.join(tmp('codex-strays-log'), 'requests.jsonl');
     const env = { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log, CODEX_HOME: home };
     const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fakeServer], env }], env: process.env, agentTowerHome: aph });
-    const requests = () => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
+    const requests = () => { try { return readJsonLines(log); } catch (_) { return []; } };
     const config = () => { try { return fs.readFileSync(path.join(home, 'config.toml'), 'utf8'); } catch (_) { return ''; } };
     try {
       const storage = path.join(tmp('codex-strays-user'), 'User', 'globalStorage', 'xnervwang.codex-plus', 'marketplace');

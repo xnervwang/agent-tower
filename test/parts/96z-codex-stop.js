@@ -12,6 +12,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -19,7 +20,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
   const extra = path.join(root, 'test', 'fake-codex', 'stop.js');
   const log = path.join(tmp('codex-stop'), 'requests.jsonl');
-  const requests = () => fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const requests = () => readJsonLines(log);
   const until = async (test) => { for (let i = 0; i < 200 && !test(); i++) await wait(10); return test(); };
   /* A turn that does not end resolves nothing: the check gives up on it rather than wait for ever. */
   const within = (p) => Promise.race([p, wait(3000).then(() => null)]);

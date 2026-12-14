@@ -11,6 +11,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, tmp, root }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -22,7 +23,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const rowsOf = (v) => ((v && v.rows) || []).map((r) => `${r.label}: ${r.value}`);
   const barsOf = (v) => ((v && v.bars) || []).map((b) => `${b.label} ${b.percent}% ${b.resetsAt}`);
   const linksOf = (v) => ((v && v.links) || []).map((l) => `${l.label} -> ${l.command}`);
-  const reads = (log, method) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+  const reads = (log, method) => readJsonLines(log)
     .filter((r) => r.method === method).length;
   /* The next onDidChangeAccountInfo, or 'no change' when none comes in 15 seconds, which fails the check that waits. */
   const next = (engine) => new Promise((resolve) => {

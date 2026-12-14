@@ -15,6 +15,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -237,7 +238,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       'live MCP calls are named the same way, one made through an app by the app');
       const res = evs.find((e) => e.type === 'toolResult' && e.id === 'lc1');
       eq(res && res.display, { exitCode: 0 }, 'and a live command\'s result gives its exit code');
-      const lists = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+      const lists = () => readJsonLines(log)
         .filter((r) => r.method === 'mcpServerStatus/list' && r.params.threadId === conv.id);
       for (let i = 0; i < 300 && lists().length < 2; i++) await wait(10);
       eq([lists().length >= 2, lists()[0] && lists()[0].params.detail], [true, 'toolsAndAuthOnly'],

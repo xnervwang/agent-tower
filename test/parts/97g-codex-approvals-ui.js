@@ -14,6 +14,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
@@ -26,7 +27,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
   const extras = ['approvals-page.js', 'approvals.js', 'stop.js'].map((f) => path.join(root, 'test', 'fake-codex', f)).join(path.delimiter);
   const log = path.join(tmp('codex-approvals-ui-log'), 'requests.jsonl');
-  const sent = (method) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+  const sent = (method) => readJsonLines(log)
     .filter((r) => r.method === method).map((r) => r.params);
   const until = async (fn, ms = 5000) => { const end = Date.now() + ms; while (!fn() && Date.now() < end) await wait(10); return fn(); };
   const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extras, FAKE_CODEX_LOG: log } }], env: process.env });
