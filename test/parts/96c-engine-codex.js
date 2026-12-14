@@ -13,6 +13,7 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
 const { readJsonLines } = require('../lib/jsonl');
+const { fakePid } = require('../lib/fake-pids');
 
 module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -432,6 +433,10 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const store = tmp('codex-unsent-store');
     const codexHome = tmp('codex-home');
     const heldProc = tmp('codex-proc-held');
+    /* This window's extension host, the processes holding a conversation's lock, and the other window's extension host:
+       made up, so that none is this process, its app-servers or anything else that runs here
+       (test/lib/fake-pids.js). */
+    const HERE = fakePid(4000), HOLDER = fakePid(4242), KID_HOLDER = fakePid(4343), OTHER_HOST = fakePid(4100);
     const lockLine = (n, pid, id) => {
       const f = path.join(codexHome, 'thread-writer-locks', `${id}.lock`);
       fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -442,7 +447,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       return `${n}: FLOCK  ADVISORY  WRITE ${pid} ${major.toString(16)}:${minor.toString(16).padStart(2, '0')}:${st.ino} 0 EOF`;
     };
     const withEnv = (extra) => () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, CODEX_HOME: codexHome, ...extra } }];
-    const first = createEngine({ channels: withEnv({}), env: process.env, storageDir: store, version: '9.9.9' });
+    const first = createEngine({ channels: withEnv({}), env: process.env, storageDir: store, hostPid: HERE, version: '9.9.9' });
     let unsentId = '';
     let sentFirst = '';
     try {
@@ -456,37 +461,37 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq([!!record.get(unsentId), !!record.get(sentFirst)], [true, false],
       'a conversation started here stays in the record of those never sent until its first turn starts, and leaves it then');
     const sent = '01a2eeee-0000-7000-8000-00000000000a';
-    fs.writeFileSync(path.join(heldProc, 'locks'), `${lockLine(1, 4242, unsentId)}\n${lockLine(2, 4242, sent)}\n`);
-    const restarted = createEngine({ channels: withEnv({ FAKE_CODEX_UNKEPT: unsentId }), env: { ...process.env, CODEX_HOME: codexHome }, storageDir: store, version: '9.9.9', proc: heldProc });
+    fs.writeFileSync(path.join(heldProc, 'locks'), `${lockLine(1, HOLDER, unsentId)}\n${lockLine(2, HOLDER, sent)}\n`);
+    const restarted = createEngine({ channels: withEnv({ FAKE_CODEX_UNKEPT: unsentId }), env: { ...process.env, CODEX_HOME: codexHome }, storageDir: store, version: '9.9.9', proc: heldProc, hostPid: HERE });
     try {
       const owned = await restarted.owns(unsentId);
       const where = [await restarted.runningElsewhere(sent), await restarted.runningElsewhere(unsentId)];
       const refused = await restarted.session(unsentId, { cwd: '/w' }).then(() => null, (e) => e);
-      eq([owned, /pid 4242/.test(where[0]), where[1], refused && refused.code, refused && refused.engine, refused && refused.temporary, await restarted.owns(unsentId)],
+      eq([owned, String(where[0]).includes(`pid ${HOLDER}`), where[1], refused && refused.code, refused && refused.engine, refused && refused.temporary, await restarted.owns(unsentId)],
         [true, true, '', 'notKept', 'codex', false, false],
         'after a restart, a conversation started with no message is still Codex\'s and the old app-server\'s lock does not count as open elsewhere; opening it fails with notKept, and the engine then drops it');
       const refusedOf = (pr) => pr.then(() => null, (e) => e && [e.code, e.message]);
       eq([await refusedOf(restarted.deleteSession(sent)), await refusedOf(restarted.renameSession(sent, 'New name'))],
-        [['elsewhere', 'Not deleted: it is open in another Codex process (pid 4242). Close it there first.'],
-          ['elsewhere', 'Not renamed: it is open in another Codex process (pid 4242). Close it there first.']],
+        [['elsewhere', `Not deleted: it is open in another Codex process (pid ${HOLDER}). Close it there first.`],
+          ['elsewhere', `Not renamed: it is open in another Codex process (pid ${HOLDER}). Close it there first.`]],
         'a conversation another process has loaded is neither deleted nor renamed, and the refusal says where it is open');
       eq(requests().some((r) => (r.method === 'thread/delete' || r.method === 'thread/name/set') && r.params.threadId === sent), false, 'and neither request reaches Codex');
-      fs.mkdirSync(path.join(heldProc, '4242'), { recursive: true });
-      fs.writeFileSync(path.join(heldProc, '4242', 'cmdline'), '/usr/bin/codex\0app-server\0');
-      fs.writeFileSync(path.join(heldProc, '4242', 'environ'), `${HOST_ENV}=4100\0`);
+      fs.mkdirSync(path.join(heldProc, String(HOLDER)), { recursive: true });
+      fs.writeFileSync(path.join(heldProc, String(HOLDER), 'cmdline'), '/usr/bin/codex\0app-server\0');
+      fs.writeFileSync(path.join(heldProc, String(HOLDER), 'environ'), `${HOST_ENV}=${OTHER_HOST}\0`);
       /* The other window's extension host runs: one that has gone is letting go (96h). */
-      fs.mkdirSync(path.join(heldProc, '4100'), { recursive: true });
-      fs.writeFileSync(path.join(heldProc, '4100', 'cmdline'), '/opt/code/code\0--type=extensionHost\0');
-      fs.writeFileSync(path.join(heldProc, '4100', 'stat'), '4100 (code) S 1 0 0');
+      fs.mkdirSync(path.join(heldProc, String(OTHER_HOST)), { recursive: true });
+      fs.writeFileSync(path.join(heldProc, String(OTHER_HOST), 'cmdline'), '/opt/code/code\0--type=extensionHost\0');
+      fs.writeFileSync(path.join(heldProc, String(OTHER_HOST), 'stat'), `${OTHER_HOST} (code) S 1 0 0`);
       eq(await restarted.runningElsewhere(sent), 'Agent Tower in another window', 'a conversation another window\'s Agent Tower holds is said to be open there');
     } finally { await restarted.dispose(); }
     /* Deleting a conversation whose sub-agent another process has loaded. */
     const parent = '01a2eeee-0000-7000-8000-0000000000b1', child = '01a2eeee-0000-7000-8000-0000000000b2';
-    fs.writeFileSync(path.join(heldProc, 'locks'), `${lockLine(1, 4343, child)}\n`);
-    const withChild = createEngine({ channels: withEnv({ FAKE_CODEX_CHILD: `${parent}:${child}` }), env: { ...process.env, CODEX_HOME: codexHome }, version: '9.9.9', proc: heldProc });
+    fs.writeFileSync(path.join(heldProc, 'locks'), `${lockLine(1, KID_HOLDER, child)}\n`);
+    const withChild = createEngine({ channels: withEnv({ FAKE_CODEX_CHILD: `${parent}:${child}` }), env: { ...process.env, CODEX_HOME: codexHome }, version: '9.9.9', proc: heldProc, hostPid: HERE });
     try {
       const r = await withChild.deleteSession(parent).then(() => null, (e) => e && [e.code, e.message]);
-      eq(r, ['elsewhere', 'Not deleted: its sub-agent is open in another Codex process (pid 4343). Close it there first.'], 'nor is one whose sub-agent another process has loaded');
+      eq(r, ['elsewhere', `Not deleted: its sub-agent is open in another Codex process (pid ${KID_HOLDER}). Close it there first.`], 'nor is one whose sub-agent another process has loaded');
       fs.writeFileSync(path.join(heldProc, 'locks'), '');
       await withChild.deleteSession(parent);
       eq(requests().filter((x) => x.method === 'thread/delete' && x.params.threadId === parent).length, 1, 'once nothing else holds them, it is deleted');

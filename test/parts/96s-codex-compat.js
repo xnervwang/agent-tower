@@ -14,6 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readJsonLines } = require('../lib/jsonl');
+const { fakePid } = require('../lib/fake-pids');
 const cp = require('child_process');
 
 /* What npm 10's cmd-shim writes as <prefix>\codex.cmd for `npm install -g @openai/codex` on Windows: the package's
@@ -146,24 +147,27 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     try {
       eq([H.lockHolders('01a2abcd-0000-7000-8000-0000000000f1'), H.holderOfThread('01a2abcd-0000-7000-8000-0000000000f1', { hosts: '' })], [null, null],
         'this system has no lock list, and with no host records no holder is named');
-      /* Another window's extension host that runs, and one that has gone. */
+      /* Another window's extension host that runs, and one that has gone. The gone one is an id no process has
+         (test/lib/fake-pids.js), which this system is asked about all the same: the id of a process that has exited
+         would not do, since the system may give it to the next process it starts, such as the engine's app-server. This
+         window's extension host is made up as well rather than taken from this process. */
       const live = cp.spawn(process.execPath, ['-e', 'process.stdin.resume()'], { stdio: ['pipe', 'ignore', 'ignore'] });
       kids.push(live);
-      const gone = cp.spawn(process.execPath, ['-e', ''], { stdio: 'ignore' });
-      await new Promise((r) => gone.on('exit', r));
+      const gone = { pid: fakePid(4650) };
+      const HERE = fakePid(4000);
       const store = tmp('codex-compat-store');
       const hosts = path.join(store, H.HOSTS_DIR);
       const OPEN = '01a2abcd-0000-7000-8000-0000000000f2', LEFT = '01a2abcd-0000-7000-8000-0000000000f3';
       /* Written as an engine writes them, under this machine's folder of the records. */
       H.writeHostRecord(hosts, { pid: live.pid, open: [OPEN], closed: {}, stopping: false });
       H.writeHostRecord(hosts, { pid: gone.pid, open: [LEFT], closed: {}, stopping: false });
-      const kind = (id) => { const h = H.holderOfThread(id, { hosts, hostPid: process.pid }); return h && [h.kind, h.leaving, h.where]; };
+      const kind = (id) => { const h = H.holderOfThread(id, { hosts, hostPid: HERE }); return h && [h.kind, h.leaving, h.where]; };
       eq([kind(OPEN), kind(LEFT)], [['agentTower', false, 'Agent Tower in another window'], ['agentTowerGone', true, 'Agent Tower in a window that has reloaded or closed']],
         'a record of an extension host that runs names that window, and one whose extension host has gone is letting go, told by whether the process runs');
       const log = path.join(tmp('codex-compat-fake'), 'requests.jsonl');
       const resumes = (id) => { try { return readJsonLines(log).filter((r) => r.method === 'thread/resume' && r.params.threadId === id).length; } catch (_) { return 0; } };
       const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, FAKE_CODEX_HELD: OPEN, FAKE_CODEX_RELEASING: LEFT } }],
-        env: process.env, storageDir: store, leavingWaitMs: 4000 });
+        env: process.env, storageDir: store, hostPid: HERE, leavingWaitMs: 4000 });
       try {
         const where = await engine.runningElsewhere(OPEN);
         const refused = await engine.session(OPEN, {}).then(() => null, (e) => e);

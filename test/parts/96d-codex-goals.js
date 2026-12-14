@@ -11,6 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readJsonLines } = require('../lib/jsonl');
+const { fakePid } = require('../lib/fake-pids');
 
 module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -158,6 +159,9 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const codexHome = tmp('codex-goals-home');
   const proc = tmp('codex-goals-proc');
   const lockedId = '01a2dddd-0000-7000-8000-0000000000e3';
+  /* The process holding its lock and this window's extension host: made up, so that neither is this process, its
+     app-servers or anything else that runs here (test/lib/fake-pids.js). */
+  const HOLDER = fakePid(4545), HERE = fakePid(4000);
   {
     const f = path.join(codexHome, 'thread-writer-locks', `${lockedId}.lock`);
     fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -165,11 +169,11 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const st = fs.statSync(f, { bigint: true });
     const major = ((st.dev >> 8n) & 0xfffn) | ((st.dev >> 32n) & ~0xfffn);
     const minor = (st.dev & 0xffn) | ((st.dev >> 12n) & ~0xffn);
-    fs.writeFileSync(path.join(proc, 'locks'), `1: FLOCK  ADVISORY  WRITE 4545 ${major.toString(16)}:${minor.toString(16).padStart(2, '0')}:${st.ino} 0 EOF\n`);
+    fs.writeFileSync(path.join(proc, 'locks'), `1: FLOCK  ADVISORY  WRITE ${HOLDER} ${major.toString(16)}:${minor.toString(16).padStart(2, '0')}:${st.ino} 0 EOF\n`);
   }
-  const locked = createEngine({ channels: () => [channel({ CODEX_HOME: codexHome })], env: { ...process.env, CODEX_HOME: codexHome }, proc });
+  const locked = createEngine({ channels: () => [channel({ CODEX_HOME: codexHome })], env: { ...process.env, CODEX_HOME: codexHome }, proc, hostPid: HERE });
   try {
-    eq(await codeOf(locked.clearGoal(lockedId)), ['EngineError', 'elsewhere', 'Not cleared: it is open in another Codex process (pid 4545). Change its goal there.'],
+    eq(await codeOf(locked.clearGoal(lockedId)), ['EngineError', 'elsewhere', `Not cleared: it is open in another Codex process (pid ${HOLDER}). Change its goal there.`],
       'a conversation another process holds is refused before Codex is asked, naming where it is open');
     eq(requests().some((r) => r.method === 'thread/goal/clear' && r.params.threadId === lockedId), false, 'and the request does not reach Codex');
     eq(await locked.goalOf(lockedId), null, 'its goal can still be read');

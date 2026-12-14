@@ -14,6 +14,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { fakePid } = require('../lib/fake-pids');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -26,6 +27,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const within = (p) => Promise.race([p, wait(3000).then(() => null)]);
 
   const proc = tmp('codex-stop-left-proc');
+  /* The processes in it are made up (test/lib/fake-pids.js): a stop leaves this process, its parent and the app-servers
+     alone, so a made-up process with the id of one of those would not be stopped. */
+  const FP = fakePid;
   const BOOT = 1797000000;
   fs.writeFileSync(path.join(proc, 'stat'), `cpu 0 0 0\nbtime ${BOOT}\n`);
   const put = (pid, { comm, ppid = 1, sid = 0, start = 100, argv, env = {} }) => {
@@ -58,9 +62,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await until(() => conv.backgroundWork().length === 1);
     };
     const id = { CODEX_THREAD_ID: conv.id };
-    put(30, { comm: 'sleep', argv: ['sleep', '722'], env: id, start: 300 });
-    put(50, { comm: 'codex', argv: ['/usr/bin/codex', 'exec', 'do it'], env: id, start: 500 });
-    put(60, { comm: 'bash', argv: ['/bin/bash', 'other.sh'], env: { CODEX_THREAD_ID: '01a2ffff-0000-7000-8000-0000000000aa' }, start: 600 });
+    put(FP(30), { comm: 'sleep', argv: ['sleep', '722'], env: id, start: 300 });
+    put(FP(50), { comm: 'codex', argv: ['/usr/bin/codex', 'exec', 'do it'], env: id, start: 500 });
+    put(FP(60), { comm: 'bash', argv: ['/bin/bash', 'other.sh'], env: { CODEX_THREAD_ID: '01a2ffff-0000-7000-8000-0000000000aa' }, start: 600 });
 
     await leave(1);
     const panel = await conv.stopAllBackground();
@@ -71,20 +75,20 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
     await leave(2);
     /* One that left Codex after the last reading of /proc: the stop reads it again first. */
-    put(31, { comm: 'bash', argv: ['/bin/bash', '-c', 'npm run dev'], env: id, start: 310 });
+    put(FP(31), { comm: 'bash', argv: ['/bin/bash', '-c', 'npm run dev'], env: id, start: 310 });
     const all = typeof conv.stopAllLeftRunning === 'function' ? await conv.stopAllLeftRunning() : null;
     await until(() => conv.backgroundWork().length === 0);
     eq([all, of('thread/backgroundTerminals/clean').length, conv.backgroundWork().length, killed.slice().sort(), (conv.remoteCalls || []).includes('stopAllLeftRunning')],
-      [{ ok: true, said: '' }, 2, 0, ['30:SIGTERM', '31:SIGTERM'], true],
+      [{ ok: true, said: '' }, 2, 0, [`${FP(30)}:SIGTERM`, `${FP(31)}:SIGTERM`], true],
       'stopAllLeftRunning() stops the commands Codex runs with one clean and then each command that left Codex, read from /proc again; its codex exec and another conversation\'s command go on');
-    eq([fs.existsSync(path.join(proc, '50')), fs.existsSync(path.join(proc, '60'))], [true, true], 'the codex exec and the other conversation\'s command are still there');
+    eq([fs.existsSync(path.join(proc, String(FP(50)))), fs.existsSync(path.join(proc, String(FP(60))))], [true, true], 'the codex exec and the other conversation\'s command are still there');
 
     await conv._server.request('test/stopNoClean', { on: true });
     await leave(3);
-    put(32, { comm: 'sleep', argv: ['sleep', '723'], env: id, start: 320 });
+    put(FP(32), { comm: 'sleep', argv: ['sleep', '723'], env: id, start: 320 });
     const refused = typeof conv.stopAllLeftRunning === 'function' ? await conv.stopAllLeftRunning() : null;
-    eq([refused, conv.backgroundWork().length, killed.filter((k) => k.startsWith('32:'))],
-      [{ ok: false, said: 'This Codex cannot stop the commands it left running.' }, 1, ['32:SIGTERM']],
+    eq([refused, conv.backgroundWork().length, killed.filter((k) => k.startsWith(`${FP(32)}:`))],
+      [{ ok: false, said: 'This Codex cannot stop the commands it left running.' }, 1, [`${FP(32)}:SIGTERM`]],
       'a Codex without the clean says so, and the command that left Codex is stopped all the same');
     await conv._server.request('test/stopNoClean', { on: false });
     conv.dispose();

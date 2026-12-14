@@ -17,7 +17,11 @@
  * conversations it has open, the ones it let go of lately, and whether it is stopping. Every window on the machine shares
  * the storage folder, so a lock held by Agent Tower's app-server can be told apart: one whose extension host has gone (the
  * window reloaded or closed), one whose window let the conversation go or is closing, and one whose window has it open.
- * Off Linux the records alone say which Agent Tower window has a conversation open.
+ * Off Linux the records alone say which Agent Tower window has a conversation open. There a window is told to run only by
+ * whether a process has its id, and a window that was killed or crashed never says it is closing, so once the system
+ * gave its id to another process its record would count as a window keeping its conversations open. Each window
+ * therefore writes its record again every RECORD_BEAT_MS while its engine runs, and off Linux a record not written for
+ * RECORD_STALE_MS is of a window that has gone.
  *
  * <machine> is the machine's name as the conversation host's run folder has it (src/agent-host/dirs.js hostName()).
  * Machines that share a home folder over NFS share the storage folder too, and a process id, /proc and the lock list
@@ -38,6 +42,11 @@ const HELD = /already has an active writer|failed to acquire thread writer lock/
 /* How long a conversation a window let go of counts as being let go: Codex keeps the lock about 62 seconds after
    thread/unsubscribe. */
 const LET_GO_MS = 70000;
+/* How often a window writes its host record again while its engine runs, and how long after its last write a record no
+   longer counts as a running window's where there is no /proc to read: twice that, as for the window entries of
+   shared/host/window-entries.js. */
+const RECORD_BEAT_MS = 60000;
+const RECORD_STALE_MS = 2 * RECORD_BEAT_MS;
 /* The holders that let go of the lock by themselves: an Agent Tower app-server whose extension host has gone, one whose
    window has let the conversation go or is closing, and one of this window's that is stopping. */
 const LEAVING = Object.freeze(['agentTowerGone', 'agentTowerLeaving', 'agentTowerHere']);
@@ -213,6 +222,10 @@ function dropFlatRecords(dir, { now = Date.now() } = {}) {
   }
 }
 
+/* Whether the window of record `rec` runs, where there is no /proc: `alive(pid)` says a process has its id, and the
+   record was written in the last RECORD_STALE_MS. */
+const recordRuns = (rec, alive, now = Date.now()) => !!rec && now - rec.at < RECORD_STALE_MS && !!alive(rec.pid);
+
 /* Whether the window of record `rec` is letting `threadId` go: it is stopping, or it let the conversation go lately and
    has not opened it again. */
 const lettingGo = (rec, threadId, now = Date.now()) => {
@@ -307,7 +320,8 @@ function placeOf(pid, kind, { proc = '/proc', readFile = fs.readFileSync, readLi
  *   hostPid, hosts                             this extension host, and the folder of the host records ('' for none)
  *   alive(pid)                                 whether a process runs, where there is no /proc (pidAlive)
  * Without a lock list, an id a live record has open is in that window, and one a record let go lately, or that the
- * record of a gone or stopping host has open, is being let go.
+ * record of a gone or stopping host has open, is being let go. A record is live while a process has its extension host's
+ * id and it was written in the last RECORD_STALE_MS (recordRuns).
  */
 function holderOfThread(threadId, opts = {}) {
   const { proc = '/proc', readFile = fs.readFileSync, hostPid = 0, hosts = '', now = Date.now(), alive = pidAlive } = opts;
@@ -328,7 +342,7 @@ function holderOfThread(threadId, opts = {}) {
     place: kind === 'agentTower' ? { kind: 'vscode', label: 'Agent Tower in another VS Code window', detail: [`extension host ${rec.pid}`], running: false } : null });
   for (const rec of readHostRecords(hosts)) {
     const mine = rec.pid === Number(hostPid);
-    if (!mine && rec.open.includes(id)) return ofRecord(rec, !alive(rec.pid) ? 'agentTowerGone' : rec.stopping ? 'agentTowerLeaving' : 'agentTower');
+    if (!mine && rec.open.includes(id)) return ofRecord(rec, !recordRuns(rec, alive, now) ? 'agentTowerGone' : rec.stopping ? 'agentTowerLeaving' : 'agentTower');
     if (!rec.open.includes(id) && Number.isFinite(rec.closed[id]) && now - rec.closed[id] < LET_GO_MS) return ofRecord(rec, mine ? 'agentTowerHere' : 'agentTowerLeaving');
   }
   return null;
@@ -343,6 +357,6 @@ const isHeldError = (e) => HELD.test(String((e && e.message) || e || ''));
 
 module.exports = {
   lockHolders, holdersIn, holderKind, holderOfThread, placeOf, hostAlive, pidAlive, isUnder, isHeldError, heldLocks, keyOf, seesLocks, tilde,
-  readHostRecord, readHostRecords, writeHostRecord, dropHostRecord, dropFlatRecords, recordFolder, lettingGo,
-  LOCK_DIR, HOSTS_DIR, HOST_ENV, LET_GO_MS, LEAVING,
+  readHostRecord, readHostRecords, writeHostRecord, dropHostRecord, dropFlatRecords, recordFolder, lettingGo, recordRuns,
+  LOCK_DIR, HOSTS_DIR, HOST_ENV, LET_GO_MS, LEAVING, RECORD_BEAT_MS, RECORD_STALE_MS,
 };

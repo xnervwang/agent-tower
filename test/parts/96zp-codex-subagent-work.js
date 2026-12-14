@@ -15,6 +15,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { fakePid } = require('../lib/fake-pids');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -26,6 +27,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const within = (p) => Promise.race([p, wait(3000).then(() => null)]);
 
   const proc = tmp('codex-subagent-work-proc');
+  /* The processes in it are made up (test/lib/fake-pids.js): a stop leaves this process, its parent and the app-servers
+     alone, so a made-up process with the id of one of those would not be stopped. */
+  const FP = fakePid;
   fs.writeFileSync(path.join(proc, 'stat'), 'cpu 0 0 0\nbtime 1797000000\n');
   const put = (pid, { comm, ppid = 1, start = 100, argv, env = {} }) => {
     const d = path.join(proc, String(pid));
@@ -149,16 +153,16 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
     /* ── what its sub-agents left running outside Codex ── */
     const id = { CODEX_THREAD_ID: one.conv.id };
-    put(40, { comm: 'bash', argv: ['/bin/bash', '-c', 'npm run dev'], env: { CODEX_THREAD_ID: one.child }, start: 400 });
-    put(41, { comm: 'bash', argv: ['/bin/bash', 'serve.sh'], env: id, start: 410 });
-    put(42, { comm: 'codex', argv: ['/usr/bin/codex', 'exec', 'check it'], env: { CODEX_THREAD_ID: grand }, start: 420 });
+    put(FP(40), { comm: 'bash', argv: ['/bin/bash', '-c', 'npm run dev'], env: { CODEX_THREAD_ID: one.child }, start: 400 });
+    put(FP(41), { comm: 'bash', argv: ['/bin/bash', 'serve.sh'], env: id, start: 410 });
+    put(FP(42), { comm: 'codex', argv: ['/usr/bin/codex', 'exec', 'check it'], env: { CODEX_THREAD_ID: grand }, start: 420 });
     await engine.scanLeftRunning();
     const found = await one.conv.detached();
     eq([found.detached.map((d) => [d.pid, d.threadId || '']).sort(), found.codexExec.map((d) => [d.pid, d.threadId || ''])],
-      [[[40, one.child], [41, '']], [[42, grand]]],
+      [[[FP(40), one.child], [FP(41), '']], [[FP(42), grand]]],
       'detached() lists the commands its sub-agents left running outside Codex with its own, each with the sub-agent\'s thread');
     const left = await one.conv.stopAllLeftRunning();
-    eq([left, killed.slice().sort(), fs.existsSync(path.join(proc, '42'))], [{ ok: true, said: '' }, ['40:SIGTERM', '41:SIGTERM'], true],
+    eq([left, killed.slice().sort(), fs.existsSync(path.join(proc, String(FP(42))))], [{ ok: true, said: '' }, [`${FP(40)}:SIGTERM`, `${FP(41)}:SIGTERM`], true],
       'stopAllLeftRunning() stops those as its own; a codex exec a sub-agent started goes on');
 
     for (const c of [one.conv, other.conv, held.conv, again]) c.dispose();
