@@ -1205,7 +1205,30 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField };
+  /* A compaction's summary as the Claude Code panel's new look shows it: without the sentence the program puts before
+     it, the tools it lists there and the "Summary:" line, nor the closing paragraphs that tell the model to go on; the
+     whole text when nothing else would be left. */
+  const COMPACT_LEAD = 'This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.';
+  const TOOL_NAME = '[\\w.:-]{1,256}';
+  const COMPACT_HEAD = new RegExp(`^${COMPACT_LEAD.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\n\n(?:<system-reminder>\n<tools-used-before-summary>`
+    + `(?:${TOOL_NAME}(?:, ${TOOL_NAME})*)?</tools-used-before-summary>\n</system-reminder>\n)?(?:Summary:\n)?`);
+  const COMPACT_TAILS = Object.freeze([
+    '\n\nThe messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.',
+    '\nContinue the conversation from where it left off without asking the user any further questions. Resume directly \u2014 do not acknowledge the summary, do not recap what was happening, do not preface with "I\'ll continue" or similar. Pick up the last task as if the break never happened.',
+  ]);
+  function compactShown(summary) {
+    const text = String(summary || '');
+    const cut = COMPACT_TAILS.reduce((t, tail) => (t.endsWith(tail) ? t.slice(0, -tail.length) : t), text.replace(COMPACT_HEAD, ''));
+    return cut.trim() ? cut : text;
+  }
+
+  /* The first words of a warning line, which the Claude Code panel's new look sets in strong type: up to the first
+     ":", ";", "," or "." that ends a clause, " · ", " because " or the line's end, at most 64 characters, or
+     "Couldn't <verb>" before a quote. */
+  const WARNING_LEAD = /^(?:Couldn't \w+(?= ")|[^"\u201c\n]{1,64}?(?=[:;,.](?:\s|$)|[\uff1a\uff0c\u3002]| \u00b7| because |\s*$|\r?\n))/;
+  const warningLead = (text) => (WARNING_LEAD.exec(String(text || '')) || [''])[0];
+
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, compactShown, warningLead };
 }));
 
 (function () {
@@ -2490,6 +2513,13 @@
     entry.bodyBox.append(entry.diffBox, entry.body, entry.textBox, entry.detailBox);
     entry.el.append(meta, entry.head, entry.bodyBox);
   }
+  /* A warning the program gave (a 'line' of level 'warning'), as the Claude Code panel's new look draws it: a warning
+     sign after its time, its first words standing out (P.warningLead). */
+  function warningLine(entry, said, spans) {
+    const lead = P.warningLead(said);
+    entry.lineBody.replaceChildren(...(lead ? [el('b', 'warning-head', lead)] : []), ...spans(said.slice(lead.length)));
+    entry.el.replaceChildren(entry.lineTime, icon('warning'), entry.lineBody);
+  }
   function fillOther(entry, item, prev) {
     if (entry.ask) { fillAsk(entry, item); return; }
     if (entry.cxOwn) { CX.fillOther(entry, item); return; }
@@ -2511,6 +2541,7 @@
       /* The line once a rewind put the code back, as the Claude Code panel's new look draws it, with no time: "– Code
          rewind successful", or, where it left files alone, a warning sign and "Code rewind completed" standing out. */
       const rewound = NEW_LOOK && item.otherKind === 'codeRewind';
+      const warned = NEW_LOOK && !rewound && item.level === 'warning';
       entry.lineTime.hidden = rewound;
       if (!rewound) stampIn(entry.lineTime, item);
       if (entry.lineWords !== said) {
@@ -2524,8 +2555,9 @@
           entry.el.replaceChildren(entry.lineTime, skipped ? icon('warning') : el('span', 'cr-dash', '–'), words);
           entry.el.classList.add('code-rewind');
           entry.el.classList.toggle('code-rewind-skipped', !!skipped);
-        } else entry.lineBody.replaceChildren(...spans(said));
+        } else if (warned) { warningLine(entry, said, spans); } else entry.lineBody.replaceChildren(...spans(said));
       }
+      entry.el.classList.toggle('line-warning', warned);
       entry.el.classList.toggle('failed', item.state === 'error');
       return;
     }
@@ -4325,8 +4357,10 @@
           : item.status === 'completed' ? compactedWords(item.detail)
             : item.status === 'failed' ? `Compacting failed${item.error ? `: ${item.error}` : ''}` : 'Compacting was cancelled';
         entry.details.hidden = !item.summary;
-        if (item.summary && item.summary !== entry.text) {
-          entry.text = item.summary;
+        /* In the new look the summary shows without the program's own words around it (P.compactShown). */
+        const summary = item.summary && NEW_LOOK ? P.compactShown(item.summary) : item.summary;
+        if (summary && summary !== entry.text) {
+          entry.text = summary;
           scheduleRender(entry);
         }
         break;

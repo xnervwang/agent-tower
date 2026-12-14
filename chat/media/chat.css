@@ -1929,6 +1929,18 @@ body.cx-tl #log .permission.settled {
 .notice.level-local.failed {
   color: var(--vscode-errorForeground);
 }
+/* A warning the program gave (chat.js fillOther): a warning sign after its time, its first words standing out, as the
+   Claude Code panel's new look draws it. */
+.notice.level-local.line-warning > .codicon {
+  margin-right: 6px;
+  font-size: 13px;
+  vertical-align: -2px;
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+.notice.level-local.line-warning .warning-head {
+  font-weight: 500;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
 /* Its inline code (chat.js codeSpans), as a reply's. */
 .notice.level-local code {
   font-family: var(--mono);
