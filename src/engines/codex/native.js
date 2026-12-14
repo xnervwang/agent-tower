@@ -345,12 +345,20 @@ function createTracker() {
  * policy amendment, a network rule) is one Codex keeps in its own settings, so later matching commands run without
  * asking. Null for nothing Codex can be answered with.
  */
+/* Codex's panel always offers Deny for a command and sends it as decline, which Codex takes when it does not list it
+   (it lists accept, a rule and cancel for a command it runs in a shell); it goes before cancel. */
+function withDecline(listed) {
+  if (listed.includes('decline')) return listed;
+  const at = listed.indexOf('cancel');
+  return at < 0 ? [...listed, 'decline'] : [...listed.slice(0, at), 'decline', ...listed.slice(at)];
+}
+
 function commandChoicesOf(p) {
   if (!p || typeof p !== 'object') return null;
   const listed = Array.isArray(p.availableDecisions) && p.availableDecisions.length ? p.availableDecisions : null;
   const prefix = Array.isArray(p.proposedExecpolicyAmendment) && p.proposedExecpolicyAmendment.length ? p.proposedExecpolicyAmendment.map(String) : null;
   const rules = Array.isArray(p.proposedNetworkPolicyAmendments) ? p.proposedNetworkPolicyAmendments.filter((a) => a && a.host && a.action) : [];
-  const decisions = listed || ['accept', 'acceptForSession', ...(prefix ? [{ acceptWithExecpolicyAmendment: { execpolicy_amendment: prefix } }] : []),
+  const decisions = listed ? withDecline(listed) : ['accept', 'acceptForSession', ...(prefix ? [{ acceptWithExecpolicyAmendment: { execpolicy_amendment: prefix } }] : []),
     ...rules.map((r) => ({ applyNetworkPolicyAmendment: { network_policy_amendment: r } })), 'decline', 'cancel'];
   /* "Always allow" names its host only when the card offers rules for more than one. */
   const hosts = new Set(decisions.filter((d) => d && typeof d === 'object' && d.applyNetworkPolicyAmendment)
@@ -361,6 +369,13 @@ function commandChoicesOf(p) {
     if (c && !out.some((x) => x.id === c.id)) out.push(c);
   }
   return out.length ? out : null;
+}
+
+/* The command a command approval asks about, as Codex's panel names it: the commands Codex parsed out of the shell's
+   line (commandActions), joined as the panel joins them; the line itself when Codex parsed none. */
+function approvalCommandOf(p) {
+  const parsed = (p && Array.isArray(p.commandActions) ? p.commandActions : []).map((a) => String((a && a.command) || '').trim()).filter(Boolean);
+  return parsed.length ? parsed.join(' && ') : String((p && p.command) || '');
 }
 
 /* The choices of a file change approval: Codex takes the same four answers for it as for a command, and lists none.
@@ -556,5 +571,5 @@ function modelLabel(name) {
 }
 const REROUTED_WARNING = 'Heads up, your request was re-routed to reduce cyber-abuse risk.\nThink this is a mistake? Request a review at chatgpt.com/cyber or report via /feedback';
 
-module.exports = { modelLabel, create, createTracker, commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords,
+module.exports = { modelLabel, create, createTracker, commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords,
   questionWaitOf, INPUT_AUTO_MS, questionsOf, textListsQuestions, diffFiles, words, rawReasoningOf, other };
