@@ -715,7 +715,7 @@ function start(context, log, gate, channel, core) {
     const instructionsFolder = () => conv.cwd || folderPaths()[0] || '';
     const openInstructions = (file) => openInstructionsFile(vscode, file).catch((e) => fail('The instructions file could not be opened', e));
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
-      onCommands: () => chat.postCommands(), memo }) : null;
+      undo: codexUndo.createCodexUndo({ id: entry.id, backend, post: (m) => chat.post(m), log }), onCommands: () => chat.postCommands(), memo }) : null;
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
@@ -828,7 +828,7 @@ function start(context, log, gate, channel, core) {
       /* Codex's Branch in new chat: the copy through a reply's turn, named as Codex's panel names it. */
       branch: typeof conv.forkThrough === 'function' ? (turnId) => branchThrough(entry.id, conv, turnId) : undefined,
       ideContext,
-      codexComposer: cxComposer ? codexUndo.withUndo(cxComposer, codexUndo.createCodexUndo({ id: entry.id, backend, post: (m) => chat.post(m), log })) : undefined,
+      codexComposer: cxComposer || undefined,
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
       onDetached: (count) => { manager.setDetached(entry.id, count); if (!codex) scanner.noted(entry.id, count); },

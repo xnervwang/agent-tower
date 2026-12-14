@@ -170,11 +170,12 @@ function feedbackFileName(now = Date.now()) {
 
 /*
  * The part for one chat page. `conversation` is the page's Codex conversation; `engine()` the Codex engine (or null
- * while it has not started); `post(msg)` posts to the page; `vscode` gives the confirmation and the save dialog;
+ * while it has not started); `undo` the Undo of a turn's change card (src/host/codex-undo.js), which hears the page's
+ * messages first; `post(msg)` posts to the page; `vscode` gives the confirmation and the save dialog;
  * `memo` (the extension's global state) keeps the user's Keep manual approvals for every conversation.
  * Returns { pageCommands(), runs(name), run(name), onMessage(msg), dispose() }.
  */
-function createCodexComposer({ conversation, engine, post, vscode, log = () => {}, now = Date.now, onCommands = () => {}, memo = null } = {}) {
+function createCodexComposer({ conversation, engine, post, vscode, log = () => {}, now = Date.now, onCommands = () => {}, memo = null, undo = null } = {}) {
   const sid = () => String((conversation && conversation.id) || '');
   const cwd = () => String((conversation && conversation.cwd) || '');
   const codex = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
@@ -434,6 +435,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     /* True for a message of this part's, which it takes. */
     onMessage(msg) {
       if (!msg || typeof msg.type !== 'string' || disposed) return false;
+      if (undo && undo.onMessage(msg)) return true;
       const seq = Number(msg.seq) || 0;
       /* The page has loaded: what the sign-in and the model offer is read, and sent to it. */
       if (msg.type === 'codexReady') {

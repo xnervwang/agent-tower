@@ -94,6 +94,9 @@
       const b = entry.undoBtn;
       if (!b) return;
       const turn = entry.undoTurn;
+      b.dataset.turn = turn || '';
+      b.dataset.on = on ? '1' : '0';
+      b.dataset.ended = turn && ended.has(turn) ? '1' : '0';
       const shown = buttonOf(on, !!turn && ended.has(turn), turn ? stateOf(turn) : null);
       b.hidden = !shown.shown;
       if (!shown.shown) return;
@@ -109,7 +112,9 @@
       if (!shown.disabled || shown.spin) return;
       if (turn) ask(turn);
     }
-    const paintTurn = (turn) => { for (const e of cards) { if (!e.el || !e.el.isConnected) { if (e.el) cards.delete(e); continue; } if (e.undoTurn === turn) paint(e); } };
+    /* A card is painted whether or not it is in the page yet: chat.js may make it and end its turn before it puts it
+       there. */
+    const paintTurn = (turn) => { for (const e of cards) if (e.undoTurn === turn) paint(e); };
     const paintAll = () => { for (const e of cards) paint(e); };
 
     let dialog = null;
@@ -188,7 +193,7 @@
         entry.undoBtn = b;
         cards.add(entry);
       },
-      /* The card shows `item`; `isEnded` whether its turn is over. */
+      /* The card shows `item`; `isEnded` whether its turn is over, when the caller knows it. */
       fill(entry, item, isEnded) {
         if (!entry || !entry.undoBtn) return;
         entry.undoTurn = item && typeof item.turn === 'string' ? item.turn : '';
@@ -196,6 +201,8 @@
         paint(entry);
       },
       ended(turn) { if (typeof turn === 'string' && turn) { ended.add(turn); paintTurn(turn); } },
+      /* The turns that have ended, as chat.js keeps them: the cards of those it had not heard of are painted. */
+      turns(all) { for (const t of all || []) if (typeof t === 'string' && t && !ended.has(t)) { ended.add(t); paintTurn(t); } },
       onMessage(m) {
         if (!m) return false;
         if (m.type === 'codexUndoOn') { on = m.on === true; paintAll(); return true; }

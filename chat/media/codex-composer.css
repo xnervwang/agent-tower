@@ -576,10 +576,10 @@ body.focus-view .cx-worked {
   gap: 8px;
   max-width: calc(100% - 32px);
   padding: 8px 8px 8px 12px;
-  border: 1px solid color-mix(in srgb, var(--vscode-testing-iconPassed, #73c991) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--vscode-testing-iconPassed, var(--vscode-charts-green)) 45%, transparent);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--vscode-testing-iconPassed, #73c991) 18%, var(--vscode-editorWidget-background, var(--vscode-editor-background)));
-  color: var(--vscode-testing-iconPassed, #73c991);
+  background: color-mix(in srgb, var(--vscode-testing-iconPassed, var(--vscode-charts-green)) 18%, var(--vscode-editorWidget-background, var(--vscode-editor-background)));
+  color: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
   box-shadow: 0 4px 12px var(--vscode-widget-shadow, transparent);
 }
 .cx-undo-toast.failed {

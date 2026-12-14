@@ -2224,14 +2224,15 @@
     put(entry.viewBtn, entry.diffShown ? 'Hide changes' : 'View changes');
     entry.viewBtn.setAttribute('aria-expanded', entry.diffShown ? 'true' : 'false');
     if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
+    if (CX) CX.undoFill(entry, item);
     entry.diffBox.hidden = !(change && entry.diffShown);
-    if (CX) CX.undoFill(entry, item, endedTurns.has(item.turn));
     placeChanges();
   }
   /* Once a turn has ended its change card goes after the turn's last reply (P.changesSpot); while the turn runs it stays
      where Codex first sent it. */
   const endedTurns = new Set();
   function placeChanges() {
+    if (CX) CX.undoTurns(endedTurns);
     const cards = ordered.filter((e) => e.changes && e.item);
     if (!cards.length) return;
     const rows = ordered.map((e) => (e.item ? { id: e.item.id, kind: e.item.kind, turn: e.item.turn } : null));
@@ -3535,7 +3536,6 @@
         entry.el.title = parts.join('\n');
         placeFigures(entry, item);
         endedTurns.add(item.turn);
-        if (CX) CX.undoEnded(item.turn);
         placeChanges();
         paintAchieved(entry, item);
         break;

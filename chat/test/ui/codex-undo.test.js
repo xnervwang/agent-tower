@@ -83,14 +83,17 @@ test('a refusal comes back as Codex\'s dialog, with the files opening by their a
   assert.deepEqual(broken.posted.pop(), { type: 'codexUndoDone', turnId: 't1', action: 'reapply', ok: false, toast: 'Failed to reapply changes' });
 });
 
-test('withUndo puts the Undo in front of the composer\'s messages and keeps the rest of the composer', () => {
-  const heard = [];
-  const composer = { onMessage: (m) => heard.push(m.type), pageCommands: () => ['x'] };
-  const w = host.withUndo(composer, { onMessage: (m) => m.type === 'codexUndo' });
-  w.onMessage({ type: 'codexUndo' });
-  w.onMessage({ type: 'codexSkills' });
-  assert.deepEqual([heard, w.pageCommands()], [['codexSkills'], ['x']]);
-  assert.equal(host.withUndo(null, {}), null);
+test('the Codex composer hands the page\'s messages to the Undo first and keeps the rest', () => {
+  const { createCodexComposer } = require('../../src/host/codex-composer');
+  const took = [];
+  const posted = [];
+  const c = createCodexComposer({ conversation: { id: ID, cwd: '/w', on: () => () => {} }, engine: () => null, post: (m) => posted.push(m), vscode: {},
+    undo: { onMessage: (m) => { took.push(m.type); return m.type === 'codexUndo'; } } });
+  assert.equal(c.onMessage({ type: 'codexUndo', turnId: 't1' }), true);
+  c.onMessage({ type: 'codexReady' });
+  assert.deepEqual(took, ['codexUndo', 'codexReady'], 'codexReady goes on to the composer too');
+  assert.ok(posted.some((m) => m.type === 'codexNudge'), 'which still answers it');
+  c.dispose();
 });
 
 test('a refused rewind\'s words and git\'s answer cross the conversation host\'s line', () => {
@@ -112,14 +115,14 @@ test('rewindCheck and the rewind\'s options reach the engine through the convers
 test('the page takes the Undo up on the change card, and the host for a Codex conversation', () => {
   const chat = read(ROOT, 'media', 'chat.js');
   assert.match(chat, /if \(entry\.item\) fillChanges\(entry, entry\.item\);\n {4}\}\);\n {4}if \(CX\) CX\.undoMount\(entry\);\n {2}\}/, 'the card made, its Undo is mounted');
-  assert.match(chat, /if \(CX\) CX\.undoFill\(entry, item, endedTurns\.has\(item\.turn\)\);\n {4}placeChanges\(\);/, 'each fill says whether its turn ended');
-  assert.match(chat, /endedTurns\.add\(item\.turn\);\n {8}if \(CX\) CX\.undoEnded\(item\.turn\);/, 'and the turn\'s end shows it');
+  assert.match(chat, /if \(CX\) CX\.undoFill\(entry, item\);\n {4}entry\.diffBox\.hidden = /, 'each fill of the card paints it');
+  assert.match(chat, /function placeChanges\(\) \{\n {4}if \(CX\) CX\.undoTurns\(endedTurns\);/, 'and the turns that ended show it, as placeChanges follows each fill and each turn\'s end');
   const composer = read(ROOT, 'media', 'codex-composer.js');
   assert.match(composer, /const undo = typeof self !== 'undefined' && self\.CodexUndo \? self\.CodexUndo\.create\(deps\) : null;/);
   assert.match(composer, /onMessage\(m\) \{\n {8}if \(undo && undo\.onMessage\(m\)\) return;/);
   const panel = read(ROOT, 'src', 'ui', 'chat-panel.js');
   assert.match(panel, /<script src="\$\{media\('codex-undo\.js'\)\}"><\/script>\n<script src="\$\{media\('codex-composer\.js'\)\}"><\/script>/, 'loaded before the composer that makes it');
-  assert.match(read(ROOT, 'index.js'), /codexComposer: cxComposer \? codexUndo\.withUndo\(cxComposer, codexUndo\.createCodexUndo\(\{ id: entry\.id, backend, post: \(m\) => chat\.post\(m\), log \}\)\) : undefined,/);
+  assert.match(read(ROOT, 'index.js'), /undo: codexUndo\.createCodexUndo\(\{ id: entry\.id, backend, post: \(m\) => chat\.post\(m\), log \}\), onCommands: \(\) => chat\.postCommands\(\), memo \}\) : null;/);
 });
 
 /* ---- the page, on a stand-in DOM ---- */
@@ -177,7 +180,7 @@ test('the button stands before View changes, shows once the turn has ended and t
   assert.equal(b.hidden, true, 'not while the turn runs');
   u.onMessage({ type: 'codexUndoOn', on: true });
   assert.equal(b.hidden, true);
-  u.ended('t1');
+  u.turns(new Set(['t1']));
   assert.deepEqual([b.hidden, b.disabled, b.textContent, iconOf(b)], [false, true, 'Undo', 'codicon codicon-discard'], 'greyed until the host answers');
   assert.deepEqual(sent, [{ type: 'codexUndoCheck', turnId: 't1', action: 'undo' }]);
   u.onMessage({ type: 'codexUndoState', turnId: 't1', action: 'undo', ok: true, why: '' });
@@ -186,11 +189,25 @@ test('the button stands before View changes, shows once the turn has ended and t
   assert.deepEqual([b.disabled, b.title], [true, 'Undo requires a Git repository'], 'outside git it is greyed, saying why');
 });
 
+test('a card its turn ended for before it was put in the page shows Undo all the same, and says why it does not when it does not', () => {
+  const { u, entry } = pageWith();
+  entry.el.remove();
+  u.fill(entry, { turn: 't9' });
+  u.onMessage({ type: 'codexUndoOn', on: true });
+  u.turns(new Set(['t9']));
+  u.onMessage({ type: 'codexUndoState', turnId: 't9', action: 'undo', ok: true, why: '' });
+  document.body.append(entry.el);
+  const b = entry.undoBtn;
+  assert.deepEqual([b.hidden, b.disabled, b.textContent], [false, false, 'Undo']);
+  assert.deepEqual(b.dataset, { turn: 't9', on: '1', ended: '1', action: 'undo', spin: 'false' }, 'the button says what it knows, for the window tests');
+});
+
 test('pressing Undo sends it at once, with a spinner; done, it says Changes reverted and turns into Reapply', () => {
   const { u, entry, sent, notes, later } = pageWith();
   const b = entry.undoBtn;
   u.onMessage({ type: 'codexUndoOn', on: true });
-  u.fill(entry, { turn: 't1' }, true);
+  u.fill(entry, { turn: 't1' });
+  u.turns(new Set(['t1']));
   u.onMessage({ type: 'codexUndoState', turnId: 't1', action: 'undo', ok: true, why: '' });
   sent.length = 0;
   b.click();

@@ -18,8 +18,8 @@
  * it) and `lists` [{ heading, paths: [{ path, label }] }], the files git applied cleanly, skipped and found in conflict;
  * any other failure as `toast`, the panel's "Failed to revert changes".
  *
- * createCodexUndo({ id, backend, post, log }) returns { onMessage(msg) }, true for a message it took; withUndo(composer,
- * undo) is the Codex composer (src/host/codex-composer.js) with that put in front of its onMessage.
+ * createCodexUndo({ id, backend, post, log }) returns { onMessage(msg) }, true for a message it took; the Codex composer
+ * (src/host/codex-composer.js, its `undo`) hands it each of the page's messages first.
  */
 const path = require('path');
 
@@ -96,12 +96,4 @@ function createCodexUndo({ id, backend, post, log = () => {} } = {}) {
   };
 }
 
-/* The Codex composer with `undo` first in line for the page's messages. */
-function withUndo(composer, undo) {
-  if (!composer || !undo) return composer;
-  const wrapped = Object.create(composer);
-  wrapped.onMessage = (msg) => { if (!undo.onMessage(msg)) composer.onMessage(msg); };
-  return wrapped;
-}
-
-module.exports = { createCodexUndo, withUndo, dialogOf };
+module.exports = { createCodexUndo, dialogOf };

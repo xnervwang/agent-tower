@@ -892,8 +892,8 @@
       },
       marks: () => marksOf(picked),
       undoMount: (entry) => { if (undo) undo.mount(entry); },
-      undoFill: (entry, item, ended) => { if (undo) undo.fill(entry, item, ended); },
-      undoEnded: (turn) => { if (undo) undo.ended(turn); },
+      undoFill: (entry, item) => { if (undo) undo.fill(entry, item); },
+      undoTurns: (ended) => { if (undo) undo.turns(ended); },
       handles: (type) => /^codex[A-Z]/.test(String(type || '')),
       onMessage(m) {
         if (undo && undo.onMessage(m)) return;
