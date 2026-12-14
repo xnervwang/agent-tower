@@ -95,6 +95,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     eq([listing.length, requests().filter((r) => r.method === 'turn/interrupt' && kids.has(r.params.threadId)).map((r) => [r.params.threadId, r.params.turnId]).sort()],
       [1, [[kid(1), 'ta'], [kid(3), 'tg'], [kid(5), 'tk']]],
       'after the stop, each sub-agent Codex lists as spawned under it and active, and each it started that Codex does not list, gets turn/interrupt when its latest turn is in progress; an idle one and one whose turn is over do not');
+    const stops = (await three.conv._server.request('test/stopLog', {})).order.filter((o) => kids.has(o.clean || o.interrupt));
+    const at = (k, what) => stops.findIndex((o) => o[what] === k);
+    eq([stops.filter((o) => o.clean).map((o) => o.clean).sort(), [1, 3, 5].map(kid).every((k) => at(k, 'clean') >= 0 && at(k, 'clean') < at(k, 'interrupt'))],
+      [[kid(1), kid(3), kid(4), kid(5)], true],
+      'and each of those sub-agents is first stopped of the commands it left running (thread/backgroundTerminals/clean), its turn interrupted after, as Codex\'s panel stops a sub-agent: an interrupted turn leaves its commands running');
 
     /* ── a stop before Codex has answered turn/start ── */
     const four = await open();

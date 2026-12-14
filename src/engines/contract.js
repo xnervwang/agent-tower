@@ -558,7 +558,10 @@
  *                    of this conversation that started it, and `event` one text, reasoning, toolCall or toolResult
  *                    event of its own. `permission.subagent`, `question.subagent` and `toolCall.subagent` name the
  *                    subagent a request came from; Codex gives a subagent's approvals and questions to the open
- *                    conversation that started it.
+ *                    conversation that started it. `noLine`: an end the agent's own page draws no line for (Codex: a
+ *                    subagent a stop interrupted once its parent's turn was over, which Codex reports no item of;
+ *                    src/engines/codex/subagent-stop.js), so the subagent's line keeps its words while it counts as
+ *                    ended.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
  *                    says how it was answered. Its `schema` is a JSON Schema object whose properties are strings,
  *                    enums, arrays of enums, numbers, integers or booleans. A string may offer its answers as `oneOf`,
@@ -644,7 +647,7 @@
  *   { type: 'commands', commands: Array<{ name: string, description: string }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string,
  *     trigger?: 'manual' | 'auto', preTokens?: number, postTokens?: number } |
- *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent } |
+ *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent, noLine?: true } |
  *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number } |
  *   { type: 'foreground', toolId: string, at: number } |
  *   { type: 'pending', items: PendingItem[] } |

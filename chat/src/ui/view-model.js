@@ -894,7 +894,7 @@ function toolItemOf(s, toolId) {
 
 /* `since` is when the subagent was first heard of, `ended` when it first stopped running (0 while it runs). */
 function childView(c) {
-  return { childId: c.childId, title: c.title, status: c.status, error: c.error, entries: c.entries, dropped: c.dropped, last: c.last,
+  return { childId: c.childId, title: c.title, status: c.status, said: c.said || c.status, error: c.error, entries: c.entries, dropped: c.dropped, last: c.last,
     since: c.since || 0, ended: c.ended || 0 };
 }
 
@@ -912,6 +912,9 @@ function onSubagent(s, ev, at) {
     error: typeof ev.error === 'string' ? ev.error : before.error,
   };
   c.ended = c.status === 'running' ? 0 : before.ended || at;
+  /* `said`: the status its line in the log says. An end the agent's own page draws no line for (`noLine`, a Codex
+     sub-agent stopped after its parent's turn was over) leaves it. */
+  c.said = ev.noLine ? before.said || before.status : c.status;
   if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event);
   if (typeof ev.toolId === 'string' && ev.toolId) c.toolId = ev.toolId;
   let host = c.host;

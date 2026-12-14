@@ -421,12 +421,13 @@
     return 'Compaction interrupted';
   }
   /* A sub-agent's line, as Codex's page writes what it did: "Verify totals finished", "… started working", "… failed",
-     "… stopped"; `child` is the view model's subagent ({ title, status }). */
+     "… stopped"; `child` is the view model's subagent ({ title, status, said }). Its words follow `said`: a sub-agent
+     stopped once its parent's turn was over has no line of its own on Codex's page, so its line keeps what it said. */
   const CHILD_WORDS = Object.freeze({ running: 'started working', done: 'finished', failed: 'failed', stopped: 'stopped' });
   function childLine(child) {
     const c = child && typeof child === 'object' ? child : {};
     const name = String(c.title || '').trim() || 'Agent';
-    return `${name} ${CHILD_WORDS[c.status] || 'updated'}`;
+    return `${name} ${CHILD_WORDS[c.said || c.status] || 'updated'}`;
   }
 
   /* Whether an other row's detail is shown: automatic review's is the review's own record, which Codex's page does not
