@@ -189,3 +189,61 @@ test('chat.js gives the part its own rows, and the extension gives the host its 
   assert.match(PAGE, /if \(entry\.cxOwn\) \{ CX\.fillOther\(entry, item\); return; \}/);
   assert.match(fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8'), /onCommands: \(\) => chat\.postCommands\(\), memo \}\) : null;/);
 });
+
+const CYBER = { id: 'cyberPolicy:t2', kind: 'other', otherKind: 'cyberPolicy', title: 'This content can’t be shown',
+  text: 'We take extra care with some cybersecurity requests. If you’re doing authorized security work, apply for Daybreak to get broader access.' };
+const PRECAUTION = { id: 'misalignmentPolicyViolation:t3', kind: 'other', otherKind: 'misalignmentPolicyViolation', title: 'Chat ended as a precaution',
+  text: 'Codex couldn’t confirm the agent was interpreting your instructions correctly. To continue, start a new chat.' };
+const entryOf = (item) => ({ item, el: el('div', 'row') });
+
+test('a turn stopped for a cybersecurity request or as a precaution is told in a banner until the next message', () => {
+  const u1 = { id: 'u1', kind: 'user' };
+  const u2 = { id: 'u2', kind: 'user' };
+  assert.equal(CX.stopBanner([u1, CYBER]).kind, 'cyberPolicy');
+  assert.equal(CX.stopBanner([u1, CYBER, u2]), null, 'the next message of the user\'s ends it');
+  assert.equal(CX.stopBanner([CYBER, u2, PRECAUTION]).item, PRECAUTION, 'the latest one');
+  assert.equal(CX.stopBanner([u1, { kind: 'other', otherKind: 'tooManyDenials' }]), null, 'the others stay rows');
+});
+
+test('the cybersecurity banner has its link, Give feedback and Learn more, and folds its row away', () => {
+  const entries = [entryOf({ id: 'u1', kind: 'user' }), entryOf(CYBER)];
+  const { part, posted, dock, form } = makePart({ entries: () => entries, hasCommand: (n) => n === 'feedback' });
+  part.paintTimeline();
+  const box = dock.find((c) => c.classList.contains('cx-stop'));
+  assert.ok(box, 'a banner over the message box');
+  assert.equal(dock.children.indexOf(box) < dock.children.indexOf(form), true);
+  assert.equal(byText(box, 'This content can’t be shown') != null, true);
+  const daybreak = byText(box, 'apply for Daybreak');
+  assert.equal(daybreak.getAttribute('href'), 'https://chatgpt.com/cyber');
+  daybreak.listeners.click[0]({ preventDefault() {} });
+  byText(box, 'Give feedback').click();
+  byText(box, 'Learn more').click();
+  assert.deepEqual(posted.filter((m) => m.type !== 'codexReady'), [{ type: 'openLink', href: 'https://chatgpt.com/cyber' }, { type: 'pageCommand', name: 'feedback' },
+    { type: 'openLink', href: CX.STOP_BANNERS.cyberPolicy.learn }]);
+  assert.equal(entries[1].el.classList.contains('cx-in-banner'), true, 'its row folds away');
+  assert.equal(form.hidden, false, 'the message box stays');
+  entries.push(entryOf({ id: 'u2', kind: 'user' }));
+  part.paintTimeline();
+  assert.equal(dock.find((c) => c.classList.contains('cx-stop')), null, 'gone after the next message');
+  assert.equal(entries[1].el.classList.contains('cx-in-banner'), false, 'and the row is back');
+});
+
+test('the precaution banner takes the message box\'s place, with Start new chat', () => {
+  const entries = [entryOf({ id: 'u1', kind: 'user' }), entryOf(PRECAUTION)];
+  const { part, posted, dock, form } = makePart({ entries: () => entries, hasCommand: () => false });
+  part.paintTimeline();
+  const box = dock.find((c) => c.classList.contains('cx-stop'));
+  assert.equal(byText(box, 'Chat ended as a precaution') != null, true);
+  assert.equal(byText(box, 'Give feedback'), null);
+  assert.equal(form.hidden, true, 'no message box');
+  byText(box, 'Start new chat').click();
+  byText(box, 'Learn more').listeners.click[0]({ preventDefault() {} });
+  assert.deepEqual(posted.filter((m) => m.type !== 'codexReady'), [{ type: 'pageCommand', name: 'new' }, { type: 'openLink', href: 'https://help.openai.com/articles/20001509' }]);
+  part.paintTimeline();
+  assert.equal(dock.all((c) => c.classList.contains('cx-stop')).length, 1, 'drawn once');
+});
+
+test('chat.js gives the part its log and asks it to paint it with the log\'s other marks', () => {
+  assert.match(PAGE, /entries: \(\) => ordered, hasCommand: \(name\) => hostCommands\.some\(\(c\) => c\.name === name\)/);
+  assert.match(PAGE, /markLines\(\);\n {4}if \(CX\) CX\.paintTimeline\(\);\n {4}schedulePin\(\);/);
+});

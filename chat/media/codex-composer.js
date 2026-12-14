@@ -7,8 +7,9 @@
  * What a Codex conversation's page adds to its message box, as Codex's own page has it: the `$` list of skills, the
  * Plugins group of the "+" menu, the /status box, the Share feedback dialog, the Speed rows of the model popup, the
  * banner of a retiring model and the card of a connector or plugin Codex suggests; and around approvals, the Open link
- * of a server's Action required card, which opens its page first, and the suggestion of Approve for me with its two
- * buttons. The host's side is
+ * of a server's Action required card, which opens its page first, the suggestion of Approve for me with its two
+ * buttons, and the banner over the message box of a turn Codex stopped for a cybersecurity request or as a precaution.
+ * The host's side is
  * chat/src/host/codex-composer.js. The page loads it as window.CodexComposer; chat.js creates it for a Codex page
  * only, and asks it for the rows of the `$` and "+" menus, which it draws in its own list over the message box.
  *
@@ -190,6 +191,26 @@
   const NUDGE_KIND = 'autoReviewNudge';
   function nudgeText(t) {
     return String(t || '').replace(/\s*Approve for me is in the approval mode menu\.\s*$/, '').trim();
+  }
+
+  /* The turns Codex stops for a safety reason that its panel tells of in a banner over the message box, with the
+     links of its words. Learn more of a precaution goes to the help article Codex's panel opens. */
+  const STOP_BANNERS = Object.freeze({
+    cyberPolicy: { icon: 'shield', links: { 'apply for Daybreak': 'https://chatgpt.com/cyber' },
+      learn: 'https://help.openai.com/en/articles/20001258-openai-daybreak-trusted-access-for-cyber-overview', buttons: ['feedback', 'learn'] },
+    misalignmentPolicyViolation: { icon: 'comment-discussion', learn: 'https://help.openai.com/articles/20001509', inline: true, buttons: ['new'], closes: true },
+  });
+
+  /* The banner the conversation shows now: the latest of those stops when no message of the user's came after it, as
+     { kind, item }; else null. `items` are the log's items in order. */
+  function stopBanner(items) {
+    let out = null;
+    for (const it of Array.isArray(items) ? items : []) {
+      if (!it) continue;
+      if (it.kind === 'user') out = null;
+      else if (it.kind === 'other' && STOP_BANNERS[it.otherKind]) out = { kind: it.otherKind, item: it };
+    }
+    return out;
   }
 
   /* ---------- the page part ---------- */
@@ -441,6 +462,75 @@
       }
     };
 
+    /* ---- the banner of a turn stopped for a safety reason ---- */
+
+    /* Over the message box, as Codex's panel draws it: the stop's title and words, with their links; Give feedback and
+       Learn more for a cybersecurity request; Start new chat, in place of the message box, after a precaution. The
+       stop's own row stays in the log, folded away while the banner tells of it. */
+    let stopBox = null;
+    let stopRow = null;
+    function link(text, href) {
+      const a = el('a', 'cx-link', text);
+      a.setAttribute('href', href);
+      a.addEventListener('click', (e) => { if (e && e.preventDefault) e.preventDefault(); api.postMessage({ type: 'openLink', href }); });
+      return a;
+    }
+    function wordsWithLinks(text, links) {
+      const box = el('span', 'cx-stop-text');
+      let rest = String(text || '');
+      for (const [words, href] of Object.entries(links || {})) {
+        const at = rest.indexOf(words);
+        if (at < 0) continue;
+        box.append(rest.slice(0, at), link(words, href));
+        rest = rest.slice(at + words.length);
+      }
+      box.append(rest);
+      return box;
+    }
+    function showStop(b) {
+      const key = b ? `${b.kind}:${b.item.id}` : '';
+      if (stopBox && stopBox.dataset.key === key) return;
+      if (stopBox) stopBox.remove();
+      stopBox = null;
+      deps.form.hidden = false;
+      if (!b) return;
+      const how = STOP_BANNERS[b.kind];
+      const box = el('div', `cx-stop cx-stop-${b.kind}`);
+      box.dataset.key = key;
+      box.setAttribute('role', 'status');
+      const text = el('div', 'cx-stop-words');
+      const desc = el('div', 'cx-stop-desc');
+      desc.append(wordsWithLinks(b.item.text, how.links));
+      if (how.inline) desc.append(' ', link('Learn more', how.learn));
+      text.append(el('div', 'cx-stop-title', b.item.title || ''), desc);
+      const acts = el('div', 'cx-stop-acts');
+      for (const k of how.buttons) {
+        if (k === 'feedback' && typeof deps.hasCommand === 'function' && !deps.hasCommand('feedback')) continue;
+        const btn = el('button', k === 'new' ? 'primary' : 'secondary', k === 'feedback' ? 'Give feedback' : k === 'new' ? 'Start new chat' : 'Learn more');
+        btn.type = 'button';
+        btn.addEventListener('click', () => {
+          if (k === 'learn') api.postMessage({ type: 'openLink', href: how.learn });
+          else api.postMessage({ type: 'pageCommand', name: k });
+        });
+        acts.append(btn);
+      }
+      box.append(icon(how.icon), text, acts);
+      deps.dock.insertBefore(box, deps.form);
+      if (how.closes) deps.form.hidden = true;
+      stopBox = box;
+    }
+
+    /* What the log's rows say beyond each row: the stop banner, and its row folded away meanwhile. */
+    function paintTimeline() {
+      const entries = typeof deps.entries === 'function' ? deps.entries() : [];
+      const b = stopBanner(entries.map((e) => e && e.item));
+      showStop(b);
+      const row = b ? entries.find((e) => e && e.item === b.item) : null;
+      if (stopRow && stopRow !== row && stopRow.el) stopRow.el.classList.remove('cx-in-banner');
+      if (row && row.el) row.el.classList.add('cx-in-banner');
+      stopRow = row;
+    }
+
     /* ---- the /status box ---- */
 
     let statusBox = null;
@@ -600,6 +690,7 @@
       ownsOther,
       createOther,
       fillOther,
+      paintTimeline,
       createSuggestion,
       fillSuggestion,
       openFirst,
@@ -645,5 +736,5 @@
   }
 
   return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, insertAt, kfmt, resetText, statusRows, feedbackReady, tokenOf, namedOptions,
-    upgradeTitle, suggestionWords, httpsUrl, nudgeText, create };
+    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, create };
 }));

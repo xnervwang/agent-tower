@@ -330,3 +330,50 @@
 .cx-nudge.settled .cx-nudge-text {
   color: var(--muted);
 }
+
+/* The banner of a turn Codex stopped for a safety reason, over the message box as Codex's panel draws it: an icon,
+   the title and its words with their links, and its buttons at the right. Its row in the log folds away meanwhile. */
+.cx-stop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+}
+.cx-stop > .codicon {
+  flex: none;
+  color: var(--muted);
+}
+.cx-stop-words {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cx-stop-title {
+  font-weight: 600;
+}
+.cx-stop-desc {
+  color: var(--muted);
+}
+.cx-stop a.cx-link {
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.cx-stop-acts {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.cx-stop-acts button {
+  padding: 4px 12px;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.cx-in-banner {
+  display: none;
+}
