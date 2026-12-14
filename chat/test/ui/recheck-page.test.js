@@ -17,6 +17,9 @@ const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const { createSelectionTracker } = require('../../src/host/selection');
+const C = require('../../media/composer');
+const { mapOf } = require('../../src/host/agent-map');
+const { createSessionManager } = require('../../src/host/session-manager');
 
 /* The declarations of the first rule whose selector list is `selector`, as one string. */
 function rule(selector) {
@@ -84,4 +87,49 @@ test("in a high contrast theme a supervisor's own sentences have a purple fill, 
   assert.match(light, /--sup-own-fg: #4c1d95;/);
   assert.doesNotMatch(CSS, /\.sup-own \{[^}]*text-decoration: underline dashed/, 'no dashed line under them');
   assert.doesNotMatch(CSS, /body\.vscode-high-contrast \.msg\.user\.supervisor \.sup-own \{/, 'their padding is the one the other themes give them');
+});
+
+test("a Claude Code conversation's map pill says, as the Claude Code panel does, that agents work, one waits for a permission, or only tasks run", () => {
+  const map = (o) => ({ shown: true, me: { title: 'T', dot: 'background' }, background: [], detached: [], runs: [], subagents: [], ...o });
+  const sub = (o = {}) => ({ kind: 'subagent', title: 'helper', startMs: 1, ...o });
+  const task = (o = {}) => ({ kind: 'command', title: 'sleep 45', startMs: 1, ...o });
+  assert.equal(C.claudePillTip(map({ subagents: [sub()], background: [task()] })), 'Agents are working · Click to open the agent map');
+  assert.equal(C.claudePillTip(map({ me: { dot: 'waiting' }, subagents: [sub()] })), 'An agent is waiting for your permission · Click to open the agent map');
+  assert.equal(C.claudePillTip(map({ background: [task()] })), 'A background task is running · Click to open the agent map');
+  assert.equal(C.claudePillTip(map({ background: [task(), task()], subagents: [sub({ ended: true, status: 'done', summary: 'R' })] })),
+    'Background tasks are running · Click to open the agent map', 'a subagent that ended is not working');
+  assert.equal(C.claudePillTip(map({ detached: [task({ kind: 'detached' })] })), '', "Claude Code Plus's own work keeps the page's words");
+  assert.match(PAGE, /const tip = AGENT === 'Claude Code' \? C\.claudePillTip\(m\) \|\| PILL_TITLE\[dot\] : PILL_TITLE\[dot\];\n\s*bgSum\.title = `\$\{bgSum\.textContent\}\\n\$\{tip\}`;/);
+});
+
+test("a running subagent's card says its step, how long it has run and its tokens, an ended one Finished, and a background command its kind, as the Claude Code panel's", () => {
+  assert.deepEqual(C.runningSubagentMeta({ startMs: 1000, tokens: 10700 }, 'Bash · Sleep for 12 seconds', 6000), ['Bash · Sleep for 12 seconds', '5s', '10.7k tokens']);
+  assert.deepEqual(C.runningSubagentMeta({ startMs: 1000 }, '', 3500), ['Working', '2s'], 'with no step yet it says Working, and no tokens before the engine counts them');
+  assert.deepEqual(C.endedSubagentMeta({ status: 'done', startMs: 1000, endMs: 14000, tokens: 11900 }), ['Finished', '13s', '11.9k tokens']);
+  assert.deepEqual([C.endedSubagentMeta({ status: 'failed' })[0], C.endedSubagentMeta({ status: 'stopped' })[0]], ['Failed', 'Stopped']);
+  assert.match(PAGE, /const meta = e\.ended \? tickedMeta\(\(\) => C\.endedSubagentMeta\(e\)\) : tickedMeta\(\(\) => C\.runningSubagentMeta\(e, subStep\(e\), hostNow\(\)\)\);/);
+  assert.match(PAGE, /function subStep\(e\) \{\n\s*const \{ child \} = subRow\(e\);/, "the step is the last of the subagent's own steps in the log");
+  assert.match(PAGE, /const TASK_WORDS = \{ shell: 'shell', monitor: 'monitor', workflow: 'workflow', agent: 'subagent', mcp_task: 'MCP task' \};/,
+    "the kinds of Claude Code's background tasks as its panel words them");
+  assert.match(PAGE, /const kind = AGENT === 'Claude Code' && e\.kind === 'command' \? TASK_WORDS\[e\.taskKind\] \|\| String\(e\.taskKind \|\| 'shell'\)\.replace\(\/_\/g, ' '\) : MAP_WORDS\[e\.kind\] \|\| e\.kind;/);
+});
+
+test("the agent map carries a running subagent's tokens and a background task's kind from the engine's events", async () => {
+  const listeners = new Set();
+  const conv = { on(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; }, send: () => Promise.resolve(), abort() {}, dispose() {} };
+  const fire = (ev) => { for (const fn of [...listeners]) fn(ev); };
+  const manager = createSessionManager({ makeConversation: async () => conv, info: async (id) => ({ id, cwd: '/w', status: 'idle' }), isLooking: () => false, now: () => 5000 });
+  await manager.open('s1');
+  fire({ type: 'turnStart', turnId: 't1', at: 100 });
+  fire({ type: 'subagent', childId: 'toolu_1', title: 'bg counter', status: 'running', toolId: 'toolu_1', at: 110 });
+  fire({ type: 'subagent', childId: 'toolu_1', title: 'bg counter', status: 'running', toolId: 'toolu_1', tokens: 10700, at: 115 });
+  fire({ type: 'background', id: 'call_1', kind: 'monitor', title: 'watch the log', status: 'running', at: 112 });
+  fire({ type: 'background', id: 'call_2', kind: 'shell', title: 'sleep 45', status: 'running', at: 113 });
+  let m = mapOf(manager.snapshot('s1'), [], { signals: false, engine: false });
+  assert.deepEqual([m.subagents.map((s) => [s.title, s.tokens]), m.background.map((b) => [b.command, b.taskKind || ''])],
+    [[['bg counter', 10700]], [['watch the log', 'monitor'], ['sleep 45', '']]], "the subagent's tokens so far, and a task's kind other than a shell");
+  fire({ type: 'subagent', childId: 'toolu_1', title: 'bg counter', status: 'done', toolId: 'toolu_1', summary: 'BGDONE', at: 130 });
+  m = mapOf(manager.snapshot('s1'), [], { signals: false, engine: false });
+  assert.deepEqual(m.subagents.map((s) => [s.ended, s.tokens]), [[true, 10700]], 'ended without a count of its own, it keeps the last one');
+  manager.dispose && manager.dispose();
 });

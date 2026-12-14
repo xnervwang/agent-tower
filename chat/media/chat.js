@@ -5527,6 +5527,8 @@
   const CMD_SHOWN = 120;
   const CMD_HOVER = 500;
   const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec' };
+  /* The kinds of a Claude Code conversation's background tasks (the map's `taskKind`, a shell when it gives none). */
+  const TASK_WORDS = { shell: 'shell', monitor: 'monitor', workflow: 'workflow', agent: 'subagent', mcp_task: 'MCP task' };
   const ME_STATE = { working: 'running', background: 'work it started is still running', waiting: 'waiting for you', stopped: 'idle' };
   const PILL_TITLE = { waiting: 'This conversation is waiting for you · Click to open the agent map',
     working: 'Background work is running · Click to open the agent map',
@@ -5683,7 +5685,9 @@
     const notes = [cutTo(cmd, CMD_HOVER)];
     if (e.kind === 'run') notes.push(e.sessionId ? `Session ${e.sessionId}. Once the run is over, open it from the Conversations list.` : 'Its session is not known yet.');
     if (row) notes.push('Click to show it in the conversation.');
-    const lead = [MAP_WORDS[e.kind] || e.kind, e.pid ? `pid ${e.pid}` : ''].filter(Boolean);
+    /* A Claude Code conversation's background task is named by its kind, as the Claude Code panel names it. */
+    const kind = AGENT === 'Claude Code' && e.kind === 'command' ? TASK_WORDS[e.taskKind] || String(e.taskKind || 'shell').replace(/_/g, ' ') : MAP_WORDS[e.kind] || e.kind;
+    const lead = [kind, e.pid ? `pid ${e.pid}` : ''].filter(Boolean);
     /* A Claude Code conversation's background command says how long it has run, as Claude Code Plus writes it; the rest
        say when they started. */
     const ran = AGENT === 'Claude Code' && e.kind === 'command' && e.startMs > 0;
@@ -5703,8 +5707,9 @@
     const title = cutTo(e.title || 'Subagent', CMD_SHOWN);
     const ago = (ms) => (KIT ? KIT.age(ms, hostNow()) : '');
     if (AGENT !== 'Codex') {
-      /* An ended one says how it ended, how long it ran and its tokens, as Claude Code Plus writes them. */
-      const meta = e.ended ? tickedMeta(() => C.endedSubagentMeta(e)) : timedMeta([], e.startMs);
+      /* As the Claude Code panel writes them: a running one says its latest step, how long it has run and its tokens; an
+         ended one how it ended, how long it ran and its tokens. */
+      const meta = e.ended ? tickedMeta(() => C.endedSubagentMeta(e)) : tickedMeta(() => C.runningSubagentMeta(e, subStep(e), hostNow()));
       const c = mapCard('subagent', subDot(e), title, meta, e.ended && e.summary ? SUB_REPORT_NOTE : 'Click for its details.');
       c.dataset.detail = e.key;
       return c;
@@ -5730,6 +5735,15 @@
     const item = entry && entry.item ? entry.item : null;
     const child = item ? (item.kind === 'subagent' ? item : item.child) : null;
     return { row: entry ? row : '', item, child: child && typeof child === 'object' ? child : null };
+  }
+  /* A running subagent's latest step, from its own steps in the log: "Bash · Sleep for 12 seconds", or its last line of
+     text; '' before it has one. */
+  function subStep(e) {
+    const { child } = subRow(e);
+    const steps = child && Array.isArray(child.entries) ? child.entries : [];
+    const last = steps[steps.length - 1];
+    if (last && last.kind === 'tool') return [String(last.name || 'tool'), String(last.summary || '')].filter(Boolean).join(' · ');
+    return child && child.last ? String(child.last) : '';
   }
   /* Field `name` of the input of the call a subagent was started by (P.inputField). */
   const inputField = (item, name) => P.inputField(item && item.input, name);
@@ -6012,9 +6026,11 @@
     const dot = C.mapDot(m) || 'working';
     bgEl.dataset.dot = dot;
     bgSum.textContent = C.mapSummary(m, AGENT);
-    /* The whole line too, which a narrow pill cuts short. */
-    bgSum.title = `${bgSum.textContent}\n${PILL_TITLE[dot]}`;
-    if (CT) CT.pillTip(bgSum, PILL_TITLE[dot]);
+    /* The whole line too, which a narrow pill cuts short; on a Claude Code page, worded as the Claude Code panel words it
+       where it says something of the work. */
+    const tip = AGENT === 'Claude Code' ? C.claudePillTip(m) || PILL_TITLE[dot] : PILL_TITLE[dot];
+    bgSum.title = `${bgSum.textContent}\n${tip}`;
+    if (CT) CT.pillTip(bgSum, tip);
     const was = bgList.querySelector('.map-body');
     /* The list keeps where it was scrolled to while a subagent's details show, and the details start at their top. */
     const same = !!was && was.dataset.view === mapDetail;

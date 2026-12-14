@@ -157,14 +157,16 @@
  *                    or 'failed' / 'cancelled'.
  *   subagent         a subagent of this conversation: its session `childId`, its title and status, `toolId` the call
  *                    of this conversation that started it, and `event` one text, reasoning, toolCall or toolResult
- *                    event of its own. `permission.subagent` and `toolCall.subagent` name the subagent
+ *                    event of its own; `tokens`, where the agent counts them, the tokens it has used so far, which
+ *                    the agent map shows on its card. `permission.subagent` and `toolCall.subagent` name the subagent
  *                    a request came from.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
  *                    says how it was answered. Its `schema` is a JSON Schema object whose properties are strings,
  *                    enums, arrays of enums, numbers, integers or booleans. A question from a replay comes settled:
  *                    `settled` says how, and an accepted one carries the `answer` content.
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
- *                    'running' until the process exits, then 'done'.
+ *                    'running' until the process exits, then 'done'. `kind` is 'shell', or the kind of task the agent
+ *                    names otherwise (Claude Code's 'monitor', 'workflow'), which the agent map names.
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true, origin?: Origin } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, origin?: Origin, from?: string, fromSession?: string, wakeup?: string,
@@ -185,8 +187,9 @@
  *   { type: 'options', options: ConfigOption[] } |
  *   { type: 'commands', commands: Array<{ name: string, description: string }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string } |
- *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent } |
- *   { type: 'background', id: string, kind: 'shell', title: string, status: 'running' | 'done', pid?: number, at: number }
+ *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent,
+ *     tokens?: number } |
+ *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number }
  * )} AgentEvent
  */
 

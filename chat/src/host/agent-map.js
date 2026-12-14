@@ -37,7 +37,8 @@
  *   scheduled  the prompts it scheduled: { key, kind: 'scheduled', id, prompt, cron, recurring, durable, nextMs, firedMs,
  *              armed (whether it will be delivered) }
  *   subagents  also the background subagents that ended with a report: `ended` true, `status`, `summary`, `endMs`, and
- *              `tokens` when the engine counted them
+ *              `tokens` when the engine counted them; a running one has its `tokens` so far when the engine counts them
+ *   background a task other than a shell command (a Monitor, a workflow) also has `taskKind`, the engine's kind for it
  *
  * A Codex conversation's subagents come from the conversation (src/engines/codex/subagents.js, `subagents` given to
  * mapOf) when it lists them: every one Codex has not archived, finished ones too, each with `dot` (working, waiting,
@@ -170,11 +171,13 @@ function mapOf(snapshot, found, { signals = false, engine = false, goal = null, 
   const ended = objects(snapshot.ended);
   const scan = Array.isArray(found) ? { detached: found } : found && typeof found === 'object' ? found : {};
   const background = own.filter((b) => b.kind === 'command')
-    .map((b) => entryOf('command', { id: b.id, pid: b.pid, command: b.title, startMs: b.since }, stops)).sort(order);
+    .map((b) => ({ ...entryOf('command', { id: b.id, pid: b.pid, command: b.title, startMs: b.since }, stops), ...(str(b.taskKind, 40) ? { taskKind: str(b.taskKind, 40) } : {}) }))
+    .sort(order);
   /* A Codex conversation that lists its subagents gives them all, the finished ones too; otherwise those that run, and
      the background subagents that ended with a report. */
   const subagents = Array.isArray(listed) ? objects(listed).filter((x) => str(x.id, MAX_NAME)).map((x) => codexSubOf(x, stops)).sort(order)
-    : [...own.filter((b) => b.kind === 'subagent').map((b) => entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, stops)).sort(order),
+    : [...own.filter((b) => b.kind === 'subagent').map((b) => ({ ...entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, stops),
+      ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}) })).sort(order),
       ...ended.filter((b) => b.kind === 'subagent' && str(b.summary, MAX_REPORT)).map((b) => ({ ...entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, { signals: false, engine: false }),
         ended: true, status: ['done', 'failed', 'stopped'].includes(b.status) ? b.status : 'done', summary: str(b.summary, MAX_REPORT), endMs: num(b.endedAt),
         ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}) })).sort(newestLast)];

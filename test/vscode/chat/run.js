@@ -1367,9 +1367,9 @@ async function main() {
             /* A turn that starts when background work ends counts as the user's, so Agent Tower announces its reply. */
             const told = await ext('return (await api.test.source.listConversations()).find((c) => c.sessionId === arg) || null;', sessionId);
             check(!!told && told.lastTurnByUser !== false, 'the source does not list this conversation with lastTurnByUser false', told);
-            check(!!subCard && /\bsubagent\b/.test(subCard.pill) && /started /.test(subCard.text) && !subCard.onCard && subCard.label === 'Stop agent' && subCard.off
+            check(!!subCard && /\bsubagent\b/.test(subCard.pill) && /\b\d+s\b/.test(subCard.text) && !/started /.test(subCard.text) && !subCard.onCard && subCard.label === 'Stop agent' && subCard.off
               && /cannot stop one subagent on its own/.test(subCard.why),
-              'while it ran, the agent map\'s card for the subagent showed its start time and no Stop, and the Stop agent in its details was greyed out with the reason', subCard);
+              'while it ran, the agent map\'s card for the subagent showed how long it had run, as the Claude Code panel\'s does, and no Stop, and the Stop agent in its details was greyed out with the reason', subCard);
             let kinds = {};
             if (!real) kinds = gapCi.fakeParents(p.agentHome);
             else try { kinds = JSON.parse(fs.readFileSync(path.join(p.agentHome, 'opencode-sessions.json'), 'utf8')).parents || {}; } catch (_) { /* none */ }

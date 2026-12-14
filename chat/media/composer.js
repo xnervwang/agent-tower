@@ -478,15 +478,35 @@
     if (m < 60) return `${m}m${String(s % 60).padStart(2, '0')}s`;
     return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}m`;
   }
-  /* The second line of a background subagent's card once it ended, as Claude Code Plus writes it: how it ended, how long
-     it ran (from `startMs` to `endMs`) and its tokens when the engine counted them. */
-  const SUB_END_WORDS = Object.freeze({ done: 'finished', failed: 'failed', stopped: 'stopped' });
+  /* The second line of a background subagent's card once it ended, as the Claude Code panel writes it: how it ended, how
+     long it ran (from `startMs` to `endMs`) and its tokens when the engine counted them. */
+  const SUB_END_WORDS = Object.freeze({ done: 'Finished', failed: 'Failed', stopped: 'Stopped' });
+  const tokenText = (x) => {
+    const n = x && typeof x.tokens === 'number' && x.tokens > 0 ? x.tokens : 0;
+    return n ? `${n < 1000 ? n : `${(n / 1000).toFixed(1)}k`} tokens` : '';
+  };
   function endedSubagentMeta(x) {
     const t = x && typeof x === 'object' ? x : {};
     const ran = t.startMs > 0 && t.endMs >= t.startMs ? spanText(t.endMs - t.startMs) : '';
-    const n = typeof t.tokens === 'number' && t.tokens > 0 ? t.tokens : 0;
-    const tokens = n ? `${n < 1000 ? n : `${(n / 1000).toFixed(1)}k`} tokens` : '';
-    return [SUB_END_WORDS[t.status] || 'finished', ran, tokens].filter(Boolean);
+    return [SUB_END_WORDS[t.status] || 'Finished', ran, tokenText(t)].filter(Boolean);
+  }
+  /* The second line of a running subagent's card, as the Claude Code panel writes it: its latest step (`step`, or
+     Working before it has one), how long it has run by `now`, and its tokens when the engine counted them. */
+  function runningSubagentMeta(x, step, now) {
+    const t = x && typeof x === 'object' ? x : {};
+    return [String(step || '') || 'Working', t.startMs > 0 && now >= t.startMs ? spanText(now - t.startMs) : '', tokenText(t)].filter(Boolean);
+  }
+  /* What a Claude Code conversation's map pill says on hover, as the Claude Code panel says it, or '' when only work
+     Claude Code Plus adds to the map runs (its detached commands, workers and sessions, its scheduled prompts): an
+     agent waits for a permission while a subagent works and the conversation waits for the user; agents work while a
+     subagent does; otherwise while background tasks run, how many. */
+  function claudePillTip(map) {
+    if (!map || map.shown !== true) return '';
+    const click = 'Click to open the agent map';
+    const working = listOf(map, 'subagents').filter(runsNow).length;
+    if (working) return `${map.me && map.me.dot === 'waiting' ? 'An agent is waiting for your permission' : 'Agents are working'} · ${click}`;
+    const tasks = listOf(map, 'background').filter(runsNow).length;
+    return tasks ? `${tasks === 1 ? 'A background task is' : 'Background tasks are'} running · ${click}` : '';
   }
 
   /* A Codex subagent's second line, as Codex Plus writes it: "active now", or "active 5m ago" with `ago(ms)`. */
@@ -750,5 +770,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta, listedCurrent };
+  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip };
 }));
