@@ -13,6 +13,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const P = require('../../media/chat.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
@@ -39,6 +40,8 @@ test('a link to a local path, a path with a line, or a file: URI names a file an
   assert.deepEqual(P.linkFile('file:///w/app/my%20report.py#L4'), { path: '/w/app/my report.py', line: 4, col: 0 }, 'decoded, with its line');
   assert.deepEqual(P.linkFile('/w/app/my%20notes.md'), { path: '/w/app/my notes.md', line: 0, col: 0 }, 'markdown-it encodes a space');
   assert.deepEqual(P.linkFile('C:%5Cw%5Capp%5Creport.py:3'), { path: 'C:\\w\\app\\report.py', line: 3, col: 0 }, 'a Windows path is not a scheme');
+  assert.deepEqual(P.linkFile('file:///C:/w/app/report.py#L3'), { path: 'c:/w/app/report.py', line: 3, col: 0 },
+    'a Windows file: URI, its drive in lower case as VS Code writes it');
   assert.deepEqual(P.linkFile('README.md#usage'), { path: 'README.md', line: 0, col: 0 }, 'a heading opens the file');
 });
 
@@ -70,13 +73,15 @@ test('the panel opens a linked file in the conversation\'s folder at its line, a
     panel.fromPage({ type: 'ready' });
     const rel = P.linkFile('src/report.py#L3');
     panel.fromPage({ type: 'openFile', ...rel });
-    const abs = P.linkFile(`file://${path.join(other, 'notes.md')}`);
+    const abs = P.linkFile(pathToFileURL(path.join(other, 'notes.md')).href);
     panel.fromPage({ type: 'openFile', ...abs });
     await until(() => vscode.rec.commands.filter((c) => c[0] === 'vscode.open').length >= 2);
     const opens = vscode.rec.commands.filter((c) => c[0] === 'vscode.open');
     assert.equal(opens.length, 2);
-    const relOpen = opens.find((c) => c[1].fsPath === path.join(root, 'src', 'report.py'));
-    const absOpen = opens.find((c) => c[1].fsPath === path.join(other, 'notes.md'));
+    /* The page writes a Windows drive in lower case, as VS Code's Uri.file does; the stand-in Uri keeps the path given. */
+    const lowDrive = (p) => String(p).replace(/^([A-Z]):/, (_, d) => `${d.toLowerCase()}:`);
+    const relOpen = opens.find((c) => lowDrive(c[1].fsPath) === lowDrive(path.join(root, 'src', 'report.py')));
+    const absOpen = opens.find((c) => lowDrive(c[1].fsPath) === lowDrive(path.join(other, 'notes.md')));
     assert.ok(relOpen && absOpen);
     assert.deepEqual({ ...relOpen[2].selection }, { startLine: 2, startCharacter: 0, endLine: 2, endCharacter: 0 });
     assert.equal(absOpen[2].selection, undefined, 'no line, no selection');
