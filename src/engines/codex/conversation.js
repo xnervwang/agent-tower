@@ -74,6 +74,8 @@ const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
 const { filesHead, mentionsOf, requestOf } = require('./mapper');
 const { refusal: folderRefusal } = require('./no-folder');
+const pasted = require('./pasted');
+const firstTitle = require('./first-title');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
@@ -685,14 +687,18 @@ function createConversation(opts) {
   }
 
   /* A message's words, with the files and selections that go with it listed before them as Codex's own panel lists
-     them (mapper.js filesHead): by name, path and lines, for Codex to read itself. A selection's own text does not go,
-     as it does not from Codex's panel, and no mention item goes for a file: Codex gives the model nothing for one. */
+     them (mapper.js filesHead): by name, path and lines, for Codex to read itself, and its long pastes after them by
+     the start of their words (pasted.js). A selection's own text does not go, as it does not from Codex's panel, and no
+     mention item goes for a file: Codex gives the model nothing for one. */
   function inputOf(text, extra = {}) {
     const input = [];
     const words = String(text == null ? '' : text);
     const images = Array.isArray(extra) ? extra : (extra.images || []);
-    const files = (Array.isArray(extra) ? [] : (extra.files || [])).filter((f) => f && typeof f.path === 'string' && f.path);
-    input.push({ type: 'text', text: files.length ? `${filesHead(files)}${words}\n` : words, text_elements: [] });
+    const all = (Array.isArray(extra) ? [] : (extra.files || [])).filter((f) => f && typeof f.path === 'string' && f.path);
+    const files = all.filter((f) => !pasted.isPaste(f.path));
+    const pastes = all.filter((f) => pasted.isPaste(f.path)).map((f) => ({ path: f.path, label: pasted.labelOf(f.path) }));
+    const head = files.length || pastes.length ? filesHead(files, pastes, words) : '';
+    input.push({ type: 'text', text: head ? `${head}${words}\n` : words, text_elements: [] });
     /* A skill or a plugin picked in the message box, as Codex's page sends them: { kind: 'skill', name, path } of a
        skill (settings.js skillList) and { kind: 'plugin', name, path: 'plugin://<id>' } of a plugin (pluginList). */
     for (const m of Array.isArray(extra) ? [] : (extra.mentions || [])) {
@@ -994,6 +1000,22 @@ function createConversation(opts) {
     return null;
   }
 
+  /* The conversation's name from its first message, as Codex's own page names a conversation its first message starts
+     (first-title.js), given before that message's turn so that the list never shows it under another title. */
+  let firstNamed = false;
+  async function nameFromFirst(input, extra) {
+    firstNamed = true;
+    const text = (input.find((c) => c && c.type === 'text') || {}).text || '';
+    const excerpts = (Array.isArray(extra) ? [] : (extra && extra.files) || []).filter((f) => f && pasted.isPaste(f.path)).map((f) => pasted.excerptOf(f.path)).filter(Boolean);
+    const name = firstTitle.titleOf(text, excerpts);
+    if (!name) return;
+    const request = async (method, params, o) => (await live()).request(method, params, o);
+    if (!(await firstTitle.nameFirst(request, id, name, { log }))) return;
+    thread.name = name;
+    /* At once, as Codex's page titles it, rather than when Codex says it renamed the thread. */
+    if (title !== name) { title = name; emit({ type: 'title', title: name }); }
+  }
+
   async function send(text, extra = {}) {
     if (disposed) return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'unavailable', message: 'The conversation is closed' } };
     /* No folder: nothing reaches Codex, nor the page's log (no-folder.js). */
@@ -1019,6 +1041,7 @@ function createConversation(opts) {
     }
     if (!turnId) modelChangeRow();
     give();
+    if (!turnId && !persisted && !firstNamed && !String(thread.name || '').trim()) await nameFromFirst(input, extra);
     if (turnId) {
       try {
         const end = waitTurnEnd();
