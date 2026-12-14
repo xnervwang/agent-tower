@@ -48,6 +48,7 @@
  *   src/host/messages.js          whether a conversation open here made the request to message another one
  *   src/host/unsent.js            messages a window kept when it closed, sent once the conversation opens again
  *   src/host/codex-settings.js    the settings the Codex engine reads, wake-ups and detached-command notices among them
+ *   src/host/claude-settings.js   the settings the Claude Code engine reads: its notices about the work left running
  *   src/host/sign-in.js           Sign In to Claude Code or Codex, in a terminal with the channel's program
  *
  * AGENT_TOWER_CHAT_TEST_BACKEND, an absolute path to a module shaped like src/opencode/index.js, stands in for OpenCode in
@@ -165,7 +166,7 @@ const NEW_ENGINE = `${brand.prefix}.newEngine`;
 /* Settings of agentTower.chat that each turn a part of the chat page off; the page is told their names (chat-panel.js
    postView). */
 const PAGE_PARTS = Object.freeze(['timestamps', 'turnFigures', 'replyDuration', 'conversationNavigation', 'userMessageEdge', 'infoButton',
-  'lowContextOutline', 'chimeButton', 'contextMeter', 'contextShare', 'cost', 'modelName', 'subAgentTags', 'focusViewButton', 'viewFilter']);
+  'lowContextOutline', 'chimeButton', 'contextMeter', 'contextShare', 'cost', 'modelName', 'subAgentTags', 'focusViewButton', 'viewFilter', 'detachedCommands', 'backgroundSessions']);
 /* The window entry's pageAt is rounded down to this. */
 const PAGE_AT_STEP_MS = 30000;
 /* The newest conversations a reply can link to on OpenCode 2, as many as listSessions() gives by default. */
@@ -667,6 +668,16 @@ function start(context, log, gate, channel, core) {
   const ideContext = createIdeContext({ vscode, memo, selection,
     folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath) });
   subs.push(ideContext);
+  /* Claude Code's trust in a conversation's folder, offered when a command stopped for want of it. The conversation is
+     told once it is trusted, after its turn when one runs. */
+  const claudeTrust = require('./src/host/claude-trust').createClaudeTrust({
+    vscode, log, send: (id, text) => deliverHere(id, text),
+    idle: (id) => { const s = manager.snapshot(id); return !s || s.activity !== 'working'; },
+    onIdle: (id, fn) => {
+      const d = manager.onDidChange((e) => { if (e && e.sessionId === id && manager.snapshot(id) && manager.snapshot(id).activity !== 'working') { d.dispose(); fn(); } });
+      return d;
+    },
+  });
 
   function show(panel, entry) {
     const { ChatPanel } = require('./src/ui/chat-panel');
@@ -806,9 +817,15 @@ function start(context, log, gate, channel, core) {
       const at = chat.state && chat.state.model;
       if (m && (!at || at.id !== m.id || (m.contextWindow && at.contextWindow !== m.contextWindow))) chat.dispatch({ type: 'ui.model', model: m });
     };
+    /* A Claude Code command that stopped because Claude Code has not trusted the folder offers that trust
+       (src/host/claude-trust.js). Only what happens from now on: a tab opening on an earlier failure does not ask. */
+    const listenedAt = Date.now();
     const off = conv.on((ev) => {
       if (ev && ev.type === 'turnStart' && typeof ev.modelId === 'string' && ev.modelId) follow(ev.modelId);
       if (ev && ev.type === 'turnEnd') models.list().then(() => follow(conv.modelName), () => {});
+      if (conv.engine === 'claude' && ev && ev.type === 'toolResult' && !(Number(ev.at) > 0 && Number(ev.at) < listenedAt)) {
+        claudeTrust.heard(entry.id, ev, String(conv.cwd || (manager.snapshot(entry.id) || {}).cwd || '')).catch((e) => log(`Claude Code trust: ${e.message}`));
+      }
     });
     panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); chats.delete(chat); links.settingChanged(); if (cxComposer) cxComposer.dispose(); });
     return chat;

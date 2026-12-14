@@ -13,8 +13,9 @@
  *   stop       a command Codex still runs after its turn goes to stopBackground(id); a detached command or a
  *              `codex exec` to stopDetached({ pid, startedAt }), which checks the process is still the one found
  *   mapExtras  the goal (goal(), and its Pause, Resume and Clear), the wake-up (the engine's wakeups(id) and
- *              removeWakeup(id)), and their changes: onGoal, onDidChangeWakeups, and onDidChangeLeftRunning, after
- *              which the panel looks for the detached work again
+ *              removeWakeup(id)), its subagents (subagents(), every one Codex has not archived, with its nickname and
+ *              dot), and their changes: onGoal, onDidChangeWakeups, onDidChangeSubagents, and onDidChangeLeftRunning,
+ *              after which the panel looks for the detached work again
  *
  * Each is left out when the conversation or the engine does not have what it needs, as with an older Codex engine.
  */
@@ -49,6 +50,7 @@ function codexMap({ conversation: conv, engine = null } = {}) {
   const mapExtras = {
     engine: stopsCommands || stopsProcesses,
     goal: has(conv, 'goal') ? () => conv.goal() : undefined,
+    subagents: has(conv, 'subagents') ? () => conv.subagents() : undefined,
     /* An engine in the conversation host answers with a promise. */
     wakeups: has(engine, 'wakeups') ? () => {
       const own = (l) => (Array.isArray(l) ? l : []).filter((w) => w && mine(w));
@@ -67,6 +69,7 @@ function codexMap({ conversation: conv, engine = null } = {}) {
       const offs = [];
       if (has(conv, 'onGoal')) offs.push(toOff(conv.onGoal(() => fn())));
       if (has(engine, 'onDidChangeWakeups')) offs.push(toOff(engine.onDidChangeWakeups((ev) => { if (mine(ev)) fn(); })));
+      if (has(engine, 'onDidChangeSubagents')) offs.push(toOff(engine.onDidChangeSubagents((ev) => { if (mine(ev)) fn(); })));
       if (has(engine, 'onDidChangeLeftRunning')) offs.push(toOff(engine.onDidChangeLeftRunning((ev) => { if (mine(ev)) fn('work'); })));
       return { dispose: () => { for (const off of offs.splice(0)) off(); } };
     },

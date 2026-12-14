@@ -60,10 +60,12 @@ function watchScript(nonce) {
  *   build()     the page's HTML, made afresh (its nonce too)
  *   onBuild(n)  called just before the n-th new page is set, so that the caller waits for that page's 'ready'
  *   log(line)   writes a line to the extension's log
+ *   gaveUp(file)  optional: called once, when the page still did not get `file` after the last build, so that the user
+ *               is told the page will not work, as Claude Code's panel tells it couldn't load
  * notDelivered(file) is called with each report and returns the delay of the build it scheduled, or 0: none while one
  * is waiting, and none after the last delay. dispose() stops a build not yet made, for a panel that was closed.
  */
-function create({ webview, build, onBuild = () => {}, log = () => {}, setTimer = setTimeout, clearTimer = clearTimeout, delays = DELAYS_MS } = {}) {
+function create({ webview, build, onBuild = () => {}, log = () => {}, gaveUp = () => {}, setTimer = setTimeout, clearTimer = clearTimeout, delays = DELAYS_MS } = {}) {
   let reports = 0;
   let built = 0;
   let timer = null;
@@ -77,7 +79,10 @@ function create({ webview, build, onBuild = () => {}, log = () => {}, setTimer =
       if (gone || timer) return 0;
       reports += 1;
       if (reports > delays.length) {
-        if (reports === delays.length + 1) log(`still did not get ${name(file)} after being built again ${delays.length} times; left as it is`);
+        if (reports === delays.length + 1) {
+          log(`still did not get ${name(file)} after being built again ${delays.length} times; left as it is`);
+          try { gaveUp(name(file)); } catch (_) { /* nobody to tell */ }
+        }
         return 0;
       }
       const n = reports;

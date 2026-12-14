@@ -116,3 +116,22 @@ test('wake-ups an engine in the conversation host gives as a promise are this co
   const m = codexMap({ conversation: { id: 'thread-a', engine: 'codex' }, engine: { wakeups: async (id) => [{ sessionId: id, prompt: 'Check' }, { sessionId: 'other', prompt: 'No' }] } });
   assert.deepEqual((await m.mapExtras.wakeups()).map((w) => w.sessionId), ['thread-a']);
 });
+
+test("the subagents come from the conversation, and a change of this conversation's redraws the map", async () => {
+  const { conv, engine } = fakes();
+  const subs = emitter();
+  const rows = [{ id: 'thr_child', title: 'Kepler', dot: 'stopped', lastActiveMs: 9, createdMs: 3 }];
+  conv.subagents = async () => rows;
+  engine.onDidChangeSubagents = (fn) => subs.on(fn);
+  const m = codexMap({ conversation: conv, engine });
+  assert.deepEqual(await m.mapExtras.subagents(), rows);
+  const heard = [];
+  const d = m.mapExtras.onDidChange((what) => heard.push(what === undefined ? 'map' : what));
+  subs.fire({ sessionId: OTHER });
+  subs.fire({ sessionId: THREAD.toUpperCase() });
+  assert.deepEqual(heard, ['map'], "another conversation's subagents change nothing here");
+  d.dispose();
+  assert.equal(subs.size(), 0);
+  const { conv: older, engine: oldEngine } = fakes();
+  assert.equal(codexMap({ conversation: older, engine: oldEngine }).mapExtras.subagents, undefined, 'a conversation that cannot list them gives none, and the map keeps the session manager\'s');
+});

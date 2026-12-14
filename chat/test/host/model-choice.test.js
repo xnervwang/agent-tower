@@ -131,14 +131,16 @@ test("a Codex conversation's agent map reaches its goal, its detached commands a
     detached: () => [{ pid: 42, command: 'sleep 9', startedAt: 1 }],
     stopDetached: async (w) => ({ ok: w.pid === 42, said: '' }),
     removeWakeup: async () => true,
+    subagents: async () => [{ id: 'thr_child', title: 'Boyle', dot: 'stopped' }],
   });
   const f = withModelChoice(c, { needsChoice: false });
   assert.deepStrictEqual([f.goal().objective, f.detached()[0].pid, (await f.stopDetached({ pid: 42 })).ok, await f.removeWakeup()], ['Ship it', 42, true, true]);
+  assert.deepStrictEqual((await f.subagents()).map((x) => x.title), ['Boyle'], 'and its sub-agents, for their cards');
   f.onGoal(() => {});
   assert.equal(heard, 1);
   const g = withModelChoice(inner(), { needsChoice: false });
-  assert.deepStrictEqual(['goal', 'onGoal', 'detached', 'stopDetached', 'removeWakeup'].map((n) => typeof g[n]), ['undefined', 'undefined', 'undefined', 'undefined', 'undefined'],
-    'absent where the engine has none');
+  assert.deepStrictEqual(['goal', 'onGoal', 'detached', 'stopDetached', 'removeWakeup', 'subagents'].map((n) => typeof g[n]),
+    ['undefined', 'undefined', 'undefined', 'undefined', 'undefined', 'undefined'], 'absent where the engine has none');
 });
 
 test("a Codex conversation's queue, Edit message, goal changes, and a sub-agent's parent and read-only words reach the page through the facade", async () => {

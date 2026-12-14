@@ -305,27 +305,46 @@
   const GOAL_STATE = Object.freeze({ active: 'in progress', paused: 'paused', blocked: 'blocked', usageLimited: 'stopped at the usage limit',
     budgetLimited: 'budget spent', complete: 'done' });
 
-  /* The words on the background pill for an agent map, in the order Codex Plus writes its own, the running work before
-     the timers and the goal: "2 subagents · 1 detached · 1 command · 1 opencode run · 1 codex exec · 1 timer · goal". */
-  function mapSummary(map) {
+  /* An entry of the map that still runs: an ended subagent or claude --bg session does not, nor a Codex subagent whose
+     dot is stopped. */
+  const runsNow = (e) => !!e && e.ended !== true && e.dot !== 'stopped';
+  const listOf = (map, k) => (Array.isArray(map[k]) ? map[k].filter((x) => x && typeof x === 'object') : []);
+
+  /*
+   * The words on the background pill for an agent map. In the order Codex Plus writes its own, the running work before
+   * the timers and the goal: "2 subagents · 1 detached · 1 command · 1 opencode run · 1 codex exec · 1 timer · goal".
+   * `agent` is the page's agent. A Codex conversation's subagents are all those Codex keeps, finished ones too, counted
+   * as Codex Plus does: "2 agents". A Claude Code conversation's work is counted as Claude Code Plus counts it, the
+   * subagents that run first: "1 agent · 2 detached · 1 timer · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
+   * claude --bg sessions and subagents are named only when nothing else is: "2 bg done".
+   */
+  function mapSummary(map, agent = '') {
     if (!map || map.shown !== true) return '';
-    const n = (k) => (Array.isArray(map[k]) ? map[k].length : 0);
+    const n = (k) => listOf(map, k).length;
     const part = (count, one, many) => (count ? `${count} ${count === 1 ? one : many}` : '');
     const goal = map.goal && typeof map.goal === 'object' ? GOAL_SHORT[map.goal.status] || 'goal' : '';
-    return [part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
+    if (agent === 'Claude Code') {
+      const subs = listOf(map, 'subagents'), sessions = listOf(map, 'sessions');
+      const live = sessions.filter(runsNow), waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
+      const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled'), 'timer', 'timers'),
+        part(n('background'), 'task', 'tasks'), part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
+      if (parts.length) return parts.join(' · ');
+      return [part(sessions.length, 'bg done', 'bg done'), part(subs.length, 'agent done', 'agents done')].filter(Boolean).join(' · ');
+    }
+    return [agent === 'Codex' ? part(n('subagents'), 'agent', 'agents') : part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
       part(n('background'), 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
       part(n('wakeups'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
   }
 
   /* The pill's dot for an agent map: 'waiting' (red) while the conversation waits for the user, 'working' (green) while
-     any work it started runs, 'timer' (orange) while all that is left is a wake-up that will be sent, and 'idle' (grey)
-     for a paused wake-up or a goal alone. */
+     any work it started runs, 'timer' (orange) while all that is left is a wake-up or a scheduled prompt that will be
+     sent, and 'idle' (grey) for a paused wake-up, a goal or ended work alone. */
   function mapDot(map) {
     if (!map || map.shown !== true) return '';
     if (map.me && map.me.dot === 'waiting') return 'waiting';
-    const n = (k) => (Array.isArray(map[k]) ? map[k].length : 0);
-    if (['subagents', 'detached', 'background', 'runs', 'codexExec'].some((k) => n(k))) return 'working';
-    return n('wakeups') && map.wakeups.some((w) => w && w.paused !== true) ? 'timer' : 'idle';
+    if (['subagents', 'detached', 'background', 'runs', 'codexExec', 'workers', 'sessions'].some((k) => listOf(map, k).some(runsNow))) return 'working';
+    if (listOf(map, 'wakeups').some((w) => w.paused !== true) || listOf(map, 'scheduled').some((x) => x.armed === true)) return 'timer';
+    return 'idle';
   }
 
   /* The first line of `text` that has words, trimmed. */
@@ -346,6 +365,66 @@
     const at = (ms) => (ms > 0 ? stamp(ms) : '');
     return [`every ${Number(x.everyMinutes) || 0} min`, x.paused === true ? 'paused until the next turn starts' : at(x.nextMs) && `next ${at(x.nextMs)}`,
       at(x.expiresMs) && `until ${at(x.expiresMs)}`].filter(Boolean);
+  }
+
+  /*
+   * A reading of a scheduled prompt's cron expression, as Claude Code Plus writes it: "every 5 min", "hourly at :07",
+   * "daily at 9:30". An expression it cannot read is shown as written: a wrong reading would be worse than none. A list
+   * of minutes is a gap only when every gap matches, the wrap into the next hour included.
+   */
+  function cronText(cron) {
+    const c = String(cron || '').trim();
+    const two = (n) => String(n).padStart(2, '0');
+    let m;
+    if ((m = /^\*\/(\d+) \* \* \* \*$/.exec(c))) return `every ${m[1]} min`;
+    if ((m = /^(\d+) \* \* \* \*$/.exec(c))) return `hourly at :${two(m[1])}`;
+    if ((m = /^(\d+) (\d+) \* \* \*$/.exec(c))) return `daily at ${m[2]}:${two(m[1])}`;
+    if ((m = /^(\d+(?:,\d+)+) \* \* \* \*$/.exec(c))) {
+      const listed = m[1].split(',').map(Number);
+      const mins = [...new Set(listed)].sort((a, b) => a - b);
+      if (mins.length === listed.length && mins.every((x) => x >= 0 && x <= 59)) {
+        const gap = 60 - mins[mins.length - 1] + mins[0];
+        if (mins.every((x, i) => !i || x - mins[i - 1] === gap)) return `every ${gap} min`;
+        return `hourly at ${mins.map((x) => `:${two(x)}`).join(', ')}`;
+      }
+    }
+    return c;
+  }
+
+  /* The parts of the second line of a scheduled prompt's card: its schedule, then when it last fired, with `ago(ms)`
+     writing how long ago ("5m"). */
+  function scheduledMeta(x, ago = (ms) => String(ms)) {
+    const t = x && typeof x === 'object' ? x : {};
+    const fired = t.firedMs > 0 ? ago(t.firedMs) : '';
+    return [cronText(t.cron) || 'one-shot', !fired ? 'never fired' : fired === 'now' ? 'fired just now' : `last fired ${fired} ago`];
+  }
+
+  /* A claude --bg session's state in Claude Code Plus's words, and its dot: green while it runs, orange while it waits
+     for an answer, grey once done, red once stopped, failed or dead. */
+  const SESSION_WORDS = Object.freeze({ working: 'running', blocked: 'waiting for you', done: 'done', stopped: 'stopped', failed: 'failed', died: 'died' });
+  function sessionDot(x) {
+    const t = x && typeof x === 'object' ? x : {};
+    if (t.ended === true) return t.state === 'done' ? 'idle' : 'failed';
+    return t.state === 'blocked' || t.needs ? 'timer' : 'working';
+  }
+
+  /* The parts of the second line of a claude --bg session's card: its state, for how long it has run or how long ago it
+     ended (with `ago(ms)`), its tokens while it runs and its cost once ended, and its id. */
+  function sessionMeta(x, ago = (ms) => String(ms)) {
+    const t = x && typeof x === 'object' ? x : {};
+    const state = !t.ended && t.needs ? SESSION_WORDS.blocked : SESSION_WORDS[t.state] || String(t.state || '');
+    const since = (ms, word, fresh) => { if (!(ms > 0)) return ''; const a = ago(ms); return a === 'now' ? fresh : word(a); };
+    const when = t.ended ? since(t.endMs, (a) => `${a} ago`, 'just now') : since(t.startMs, (a) => `for ${a}`, 'just started');
+    const tokens = !t.ended && t.tokens > 0 ? `${t.tokens < 1000 ? t.tokens : `${Math.round(t.tokens / 1000)}k`} tokens` : '';
+    const cost = t.ended && typeof t.costUsd === 'number' ? `$${t.costUsd.toFixed(2)}` : '';
+    return [state, when, tokens, cost, String(t.id || '')].filter(Boolean);
+  }
+
+  /* A Codex subagent's second line, as Codex Plus writes it: "active now", or "active 5m ago" with `ago(ms)`. */
+  function activeText(ms, ago = (x) => String(x)) {
+    if (!(ms > 0)) return '';
+    const a = ago(ms);
+    return a === 'now' ? 'active now' : `active ${a} ago`;
   }
 
   /* `/usr/bin/sleep 287` becomes `sleep 287`. */
@@ -579,6 +658,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort,
-    mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox };
+  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText };
 }));

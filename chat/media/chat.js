@@ -4688,6 +4688,20 @@
   const CODEX_NO_STOP = { subagent: 'A Codex subagent cannot be stopped from here.', pid: 'This Codex cannot stop it from here.' };
   const CLAUDE_NO_STOP = { subagent: 'This subagent cannot be stopped from here.', pid: 'This cannot be stopped from here.' };
   const WAKE_NOTE = 'Sent when the conversation is idle. Click one to read its prompt.';
+  /* The sections a Claude Code conversation's map adds, laid out and worded as Claude Code Plus draws them. */
+  const TASKS_NOTE = 'Commands, Monitors and other tasks Claude Code runs in the background for this conversation. A card\'s hover text is its whole title.';
+  const DETACHED_NOTE = 'This conversation, or a claude -p worker it started, left these commands running outside Claude Code: a shell or '
+    + 'script that outlasted the command that started it, or a program started with setsid. They keep the conversation\'s dot green. '
+    + 'A card\'s hover text is its whole command line.';
+  const WORKER_NOTE = 'claude -p sessions this conversation started that are still running, found from their session records. Each runs '
+    + 'in its own process and writes its output wherever the command that started it sent it.';
+  const BG_NOTE = 'Sessions this conversation started with claude --bg. Each runs in its own process; click one for its result and the '
+    + 'commands that reach it from a terminal.';
+  const SCHEDULED_NOTE = 'The interval is a floor on the wait, not a timetable: the prompt is delivered at the first idle moment after it comes '
+    + 'due, so a conversation that stays busy pushes it back. Click one to read it.';
+  const SUB_REPORT_NOTE = 'Click to read its report.';
+  const WORKER_STATE = { busy: 'running', shell: 'running a command', idle: 'idle' };
+  const SUB_ENDED = { done: 'finished', failed: 'failed', stopped: 'stopped' };
   const GOAL_NOTE = 'Codex starts another turn each time the conversation is idle, until the goal is done. Click it to read the goal.';
   const ACT_WORDS = { pause: 'Pause', resume: 'Resume', clear: 'Clear', remove: 'Remove' };
   const ACT_TIPS = {
@@ -4709,7 +4723,8 @@
   let mapTicker = null;
   const listOf = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
   const cutTo = (text, n) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
-  const entriesOf = (m) => (m ? [...listOf(m.subagents), ...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs), ...listOf(m.codexExec)] : []);
+  const entriesOf = (m) => (m ? [...listOf(m.subagents), ...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs), ...listOf(m.codexExec),
+    ...listOf(m.workers), ...listOf(m.sessions)] : []);
 
   /* The line under a card's title. Each part after the first starts with its own " · " (chat.css .map-sep). */
   function metaParts(meta, parts) {
@@ -4732,7 +4747,10 @@
     const c = meta.closest('.map-card');
     if (c) c.title = [c.dataset.note, meta.textContent].filter(Boolean).join('\n');
   }
-  function tickMap() { for (const meta of bgList.querySelectorAll('.map-meta[data-lead]')) fillMeta(meta); }
+  function tickMap() {
+    for (const meta of bgList.querySelectorAll('.map-meta[data-lead]')) fillMeta(meta);
+    for (const meta of bgList.querySelectorAll('.map-meta[data-ticked]')) if (typeof meta.parts === 'function') metaParts(meta, meta.parts());
+  }
 
   /* `dot` is working, background, waiting or stopped, as on the chat tab, or timer or idle for a wake-up and a goal;
      `meta` goes under the title; `tag` is the card's element, a div unless given. */
@@ -4774,7 +4792,8 @@
     } else if (stopping.has(e.key)) {
       b.disabled = true;
       b.title = 'Stopping…';
-    } else b.title = e.stop === 'engine' && (e.kind === 'command' || e.kind === 'subagent') ? ENGINE_STOP_TIP : STOP_TIP;
+    } else b.title = e.stop !== 'engine' ? STOP_TIP : e.kind === 'session' ? 'Runs claude stop on it.' : e.kind === 'worker'
+      ? 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.' : e.kind === 'detached' ? STOP_TIP : ENGINE_STOP_TIP;
     const acts = el('div', 'map-acts');
     acts.append(b);
     w.append(c, acts);
@@ -4795,23 +4814,101 @@
     if (row) c.dataset.item = row;
     return withStop(c, e);
   }
+  /* A subagent's card. One that ended with a report (Claude Code's background subagents) opens to show the report. A
+     Codex conversation's carry the dot and the time Codex Plus draws: green while it works, a green ring while only
+     work it started runs, red while it waits, none once it has stopped, and "active now" or "active 5m ago". */
   function subItem(e) {
+    const title = cutTo(e.title || 'Subagent', CMD_SHOWN);
+    const ago = (ms) => (KIT ? KIT.age(ms, hostNow()) : '');
+    if (e.ended) {
+      const parts = () => [SUB_ENDED[e.status] || 'finished', e.endMs > 0 ? `${ago(e.endMs) === 'now' ? 'just now' : `${ago(e.endMs)} ago`}` : ''].filter(Boolean);
+      const d = foldCard('subagent', e.status === 'failed' ? 'failed' : 'idle', title, parts, e.key, String(e.summary || ''));
+      const card = d.querySelector('.map-card');
+      card.title = [SUB_REPORT_NOTE, card.title].filter(Boolean).join('\n');
+      return d;
+    }
     const row = rowOf(e);
-    const c = mapCard('subagent', 'working', cutTo(e.title || 'Subagent', CMD_SHOWN), timedMeta([], e.startMs), row ? 'Click to show it in the conversation.' : '');
+    const meta = e.lastActiveMs > 0 ? tickedMeta(() => [C.activeText(e.lastActiveMs, ago)]) : timedMeta([], e.startMs);
+    const c = mapCard('subagent', e.dot || 'working', title, meta, row ? 'Click to show it in the conversation.' : '');
     if (row) c.dataset.item = row;
-    return withStop(c, e);
+    /* A Codex sub-agent that has stopped has nothing to stop. */
+    return e.dot === 'stopped' ? c : withStop(c, e);
   }
-  /* A card that opens to show `text` whole under it: the card is the summary of a details element, whose key keeps it
-     open across redraws. */
-  function foldCard(kind, dot, title, parts, key, text) {
+  /* A card's second line made by `parts()`, which tickMap() calls again as the times in it grow. */
+  function tickedMeta(parts) {
+    const meta = el('span', 'map-meta');
+    meta.parts = parts;
+    meta.dataset.ticked = '1';
+    metaParts(meta, parts());
+    return meta;
+  }
+  /* A card that opens to show `body` under it, a text whole or the nodes given: the card is the summary of a details
+     element, whose key keeps it open across redraws. `parts` is the second line's parts, or a function that makes them
+     again at each tick. */
+  function foldCard(kind, dot, title, parts, key, body) {
     const d = el('details', 'map-fold');
     d.dataset.key = key;
     if (unfolded.has(key)) d.open = true;
-    const meta = el('span', 'map-meta');
-    metaParts(meta, parts);
+    let meta;
+    if (typeof parts === 'function') meta = tickedMeta(parts);
+    else { meta = el('span', 'map-meta'); metaParts(meta, parts); }
     const c = mapCard(kind, dot, title, meta, '', 'summary');
     c.querySelector('.map-line').append(el('span', 'map-more', '▸'));
-    d.append(c, el('pre', 'map-full', text));
+    if (Array.isArray(body)) {
+      const box = el('div', 'map-body-of');
+      box.append(...body);
+      d.append(c, box);
+    } else d.append(c, el('pre', 'map-full', body));
+    return d;
+  }
+  /* A command a terminal reaches a claude --bg session with, as a button that copies it. */
+  function copyButton(text) {
+    const b = el('button', 'map-act map-copy', text);
+    b.type = 'button';
+    b.dataset.copy = text;
+    b.title = 'Copy to the clipboard';
+    return b;
+  }
+  /* A detached command the engine reported: its program and main arguments, its pid, when it started, and the
+     claude -p worker that left it. */
+  function detachedItem(e) {
+    const cmd = String(e.command || '');
+    const title = cutTo(String(e.title || '') || C.commandTitle(cmd), CMD_SHOWN) || '(command line not read)';
+    const lead = [`pid ${e.pid}`, e.byWorker ? `by worker ${String(e.byWorker).slice(0, 8)}` : ''].filter(Boolean);
+    return withStop(mapCard('detached', 'working', title, timedMeta(lead, e.startMs), cutTo(cmd, CMD_HOVER)), e);
+  }
+  function workerItem(e) {
+    const lead = ['claude -p', `pid ${e.pid}`, WORKER_STATE[e.state] || e.state || ''].filter(Boolean);
+    const note = [`Session ${e.sessionId || 'not known yet'}`, cutTo(String(e.command || ''), CMD_HOVER)].filter(Boolean).join('\n');
+    return withStop(mapCard('worker', e.state === 'idle' ? 'background' : 'working', cutTo(String(e.title || '') || 'claude -p', CMD_SHOWN), timedMeta(lead, e.startMs), note), e);
+  }
+  /* A claude --bg session: what it waits for, what it is doing, its result once ended, its task, and the two commands
+     that reach it from a terminal. One that ended stays, with how it ended. */
+  function sessionItem(s) {
+    const ago = (ms) => (KIT ? KIT.age(ms, hostNow()) : '');
+    const body = [];
+    if (s.needs) body.push(el('div', 'map-warn', `Waiting for you: ${s.needs}`));
+    if (!s.ended && s.detail) body.push(el('div', 'map-detail', s.detail));
+    if (s.ended) body.push(el('pre', 'map-full', s.result || 'No result was recorded.'));
+    if (s.task) {
+      const t = el('details', 'map-task');
+      t.append(el('summary', '', 'Task'), el('pre', 'map-full', s.task));
+      body.push(t);
+    }
+    const cmds = el('div', 'map-acts');
+    cmds.append(copyButton(`claude attach ${s.id}`), copyButton(`claude logs ${s.id}`));
+    body.push(cmds);
+    const d = foldCard('session', C.sessionDot(s), cutTo(String(s.title || '') || s.id, CMD_SHOWN), () => C.sessionMeta(s, ago), s.key, body);
+    return s.ended ? d : withStop(d, s);
+  }
+  /* A prompt the conversation scheduled: orange while it will be delivered, grey with the reason when it will not. */
+  function scheduledItem(x) {
+    const ago = (ms) => (KIT ? KIT.age(ms, hostNow()) : '');
+    const d = foldCard('scheduled', x.armed ? 'timer' : 'idle', cutTo(C.firstLine(x.prompt), CMD_SHOWN) || '(the prompt was not recorded)', () => C.scheduledMeta(x, ago), x.key,
+      String(x.prompt || ''));
+    const card = d.querySelector('.map-card');
+    card.title = [x.armed ? '' : x.durable ? 'Will not be delivered: no Claude Code runs in this project to deliver it.'
+      : 'Will not be delivered: the Claude Code process that scheduled it no longer runs.', [x.cron, x.id].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
     return d;
   }
   /* `card` with a button for each of `actions` under it, which ask the extension to do that to the entry `key`. */
@@ -4851,9 +4948,11 @@
     metaParts(meta, bits.length ? bits : [ME_STATE[me.dot] || '']);
     return mapCard('me', me.dot || 'stopped', me.title || 'This conversation', meta, '');
   }
-  function mapSection(cls, label, count, note, items) {
+  /* `cmd`, when given, goes before the label in a code font that keeps its case: "claude --bg SESSIONS". */
+  function mapSection(cls, label, count, note, items, cmd) {
     const s = el('div', `map-section ${cls}`);
     const hd = el('div', `map-head${count == null ? ' own' : ''}`);
+    if (cmd) hd.append(el('code', 'map-cmd', cmd));
     hd.append(el('span', 'map-label', label));
     if (count != null) hd.append(el('span', 'map-badge', String(count)));
     if (note) hd.title = note;
@@ -4875,22 +4974,52 @@
     top.append(el('h3', 'map-title', 'Agent map'), shut);
     const body = el('div', 'map-body');
     const subs = listOf(m.subagents);
-    /* On a Codex page the commands Codex still runs after their turn are its Background processes, as on Codex's
-       overview panel, each card with Stop all background terminals (codex-composer.js). */
-    const terminals = CX ? listOf(m.background).filter((e) => e.kind === 'command') : [];
-    const work = [...listOf(m.detached), ...listOf(m.background).filter((e) => !terminals.includes(e)), ...listOf(m.runs), ...listOf(m.codexExec)];
     const wakes = listOf(m.wakeups);
     body.append(mapSection('map-me', 'This conversation', null, '', [meItem(m)]));
     if (subs.length) body.append(mapSection('map-agents', 'Subagents', subs.length, SUBS_NOTE, subs.map(subItem)));
-    if (terminals.length) body.append(mapSection('map-terminals', 'Background processes', terminals.length, CX.TERMINALS_NOTE, terminals.map((e) => CX.withStopAll(workItem(e), e.key))));
-    if (work.length) body.append(mapSection('map-work', 'Work left running', work.length, WORK_NOTE, work.map(workItem)));
+    if (AGENT === 'Claude Code') {
+      /* As Claude Code Plus lays it out: the tasks Claude Code runs, the commands that left it, the scheduled prompts,
+         the claude -p workers, and the claude --bg sessions, newest first. */
+      const tasks = listOf(m.background), away = listOf(m.detached), sched = listOf(m.scheduled), workers = listOf(m.workers), bgs = listOf(m.sessions);
+      if (tasks.length) body.append(mapSection('map-work', 'Background tasks', tasks.length, TASKS_NOTE, tasks.map(workItem)));
+      if (away.length) body.append(mapSection('map-detached', 'Detached commands', away.length, DETACHED_NOTE, away.map((e) => (e.id ? detachedItem(e) : workItem(e)))));
+      if (sched.length) body.append(mapSection('map-scheduled', 'Scheduled prompts', sched.length, SCHEDULED_NOTE, sched.map(scheduledItem)));
+      if (workers.length) body.append(mapSection('map-workers', 'sessions', workers.length, WORKER_NOTE, workers.map(workerItem), 'claude -p'));
+      if (bgs.length) {
+        const by = {};
+        for (const s of bgs) { const w = C.SESSION_WORDS[s.state] || s.state; by[w] = (by[w] || 0) + 1; }
+        const now = Object.entries(by).map(([w, n]) => `${n} ${w}`).join(', ');
+        body.append(mapSection('map-sessions', 'sessions', bgs.length, `${BG_NOTE}${now ? ` Now ${now}.` : ''}`, bgs.slice().reverse().map(sessionItem), 'claude --bg'));
+      }
+    } else {
+      /* On a Codex page the commands Codex still runs after their turn are its Background processes, as on Codex's
+         overview panel, each card with Stop all background terminals (codex-composer.js). */
+      const terminals = CX ? listOf(m.background).filter((e) => e.kind === 'command') : [];
+      const work = [...listOf(m.detached), ...listOf(m.background).filter((e) => !terminals.includes(e)), ...listOf(m.runs), ...listOf(m.codexExec)];
+      if (terminals.length) body.append(mapSection('map-terminals', 'Background processes', terminals.length, CX.TERMINALS_NOTE, terminals.map((e) => CX.withStopAll(workItem(e), e.key))));
+      if (work.length) body.append(mapSection('map-work', 'Work left running', work.length, WORK_NOTE, work.map(workItem)));
+    }
     if (wakes.length) body.append(mapSection('map-wakeups', 'Wake-ups', wakes.length, WAKE_NOTE, wakes.map(wakeupItem)));
     if (m.goal && typeof m.goal === 'object') body.append(mapSection('map-goal', 'Goal', 1, GOAL_NOTE, [goalItem(m.goal)]));
     dlg.append(top, body);
     return dlg;
   }
+  /* The map as the page shows it: without the detached commands while agentTower.chat.detachedCommands is off (the
+     page part 'detachedCommands'), and without the claude --bg sessions and claude -p workers while
+     agentTower.chat.backgroundSessions is off, as Claude Code Plus's settings hide them; null when nothing is left. */
+  function shownMap(m) {
+    if (!m) return m;
+    const off = (document.body.dataset.off || '').split(' ');
+    const drop = [...(off.includes('detachedCommands') ? ['detached'] : []), ...(off.includes('backgroundSessions') ? ['sessions', 'workers'] : [])]
+      .filter((k) => listOf(m[k]).length);
+    if (!drop.length) return m;
+    const v = { ...m };
+    for (const k of drop) v[k] = [];
+    const rest = ['background', 'detached', 'runs', 'subagents', 'codexExec', 'workers', 'sessions', 'scheduled', 'wakeups'].some((k) => listOf(v[k]).length);
+    return rest || v.goal ? v : null;
+  }
   function drawMap() {
-    const m = agentMap;
+    const m = shownMap(agentMap);
     bgEl.hidden = !m;
     if (!m) {
       bgEl.open = false;
@@ -4899,7 +5028,7 @@
     }
     const dot = C.mapDot(m) || 'working';
     bgEl.dataset.dot = dot;
-    bgSum.textContent = C.mapSummary(m);
+    bgSum.textContent = C.mapSummary(m, AGENT);
     /* The whole line too, which a narrow pill cuts short. */
     bgSum.title = `${bgSum.textContent}\n${PILL_TITLE[dot]}`;
     const was = bgList.querySelector('.map-body');
@@ -4941,6 +5070,12 @@
       acting.add(key);
       for (const b of bgList.querySelectorAll('.map-act[data-act]')) if (b.dataset.key === key) b.disabled = true;
       api.postMessage({ type: 'mapAction', key, action: act.dataset.act });
+      return;
+    }
+    const copy = e.target.closest('.map-copy');
+    if (copy) {
+      api.postMessage({ type: 'copy', text: copy.dataset.copy || '' });
+      copy.title = 'Copied';
       return;
     }
     const stop = e.target.closest('.map-stop');
@@ -6856,6 +6991,8 @@
     } else if (m.type === 'parts') {
       /* chat.css hides each part named here (body[data-off]). */
       document.body.dataset.off = (Array.isArray(m.off) ? m.off : []).filter((k) => typeof k === 'string' && /^[A-Za-z]{1,40}$/.test(k)).join(' ');
+      /* The agent map leaves the detached commands out while that part is off. */
+      if (agentMap) drawMap();
       /* The figures are written again without those turned off; with the subagent filter off every row shows. */
       for (const e of nodes.values()) if (e.item && e.item.kind === 'figures' && e.el) P.figuresInto(e.el, e.item, partsOff());
       if (partsOff().includes('viewFilter') && subView !== 'all') { setSubView('all'); paintSubFilter([...nodes.values()]); }

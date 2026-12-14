@@ -3763,6 +3763,45 @@ button.ctx-compact {
   background: var(--vscode-descriptionForeground);
   opacity: 0.4;
 }
+/* A claude --bg session that was stopped, failed or died, and a subagent that failed. */
+.map-dot.dot-failed {
+  background: var(--vscode-errorForeground);
+}
+/* The command a section's heading starts with ("claude --bg"), in a code font that keeps its case. */
+.map-cmd {
+  margin-right: 0.4em;
+  font-family: var(--mono);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+/* Under a claude --bg session's card: what it waits for, what it is doing, its result and task, and the commands. */
+.map-body-of {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 300px;
+  max-width: 100%;
+  margin: 6px 0 2px;
+  padding-left: 14px;
+}
+.map-body-of > pre {
+  margin: 0;
+}
+.map-warn {
+  color: var(--vscode-editorWarning-foreground);
+  overflow-wrap: anywhere;
+}
+.map-detail {
+  overflow-wrap: anywhere;
+}
+.map-task > summary {
+  cursor: pointer;
+  color: var(--vscode-descriptionForeground);
+}
+.map-copy {
+  font-family: var(--mono);
+}
 /* A card that opens on a click to show its whole text under it: a wake-up's prompt, a goal's objective. */
 .map-fold {
   max-width: 100%;

@@ -156,8 +156,9 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
         if (next.claude && packed.claude) packed.claude.claudeSettings = next.claude.claudeSettings || null;
         return [];
       }
-      /* The Codex settings of the latest configure apply from the next conversation Codex opens; Claude Code's are
-         read at each notice. */
+      /* An engine's own settings of the latest configure: what it reads each time, such as whether a wake-up is sent or
+         a notice is given, follows them at once; what a conversation is loaded with, such as Codex's context window,
+         from the next conversation it opens. */
       if (next.codex && packed.codex) packed.codex.codexSettings = next.codex.codexSettings || null;
       if (next.claude && packed.claude) packed.claude.claudeSettings = next.claude.claudeSettings || null;
       const moved = [];

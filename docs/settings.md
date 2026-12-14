@@ -76,6 +76,8 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.subAgentTags` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.focusViewButton` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.viewFilter` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.detachedCommands` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.backgroundSessions` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chime` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chimeButton` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |

@@ -59,6 +59,8 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - The subagent filter under the message box shows all rows, only the main agent's (**Main**), or one subagent's.
 - Hover over or focus the context ring under the message box to see how much of the context window is in use and how much is left before the agent compacts on its own. **Compact now** compacts the conversation when its agent has a compact command.
 - A turn the agent began on its own starts with a line that names what began it: the background task that ended, the subagent that handed back its report, a scheduled prompt, or a message from another conversation.
+- A Claude Code conversation's Agent map has a section for each kind of work it left: **Background tasks**, **Detached commands** (Linux only), **Scheduled prompts**, `claude -p` sessions and `claude --bg` sessions. A `claude --bg` session stays after it ends; click its card for what it waits for, its result, its task, and the `claude attach` and `claude logs` commands. A background subagent that handed back its report stays too; click its card to read the report.
+- When `claude --bg` or `claude -p` stops because Claude Code hasn't trusted the folder, a notification offers **Trust Folder**. Trusting it records the answer in Claude Code's `.claude.json`, as answering Claude Code's own question does, and tells the conversation it can start the command again.
 
 ## Conversations in the background
 
@@ -188,6 +190,8 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.infoButton` | `true` | Shows the information button in the message box's toolbar |
 | `agentTower.chat.lowContextOutline` | `true` | Outlines the context meter once little of the context window is left |
 | `agentTower.chat.contextMeter` | `true` | Shows the context meter in the message box's toolbar, with its details on hover |
+| `agentTower.chat.detachedCommands` | `true` | Lists the commands a conversation left running detached in its agent map and counts them on the background pill |
+| `agentTower.chat.backgroundSessions` | `true` | Lists the `claude --bg` sessions and `claude -p` workers a Claude Code conversation started in its agent map and counts them on the background pill |
 | `agentTower.chat.chime` | `true` | Plays a short sound when a turn finishes or stops for you. A turn that a scheduled prompt or another conversation's message started, or that answered with only a quiet reply (a dash or `[[quiet]]`, which the page hides), finishes without one. The note button in the toolbar sets it |
 | `agentTower.chat.chimeButton` | `true` | Shows the note button in the toolbar that turns the chimes on and off |
 | `agentTower.chat.loadRestoredTabs` | `false` | After a reload, loads the conversations of the chat tabs behind the one in front too, instead of each one when you click its tab. Tabs with a message not yet sent or a reply you have not read are loaded either way, so that the reply keeps its envelope |

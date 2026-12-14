@@ -1,0 +1,135 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The page's side of a Claude Code conversation's agent map, laid out as Claude Code Plus draws it: the pill's words
+ * and dot (media/composer.js), the second lines of the claude --bg sessions' and the scheduled prompts' cards, the
+ * sections media/chat.js draws and the switch that leaves detached commands out; and the panel's side
+ * (src/ui/chat-panel.js): what the map holds for a conversation with stopBackground, and Stop on its entries.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const C = require('../../media/composer');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const map = (o) => ({ shown: true, me: { title: 'T', dot: 'stopped' }, background: [], detached: [], runs: [], subagents: [], ...o });
+const session = (o = {}) => ({ key: 'session:0:c00adc6b', kind: 'session', id: 'c00adc6b', title: 'bg', state: 'working', needs: '', tokens: 0, startMs: 1, ended: false, ...o });
+
+test("a Claude Code conversation's pill counts its work as Claude Code Plus does", () => {
+  const A = 'Claude Code';
+  assert.equal(C.mapSummary(map({ background: [{}, {}, {}] }), A), '3 tasks', 'a background command is a task');
+  assert.equal(C.mapSummary(map({ subagents: [{}], detached: [{}, {}], background: [{}] }), A), '1 agent · 2 detached · 1 task');
+  assert.equal(C.mapSummary(map({ background: [{}], detached: [{}], scheduled: [{}] }), A), '1 detached · 1 timer · 1 task');
+  assert.equal(C.mapSummary(map({ workers: [{}], sessions: [session(), session({ state: 'blocked' }), session({ ended: true, state: 'done' })] }), A),
+    '1 worker · 2 bg (1 waiting)', 'the sessions that run, one waiting for an answer; an ended one is not counted while others are');
+  assert.equal(C.mapSummary(map({ sessions: [session({ needs: 'approve Write: x' })] }), A), '1 bg (1 waiting)', 'one that waits on a permission prompt waits too');
+  assert.equal(C.mapSummary(map({ sessions: [session({ ended: true, state: 'done' }), session({ ended: true, state: 'stopped' })] }), A), '2 bg done',
+    'ended sessions are named when nothing else is');
+  assert.equal(C.mapSummary(map({ subagents: [{ ended: true, status: 'done', summary: 'R' }] }), A), '1 agent done');
+  assert.equal(C.mapSummary(map({ subagents: [{}], background: [{}] })), '1 subagent · 1 command', "OpenCode's words are as before");
+});
+
+test("a Codex conversation's pill counts all the subagents Codex keeps as agents, as Codex Plus does", () => {
+  assert.equal(C.mapSummary(map({ subagents: [{ dot: 'working' }, { dot: 'stopped' }] }), 'Codex'), '2 agents');
+  assert.equal(C.mapSummary(map({ subagents: [{ dot: 'stopped' }], background: [{}] }), 'Codex'), '1 agent · 1 command');
+});
+
+test('the pill\'s dot: ended work runs nothing, a scheduled prompt that will be delivered is orange', () => {
+  assert.equal(C.mapDot(map({ sessions: [session()] })), 'working');
+  assert.equal(C.mapDot(map({ workers: [{}] })), 'working');
+  assert.equal(C.mapDot(map({ sessions: [session({ ended: true, state: 'done' })] })), 'idle');
+  assert.equal(C.mapDot(map({ subagents: [{ ended: true, status: 'done' }] })), 'idle');
+  assert.equal(C.mapDot(map({ subagents: [{ dot: 'stopped' }] })), 'idle', "a Codex subagent that has stopped");
+  assert.equal(C.mapDot(map({ subagents: [{ dot: 'background' }] })), 'working', 'one whose own command still runs');
+  assert.equal(C.mapDot(map({ scheduled: [{ armed: true }] })), 'timer');
+  assert.equal(C.mapDot(map({ scheduled: [{ armed: false }] })), 'idle', 'one that will not be delivered');
+});
+
+test("the second lines of a claude --bg session's, a scheduled prompt's and a Codex subagent's card", () => {
+  const ago = () => '3m';
+  assert.deepEqual(C.sessionMeta(session({ tokens: 1306 }), ago), ['running', 'for 3m', '1k tokens', 'c00adc6b']);
+  assert.deepEqual(C.sessionMeta(session({ tokens: 306 }), () => 'now'), ['running', 'just started', '306 tokens', 'c00adc6b']);
+  assert.deepEqual(C.sessionMeta(session({ needs: 'approve Write: notes.txt' }), ago), ['waiting for you', 'for 3m', 'c00adc6b']);
+  assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'stopped', endMs: 5, costUsd: 0.0557 }), ago), ['stopped', '3m ago', '$0.06', 'c00adc6b']);
+  assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'done', endMs: 5, costUsd: null }), () => 'now'), ['done', 'just now', 'c00adc6b'], 'no cost until it is known');
+  assert.deepEqual(['working', 'blocked', 'done', 'stopped', 'failed', 'died'].map((s) => C.sessionDot(session({ state: s, ended: !['working', 'blocked'].includes(s) }))),
+    ['working', 'timer', 'idle', 'failed', 'failed', 'failed']);
+  assert.equal(C.sessionDot(session({ needs: 'approve' })), 'timer');
+  assert.deepEqual(C.scheduledMeta({ cron: '*/5 * * * *', firedMs: 9 }, ago), ['every 5 min', 'last fired 3m ago']);
+  assert.deepEqual(C.scheduledMeta({ cron: '42 4 14 12 *', firedMs: 0 }, ago), ['42 4 14 12 *', 'never fired'], 'an expression it cannot read is shown as written');
+  assert.deepEqual(['*/20 * * * *', '7 * * * *', '30 9 * * *', '7,27,47 * * * *', '5,25,40 * * * *', '5,5 * * * *'].map(C.cronText),
+    ['every 20 min', 'hourly at :07', 'daily at 9:30', 'every 20 min', 'hourly at :05, :25, :40', '5,5 * * * *'], 'a list of minutes is a gap only when every gap matches');
+  assert.equal(C.activeText(5, () => 'now'), 'active now');
+  assert.equal(C.activeText(5, () => '4m'), 'active 4m ago');
+  assert.equal(C.activeText(0, () => 'now'), '');
+});
+
+test('the page draws Claude Code\'s sections in Claude Code Plus\'s order, and Codex and OpenCode keep theirs', () => {
+  const order = ["'map-agents', 'Subagents'", "'map-work', 'Background tasks'", "'map-detached', 'Detached commands'", "'map-scheduled', 'Scheduled prompts'",
+    "'map-workers', 'sessions'", "'map-sessions', 'sessions'"];
+  const at = order.map((s) => PAGE.indexOf(s));
+  assert.ok(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), `in order: ${order.join(', ')}`);
+  assert.match(PAGE, /workers\.map\(workerItem\), 'claude -p'\)\);/);
+  assert.match(PAGE, /bgs\.slice\(\)\.reverse\(\)\.map\(sessionItem\), 'claude --bg'\)\);/, 'the sessions newest first');
+  assert.match(PAGE, /\} else \{\n[\s\S]{0,600}?const work = \[\.\.\.listOf\(m\.detached\), \.\.\.listOf\(m\.background\)(?:\.filter\(\(e\) => !terminals\.includes\(e\)\))?, \.\.\.listOf\(m\.runs\), \.\.\.listOf\(m\.codexExec\)\];/,
+    'the other agents keep Work left running, a Codex page with its Background processes apart');
+  assert.match(PAGE, /bgSum\.textContent = C\.mapSummary\(m, AGENT\);/);
+  assert.match(PAGE, /copyButton\(`claude attach \$\{s\.id\}`\), copyButton\(`claude logs \$\{s\.id\}`\)/, 'a session\'s card gives the commands that reach it');
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: copy\.dataset\.copy \|\| '' \}\);/);
+  assert.match(PAGE, /if \(e\.ended\) \{[\s\S]{0,400}foldCard\('subagent'[\s\S]{0,120}String\(e\.summary \|\| ''\)\);/, 'a subagent that ended opens to its report');
+  assert.match(PAGE, /for \(const meta of bgList\.querySelectorAll\('\.map-meta\[data-ticked\]'\)\) if \(typeof meta\.parts === 'function'\) metaParts\(meta, meta\.parts\(\)\);/,
+    'the times on a session\'s, a scheduled prompt\'s and a sub-agent\'s card are written again while the map is open');
+  assert.match(PAGE, /\(\) => C\.sessionMeta\(s, ago\)/);
+  assert.match(PAGE, /\(\) => C\.scheduledMeta\(x, ago\)/);
+  assert.match(PAGE, /return e\.dot === 'stopped' \? c : withStop\(c, e\);/, 'a Codex sub-agent that has stopped has no Stop button');
+  assert.match(CSS, /\.map-dot\.dot-failed \{\n\s+background: var\(--vscode-errorForeground\);/);
+  assert.match(CSS, /\.map-cmd \{[^}]*font-family: var\(--mono\);/);
+});
+
+test('with agentTower.chat.detachedCommands or backgroundSessions off the page leaves those out, and draws the map again when a setting changes', () => {
+  assert.match(PAGE, /off\.includes\('detachedCommands'\) \? \['detached'\] : \[\]\), \.\.\.\(off\.includes\('backgroundSessions'\) \? \['sessions', 'workers'\] : \[\]\)/);
+  assert.match(PAGE, /const m = shownMap\(agentMap\);/);
+  assert.match(PAGE, /document\.body\.dataset\.off = [^\n]+\n[^\n]*\n\s+if \(agentMap\) drawMap\(\);/);
+});
+
+/* The panel with a Claude Code conversation: it stops its own work (stopBackground). */
+function claudePanel(snapshot) {
+  const stopped = [];
+  const conv = {
+    id: '3f2b6c1e-0000-4000-8000-00000000000a', engine: 'claude', on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {}, options: () => [],
+    attachments: () => ({ images: true, files: false, selection: false }), dispose() {},
+    stopBackground: async (id) => { stopped.push(id); return { ok: true, said: '' }; },
+  };
+  const vscode = createFakeVscode();
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond() {}, snapshot: () => snapshot,
+    stop: (work) => conv.stopBackground(work.id), signals: true });
+  return { panel, chat, stopped };
+}
+const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+
+test('the panel sends the map with the sections and the Stop of each entry, and Stop on a session or a worker goes to the engine by its id', async () => {
+  const { panel, chat, stopped } = claudePanel({ sessionId: 's', title: 'Build', activity: 'background', background: [
+    { kind: 'session', id: 'c00adc6b', title: 'bg', pid: 0, since: 10, state: 'working', tokens: 5 },
+    { kind: 'worker', id: 'worker:5a0b', title: 'nightly', pid: 92038, since: 9, command: 'claude -p go', sessionId: '5a0b', state: 'busy' },
+    { kind: 'detached', id: 'detached:777:1', title: 'sleep 75', pid: 777, since: 8, command: 'sleep 75' },
+  ], ended: [{ kind: 'session', id: 'aa11bb22', title: 'done one', pid: 0, since: 1, state: 'done', result: 'OK', endedAt: 5 }],
+  scheduled: [{ id: '401c2133', prompt: 'Say hi', cron: '*/5 * * * *', armed: true }] });
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  const m = panel.posted.filter((x) => x.type === 'agentMap').pop();
+  assert.deepEqual([m.sessions.map((s) => [s.id, s.stop]), m.workers.map((w) => w.stop), m.detached.map((d) => d.stop), m.scheduled.map((x) => x.key)],
+    [[['aa11bb22', ''], ['c00adc6b', 'engine']], ['engine'], ['engine'], ['scheduled:401c2133']]);
+  for (const key of ['session:0:c00adc6b', 'worker:92038:worker:5a0b', 'detached:777:detached:777:1', 'session:0:aa11bb22']) panel.fromPage({ type: 'stopWork', key });
+  await settle();
+  assert.deepEqual(stopped, ['c00adc6b', 'worker:5a0b', 'detached:777:1'], 'an ended session has nothing to stop');
+  chat.dispose();
+});

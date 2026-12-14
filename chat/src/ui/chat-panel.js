@@ -74,13 +74,13 @@
  *              (mapExtras.engine) and, for one whose conversation has stopBackground(), its commands and subagents
  *   signals    optional boolean: whether `stop` can stop processes by signal on this system; without it, whether `stop`
  *              is given
- *   mapExtras  { engine, goal(), wakeups(), act(entry, action), onDidChange(fn) }: what the conversation's engine adds
- *              to its agent map (src/host/codex-map.js for Codex). `engine` true makes `stop` get the work the engine
- *              stops itself; goal() and wakeups() give the goal and wake-ups the map shows; act() does a goal's
- *              'pause', 'resume' or 'clear', or a wake-up's 'remove', when the page sends 'mapAction' { key, action },
- *              and the page gets 'mapAction' { key, action, ok } back, an error's message going to the user;
- *              onDidChange(fn) calls fn('work') when the work that left the agent changed, which is looked for again,
- *              and fn() when the goal or a wake-up did
+ *   mapExtras  { engine, goal(), wakeups(), subagents(), act(entry, action), onDidChange(fn) }: what the conversation's
+ *              engine adds to its agent map (src/host/codex-map.js for Codex). `engine` true makes `stop` get the work the
+ *              engine stops itself; goal(), wakeups() and subagents() give the goal, wake-ups and subagents the map
+ *              shows; act() does a goal's 'pause', 'resume' or 'clear', or a wake-up's 'remove', when the page sends
+ *              'mapAction' { key, action }, and the page gets 'mapAction' { key, action, ok } back, an error's message
+ *              going to the user; onDidChange(fn) calls fn('work') when the work that left the agent changed, which is
+ *              looked for again, and fn() when the goal, a wake-up or a subagent did
  *   readRange  (path, startLine, endLine) => text or null: lines of a file named with @<path>#L.. in a message
  *   foldLines  () => the agentTower.chat.foldedMessageLines setting, how many lines of a long message of the user's or a
  *              supervisor's the page shows before it folds the rest; postFold() sends it to the page as 'fold' { lines }
@@ -219,6 +219,9 @@ const PAUSED_ASK = Object.freeze({ title: 'Send message?', detail: 'The queue is
 /* How often the agent map asks an engine in the conversation host for its goal and wake-ups again, besides when they
    change. */
 const MAP_ASK_MS = 5000;
+/* The notice when a page still lacks a script after it was built again (src/ui/page-rebuild.js). */
+const PAGE_DID_NOT_LOAD = 'The chat page couldn’t load. Reload the window to try again.';
+const RELOAD_WINDOW = 'Reload Window';
 const codexMentions = require('../host/codex-composer').mentionsOf;
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
@@ -505,11 +508,18 @@ class ChatPanel {
     };
     const build = () => this.html(webview, mdDir, iconDir, hlDir);
     const log = typeof opts.log === 'function' ? opts.log : null;
+    this.logLine = (line) => { try { if (log) log(line); } catch (_) { /* not logged */ } };
     const who = typeof this.conversation.id === 'string' && this.conversation.id ? ` of ${this.conversation.id}` : '';
     this.rebuild = pageRebuild.create({
       webview, build,
       onBuild: () => { this.ready = false; },
       log: (line) => { try { if (log) log(`the chat page${who} ${line}`); } catch (_) { /* not logged */ } },
+      /* As Claude Code's panel says it couldn't load: the page looks whole but will never work. */
+      gaveUp: () => {
+        if (this.disposed) return;
+        Promise.resolve(noticeTime.warning(vscode, PAGE_DID_NOT_LOAD, RELOAD_WINDOW))
+          .then((pick) => (pick === RELOAD_WINDOW ? vscode.commands.executeCommand('workbench.action.reloadWindow') : undefined)).catch(() => {});
+      },
     });
     webview.html = build();
 
@@ -802,7 +812,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     const own = this.conversation && typeof this.conversation.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : false;
     const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
     const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
-      goal: extra('goal', null), wakeups: extra('wakeups', []) });
+      goal: extra('goal', null), wakeups: extra('wakeups', []), subagents: extra('subagents', null) });
     const key = JSON.stringify(map);
     if (key === this.mapKey) return;
     this.mapKey = key;
@@ -830,7 +840,12 @@ ${hl}<script src="${media('kit.js')}"></script>
       const was = JSON.stringify(kept());
       this.mapKept[name] = got == null ? fallback : got;
       if (JSON.stringify(this.mapKept[name]) !== was) this.postMap();
-    }, () => { this.mapAskedAt[name] = Date.now(); });
+    }, (e) => {
+      this.mapAskedAt[name] = Date.now();
+      /* Said once for each part of the map, so that a map that never shows it can be told from one with nothing in it. */
+      if (!this.mapFailed) this.mapFailed = new Set();
+      if (!this.mapFailed.has(name) && typeof this.logLine === 'function') { this.mapFailed.add(name); this.logLine(`the agent map's ${name} could not be read: ${(e && e.message) || e}`); }
+    });
     return kept();
   }
 

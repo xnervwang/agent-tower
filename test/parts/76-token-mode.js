@@ -13,7 +13,7 @@ const { CLAUDE } = require('../boot');
 
 const MODES = ['interface', 'essential', 'all', 'custom'];
 /* The feature settings, all of them Agent Tower's own chat pages': a time-zone setting for each agent, wake-ups and
-   detached-command notices for Codex conversations, and detached-command notices for Claude Code conversations. */
+   detached-command notices for Codex conversations, and the notices about background work for Claude Code ones. */
 const CHAT_KEYS = ['agentTower.chat.workPlan', 'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.tellClaudeYourTimeZone',
   'agentTower.chat.tellCodexYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
   'agentTower.chat.claude.detachedEndNotices'];
@@ -90,8 +90,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       essential: [true, true, false, false, false],
       all: [true, true, true, true, true],
     };
-    /* The chat pages have the five features, with a time-zone setting for each of the three agents and a
-       detached-command notices setting for Codex and for Claude Code. */
+    /* The chat pages have the five features, with a time-zone setting for each of the three agents, a
+       detached-command notices setting for Codex and one for the notices about background work in Claude Code. */
     const chatWant = (w) => [w[0], w[1], w[1], w[1], w[2], w[3], w[4], w[4]];
     for (const mode of ['interface', 'essential', 'all']) {
       const { vscode } = settings({ 'agentTower.tokenMode': mode, ...Object.fromEntries(CHAT_KEYS.map((k) => [k, mode === 'all' ? false : true])) });

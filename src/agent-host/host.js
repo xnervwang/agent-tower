@@ -41,8 +41,10 @@
  *   listSessions { opts }                 SessionInfo[] with each row's engine; opts.folders, the window's folders
  *   createSession { cwd, opts }, open { id, cwd, folders? }
  *                                         a record: { key, id, engine, epoch, seq, snap }
- *   attach { key, since, epoch }          { epoch, seq, snap, full, events }: with full, every event so far as plain
- *                                         events; otherwise [{ seq, ev }] after `since`
+ *   attach { key, since, epoch }          { epoch, seq, snap, full, events, pending, work }: with full, every event so
+ *                                         far as plain events; otherwise [{ seq, ev }] after `since`. `work`: the latest
+ *                                         event of each background command, subagent and the like still running, and
+ *                                         the latest pending event
  *   detach { key }
  *   send { key, text, extra, op }         { end }: the turnEnd once the turn is over. A second send with the same `op`
  *                                         gets the first one's answer instead of sending again
@@ -362,15 +364,20 @@ function createHost(deps) {
     }
   }
 
+  /* `rec.work` keeps the latest event of each piece of work that still runs, and the latest pending event, whole: a
+     window that attaches gets them (attach's `work`), as no later event repeats them and a reload of the conversation
+     starts its ring again from the engine's record. */
   function track(rec, ev) {
     if (ev.type === 'background') {
       const k = `command:${ev.id}`;
-      if (ev.status === 'running') rec.background.set(k, { kind: 'command', label: String(ev.title || '') });
-      else rec.background.delete(k);
+      if (ev.status === 'running') { rec.background.set(k, { kind: 'command', label: String(ev.title || '') }); rec.work.set(k, ev); } else { rec.background.delete(k); rec.work.delete(k); }
     } else if (ev.type === 'subagent') {
       const k = `subagent:${ev.childId}`;
-      if (ev.status === 'running') { if (!rec.background.has(k) || ev.title) rec.background.set(k, { kind: 'subagent', label: String(ev.title || (rec.background.get(k) || {}).label || '') }); } else rec.background.delete(k);
-    } else if (ev.type === 'pending') rec.pending = pendingItems(ev);
+      if (ev.status === 'running') {
+        if (!rec.background.has(k) || ev.title) rec.background.set(k, { kind: 'subagent', label: String(ev.title || (rec.background.get(k) || {}).label || '') });
+        rec.work.set(k, ev);
+      } else { rec.background.delete(k); rec.work.delete(k); }
+    } else if (ev.type === 'pending') { rec.pending = pendingItems(ev); rec.work.set('pending', ev); }
   }
 
   function onEvent(rec, ev) {
@@ -408,7 +415,7 @@ function createHost(deps) {
       ring = createRing({ maxBytes: ringBytes, base });
       writer = journal.start(key, { engine, id, cwd: conv.cwd, epoch, base });
     }
-    const rec = { key, id, engine, conv, epoch, ring, journal: writer, clients: new Set(), background: new Map(),
+    const rec = { key, id, engine, conv, epoch, ring, journal: writer, clients: new Set(), background: new Map(), work: new Map(),
       pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {} };
     /* What the history says still runs counts as background work until an event says otherwise. */
     for (const ev of base) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) track(rec, ev);
@@ -660,7 +667,8 @@ function createHost(deps) {
       const tail = same && since > 0 ? rec.ring.since(since) : null;
       /* The windows already attached hear of a change first; this one gets the snap with its answer. */
       pushSnap(rec);
-      const out = { epoch: rec.epoch, seq: rec.ring.seq, snap: snapOf(rec), full: !tail, events: tail || rec.ring.all(), pending: rec.journal.pending().open };
+      const out = { epoch: rec.epoch, seq: rec.ring.seq, snap: snapOf(rec), full: !tail, events: tail || rec.ring.all(), pending: rec.journal.pending().open,
+        work: [...rec.work.values()] };
       rec.clients.add(c);
       c.records.add(rec);
       noteState(rec);

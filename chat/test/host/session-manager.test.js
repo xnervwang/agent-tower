@@ -627,3 +627,142 @@ test('a conversation opened while it waits for the answer to its reply\'s questi
   assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'question', afterTurn: true });
   assert.deepStrictEqual(manager.snapshot(B).waitingFor, { kind: 'question' }, 'one whose engine says nothing waits in its turn');
 });
+
+test('Claude Code\'s detached commands, workers and claude --bg sessions keep their kind and what the map shows of them', async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  const c = made[0];
+  c.fire({ type: 'turnStart', turnId: 't1', at: 100 });
+  c.fire({ type: 'background', id: 'detached:65166:900', kind: 'detached', title: 'python3 job.py', command: 'python3 /tmp/job.py --fast', pid: 65166, startedAt: 90,
+    status: 'running', ran: true, byWorker: '580756f7-0000-4000-8000-000000000001', at: 110 });
+  c.fire({ type: 'background', id: 'worker:5a0b', kind: 'worker', title: 'nightly', command: 'claude -p "go"', sessionId: '5a0b0000-0000-4000-8000-000000000002', pid: 92038,
+    startedAt: 95, state: 'busy', status: 'running', at: 111 });
+  c.fire({ type: 'background', id: 'c00adc6b', kind: 'session', title: 'bg2 sleep 600 test', status: 'running', state: 'working', startedAt: 99,
+    task: 'sleep 600, then say done', detail: 'sleep 600 running', tokens: 306, at: 112 });
+  c.fire({ type: 'turnEnd', reason: 'endTurn', at: 120 });
+  const s = manager.snapshot(A);
+  assert.strictEqual(s.activity, 'background');
+  assert.deepStrictEqual(s.background, [
+    { kind: 'detached', id: 'detached:65166:900', title: 'python3 job.py', pid: 65166, since: 90, command: 'python3 /tmp/job.py --fast', byWorker: '580756f7-0000-4000-8000-000000000001' },
+    { kind: 'worker', id: 'worker:5a0b', title: 'nightly', pid: 92038, since: 95, command: 'claude -p "go"', sessionId: '5a0b0000-0000-4000-8000-000000000002', state: 'busy' },
+    { kind: 'session', id: 'c00adc6b', title: 'bg2 sleep 600 test', pid: 0, since: 99, state: 'working', detail: 'sleep 600 running', task: 'sleep 600, then say done', tokens: 306 },
+  ], 'each with its own kind and its start, not the moment it was first heard of');
+  assert.strictEqual('ended' in s, false, 'nothing has ended yet');
+  c.fire({ type: 'background', id: 'detached:65166:900', kind: 'detached', title: 'python3 job.py', pid: 65166, status: 'done', outcome: 'ended', at: 130 });
+  c.fire({ type: 'background', id: 'worker:5a0b', kind: 'worker', title: 'nightly', pid: 92038, status: 'done', outcome: 'stopped', at: 131 });
+  c.fire({ type: 'background', id: 'c00adc6b', kind: 'session', title: 'bg2 sleep 600 test', status: 'done', state: 'stopped', outcome: 'stopped',
+    result: 'Stopped.', endedAt: 140, costUsd: 0.0557, at: 141 });
+  const t = manager.snapshot(A);
+  assert.deepStrictEqual([t.activity, t.background], ['stopped', []], 'once all have ended nothing runs');
+  assert.deepStrictEqual(t.ended, [{ kind: 'session', id: 'c00adc6b', title: 'bg2 sleep 600 test', pid: 0, since: 99, state: 'stopped', result: 'Stopped.',
+    outcome: 'stopped', costUsd: 0.0557, endedAt: 140 }], 'the claude --bg session stays with how it ended; the command and the worker are gone');
+  c.fire({ type: 'background', id: 'c00adc6b', kind: 'session', title: 'bg2 sleep 600 test', status: 'done', state: 'stopped', outcome: 'stopped', endedAt: 140, costUsd: 0.06, at: 150 });
+  assert.deepStrictEqual(manager.snapshot(A).ended.map((b) => b.costUsd), [0.06], 'a later event of an ended session updates it in place');
+});
+
+test('a session that ends without having been heard of running is kept too, and at most twenty are', async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  const c = made[0];
+  for (let i = 0; i < 25; i++) {
+    c.fire({ type: 'background', id: `0000${String(i).padStart(4, '0')}`, kind: 'session', title: `s${i}`, status: 'done', state: 'done', result: `R${i}`, at: 100 + i });
+  }
+  const ended = manager.snapshot(A).ended;
+  assert.deepStrictEqual([ended.length, ended[0].title, ended[19].title, ended[19].state], [20, 's5', 's24', 'done'], 'the newest twenty, oldest first');
+  assert.strictEqual(manager.snapshot(A).activity, 'stopped', 'an ended session runs nothing');
+});
+
+test('a background subagent that hands back a report stays with it; one without a report goes, as before', async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  const c = made[0];
+  c.fire({ type: 'turnStart', turnId: 't1', at: 100 });
+  c.fire({ type: 'subagent', childId: 'toolu_1', title: 'Look for the bug', status: 'running', toolId: 'toolu_1', at: 110 });
+  c.fire({ type: 'subagent', childId: 'toolu_2', title: 'Count files', status: 'running', toolId: 'toolu_2', at: 111 });
+  c.fire({ type: 'turnEnd', reason: 'endTurn', at: 120 });
+  c.fire({ type: 'subagent', childId: 'toolu_1', title: 'Look for the bug', status: 'done', toolId: 'toolu_1', summary: 'REPORT-OK\nThe bug is in parse().', at: 130 });
+  c.fire({ type: 'subagent', childId: 'toolu_2', title: 'Count files', status: 'done', toolId: 'toolu_2', at: 131 });
+  const s = manager.snapshot(A);
+  assert.deepStrictEqual([s.activity, s.background], ['stopped', []]);
+  assert.deepStrictEqual(s.ended, [{ kind: 'subagent', id: 'toolu_1', title: 'Look for the bug', pid: 0, since: 110, status: 'done', summary: 'REPORT-OK\nThe bug is in parse().', endedAt: 130 }]);
+});
+
+test('the prompts a conversation scheduled are kept from its pending events; other pending items are not, and an unchanged list is not announced', async () => {
+  const { manager, made, changes } = setup();
+  await manager.open(A);
+  const c = made[0];
+  changes.length = 0;
+  c.fire({ type: 'pending', items: [{ kind: 'command', label: 'npm test' }, { kind: 'wakeUp', until: 9000, label: 'Wake-up' }] });
+  assert.deepStrictEqual([changes, 'scheduled' in manager.snapshot(A)], [[], false], 'no scheduled prompt: nothing to keep, nothing announced');
+  const timer = { kind: 'timer', until: 7000, label: 'Say DURABLE-PING', id: '401c2133', prompt: 'Say DURABLE-PING\nand stop', cron: '42 4 14 12 *', recurring: false,
+    durable: true, firedAt: 0, armed: true };
+  c.fire({ type: 'pending', items: [{ kind: 'command', label: 'npm test' }, timer, { kind: 'loop', label: 'no id', prompt: 'x' }] });
+  assert.deepStrictEqual(manager.snapshot(A).scheduled, [{ id: '401c2133', prompt: 'Say DURABLE-PING\nand stop', label: 'Say DURABLE-PING', cron: '42 4 14 12 *',
+    recurring: false, durable: true, until: 7000, firedAt: 0, armed: true }]);
+  assert.deepStrictEqual(changes, [A]);
+  c.fire({ type: 'pending', items: [timer] });
+  assert.deepStrictEqual(changes, [A], 'the same list again is not announced');
+  assert.strictEqual(manager.snapshot(A).activity, 'stopped', 'a scheduled prompt runs nothing until it is due');
+  c.fire({ type: 'pending', items: [] });
+  assert.strictEqual('scheduled' in manager.snapshot(A), false, 'and an empty list leaves none');
+});
+
+test("a turn a Codex wake-up starts is not the user's, and gives no title", async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  const c = made[0];
+  c.fire({ type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything it said]\nCheck the build.', at: 10 });
+  c.fire({ type: 'turnStart', turnId: 't1', at: 11 });
+  c.fire({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 20 });
+  const s = manager.snapshot(A);
+  assert.deepStrictEqual([s.lastTurnByUser, s.lastUserAt, s.named], [false, 0, false]);
+  c.fire({ type: 'turnStart', turnId: 't2', at: 30 });
+  c.fire({ type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything it said]\nAgain.', at: 31 });
+  c.fire({ type: 'userMessage', text: 'And mine.', at: 32 });
+  c.fire({ type: 'turnEnd', turnId: 't2', reason: 'endTurn', at: 40 });
+  assert.deepStrictEqual(['lastTurnByUser' in manager.snapshot(A), manager.snapshot(A).lastUserAt], [false, 32], 'a turn in which the user also wrote is the user\'s');
+});
+
+test('a Claude Code conversation opened again takes the work it left running from the events the host gave so far; others do not', async () => {
+  const saved = { events: [
+    { type: 'turnStart', turnId: 't1', at: 10 },
+    { type: 'background', id: 'detached:65166:900', kind: 'detached', title: 'python3 job.py', command: 'python3 job.py', pid: 65166, startedAt: 9, status: 'running', at: 11 },
+    { type: 'background', id: 'call_1', kind: 'shell', title: 'sleep 600', status: 'running', at: 12 },
+    { type: 'background', id: 'call_2', kind: 'shell', title: 'npm test', status: 'running', at: 13 },
+    { type: 'background', id: 'call_2', kind: 'shell', title: 'npm test', status: 'done', at: 14 },
+    { type: 'pending', items: [{ kind: 'timer', id: '401c2133', prompt: 'Say hi', cron: '1 2 3 4 *', armed: true }] },
+    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 20 },
+  ] };
+  const make = (engine) => {
+    const manager = createSessionManager({
+      info: async (id) => ({ id, cwd: '/w', status: 'idle' }),
+      makeConversation: async ({ id }) => { const c = fakeConversation(); c.id = id; c.engine = engine; c.saved = saved; return c; },
+      now: () => 5000,
+    });
+    return manager;
+  };
+  const claude = make('claude');
+  await claude.open(A);
+  const s = claude.snapshot(A);
+  assert.deepStrictEqual([s.activity, s.background.map((b) => b.id), s.scheduled.map((x) => x.id)], ['background', ['detached:65166:900', 'call_1'], ['401c2133']],
+    'the running ones, not the one that ended, and the scheduled prompt');
+  assert.strictEqual(s.lastActiveAt, 5000, 'nothing else of the earlier turns is taken');
+  const codex = make('codex');
+  await codex.open(A);
+  assert.deepStrictEqual([codex.snapshot(A).activity, codex.snapshot(A).background], ['stopped', []], 'a Codex conversation is left as it was');
+});
+
+test("the host's own account of the work left running, where it gives one, is taken over the events it gave", async () => {
+  const saved = { events: [{ type: 'background', id: 'call_old', kind: 'shell', title: 'gone since', status: 'running', at: 11 }] };
+  const work = [{ type: 'background', id: 'detached:901:1', kind: 'detached', title: 'sleep 900', command: 'sleep 900', pid: 901, startedAt: 7, status: 'running', at: 12 },
+    { type: 'pending', items: [{ kind: 'timer', id: 'aa', prompt: 'p', cron: '1 2 3 4 *', armed: false }] }];
+  const manager = createSessionManager({
+    info: async (id) => ({ id, cwd: '/w', status: 'idle' }),
+    makeConversation: async ({ id }) => { const c = fakeConversation(); c.id = id; c.engine = 'claude'; c.saved = saved; c.workLeft = () => work; return c; },
+    now: () => 5000,
+  });
+  await manager.open(A);
+  const s = manager.snapshot(A);
+  assert.deepStrictEqual([s.background.map((b) => b.id), s.scheduled.map((x) => x.id)], [['detached:901:1'], ['aa']],
+    'what the host keeps, not a command whose end the reloaded events lost');
+});

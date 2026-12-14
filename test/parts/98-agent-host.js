@@ -147,13 +147,21 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq(host.records.has(`opencode:${c3.id}`), true, 'a conversation with a pending timer stays open past the idle time');
     const c3b = await w2.session(c3.id);
     await c3b.history();
+    eq(c3b.workLeft().map((e) => [e.type, (e.items || []).length]), [['pending', 1]],
+      "a window that opens it again gets the work it left as the host keeps it: here its latest pending event");
+    await c3b.send('leave');
+    /* Reading the whole history attaches again, as a reloaded window does. */
+    await c3b.history();
+    eq(c3b.workLeft().map((e) => (e.type === 'background' ? `${e.kind}:${e.status}` : e.type)), ['pending', 'detached:running'],
+      'and the latest event of each piece still running, not of one that ended');
+    await c3b.send('unleave');
     await c3b.send('unpend');
     c3b.dispose();
     const closed = await until(() => !host.records.has(`opencode:${c3.id}`), 3000);
     eq(!!closed, true, 'once its pending list is empty and no window shows it, it is closed after the idle time');
     eq(fake.live.has(c3.id), false, 'closing it disposes the engine\'s conversation');
     const c3c = await w2.session(c3.id);
-    eq((await c3c.history()).filter((e) => e.type === 'turnEnd').length, 2, 'and it opens again from the engine\'s record');
+    eq((await c3c.history()).filter((e) => e.type === 'turnEnd').length, 4, 'and it opens again from the engine\'s record, all four turns');
     c3c.dispose();
   }
   {

@@ -53,7 +53,8 @@ const PLUGIN_NOTES = ['image note', 'supervisor note'];
    skill search (auto) wherever the mode adds it. */
 const SEARCH_AUTO = 'skill search (auto)';
 const CHAT_SWITCHES = ['agentTower.chat.workPlan', 'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.tellClaudeYourTimeZone',
-  'agentTower.chat.tellCodexYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices'];
+  'agentTower.chat.tellCodexYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
+  'agentTower.chat.claude.detachedEndNotices'];
 
 /* How the aria-labels of the session list's and the Work plan's activity bar entries start; the session list's
    container is titled Agent Tower - Conversations. */
@@ -2433,11 +2434,11 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
           const count = ed.querySelector('.settings-count-widget');
           return { query: q ? q.innerText.replace(/\u00a0/g, ' ').trim() : '', found: count ? count.innerText.trim() : '' };
         });
-        return x && /^7 Settings Found$/.test(x.found) && x;
+        return x && /^8 Settings Found$/.test(x.found) && x;
       }, 20000, 500);
       check(!!settings && settings.query === `@id:${CHAT_SWITCHES.join(',')}`,
-        'and opens the Settings editor on the seven feature settings of the chat pages', settings || await page.evaluate(() => !!document.querySelector('.settings-editor')));
-      await look('token-mode-custom', { expect: 'The Settings editor in front (it may open as a box over the window), its search box holding @id: followed by agentTower.chat setting ids (the end of the box may cut the last of them off), 7 Settings Found, and below it settings of Agent Tower\'s chat pages, each a ticked checkbox: the conversation brief, the work plan, a time-zone setting for each of OpenCode, Claude Code and Codex, and Codex\'s wake-ups and detached-command notices, in the Settings editor\'s order; in a short window the last of them are below the picture.' });
+        'and opens the Settings editor on the eight feature settings of the chat pages', settings || await page.evaluate(() => !!document.querySelector('.settings-editor')));
+      await look('token-mode-custom', { expect: 'The Settings editor in front (it may open as a box over the window), its search box holding @id: followed by agentTower.chat setting ids (the end of the box may cut the last of them off), 8 Settings Found, and below it settings of Agent Tower\'s chat pages, each a ticked checkbox: the conversation brief, the work plan, a time-zone setting for each of OpenCode, Claude Code and Codex, Codex\'s wake-ups and detached-command notices, and Claude Code\'s notices about background work, in the Settings editor\'s order; in a short window the last of them are below the picture.' });
       /* The Settings editor opens either as an editor or as a box over the window; either way, hovering the status bar
          does nothing until it closes. Escape closes the box. An editor stays open, and is closed as the active editor
          only while it still shows. */

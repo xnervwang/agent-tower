@@ -10,21 +10,31 @@
  * titles and times. A lock (src/host/locks.js), when given, keeps a conversation to one window: each window runs its
  * own OpenCode process, and two of them driving one session would talk over each other.
  *
- * Messages from another conversation, and the notices and hand-offs a supervisor gets (src/notices.js), are not the
- * user's: each leaves lastUserAt alone, and a turn that had such a message and none from the user ends with
- * lastTurnByUser false in the snapshot. A turn the agent starts on its own, with no message or with Claude Code's
- * message that a background task ended, counts as the user's; one a scheduled prompt or another session's message
- * started (a synthetic message with that `origin`) does not. A message that comes before its turnStart, as Codex
- * sends it, counts in that turn. A turn that answered with quiet replies only (a dash or [[quiet]], with no tool call)
- * leaves `unseen` and lastReplyAt as they were: there is nothing in it to read.
+ * Messages from another conversation, the notices and hand-offs a supervisor gets (src/notices.js), and the message a
+ * Codex wake-up sends are not the user's: each leaves lastUserAt alone, and a turn that had such a message and none
+ * from the user ends with lastTurnByUser false in the snapshot. A turn the agent starts on its own, with no message or
+ * with Claude Code's message that a background task ended, counts as the user's; one a scheduled prompt or another
+ * session's message started (a synthetic message with that `origin`) does not. A message that comes before its
+ * turnStart, as Codex sends it, counts in that turn. A turn that answered with quiet replies only (a dash or [[quiet]],
+ * with no tool call) leaves `unseen` and lastReplyAt as they were: there is nothing in it to read.
  */
 const { EventEmitter } = require('events');
 const { supervisorOf, senderOf, taskNoticeOf, isQuietReply } = require('../ui/view-model');
 const { isNotice } = require('../notices');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
+/* The kinds of `background` event the agent map draws in sections of their own (src/engines/claude/background.js and
+   left-running.js); every other kind (a shell command, a Monitor) is a background command, 'command'. */
+const OWN_KINDS = new Set(['detached', 'worker', 'session']);
+/* How many ended claude --bg sessions and background subagents with a report a conversation keeps for its map. */
+const MAX_ENDED = 20;
+const MAX_TEXT = 4000;
+/* The message a Codex wake-up sends (src/engines/codex/wakeup.js): its timer's, not the user's. */
+const WAKEUP_HEAD = '[Wake-up set in this conversation:';
 
 const validId = (id) => typeof id === 'string' && SESSION_ID.test(id);
+const text = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
+const amount = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
 const num = (v) => {
   const n = typeof v === 'string' && !/^\d+$/.test(v) ? Date.parse(v) : Number(v);
   return Number.isFinite(n) && n > 0 ? n : 0;
@@ -97,6 +107,43 @@ const failureOf = (err) => {
   return out;
 };
 
+/* What the agent map shows of a background event of `kind` beyond its title and pid: a detached command's command line
+   and the worker that left it, a worker's command line, session and state, a claude --bg session's state, what it is
+   doing or waits for, its tokens, task, result and cost. */
+function detailsOf(kind, ev) {
+  if (kind === 'detached') return { command: text(ev.command), ...(text(ev.byWorker, 200) ? { byWorker: text(ev.byWorker, 200) } : {}) };
+  if (kind === 'worker') return { command: text(ev.command), sessionId: text(ev.sessionId, 200), state: text(ev.state, 40) };
+  if (kind !== 'session') return {};
+  const out = { state: text(ev.state, 40) };
+  for (const k of ['detail', 'needs']) if (text(ev[k])) out[k] = text(ev[k]);
+  for (const k of ['task', 'result']) if (text(ev[k], MAX_TEXT)) out[k] = text(ev[k], MAX_TEXT);
+  if (text(ev.outcome, 40)) out.outcome = text(ev.outcome, 40);
+  if (num(ev.tokens)) out.tokens = num(ev.tokens);
+  if (amount(ev.costUsd) !== null) out.costUsd = amount(ev.costUsd);
+  if (num(ev.endedAt)) out.endedAt = num(ev.endedAt);
+  return out;
+}
+
+/* Keeps `b` among the ended entries of `e` under `key`, newest last, dropping the oldest past MAX_ENDED. */
+function keepEnded(e, key, b) {
+  e.ended.delete(key);
+  e.ended.set(key, b);
+  while (e.ended.size > MAX_ENDED) e.ended.delete(e.ended.keys().next().value);
+}
+
+/* The scheduled prompts among a pending event's PendingItems: those of kind timer or loop that carry an id and their
+   prompt (src/engines/claude/background.js pending()). */
+function scheduledOf(items) {
+  const out = [];
+  for (const x of Array.isArray(items) ? items : []) {
+    if (!x || typeof x !== 'object' || (x.kind !== 'timer' && x.kind !== 'loop') || !text(x.id, 200) || typeof x.prompt !== 'string') continue;
+    out.push({ id: text(x.id, 200), prompt: text(x.prompt, MAX_TEXT), label: text(x.label), cron: text(x.cron, 100), recurring: x.recurring === true,
+      durable: x.durable === true, until: num(x.until), firedAt: num(x.firedAt), armed: x.armed === true });
+    if (out.length >= 50) break;
+  }
+  return out;
+}
+
 /*
  * deps:
  *   makeConversation({ id })      its session object, or a Promise of it; throws when there is no such session
@@ -146,6 +193,11 @@ function createSessionManager(deps) {
       background: [...e.background.values()].map((b) => ({ ...b })),
       detached: e.detached,
     };
+    /* Kept for the agent map, which shows them until they are gone: the claude --bg sessions and background subagents
+       that ended (newest last), and the prompts the conversation scheduled. Left out when there are none, as they
+       neither run nor keep the conversation's dot green. */
+    if (e.ended.size) out.ended = [...e.ended.values()].map((b) => ({ ...b }));
+    if (e.scheduled.length) out.scheduled = e.scheduled.map((x) => ({ ...x }));
     /* `afterTurn`: the turn is over and the conversation waits for the answer to a question its reply left, which needs
        no turn running and no process kept for it. */
     if (e.state === 'waiting') out.waitingFor = e.waitingKind === 'question' ? (e.afterTurn ? { kind: 'question', afterTurn: true } : { kind: 'question' }) : { kind: 'permission', tool: e.waitingTool || '' };
@@ -193,7 +245,9 @@ function createSessionManager(deps) {
         /* Claude Code's word to the model that a background task ended: the turn it starts stays the user's. */
         if (taskNoticeOf(ev.text)) { e.lastActiveAt = at; break; }
         const peer = senderOf(ev.text);
-        const notice = !peer && !supervisorOf(ev.text) && isNotice(ev.text);
+        /* A wake-up's message is its timer's: the turn it starts is nobody's, as one a notice starts (Codex Plus). */
+        const woke = typeof ev.text === 'string' && ev.text.startsWith(WAKEUP_HEAD);
+        const notice = !peer && (woke || (!supervisorOf(ev.text) && isNotice(ev.text)));
         if (peer || notice) e.turnPeer = true;
         else { e.lastUserAt = at; e.turnUser = true; }
         e.lastActiveAt = at;
@@ -235,8 +289,15 @@ function createSessionManager(deps) {
         if (typeof ev.title === 'string' && ev.title.trim()) e.title = ev.title.trim(); break;
       case 'background': {
         const key = `command:${ev.id}`;
-        if (ev.status === 'running') e.background.set(key, { kind: 'command', id: String(ev.id || ''), title: String(ev.title || ''), pid: num(ev.pid), since: e.background.has(key) ? e.background.get(key).since : at });
-        else if (!e.background.delete(key)) return;
+        const kind = OWN_KINDS.has(ev.kind) ? ev.kind : 'command';
+        const was = e.background.get(key) || e.ended.get(key);
+        /* When it started: the process's own start where the engine gives it, else when it was first heard of. */
+        const b = { kind, id: String(ev.id || ''), title: String(ev.title || ''), pid: num(ev.pid), since: num(ev.startedAt) || (was ? was.since : at), ...detailsOf(kind, ev) };
+        if (ev.status === 'running') { e.ended.delete(key); e.background.set(key, b); break; }
+        const had = e.background.delete(key);
+        /* A claude --bg session that ended stays in the map with how it ended, as Claude Code Plus keeps it. */
+        if (kind === 'session') { keepEnded(e, key, { ...b, state: b.state || 'done', endedAt: num(ev.endedAt) || at }); break; }
+        if (!had) return;
         break;
       }
       case 'subagent': {
@@ -246,17 +307,38 @@ function createSessionManager(deps) {
              keeps the one it had. */
           const was = e.background.get(key);
           const title = String(ev.title || '') || (was ? was.title : '');
-          if (was && was.title === title) return;
+          /* One that ended and is started again (Claude Code's, once its own command ends) runs again. */
+          const back = e.ended.delete(key);
+          if (was && was.title === title && !back) return;
           e.background.set(key, { kind: 'subagent', id: String(ev.childId || ''), title, pid: 0, since: was ? was.since : at });
-        } else if (!e.background.delete(key)) return;
+        } else {
+          const was = e.background.get(key);
+          const had = e.background.delete(key);
+          /* A background subagent that handed back its report (Claude Code's) stays in the map, where its card shows
+             the report. */
+          const report = text(ev.summary, MAX_TEXT).trim();
+          if (report) {
+            keepEnded(e, key, { kind: 'subagent', id: String(ev.childId || ''), title: String(ev.title || '') || (was ? was.title : ''), pid: 0,
+              since: was ? was.since : at, status: ['done', 'failed', 'stopped'].includes(ev.status) ? ev.status : 'done', summary: report, endedAt: at });
+            break;
+          }
+          if (!had) return;
+        }
         break;
       }
       /* A model picked in the chat tab changes the snapshot's model, not when the conversation was last active. */
       case 'ui.model':
         break;
+      /* The prompts the conversation scheduled, which the agent map lists (Claude Code's CronCreate prompts: each with
+         its id and its prompt); a pending event lists all it waits for, each time that changes. */
+      case 'pending': {
+        const list = scheduledOf(ev.items);
+        if (JSON.stringify(list) === JSON.stringify(e.scheduled)) return;
+        e.scheduled = list;
+        break;
+      }
       case 'options':
       case 'commands':
-      case 'pending':
         return;
       default:
         e.lastActiveAt = now();
@@ -281,7 +363,7 @@ function createSessionManager(deps) {
       const info = deps.info ? await deps.info(id, conversation) : conversation;
       if (!info) throw new Error('there is no such conversation');
       const e = {
-        id, conversation, cwd: String(info.cwd || ''), panels: new Set(), asking: new Map(), background: new Map(), detached: 0,
+        id, conversation, cwd: String(info.cwd || ''), panels: new Set(), asking: new Map(), background: new Map(), ended: new Map(), scheduled: [], detached: 0,
         state: stateOfInfo(info), waitingTool: toolOfInfo(info), waitingKind: kindOfInfo(info), unseen: wasUnseen(id),
         title: typeof info.title === 'string' ? info.title : '',
         lastUserAt: num(info.lastUserAt), lastReplyAt: num(info.lastReplyAt),
@@ -292,6 +374,15 @@ function createSessionManager(deps) {
       };
       /* Opened while it waits for the answer to a question its reply left (turnRunning false). */
       if (e.state === 'waiting' && (info.turnRunning === false || conversation.turnRunning === false)) e.afterTurn = true;
+      /* A Claude Code conversation opened again, as after a reload, while the conversation host kept it: no later event
+         repeats the work it left running. The host's own account of it (workLeft()) is taken where there is one,
+         else the events it gave so far (conversation.saved). */
+      if (conversation.engine === 'claude') {
+        let kept = null;
+        try { kept = typeof conversation.workLeft === 'function' ? conversation.workLeft() : null; } catch (_) { kept = null; }
+        const saved = conversation.saved && Array.isArray(conversation.saved.events) ? conversation.saved.events : [];
+        for (const ev of Array.isArray(kept) ? kept : saved) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) onEvent(e, ev);
+      }
       e.unsub = subscribe(conversation, (ev) => onEvent(e, ev));
       entries.set(id, e);
       fire(id);

@@ -122,12 +122,12 @@ function withModelChoice(inner, deps) {
   /* What only some engines' conversations offer (src/engines/contract.js): the information box's own rows, compacting
      the conversation now, and stopping what it left running; Codex's approval policy and sandbox, carrying out the plan
      plan mode proposed, Branch in new chat, and what its agent map reads and does (src/host/codex-map.js): its goal and
-     its changes, the commands that left it and stopping one, and removing its wake-up; Codex's queue and its buttons,
+     its changes, the commands that left it and stopping one, and removing its wake-up, and its sub-agents; Codex's queue and its buttons,
      Edit message, setting, pausing, resuming and clearing the goal, a sub-agent's parent and why it takes no
      messages, Persistent mode, stopping every command it left running, and the actions automatic review denied and
      approving one for a retry. Absent when the engine's conversation has none. */
   for (const name of ['info', 'compact', 'stopBackground', 'policy', 'implementPlan', 'forkThrough', 'goal', 'onGoal', 'detached',
-    'stopDetached', 'removeWakeup', 'queued', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
+    'stopDetached', 'removeWakeup', 'subagents', 'workLeft', 'queued', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
     'setGoal', 'pauseGoal', 'resumeGoal', 'clearGoal', 'parent', 'readOnly', 'usePersistent', 'stopAllBackground', 'deniedReviews',
     'approveDenied']) {
     if (typeof inner[name] === 'function') facade[name] = (...a) => inner[name](...a);
