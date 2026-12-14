@@ -24,7 +24,7 @@ process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'f
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 process.env.AGENT_TOWER_CHAT_FAKE_DEMO = '1';
 process.env.AGENT_TOWER_CHAT_FAKE_PLAIN = '1';
-process.env.AGENT_TOWER_CHAT_FAKE_REWIND = 'both,conversation,code,forks';
+process.env.AGENT_TOWER_CHAT_FAKE_REWIND = 'both,conversation,code,forks,slow';
 const extension = require('../../index');
 test.after(() => extension.deactivate());
 
@@ -87,7 +87,11 @@ test('an engine that forks to rewind: the new conversation opens with the messag
     readDb().sessions[id].events.filter((e) => e.type === 'userMessage').map((e) => e.text)], ['old\n', ['Say: first'], ['Say: first', 'Say: second']],
   'the files are back, the new conversation has the messages before the one rewound to, and the old one keeps all of its own');
   assert.ok(control.state.closedTabs.length >= closed, 'the old tab is closed where it is shown');
-  assert.ok(api.test.told().includes('Code rewind successful'), 'and the user is told the code went back');
+  assert.ok(readDb().sessions[id].events.some((e) => e.type === 'other' && e.kind === 'codeRewind' && e.title === 'Code rewind successful'),
+    'the old conversation has the engine\'s line on the code that went back');
+  assert.ok(api.test.told().includes('Checking code changes\u2026'), 'which the user is told is being checked while that takes long');
+  assert.ok(control.state.progress.some((p) => p.title === 'Checking code changes\u2026' && p.location === vscode.ProgressLocation.Notification));
+  assert.ok(!api.test.told().some((t) => /Code rewind/.test(t)), 'with no word of the page\'s own when no file was left alone');
 
   /* Opening the new conversation puts the message back in its box. */
   const next = control.panel();

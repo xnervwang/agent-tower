@@ -82,9 +82,10 @@
   }
 
   /* How an other row is drawn: 'raw' for raw reasoning, folded as Thinking is; 'plan' for a plan Codex proposes, a card
-     of its Markdown; 'review' for the start of a code review, which its end replaces, a line across the log; 'row' for
-     any other, a row as a tool call's. */
-  const STYLES = Object.freeze({ reasoning: 'raw', plan: 'plan', enteredReviewMode: 'review', exitedReviewMode: 'review', localCommand: 'line', promptBlocked: 'blocked' });
+     of its Markdown; 'review' for the start of a code review, which its end replaces, a line across the log; 'line' for
+     a grey line of its title, as Claude Code's panel draws what a command of its own said and its line once the code
+     of a rewind went back (Claude Code's codeRewind); 'row' for any other, a row as a tool call's. */
+  const STYLES = Object.freeze({ reasoning: 'raw', plan: 'plan', enteredReviewMode: 'review', exitedReviewMode: 'review', localCommand: 'line', codeRewind: 'line', promptBlocked: 'blocked' });
   /* A whole turn's diff that names its files is a card of them ('changes'), as Codex's own page closes a turn. */
   const otherStyle = (item) => (item && item.otherKind === 'turn/diff/updated' && Array.isArray(item.files) && item.files.length ? 'changes'
     : item && item.otherKind === 'forkedFrom' ? 'forked'

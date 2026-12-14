@@ -24,8 +24,10 @@
  * With AGENT_TOWER_CHAT_FAKE_PLAIN=1, for a window test with several agents, a new session has no demo turns.
  * AGENT_TOWER_CHAT_FAKE_REWIND, with DEMO, plays an engine whose rewind offers more than OpenCode's (src/engines/contract.js
  * rewindModes): a comma-separated list of 'both', 'conversation' and 'code', and 'forks' among them for one that goes on
- * in a new conversation, as Claude Code's panel does. Its staging only works out what goes back, as Claude Code's does:
- * the files go back when the rewind is committed. It can also fork from before a message, with the files or without.
+ * in a new conversation, as Claude Code's panel does, 'slow' for a staging of the code that takes a second. Its staging only works out what goes back and answers as Claude
+ * Code's engine does (the totals, the modes commit can take, a link listed as skipped): the files go back when the
+ * rewind is committed, in the mode commit names, and the conversation then gets the engine's codeRewind line. It can
+ * also fork from before a message, with the files or without.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -48,6 +50,7 @@ const DEMO = process.env.AGENT_TOWER_CHAT_FAKE_DEMO === '1';
 const REWIND_LIST = DEMO ? String(process.env.AGENT_TOWER_CHAT_FAKE_REWIND || '').split(',').map((x) => x.trim()).filter(Boolean) : [];
 const REWIND_MODES = REWIND_LIST.filter((m) => ['both', 'conversation', 'code'].includes(m));
 const REWIND_FORKS = REWIND_LIST.includes('forks');
+const REWIND_SLOW_MS = REWIND_LIST.includes('slow') ? 1000 : 0;
 const SLOW_MS = 400;
 const COMMANDS = [
   { name: 'compact', description: 'Summarize the conversation to make room in the context window' },
@@ -500,10 +503,25 @@ function createOpenCode() {
   /* AGENT_TOWER_CHAT_FAKE_REWIND's engine (see the top of this file): its rewind and fork calls, in place of OpenCode's. */
   function choosingRewind() {
     const lines = (text) => (text == null ? 0 : String(text).split('\n').filter((l, i, a) => l || i < a.length - 1).length);
+    const isLink = (file) => { try { return fs.lstatSync(file).isSymbolicLink(); } catch (_) { return false; } };
     const listed = (s, pairs) => pairs.map(([file, before]) => {
+      if (isLink(file)) return { file: path.relative(s.cwd, file), status: 'skipped', additions: 0, deletions: 0, patch: '' };
       const now = readText(file);
       return { file: path.relative(s.cwd, file), status: before === null ? 'deleted' : now === null ? 'added' : 'modified', additions: lines(before), deletions: lines(now), patch: '' };
     });
+    /* Claude Code's engine's order of its modes, and its line once the files are back (src/engines/claude/rewind.js). */
+    const ENGINE_ORDER = ['both', 'code', 'conversation'];
+    const doneText = (n) => (n ? `Code rewind completed, but ${n} ${n === 1 ? 'file was' : 'files were'} skipped: the tracked path is (or became) a link or other non-regular file, `
+      + 'its directory changed since the checkpoint, it is behind a link in a folder that sandboxed commands can write, or its backup could not be safely read' : 'Code rewind successful');
+    /* Puts the files of `pairs` back, links left alone, and gives conversation `id` the engine's line on it: the number
+       of files left alone. */
+    const rewindFiles = (id, pairs) => {
+      let skipped = 0;
+      for (const [file, before] of pairs) { if (isLink(file)) skipped += 1; else putBack(file, before); }
+      const c = live.get(id);
+      if (c) c.emit({ type: 'other', kind: 'codeRewind', title: doneText(skipped), detail: { skippedLinks: skipped }, at: Date.now() });
+      return skipped;
+    };
     const copyBefore = (db, s, messageId) => {
       const now = Date.now();
       const copy = { ...s, id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: s.title ? `${s.title} (fork)` : '', createdAt: now, lastActiveAt: now,
@@ -520,28 +538,38 @@ function createOpenCode() {
         const { db, s } = session(id);
         const pairs = laterWrites(s, messageId);
         if (!pairs) throw new Error(`no message ${messageId} in ${id}`);
-        s.staged = { messageId, mode, pairs: mode === 'conversation' ? [] : pairs, turnId: opts.turnId || '' };
+        if (mode !== 'conversation' && REWIND_SLOW_MS) await new Promise((r) => setTimeout(r, REWIND_SLOW_MS));
+        const files = mode === 'conversation' ? [] : listed(s, pairs);
+        const changes = files.filter((f) => f.status !== 'skipped');
+        const modes = mode === 'conversation' || !files.length ? ['conversation'] : ENGINE_ORDER;
+        s.staged = { messageId, mode, pairs: mode === 'conversation' ? [] : pairs, modes: modes.filter((m) => REWIND_MODES.includes(m)), turnId: opts.turnId || '' };
         write(db);
-        if (mode === 'conversation') return { messageId, tracked: true, files: [], conversationOnly: true, ...(REWIND_FORKS ? { forks: true } : {}) };
-        return { messageId, tracked: true, files: listed(s, pairs), ...(REWIND_FORKS && mode !== 'code' ? { forks: true } : {}) };
+        if (mode === 'conversation') return { messageId, tracked: false, files: [], conversationOnly: true, ...(REWIND_FORKS ? { forks: true } : {}) };
+        return { messageId, tracked: true, files, insertions: changes.reduce((n, f) => n + f.additions, 0), deletions: changes.reduce((n, f) => n + f.deletions, 0),
+          modes: s.staged.modes, ...(REWIND_FORKS && mode !== 'code' ? { forks: true } : {}) };
       },
       async rewindClear(id) {
         const { db, s } = session(id);
         delete s.staged;
         write(db);
       },
-      async rewindCommit(id) {
-        const { db, s } = session(id);
-        const st = s.staged;
+      async rewindCommit(id, opts = {}) {
+        const staging = session(id);
+        const st = staging.s.staged;
         if (!st) throw new Error(`nothing staged for ${id}`);
-        for (const [file, before] of st.pairs) putBack(file, before);
-        delete s.staged;
-        if (st.mode === 'code') { write(db); changed(id); return undefined; }
+        const mode = opts && opts.mode ? String(opts.mode) : st.mode;
+        if (Array.isArray(st.modes) && !st.modes.includes(mode)) throw Object.assign(new Error('No edits can be undone from here.'), { code: 'unsupported' });
+        delete staging.s.staged;
+        write(staging.db);
+        const skipped = mode === 'conversation' ? 0 : rewindFiles(id, st.pairs);
+        if (mode === 'code') { changed(id); return undefined; }
+        /* Read again: the line the files' rewind added is in the record now. */
+        const { db, s } = session(id);
         if (REWIND_FORKS) {
           const copy = copyBefore(db, s, st.messageId);
           write(db);
           changed(copy.id);
-          return { id: copy.id, cwd: copy.cwd };
+          return { id: copy.id, cwd: copy.cwd, ...(skipped ? { warning: doneText(skipped) } : {}) };
         }
         const gone = new Set(s.events.slice(eventsBefore(s, st.messageId).length).filter((e) => e.type === 'userMessage').map((e) => e.messageId));
         s.events = eventsBefore(s, st.messageId);
@@ -552,14 +580,14 @@ function createOpenCode() {
       },
       canForkBefore: () => true,
       async forkBefore(id, messageId, opts = {}) {
-        const { db, s } = session(id);
-        const pairs = laterWrites(s, messageId);
+        const pairs = laterWrites(session(id).s, messageId);
         if (!pairs) throw new Error(`no message ${messageId} in ${id}`);
+        const skipped = opts && opts.code === true ? rewindFiles(id, pairs) : -1;
+        const { db, s } = session(id);
         const copy = copyBefore(db, s, messageId);
-        if (opts && opts.code === true) for (const [file, before] of pairs) putBack(file, before);
         write(db);
         changed(copy.id);
-        return { id: copy.id, cwd: copy.cwd, title: copy.title };
+        return { id: copy.id, cwd: copy.cwd, title: copy.title, ...(skipped >= 0 ? { codeRewind: { skippedLinks: skipped, text: doneText(skipped) } } : {}) };
       },
     };
   }
