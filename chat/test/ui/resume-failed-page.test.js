@@ -105,9 +105,11 @@ test('the red block floats at the top in the middle, as wide as its words, as Co
   /* Codex's page draws it from the theme's editor error colour: in a dark theme that red at 16% laid over the theme's
      dropdown background, its edge 84% over black, its words 25% over white, a light shadow, and Retry's edge the
      theme's words at 8%. */
-  for (const want of ['background: linear-gradient(color-mix(in srgb, var(--vscode-editorError-foreground) 16%, transparent) 0 0), var(--vscode-dropdown-background, var(--vscode-editor-background));',
+  for (const want of ['background: var(--vscode-dropdown-background, var(--vscode-editor-background));',
     'border-color: color-mix(in srgb, var(--vscode-editorError-foreground) 84%, black);', 'color: color-mix(in srgb, var(--vscode-editorError-foreground) 25%, white);',
-    'box-shadow: 0 4px 12px color-mix(in srgb, black 10%, transparent);']) assert.ok(block.includes(want), `dark: ${want}`);
+    'box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--vscode-editorError-foreground) 16%, transparent), 0 4px 12px color-mix(in srgb, black 10%, transparent);'])
+    assert.ok(block.includes(want), `dark: ${want}`);
+  assert.doesNotMatch(CSS, /linear-gradient/, 'the red one plain colour over it, not a gradient, which the browser dithers');
   assert.doesNotMatch(CSS, /body\.vscode-dark \.held-bar\.held-error \{/, 'a dark theme takes the block as it is');
   assert.doesNotMatch(CSS, /--vscode-errorForeground\)/, 'nothing of it from the error colour');
   const retry = (CSS.match(/^\.held-bar\.held-error \.held-retry \{([^}]*)\}/m) || [])[1] || '';
@@ -116,7 +118,7 @@ test('the red block floats at the top in the middle, as wide as its words, as Co
      in the dark high contrast theme its words 75% over white. */
   const rule = (sel) => { const at = CSS.indexOf(`${sel} {`); return at < 0 ? '' : CSS.slice(at + sel.length + 2, CSS.indexOf('}', at)); };
   const light = rule('body.vscode-light .held-bar.held-error,\nbody.vscode-high-contrast-light .held-bar.held-error');
-  for (const want of ['background: linear-gradient(color-mix(in srgb, var(--vscode-editorError-foreground) 8%, transparent) 0 0), var(--vscode-dropdown-background, var(--vscode-editor-background));',
+  for (const want of ['box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--vscode-editorError-foreground) 8%, transparent), 0 4px 12px color-mix(in srgb, black 10%, transparent);',
     'color: color-mix(in srgb, var(--vscode-editorError-foreground) 52%, black);']) assert.ok(light.includes(want), `light: ${want}`);
   const hcDark = rule('body.vscode-high-contrast:not(.vscode-high-contrast-light) .held-bar.held-error');
   assert.ok(hcDark.includes('color: color-mix(in srgb, var(--vscode-editorError-foreground) 75%, white);'), 'dark high contrast: its words 75% over white');
