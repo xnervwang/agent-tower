@@ -1621,7 +1621,8 @@ function create(host, opts = {}) {
   if (opts.supervisors !== false) {
     try {
       supervisorsHere = keep(require('./supervisors/window').create({ vscode, host, showsHere, home: opts.home,
-        view: opts.supervisorPanel !== false, front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }) }));
+        view: opts.supervisorPanel !== false, front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }),
+        procsOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return r && Array.isArray(r.procs) ? r.procs : []; } }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }
   claimTab(true);

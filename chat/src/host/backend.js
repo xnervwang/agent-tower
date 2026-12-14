@@ -86,6 +86,8 @@ function normInfo(s) {
   if (Array.isArray(s.elsewhere) && s.elsewhere.length) out.elsewhere = s.elsewhere;
   /* How many processes have it open, when more than one (src/engines/claude/index.js). */
   if (Number.isInteger(s.processes) && s.processes > 1) out.processes = s.processes;
+  /* Each of the processes, with its pid, start and place (src/engines/claude/sessions.js processRow). */
+  if (Array.isArray(s.procs) && s.procs.length) out.procs = s.procs;
   /* What still runs for it: the hover's lines, and what one not open here left running (src/engines/contract.js). */
   if (Array.isArray(s.hover) && s.hover.length) out.hover = s.hover;
   if (s.leftRunning && typeof s.leftRunning === 'object') out.leftRunning = s.leftRunning;
