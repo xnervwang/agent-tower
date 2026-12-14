@@ -160,8 +160,9 @@ function createEngine(ctx = {}) {
   const folders = trust.create({ env, channels });
   /* The effort level CLAUDE_CODE_EFFORT_LEVEL fixes for a conversation's program, or '' (effort-env.js). */
   const fixedEffort = (channel, cwd) => effortEnv.fixedLevel(account.variable(effortEnv.VAR, { channel, cwd }));
-  /* Session changes, the prompt cache, the program's dialogs and auto mode's cards (extras.js). */
-  const extras = createExtras({ log, storageDir: ctx.storageDir, env, channels, program: () => ownProgram(), homeOf: (c) => sessions.homeOf({ ...env, ...(pick(channels(), c.channel()).env || {}) }) });
+  /* Session changes, the prompt cache, the program's dialogs and their writes, and auto mode's cards (extras.js); a
+     plugin change is told to the programs of the conversations open here. */
+  const extras = createExtras({ log, storageDir: ctx.storageDir, env, channels, program: () => ownProgram(), homeOf: (c) => sessions.homeOf({ ...env, ...(pick(channels(), c.channel()).env || {}) }), conversations: () => [...open.values()] });
   if (typeof ctx.onDidChangeChannels === 'function') {
     try { ctx.onDidChangeChannels(() => account.changed()); } catch (_) { /* no change events */ }
   }
@@ -656,7 +657,7 @@ function createEngine(ctx = {}) {
       if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; close it there first.`);
       const c = open.get(id);
       if (c) {
-        if (c.running()) { await new Promise((resolve) => { const t = setTimeout(resolve, 5000); c.stopped().then(() => { clearTimeout(t); resolve(); }); c.stop(); }); }
+        if (c.running()) { await new Promise((resolve) => { const t = setTimeout(resolve, 5000); c.stopped().then(() => { clearTimeout(t); resolve(); }); c.stop('the conversation is being deleted'); }); }
         c.dispose();
         open.delete(id);
       }
