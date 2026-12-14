@@ -13,7 +13,8 @@
  *     "Changes: <title>". Its title bar's Show Latest Changes (the refreshSessionChanges command) counts them again, and
  *     Review Session Changes opens them for the conversation in front;
  *   - the prompt cache's record ('claudeCache'), from which the page tells how long the cache stays warm;
- *   - the Status, Sandbox, Skills and Plugins dialogs: /status, /sandbox, /skills and /plugin open them
+ *   - the Status, Sandbox, Skills and Plugins dialogs: /status, /sandbox, /skills and /plugin open them, and /rewind
+ *     the page's list of your messages to go back to before one of (Rewind to before…), which needs nothing from here
  *     ('claudeOpenDialog'), and the page asks for what fills them ('claudeDialog' { kind, seq }), which comes back
  *     under the same seq. The plugins come in two answers: the installed ones and the marketplaces first, then the
  *     marketplaces' other plugins, which take Claude Code a while to list;
@@ -21,8 +22,10 @@
  *     a plugin installed for a scope, uninstalled with or without its data, turned on or off, listed with the size of one
  *     plugin's data, the programs told to load their plugins again, and this conversation's program restarted (the
  *     engine's installPlugin, uninstallPlugin, setPluginEnabled, listPlugins, reloadPlugins and the conversation's
- *     restartProgram); a sandbox setting (setSandboxSetting) and a skill's state (setSkillState). `data` is what the
- *     call read back; `error` is { message, code, failure } as the engine gave it;
+ *     restartProgram); a sandbox setting (setSandboxSetting) and a skill's state (setSkillState); and this
+ *     conversation's MCP servers read again (statusInfo), which the dialog does while a plugin's server is connecting.
+ *     The plugin calls name the conversation, whose program's MCP statuses the lists they read come with. `data` is
+ *     what the call read back; `error` is { message, code, failure } as the engine gave it;
  *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes; the page's answer to the offer
  *     ('claudeAutoAnswer') and to a Continue / Stop card ('claudeRespondDialog'). Each page that loads tells the engine
  *     that pages draw that card (setUserDialogs), so that the programs started after it put it to the user.
@@ -49,6 +52,7 @@ const COMMANDS = Object.freeze([
   { name: 'sandbox', kind: 'sandbox', call: 'sandboxInfo', description: "Show the sandbox's mode, exclusions and restrictions", icon: 'shield' },
   { name: 'skills', kind: 'skills', call: 'skillsInfo', description: 'List available skills', icon: 'library' },
   { name: 'plugin', kind: 'plugins', call: '', description: 'List installed plugins and marketplaces', icon: 'extensions' },
+  { name: 'rewind', kind: 'rewind', call: '', description: 'Go back to before one of your messages', icon: 'discard' },
 ]);
 const MAX_ERROR = 2000;
 
@@ -214,7 +218,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (kind === 'plugins') {
       const e = eng();
       if (!e || typeof e.listPlugins !== 'function') { answer({ state: 'ready', data: null, error: 'Claude Code has not started yet.' }); return; }
-      const ask = (available) => e.listPlugins({ cwd: conv.cwd || '', channel: channelNow(), available });
+      const ask = (available) => e.listPlugins({ cwd: conv.cwd || '', channel: channelNow(), available, ...(available ? {} : { conversation: conv.id }) });
       let first;
       try { first = await ask(false); } catch (err) { answer({ state: 'ready', data: null, error: messageOf(err) }); return; }
       answer({ state: 'ready', data: first, more: !(first && first.error) });
@@ -235,7 +239,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* One change of a dialog's, `kind` with the page's `m`: resolves to what it read back. */
   async function change(kind, m) {
     const e = eng();
-    const where = { cwd: conv.cwd || '', channel: channelNow() };
+    /* The conversation goes with each plugin call, so that the list read back has its program's MCP servers' statuses. */
+    const where = { cwd: conv.cwd || '', channel: channelNow(), conversation: conv.id };
     const id = str(m.id);
     const scope = SCOPE_NAMES.includes(m.scope) ? m.scope : undefined;
     const need = (name) => { if (!e || typeof e[name] !== 'function') throw Object.assign(new Error('Claude Code has not started yet.'), { code: 'unavailable' }); return e; };
@@ -246,13 +251,19 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       case 'pluginEnable': return need('setPluginEnabled').setPluginEnabled({ id, enabled: m.enabled === true, ...(scope ? { scope } : {}), ...where });
       case 'pluginList': return need('listPlugins').listPlugins({ ...where, ...(id ? { dataSizeOf: id } : {}) });
       case 'pluginReload': return need('reloadPlugins').reloadPlugins();
+      case 'mcpStatus': {
+        own('statusInfo');
+        const r = await conv.statusInfo();
+        if (!r || r.error || !Array.isArray(r.mcpServers)) throw Object.assign(new Error(String((r && r.error) || 'Claude Code gave nothing.')), { code: 'unavailable' });
+        return { mcpServers: r.mcpServers };
+      }
       case 'restart': own('restartProgram'); return conv.restartProgram();
       case 'sandbox': own('setSandboxSetting'); return conv.setSandboxSetting(m.edit && typeof m.edit === 'object' ? m.edit : {});
       case 'skill': own('setSkillState'); return conv.setSkillState(str(m.name), str(m.state, 40));
       default: throw Object.assign(new Error('Not a change this dialog makes.'), { code: 'invalid' });
     }
   }
-  const CHANGES = Object.freeze(['pluginInstall', 'pluginUninstall', 'pluginEnable', 'pluginList', 'pluginReload', 'restart', 'sandbox', 'skill']);
+  const CHANGES = Object.freeze(['pluginInstall', 'pluginUninstall', 'pluginEnable', 'pluginList', 'pluginReload', 'mcpStatus', 'restart', 'sandbox', 'skill']);
   const channelNow = () => {
     const o = (Array.isArray(read('options')) ? read('options') : []).find((x) => x && x.id === 'channel');
     return o ? String(o.value || '') : '';

@@ -77,6 +77,8 @@ const { refusal: folderRefusal } = require('./no-folder');
 const { mcpServerTitleOf } = require('./items');
 const pasted = require('./pasted');
 const firstTitle = require('./first-title');
+const { stopChild } = require('./subagent-stop');
+const { effortAfterPick } = require('./effort-pick');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
@@ -1195,8 +1197,9 @@ function createConversation(opts) {
   /*
    * The turns this conversation's sub-agents still run, at any depth, as Codex's panel stops them after a stop: each
    * sub-agent it knows of (`children`, from its turns' events) and each Codex lists as spawned under it (thread/list with
-   * ancestorThreadId, which gives descendants at any depth) whose status is active, gets turn/interrupt when its latest
-   * turn is in progress. A sub-agent listed and not active is left alone; one known and not listed is asked.
+   * ancestorThreadId, which gives descendants at any depth) whose status is active is stopped as that panel stops it:
+   * the commands it left running, then its turn when in progress (subagent-stop.js stopChild). A sub-agent listed and
+   * not active is left alone; one known and not listed is asked.
    */
   async function stopSubagents() {
     if (server.exited) return;
@@ -1215,15 +1218,7 @@ function createConversation(opts) {
       log(`codex thread/list of ${id}'s sub-agents: ${e.message}`);
     }
     const ids = new Set([...children.keys(), ...listed.keys()]);
-    await Promise.all([...ids].filter((c) => { const t = listed.get(c); return !t || !t.status || t.status.type === 'active'; }).map(async (child) => {
-      try {
-        const r = await s.request('thread/turns/list', { threadId: child, limit: 1, itemsView: 'notLoaded' });
-        const last = r && Array.isArray(r.data) ? r.data[0] : null;
-        if (last && last.id && last.status === 'inProgress') await s.request('turn/interrupt', { threadId: child, turnId: String(last.id) });
-      } catch (e) {
-        log(`codex stop of sub-agent ${child}: ${e.message}`);
-      }
-    }));
+    await Promise.all([...ids].filter((c) => { const t = listed.get(c); return !t || !t.status || t.status.type === 'active'; }).map((child) => stopChild(s, child, log)));
   }
 
   /* A request this conversation does not know, such as a dynamic tool's call, is answered with JSON-RPC's
@@ -1577,13 +1572,15 @@ function createConversation(opts) {
     _isDisposed: () => disposed,
     send,
     abort,
+    /* The effort goes with the model as Codex's composer has it (effort-pick.js). */
     async setModel(m) {
       const was = model;
       model = modelIdOf(m);
       notePick(was);
-      const entry = (typeof opts.models === 'function' ? opts.models() : []).find((x) => x.id === model || x.model === model);
-      const levels = entry && Array.isArray(entry.supportedReasoningEfforts) ? entry.supportedReasoningEfforts.map((e) => String(e.reasoningEffort)) : [];
-      if (effort && levels.length && !levels.includes(effort)) effort = String(entry.defaultReasoningEffort || levels[0]);
+      const entries = typeof opts.models === 'function' ? opts.models() : [];
+      const entryOf = (id) => entries.find((x) => x.id === id || x.model === id) || null;
+      const entry = entryOf(model);
+      if (entry && model !== was) effort = effortAfterPick({ from: entryOf(was), effort, to: entry });
       keepSettings();
       emit({ type: 'options', options: options() });
     },
@@ -1604,6 +1601,9 @@ function createConversation(opts) {
       if (!policy) return null;
       return mode === 'full-access';
     },
+    /* Whether Codex keeps a thread of the conversation: one opened from Codex's records, or one that has had a turn.
+       A new one has none until its first message starts a turn, as a new tab of Codex's own extension has none. */
+    hasThread: () => persisted,
     /* The approval settings the next turn runs with, as Codex writes them: { approvalPolicy, sandbox, approvalsReviewer,
        profile? } (profile: the permission profile's id, when there is one); null while Codex has reported none. */
     policy() {

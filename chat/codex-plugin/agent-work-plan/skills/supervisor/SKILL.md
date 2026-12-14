@@ -378,10 +378,10 @@ for 10 minutes or the lead was archived. Your list says the same once, at the st
 
 ## Reading a conversation
 
-`supervise_peek` with `key` set to a conversation's session id or key returns the conversation's state, its open plan
-rows with the questions it is waiting on the user for, and the text of its latest reply without tool calls or command
-output. With `said` set to true it returns the user's latest messages in that conversation instead, oldest first, each
-with its time.
+`supervise_peek` with `key` set to a conversation's session id or key returns the conversation's state, the brief it
+keeps of itself (its summary and status), its open plan rows with the questions it is waiting on the user for, and the
+text of its latest reply without tool calls or command output. With `said` set to true it returns the user's latest
+messages in that conversation instead, oldest first, each with its time.
 
 Read with it rather than opening transcripts yourself. Keep what you learn in your answer, not in your plan: the
 conversation's own plan is where its work is recorded, and a copy in yours would go stale.

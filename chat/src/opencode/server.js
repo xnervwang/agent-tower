@@ -120,7 +120,9 @@ function readVersion(bin) {
 /*
  * The configured path when one is set, else the first match in PATH and then in the places the installers use, and
  * only then the copy the extension downloaded (`downloaded`, download.js executable()), so that the user's own
- * installation always wins. A configured path that is not there is an error, not a reason to use the download.
+ * installation wins. A match too old to list the conversations with (tooOld) is passed over for a later match or the
+ * download that is not, and used when there is none. A configured path is used even when too old, and one that is not
+ * there is an error, not a reason to use the download.
  * On Windows a .cmd or .bat found or configured stands for the opencode.exe it runs (shimTarget); one that runs no
  * opencode.exe is skipped, or is an error when configured.
  * Returns { path, version } (version may be null when `--version` printed nothing usable) or throws an OpenCodeError
@@ -147,14 +149,19 @@ function findOpenCode(opts = {}) {
     return { path: run, version: version(run) };
   }
   let script = '';
+  let old = null;
   for (const p of candidates({ env, platform, home })) {
     if (!executable(p)) continue;
     const run = program(p);
-    if (run) return { path: run, version: version(run) };
-    if (!script) script = p;
+    if (!run) { if (!script) script = p; continue; }
+    const found = { path: run, version: version(run) };
+    if (!tooOld(found.version)) return found;
+    if (!old) old = found;
   }
   const downloaded = opts.downloaded !== undefined ? opts.downloaded : download.executable(undefined, platform);
-  if (downloaded && executable(downloaded)) return { path: downloaded, version: version(downloaded) };
+  const d = downloaded && executable(downloaded) ? { path: downloaded, version: version(downloaded) } : null;
+  if (d && !(old && tooOld(d.version))) return d;
+  if (old) return old;
   const more = download.available(platform, arch) ? ` ${DOWNLOAD_HINT}` : '';
   const passed = script ? ` ${script} was skipped: it is a script that does not start an opencode.exe.` : '';
   throw new OpenCodeError('notFound', `OpenCode was not found.${passed} ${INSTALL_HINT}${more}`);

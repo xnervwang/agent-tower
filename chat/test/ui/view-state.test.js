@@ -49,10 +49,21 @@ test('a state saved before the parts named their conversation is the page\'s own
   assert.deepEqual(V.own({ views: [] }, 'a'), {}, 'views that are not a record give nothing');
 });
 
+test("a Codex page keeps no list of the user's messages open, as Codex's own page has it only while the page lives", () => {
+  let s = V.put({}, 'a', { outline: true, subagentView: 'child-1' }, 'Codex');
+  assert.deepEqual(V.own(s, 'a', 'Codex'), { subagentView: 'child-1' }, 'shown again in the sidebar, or its tab reloaded, the list is shut and the rest is kept');
+  assert.equal(Object.prototype.hasOwnProperty.call(s.views.a, 'outline'), false, 'and it is not saved');
+  s = V.put({ views: { a: { outline: true, bookmarks: ['m1'] } } }, 'a', { foldedRequests: ['r1'] }, 'Codex');
+  assert.deepEqual(s.views.a, { bookmarks: ['m1'], foldedRequests: ['r1'] }, 'one saved open before is dropped the next time the page saves');
+  assert.deepEqual(V.own({ outline: true, hideSubagents: true }, 'tab-1', 'Codex'), { hideSubagents: true }, 'a state from before the parts named their conversation too');
+  const other = V.put({}, 'a', { outline: true }, 'Claude Code');
+  assert.equal(V.own(other, 'a', 'Claude Code').outline, true, "another agent's page keeps its list open as it was left");
+});
+
 test('the page reads and saves those parts for the conversation its body names', () => {
-  assert.match(PAGE, /const kept = window\.ViewState \? window\.ViewState\.own\(api\.getState\(\), document\.body\.dataset\.conversation \|\| ''\) : \(api\.getState\(\) \|\| \{\}\);/);
+  assert.match(PAGE, /const kept = window\.ViewState \? window\.ViewState\.own\(api\.getState\(\), document\.body\.dataset\.conversation \|\| '', AGENT\) : \(api\.getState\(\) \|\| \{\}\);/);
   const keep = PAGE.slice(PAGE.indexOf('function keep(patch) {'), PAGE.indexOf('function keep(patch) {') + 300);
-  assert.match(keep, /window\.ViewState\.put\(st, document\.body\.dataset\.conversation \|\| '', patch\)/);
+  assert.match(keep, /window\.ViewState\.put\(st, document\.body\.dataset\.conversation \|\| '', patch, AGENT\)/);
   assert.doesNotMatch(PAGE, /api\.setState\(\{ \.\.\.\(api\.getState\(\) \|\| \{\}\), planAnswered/, 'the plans answered are saved through keep() too');
   assert.match(PAGE, /keep\(\{ planAnswered: \[\.\.\.planAnswered\]\.slice\(-50\) \}\);/);
   const conversation = createFakeConversation({ turns: [] });

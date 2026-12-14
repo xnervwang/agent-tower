@@ -343,7 +343,11 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     fs.mkdirSync(chatHome, { recursive: true });
     const agentLog = path.join(rb, 'agent.log');
     const exe = path.join(rb, 'opencode');
-    fs.writeFileSync(exe, `#!/bin/sh\nexec "${process.execPath}" "${path.join(root, 'test', 'fake-opencode.js')}" "$@"\n`, { mode: 0o755 });
+    /* An empty module of this run that each stand-in loads, so that its command line names this run: another run of
+       the same checkout at the same time starts stand-ins of its own, which agents() leaves out. */
+    const mark = path.join(rb, 'this-run.js');
+    fs.writeFileSync(mark, '');
+    fs.writeFileSync(exe, `#!/bin/sh\nexec "${process.execPath}" --require "${mark}" "${path.join(root, 'test', 'fake-opencode.js')}" "$@"\n`, { mode: 0o755 });
     const env = { ...process.env, FAKE_OPENCODE_LOG: agentLog, AGENT_TOWER_CHAT_TEST_BACKEND: '' };
     delete env.AGENT_TOWER_CHAT_TEST_BACKEND;
     const started = [];
@@ -357,7 +361,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     /* The host that holds the lock: a window may start one more that finds it there and leaves. */
     const holder = () => { try { const pid = JSON.parse(fs.readFileSync(path.join(rd.lock, 'instance.json'), 'utf8')).pid; return started.includes(pid) && alive(pid) ? pid : 0; } catch (_) { return 0; } };
     const agents = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n')
-      .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-opencode.js acp') && m[2].includes(root)).map((m) => Number(m[1]));
+      .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-opencode.js acp') && m[2].includes(mark)).map((m) => Number(m[1]));
     const resets = [];
     const w = remote.createBackend({ dirs: rd, version: 't', build: '', start: spawnHost, reconnectMs: 100, connectMs: 15000, env: { ...process.env, FAKE_OPENCODE_LOG: agentLog },
       engines: { opencode: { channels: () => [], storageDir: chatHome, opencode: () => ({ binaryPath: exe, root: chatHome, permissions: true }) } } });

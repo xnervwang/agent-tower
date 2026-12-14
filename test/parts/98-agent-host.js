@@ -215,6 +215,24 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       'a window that attaches again gets the claude --bg session that ended and the subagent that handed back a report, even after a later end without one; '
       + 'a subagent without a report and a command that ended are gone');
     eq(c6.workLeft()[0].costPending, true, 'the session\'s end comes whole, as the engine gave it');
+    const late = { type: 'toolResult', id: 'call_9', content: 'User rejected tool use', isError: true };
+    await c6.send(`emit ${JSON.stringify([
+      { type: 'subagent', childId: 'toolu_3', title: 'Sleep', status: 'running' },
+      { type: 'subagent', childId: 'toolu_3', title: 'Sleep', status: 'stopped', summary: 'Sleep' },
+      { type: 'subagent', childId: 'toolu_3', title: 'Sleep', status: 'running', event: late },
+      { type: 'subagent', childId: 'toolu_4', title: 'Wait', status: 'running' },
+      { type: 'subagent', childId: 'toolu_4', title: 'Wait', status: 'stopped' },
+      { type: 'subagent', childId: 'toolu_4', title: 'Wait', status: 'running', event: late },
+    ])}`);
+    await c6.history();
+    const rec6 = host.records.get(`opencode:${c6.id}`);
+    eq([c6.workLeft().map(said), [...rec6.background.keys()].filter((k) => k.startsWith('subagent:'))],
+      [['background:session:done:', 'subagent:toolu_1:done:REPORT-OK', 'subagent:toolu_3:stopped:Sleep'], []],
+      'a step a stopped subagent sends after its end leaves it ended, with its report or without one');
+    await c6.send(`emit ${JSON.stringify([{ type: 'subagent', childId: 'toolu_4', title: 'Wait', status: 'running' }])}`);
+    await c6.history();
+    eq([...rec6.background.keys()].filter((k) => k.startsWith('subagent:')), ['subagent:toolu_4'], 'an event of the subagent itself starts it again');
+    await c6.send(`emit ${JSON.stringify([{ type: 'subagent', childId: 'toolu_4', title: 'Wait', status: 'done' }])}`);
     await c6.send(`emit ${JSON.stringify(Array.from({ length: 25 }, (_, i) => ({ type: 'background', id: `s${i}`, kind: 'session', title: `s${i}`, status: 'done', state: 'done' })))}`);
     await c6.history();
     const left = c6.workLeft();
@@ -255,15 +273,102 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
 
   /* Stopping, from a window that does not use the host, starting none. */
   {
+    /* A window connected to the host that counts the hosts it starts; it has listed the conversations once. */
+    let starts = 0;
+    let next = null;
+    const w3 = window({ start: () => { starts += 1; next = makeHost(); return next.listen(); } });
+    const listed = await w3.listSessions();
+    /* A turn that waits for a permission when the host is stopped: it is stopped, and its conversation let go of only
+       once the turn has ended, so that the engine stops what the turn runs while its program is still there. */
+    const c7 = await w2.createSession(base, {});
+    await c7.history();
+    c7.send('ask');
+    const rec7 = await until(() => { const r = host.records.get(`opencode:${c7.id}`); return r && r.conv.status === 'waiting' ? r : null; }, 3000);
+    const atDispose = [];
+    if (rec7) { const own = rec7.conv.dispose; rec7.conv.dispose = function dispose(...a) { atDispose.push(this.status); return own.apply(this, a); }; }
+    /* What conversations left running in the background is stopped with them: each command its events reported, where
+       its engine stops them one by one, and all at once where its engine can; a `claude --bg` session goes on. */
+    const c8 = await w2.createSession(base, {});
+    await c8.history();
+    await c8.send('leave');
+    await c8.send(`emit ${JSON.stringify([{ type: 'background', id: 'job1', kind: 'session', title: 'claude --bg', status: 'running' }])}`);
+    const rec8 = host.records.get(`opencode:${c8.id}`);
+    const leftStopped = [];
+    let allStopped = 0;
+    if (rec8) rec8.conv.stopBackground = async (id) => { leftStopped.push(id); return { ok: true, said: '' }; };
+    if (rec7) rec7.conv.stopAllBackground = async () => { allStopped++; return { ok: true, said: '' }; };
+    /* One whose engine stops what left the agent too (Codex's stopAllLeftRunning) is asked for that in its place. */
+    const c9 = await w2.createSession(base, {});
+    await c9.history();
+    const rec9 = host.records.get(`opencode:${c9.id}`);
+    const nine = [];
+    if (rec9) {
+      rec9.conv.stopAllLeftRunning = async () => { nine.push('stopAllLeftRunning'); return { ok: true, said: '' }; };
+      rec9.conv.stopAllBackground = async () => { nine.push('stopAllBackground'); return { ok: true, said: '' }; };
+    }
     const list = await remote.askHost('conversations', { d });
     eq(Array.isArray(list) && list.length >= 2 && list.every((x) => x.key && x.state), true, 'the host lists its conversations to any window');
-    eq((await remote.askHost('stop', { d })).stopped, list.length, 'and stops them all');
-    await until(() => exited === 1, 5000);
+    /* Stop Background Conversations, as the command runs it. */
+    const background = require(path.join(root, 'chat', 'src', 'host', 'background.js'));
+    const told = [];
+    const command = { confirm: async () => true, tell: (t) => told.push(t), askHost: (m) => remote.askHost(m, { d }),
+      markStopped: () => remote.markStopped(d), unmark: () => remote.unmarkStopped(d) };
+    eq([await background.stopBackground(command), told[told.length - 1]], [true, `Stopped ${list.length} background conversations.`],
+      'Stop Background Conversations stops them all');
+    await until(() => exited === 1, 8000);
+    eq(atDispose, ['idle'], 'a turn running when the host stops is stopped, and its conversation let go of once the turn has ended');
+    eq([leftStopped, allStopped], [['detached:901:1'], 1],
+      'the command a conversation left running is stopped through its engine before the host goes, and all of them at once where the engine can; its claude --bg session is not');
+    eq(nine, ['stopAllLeftRunning'], 'where the engine stops what left the agent too, the host asks for that, once, and not for the background commands alone');
     eq([exited, fs.existsSync(instanceDirs(d, host.instanceId).dir), fs.existsSync(d.lock), fs.readdirSync(d.leases).length], [1, false, false, 0],
       'the host exits and removes its instance folder, its lock and its leases');
     eq(await remote.askHost('conversations', { d }), null, 'after that nothing answers, and asking starts no host');
+    eq(fs.existsSync(d.stopped), true, 'and marks that the user stopped the host (stopped.js)');
+    /* The user stopped it: what a window reads by itself starts no other host, and the session list keeps its rows. */
+    const t0 = Date.now();
+    const again = await w3.listSessions().catch((e) => e);
+    eq([Array.isArray(again) && again.map((r) => r.id).join(), starts], [listed.map((r) => r.id).join(), 0],
+      "after the user stopped the host, a window's session list starts no other host and keeps the conversations it listed");
+    ok(`and answers at once (${Date.now() - t0} ms)`);
+    const asked = await w3.userMessages('nothing-asked-before').catch((e) => e);
+    eq([asked && asked.code, starts], ['notRunning', 0], 'a request it had not made before, not one of what the user does, finds no host and starts none');
+    /* A window opened since, which never heard the host stop, starts none either: the mark says the user stopped it. */
+    let starts4 = 0;
+    const w4 = window({ start: () => { starts4 += 1; } });
+    const fresh = await w4.listSessions().catch((e) => e);
+    eq([Array.isArray(fresh) && fresh.length, starts4], [0, 0], 'a window opened after the user stopped the host lists nothing from it and starts none');
+    const made = await w3.createSession(base, {}).catch((e) => e);
+    eq([starts, !!(made && made.id)], [1, true], 'what the user does next, a new conversation, starts a host again');
+    eq(fs.existsSync(d.stopped), false, 'and removes the mark, so that every window may start one again');
+    const seen4 = await w4.listSessions().catch((e) => e);
+    eq([Array.isArray(seen4), starts4], [true, 0], 'the window opened since reads through the host the user started, starting none itself');
+    /* The command again: it stops the host the user started again and leaves the mark; with no host running it leaves
+       the mark too. */
+    eq(await background.stopBackground(command), true, 'Stop Background Conversations stops the host the user started again');
+    await until(() => exited === 2, 8000);
+    eq([exited, fs.existsSync(d.stopped)], [2, true], 'the host exits, and the mark is there again');
+    H('stopped.js').clear(d);
+    eq([await background.stopBackground(command), told[told.length - 1], fs.existsSync(d.stopped)], [false, 'No conversations run in the background.', true],
+      'with no host running, it says so and still marks that the user stopped the host');
+    H('stopped.js').clear(d);
+    const refused = await background.stopBackground({ ...command, askHost: async (m) => { if (m === 'conversations') return []; throw new Error('the host went away'); } });
+    eq([refused, fs.existsSync(d.stopped)], [false, false], 'a stop that does not go through takes the mark away again');
+    await w3.dispose();
+    await w4.dispose();
+    if (next) await next.close();
     await w1.dispose();
     await w2.dispose();
+  }
+
+  /* A client that may not start a host fails at once when none answers, and starts none. */
+  {
+    let calls = 0;
+    const cl = H('client.js').createClient({ d, version: 't', start: () => { calls += 1; }, mayStart: () => false, connectMs: 3000 });
+    const t0 = Date.now();
+    const e = await cl.request('conversations').catch((x) => x);
+    cl.close();
+    eq([e && e.code, calls], ['notRunning', 0], "with mayStart() saying no, a request finds no host and is refused with 'notRunning', starting none");
+    ok(`without waiting out connectMs (${Date.now() - t0} ms)`);
   }
 
   /* A host left by a crash: its lock is taken over once its process is gone. */
@@ -275,6 +380,24 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq(await host.listen(), { listening: true }, "a lock whose host does not answer and whose process is gone is taken over");
     ok(`it waited ${Math.round((Date.now() - t0) / 1000)} s for the old host to answer first`);
     await host.close();
+  }
+
+  /* ── How a window starts the host (launch.js) ── */
+  {
+    const seen = [];
+    let unrefed = false;
+    const fakeSpawn = (command, args, options) => { seen.push({ command, args, options }); return { pid: 4242, on() {}, unref() { unrefed = true; } }; };
+    const ld = dirs(tmp('launch'));
+    const mainJs = path.join(ld.base, 'host', 'main.js');
+    const pid = H('launch.js').launch({ main: mainJs, d: ld, env: { PATH: 'the-path', VSCODE_PID: '7', ELECTRON_RUN_AS_NODE: '1' }, spawn: fakeSpawn,
+      node: { command: 'the-node', env: { ELECTRON_RUN_AS_NODE: '1' } } });
+    const s0 = seen[0] || {};
+    const o = s0.options || {};
+    eq([pid, seen.length, s0.command, s0.args], [4242, 1, 'the-node', [mainJs, '--home', ld.base]], 'the host starts with the Node node.js picks, on its main.js and its folder');
+    eq([o.detached, o.windowsHide, o.stdio && o.stdio[0], o.cwd, unrefed], [true, true, 'ignore', ld.base, true],
+      "apart from the window: detached, which on Windows keeps it out of the job that ends the extension host's own children with it, with no window and no input, and not waited for");
+    eq([o.env && o.env.PATH, o.env && o.env.VSCODE_PID, o.env && o.env.ELECTRON_RUN_AS_NODE], ['the-path', undefined, '1'],
+      "with the window's environment less the extension host's own variables, and what its Node needs");
   }
 
   /* ── The runner ── */
@@ -367,5 +490,26 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     let alive = true;
     try { process.kill(hostPid, 0); } catch (_) { alive = false; }
     eq(alive, false, 'stopping it ends its process');
+  }
+
+  /* The engines' own settings in the host: a configure that brings other values tells the engine, as a window's
+     settings change does where the engine runs in the window. */
+  {
+    const { createContexts } = H('context.js');
+    const host = createContexts({});
+    const engines = (claude, codex) => ({ claude: { channels: [], storageDir: '/s', claudeSettings: claude }, codex: { channels: [], storageDir: '/c', codexSettings: codex } });
+    host.update({ engines: engines({ allowDangerouslySkipPermissions: false }, { wakeUps: true }) });
+    const ctx = host.contexts();
+    const heard = { claude: 0, codex: 0 };
+    const subs = ['claude', 'codex'].map((id) => ctx[id].onDidChangeSettings(() => { heard[id]++; }));
+    host.update({ engines: engines({ allowDangerouslySkipPermissions: false }, { wakeUps: true }) });
+    eq([heard.claude, heard.codex], [0, 0], 'a configure with the same settings tells no engine');
+    host.update({ engines: engines({ allowDangerouslySkipPermissions: true }, { wakeUps: true }) });
+    eq([heard.claude, heard.codex, ctx.claude.claudeSettings().allowDangerouslySkipPermissions], [1, 0, true], 'one with other Claude Code settings tells the Claude engine once');
+    host.update({ engines: engines({ allowDangerouslySkipPermissions: true }, { wakeUps: false }) });
+    eq([heard.claude, heard.codex], [1, 1], 'and one with other Codex settings the Codex engine');
+    for (const s of subs) s.dispose();
+    host.update({ engines: engines({ allowDangerouslySkipPermissions: false }, { wakeUps: true }) });
+    eq([heard.claude, heard.codex], [1, 1], 'a listener that went hears no more');
   }
 };

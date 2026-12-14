@@ -8,8 +8,8 @@
  *
  * The program runs the way Claude Code's VS Code extension runs it: stream-json both ways with partial messages, the
  * user's messages echoed back with their ids, permission prompts over stdio, and the user, project and local settings
- * read, so instructions files, hooks, skills and plugins load as they do in a terminal. A channel's own arguments
- * (src/engines/channels.js) come before these.
+ * read, so instructions files, hooks, skills and plugins load as they do in a terminal; in a folder Claude Code does
+ * not trust, the user's alone (trust.js). A channel's own arguments (src/engines/channels.js) come before these.
  *
  * Variables that tie a process to a Claude Code conversation already running (the one the editor may have been started
  * from) are not passed on: with them the program would take itself for that conversation's subprocess. Nor is the
@@ -35,6 +35,8 @@ const IDE_VARS = Object.freeze(['CLAUDE_CODE_SSE_PORT']);
    runs as `claude -p` does, so its entry point does not say that a page draws its replies' images. */
 const PANEL_SESSION_VAR = 'AGENT_WORK_PLAN_PANEL_SESSION';
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* The setting sources the program takes (--setting-sources). */
+const SOURCE_LIST = /^(?:user|project|local)(?:,(?:user|project|local))*$/;
 const EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
 const MODES = Object.freeze(['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions']);
 /* The folders VS Code and its remote servers install extensions in, under the home folder. */
@@ -48,9 +50,11 @@ const text = (v) => (typeof v === 'string' ? v.trim() : '');
  * uuid of the record the conversation goes on from (--resume-session-at): a rewind, or a copy made from before a
  * message. `model`, `effort` and `permissionMode` are passed only when given and valid. `allowBypass` lets the program
  * switch to bypassPermissions while it runs (--allow-dangerously-skip-permissions), which it refuses without.
+ * `settingSources`, a list of user, project and local such as 'user', replaces the setting sources STREAM_ARGS names.
  */
-function argsFor({ session = {}, model = '', effort = '', permissionMode = '', allowBypass = false } = {}) {
-  const args = [...STREAM_ARGS];
+function argsFor({ session = {}, model = '', effort = '', permissionMode = '', allowBypass = false, settingSources = '' } = {}) {
+  const sources = SOURCE_LIST.test(String(settingSources)) ? `--setting-sources=${settingSources}` : '';
+  const args = STREAM_ARGS.map((a) => (sources && a.startsWith('--setting-sources=') ? sources : a));
   if (session.fork && SESSION_ID.test(session.fork) && SESSION_ID.test(session.id || '')) args.push('--resume', session.fork, '--fork-session', '--session-id', session.id);
   else if (session.resume && SESSION_ID.test(session.resume)) args.push('--resume', session.resume);
   else if (session.id && SESSION_ID.test(session.id)) args.push('--session-id', session.id);

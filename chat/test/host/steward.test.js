@@ -96,6 +96,20 @@ test('the latest reply: the user\'s last messages and what came after the last o
   assert.ok(reply.startsWith('...') && reply.endsWith('END'), 'its end is kept');
 });
 
+test('the latest reply keeps apart what the model wrote before and after a hook\'s prompt in the same turn', () => {
+  const r = createReplyState();
+  r.take({ type: 'userMessage', text: 'Add a row.', at: 1 });
+  r.take({ type: 'turnStart', turnId: 't', at: 1 });
+  r.take({ type: 'text', delta: 'Added the row. DONE' });
+  r.take({ type: 'userMessage', text: 'This turn is ending with a row in doing.', at: 2, synthetic: true, hook: true });
+  r.take({ type: 'text', delta: 'I will keep the row in doing.' });
+  r.take({ type: 'turnEnd', turnId: 't', reason: 'endTurn', at: 3 });
+  assert.deepStrictEqual(r.body(), {
+    format: 1, at: 3, lastUserAt: 1, reply: 'Added the row. DONE\n\nI will keep the row in doing.',
+    said: [{ text: 'Add a row.', at: 1 }],
+  });
+});
+
 test("the latest reply keeps a steward's message as it came, signed first line included", () => {
   const signed = 'Sent by the steward "Night steward" (bbbbbbbb-1111-4222-8333-444444444444) for the user:\n  Please look at the build.\n';
   const r = createReplyState();

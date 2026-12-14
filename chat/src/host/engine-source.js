@@ -38,7 +38,9 @@
  *                  box unsent when the conversation runs tools without asking, or when that is not known yet
  *                  (runsUnasked() of the engine's conversation). For a Claude Code conversation, Claude Code's own
  *                  crossSessionInbound setting decides first, as for SendMessage (src/host/peer-inbound.js): 'refuse'
- *                  refuses the message, 'hold' puts it in the box, 'accept' sends it
+ *                  refuses the message, 'hold' puts it in the box, 'accept' sends it. Whatever is delivered to a Claude
+ *                  Code conversation goes into the box unsent while its chat page is up in a folder Claude Code does
+ *                  not trust (deps.trustHeld), so that nothing starts before the user answers the page
  *   supervise      'supervise', when deps.supervise is given: the supervisor request kinds, confirmed from the
  *                  conversation's steward-relay.py commands or supervise_* calls (src/host/supervise.js)
  *   prefill        'prefill', when deps.prefill is given: a supervisor's suggested answer put in the message box
@@ -59,6 +61,10 @@
  *                           conversation host does (src/host/session-manager.js)
  *   onDidChangeHost(fn)     optional: { dispose }; fn() when the conversation host's conversations change
  *                           (src/host/host-states.js watchHost), for one that runs with no page of it here
+ *   hosted(engine)          optional: Promise of what the conversation host says of that engine's conversations,
+ *                           [{ id, state, waitingFor, lastReplyAt }] (src/host/host-states.js hostConversations). A row
+ *                           no page of this window shows takes its state from there: the engine's list says only whether
+ *                           a turn runs, not that background work goes on after it
  *   open(id, where)         Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'
  *   fork(id)                optional Promise<boolean>: copies the whole conversation and opens the copy; whether it
  *                           opened. Without it, the rows offer no Fork Conversation
@@ -79,6 +85,9 @@
  *   folders()               the window's folders as paths
  *   mark(engine)            optional: { light, dark } Uris of the mark Agent Tower draws for the agent (src/host/logo.js)
  *   messages                optional: { madeRequest(sessionId, kind, text, details), draft(sessionId, text, deadline) }
+ *   trustHeld(sessionId)    optional: Promise<boolean>, whether the Claude Code conversation's chat page keeps what is
+ *                           delivered to it in its message box because its folder is not trusted (ChatPanel
+ *                           holdsForTrust)
  *   supervise               optional: { madeRequest(sessionId, kind, text, details) }
  *   prefill(sessionId, text, deadline)   optional: Promise<{ outcome, reason? }>, putting text in the chat tab's box
  *   steward(sessionId)      optional: whether the conversation is a supervisor, for `steward: true` in its listing
@@ -104,12 +113,15 @@ const { removeThreadPlan } = require('../workplan');
 const { renameRecorded } = require('./rename-record');
 const { activityOfRow } = require('./codex-listed');
 const { noteCodexTitles } = require('./codex-titles');
+const { noteClaudeTitles } = require('./claude-titles');
 const { dropConversation: dropCodexPastes } = require('./codex-files');
 const codexDeliver = require('../../../src/agent-host/codex-deliver');
 
 const PROTOCOL = 1;
 /* Why a Claude Code conversation takes no message from another conversation (crossSessionInbound 'refuse'). */
 const REFUSED = 'its user set Claude Code\'s "crossSessionInbound" to "refuse", so it takes no messages from other conversations';
+/* Why a message to a Claude Code conversation waits in its message box (trustHeld). */
+const UNTRUSTED = 'Claude Code does not trust its folder yet, so no session starts until the user answers in its chat page';
 const EXTENSION_ID = 'xnervwang.agent-tower';
 /* The agents these pages run besides OpenCode. */
 const AGENTS = Object.freeze([
@@ -250,8 +262,9 @@ function leftOf(v) {
 }
 
 /* `goal`, when given, is the goal the conversation open here knows, newer than the row's; `fork` puts Fork
-   Conversation among the row's actions; `othersOnly` says the engine's places never include the process it runs here. */
-function toSession(row, here, { goal = null, fork = false, othersOnly = false } = {}) {
+   Conversation among the row's actions; `othersOnly` says the engine's places never include the process it runs here;
+   `host` is what the conversation host says of it ({ activity, waitingFor, lastReplyAt }, hostRuns()), or null. */
+function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null } = {}) {
   const out = {
     sessionId: String(row.id),
     title: String((here && here.named && here.title) || row.title || 'New conversation').slice(0, 500),
@@ -288,7 +301,7 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false } 
   const procs = procsOf(row.procs);
   if (procs.length) out.procs = procs;
   const lastUser = Math.max(Number(row.lastUserAt) || 0, (here && Number(here.lastUserAt)) || 0);
-  const lastReply = Math.max(Number(row.lastReplyAt) || 0, (here && Number(here.lastReplyAt)) || 0);
+  const lastReply = Math.max(Number(row.lastReplyAt) || 0, (here && Number(here.lastReplyAt)) || 0, (!here && host && Number(host.lastReplyAt)) || 0);
   if (lastUser) out.lastUserAt = lastUser;
   if (lastReply) out.lastReplyAt = lastReply;
   if (here) {
@@ -297,6 +310,11 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false } 
     out.running = true;
     if (c.waitingFor) out.waitingFor = c.waitingFor;
     if (here.unseen) out.unseen = true;
+  } else if (host && host.activity) {
+    /* The conversation host runs it with no page of it here: a turn, a wait for an answer, or background work after
+       its turn, as its page showed while it was open. */
+    out.activity = host.activity;
+    if (host.waitingFor) out.waitingFor = host.waitingFor;
   } else if (row.status === 'working' || row.status === 'waiting') {
     /* Another process runs it, or the conversation host with no page of it here: the engine's list says so, and this
        window cannot drive it. What it waits for keeps the tool's name, as while its page was open. */
@@ -427,6 +445,12 @@ function createEngineSource(agent, deps) {
 
   /* A conversation in a restored chat tab that has not been shown yet (deps.restored), and loading it (deps.load). */
   const restored = (sessionId) => { try { return typeof deps.restored === 'function' && deps.restored(sessionId) === true; } catch (_) { return false; } };
+  /* Whether the conversation's chat page keeps what is delivered in its message box (deps.trustHeld); false when it
+     cannot tell. */
+  const trustHeld = async (sessionId) => {
+    if (typeof deps.trustHeld !== 'function') return false;
+    try { return (await deps.trustHeld(sessionId)) === true; } catch (_) { return false; }
+  };
   async function loaded(sessionId) {
     if (deps.manager.has(sessionId)) return true;
     if (!restored(sessionId) || typeof deps.load !== 'function') return false;
@@ -440,6 +464,16 @@ function createEngineSource(agent, deps) {
       const c = deps.manager.get ? (deps.manager.get(sessionId) || {}).conversation : null;
       return !(c && typeof c.runsUnasked === 'function' && c.runsUnasked() === false);
     } catch (_) { return true; }
+  };
+
+  /* Whether Codex keeps a thread of the conversation, as it says itself (a Codex conversation's hasThread()); undefined
+     when it does not say. */
+  const hasThread = (sessionId) => {
+    try {
+      const c = deps.manager.get ? (deps.manager.get(sessionId) || {}).conversation : null;
+      const v = c && typeof c.hasThread === 'function' ? c.hasThread() : undefined;
+      return typeof v === 'boolean' ? v : undefined;
+    } catch (_) { return undefined; }
   };
 
   /* Claude Code's crossSessionInbound for a Claude Code conversation (deps.inbound for the checks), '' otherwise. */
@@ -463,12 +497,19 @@ function createEngineSource(agent, deps) {
     const message = !!messages && isMessage(String(text));
     /* A Codex conversation that has had no message yet takes none from another conversation, as Codex's own extension's new tab. */
     const snap = message ? snapshotOf(sessionId) : null;
-    if (snap && codexDeliver.unstarted(agent.engine, snap, () => lastRows.some((r) => String(r.id) === sessionId))) return { outcome: 'notReceived', reason: codexDeliver.NOT_OPEN };
+    if (snap && codexDeliver.unstarted(agent.engine, snap, () => lastRows.some((r) => String(r.id) === sessionId), hasThread(sessionId))) return { outcome: 'notReceived', reason: codexDeliver.NOT_OPEN };
     const inbound = message ? inboundOf(sessionId) : '';
     if (inbound === 'refuse') return { outcome: 'notReceived', reason: REFUSED };
     const own = answer && agent.engine === 'claude' && !isMessage(String(text)) && !supervisorLine.senderOf(String(text)) && !isNotice(String(text));
     const busy = own ? '' : busyReason(snapshotOf(sessionId), agent.engine);
     if (busy) return { outcome: 'notReceived', reason: busy, waiting: true };
+    /* A Claude Code conversation shown in a folder Claude Code does not trust starts nothing until the user answers its
+       page: what comes meanwhile waits in the message box. */
+    if (agent.engine === 'claude' && await trustHeld(sessionId)) {
+      if (!messages || typeof messages.draft !== 'function') return { outcome: 'notReceived', reason: UNTRUSTED };
+      return settled(() => Promise.resolve(messages.draft(sessionId, String(text), Date.now() + DRAFT_MS))
+        .then((r) => (r && r.outcome === 'drafted' ? { outcome: 'drafted', reason: UNTRUSTED } : r)), DRAFT_MS);
+    }
     /* Another conversation's message is not the user's: where tools run unasked nothing would stop what it asks for,
        so it waits in the message box for the user to send it, as Claude Code holds such a message. */
     if (message && (inbound === 'hold' || (inbound !== 'accept' && runsUnasked(sessionId)))) {
@@ -517,10 +558,29 @@ function createEngineSource(agent, deps) {
   /* Looks again whether the agent's program is there, for the row above the list (sessionsNotice, below); a Promise that
      never rejects. */
   let checkProgram = () => Promise.resolve();
+  /* What the conversation host says of this engine's conversations, by id: { activity, waitingFor } for one that runs a
+     turn, waits for an answer or runs background work, and lastReplyAt when its last reply landed. */
+  async function hostRuns() {
+    const out = new Map();
+    if (typeof deps.hosted !== 'function') return out;
+    let list = null;
+    try { list = await deps.hosted(agent.engine); } catch (_) { list = null; }
+    for (const c of Array.isArray(list) ? list : []) {
+      if (!c || typeof c.id !== 'string') continue;
+      const r = {};
+      if (['working', 'waiting', 'background'].includes(c.state)) {
+        r.activity = c.state;
+        if (c.state === 'waiting') r.waitingFor = (c.waitingFor && typeof c.waitingFor === 'object' && reasonOf(c.waitingFor)) || { kind: 'permission' };
+      }
+      if (Number(c.lastReplyAt) > 0) r.lastReplyAt = Number(c.lastReplyAt);
+      if (r.activity || r.lastReplyAt) out.set(c.id, r);
+    }
+    return out;
+  }
   async function listSessions(args = {}) {
     const folders = Array.isArray(args.folders) && args.folders.length ? args.folders : (deps.folders ? deps.folders() : []);
     const checked = checkProgram();
-    const rows = await deps.backend.listSessions({ folders });
+    const [rows, hosted] = await Promise.all([deps.backend.listSessions({ folders }), hostRuns()]);
     await checked;
     lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
     /* The Codex conversations not open here that the Conversations view lists come from these rows. */
@@ -528,12 +588,14 @@ function createEngineSource(agent, deps) {
     if (typeof deps.noted === 'function') { try { deps.noted(lastRows); } catch (e) { log(`noting the rows failed: ${(e && e.message) || e}`); } }
     /* Who gave each Codex conversation its title, beside its plan, as Codex's own list records it (codex-titles.js). */
     if (agent.engine === 'codex' && deps.records) { try { noteCodexTitles(deps.records, lastRows); } catch (e) { log(`recording the titles failed: ${(e && e.message) || e}`); } }
+    /* And who gave each Claude Code conversation its title, by where the engine's row says it came from (claude-titles.js). */
+    if (agent.engine === 'claude' && deps.records) { try { noteClaudeTitles(deps.records, lastRows); } catch (e) { log(`recording the titles failed: ${(e && e.message) || e}`); } }
     const sessions = (Array.isArray(rows) ? rows : [])
       /* A row may come without `engine`; backend.engineOf() has it from the listing. */
       .filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine)
       /* The engine marks a row in another working tree of a folder's repository with that tree's name. */
       .filter((r) => !folders.length || folders.some((f) => within(r.cwd, f)) || !!r.worktree)
-      .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude' }); });
+      .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude', host: hosted.get(String(r.id)) || null }); });
     /* A conversation open here that the engine's list does not have yet, such as a new one before its first message. */
     for (const s of open()) {
       if (sessions.some((x) => x.sessionId === s.sessionId)) continue;

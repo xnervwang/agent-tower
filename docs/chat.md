@@ -106,13 +106,15 @@ Before starting `claude`, Agent Tower checks folder trust as Claude Code's panel
 
 Click **Don’t trust** or close the box and no session starts. Above the message box, the page shows `This folder isn’t trusted, so Claude Code doesn’t start a session here.` with **Review trust**. Your message returns to the box. The window won't ask about that folder again until you click **Review trust** or reload the window. Claude Code saves no answer for your home folder. Each new window asks again.
 
+A supervisor or another conversation can open a conversation here with a message. The chat page asks about folder trust. While the page is open and the folder is untrusted in this window, the message waits in the message box and nothing starts. The sender learns it waits there because the folder is untrusted. As in Claude Code's panel, it stays there after you click **Trust folder**. Press Enter to send it. With no chat page open in any window, the message reaches the conversation. `claude` uses only your user settings, not `.claude/settings.json`, `.claude/settings.local.json` or `.mcp.json`. The page asks about trust when you open it.
+
 A Claude Code conversation also shows what Claude Code's panel shows beside the chat:
 
 | What you see | What it is |
 | --- | --- |
 | `+N −M` beside the message box's buttons | The lines the conversation's file tools (Edit, Write, MultiEdit, NotebookEdit) added and removed. Click it to open the changed files in a multi-file diff named `Changes: <title>`, each as it was before the conversation first changed it and as it is now. Changes made only by shell commands are left out. Once files change again, **Show Latest Changes** in the diff's title bar counts them again |
 | A red clock beside the permission mode | The prompt cache has gone cold. Hover over it for how long the session has been idle and how many tokens the next message writes to the cache again. While the cache is warm, the model button's tooltip says how many minutes it has left |
-| `/status`, `/sandbox`, `/skills`, `/plugin` | Claude Code's Status, Sandbox, Skills and Plugins dialogs, read from `claude`: its version, session, provider, model, MCP servers and settings errors; the sandbox's mode, fallback, excluded commands and restrictions; each skill's source, size and state; the installed, built-in and available plugins and the marketplaces. Changes are made as in Claude Code's panel and written to Claude Code's own settings: install a plugin for you, for this project or locally, turn it on or off, or uninstall it (keeping or deleting its saved data); pick the sandbox's mode, allow or refuse the unsandboxed fallback, and exclude a command; set a skill to On, Name only, User only or Off. A setting that is locked, or a change Claude Code refuses, says why. Agent Tower's work plan plugin can be turned off but not uninstalled, as uninstalling it would delete your plans. When the running session cannot load the changed plugins, **Reload plugins** offers to try again or to restart Claude |
+| `/status`, `/sandbox`, `/skills`, `/plugin` | Claude Code's Status, Sandbox, Skills and Plugins dialogs, read from `claude`: its version, session, provider, model, MCP servers and settings errors; the sandbox's mode, fallback, excluded commands and restrictions; each skill's source, size and state; the installed, built-in and available plugins and the marketplaces. An available plugin shows how many times it was installed and links to its source; an installed one says why it could not be loaded, with a box of what you can do about it, what of it is not running, and the state of each of its MCP servers. Changes are made as in Claude Code's panel and written to Claude Code's own settings: install a plugin for you, for this project or locally, turn it on or off, or uninstall it (keeping or deleting its saved data); pick the sandbox's mode, allow or refuse the unsandboxed fallback, and exclude a command; set a skill to On, Name only, User only or Off. A setting that is locked, or a change Claude Code refuses, says why. Agent Tower's work plan plugin can be turned off but not uninstalled, as uninstalling it would delete your plans. When the running session cannot load the changed plugins, **Reload plugins** offers to try again or to restart Claude |
 | **Make auto mode your default permission mode?** over the message box | Claude Code's offer, when it makes one. **Yes** switches the conversation to auto mode and makes auto mode the default in your user settings. After either answer the offer does not come back |
 | A card with **Continue** and **Stop** | Auto mode runs on Claude Code's built-in classifier and asks whether to go on. **Stop** ends the turn |
 | `Auto mode: …` on a call's row | The reason auto mode's classifier gave for refusing that call |
@@ -229,7 +231,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.viewFilter` | `true` | Shows the subagent filter in the message box's toolbar; off shows every row |
 | `agentTower.chat.conversationNavigation` | `true` | Shows the rail on the right edge that moves between your messages, and its list of them |
 | `agentTower.chat.userMessageEdge` | `true` | Marks your own messages with a bar down their leading edge and a light blue fill |
-| `agentTower.chat.infoButton` | `true` | Shows the information button in the message box's toolbar |
+| `agentTower.chat.infoButton` | `true` | Shows the information button in the message box's toolbar on chat pages and in the empty view if new conversations start with Codex. If the information button and the note button (`agentTower.chat.chimeButton`) don't fit in the empty view's toolbar row, they move to a second line inside the message box |
 | `agentTower.chat.lowContextOutline` | `true` | Outlines the context meter once little of the context window is left |
 | `agentTower.chat.contextMeter` | `true` | Shows the context meter in the message box's toolbar, with its details on hover |
 | `agentTower.chat.detachedCommands` | `true` | Lists the commands a conversation left running detached in its agent map and counts them on the background pill |
@@ -239,7 +241,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.scrollToBottomOnSend` | `true` | Scrolls the chat page to its end when you send a message. Off, the page stays where you are reading |
 | `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | The words the working line starts with, one for each turn. `append` adds yours to the built-in "Working" (in a Claude Code conversation, to Claude Code's own words), `replace` shows only yours. With none listed, a Claude Code conversation uses `spinnerVerbs` from Claude Code's user settings |
 | `agentTower.chat.chime` | `true` | Plays a short sound when a turn finishes or stops for you. A turn that a scheduled prompt or another conversation's message started, or that answered with only a quiet reply (a dash or `[[quiet]]`, which the page hides), finishes without one. The note button in the toolbar sets it |
-| `agentTower.chat.chimeButton` | `true` | Shows the note button in the toolbar that turns the chimes on and off |
+| `agentTower.chat.chimeButton` | `true` | Shows the note button in the same places as the information button. The two note buttons turn the same chimes on and off by changing `agentTower.chat.chime` |
 | `agentTower.chat.reopenDroppedTabs` | `true` | Reopens the chat tabs VS Code did not restore when the window opened again, as [Open a conversation](#open-a-conversation) describes, and says in the status bar how many. Off, they stay closed |
 | `agentTower.chat.reopenClosedSessionShortcut` | `true` | Ctrl+Shift+T (Cmd+Shift+T on macOS) reopens the conversation closed last. Off, the key is VS Code's Reopen Closed Editor |
 | `agentTower.chat.loadRestoredTabs` | `false` | After a reload, loads the conversations of the chat tabs behind the one in front too, instead of each one when you click its tab. Tabs with a message not yet sent or a reply you have not read are loaded either way, so that the reply keeps its envelope |
@@ -250,10 +252,10 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.supervisorBadgeLanguage` | `auto` | The language of the badge on a supervisor's message: VS Code's display language, `chinese` or `english` |
 | `agentTower.chat.opencode.path` | empty | The `opencode` program. Empty, Agent Tower looks on PATH and in the folders OpenCode's installers use |
 | `agentTower.chat.opencode.askPermissions` | `true` | Asks before OpenCode edits files, runs commands, fetches web pages, or reads or writes files outside the project, in place of your OpenCode configuration's permission rules for those actions |
-| `agentTower.chat.opencode.environment` | `{}` | Environment variables for OpenCode. A change restarts it |
+| `agentTower.chat.opencode.environment` | `{}` | Environment variables for OpenCode. A change restarts it once no conversation is running a turn |
 | `agentTower.chat.bedrock.profile` | empty | The AWS profile OpenCode uses for Amazon Bedrock, as `AWS_PROFILE` |
 | `agentTower.chat.bedrock.region` | empty | The AWS Region OpenCode uses for Amazon Bedrock, as `AWS_REGION` |
-| `agentTower.chat.todoList` | `true` | Turns on OpenCode 2's todo list tool; the model's todo list then shows in the conversation. A change restarts OpenCode |
+| `agentTower.chat.todoList` | `true` | Turns on OpenCode 2's todo list tool; the model's todo list then shows in the conversation. A change restarts OpenCode once no conversation is running a turn |
 | `agentTower.chat.workPlan` | `true` | Keeps a [work plan](work-plan.md) in each Claude Code conversation and each OpenCode 2 conversation. Applies only in the Custom [token mode](token-costs.md) |
 | `agentTower.chat.workPlanOfferMinTurns` | `3` | How many messages you must have sent before a conversation without a work plan is offered one |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | How many tool calls one turn must make before that offer |
@@ -326,6 +328,36 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Review Session Changes** | Opens the changes of the Claude Code conversation in the active chat tab, as its `+N −M` does |
 | **Show Latest Changes** | In the title bar of a Claude Code conversation's changes, opens them again as they are now |
 | **Accept Change at Cursor**, **Reject Change at Cursor** | In the diff of a Claude Code request to edit a file, keeps the change at the cursor or puts the file's lines back in its place |
+
+## Limits
+
+When a chat tab's full title does not fit in the tab bar, VS Code cuts off the end of the title and the envelope that follows it and marks a reply you have not read. You can still see the envelope in the **Conversations** sidebar.
+
+### OpenCode
+
+- With OpenCode 1, a conversation has no work plan, and you cannot rename it, rewind it (take the conversation and the files it changed back to before one of your messages) or fork it from a message; Agent Tower tells you once that the work plan needs OpenCode 2.
+- Agent Tower can list OpenCode conversations starting with OpenCode 1.19.6. Starting with OpenCode 2.4.1, the model can ask you questions, which appear as forms. If your version is too old for a feature you need, update OpenCode.
+- **Download OpenCode 2.4.1** downloads only that version and is available only for macOS, Linux and Windows on x64 or arm64.
+- OpenCode marks its rewind interface as experimental, so rewinding a conversation may stop working after an OpenCode update. The confirmation says "Rewinding is experimental in OpenCode."
+- On Windows, start OpenCode's terminal interface with the project folder's full path on the command line. Without the full path, a chat tab opens the conversation even while the terminal interface has it open.
+- On Windows, conversations started by `opencode run` appear in the **Conversations** sidebar even when `agentTower.sessions.hideBackground` is on. On Linux and macOS, that setting hides them along with other [background runs](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations).
+- With OpenCode 2, connecting Amazon Bedrock adds OpenCode's full Bedrock catalog to the model list, including models your account or Region cannot call. Choose one you have access to in your selected Region.
+
+### Reopening an OpenCode conversation
+
+Agent Tower reads a conversation back from OpenCode when you reopen it after using **Stop Background Conversations**. It also reads it back when you reopen it after the background process closed it because it was idle and no window had shown it for 30 minutes. With `agentTower.chat.runInBackground` off, this happens each time you reopen the conversation or reload the window (see [Conversations in the background](#conversations-in-the-background)). In these cases, the page shows fewer details:
+
+- Each reply's figures omit effort.
+- Permission requests you already answered no longer appear.
+- Each subagent call shows its prompt and result but omits the subagent's status line and steps.
+- A turn OpenCode started on its own appears as part of the preceding turn. There is no notice, and the two turns share one figures line.
+
+If OpenCode's export of the conversation fails or takes longer than 5 seconds, every message shows the time you reopened the conversation, and reply figures omit context and cost. If the background process still has the conversation open, you can close and reopen its tab and still see all the details, including the separate turns.
+
+### macOS and Windows
+
+- On macOS and Windows, the Agent map omits commands a conversation left running detached with `nohup` or `setsid` and any `claude -p` workers a Claude Code conversation started. The background pill in the row under the message box does not count these processes, and you must stop them from a terminal. On macOS, Linux and Windows, Agent Tower lists work the agent itself keeps running in the background and lets you stop it, including Claude Code's background tasks and commands Codex still runs after a turn.
+- On Windows, OpenCode and Claude Code do not receive the time zone note described in [Token costs](token-costs.md#what-each-feature-adds). The agent knows only the time on the machine it runs on. Tell the agent your time zone in a message if it matters.
 
 ## See also
 

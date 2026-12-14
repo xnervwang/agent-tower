@@ -257,6 +257,16 @@ test("a plan's Open shows it in an editor tab, and Implement this plan? offers C
   assert.match(CSS, /body\.cx-tl #implementAsk > \.implement-q,\nbody\.cx-tl #implementAsk > \.implement-yes,\nbody\.cx-tl #implementAsk > \.implement-no \{\n  display: none;/);
 });
 
+test("a sub-agent stopped once its parent's turn is over keeps its line's words, as Codex's page draws no line for that end", () => {
+  const start = [{ type: 'userMessage', text: 'Go', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 },
+    { type: 'subagent', childId: 'c1', title: 'Verify totals', status: 'running', at: 2 }, { type: 'turnEnd', turnId: 't1', reason: 'aborted', at: 3 }];
+  const childOf = (items) => items.find((it) => it.kind === 'subagent' && it.childId === 'c1');
+  const quiet = childOf(itemsOf([...start, { type: 'subagent', childId: 'c1', title: '', status: 'stopped', noLine: true, at: 4 }]));
+  assert.deepEqual([quiet.status, quiet.said, quiet.ended > 0, CT.childLine(quiet)], ['stopped', 'running', true, 'Verify totals started working']);
+  const said = childOf(itemsOf([...start, { type: 'subagent', childId: 'c1', title: '', status: 'stopped', at: 4 }]));
+  assert.deepEqual([said.status, said.said, CT.childLine(said)], ['stopped', 'stopped', 'Verify totals stopped'], 'an end Codex reports an item of says it');
+});
+
 test("a compaction, a sub-agent and what a Codex conversation left running are named in Codex's words", () => {
   assert.deepEqual(['running', 'completed', 'failed'].map((status) => CT.compactionWords({ status })), ['Compacting context', 'Context automatically compacted', 'Compaction interrupted']);
   assert.equal(CT.compactionWords({ status: 'completed', trigger: 'manual' }), 'Context compacted');

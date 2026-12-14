@@ -8,7 +8,8 @@
  * conversation host (src/agent-host/host.js), which goes on after the windows close. The command lists what the host
  * has open, asks before stopping it, naming the conversations that are working, waiting for an answer or running
  * something in the background, and then stops the host, which stops each conversation's program. It works whether or
- * not this window uses the host, and starts none.
+ * not this window uses the host, and starts none; afterwards no window of the machine starts one by itself until the
+ * user does something that needs it (src/agent-host/stopped.js).
  *
  * Agent Tower: Restart Background Host. The host leaves at once (src/agent-host/handoff.js), leaving the programs of
  * the engines that can be taken on running, and the next one starts, with the newest build installed, as soon as a
@@ -38,16 +39,25 @@ function confirmation(list) {
 
 /*
  * deps: confirm(message, detail), a modal dialog with a STOP button, resolving whether it was chosen; tell(text);
- * askHost(method) (remote.js askHost for this machine's folder); log.
+ * askHost(method) (remote.js askHost for this machine's folder); markStopped() and unmark() (optional: remote.js
+ * markStopped and unmarkStopped, so that no window starts a host by itself until the user needs one, also when none
+ * ran; unmark() when the host could not be stopped); log.
  */
-async function stopBackground({ confirm, tell, askHost, log = () => {} }) {
+async function stopBackground({ confirm, tell, askHost, markStopped = () => {}, unmark = () => {}, log = () => {} }) {
+  const mark = () => { try { markStopped(); } catch (e) { log(`marking that the user stopped the host: ${(e && e.message) || e}`); } };
   let list;
   try { list = await askHost('conversations'); } catch (e) { log(`listing the background conversations: ${(e && e.message) || e}`); tell(`The background conversations could not be listed: ${(e && e.message) || e}`); return false; }
-  if (!Array.isArray(list)) { tell('No conversations run in the background.'); return false; }
+  if (!Array.isArray(list)) { mark(); tell('No conversations run in the background.'); return false; }
   const c = confirmation(list);
   if (!(await confirm(c.message, c.detail))) return false;
+  /* Before the host goes, so that no window starts another by itself the moment it is gone. */
+  mark();
   let r;
-  try { r = await askHost('stop'); } catch (e) { tell(`The background conversations could not be stopped: ${(e && e.message) || e}`); return false; }
+  try { r = await askHost('stop'); } catch (e) {
+    try { unmark(); } catch (_) { /* left */ }
+    tell(`The background conversations could not be stopped: ${(e && e.message) || e}`);
+    return false;
+  }
   const n = r && Number(r.stopped) >= 0 ? Number(r.stopped) : list.length;
   log(`stopped the conversation host and ${n} conversation(s)`);
   tell(n ? `Stopped ${n} background conversation${n === 1 ? '' : 's'}.` : 'Stopped the background conversation host.');

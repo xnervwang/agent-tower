@@ -17,12 +17,18 @@
  *                  use, a bar across the window with a mark where Codex compacts, a row per figure with where the window
  *                  comes from, this conversation's tokens, what the work plan has added, and "Click to compact now."
  *   the box        the placeholder Codex writes, the plan switch only while plan mode is on, the approval mode's menu
- *                  with its question and Learn more, Work locally over the box, the IDE context switch's two-line hover,
- *                  the model named as "5.5 Medium" with the effort on a slider, Ctrl+Shift+M for the model popup; a
+ *                  with its question and Learn more and its hover "Change permissions", Work locally over the box, IDE
+ *                  context only while it is on, a click turning it off and /ide (in Codex's words) on again, with its
+ *                  two-line hover; on a narrow page the approval mode only its icon, and on a
+ *                  narrower one the model and IDE context only theirs too (codex-chrome.css), as Codex's composer;
+ *                  the model named as "5.5 Medium" with the effort on a slider (the efforts Codex's model controls
+ *                  offer, and the one in use; the arrow keys go on stepping) and Codex's hover ("Select model" or
+ *                  "Select effort", Ctrl+Shift+M), Ctrl+Shift+M for the model popup; a
  *                  model Codex does not list named "Custom Medium" after the effort Codex runs the conversation with,
  *                  which the host sends ('cxChromeEffort'), and that effort on the slider; Reset to default in the
  *                  slider's corner while the choice is explicit, Codex's default slider and model as the host sends
- *                  them ('cxChromeDefault')
+ *                  them ('cxChromeDefault'); while the model and effort are a pair of that slider and the choice is not
+ *                  explicit, the slider is that one's pairs, as on Codex's page
  *   the info box   Thread first, before the title
  *   slash menu     Compact says how full the context is, Branch chat and MCP open their own lists
  *
@@ -82,6 +88,32 @@
     return { values, value, name: effortName(value), fixed: '', given: true };
   }
 
+  /* The efforts Codex knows, lowest first, and those its model controls offer by default: a model's slider has those
+     it offers and the effort in use, so Max only while it is the one in use. */
+  const EFFORT_ORDER = Object.freeze(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']);
+  const OFFERED_EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'ultra', 'persistent']);
+  const offeredOf = (efforts, effort) => (Array.isArray(efforts) ? efforts : []).filter((v) => typeof v === 'string' && v && (OFFERED_EFFORTS.includes(v) || v === effort));
+  /*
+   * The effort a model picked from the list runs at, as Codex's composer picks it (a conversation's engine does the same,
+   * src/engines/codex/effort-pick.js): the effort the composer shows, Medium for one the model in use does not offer,
+   * stays when the new model offers it among OFFERED_EFFORTS, else the new model's default among them, else the first
+   * of them, else its default; Persistent stands for the highest the new model has. `from` and `to` are models of the
+   * list ({ efforts, defaultEffort }), `from` null for one Codex does not list.
+   */
+  function pickEffort({ from = null, effort = '', to = null } = {}) {
+    if (!to) return String(effort || '');
+    const known = (list) => (Array.isArray(list) ? list : []).filter((v) => EFFORT_ORDER.includes(v));
+    const def = typeof to.defaultEffort === 'string' ? to.defaultEffort : '';
+    const efforts = known(to.efforts);
+    const was = effort || (from && from.defaultEffort) || '';
+    let want = (from ? known(from.efforts) : GIVEN_EFFORTS).includes(was) ? was : 'medium';
+    if (want === 'persistent') want = [...EFFORT_ORDER].reverse().find((v) => efforts.includes(v)) || want;
+    const offered = efforts.filter((v) => OFFERED_EFFORTS.includes(v));
+    if (offered.includes(want)) return want;
+    if (offered.includes(def)) return def;
+    return offered[0] || def;
+  }
+
   /*
    * The effort box's Reset to default, as Codex's composer has it. Codex's default slider is a set of model and effort
    * pairs: 5.6 Terra Light and 5.6 Sol from Light to Ultra, else 5.6 Terra from Light to Extra High, each kept only
@@ -127,6 +159,27 @@
     return picked || !ids.includes(`${slugOf(model)}:${effort}`);
   }
   const RESET_WORDS = 'Reset to default';
+  /*
+   * The slider the effort box draws, as Codex's composer picks it: while the model and effort are a pair of the default
+   * set and no model was picked from the list, the set's pairs, each named by its model and effort ("5.6 Sol Light",
+   * the model by the name Codex gives it in `names`); otherwise the model's own efforts (`efforts`) that the model
+   * controls offer (OFFERED_EFFORTS), with the one in use.
+   *   { kind: 'default' | 'model', stops: [{ model, effort, name }], at }
+   */
+  function sliderOf({ set = [], names = {}, model = '', effort = '', picked = false, efforts = [] } = {}) {
+    const ids = Array.isArray(set) ? set.filter((x) => typeof x === 'string' && x.includes(':')) : [];
+    const slug = slugOf(model);
+    const named = names && typeof names === 'object' ? names : {};
+    if (!picked && ids.includes(`${slug}:${effort}`)) {
+      const stops = ids.map((id) => {
+        const m = id.slice(0, id.lastIndexOf(':')), e = id.slice(id.lastIndexOf(':') + 1);
+        return { model: m, effort: e, name: `${shortName(named[m] || m)} ${effortName(e)}` };
+      });
+      return { kind: 'default', stops, at: ids.indexOf(`${slug}:${effort}`) };
+    }
+    const list = offeredOf(efforts, effort);
+    return { kind: 'model', stops: list.map((v) => ({ model: slug, effort: v, name: effortName(v) })), at: Math.max(0, list.indexOf(effort)) };
+  }
 
   /* What sets the compaction point, in the words of the meter's own box (context-ring.js). */
   const sourceOf = (key) => { const r = ringOf(); return ((r && r.SOURCES) || { limit: 'model_auto_compact_token_limit in config.toml', window: "90% of the model's full window" })[key] || ''; };
@@ -238,6 +291,14 @@
   const APPROVAL_TITLE = 'How should Codex actions be approved?';
   const APPROVAL_LEARN = 'https://developers.openai.com/codex/concepts/sandboxing#how-you-control-it';
   const IDE_HOVER = Object.freeze(['Include context from IDE such as selection state and open files', '/ide to toggle']);
+  /* IDE context shows only while it is on, as on Codex's composer, where a click turns it off and /ide on again: the
+     button's name, and the slash menu's words for /ide while IDE context is on and while it is off. */
+  const IDE_OFF = 'Turn off IDE context';
+  const ideSlashWords = (on) => (on ? 'Turn IDE context off' : 'Include current selection, open files, and other context from your IDE');
+  /* The approval mode's hover and the model pill's, as Codex's composer has them. */
+  const MODE_HOVER = Object.freeze(['Change permissions']);
+  const MODEL_KEY = 'Ctrl+Shift+M';
+  const modelHover = (explicit) => [explicit ? 'Select effort' : 'Select model', MODEL_KEY];
 
   /* The slash menu's description of /compact, with how full the context is when that is known. */
   const compactDescription = (share) => (typeof share === 'number' && isFinite(share) ? `Compact this chat's context (${Math.round(share)}% full)` : "Compact this chat's context");
@@ -508,6 +569,7 @@
     modeBtn.type = 'button';
     modeBtn.setAttribute('aria-haspopup', 'menu');
     modeBtn.hidden = true;
+    tip(modeBtn, MODE_HOVER);
     const attach = $('attach');
     if (attach && attach.parentNode) attach.parentNode.insertBefore(modeBtn, attach.nextSibling);
     function modeOptions() {
@@ -518,7 +580,13 @@
       const list = modeOptions();
       modeBtn.hidden = modeSel.hidden || !list.length;
       const now = list.find((o) => o.value === modeSel.value);
-      modeBtn.textContent = approvalWord(now ? now.name : '');
+      /* Its icon, which alone shows on a narrow page (codex-chrome.css), then its word. */
+      const word = approvalWord(now ? now.name : '');
+      const shown = modeBtn.querySelector('.cx-mode-words');
+      if (!shown || shown.textContent !== word || modeBtn.dataset.mode !== (now ? now.value : '')) {
+        modeBtn.replaceChildren(icon(MODE_ICONS[now ? now.value : ''] || 'circle-outline'), el('span', 'cx-mode-words', word));
+        modeBtn.dataset.mode = now ? now.value : '';
+      }
       modeBtn.setAttribute('aria-label', `Approval mode: ${now ? now.name : ''}`);
       modeBtn.classList.toggle('warn', !!now && now.value === 'full-access');
     }
@@ -546,7 +614,13 @@
     function paint() {
       /* Hidden by its class, so that /plan, which lists the switch while it is not hidden, stays in the slash menu. */
       if (planBtn) planBtn.classList.toggle('cx-off', !planBtn.classList.contains('on'));
-      if (ideBtn) ideBtn.removeAttribute('title');
+      /* IDE context too, the same way, so that /ide stays in the slash menu while it is off. */
+      if (ideBtn) {
+        ideBtn.removeAttribute('title');
+        ideBtn.classList.toggle('cx-off', !ideBtn.classList.contains('on'));
+        ideBtn.setAttribute('aria-label', IDE_OFF);
+        ideBtn.removeAttribute('aria-pressed');
+      }
       paintMode();
       paintTitle();
       const h = deps.head();
@@ -566,27 +640,40 @@
       if (name) name.textContent = w.model;
       if (eff) eff.textContent = w.effort ? ` ${w.effort}` : '';
       else if (w.effort) btn.append(el('span', 'model-effort', ` ${w.effort}`));
+      /* Its icon, which alone shows on a narrow page; the hover is Codex's (modelTip) rather than the page's title. */
+      if (!btn.querySelector('.cx-model-ico')) { const ico = icon('dashboard'); ico.classList.add('cx-model-ico'); btn.prepend(ico); }
+      btn.removeAttribute('title');
+      pillEffort = effort && typeof effort.value === 'string' ? effort.value : '';
     }
-    /* Codex's default slider and default model, as the host last sent them ('cxChromeDefault'), and whether a model
-       was picked from the list on this page since the last reset. */
-    let defaults = { set: [], model: '', effort: '' };
-    let picked = false;
+    /* The model pill's hover, as Codex's: "Select model", or "Select effort" while the choice is explicit, and its key. */
+    const modelTip = () => {
+      const s = sliderOf({ set: defaults.set, names: defaults.names, model: modelNow(), effort: pillEffort, picked: picked === true });
+      return modelHover(s.kind !== 'default' || !defaults.set.length);
+    };
+    if ($('model')) tip($('model'), modelTip);
+    /* Codex's default slider and default model, as the host last sent them ('cxChromeDefault'), and whether the choice
+       is explicit: a model was picked from the list on this page since the last reset, or, as Codex's composer takes it
+       the first time its popup opens, the model and effort were then no pair of the set (null until then). */
+    let defaults = { set: [], model: '', effort: '', names: {} };
+    let picked = null;
+    /* The effort the pill names, as last painted. */
+    let pillEffort = '';
     const modelNow = () => { const m = $('model'); return m ? m.dataset.current || '' : ''; };
     /* A model picked from the popup's list, by a click or Enter, makes the choice explicit, as on Codex's page. */
+    const pickRow = (row) => { if (row && row.dataset.modelId !== modelNow()) picked = true; };
     const menuEl = $('modelMenu');
     if (menuEl) {
-      menuEl.addEventListener('click', (ev) => {
-        const row = ev.target && ev.target.closest ? ev.target.closest('.menu-item[data-model-id]') : null;
-        if (row && row.dataset.modelId !== modelNow()) picked = true;
-      }, true);
-      menuEl.addEventListener('keydown', (ev) => {
-        if (ev.key !== 'Enter') return;
-        const row = menuEl.querySelector('.menu-item.active[data-model-id]');
-        if (row && row.dataset.modelId !== modelNow()) picked = true;
-      }, true);
+      menuEl.addEventListener('click', (ev) => pickRow(ev.target && ev.target.closest ? ev.target.closest('.menu-item[data-model-id]') : null), true);
+      menuEl.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') pickRow(menuEl.querySelector('.menu-item.active[data-model-id]')); }, true);
+    }
+    /* Goes to `model` ('<id>') at `effort`: the model first, then its effort once the conversation offers that
+       model's efforts (followReset). */
+    function goTo(model, effort) {
+      pendingReset = { model, effort, at: Date.now() };
+      if (slugOf(modelNow()) !== model) api.postMessage({ type: 'setModel', id: `codex/${model}` });
     }
     function resetButton(e) {
-      if (!resetShown(defaults.set, { model: modelNow(), effort: e.value, picked })) return null;
+      if (!resetShown(defaults.set, { model: modelNow(), effort: e.value, picked: picked === true })) return null;
       const b = el('button', 'cx-effort-reset');
       b.type = 'button';
       b.setAttribute('aria-label', RESET_WORDS);
@@ -598,9 +685,7 @@
         const t = resetTarget(defaults.set, defaults);
         if (!t) return;
         picked = false;
-        /* The model first; its effort once the conversation offers that model's efforts (followReset). */
-        pendingReset = { ...t, at: Date.now() };
-        if (slugOf(modelNow()) !== t.model) api.postMessage({ type: 'setModel', id: `codex/${t.model}` });
+        goTo(t.model, t.effort);
         followReset(e);
         if (typeof deps.repaintModel === 'function') deps.repaintModel();
       });
@@ -616,51 +701,74 @@
       pendingReset = null;
       if (e.value !== r.effort && e.values.some((v) => v && v.value === r.effort)) api.postMessage({ type: 'setOption', id: 'effort', value: r.effort });
     }
-    /* The effort in the model popup as Codex's slider: the effort's name, the model under it, one stop per effort, and
+    /* The effort in the model popup as Codex's slider (sliderOf): the effort's name with the model under it and one stop
+       per effort, or, on Codex's default slider, the pair in one line ("5.6 Sol Light") and a stop per pair of the set;
        Reset to default in the corner while the choice is explicit. */
     function paintEffort(box, e, modelName) {
       if (!e || !Array.isArray(e.values) || !e.values.length) return false;
-      const at = Math.max(0, e.values.findIndex((v) => v.value === e.value));
-      const top = el('div', 'cx-effort-head');
-      top.append(el('span', 'cx-effort-name', effortName(e.value)), el('span', 'cx-effort-model', modelName || ''));
+      const current = slugOf(modelNow());
+      /* The choice is explicit when, the first time the popup opens with the set known, it is no pair of the set. */
+      if (picked === null && defaults.set.length) picked = !defaults.set.includes(`${current}:${e.value}`);
+      const s = e.given ? { kind: 'model', stops: e.values.map((v) => ({ model: current, effort: v.value, name: effortName(v.value) })), at: Math.max(0, e.values.findIndex((v) => v.value === e.value)) }
+        : sliderOf({ set: defaults.set, names: defaults.names, model: current, effort: e.value, picked: picked === true, efforts: e.values.map((v) => v.value) });
+      const n = s.stops.length;
+      const at = s.at;
+      const top = el('div', `cx-effort-head${s.kind === 'default' ? ' cx-effort-pair' : ''}`);
+      if (s.kind === 'default') {
+        const pair = el('span', 'cx-effort-pair-words');
+        pair.append(el('span', 'cx-effort-pair-model', shortName(defaults.names[current] || current)), el('span', 'cx-effort-pair-effort', ` ${effortName(e.value)}`));
+        top.append(pair);
+      } else top.append(el('span', 'cx-effort-name', effortName(e.value)), el('span', 'cx-effort-model', modelName || ''));
       const reset = resetButton(e);
       if (reset) top.append(reset);
       const track = el('div', 'cx-effort-track');
       track.setAttribute('role', 'slider');
       track.setAttribute('aria-valuemin', '1');
-      track.setAttribute('aria-valuemax', String(e.values.length));
+      track.setAttribute('aria-valuemax', String(n));
       track.setAttribute('aria-valuenow', String(at + 1));
-      track.setAttribute('aria-label', `${modelName ? `${modelName} ` : ''}${effortName(e.value)}, ${at + 1} of ${e.values.length}. Use Left and Right arrow keys to adjust power`);
+      const said = s.kind === 'default' ? s.stops[at].name : `${modelName ? `${modelName} ` : ''}${effortName(e.value)}`;
+      track.setAttribute('aria-label', `${said}, ${at + 1} of ${n}. Use Left and Right arrow keys to adjust power`);
       track.tabIndex = 0;
       const fill = el('span', 'cx-effort-fill');
-      fill.style.width = e.values.length > 1 ? `${(100 * at) / (e.values.length - 1)}%` : '100%';
+      fill.style.width = n > 1 ? `${(100 * at) / (n - 1)}%` : '100%';
       track.append(fill);
-      e.values.forEach((v, i) => {
+      s.stops.forEach((v, i) => {
         const b = el('button', `effort-step cx-effort-stop${i === at ? ' current' : ''}`);
         b.type = 'button';
-        b.dataset.effort = v.value;
-        b.title = effortName(v.value);
-        b.style.left = e.values.length > 1 ? `${(100 * i) / (e.values.length - 1)}%` : '50%';
+        b.dataset.effort = v.effort;
+        b.dataset.model = v.model;
+        b.title = v.name;
+        b.style.left = n > 1 ? `${(100 * i) / (n - 1)}%` : '50%';
         track.append(b);
       });
-      const pick = (value) => api.postMessage(e.given ? { type: 'cxChromeEffortPick', value } : { type: 'setOption', id: 'effort', value });
+      /* A stop of another model of the default slider goes to that model at that effort; a stop of this model sets its
+         effort. */
+      const pick = (stop) => {
+        if (!stop || (stop.model === current && stop.effort === e.value)) return;
+        if (stop.model !== current) { goTo(stop.model, stop.effort); return; }
+        api.postMessage(e.given ? { type: 'cxChromeEffortPick', value: stop.effort } : { type: 'setOption', id: 'effort', value: stop.effort });
+      };
       track.addEventListener('keydown', (k) => {
         if (k.key !== 'ArrowLeft' && k.key !== 'ArrowRight') return;
         k.preventDefault();
-        const next = e.values[Math.max(0, Math.min(e.values.length - 1, at + (k.key === 'ArrowRight' ? 1 : -1)))];
-        if (next && next.value !== e.value) pick(next.value);
+        pick(s.stops[Math.max(0, Math.min(n - 1, at + (k.key === 'ArrowRight' ? 1 : -1)))]);
       });
-      /* A stop of an effort Codex gives is picked here, before the page's own handler, which sets only listed options. */
-      if (e.given) {
+      /* The stops are picked here, before the page's own handler, which sets only an effort of the model in use. */
+      if (e.given || s.kind === 'default') {
         track.addEventListener('click', (c) => {
           const b = c.target && c.target.closest ? c.target.closest('.cx-effort-stop') : null;
           if (!b) return;
           c.stopPropagation();
-          if (b.dataset.effort !== e.value) pick(b.dataset.effort);
+          pick(s.stops.find((x) => x.model === b.dataset.model && x.effort === b.dataset.effort));
         });
       }
       box.classList.add('cx-effort');
+      /* The slider keeps the focus as the box is drawn again after a step, so that the arrow keys go on stepping, as on
+         Codex's slider. */
+      const had = document.activeElement;
+      const focused = !!had && box.contains(had) && had.classList.contains('cx-effort-track');
       box.replaceChildren(top, track);
+      if (focused) track.focus({ preventScroll: true });
       return true;
     }
     /* Ctrl+Shift+M opens the model popup, as on Codex's page. */
@@ -725,6 +833,10 @@
         const d = row.querySelector('.menu-desc');
         if (d) d.textContent = compactDescription(share);
       }
+      if (it.name === 'ide') {
+        const d = row.querySelector('.menu-desc');
+        if (d) d.textContent = ideSlashWords(!!ideBtn && ideBtn.classList.contains('on'));
+      }
       if (SUBMENUS[it.name] && it.page) row.append(icon('chevron-right'));
     }
     /* Branch chat and MCP open their own lists over the message box, as the slash menu closes; true when the pick was
@@ -760,8 +872,10 @@
         given = e;
         if (typeof deps.repaintModel === 'function') deps.repaintModel();
       } else if (m.type === 'cxChromeDefault') {
+        const names = {};
+        for (const [k, v] of Object.entries(m.names && typeof m.names === 'object' ? m.names : {}).slice(0, 40)) if (typeof v === 'string') names[String(k).slice(0, 200)] = v.slice(0, 200);
         defaults = { set: (Array.isArray(m.set) ? m.set : []).filter((x) => typeof x === 'string' && x.includes(':')).slice(0, 40),
-          model: typeof m.model === 'string' ? m.model.slice(0, 200) : '', effort: typeof m.effort === 'string' ? m.effort.slice(0, 40) : '' };
+          model: typeof m.model === 'string' ? m.model.slice(0, 200) : '', effort: typeof m.effort === 'string' ? m.effort.slice(0, 40) : '', names };
         if (typeof deps.repaintModel === 'function') deps.repaintModel();
       } else if (m.type === 'cxChromeCopied') deps.showNote('Copied');
       else if (m.type === 'cxChromePicked') {
@@ -810,6 +924,6 @@
     };
   }
 
-  return { EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead,
-    placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, compactDescription, SUBMENUS, create };
+  return { EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead,
+    placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_OFF, ideSlashWords, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, create };
 }));

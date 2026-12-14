@@ -33,7 +33,9 @@ test("a Claude Code conversation's pill counts its work as Claude Code Plus does
   assert.equal(C.mapSummary(map({ sessions: [session({ needs: 'approve Write: x' })] }), A), '1 bg (1 waiting)', 'one that waits on a permission prompt waits too');
   assert.equal(C.mapSummary(map({ sessions: [session({ ended: true, state: 'done' }), session({ ended: true, state: 'stopped' })] }), A), '2 bg done',
     'ended sessions are named when nothing else is');
-  assert.equal(C.mapSummary(map({ subagents: [{ ended: true, status: 'done', summary: 'R' }] }), A), '1 agent done');
+  assert.equal(C.mapSummary(map({ subagents: [{ ended: true, status: 'done', summary: 'R' }, { ended: true, status: 'stopped', summary: 'S' }] }), A), 'Agents',
+    "with only subagents that ended, finished or stopped, the pill says what Claude Code's own says");
+  assert.equal(C.mapSummary(map({ subagents: [{ ended: true, status: 'stopped', summary: 'S' }], sessions: [session({ ended: true, state: 'done' })] }), A), '1 bg done');
   assert.equal(C.mapSummary(map({ subagents: [{}], background: [{}] })), '1 subagent · 1 command', "OpenCode's words are as before");
 });
 

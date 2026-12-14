@@ -9,12 +9,15 @@
  * file behind the URI; the provider hands each webview panel to the chat panel of src/ui/chat-panel.js.
  *
  * A tab whose conversation did not open keeps a page that says why, and tries again when reopen(id) is called, as when
- * the conversation is picked in a list again. One that another program has open (an `elsewhere` error of
+ * the conversation is picked in a list again, or when reopenFailed() takes its reason, as once OpenCode has been
+ * downloaded for a tab that found none. One that another program has open (an `elsewhere` error of
  * src/engines/contract.js) shows, where the conversation's engine can read it without opening it (heldPage), its
  * history under a banner that says where it is open, and opens it on its own once that program lets it go
  * (onReleased) or when the banner's Retry is pressed. A Codex conversation that failed to open otherwise shows the row
- * Codex's own page shows then, over no history, with Retry (src/host/resume-failed.js).
+ * Codex's own page shows then, over no history, with Retry (src/host/resume-failed.js). One whose failure deps.failAction
+ * has something to do about gets a button for it under the text.
  */
+const crypto = require('crypto');
 const vscode = require('vscode');
 const { sessionOfUri, nameOfUri } = require('./agenttower-source');
 const resumeFailed = require('./resume-failed');
@@ -32,6 +35,19 @@ const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', code
 const page = (text) => `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';"></head>
 <body><p>${esc(text)}</p></body></html>`;
+/* The same page with a button under the text, which posts { type: 'failAction' } when pressed. */
+const actionPage = (text, label, nonce = crypto.randomBytes(16).toString('base64')) => `<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
+<style>
+button { font: inherit; padding: 4px 12px; border: none; border-radius: 2px; cursor: pointer;
+  background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+button:hover { background: var(--vscode-button-hoverBackground); }
+button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+</style></head>
+<body><p>${esc(text)}</p>
+<p><button id="failAction" type="button">${esc(label)}</button></p>
+<script nonce="${nonce}">const vscode = acquireVsCodeApi();
+document.getElementById('failAction').addEventListener('click', () => vscode.postMessage({ type: 'failAction' }));</script></body></html>`;
 
 /* The banner over the history of a conversation another program has open. `where` is the engine's name for that
    program (its error's `where`); without one the engine could not name it, nor may it follow it, so the banner does
@@ -197,15 +213,31 @@ class ChatEditorProvider {
     front();
   }
 
-  /* The tab keeps a page that says why `id` did not open, and is listed for reopen(). */
+  /* The tab keeps a page that says why `id` did not open, and is listed for reopen() and reopenFailed(). */
   fail(id, tab, r) {
     let tabs = this.failed.get(id);
     if (!tabs) this.failed.set(id, (tabs = new Set()));
     tabs.add(tab);
+    let engine = r.engine || '';
+    try { if (!engine && this.deps.engineOf) engine = String(this.deps.engineOf(id) || ''); } catch (_) { engine = ''; }
+    tab.failure = { code: r.code || '', engine, pid: r.pid || 0 };
     if (r.code === 'elsewhere' && !r.pid && this.held(id, tab, r)) return;
     if (this.resumeFailed(id, tab, r)) return;
     this.dropView(tab);
     this.dropReleased(tab);
+    this.dropAction(tab);
+    /* What the page offers to do about it (deps.failAction), as downloading the OpenCode it lacked. */
+    let action = null;
+    try { action = !r.pid && this.deps.failAction ? this.deps.failAction(id, tab.failure, r) || null : null; } catch (_) { action = null; }
+    if (action) {
+      tab.panel.webview.options = { ...(tab.panel.webview.options || {}), enableScripts: true };
+      tab.panel.webview.html = actionPage(`This conversation could not be opened: ${action.text || r.error || 'unknown error'}`, action.label);
+      tab.action = tab.panel.webview.onDidReceiveMessage((m) => {
+        if (!m || m.type !== 'failAction') return;
+        Promise.resolve().then(() => action.run()).catch((e) => this.log(`${action.label} for ${id} failed: ${(e && e.message) || e}`));
+      });
+      return;
+    }
     tab.panel.webview.html = page(r.pid ? BUSY_PAGE : `This conversation could not be opened: ${r.error || 'unknown error'}`);
   }
 
@@ -311,18 +343,41 @@ class ChatEditorProvider {
     return true;
   }
 
+  /*
+   * Opens again each tab of this window whose conversation did not open for a reason `test({ code, engine, pid }, id)`
+   * accepts, as once the program it lacked is in place. Returns how many tabs it tried.
+   */
+  reopenFailed(test) {
+    let n = 0;
+    for (const [id, tabs] of [...this.failed]) {
+      for (const tab of [...tabs]) {
+        let take = false;
+        try { take = test(tab.failure || { code: '', engine: '', pid: 0 }, id) === true; } catch (_) { take = false; }
+        if (take) { n++; this.retry(id, tab); }
+      }
+    }
+    return n;
+  }
+
   /* The tab no longer shows why `id` did not open: it opened, or it closed. */
   settle(id, tab) {
     const tabs = id ? this.failed.get(id) : null;
     if (tabs) { tabs.delete(tab); if (!tabs.size) this.failed.delete(id); }
     this.dropView(tab);
     this.dropReleased(tab);
+    this.dropAction(tab);
   }
 
   dropView(tab) {
     const v = tab.view;
     tab.view = null;
     try { if (v && typeof v.dispose === 'function') v.dispose(); } catch (_) { /* gone */ }
+  }
+
+  dropAction(tab) {
+    const d = tab.action;
+    tab.action = null;
+    try { if (d) d.dispose(); } catch (_) { /* gone */ }
   }
 
   dropReleased(tab) {

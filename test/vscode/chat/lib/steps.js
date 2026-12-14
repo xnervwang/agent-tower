@@ -54,6 +54,7 @@ const NEEDS = {
   palette: [],
   'diff-answers': [],
   'agent-host': [],
+  'host-detach': [],
   sidebar: [],
   'codex-own': [],
   'codex-route': [],

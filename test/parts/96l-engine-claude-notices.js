@@ -6,8 +6,8 @@
 /*
  * Two things about messages in a Claude Code conversation (src/engines/claude/mapper.js as it runs, history.js
  * replayed): a notice the engine sends the conversation, which the program replays as a message the user typed, is
- * given as one nobody typed and drawn folded; and a subagent's messages that come after it ended keep its title. The
- * messages are shaped like those of Claude Code 2.1.346, with made-up ids.
+ * given as one nobody typed and drawn folded; and a subagent's messages that come after it ended keep its title and
+ * the status of its end. The messages are shaped like those of Claude Code 2.1.346, with made-up ids.
  */
 const fs = require('fs');
 const path = require('path');
@@ -103,7 +103,7 @@ module.exports = async ({ eq, tmp, root }) => {
       { type: 'assistant', message: { model: 'claude-x', id: 'm-late', role: 'assistant', content: [{ type: 'text', text: 'late line' }] }, parent_tool_use_id: 'ag9', session_id: S, timestamp: iso(5100) },
     ]);
     const subs = evs.filter((e) => e.type === 'subagent');
-    eq(subs.map((e) => `${e.status} ${e.title}`), ['running Count to three', 'done Count to three', 'running Count to three'],
-      'a message of a subagent that already ended is still named by its title');
+    eq(subs.map((e) => `${e.status} ${e.title}`), ['running Count to three', 'done Count to three', 'done Count to three'],
+      'a message of a subagent that already ended is still named by its title, and carries the status of its end');
   }
 };

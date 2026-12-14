@@ -29,6 +29,13 @@
  * Claude Code loads a plugin of a folder marketplace from that folder each time, not from its own plugin cache: with
  * the marketplace folder gone a registered plugin is not loaded, and its plans are left where they are.
  *
+ * Claude Code Plus's uninstall copies its plans to <config>/agent-work-plan-plans-<time>/ before it unregisters its
+ * plugin, which deletes them; its uninstall step can run more than once, and a copy made after the first may hold only
+ * a few title files. register() takes the conversations' files of every such copy into this plugin's plans folder
+ * (takeCopies()), each copy once: from the newest copy that has the file, oldest copy first, and only where the plans
+ * folder has no such file, so a plan written here is never replaced. Which copies were taken, when and how many files
+ * each gave is kept in TAKEN_FILE there, and a copy it names is not read again.
+ *
  * Claude Code may load agent-work-plan from another marketplace as well. A copy that an installed extension keeps up to
  * date (others()) is one this copy does not run beside: two copies would put two plans and every note twice in each
  * conversation. A copy no installed extension keeps (strays()) is what an extension's uninstall can leave registered:
@@ -242,24 +249,121 @@ function run(claude, args, env = process.env, platform = process.platform) {
   });
 }
 
+/* The folders Claude Code Plus's uninstall copies its plans into, in Claude Code's folder, and the file in this plugin's
+   plans folder that names the ones taken from (takeCopies()). */
+const COPY_PREFIX = 'agent-work-plan-plans-';
+const TAKEN_FILE = 'taken-from-claude-code-plus.json';
+const CLOSED_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/i;
+
+/* When the copy named `name` was made, from the UTC time its name ends in (20261214-124817); -Infinity for a name
+   without one, which so counts as the oldest. */
+function copyTime(name) {
+  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/.exec(String(name).slice(COPY_PREFIX.length));
+  return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : -Infinity;
+}
+
+/** The folders Claude Code Plus's uninstall copied its plans into in Claude Code's folder `config`, oldest first:
+    [{ name, dir }]. */
+function uninstallCopies(config = configDir()) {
+  let names = [];
+  try { names = fs.readdirSync(config, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name.startsWith(COPY_PREFIX)).map((e) => e.name); } catch (_) { return []; }
+  const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  return names.sort((a, b) => (copyTime(a) - copyTime(b)) || byName(a, b)).map((name) => ({ name, dir: path.join(config, name) }));
+}
+
+/* The conversations' files in plans folder `dir`, as paths relative to it: <id><suffix> at its top, for the suffixes this
+   plugin keeps (SIDE_SUFFIXES), and closed/<id>.json. */
+function conversationFiles(dir) {
+  const out = [];
+  const list = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return []; } };
+  for (const e of list(dir)) if (e.isFile() && SIDE_FILE.test(e.name)) out.push(e.name);
+  for (const e of list(path.join(dir, CLOSED_DIR))) if (e.isFile() && CLOSED_FILE.test(e.name)) out.push(path.join(CLOSED_DIR, e.name));
+  return out;
+}
+
+/* Copies `src` to `dst` with its modification time, unless `dst` is there: false then. The copy is made beside `dst`
+   and linked into place, so that a file a hook writes meanwhile is not replaced and a hook never reads half of one. */
+function copyNew(src, dst) {
+  const st = fs.statSync(src);
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  const tmp = `${dst}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  try {
+    fs.copyFileSync(src, tmp);
+    fs.utimesSync(tmp, st.atime, st.mtime);
+    try { fs.linkSync(tmp, dst); } catch (e) {
+      if (e && e.code === 'EEXIST') return false;
+      /* A file system without hard links: a copy that refuses an existing file. */
+      try { fs.copyFileSync(tmp, dst, fs.constants.COPYFILE_EXCL); } catch (e2) { if (e2 && e2.code === 'EEXIST') return false; throw e2; }
+      fs.utimesSync(dst, st.atime, st.mtime);
+    }
+    return true;
+  } finally {
+    try { fs.unlinkSync(tmp); } catch (_) { /* gone */ }
+  }
+}
+
+/**
+ * Takes the conversations' files of the copies Claude Code Plus's uninstall left in Claude Code's folder `config`
+ * (uninstallCopies()) into this plugin's plans folder, those TAKEN_FILE does not name: each file from the newest of them
+ * that has it, a JSON file that does not parse passed over for an older copy's, and only where the plans folder has no
+ * such file. The copies are then named in TAKEN_FILE, with when and how many files each gave. Returns { copies, files }:
+ * the copies taken from now, and the files copied.
+ */
+function takeCopies({ config = configDir(), now = Date.now } = {}) {
+  const dir = planDir(config);
+  const recordFile = path.join(dir, TAKEN_FILE);
+  const rec = readJson(recordFile);
+  const taken = rec && typeof rec === 'object' && Array.isArray(rec.taken) ? rec.taken.filter((t) => t && typeof t.name === 'string') : [];
+  const fresh = uninstallCopies(config).filter((c) => !taken.some((t) => t.name === c.name));
+  if (!fresh.length) return { copies: [], files: 0 };
+  const chosen = new Map();
+  for (const c of fresh) {
+    for (const rel of conversationFiles(c.dir)) {
+      const file = path.join(c.dir, rel);
+      if (rel.endsWith('.json') && readJson(file) === undefined) continue;
+      chosen.set(rel, { file, from: c.name });
+    }
+  }
+  const gave = new Map(fresh.map((c) => [c.name, 0]));
+  let files = 0;
+  for (const [rel, ch] of chosen) {
+    const dst = path.join(dir, rel);
+    try { fs.lstatSync(dst); continue; } catch (e) { if (!e || e.code !== 'ENOENT') continue; }
+    if (copyNew(ch.file, dst)) { files++; gave.set(ch.from, gave.get(ch.from) + 1); }
+  }
+  const at = new Date(now()).toISOString();
+  const next = { taken: [...taken, ...fresh.map((c) => ({ name: c.name, at, files: gave.get(c.name) }))] };
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = `${recordFile}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(next, null, 1) + '\n');
+  fs.renameSync(tmp, recordFile);
+  return { copies: fresh.map((c) => c.name), files };
+}
+
 /**
  * Stages the plugin and registers it, unless Claude Code lists it already: a plugin registered once is updated in
- * place and not registered again.
- * `claude` is the program's path. Resolves to { ok, step?, said, changed, newer? }, `newer` the newer build whose copy
- * was left staged (stage()).
+ * place and not registered again. Once it is registered, the plans Claude Code Plus's uninstall copied out are taken
+ * in (takeCopies()).
+ * `claude` is the program's path. Resolves to { ok, step?, said, changed, newer?, took? }, `newer` the newer build whose
+ * copy was left staged (stage()), `took` takeCopies()'s answer when it took from a copy, with `error` when that failed.
  */
 async function register({ claude, env = process.env, config = configDir(env), home, python, from, build }) {
   let staged;
   try { staged = stage({ from, home, python, ...(build ? { build } : {}) }); } catch (e) { return { ok: false, step: 'copying the plugin', said: (e && e.message) || String(e), changed: false }; }
   const more = staged.newer ? { newer: staged.newer } : {};
-  if (listed(config, REF)) return { ok: true, said: 'registered already', changed: staged.changed, ...more };
+  const withCopies = (r) => {
+    let t;
+    try { t = takeCopies({ config }); } catch (e) { return { ...r, took: { copies: [], files: 0, error: (e && e.message) || String(e) } }; }
+    return t.copies.length ? { ...r, took: t } : r;
+  };
+  if (listed(config, REF)) return withCopies({ ok: true, said: 'registered already', changed: staged.changed, ...more });
   if (!claude) return { ok: false, step: 'finding the claude program', said: 'no claude program was found', changed: staged.changed };
   const added = await run(claude, ['plugin', 'marketplace', 'add', marketDir(home)], env);
   if (!added.ok) return { ok: false, step: 'claude plugin marketplace add', said: added.said, changed: staged.changed };
   const installed = await run(claude, ['plugin', 'install', REF], env);
   if (!installed.ok) return { ok: false, step: `claude plugin install ${REF}`, said: installed.said, changed: staged.changed };
   if (!listed(config, REF)) return { ok: false, step: `claude plugin install ${REF}`, said: 'Claude Code does not list it afterwards', changed: staged.changed };
-  return { ok: true, said: installed.said, changed: staged.changed, ...more };
+  return withCopies({ ok: true, said: installed.said, changed: staged.changed, ...more });
 }
 
 /** agent-work-plan registered under another marketplace, listed in installed_plugins.json or named in settings.json,
@@ -592,6 +696,7 @@ function removeSync({ claude, env = process.env, config = configDir(env), home, 
 module.exports = {
   PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, YIELDED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, marketDir, sourceDir,
   STAGED_BY, buildOf, compareVersions, newerBuild, listed, enabledIn, copiesLoaded, marketFolders, ownerOf, installedHere, kept, others, strays, dropStrays, digest, fitHooks, stage, run, register,
+  COPY_PREFIX, TAKEN_FILE, uninstallCopies, takeCopies,
   follow, followTokenMode,
   sideFiles, removeSessionFiles, liveSessions, sweepOrphans, stopLoading, load, marketKnown, unwritable, backupPlans, BACKUP_NOTE, runSync, removeSync,
 };

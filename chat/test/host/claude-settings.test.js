@@ -18,7 +18,6 @@ const path = require('path');
 const { claudeSettings, affects, KEYS } = require('../../src/host/claude-settings');
 const tokenMode = require('../../src/shared/token-mode');
 const { pack, createContexts } = require('../../../src/agent-host/context');
-const { claudeLine } = require('../../../src/token-choice');
 
 const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'package.json'), 'utf8'));
@@ -65,14 +64,23 @@ test('the window gives the Claude engine its settings, and the conversation host
   assert.equal(broken.claude.claudeSettings, null, 'a window that cannot say sends none');
 });
 
-test('Show Status names what reaches Claude Code conversations', () => {
-  const head = 'Token mode in Claude Code conversations: their work plan plugin is Agent Tower\'s; ';
-  assert.equal(claudeLine(vscodeWith({ 'agentTower.tokenMode': 'essential' })),
-    `${head}work plan on, time-zone note on, conversation brief off, notices when a detached command stops off`);
-  assert.equal(claudeLine(vscodeWith({ 'agentTower.tokenMode': 'custom', 'agentTower.chat.tellClaudeYourTimeZone': false, [KEYS.detachedEndNotices]: false })),
-    `${head}work plan on, time-zone note off, conversation brief on, notices when a detached command stops off`);
-  assert.equal(claudeLine(vscodeWith({ 'agentTower.tokenMode': 'interface' })),
-    `${head}work plan off, time-zone note off, conversation brief off, notices when a detached command stops off`);
+test("the conversation host tells the Claude engine when a configure brings other settings, so its open conversations say their options again", () => {
+  let value = { allowDangerouslySkipPermissions: false };
+  const window = { claude: { channels: () => [], storageDir: '/s', claudeSettings: () => value } };
+  const host = createContexts({});
+  host.update({ engines: pack(window) });
+  const ctx = host.contexts().claude;
+  let heard = 0;
+  const sub = ctx.onDidChangeSettings(() => { heard++; });
+  host.update({ engines: pack(window) });
+  assert.equal(heard, 0, 'the same settings again: nothing to tell');
+  value = { allowDangerouslySkipPermissions: true };
+  host.update({ engines: pack(window) });
+  assert.deepEqual([heard, ctx.claudeSettings().allowDangerouslySkipPermissions], [1, true], 'told once the values have changed');
+  sub.dispose();
+  value = { allowDangerouslySkipPermissions: false };
+  host.update({ engines: pack(window) });
+  assert.equal(heard, 1, 'a listener that went hears no more');
 });
 
 /* A globalState stand-in. */
@@ -128,6 +136,6 @@ test('the two settings are Claude Code\'s own, machine-wide, and a change of eit
   assert.match(allow.description, /Use it only in a sandbox with no internet access\.$/);
   const e = (k) => ({ affectsConfiguration: (x) => x === k });
   assert.deepEqual([affects(e(KEYS.initialPermissionMode)), affects(e(KEYS.allowDangerouslySkipPermissions))], [true, true]);
-  assert.match(INDEX, /if \(\(inner\.engine \|\| 'opencode'\) === 'claude'\) \{\n\s*const set = conv\.setOption\.bind\(conv\);\n\s*conv\.setOption = \(optionId, value\) => Promise\.resolve\(set\(optionId, value\)\)\.then\(\(r\) => \{\n\s*Promise\.resolve\(noteClaudeChoice\(context\.globalState, optionId, value\)\)/,
-    'a Claude Code conversation\'s choices are noted once its program took them');
+  assert.match(INDEX, /if \(\(inner\.engine \|\| 'opencode'\) === 'claude'\) \{\n\s*const set = conv\.setOption\.bind\(conv\);\n\s*conv\.setOption = \(optionId, value, o\) => Promise\.resolve\(set\(optionId, value\)\)\.then\(\(r\) => \{\n\s*if \(o && o\.keep === false\) return r;\n\s*Promise\.resolve\(noteClaudeChoice\(context\.globalState, optionId, value\)\)/,
+    'a Claude Code conversation\'s choices are noted once its program took them, unless the change was not the user\'s');
 });

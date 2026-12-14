@@ -13,7 +13,7 @@ const { createSessionSource, startOfDay, SCAN_MS, SLOW_SCAN_MS, RESCAN_MS } = re
 const rec = (id, extra = {}) => ({ id, title: `Title ${id}`, cwd: '/w/p', parentId: '', createdAt: 100, lastActiveAt: 300, lastReplyAt: 300, viewedAt: 0,
   archivedAt: 0, busy: false, cost: 0.25, tokens: { input: 1200, output: 30, reasoning: 0, cacheRead: 5000, cacheWrite: 0 }, model: 'amazon-bedrock/x.grok', outcome: 'succeeded', ...extra });
 
-function setup({ modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null, hosted, withIds = false, firstRead = null, isOpenCode } = {}) {
+function setup({ modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, configured = false, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null, hosted, withIds = false, firstRead = null, isOpenCode } = {}) {
   const calls = [];
   const timers = [];
   let readings = 0;
@@ -57,6 +57,7 @@ function setup({ modelsState = null, statsError = null, records = [], here = {},
     providerName: (p) => (p === 'amazon-bedrock' ? 'Amazon Bedrock' : p),
     timeZone: () => 'America/Los_Angeles',
     canDownload: () => canDownload,
+    configuredOpenCode: () => configured,
     commands: { download: 'x.downloadOpenCode', logs: 'x.showLogs' },
     now: () => (clock ? clock.at : Date.UTC(2026, 10, 26, 8, 30)),
     setInterval: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
@@ -656,14 +657,23 @@ test('an OpenCode too old to read from lists nothing, its note says how to updat
     return (source.accountInfo({ sessionId: '' }).rows || []).map((r) => [r.label, r.value]);
   };
   assert.deepEqual(await source.listSessions({ folders: ['/w/p'] }), { sessions: [], cursor: null }, 'nothing to list is not a failed list');
-  assert.deepEqual(source.sessionsNotice(), { text: msg, actions: [{ label: 'Show Logs', command: 'x.showLogs', arguments: [] }] });
-  assert.ok(msg.length <= 300, 'the note fits the 300 characters the list gives it');
+  assert.deepEqual(source.sessionsNotice(), { text: `${msg} Or download it with the button here.`, actions: [{ label: 'Download OpenCode', command: 'x.downloadOpenCode', arguments: [] },
+    { label: 'Show Logs', command: 'x.showLogs', arguments: [] }] }, 'where a download is published, the note offers it');
+  assert.ok(source.sessionsNotice().text.length <= 300, 'the note fits the 300 characters the list gives it');
   assert.deepEqual(await rows(), [['OpenCode', 'Too old']]);
   assert.equal(calls.filter((c) => c[0] === 'stats').length, 0, 'no statistics are read from an OpenCode that is too old');
   listError.current = null;
   assert.equal((await source.listSessions({ folders: ['/w/p'] })).sessions.length, 1);
   assert.equal(source.sessionsNotice(), null, 'once it is updated, a successful listing clears the note');
   assert.deepEqual(await rows(), [['Today, all conversations', '$3.50']], 'the statistics are read again');
+  listError.current = Object.assign(new Error(msg), { code: 'tooOld' });
+  await source.listSessions({ folders: ['/w/p'] });
+  assert.deepEqual(source.accountInfo({ sessionId: '' }).rows.map((r) => [r.label, r.value]), [['OpenCode', 'Too old']],
+    'once OpenCode is too old, the figures read before are not shown as current');
+  const named = setup({ records: [rec('ses_a')], listError: { current: Object.assign(new Error(msg), { code: 'tooOld' }) }, configured: true }).source;
+  await named.listSessions({ folders: ['/w/p'] });
+  assert.deepEqual(named.sessionsNotice(), { text: msg, actions: [{ label: 'Show Logs', command: 'x.showLogs', arguments: [] }] },
+    'for the OpenCode the path setting names, the note offers no download, which would not be used in its place');
 });
 
 test('with no background service, polling the database starts no more private servers', async (t) => {

@@ -20,6 +20,8 @@
  *                             (prompt-cache.js), or null before the first model call
  *   statusInfo()              Promise of { sections, mcpServers, settingsErrors } (get_status, mcp_status and the
  *                             errors get_settings names in the settings files), or { error }
+ *   mcpStatus()               Promise of { mcpServers } as statusInfo() gives them, from the program's mcp_status
+ *                             alone, and { mcpServers: [] } while no program runs: it does not start one
  *   sandboxInfo()             Promise of the sandbox's settings and what may be changed in them (get_sandbox_dialog,
  *                             program-dialogs.js sandboxDialogOf), or { error }
  *   skillsInfo()              Promise of { skills } (get_skills_dialog), or { error }
@@ -39,6 +41,11 @@
  *                             folder, so the offer is not made again; 'later' drops it for this conversation
  *   respondDialog(requestId, choice)   answers a `dialog` event with one of its choices' ids; false when it is no
  *                             longer open
+ *   hooksInfo(), editHook(edit), permissionRulesInfo(), addPermissionRules(rules, behavior, destination),
+ *   removePermissionRule(rule, behavior, source), memoryInfo(), setMemorySetting(setting, enabled), readMemoryFile(row),
+ *   writeMemoryFile(row, content, version), deleteMemoryFile(row, version), memoryFileToOpen(row), memoryFolderToOpen(row)
+ *                             what fills and changes the panel's Hooks, Permission rules and Memory dialogs
+ *                             (config-dialogs.js)
  *
  * and these events: `sessionChanges` { files, added, removed } whenever the summary changes; `promptCache` with the
  * record's fields whenever a model call changes it; `dialog` { requestId, kind, title, paragraphs, helpUrl, choices }
@@ -49,7 +56,8 @@
  * The engine adds listPlugins({ cwd, channel, available, dataSizeOf }) (program-dialogs.js), whose row of Agent
  * Tower's own work plan plugin says `workPlan: true`; installPlugin({ id, scope, cwd, channel }),
  * uninstallPlugin({ id, scope, keepData, cwd, channel }) and setPluginEnabled({ id, enabled, scope, cwd, channel })
- * (plugin-ops.js), each resolving to listPlugins()'s answer after it with `reload` { told, failed }: the programs that
+ * (plugin-ops.js), and addMarketplace({ source, fromLink, cwd, channel }) and removeMarketplace({ name, cwd, channel }) for
+ * the Marketplaces tab, each resolving to listPlugins()'s answer after it with `reload` { told, failed }: the programs that
  * run were told to load their plugins again, as the panel tells them after each change (reload: false leaves them);
  * reloadPlugins(), which tells them only; and setUserDialogs(kinds): the dialog
  * kinds a page draws, which the programs started after it are told in initialize (supportedDialogKinds), so that a
@@ -66,6 +74,7 @@ const { createSessionChanges } = require('./session-changes');
 const { createPromptCache } = require('./prompt-cache');
 const dialogs = require('./program-dialogs');
 const ops = require('./plugin-ops');
+const cfg = require('./config-dialogs');
 
 const CHECKPOINTS_VAR = 'CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING';
 const AUTO_FILE = 'claude-auto-mode.json';
@@ -74,9 +83,10 @@ const ANSWER_READ_MS = 30000;
 const BLOCKED_HEAD = 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: ';
 const BLOCKED_TAIL = ' If you have other tasks that don\'t depend on this action, continue working on those. ';
 const FIELDS = Object.freeze(['sessionChanges', 'promptCache', 'autoMode']);
-const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusInfo', 'sandboxInfo', 'skillsInfo', 'answerAutoDefault', 'respondDialog',
-  'setSandboxSetting', 'setSkillState', 'restartProgram']);
-const ENGINE_CALLS = Object.freeze(['listPlugins', 'installPlugin', 'uninstallPlugin', 'setPluginEnabled', 'reloadPlugins', 'setUserDialogs']);
+const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusInfo', 'mcpStatus', 'sandboxInfo', 'skillsInfo', 'answerAutoDefault', 'respondDialog',
+  'setSandboxSetting', 'setSkillState', 'restartProgram', ...cfg.CALLS]);
+const ENGINE_CALLS = Object.freeze(['listPlugins', 'installPlugin', 'uninstallPlugin', 'setPluginEnabled', 'addMarketplace', 'removeMarketplace', 'reloadPlugins',
+  'setUserDialogs']);
 
 /* The reason auto mode's classifier gave in a refused call's result `text`, or null when the result is not one. */
 function blockedReason(text) {
@@ -99,7 +109,7 @@ const errorOf = (e) => ({ error: String((e && e.message) || e || 'Claude Code di
  *   conversations()    the conversations open in the engine, whose programs a plugin change is told to
  *   run                runs a command line (plugin-ops.js runCommand, the default), for the plugins' and the dialogs' writes
  */
-function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', channels = () => [], env = process.env, program = async () => '', conversations = () => [], run = ops.runCommand } = {}) {
+function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', channels = () => [], env = process.env, program = async () => '', conversations = () => [], run = ops.runCommand, trusted = () => true } = {}) {
   const states = new WeakMap();
   /* The dialog kinds the pages draw. */
   let userDialogs = [];
@@ -142,11 +152,16 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     return s.proto;
   };
   const ask = async (c, subtype, fields = {}) => (await asker(c)).request(subtype, fields, { timeout: dialogs.ASK_MS });
-  /* How a command line of channel `name`'s program is started: launch(args) of launchOf(). */
-  const launcher = async (name) => {
+  /* How a command line of channel `name`'s program is started in folder `cwd`: launch(args) of launchOf(). In a folder
+     Claude Code does not trust it ignores the recorded trust (trust.js IGNORE_VAR), as Claude Code's panel starts such
+     a command there, so that it reads none of the folder's settings. */
+  const launcher = async (name, cwd = '') => {
     const ch = pick(channels(), name);
     const own = ch.program ? '' : await program().catch(() => '');
-    return (args) => launchOf(ch, { program: own, args, baseEnv: cleanEnv(env) });
+    let ok = true;
+    try { ok = !cwd || trusted(cwd, name) !== false; } catch (_) { ok = true; }
+    const base = ok ? cleanEnv(env) : { ...cleanEnv(env), [require('./trust').IGNORE_VAR]: 'on' };
+    return (args) => launchOf(ch, { program: own, args, baseEnv: base });
   };
   /* One settings edit of `c` at a time, as the panel queues them. */
   const queued = (c, fn) => {
@@ -165,8 +180,16 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     })));
     return { told: done.length, failed: done.filter((x) => !x).length };
   };
-  const listOf = async ({ cwd = '', channel = '', available = false, dataSizeOf = '' } = {}) => {
-    const r = await dialogs.listPlugins({ cwd: cwd || process.cwd(), available: available === true, dataSizeOf: typeof dataSizeOf === 'string' ? dataSizeOf : '', launch: await launcher(channel) });
+  /* What the program of conversation `id` says of its MCP servers: its mcp_status while it runs, none when it does not. */
+  const mcpStatusOf = (id) => {
+    const c = id ? conversations().find((x) => x.id === id) : null;
+    if (!c) return undefined;
+    const s = states.get(c);
+    return s && s.proto && !s.proto.closed ? () => s.proto.request('mcp_status', {}, { timeout: dialogs.ASK_MS }) : [];
+  };
+  const listOf = async ({ cwd = '', channel = '', available = false, dataSizeOf = '', conversation = '' } = {}) => {
+    const r = await dialogs.listPlugins({ cwd: cwd || process.cwd(), available: available === true, dataSizeOf: typeof dataSizeOf === 'string' ? dataSizeOf : '', launch: await launcher(channel, cwd || process.cwd()),
+      mcpStatus: mcpStatusOf(typeof conversation === 'string' ? conversation : '') });
     for (const p of r.installed) if (p.id === ops.WORK_PLAN) p.workPlan = true;
     return r;
   };
@@ -175,9 +198,9 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     const opts = o && typeof o === 'object' ? o : {};
     const cwd = typeof opts.cwd === 'string' && opts.cwd ? opts.cwd : process.cwd();
     const channel = typeof opts.channel === 'string' ? opts.channel : '';
-    await fn(await launcher(channel), cwd, opts);
+    await fn(await launcher(channel, cwd), cwd, opts);
     const reload = opts.reload === false ? null : await reloadAll();
-    return { ...(await listOf({ cwd, channel })), reload };
+    return { ...(await listOf({ cwd, channel, conversation: opts.conversation })), reload };
   };
 
   const feed = (c, msg) => {
@@ -239,6 +262,10 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
           return { ...dialogs.statusOf(st), mcpServers: dialogs.mcpOf(mcp), settingsErrors: dialogs.settingsErrorsOf(set) };
         } catch (e) { return errorOf(e); }
       };
+      c.mcpStatus = async () => {
+        if (!s.proto || s.proto.closed) return { mcpServers: [] };
+        try { return { mcpServers: dialogs.mcpOf(await s.proto.request('mcp_status', {}, { timeout: dialogs.ASK_MS })) }; } catch (e) { return errorOf(e); }
+      };
       c.sandboxInfo = async () => { try { return dialogs.sandboxDialogOf(await ask(c, 'get_sandbox_dialog')) || errorOf(); } catch (e) { return errorOf(e); } };
       c.skillsInfo = async () => { try { return { skills: dialogs.skillsOf(await ask(c, 'get_skills_dialog')) }; } catch (e) { return errorOf(e); } };
       c.setSandboxSetting = (edit) => queued(c, async () => {
@@ -249,7 +276,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         if (why) throw ops.refused(why, 'locked');
         const sources = before && typeof before.setting_sources === 'string' ? before.setting_sources : undefined;
         if (sources !== undefined && !dialogs.SOURCES.test(sources)) throw ops.refused("Claude Code reported setting sources this extension doesn't know, so the change wasn't saved.");
-        const done = await dialogs.runEdit({ launch: await launcher(c.channel()), run, cwd: c.cwd, rootArgs: sources !== undefined ? [`--setting-sources=${sources}`] : [],
+        const done = await dialogs.runEdit({ launch: await launcher(c.channel(), c.cwd), run, cwd: c.cwd, rootArgs: sources !== undefined ? [`--setting-sources=${sources}`] : [],
           subcommand: 'edit-sandbox-settings', input: e, what: 'the sandbox setting' });
         const read = await dialogs.readUntil(() => ask(c, 'get_sandbox_dialog'), (d) => dialogs.sandboxShows(d, e));
         return dialogs.settled(dialogs.sandboxDialogOf(read.value), { shown: read.shown, unconfirmed: done.unconfirmed }, 'value');
@@ -264,7 +291,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         if (lock) throw ops.refused(lock, 'locked');
         const handles = dialogs.skillHandlesOf(row.handles);
         if (handles === null) throw ops.refused('Not a skill state edit.', 'invalid');
-        const done = await dialogs.runEdit({ launch: await launcher(c.channel()), run, cwd: c.cwd, subcommand: 'edit-skill-overrides',
+        const done = await dialogs.runEdit({ launch: await launcher(c.channel(), c.cwd), run, cwd: c.cwd, subcommand: 'edit-skill-overrides',
           input: { name: n, state, ...(handles ? { handles } : {}) }, what: 'the skill state' });
         const read = await dialogs.readUntil(() => ask(c, 'get_skills_dialog'), (d) => !!d && Array.isArray(d.skills) && d.skills.some((x) => x && x.name === n && x.state === state));
         return dialogs.settled({ skills: dialogs.skillsOf(read.value) }, { shown: read.shown, unconfirmed: done.unconfirmed }, 'state');
@@ -297,6 +324,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         d.done(choice);
         return true;
       };
+      cfg.attach(c, { ask: (subtype) => ask(c, subtype), queued: (fn) => queued(c, fn), launch: () => launcher(c.channel(), c.cwd), run, configHome: () => homeOf(c), log });
       c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), ...FIELDS])];
       c.remoteCalls = [...new Set([...(Array.isArray(c.remoteCalls) ? c.remoteCalls : []), ...CALLS])];
       /* A conversation opened again knows what its transcript says before a call of its own. */
@@ -310,6 +338,8 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
       installPlugin: (o) => pluginWrite(o, (launch, cwd, x) => ops.installPlugin({ launch, run, cwd, id: x.id, scope: x.scope === undefined ? 'user' : x.scope })),
       uninstallPlugin: (o) => pluginWrite(o, (launch, cwd, x) => ops.uninstallPlugin({ launch, run, cwd, id: x.id, scope: x.scope, keepData: x.keepData === true })),
       setPluginEnabled: (o) => pluginWrite(o, (launch, cwd, x) => ops.setPluginEnabled({ launch, run, cwd, id: x.id, enabled: x.enabled, scope: x.scope })),
+      addMarketplace: (o) => pluginWrite(o, (launch, cwd, x) => ops.addMarketplace({ launch, run, cwd, source: x.source, fromLink: x.fromLink === true })),
+      removeMarketplace: (o) => pluginWrite(o, (launch, cwd, x) => ops.removeMarketplace({ launch, run, cwd, name: x.name })),
       reloadPlugins: () => reloadAll(),
       setUserDialogs: async (kinds) => {
         userDialogs = [...new Set((Array.isArray(kinds) ? kinds : []).filter((k) => dialogs.DIALOG_KINDS.includes(k)))];

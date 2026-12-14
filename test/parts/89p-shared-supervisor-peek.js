@@ -113,6 +113,12 @@ print(json.dumps([P.peek("${CX}", k["M"]), P.peek("${CX}", k["M"], said=True), P
       [['source: OpenCode', 'title: "Docs pass"; who set it is not recorded.', 'state: idle, or not open in any window', 'plan:', '  (no work plan)'],
         'Not done: nothing here is neither a Claude Code session id nor a key "<source id>:<session id>".', true],
       'an OpenCode conversation with no reply file yet says so, a string that is not a key is refused, and a session id in upper case reads as in lower case');
+    attention([{ sourceId: 'codex', sessionId: 'Managed2', activity: 'working' }, { sourceId: OCM.split(':')[0], sessionId: OCM.split(':')[1], activity: 'stopped', here: true }]);
+    const shownIdle = py('codex', `
+import peeking as P
+print(json.dumps(P.peek("${CX}", sys.argv[1]).split("\\n")[2]))`, [OCM]);
+    attention([{ sourceId: 'codex', sessionId: 'Managed2', activity: 'working' }, { sourceId: 'codex', sessionId: '019a-Thread1', activity: 'stopped', here: true }]);
+    eq(shownIdle, 'state: idle', 'an OpenCode conversation a window shows, stopped with nothing unread, is idle rather than idle or not open');
     const printed = [run('claude', 'steward-peek.py', [M, data]), run('claude', 'steward-peek.py', ['--said', M]), run('claude', 'steward-peek.py', [CXM, data]),
       run('claude', 'steward-peek.py', ['--said', CXM, data])];
     const direct = py('claude', `
@@ -123,6 +129,23 @@ print(json.dumps([P.peek("", k["M"], data=sys.argv[2]), P.peek("", k["M"], said=
     eq([printed.map((r) => r.code), printed.map((r) => r.out)], [[0, 0, 0, 0], direct],
       'steward-peek.py prints what peek() gives, for a Claude Code conversation and another agent\'s, with and without --said');
     eq([run('claude', 'steward-peek.py', []).code, run('claude', 'steward-peek.py', ['nothing']).code], [2, 2], 'and says how to use it when it is not given a key');
+    /* A plan with a brief: its summary and status come before the rows, a part not written is left out, and a part
+       longer than the plugins write is cut. */
+    const claudePlan = fs.readFileSync(path.join(data, `${M}.json`), 'utf8');
+    fs.writeFileSync(path.join(data, `${M}.json`), JSON.stringify({ ...JSON.parse(claudePlan),
+      brief: { summary: 'Fixing the flaky\nbuild test.', status: { doing: 'Running it on Windows', progress: '', next: 'n'.repeat(70) } } }));
+    fs.writeFileSync(ocPlan, JSON.stringify({ nodes: [{ title: 'Write the docs', state: 'doing' }], brief: { status: { doing: 'Writing the docs' } } }));
+    const briefed = py('codex', `
+import peeking as P
+k = json.loads(sys.argv[1])
+print(json.dumps([P.peek("${CX}", k["M"]), P.peek("${CX}", k["OCM"])]))`, [JSON.stringify({ M, OCM })]);
+    fs.writeFileSync(path.join(data, `${M}.json`), claudePlan);
+    fs.rmSync(ocPlan, { force: true });
+    const block = (text) => { const l = text.split('\n'); return l.slice(l.findIndex((x) => x.startsWith('brief:') || x === 'plan:'), l.indexOf('plan:') + 2); };
+    eq([block(briefed[0]), block(briefed[1])], [
+      ['brief:', '  summary: Fixing the flaky build test.', '  doing: Running it on Windows', `  next: ${'n'.repeat(60)}`, 'plan:', '  1. [doing] Fix the test'],
+      ['brief:', '  doing: Writing the docs', 'plan:', '  1. [doing] Write the docs']],
+    'peek() gives the brief a plan keeps, before its rows: for a Claude Code conversation and another agent\'s, the parts written, each on one line and cut to its width');
   }
 
   /* ── Finding and reading a transcript ── */

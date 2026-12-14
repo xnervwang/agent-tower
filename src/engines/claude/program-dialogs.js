@@ -334,19 +334,114 @@ function dialogOf(req, requestId) {
   return ev;
 }
 
+/* The fields of a load error's or a note's details that Claude Code's panel reads, and the values it knows for
+   registrationHidden (the reason a marketplace that is added cannot be used). */
+const DETAIL_FIELDS = Object.freeze(['plugin', 'marketplace', 'dependency', 'serverName', 'component', 'path', 'url', 'related']);
+const HIDDEN_REGISTRATIONS = Object.freeze(['network-location', 'source', 'declaration']);
+const REDACTED_URL = '[redacted URL]';
+
+/*
+ * errorDetails or noteDetails as the panel takes them: one entry for each line of `lines`, or none at all when the
+ * counts differ; each entry { type, ...the string fields of DETAIL_FIELDS }, or null when it has no type.
+ */
+function detailsOf(details, lines) {
+  if (!Array.isArray(details) || !Array.isArray(lines) || details.length !== lines.length) return undefined;
+  return details.map((d) => {
+    if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.type !== 'string') return null;
+    const out = { type: d.type };
+    for (const k of DETAIL_FIELDS) if (typeof d[k] === 'string') out[k] = d[k];
+    if (d.type === 'marketplace-not-found' && typeof d.registrationHidden === 'string' && d.registrationHidden) {
+      out.registrationHidden = HIDDEN_REGISTRATIONS.includes(d.registrationHidden) ? d.registrationHidden : 'unrecognized';
+    }
+    if (d.type === 'dependency-unsatisfied' && d.needsOtherClaudeCodeVersion === true) out.needsOtherClaudeCodeVersion = true;
+    return out;
+  });
+}
+
+/*
+ * A string of a plugin's source without what can carry a credential: a URL loses its query, its fragment and, unless it
+ * is an ssh or git URL with a user name alone, its user name and password; an address of the form
+ * user:secret@host:path, or one that names a scheme but does not parse and has an @ in it, becomes REDACTED_URL.
+ * { value, cut }, `cut` when something was taken out.
+ */
+function cutOf(v) {
+  if (typeof v !== 'string' || !v) return { value: v, cut: false };
+  const s = v.trim();
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
+    const at = s.indexOf('@');
+    const slash = s.indexOf('/');
+    return at > 0 && (slash === -1 || at < slash) && s.slice(0, at).includes(':') ? { value: REDACTED_URL, cut: true } : { value: v, cut: false };
+  }
+  let u;
+  try { u = new URL(s); } catch (_) { return s.includes('@') ? { value: REDACTED_URL, cut: true } : { value: v, cut: false }; }
+  const user = u.password !== '' || (u.username !== '' && !/^(?:ssh|git\+ssh|ssh\+git|git):$/i.test(u.protocol));
+  if (!user && !u.search && !u.hash) return { value: v, cut: false };
+  if (user) { u.username = ''; u.password = ''; }
+  u.search = '';
+  u.hash = '';
+  return { value: u.toString().replace(/\/$/, ''), cut: true };
+}
+
+/* An available plugin's source as the program gives it (a path in its marketplace, or { source, repo | url | package,
+   path, ref, sha, ... }), every string cut by cutOf(); { source, cut }. */
+function sourceOf(src) {
+  if (typeof src === 'string') return { source: src, cut: false };
+  if (!src || typeof src !== 'object' || Array.isArray(src)) return { source: undefined, cut: false };
+  let cut = false;
+  const source = Object.fromEntries(Object.entries(src).map(([k, v]) => {
+    if (typeof v !== 'string') return [k, v];
+    const c = cutOf(v);
+    cut = cut || c.cut;
+    return [k, c.value];
+  }));
+  return { source, cut };
+}
+
+/* The servers of mcp_status's answer (the answer, its list, or a list as mcpOf() gives it) by name. */
+function statusesOf(r) {
+  const list = Array.isArray(r) ? r : r && Array.isArray(r.mcpServers) ? r.mcpServers : [];
+  return new Map(list.filter((s) => s && typeof s.name === 'string').map((s) => [s.name, s]));
+}
+
+/*
+ * A plugin's MCP servers: { <name>: { url, status, error } }. `url` is the one the plugin gives a server that has one,
+ * cut by cutOf(); `status` and `error` are what the program says of plugin:<namespace>:<name> in `statuses`.
+ */
+function pluginServersOf(servers, namespace, statuses) {
+  return Object.fromEntries(Object.entries(servers).map(([name, cfg]) => {
+    const s = {};
+    if (cfg && typeof cfg === 'object' && typeof cfg.url === 'string') s.url = cutOf(cfg.url).value;
+    const st = statuses && statuses.get(`plugin:${namespace}:${name}`);
+    if (st) {
+      s.status = text(st.status);
+      if (st.error) s.error = text(st.error);
+    }
+    return [name, s];
+  }));
+}
+
 /*
  * The plugins of a channel's program, by its command line: { installed, available, marketplaces, error }.
  *   installed     [{ id, name, marketplace, version, scope, enabled, displayName, summary, category, builtin, lock,
- *                 projectPath, dataSize }], `lock` 'on' or 'off' for a plugin the user cannot turn on or off (a
- *                 built-in one, or one the organization manages), `projectPath` the folder a project or local install
- *                 is for, and `dataSize` { bytes, human } of the plugin named by `dataSizeOf`, the data an uninstall
- *                 deletes
- *   available     with `available`: [{ id, name, description, marketplace, version }]
+ *                 projectPath, dataSize, errors, errorDetails, notes, noteDetails, mcpServers, mcpServerNamespace }],
+ *                 `lock` 'on' or 'off' for a plugin the user cannot turn on or off (a built-in one, or one the
+ *                 organization manages), `projectPath` the folder a project or local install is for, and `dataSize`
+ *                 { bytes, human } of the plugin named by `dataSizeOf`, the data an uninstall deletes. `errors` are the
+ *                 program's words for why the plugin is not loaded and `notes` for what of it is not running although
+ *                 it loads, each with `errorDetails` / `noteDetails` (detailsOf()). `mcpServers` are the servers the
+ *                 plugin declares (pluginServersOf()), which the program names plugin:<mcpServerNamespace>:<name>.
+ *   available     with `available`: [{ id, name, description, marketplace, version, installCount, source,
+ *                 sourceIsCut }], `source` as sourceOf() gives it, `sourceIsCut` when something was taken out of it
  *   marketplaces  [{ name, source, path }]
+ * `mcpStatus` is mcp_status's answer of a conversation's program (or its list), or a function that resolves to it;
+ * with it the answer has `mcpStatusRead: true`, or `mcpStatusError` when the function failed, and the servers have
+ * their status. A field the program does not give is left out.
  * `run(command, args, { cwd, env, timeout })` is a Promise of { stdout } (execFile's by default).
  */
-async function listPlugins({ launch, cwd, available = false, marketplaces = true, dataSizeOf = '', run = execRun }) {
+async function listPlugins({ launch, cwd, available = false, marketplaces = true, dataSizeOf = '', mcpStatus, run = execRun }) {
   const out = { installed: [], available: [], marketplaces: [] };
+  const statusRead = mcpStatus === undefined || mcpStatus === null ? null
+    : Promise.resolve().then(() => (typeof mcpStatus === 'function' ? mcpStatus() : mcpStatus)).then((r) => ({ statuses: statusesOf(r) }), (e) => ({ error: String((e && e.message) || e) }));
   const go = async (args) => {
     const l = launch(args);
     if (!l) throw new Error('No Claude Code program was found.');
@@ -360,6 +455,10 @@ async function listPlugins({ launch, cwd, available = false, marketplaces = true
   }
   let d;
   try { d = JSON.parse(raw.stdout); } catch (_) { out.error = 'Claude Code did not list its plugins as JSON.'; return out; }
+  const read = statusRead ? await statusRead : null;
+  if (read && read.error !== undefined) out.mcpStatusError = read.error;
+  else if (read) out.mcpStatusRead = true;
+  const statuses = read && read.statuses;
   const installed = Array.isArray(d) ? d : d && Array.isArray(d.installed) ? d.installed : [];
   out.installed = installed.filter((p) => p && typeof p.id === 'string').map((p) => {
     const at = p.id.lastIndexOf('@');
@@ -374,17 +473,32 @@ async function listPlugins({ launch, cwd, available = false, marketplaces = true
     if (typeof p.projectPath === 'string' && p.projectPath) row.projectPath = p.projectPath;
     if (p.dataDirSize && typeof p.dataDirSize === 'object' && Number.isFinite(p.dataDirSize.bytes)) row.dataSize = { bytes: p.dataDirSize.bytes, human: text(p.dataDirSize.human) };
     else if (p.dataDirUnreadable === true) row.dataUnreadable = true;
+    for (const [lines, details] of [['errors', 'errorDetails'], ['notes', 'noteDetails']]) {
+      if (!Array.isArray(p[lines]) || !p[lines].length) continue;
+      row[lines] = p[lines].map(text);
+      const ds = detailsOf(p[details], p[lines]);
+      if (ds) row[details] = ds;
+    }
+    if (p.mcpServers && typeof p.mcpServers === 'object' && !Array.isArray(p.mcpServers)) {
+      row.mcpServerNamespace = typeof p.mcpServerNamespace === 'string' && p.mcpServerNamespace ? p.mcpServerNamespace : row.name;
+      row.mcpServers = pluginServersOf(p.mcpServers, row.mcpServerNamespace, statuses);
+    }
     return row;
   });
   if (available && d && Array.isArray(d.available)) {
-    out.available = d.available.filter((p) => p && typeof p.pluginId === 'string').map((p) => ({
-      id: p.pluginId, name: text(p.name), description: text(p.description), marketplace: text(p.marketplaceName), ...(p.version ? { version: text(p.version) } : {}),
-    }));
+    out.available = d.available.filter((p) => p && typeof p.pluginId === 'string').map((p) => {
+      const row = { id: p.pluginId, name: text(p.name), description: text(p.description), marketplace: text(p.marketplaceName), ...(p.version ? { version: text(p.version) } : {}) };
+      if (Number.isFinite(p.installCount)) row.installCount = p.installCount;
+      const src = sourceOf(p.source);
+      if (src.source !== undefined) row.source = src.source;
+      if (src.cut) row.sourceIsCut = true;
+      return row;
+    });
   }
   if (marketplaces) {
     try {
       const m = JSON.parse((await go(['plugin', 'marketplace', 'list', '--json'])).stdout);
-      out.marketplaces = (Array.isArray(m) ? m : []).filter((x) => x && typeof x.name === 'string').map((x) => ({ name: x.name, source: text(x.source), path: text(x.path || x.url || x.repo) }));
+      out.marketplaces = (Array.isArray(m) ? m : []).filter((x) => x && typeof x.name === 'string').map((x) => ({ name: x.name, source: text(x.source), path: text(cutOf(text(x.path || x.url || x.repo)).value) }));
     } catch (e) { out.marketplacesError = String((e && e.message) || e); }
   }
   return out;
@@ -400,4 +514,5 @@ function execRun(command, args, { cwd, env, timeout }) {
 }
 
 module.exports = { statusOf, mcpOf, settingsErrorsOf, skillsOf, sandboxOf, sandboxDialogOf, sandboxEditsOf, sandboxEditOf, sandboxRefusal, sandboxShows, skillHandlesOf, skillLockOf, runEdit, readUntil, settled,
-  autoModeOf, writeDefaultMode, dialogOf, listPlugins, execRun, DIALOG_KINDS, FALLBACK_TEXT, ASK_MS, SANDBOX_MODES, SKILL_STATES, SOURCES, PENDING, UNCONFIRMED, SKILL_LOCKS };
+  autoModeOf, writeDefaultMode, dialogOf, listPlugins, detailsOf, cutOf, sourceOf, pluginServersOf, execRun, DIALOG_KINDS, FALLBACK_TEXT, ASK_MS, SANDBOX_MODES, SKILL_STATES, SOURCES, PENDING,
+  UNCONFIRMED, SKILL_LOCKS, REDACTED_URL };

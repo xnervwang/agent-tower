@@ -43,9 +43,14 @@ const context = {
   extension: { packageJSON: { version: '0.0.1' } },
 };
 const OFFER = 'OpenCode was not found. Download OpenCode 2.4.1 from GitHub (';
+/* A conversation whose tab VS Code restores while there is no OpenCode to open it with. */
+const RESTORED = 'ses_restoredTab0001';
+fs.writeFileSync(path.join(HOME, 'fake-backend.json'), JSON.stringify({ sessions: { [RESTORED]: { id: RESTORED, title: 'Restored tab', cwd: HOME,
+  lastActiveAt: Date.now(), lastUserAt: 0, lastReplyAt: 0, model: 'fake/fake-small', events: [] } } }));
+let restored = null;
 
 let api;
-test('no OpenCode: nothing is said of it until an OpenCode conversation is started; then the download is offered once and the list says how to install it', async () => {
+test('no OpenCode: nothing is said of it until an OpenCode conversation is started; then the download is offered once, as the only notification, and the list says how to install it', async () => {
   control.state.answers.push([OFFER, undefined]);
   api = extension.activate(context);
   await api.test.registered;
@@ -64,10 +69,26 @@ test('no OpenCode: nothing is said of it until an OpenCode conversation is start
   const offers = control.state.said.filter((s) => s.message.startsWith(OFFER));
   assert.strictEqual(offers.length, 1);
   assert.deepStrictEqual(offers[0].buttons, ['Download OpenCode']);
-  assert.ok(control.state.said.some((s) => s.kind === 'error' && s.message.startsWith('OpenCode was not found.') && s.message.endsWith(DOWNLOAD_HINT)));
+  const notFound = () => control.state.said.filter((s) => s.kind === 'error' && s.message.startsWith('OpenCode was not found.'));
+  assert.strictEqual(notFound().length, 0, 'the offer is the one notification that OpenCode was not found');
   assert.strictEqual(api.test.downloadOffered(), true);
+  assert.strictEqual(await control.state.handlers['agentTower.chat.newConversation'](), false);
+  assert.ok(notFound().length === 1 && notFound()[0].message.endsWith(DOWNLOAD_HINT), 'once the offer was turned down, the next start says OpenCode was not found and names the download command');
+  assert.strictEqual(control.state.said.filter((s) => s.message.startsWith(OFFER)).length, 1, 'and offers no second download');
   assert.deepStrictEqual(fetched, [], 'dismissed: nothing fetched');
   assert.notStrictEqual(control.state.context['agentTower.chat.canRename'], true, 'no Rename entries without OpenCode');
+});
+
+test('a restored tab of an OpenCode conversation says OpenCode was not found', async () => {
+  const provider = control.state.editors['agentTower.chat.chat'].provider;
+  const tab = control.chatTab(RESTORED);
+  control.setTabs([tab]);
+  restored = control.panel();
+  await provider.resolveCustomEditor(provider.openCustomDocument(tab.input.uri), restored);
+  assert.match(restored.webview.html, /could not be opened: OpenCode was not found/);
+  assert.match(restored.webview.html, /<button id="failAction" type="button">Download OpenCode<\/button>/, 'with a button that downloads OpenCode');
+  assert.ok(!restored.webview.html.includes('Or run'), 'and no sentence naming the download command');
+  assert.strictEqual(restored.webview.options.enableScripts, true);
 });
 
 test('the command downloads OpenCode, and the list and a new conversation work without a reload', async () => {
@@ -79,13 +100,15 @@ test('the command downloads OpenCode, and the list and a new conversation work w
   assert.strictEqual(fetched[0].userAgent, 'agent-tower', 'the request\'s user agent is the package name');
   assert.ok(control.state.progress.some((p) => p.cancellable === true && /^Downloading OpenCode 2\.4\.1 from GitHub \(\d+ MB\)$/.test(p.title)), JSON.stringify(control.state.progress));
   assert.ok(await until(() => changed > 0), 'the list is told to read again');
-  assert.deepStrictEqual((await source.listSessions({ folders: [HOME] })).sessions, []);
+  assert.deepStrictEqual((await source.listSessions({ folders: [HOME] })).sessions.map((r) => r.sessionId), [RESTORED], 'the list reads OpenCode\'s conversations');
   assert.strictEqual(source.sessionsNotice(), null, 'no note left above the list');
   assert.ok(control.state.said.some((s) => s.message === 'OpenCode 2.4.1 is ready for new conversations.'));
   assert.ok(await until(() => control.state.context['agentTower.chat.canRename'] === true), 'the Rename entries come back');
   assert.strictEqual(await control.state.handlers['agentTower.chat.newConversation'](), true);
   assert.ok(control.state.commands.some((c) => c[0] === 'vscode.openWith'), 'its chat tab opens');
   assert.strictEqual(control.state.said.filter((s) => s.message.startsWith(OFFER)).length, 1, 'no second offer');
+  assert.ok(await until(() => api.test.snapshot(RESTORED) !== null && !/could not be opened|Opening this conversation/.test(restored.webview.html)), 'the restored tab that found no OpenCode opens its conversation');
+  assert.doesNotMatch(restored.webview.html, /could not be opened/);
 });
 
 test('the download command shows in the Command Palette only in a trusted workspace', () => {
@@ -98,6 +121,8 @@ test('the download command shows in the Command Palette only in a trusted worksp
 });
 
 test.after(() => {
+  /* The restored tab's conversation goes with its tab. */
+  if (restored) restored.dispose();
   const d = extension.deactivate();
   return Promise.resolve(d).then(() => fs.rmSync(HOME, { recursive: true, force: true }));
 });

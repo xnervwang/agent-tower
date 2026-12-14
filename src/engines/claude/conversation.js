@@ -23,7 +23,9 @@
  * its own (uuid), which the program's replay and its transcript keep; a replay of several messages that waited carries
  * the id of the last, and each message still shows as it was sent. send() resolves when the turn that took the message
  * ends. A message the program had not taken when it exited is sent again to the next process, unless the conversation
- * was let go (dispose()).
+ * was let go (dispose()). The file open in the editor, or the lines selected in it, that a message takes by itself (a
+ * file marked `opened`) goes as Claude Code's own panel sends it: a block saying where it is, only when it differs from
+ * the one sent last, and not with a slash command (contentOf()).
  *
  * abort() asks the program to stop the turn; one still running after STOP_WAIT_MS is ended here and the process
  * stopped. A permission prompt (can_use_tool) becomes a `permission` event and AskUserQuestion's prompt a `question`
@@ -34,7 +36,8 @@
  * Once started, and after the model or the effort changes, the program is asked which model and effort it applies
  * (get_settings): a turn names them in its turnStart when none was chosen here, and the effort option's Default says
  * the level. A turn that has to start the program therefore begins once the program has answered, or after
- * ANNOUNCE_WAIT_MS, whichever comes first. runInBackground() moves a call running in the foreground to the background,
+ * ANNOUNCE_WAIT_MS, whichever comes first. While no program runs, the effort option shows the level a program of the
+ * conversation last applied to the model. runInBackground() moves a call running in the foreground to the background,
  * contextUsage() says what fills the context window, and stopBackground() stops what the conversation left running
  * (stop.js).
  *
@@ -179,10 +182,32 @@ const modelName = (m) => {
   return id.startsWith(`${PROVIDER}/`) ? id.slice(PROVIDER.length + 1) : id;
 };
 
-/* The content blocks of a message: its text, its images, and a line for each file, which the program reads itself. */
+/* What Claude Code's own panel tells the model of the editor, after what it says the user opened or selected. */
+const IDE_TAIL = 'This may or may not be related to the current task.';
+
+/*
+ * The block Claude Code's own panel sends for the editor's file `f` that goes with a message by itself (`opened`): the
+ * file open in the editor, or with `text` the lines selected in it.
+ */
+function ideBlockOf(f) {
+  if (typeof f.text === 'string') {
+    const lines = f.startLine ? `the lines ${f.startLine} to ${f.endLine || f.startLine} ` : '';
+    return { type: 'text', text: `<ide_selection>The user selected ${lines}from ${f.path}:\n${f.text}\n\n${IDE_TAIL}</ide_selection>` };
+  }
+  return { type: 'text', text: `<ide_opened_file>The user opened the file ${f.path} in the IDE. ${IDE_TAIL}</ide_opened_file>` };
+}
+
+/*
+ * The content blocks of a message: its text, its images, and a line for each file, which the program reads itself. A
+ * file marked `opened` is the editor's, which went with the message without the user adding it (the file open in the
+ * editor, or with `text` the lines selected there): as in Claude Code's own panel it is a block of its own before the
+ * text, which says only where it is, and the program does not read it.
+ */
 function contentOf(text, extra) {
   const ex = Array.isArray(extra) ? { images: extra } : extra || {};
-  const files = Array.isArray(ex.files) ? ex.files.filter((f) => f && typeof f.path === 'string' && f.path) : [];
+  const all = Array.isArray(ex.files) ? ex.files.filter((f) => f && typeof f.path === 'string' && f.path) : [];
+  const opened = all.filter((f) => f.opened === true);
+  const files = all.filter((f) => f.opened !== true);
   const images = (Array.isArray(ex.images) ? ex.images : []).filter((i) => i && typeof i.data === 'string' && typeof i.mediaType === 'string');
   const parts = [String(text || '')];
   for (const f of files) {
@@ -191,11 +216,15 @@ function contentOf(text, extra) {
       parts.push(`\n\n${f.path}${lines}:\n\`\`\`\n${f.text}\n\`\`\``);
     } else parts.push(`\n\n@${f.path}`);
   }
-  const blocks = [{ type: 'text', text: parts.join('') },
+  const blocks = [...opened.map(ideBlockOf), { type: 'text', text: parts.join('') },
     ...images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mediaType, data: img.data } }))];
+  const nameOf = (f) => f.name || f.path.split(/[\\/]/).pop();
   const attachments = [
+    ...opened.map((f) => (typeof f.text === 'string'
+      ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}), opened: true }
+      : { kind: 'file', name: nameOf(f), path: f.path, opened: true })),
     ...images.map((i, n) => ({ kind: 'image', name: i.name || `image ${n + 1}` })),
-    ...files.map((f) => ({ kind: typeof f.text === 'string' ? 'selection' : 'file', name: f.name || f.path.split(/[\\/]/).pop(), path: f.path })),
+    ...files.map((f) => ({ kind: typeof f.text === 'string' ? 'selection' : 'file', name: nameOf(f), path: f.path })),
   ];
   return { blocks, attachments };
 }
@@ -331,10 +360,14 @@ function contextOf(u) {
  *   program()        Promise of the program to start when the channel names none
  *   elsewhere(id)    the process that has the conversation open, or null (sessions.openElsewhere)
  *   ownPids()        the processes the engine started, which do not count as elsewhere
+ *   trust()          optional: how the folder's trust has the program start, read at each start (trust.js startOf()):
+ *                    { sources, env, workspaceTrust? }, the setting sources it reads (launch.js argsFor()), the variables
+ *                    added to its environment, and the initialize field for a folder trusted for its session only
  *   processes        optional: processes.js createProcesses(), which records each process started; before a start,
  *                    the conversation waits for a process an earlier window left finishing a turn of it
  *   onChange()       hears a change of status
- *   onModels(models) gets the models from the program's answer to initialize
+ *   onModels(models) gets the models from the program's answer to initialize; true when that changes the list the
+ *                    engine gives (listModels()), which the conversation then says with a modelsChanged event
  *   onApplied(a)     optional: hears { model, effort } the first time the program says what it applies
  *   onModelCommand(name, typed)   optional: hears the model a `/model` message the user sent left the conversation on,
  *                    and the name the user gave it there ('' when the program did not say)
@@ -378,6 +411,11 @@ function createConversation(opts) {
   /* The model and effort the running program applies as its settings stand (get_settings), '' when it has not said:
      what a turn runs with when none was chosen here. */
   let applied = { model: '', effort: '', ultracode: false, ultracodeAvailable: false, switchModelsOnFlag: true };
+  /* The effort a program of the conversation last said it applies to each model, by channel and model (the same with
+     its context window named or not): what the effort option shows while no program runs, such as after a program
+     exited or once the model changed while none ran. */
+  const appliedEfforts = new Map();
+  const effortKey = () => `${pick(channelsOf(), channel).name}\n${modelName(conv.getModel()).replace(/\[[^\]]*\]$/, '')}`;
   /* The switches chosen here: Ultracode for this conversation (null: as the program has it), thinking off. */
   let ultracodeWanted = null;
   let thinkingOff = opts.thinking === 'off';
@@ -392,6 +430,9 @@ function createConversation(opts) {
   /* Whether the program that runs was started allowing Bypass permissions. */
   let launchedAllowing = false;
   let proc = null, proto = null, starting = null, info = null, commands = [];
+  /* How long the transcript was when the running program started: what it holds up to there, the program read as it
+     went on from it (catchUp()). */
+  let procKnows = -1;
   let stderr = '';
   /* The program the conversation last started, for its information box. */
   let started = '';
@@ -520,26 +561,11 @@ function createConversation(opts) {
     for (const [rid, ask] of pendingAsks) { pendingAsks.delete(rid); emit(ask.settled(ask.isQuestion ? 'cancel' : 'deny')); }
     mapper.startTurn('');
     const aborting = current && current.aborting;
-    emit({ type: 'turnEnd', turnId, reason: aborting ? 'aborted' : 'error', at: now(), ...(aborting ? {} : { error: errorOf({ result: message }) }) });
-  };
-
-  /*
-   * A subagent the program runs in the background goes on after the turn that started it has ended, and its messages
-   * are not a turn of the conversation's: as in Claude Code's own panel, the turn is over once its result has come, and
-   * the subagent shows as work left running (its `subagent` events). The mapper begins a turn for any message with
-   * content while none runs; one it begins for a subagent's message is ended again at once, unseen, by a result that
-   * costs nothing.
-   */
-  const feedMessage = (msg) => {
-    const outside = !!msg.parent_tool_use_id && !mapper.turnId && !current;
-    const evs = mapper.feed(msg);
-    const opened = mapper.turnId;
-    if (!outside || !opened) return evs;
-    const cost = mapper.state.costSoFar;
-    const closing = mapper.feed({ type: 'result', subtype: 'success', is_error: false, num_turns: 1, stop_reason: 'end_turn', total_cost_usd: cost || 0, usage: {}, modelUsage: {} });
-    mapper.state.costSoFar = cost;
-    return evs.filter((ev) => !(ev.type === 'turnStart' && ev.turnId === opened))
-      .concat(closing.filter((ev) => ev.type !== 'usage' && !(ev.type === 'turnEnd' && ev.turnId === opened)));
+    /* The program stopping while a turn runs is said as such (exited), unless what it said names a cause such as
+       signing in. */
+    const said = errorOf({ result: message });
+    const error = said.kind === 'unavailable' ? { kind: 'exited', message } : said;
+    emit({ type: 'turnEnd', turnId, reason: aborting ? 'aborted' : 'error', at: now(), ...(aborting ? {} : { error }) });
   };
 
   const stderrTail = () => stderr.trim().split('\n').slice(-5).join('\n');
@@ -618,6 +644,7 @@ function createConversation(opts) {
       const e = r && r.effective && typeof r.effective.model === 'string' ? r.effective.model : '';
       appliedName = e && applied.model && e.replace(/\[[^\]]*\]$/, '') === applied.model ? e : applied.model;
       if (!model && applied.model) mapper.state.model = applied.model;
+      if (applied.effort) appliedEfforts.set(effortKey(), applied.effort);
       if (!appliedTold && (applied.model || applied.effort) && typeof opts.onApplied === 'function') {
         appliedTold = true;
         try { opts.onApplied({ model: appliedName, effort: applied.effort }); } catch (_) { /* the engine's own */ }
@@ -696,7 +723,7 @@ function createConversation(opts) {
     const left = [...inbox.values()].filter((e) => !e.taken);
     inbox.clear();
     if (queuedIds.size) { queuedIds.clear(); queueChanged(); }
-    for (const e of left) { if (disposed) e.finish(null); else deliver(e); }
+    for (const e of left) { if (disposed) { ideLost(e); e.finish(null); } else deliver(e); }
   };
 
   const askPermission = (req, { requestId, signal }) => new Promise((resolve) => {
@@ -761,9 +788,12 @@ function createConversation(opts) {
     }
     const bypassOk = allowBypass();
     if (mode === 'bypassPermissions' && !bypassOk) mode = 'default';
-    const args = argsFor({ session, model, effort, permissionMode: mode, allowBypass: bypassOk });
+    /* The folder's own settings only once Claude Code trusts the folder (trust.js startOf()). */
+    let trust = null;
+    try { trust = typeof opts.trust === 'function' ? opts.trust() : null; } catch (_) { trust = null; }
+    const args = argsFor({ session, model, effort, permissionMode: mode, allowBypass: bypassOk, settingSources: trust ? trust.sources : '' });
     if (thinkingOff) args.push('--thinking=disabled');
-    const l = launchOf(ch, { program: own, args, baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id } });
+    const l = launchOf(ch, { program: own, args, baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id, ...((trust && trust.env) || {}) } });
     if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
     /* A program that is not there is said before a start (a spawn given in opts, for checks, starts what it is given). */
     const missing = opts.spawn ? '' : unusable(l.command);
@@ -776,6 +806,7 @@ function createConversation(opts) {
     let child;
     try { child = startLink(l, { cwd, spawn }); } catch (e) { throw Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }); }
     proc = child;
+    { const f = ownTranscript(); procKnows = f ? sizeOf(f) : -1; }
     launchedAllowing = bypassOk;
     /* Recorded once the process has its pid, which a runner's child gets only after it started. */
     let recorded = false;
@@ -815,7 +846,7 @@ function createConversation(opts) {
             if (e && msg.state === 'queued' && !e.taken && !queuedIds.has(e.uuid)) { queuedIds.add(e.uuid); queueChanged(); }
             if (e && msg.state !== 'queued') unqueue(e.uuid);
             /* A message taken back (takeBack) is not run: its send() resolves with nothing. */
-            if (e && msg.state === 'cancelled' && !e.taken) { inbox.delete(e.uuid); e.finish(null); }
+            if (e && msg.state === 'cancelled' && !e.taken) { inbox.delete(e.uuid); ideLost(e); e.finish(null); }
             if (e && msg.state === 'started') {
               take(e);
               /* A slash command shows as it starts: the program gives the output of one it runs itself before it
@@ -827,7 +858,7 @@ function createConversation(opts) {
             return;
           }
           const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
-          const evs = feedMessage(msg).map(savedModel);
+          const evs = mapper.feed(msg).map(savedModel);
           if (!mine) { for (const ev of evs) emit(ev); return; }
           const echo = evs.find((ev) => ev.type === 'userMessage');
           for (const e of mine) emit(shownMessage(e, echo && echo.at));
@@ -838,7 +869,8 @@ function createConversation(opts) {
       if (typeof opts.onProtocol === 'function') opts.onProtocol(proto);
       /* The editor's tools and any other MCP server of the engine's own (protocol.js serveMcp), which initialize names. */
       if (typeof opts.mcpServers === 'function') { try { proto.serveMcp(opts.mcpServers() || {}); } catch (_) { /* started without them */ } }
-      proto.request('initialize', { hooks: null, ...(typeof opts.initialize === 'function' ? opts.initialize() : {}) }, { timeout: INIT_TIMEOUT_MS }).then((r) => {
+      proto.request('initialize', { hooks: null, ...(trust && trust.workspaceTrust ? { workspaceTrust: trust.workspaceTrust } : {}),
+        ...(typeof opts.initialize === 'function' ? opts.initialize() : {}) }, { timeout: INIT_TIMEOUT_MS }).then((r) => {
         info = r || {};
         if (Array.isArray(info.commands)) emit({ type: 'commands', commands: commandsOf(info.commands) });
         const def = Array.isArray(info.models) ? info.models.find((m) => m && m.value === 'default') : null;
@@ -852,7 +884,13 @@ function createConversation(opts) {
           proto.request('set_permission_mode', { mode: want }).catch(() => { if (mode === want) { mode = current; emit({ type: 'options', options: conv.options() }); } });
         }
         if (current) initMode = current;
-        if (Array.isArray(info.models) && typeof opts.onModels === 'function') { try { opts.onModels(info.models); } catch (_) { /* the start does not depend on it */ } }
+        /* A list that differs from the one the pages have (listModels(), until then the aliases alone) is theirs to list
+           again: modelsChanged. */
+        if (Array.isArray(info.models) && typeof opts.onModels === 'function') {
+          let fresh = false;
+          try { fresh = opts.onModels(info.models) === true; } catch (_) { /* the start does not depend on it */ }
+          if (fresh) emit({ type: 'modelsChanged' });
+        }
         /* The default model's entry does not know a model the settings choose; the applied one does. Ultracode chosen
            here is a flag of the session, which a new process takes again. */
         const flags = ultracodeWanted === null ? Promise.resolve() : proto.request('apply_flag_settings', { settings: { ultracode: ultracodeWanted ? true : null } }).catch(() => {});
@@ -942,6 +980,7 @@ function createConversation(opts) {
       }
       try { await conv.start(); } catch (err) {
         if (c.announce) c.announce();
+        ideLost(e);
         /* The message stays on the page above what went wrong, as it was sent. */
         if (current === c && !e.shown) emit(shownMessage(e));
         mapper.startTurn('');
@@ -964,10 +1003,39 @@ function createConversation(opts) {
     queue = queue.then(run, run).then(() => {}, () => {});
   };
 
+  /*
+   * The editor's file a message takes by itself (`opened`, contentOf()) goes with it only when it differs from the one
+   * the conversation sent last, or while the message that last took it waits in the program's queue, where it can
+   * still be taken back, as Claude Code's own panel sends it; a slash command takes none. `extra` without the one that
+   * does not go, and the key of the one that does (null for none).
+   */
+  let ideSent = '';
+  /* The message that last took the editor's file. */
+  let ideCarrier = null;
+  const withIde = (text, extra) => {
+    const ex = Array.isArray(extra) ? { images: extra } : extra || {};
+    const files = Array.isArray(ex.files) ? ex.files : [];
+    const opened = files.filter((f) => f && f.opened === true && typeof f.path === 'string' && f.path);
+    if (!opened.length) return { extra: ex, ide: null };
+    const f = opened[0];
+    const rest = files.filter((x) => !opened.includes(x));
+    const key = JSON.stringify([f.path, f.startLine || 0, f.endLine || 0, typeof f.text === 'string' ? f.text : null]);
+    const waits = !!ideCarrier && !ideCarrier.taken && queuedIds.has(ideCarrier.uuid);
+    if (/^\s*\//.test(String(text || '')) || (key === ideSent && !waits)) return { extra: { ...ex, files: rest }, ide: null };
+    ideSent = key;
+    return { extra: { ...ex, files: [f, ...rest] }, ide: key };
+  };
+  /* The message that last took the editor's file did not reach the program, or was taken back: the next message takes
+     it again. */
+  const ideLost = (e) => { if (e && e === ideCarrier) { ideSent = ''; ideCarrier = null; } };
+
   conv.send = (text, extra) => new Promise((finish) => {
-    const { blocks, attachments } = contentOf(text, extra);
-    if (/^\s*\/model\s+\S+\s*$/.test(String(text || '')) && !(extra && ((extra.images && extra.images.length) || (extra.files && extra.files.length)))) modelCommand = true;
-    deliver({ uuid: crypto.randomUUID(), blocks, text: userText(blocks), attachments, finish, taken: false, shown: false });
+    const { extra: ex, ide } = withIde(text, extra);
+    const { blocks, attachments } = contentOf(text, ex);
+    if (/^\s*\/model\s+\S+\s*$/.test(String(text || '')) && !((ex.images && ex.images.length) || (ex.files && ex.files.length))) modelCommand = true;
+    const e = { uuid: crypto.randomUUID(), blocks, text: userText(blocks), attachments, finish, taken: false, shown: false };
+    if (ide) ideCarrier = e;
+    deliver(e);
   });
 
   /*
@@ -989,7 +1057,7 @@ function createConversation(opts) {
     let r;
     try { r = await proto.request('cancel_async_message', { message_uuid: e.uuid }, { timeout: STOP_WAIT_MS }); } catch (_) { return false; }
     if (!r || r.cancelled !== true) return false;
-    if (inbox.get(e.uuid) === e && !e.taken) { inbox.delete(e.uuid); e.finish(null); }
+    if (inbox.get(e.uuid) === e && !e.taken) { inbox.delete(e.uuid); ideLost(e); e.finish(null); }
     unqueue(e.uuid);
     return true;
   };
@@ -1055,15 +1123,19 @@ function createConversation(opts) {
     if (!now_ || now_.supportsEffort !== false) {
       const levels = now_ && Array.isArray(now_.supportedEffortLevels) ? now_.supportedEffortLevels.filter((e) => EFFORTS.includes(e)) : EFFORTS.slice();
       /* As Claude Code's own panel offers them: the levels, the one chosen here or else the one the program applies
-         from its settings lit. Until the program has said which it applies, with none chosen, the effort is Auto, a
-         value of its own that goes once the program says. Choosing '' still clears a level chosen here. */
-      const value = effort || applied.effort || '';
+         from its settings lit; while no program runs, the one a program last applied to the model. Until a program has
+         said which it applies, with none chosen, the effort is Auto, a value of its own that goes once the program says.
+         Choosing '' still clears a level chosen here. */
+      const value = effort || applied.effort || (proto && !proto.closed ? '' : appliedEfforts.get(effortKey()) || '');
       const values = levels.map((e) => ({ value: e, name: EFFORT_NAMES[e] }));
       if (value && !levels.includes(value)) values.push({ value, name: EFFORT_NAMES[value] || value });
       out.push({ id: 'effort', name: 'Effort', value, values: value ? values : [{ value: '', name: EFFORT_UNSET }, ...values] });
     }
     /* Before the program has said, the mode its settings start it in. */
-    const shown = mode || initMode || settingsMode(cwd, sessions.homeOf(here())) || 'default';
+    /* A folder Claude Code does not trust has its own settings left unread, as its program will not read them. */
+    let projectOk = true;
+    try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
+    const shown = mode || initMode || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
     const offered = MODES.filter((m) => m !== 'bypassPermissions' || shown === m || allowBypass());
     out.push({ id: 'mode', name: 'Permission mode', value: shown, values: offered.map((m) => ({ value: m, name: MODE_NAMES[m] })) });
     const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });
@@ -1220,6 +1292,13 @@ function createConversation(opts) {
     if (!forkFrom || ownTranscript()) return {};
     return forkBefore ? { upTo: forkBefore } : forkAt ? { through: forkAt } : {};
   };
+  /* For a copy no message has reached yet, the original it shows: { id, file, at, before, ends }, `file` the original's
+     transcript ('' when it is gone), `at` and `before` where the copy was made (forkAt, forkBefore), `ends` how far its
+     history goes in that transcript (historyOf() options); null for any other conversation. */
+  conv.forkSource = () => {
+    if (!forkFrom || ownTranscript()) return null;
+    return { id: forkFrom, file: sessions.transcriptOf(forkFrom, { cwd, env: here() }) || '', at: forkAt, before: forkBefore, ends: ends() };
+  };
   /* `opts.before` asks for the turns before an earlierHistory event's place (sessions.js historyOf). */
   conv.history = (opts) => {
     const file = transcript();
@@ -1241,7 +1320,8 @@ function createConversation(opts) {
   /* A turn of this conversation's own program ended: what the transcript holds so far is its own. */
   function noteKnown() { const file = ownTranscript(); const s = file ? sizeOf(file) : -1; if (s >= 0) known = s; }
   /* The uuids of the conversation's messages in the bytes of `file` from `from` on, which another process wrote; with
-     `ownWork`, without those the conversation's running program writes for its background work (catchUp()). */
+     `ownWork`, without those the conversation's running program writes for its background work and as it starts
+     (catchUp()). */
   function messagesAfter(file, from, { ownWork = false } = {}) {
     const out = new Set();
     let fd;
@@ -1257,6 +1337,9 @@ function createConversation(opts) {
         try { r = JSON.parse(l); } catch (_) { continue; }
         if (!r || (r.type !== 'user' && r.type !== 'assistant') || r.isSidechain === true || r.isMeta) continue;
         if (ownWork && r.type === 'user' && syntheticOrigin(r)) continue;
+        /* The reply Claude Code writes itself, with no model, for a turn it does not go on with ("No response
+           requested."), which a program going on from the transcript writes as it starts. */
+        if (ownWork && r.type === 'assistant' && r.message && r.message.model === '<synthetic>') continue;
         out.add(String(r.uuid || ''));
       }
       return out;
@@ -1277,10 +1360,13 @@ function createConversation(opts) {
       const file = ownTranscript();
       const size = file ? sizeOf(file) : -1;
       if (size <= known) { if (size >= 0) known = size; return 0; }
-      const added = messagesAfter(file, known, { ownWork: !!proc && proc !== ending });
+      const running = !!proc && proc !== ending;
+      const added = messagesAfter(file, known, { ownWork: running });
       if (!added.size) { known = size; return 0; }
       if (elsewhere(id)) return 0;
-      if (proc && proc !== ending) conv.stop('another process added to its transcript');
+      /* The program is stopped only for what another process wrote after it started: what was there before (the turns
+         an earlier window's program finished before this one went on from the transcript), it read as it started. */
+      if (running && messagesAfter(file, Math.max(known, procKnows), { ownWork: true }).size) conv.stop('another process added to its transcript');
       /* The next process carries the session's cost on from the transcript as it is now. */
       mapper.state.costSoFar = null;
       const events = await sessions.historyOf(file, ends());
@@ -1394,6 +1480,20 @@ function createConversation(opts) {
     child.onExit(() => clearTimeout(t));
   };
 
+  /* The window's settings for Claude Code changed (ctx.onDidChangeSettings): the options say again what they offer
+     now, such as Bypass permissions as allowDangerouslySkipPermissions allows it. A conversation in Bypass permissions
+     that the settings no longer allow goes back to Ask before edits, as a page that shows it takes it back: a running
+     program is switched at once, which its turn running now heeds from its next tool call; one that does not run starts
+     so. */
+  conv.settingsChanged = () => {
+    if ((mode || initMode) === 'bypassPermissions' && !allowBypass()) {
+      mode = 'default';
+      try { if (typeof opts.onMode === 'function') opts.onMode('default'); } catch (_) { /* the engine's own */ }
+      if (proto && !proto.closed) { switchMode('default').catch(() => {}); return; }
+    }
+    emit({ type: 'options', options: conv.options() });
+  };
+
   /* Resolves when the process exits, or right away when none runs. */
   conv.stopped = () => (proc ? new Promise((resolve) => proc.onExit(() => resolve())) : Promise.resolve());
   conv.dispose = () => { disposed = true; if (jobTimer) { clearInterval(jobTimer); jobTimer = null; } conv.stop('the conversation was closed'); listeners.clear(); };
@@ -1429,7 +1529,8 @@ function createConversation(opts) {
 
   /*
    * What fills the context window, as Claude Code's own context usage box shows it (the program's get_context_usage),
-   * or null when the program is not running or does not answer:
+   * or null when the program does not answer. A conversation whose program is not running starts it first, as Claude
+   * Code's own panel does to ask; one another process has open is not started (start()) and answers null:
    *   { model, totalTokens, maxTokens, percentage, autoCompactAt, categories, memoryFiles, agents }
    * `categories` are [{ id, name, tokens, kind }] in the program's order, `kind` 'used', 'free' (the space left),
    * 'buffer' (kept free for compacting) or 'deferred' (tools loaded only when used, not counted), each with its name as
@@ -1439,6 +1540,12 @@ function createConversation(opts) {
    * the files itself instead of asking the model's token count, which is quicker and less exact.
    */
   conv.contextUsage = async (o) => {
+    if (disposed) return null;
+    if (!proto || proto.closed || proc === ending || starting) {
+      /* A start that waited for an earlier window's process says the conversation works meanwhile; one that failed leaves
+         an idle conversation idle. */
+      try { await conv.start(); } catch (_) { if (!current && conv.status === 'working') setStatus('idle'); return null; }
+    }
     if (!proto || proto.closed) return null;
     let u;
     try { u = await proto.request('get_context_usage', o && o.estimate === true ? { detail: 'summary' } : {}, { timeout: 30000 }); } catch (_) { return null; }
