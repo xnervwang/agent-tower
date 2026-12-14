@@ -27,9 +27,10 @@
  * createNudge() counts the approvals the user gives by hand in one conversation in Ask for approval mode; on the third,
  * as Codex's panel does, it suggests Approve for me, once per conversation.
  *
- * A turn Codex stops for a safety reason (an `error` notification whose codexErrorInfo is cyberPolicy, bioPolicy,
+ * A turn Codex stops for a safety reason (an `error` notification whose codexErrorInfo is cyberPolicy,
  * misalignmentPolicyViolation or tooManyDenials) gets an `other` row of that kind before its end, saying what Codex's
- * panel says above its message box: what happened and what the user can do. A turn automatic review stops after too
+ * panel says above its message box: what happened and what the user can do. Codex's panel shows a bioPolicy stop as the
+ * error's own message alone, as the turn's end already does. A turn automatic review stops after too
  * many denials, which Codex says with a guardianWarning ("rejected too many approval requests") before it interrupts
  * the turn, gets the tooManyDenials row too, naming what the last denial blocked and why, as Codex's panel does.
  *
@@ -211,7 +212,6 @@ function createNudge() {
 /* What Codex's panel says when a turn stops for each safety reason, with "Codex" where it says "ChatGPT". */
 const STOPS = Object.freeze({
   cyberPolicy: ['This content can’t be shown', 'We take extra care with some cybersecurity requests. If you’re doing authorized security work, apply for Daybreak to get broader access.'],
-  bioPolicy: ['This content can’t be shown', 'We take extra caution with requests involving biological research and applications that could pose safety risks. Eligible researchers can apply for Trusted Access.'],
   misalignmentPolicyViolation: ['Chat ended as a precaution', 'Codex couldn’t confirm the agent was interpreting your instructions correctly. To continue, start a new chat.'],
   tooManyDenials: ['Turn ended by Auto-review', 'This turn reached the limit for denied requests. Add more context or ask Codex to continue without the blocked action.'],
 });
