@@ -3431,7 +3431,11 @@ button.pill:hover, .pill:hover {
   background: var(--vscode-button-background);
 }
 .switch-track.on.ultracode {
-  background: var(--vscode-charts-orange, var(--vscode-button-background));
+  background: var(--vscode-charts-purple, #a855f7);
+}
+/* "· Ultracode" on the model pill while it is on, in Ultracode's colour as on the Claude Code panel's pill. */
+.model-ultracode {
+  color: var(--vscode-charts-purple, #a855f7);
 }
 .switch-thumb {
   position: absolute;
@@ -3869,6 +3873,11 @@ body[data-agent="Codex"] .ring-label:not(:empty) {
 .menu-item .codicon {
   flex: none;
   color: var(--muted);
+}
+/* A switch in the command menu (Claude Code's Model section): its switch at the right of the row. */
+.menu-item.menu-switch .switch-track {
+  flex: none;
+  margin-left: auto;
 }
 .menu-item.active {
   background: var(--vscode-list-activeSelectionBackground);

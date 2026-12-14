@@ -37,6 +37,19 @@ test('a local command is a line and a blocked message a warning, each in its own
   assert.match(CSS, /\.notice\.level-warning \.blocked-source \{/);
 });
 
+test("a Claude Code pill says Ultracode while it is on, and the command menu's Model section has Thinking and Switch models with their switches", () => {
+  assert.match(PAGE, /const ultra = !loading && \(lastOptions \|\| \[\]\)\.some\(\(o\) => o && o\.id === 'ultracode' && o\.value === 'on'\);/);
+  assert.match(PAGE, /\.\.\.\(ultra \? \[el\('span', 'model-ultracode', ' · Ultracode'\)\] : \[\]\)/);
+  assert.match(CSS, /\.model-ultracode \{\n\s*color: var\(--vscode-charts-purple, #a855f7\);/);
+  assert.match(CSS, /\.switch-track\.on\.ultracode \{\n\s*background: var\(--vscode-charts-purple, #a855f7\);/, "Ultracode's switch in the same colour, as the panel's");
+  assert.match(PAGE, /const SLASH_SWITCHES = Object\.freeze\(\{ thinking: \{ name: 'thinking', icon: 'lightbulb' \}, switchModelsOnFlag: \{ name: 'switch-models', icon: 'arrow-swap' \} \}\);/);
+  assert.match(PAGE, /if \(AGENT === 'Claude Code'\) \{\n\s*const model = list\.find\(\(c\) => c\.name === 'model'\);\n\s*if \(model\) model\.section = 'Model';\n\s*for \(const o of switchesNow\(\)\.filter\(\(x\) => SLASH_SWITCHES\[x\.id\]\)\) \{/);
+  assert.match(PAGE, /run: \(\) => api\.postMessage\(\{ type: 'setOption', id: o\.id, value: on \? 'off' : 'on' \}\) \}\);/);
+  assert.match(PAGE, /if \(menu\.kind === 'slash' && it\.section && \(i === 0 \|\| menu\.items\[i - 1\]\.section !== it\.section\)\) rows\.push\(el\('div', 'model-group-label', it\.section\)\);/);
+  assert.match(PAGE, /else if \(menu\.kind === 'slash' && typeof it\.toggle === 'boolean'\) \{[\s\S]{0,500}row\.append\(icon\(it\.icon \|\| 'symbol-event'\), matchName\('', it\.label \|\| it\.name, menu\.token\.query\), track\);/);
+  assert.match(CSS, /\.menu-item\.menu-switch \.switch-track \{\n\s*flex: none;\n\s*margin-left: auto;/);
+});
+
 test("what a command of the program's own said is a line with its time, its inline code drawn as code", () => {
   const P = require('../../media/chat.js');
   assert.deepEqual(P.codeSpans('Set model to `Haiku 4.5` and saved as your default for new sessions'),

@@ -6307,14 +6307,16 @@
     const at = values.find((v) => v.value === value);
     return { values, value, name: (at && (at.name || at.value)) || value, fixed: O.effortFixedNote(o.fixedBy) };
   }
-  /* The pill names the model and, after a dot, the effort, as the Claude Code panel's pill does; the effort is picked in
-     the model list's popup, under the models. */
+  /* The pill names the model and, after a dot, the effort, as the Claude Code panel's pill does, then "· Ultracode" while
+     Ultracode is on; the effort is picked in the model list's popup, under the models. */
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current);
     const name = loading ? 'Loading models…' : current ? (known && known.name) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const effort = loading ? null : effortNow();
-    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []));
+    const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
+    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []),
+      ...(ultra ? [el('span', 'model-ultracode', ' · Ultracode')] : []));
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
     if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
     /* A Claude Code page's pill says what it does, and how long the prompt cache stays warm, as the Claude Code panel's
@@ -6369,6 +6371,8 @@
      a message is flagged, each with its words and an on/off switch, flipped without closing the menu. Only those the
      conversation offers, as on/off options. */
   const SWITCH_IDS = Object.freeze(['ultracode', 'thinking', 'switchModelsOnFlag']);
+  /* The switches the command menu lists too, by the name it filters them by. */
+  const SLASH_SWITCHES = Object.freeze({ thinking: { name: 'thinking', icon: 'lightbulb' }, switchModelsOnFlag: { name: 'switch-models', icon: 'arrow-swap' } });
   const switchBox = el('div', 'model-switch-box');
   switchBox.setAttribute('role', 'group');
   switchBox.setAttribute('aria-label', 'Model switches');
@@ -7060,6 +7064,17 @@
       if (btn && !btn.hidden && !btn.disabled) list.push({ name, description, icon: iconName, run: () => btn.click() });
     };
     button('model', 'Choose the model', 'sparkle', modelSel);
+    /* Claude Code's command menu has the model's switches in its Model section, as its panel's has them: Thinking and
+       Switch models when a message is flagged, each with its switch, when the conversation offers them. */
+    if (AGENT === 'Claude Code') {
+      const model = list.find((c) => c.name === 'model');
+      if (model) model.section = 'Model';
+      for (const o of switchesNow().filter((x) => SLASH_SWITCHES[x.id])) {
+        const on = o.value === 'on';
+        list.push({ name: SLASH_SWITCHES[o.id].name, label: o.name || o.id, description: o.description || '', icon: SLASH_SWITCHES[o.id].icon, toggle: on, section: 'Model',
+          run: () => api.postMessage({ type: 'setOption', id: o.id, value: on ? 'off' : 'on' }) });
+      }
+    }
     button('attach', 'Attach files or images', 'attach', attachBtn);
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     button('focus', view.focus ? 'Show the whole conversation again' : 'Show only your messages and the last reply of each turn', 'eye', focusBtn);
@@ -7089,11 +7104,21 @@
     if (CX && CX.owns(menu.kind)) rows.push(...CX.rows(menu));
     else menu.items.forEach((it, i) => {
       if (grouped && (i === 0 || it.page !== menu.items[i - 1].page)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
+      /* A page command of a section of its own (Claude Code's Model) comes under the section's name. */
+      if (menu.kind === 'slash' && it.section && (i === 0 || menu.items[i - 1].section !== it.section)) rows.push(el('div', 'model-group-label', it.section));
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
       row.dataset.index = String(i);
       row.setAttribute('role', 'option');
       if (menu.kind === 'review') row.append(icon(menu.branches ? 'git-branch' : it.next ? 'git-compare' : 'diff'), el('span', 'menu-name', it.label), ...(it.next ? [icon('chevron-right')] : []));
-      else if (menu.kind === 'slash') {
+      else if (menu.kind === 'slash' && typeof it.toggle === 'boolean') {
+        /* A switch: its name, and its switch at the right, as in Claude Code's command menu; its line is its tooltip. */
+        const track = el('span', `switch-track${it.toggle ? ' on' : ''}`);
+        track.append(el('span', 'switch-thumb'));
+        row.classList.add('menu-switch');
+        row.setAttribute('aria-checked', it.toggle ? 'true' : 'false');
+        row.title = it.description || '';
+        row.append(icon(it.icon || 'symbol-event'), matchName('', it.label || it.name, menu.token.query), track);
+      } else if (menu.kind === 'slash') {
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
         row.append(matchName('/', it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
         if (CH) CH.slashRow(it, row);
