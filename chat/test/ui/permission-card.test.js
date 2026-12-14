@@ -162,7 +162,7 @@ test('the deny box: Enter denies with its words, Escape only leaves it, and its 
   assert.equal(P.denyWords('  Use yarn  '), 'Use yarn');
   assert.equal(P.denyWords(undefined), '');
   assert.equal(P.denyWords('y'.repeat(P.DENY_MAX + 10)).length, P.DENY_MAX);
-  assert.match(PAGE, /entry\.denyBox\.placeholder = `Tell \$\{AGENT\} what to do instead`;/);
+  assert.match(PAGE, /const told = AGENT === 'Claude Code' \? 'Claude' : AGENT;\n\s*entry\.denyBox\.placeholder = `Tell \$\{told\} what to do instead`;/);
   assert.match(PAGE, /entry\.actions\.append\(\.\.\.entry\.decide, entry\.denyBox, entry\.diffBtn\);/, 'under Deny');
   assert.match(PAGE, /if \(act === 'leave'\) input\.focus\(\);\n\s*else if \(entry\.item && !entry\.item\.decision && !entry\.sent\) answer\(entry, 'deny'\);/, 'Escape gives the focus back to the message box');
   assert.match(PAGE, /e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);/, "the page's Esc, which stops the turn, does not see the box's");
@@ -266,9 +266,9 @@ test('the allowSession button names what it grants, as Claude Code does, and kee
   for (const req of [null, {}, { allowRules: [] }, { allowRules: [null, { content: 'x' }, 'Bash'] }, { allowMode: { mode: 'plan', destination: 'session' } }, { allowDirectories: [{ path: '' }] }]) {
     assert.equal(label(req), null, JSON.stringify(req));
   }
-  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req\);\n\s*put\(entry\.decide\[1\], grant \? grant\.text : 'Allow in this project'\);\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
+  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req, AGENT\);\n\s*put\(entry\.decide\[1\], grant \? grant\.text : AGENT === 'Claude Code' \? CLAUDE_ALWAYS : 'Allow in this project'\);\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
     'drawn on the second answer, with the words it has had without a grant');
-  assert.match(PAGE, /button\('allowSession', 'Allow in this project', ''\),/);
+  assert.match(PAGE, /button\('allowSession', ccWords \? CLAUDE_ALWAYS : 'Allow in this project', ''\),/);
 });
 
 test('what the request says allowSession grants comes to the page with the request', () => {
@@ -297,4 +297,19 @@ test("a plan to review is headed by its card's question, keeps the deny box unde
   assert.match(PAGE, /P\.planFeedback\(entry\.denyBox\.value, notes\)/, 'a denial sends the comments on the plan with the words');
   assert.match(PAGE, /'Send feedback and keep planning'/);
   assert.match(CSS, /\.plan-note-btn \{/);
+});
+
+test("a Claude Code request's answers are in the words of Claude Code's panel: Yes, Yes and what it grants, No", () => {
+  const cc = (req) => P.allowLabel(req, 'Claude Code').text;
+  assert.equal(cc({ allowMode: { mode: 'acceptEdits', destination: 'session' } }), 'Yes, allow all edits and deletes this session');
+  assert.equal(cc({ allowRules: [{ tool: 'Bash', content: 'npm test:*', destination: 'localSettings' }] }), 'Yes, allow npm test * for this project (just you)');
+  assert.equal(cc({ allowRules: [{ tool: 'Bash', content: 'ls', destination: 'userSettings' }, { tool: 'Read', destination: 'userSettings' }] }), 'Yes, allow ls and Read for all projects');
+  assert.equal(cc({ allowDirectories: [{ path: '/home/u/work/other', destination: 'session' }], allowMode: { mode: 'acceptEdits', destination: 'session' } }),
+    'Yes, allow access to …/work/other/ for this session, and all edits and deletes this session');
+  assert.equal(P.allowLabel({}, 'Claude Code'), null, 'nothing named: the page writes its own words');
+  assert.equal(P.allowLabel({ allowMode: { mode: 'acceptEdits', destination: 'session' } }).text, 'Allow all edits and deletes for this session', 'other agents keep theirs');
+  assert.match(PAGE, /button\('allowOnce', ccWords \? 'Yes' : 'Allow once', 'primary'\)/);
+  assert.match(PAGE, /button\('allowSession', ccWords \? CLAUDE_ALWAYS : 'Allow in this project', ''\)/);
+  assert.match(PAGE, /button\('deny', ccWords \? 'No' : 'Deny', ''\)/);
+  assert.match(PAGE, /const CLAUDE_ALWAYS = "Yes, and don't ask again";/);
 });

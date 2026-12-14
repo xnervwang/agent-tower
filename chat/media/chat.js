@@ -500,8 +500,11 @@
   /* The words of the allowSession button and its tooltip, from what the request says that answer grants: `allowRules`
      ([{ tool, content?, destination }], a rule on the whole tool without content), `allowDirectories` ([{ path,
      destination }]) and `allowMode` ({ mode, destination }). Null when it says none of these, or only a mode other
-     than acceptEdits; the button then keeps its own words. */
-  function allowLabel(req) {
+     than acceptEdits; the button then keeps its own words. With `agent` 'Claude Code', in the words of Claude Code's
+     panel: "Yes, allow npm test * for this project (just you)", and "Yes, allow all edits and deletes this session" for
+     the mode alone. */
+  const CLAUDE_PLACES = { localSettings: 'this project (just you)', projectSettings: 'this project (shared)', userSettings: 'all projects', session: 'this session' };
+  function allowLabel(req, agent) {
     const r = req && typeof req === 'object' ? req : {};
     const rules = (Array.isArray(r.allowRules) ? r.allowRules : []).filter((x) => x && typeof x === 'object' && text(x.tool));
     const dirs = (Array.isArray(r.allowDirectories) ? r.allowDirectories : []).filter((x) => x && typeof x === 'object' && text(x.path));
@@ -515,6 +518,12 @@
     const dirWords = dirs.length === 1 ? folderLabel(oneRow(dirs[0].path)) : dirs.length ? `${dirs.length} folders` : '';
     const words = ruleWords && dirWords ? `${ruleWords} and access to ${dirWords}` : ruleWords || (dirWords ? `access to ${dirWords}` : 'all edits and deletes');
     const title = [...named.map((n) => n.full), ...dirs.map((d) => oneRow(d.path)), ...(!rules.length && !dirs.length ? ['Switches the permission mode to Edit automatically'] : []), tip].filter(Boolean).join('\n');
+    if (agent === 'Claude Code') {
+      if (!rules.length && !dirs.length) return { text: 'Yes, allow all edits and deletes this session', title };
+      const place = CLAUDE_PLACES[first.destination] || 'this project';
+      const andEdits = !rules.length && mode ? ', and all edits and deletes this session' : '';
+      return { text: `Yes, allow ${words} for ${place}${andEdits}`, title };
+    }
     return { text: `Allow ${words} ${where}`, title };
   }
 
@@ -1178,6 +1187,8 @@
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
   /* The agent's name, which the host writes on the page's body. */
   const AGENT = document.body.dataset.agent || 'OpenCode';
+  /* Claude Code's panel's second answer when the request names nothing it grants. */
+  const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
   /* Tool and permission rows show paths under the conversation's folder relative to it; the hover shows them in full. */
   const CWDS = (document.body.dataset.cwd || '').split('\n').map((d) => d.replace(/[\\/]+$/, '')).filter(Boolean);
@@ -3061,18 +3072,21 @@
           b.dataset.key = KEYS[decision];
           return b;
         };
+        /* Claude Code's panel's words for the three: Yes, Yes and don't ask again (or what it grants), No. */
+        const ccWords = AGENT === 'Claude Code';
         entry.decide = [
-          button('allowOnce', 'Allow once', 'primary'),
-          button('allowSession', 'Allow in this project', ''),
-          button('deny', 'Deny', ''),
+          button('allowOnce', ccWords ? 'Yes' : 'Allow once', 'primary'),
+          button('allowSession', ccWords ? CLAUDE_ALWAYS : 'Allow in this project', ''),
+          button('deny', ccWords ? 'No' : 'Deny', ''),
         ];
         /* The words to deny with, under Deny, as on Claude Code's request: Deny, 3 or Enter in the box sends them with
            the denial. Shown only for an agent that passes them on (caps.denyMessage). */
         entry.denyBox = el('input', 'perm-deny');
         entry.denyBox.type = 'text';
         entry.denyBox.maxLength = P.DENY_MAX;
-        entry.denyBox.placeholder = `Tell ${AGENT} what to do instead`;
-        entry.denyBox.setAttribute('aria-label', `Tell ${AGENT} what to do instead. Enter denies the request with these words.`);
+        const told = AGENT === 'Claude Code' ? 'Claude' : AGENT;
+        entry.denyBox.placeholder = `Tell ${told} what to do instead`;
+        entry.denyBox.setAttribute('aria-label', `Tell ${told} what to do instead. Enter denies the request with these words.`);
         entry.denyBox.hidden = true;
         entry.denyBox.addEventListener('keydown', (e) => {
           const act = P.denyKey(e);
@@ -3620,8 +3634,8 @@
         /* allowSession says what it grants when the request names it: `npm test *`, a folder, or all edits. The answers
            an agent lists itself (paintChoices) keep their own words. */
         if (!entry.choiceKey) {
-          const grant = decided ? null : P.allowLabel(req);
-          put(entry.decide[1], grant ? grant.text : 'Allow in this project');
+          const grant = decided ? null : P.allowLabel(req, AGENT);
+          put(entry.decide[1], grant ? grant.text : AGENT === 'Claude Code' ? CLAUDE_ALWAYS : 'Allow in this project');
           entry.decide[1].title = grant ? grant.title : '';
         }
         paintDeny(entry);
