@@ -216,6 +216,22 @@
     return was.status !== 'idle' && now.status === 'idle' && now.byMessage !== true && now.quietEnd !== true ? 'done' : null;
   }
 
+  /* The effort after the current one of `e` ({ values, value } of the 'effort' option), round to the lowest; the
+     program's own level ('') counts as the level its name gives in brackets, such as Default (Medium). '' when there is
+     no other level. */
+  function nextEffort(e) {
+    const levels = (e && Array.isArray(e.values) ? e.values : []).filter((v) => v && v.value);
+    if (!levels.length) return '';
+    let at = levels.findIndex((v) => v.value === e.value);
+    if (at < 0) {
+      const own = (e.values.find((v) => v && v.value === '') || {}).name || '';
+      const m = /\(([^)]+)\)/.exec(own);
+      at = m ? levels.findIndex((v) => v.value === m[1].toLowerCase()) : -1;
+    }
+    const next = levels[(at + 1) % levels.length].value;
+    return next === e.value ? '' : next;
+  }
+
   /* The ring is outlined once 15% of the window or less is left. */
   const ringLow = (pct) => typeof pct === 'number' && pct >= 0 && 100 - pct <= 15;
 
@@ -520,6 +536,6 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
+  return { slashToken, filterCommands, slashItems, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, nextEffort, ringLow, imageKind, driveSlashes, mapSummary,
     mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox };
 }));

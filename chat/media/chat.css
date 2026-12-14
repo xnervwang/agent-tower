@@ -2977,6 +2977,13 @@ button.pill:hover, .pill:hover {
 }
 .model-effort-label {
   flex: 1 1 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 .model-effort-now {
   color: var(--muted);

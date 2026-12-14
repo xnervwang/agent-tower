@@ -5284,7 +5284,10 @@
     const e = effortNow();
     effortBox.hidden = !e;
     if (!e) { effortBox.replaceChildren(); return; }
-    const label = el('span', 'model-effort-label');
+    /* A click on the label moves to the next level, as the Claude Code panel's effort row does. */
+    const label = el('button', 'model-effort-label');
+    label.type = 'button';
+    label.title = 'Click for the next effort level';
     label.append('Effort ', el('span', 'model-effort-now', `(${e.name})`));
     const steps = el('div', 'model-effort-steps');
     steps.append(...e.values.map((v) => {
@@ -5298,8 +5301,13 @@
     effortBox.replaceChildren(label, steps);
   }
   effortBox.addEventListener('click', (e) => {
-    const b = e.target.closest('button.effort-step');
     const now = effortNow();
+    if (e.target.closest('.model-effort-label')) {
+      const next = now ? C.nextEffort(now) : '';
+      if (next) api.postMessage({ type: 'setOption', id: 'effort', value: next });
+      return;
+    }
+    const b = e.target.closest('button.effort-step');
     if (!b || !now || b.dataset.effort === now.value) return;
     api.postMessage({ type: 'setOption', id: 'effort', value: b.dataset.effort });
   });
