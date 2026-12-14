@@ -2028,7 +2028,25 @@ body.vscode-high-contrast .exit-code {
   border-left: 2px solid var(--muted);
 }
 .plan-note-body {
+  flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+/* A comment's number, in the list and after its words in the plan, where its words are lit (chat.js paintNoteMarks). */
+.plan-note-n {
+  flex: none;
+  margin-right: 6px;
+  color: var(--vscode-textLink-foreground);
+}
+.plan-note-mark {
+  margin-left: 2px;
+  font-size: 0.85em;
+  line-height: 0;
+  color: var(--vscode-textLink-foreground);
+  user-select: none;
+}
+::highlight(plan-notes) {
+  background-color: var(--vscode-editor-findMatchHighlightBackground, rgb(234 92 0 / 0.33));
 }
 .plan-note-remove {
   flex-shrink: 0;
@@ -5572,10 +5590,16 @@ body:not([data-agent="Codex"]) #pinned {
 body:not([data-agent="Codex"]) #pinned:not(.supervisor):not(.peer) .time {
   display: none;
 }
-/* No date between wavy lines and no time over your messages and the rows. */
-body:not([data-agent="Codex"]) .day-line,
+/* The date only where the day changes (chat.js markDays), between two straight thin lines; no time over your messages
+   and the rows, a thinking row's included. */
+body:not([data-agent="Codex"]) .day-wave {
+  height: 1px;
+  mask: none;
+  background-color: var(--at-hairline);
+}
 body:not([data-agent="Codex"]) .msg.user:not(.supervisor):not(.peer) .meta .time,
-body:not([data-agent="Codex"]) .tl:not(.msg.reply) > .meta {
+body:not([data-agent="Codex"]) .tl:not(.msg.reply) > .meta,
+body:not([data-agent="Codex"]) details.reasoning.tl > summary > :is(.time, .elapsed) {
   display: none;
 }
 body:not([data-agent="Codex"]) .msg.user,
@@ -5684,6 +5708,30 @@ body:not([data-agent="Codex"]) .tool-head .chev {
 body:not([data-agent="Codex"]) .tool.shut-row:not(.open) > .tool-head .chev::before {
   opacity: 1;
 }
+/* A compaction's line opens its summary, an arrow after its words (chat.js), in place of the Summary under it. */
+body:not([data-agent="Codex"]) .compaction.has-summary > .compaction-line {
+  cursor: pointer;
+}
+body:not([data-agent="Codex"]) .compaction.has-summary .compaction-label::after {
+  content: '\eab6';
+  margin-left: 4px;
+  font-family: codicon;
+  font-size: 12px;
+  vertical-align: -1px;
+}
+body:not([data-agent="Codex"]) .compaction.has-summary.open .compaction-label::after {
+  content: '\eab4';
+}
+body:not([data-agent="Codex"]) .compaction-summary > summary {
+  display: none;
+}
+/* Going into plan mode is a line with nothing to open (chat.js ownRow). */
+body:not([data-agent="Codex"]) .tool.bare-row > .tool-head {
+  cursor: default;
+}
+body:not([data-agent="Codex"]) .tool.bare-row > .tool-head .chev {
+  display: none;
+}
 body:not([data-agent="Codex"]) .tool-head .tool-act {
   order: 7;
 }
@@ -5735,15 +5783,30 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono::before
   content: '$ ';
   color: var(--at-ink-quiet);
 }
-body:not([data-agent="Codex"]) .permission:not(.settled):has(.perm-diff:not([hidden])) .perm-what,
-body:not([data-agent="Codex"]) .permission:not(.settled):has(.perm-diff:not([hidden])) .perm-actions button.diff,
 /* A plan's question heads its card in bold, as the card's question does on any other request. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-heading {
   font-weight: 600;
   color: var(--at-ink-strong);
 }
+body:not([data-agent="Codex"]) .permission:not(.settled):has(.perm-diff:not([hidden])) .perm-what,
 body:not([data-agent="Codex"]) .permission:not(.settled):has(.perm-heading) .perm-path {
   display: none;
+}
+/* View diff, which opens the change beside the chat with the answers in its title bar, is a quiet line under them. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions button.diff {
+  justify-content: flex-start;
+  margin-top: 2px;
+  padding: 2px 10px;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 400;
+  font-size: var(--small);
+  color: var(--at-ink-quiet);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions button.diff:hover {
+  background: transparent;
+  color: var(--at-ink-strong);
+  text-decoration: underline;
 }
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions {
   gap: 2px;
@@ -5905,4 +5968,104 @@ body:not([data-agent="Codex"]) .question.settled.decision-answered > .perm-title
 body:not([data-agent="Codex"]) .question.cc-ask .perm-actions button.q-submit {
   justify-content: flex-start;
   padding-left: 30px;
+}
+
+/* A question the host asks on the page (chat.js showAsk), as the Claude Code panel's new look asks before a rewind: a
+   raised box at the top of the page, over the log, the message it is about quoted, the lines removed in red and added
+   in green, the files in a well, the warning in a block of its own, and the answers as numbered rows. */
+.page-ask {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 30;
+  box-sizing: border-box;
+  width: min(960px, calc(100% - 40px));
+  max-height: calc(100% - 16px);
+  overflow: auto;
+  transform: translateX(-50%);
+  padding: 12px;
+  border: 1px solid var(--at-float-border);
+  border-radius: 8px;
+  background: var(--at-raised);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
+}
+.page-ask .ask-title {
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: var(--at-ink-strong);
+}
+.page-ask .ask-quote {
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--at-fill);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+.page-ask .ask-line {
+  margin: 0 0 6px;
+}
+.page-ask .n-del {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, #f14c4c);
+}
+.page-ask .n-add {
+  color: var(--vscode-gitDecoration-addedResourceForeground, #73c991);
+}
+.page-ask .ask-files {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--at-well);
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--small);
+}
+.page-ask .ask-warn {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--vscode-editorWarning-foreground, #cca700);
+  color: var(--at-ink-read);
+}
+.page-ask .ask-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 10px;
+}
+.page-ask .ask-answer {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--at-ink-read);
+  text-align: left;
+}
+.page-ask .ask-answer::before {
+  content: attr(data-key);
+  min-width: 1em;
+  opacity: 0.7;
+}
+.page-ask .ask-answer:hover {
+  background: var(--at-fill-hover);
+}
+.page-ask .ask-answer.primary {
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+}
+.page-ask .ask-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.page-ask .ask-desc {
+  font-size: var(--small);
+  opacity: 0.8;
+}
+body.vscode-high-contrast .page-ask {
+  box-shadow: none;
 }

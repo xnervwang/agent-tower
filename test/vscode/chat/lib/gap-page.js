@@ -106,18 +106,21 @@ async function run(t) {
       "a write's row counts its lines and a long one says how many lines it leaves out; a patch's row shows its added lines", { write, patch });
     /* The first turn's reply follows your message; in the edit turn the open boxes are followed by a call, and the
        last one by the reply. */
+    /* A reply has no dot in the Claude Code panel's new look: its words are measured. */
     const gaps = await chat.evaluate(() => {
       const dot = (e) => e.getBoundingClientRect().top + (parseFloat(getComputedStyle(e, '::before').top) || 0) + 3.5;
       const box = (e) => e.querySelector('.tool-body').getBoundingClientRect().bottom;
+      const words = (e) => e.querySelector(':scope > .md').getBoundingClientRect().top;
       const u = document.querySelector('#log .msg.user'), first = u && u.nextElementSibling;
       const open = [...document.querySelectorAll('#log .tool.open:not(.has-prompt)')].filter((e) => !e.querySelector('.tool-diff').hidden);
       const a = open[0], b = a && a.nextElementSibling, z = open[open.length - 1], after = z && z.nextElementSibling;
-      return { userToReply: first && first.matches('.msg.reply.tl') ? dot(first) - u.querySelector('.user-box').getBoundingClientRect().bottom : null,
-        boxToCall: b && b.matches('.tool.tl') ? dot(b) - box(a) : null, boxToReply: after && after.matches('.msg.reply.tl') ? dot(after) - box(z) : null };
+      return { userToWords: first && first.matches('.msg.reply.tl') ? words(first) - u.querySelector('.user-box').getBoundingClientRect().bottom : null,
+        boxToCall: b && b.matches('.tool.tl') ? dot(b) - box(a) : null, boxToWords: after && after.matches('.msg.reply.tl') ? words(after) - box(z) : null,
+        replyDot: first ? getComputedStyle(first, '::before').display : null };
     });
-    const near = (v, want) => v !== null && Math.abs(v - want) <= 1.5;
-    check(near(gaps.userToReply, 50) && near(gaps.boxToCall, 34.5) && near(gaps.boxToReply, 50.5),
-      "as in Claude Code, a reply's dot is 50px below your message's box and 50.5px below an open call's box, and a call's dot is 34.5px below an open call's box", gaps);
+    const near = (v, want, by = 1.5) => v !== null && Math.abs(v - want) <= by;
+    check(near(gaps.userToWords, 18, 2) && near(gaps.boxToCall, 26.5) && near(gaps.boxToWords, 30, 2) && gaps.replyDot === 'none',
+      "as in the Claude Code panel's new look, a reply's words, without a dot, are 18px below your message's box and 30px below an open call's box, and a call's dot is 26.5px below an open call's box", gaps);
   }
   const diffBtn = await chat.evaluate(() => document.querySelectorAll('#log .permission button.diff:not([hidden])').length);
   if (real) check(diffBtn >= 1, 'the answered permission request keeps its View diff button', diffBtn);
@@ -335,7 +338,7 @@ async function run(t) {
   let long = f[f.length - 1];
   check(!!long && long.lines === 14 && long.folded && long.more && !long.less && Math.abs(long.height - 8 * long.line) <= 1 && long.full > long.height,
     'a fourteen-line message folds to eight lines with Show more and no Show less', long);
-  check(!!long && Math.abs(long.meta - long.line) <= 0.5, 'the time beside a message is one line high, so its second line wraps under the time', long);
+  check(!!long && long.meta === 0, 'in the new look a message has no time beside it, so its lines start at its left edge', long);
   check(f.slice(0, -1).every((u) => u.lines <= 8 && !u.folded && !u.more && !u.less && u.height >= u.full - 1),
     'a message of eight lines or fewer is shown whole, with neither Show more nor Show less', f.slice(0, -1));
   await lastUser().scrollIntoViewIfNeeded();

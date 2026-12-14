@@ -229,11 +229,17 @@ async function run(ctx) {
     await until(async () => (!(await ext('return api.test.autoEdit(arg);', autoId)) ? true : null), 10000);
     await f.hover('#log .msg.user >> nth=1');
     await sleep(400);
-    const shown = await f.evaluate(() => { const b = document.querySelectorAll('#log .msg.user')[1].querySelector('button.fork'); return b && !b.hidden && getComputedStyle(b).visibility === 'visible'; });
-    check(shown, 'hovering a message shows Fork from here beside Rewind');
+    /* In the Claude Code panel's new look Fork from here is the first row of the message's Fork or rewind menu. */
+    const shown = await f.evaluate(() => {
+      const b = document.querySelectorAll('#log .msg.user')[1].querySelector('button.msg-actions');
+      if (!b || b.hidden || getComputedStyle(b).visibility !== 'visible') return null;
+      b.click();
+      return [...document.querySelectorAll('.msg-menu:not([hidden]) .menu-item')].map((r) => r.textContent);
+    });
+    check(!!shown && /Fork session from here/.test(shown[0] || ''), "hovering a message shows its Fork or rewind button, whose menu starts with Fork session from here", shown);
     await shot('host-03-fork-button', { features: ['fork from here'], part: '#workbench\\.parts\\.editor',
-      expect: 'The second user message has two small rounded buttons at its top right: "Fork from here" with a fork icon, then "Rewind to here".' });
-    await f.evaluate(() => document.querySelectorAll('#log .msg.user')[1].querySelector('button.fork').click());
+      expect: 'The second user message has a small button at its right, and a small menu open under it: "Fork session from here", a thin line, then "Rewind to here".' });
+    await f.evaluate(() => [...document.querySelectorAll('.msg-menu:not([hidden]) .menu-item')].find((r) => r.dataset.act === 'fork').click());
     const forkId = await until(async () => { const a = await activeChat(); return a && a !== autoId ? a : null; }, 60000);
     const g = forkId ? await chatPage() : null;
     const forkView = g ? await until(() => g.evaluate((t) => { const users = document.querySelectorAll('#log .msg.user').length; const box = document.getElementById('input').value;
@@ -246,8 +252,16 @@ async function run(ctx) {
     await front(`agenttowerchat-session:/${autoId}`);
     f = await chatPage();
   } else {
-    const hidden = await f.evaluate(() => [...document.querySelectorAll('#log button.fork')].every((b) => b.hidden));
-    check(hidden, 'without OpenCode 2 there is no Fork from here on a message');
+    /* The Fork from here button is gone in the new look; the message's Fork or rewind menu has no such row either. */
+    const forks = await f.evaluate(() => {
+      const pills = [...document.querySelectorAll('#log button.fork:not(.msg-actions)')].every((b) => b.hidden);
+      const menu = [...document.querySelectorAll('#log .msg.user button.msg-actions')].find((b) => !b.hidden);
+      if (menu) menu.click();
+      const rows = [...document.querySelectorAll('.msg-menu:not([hidden]) .menu-item')].map((r) => r.dataset.act);
+      if (menu) document.body.click();
+      return { pills, rows };
+    });
+    check(forks.pills && !forks.rows.some((a) => a === 'fork' || a === 'fork-code'), 'without OpenCode 2 there is no Fork from here on a message', forks);
     await f.selectOption('#mode', 'build');
   }
 

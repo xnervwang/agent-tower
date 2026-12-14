@@ -1,0 +1,64 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/* Plan mode and the status lines of a Claude Code or OpenCode page as the Claude Code panel's new look draws them:
+   going into plan mode is one line, a comment on a plan is numbered where it is in the plan's text, a compaction's line
+   opens its summary, and a turn that only compacted or whose message a hook blocked has no figures line. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+
+test('going into plan mode is "Plan mode" and then "Entered", with nothing to open', () => {
+  assert.match(PAGE, /if \(item\.name === 'EnterPlanMode'\) return \{ name: 'Plan mode', summary: '', entered: true \};/);
+  assert.match(PAGE, /else if \(own && own\.entered && item\.state === 'done'\) entry\.state\.textContent = 'Entered';/);
+  assert.match(PAGE, /\|\| \(!!own && !!own\.entered && item\.state === 'done'\);\n\s*entry\.el\.classList\.toggle\('bare-row', !!own && !!own\.entered && item\.state === 'done'\);/, 'no output box');
+  assert.match(CSS, /\.tool\.bare-row > \.tool-head \.chev \{\n\s*display: none;/, 'and no arrow');
+});
+
+test("a comment on a plan keeps where it is, and is numbered there and in the card's list", () => {
+  assert.match(PAGE, /const noteNumber = \(i\) => \(i < 20 \? String\.fromCharCode\(0x2460 \+ i\) : `\(\$\{i \+ 1\}\)`\);/, '① and on');
+  assert.match(PAGE, /planNotes\.set\(id, \[\.\.\.\(planNotes\.get\(id\) \|\| \[\]\), \{ id: `n\$\{\+\+noteSeq\}`, selectedText: entry\.noteText, comment, range, body: entry\.body \}\]\);/, 'the selection is kept with the comment');
+  const marks = /function paintNoteMarks\(requestId, notes\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(marks, /for \(const s of document\.querySelectorAll\('sup\.plan-note-mark'\)\) if \(s\.dataset\.request === requestId\) s\.remove\(\);/, 'marks drawn before go first');
+  assert.match(marks, /at\.collapse\(false\);[\s\S]*at\.insertNode\(mark\);/, 'the number goes after the words');
+  assert.match(marks, /CSS\.highlights\.set\('plan-notes', new window\.Highlight\(\.\.\.ranges\)\)/, 'the words are lit without changing the text');
+  assert.match(PAGE, /if \(entry\.noteMarks !== marked\) \{ entry\.noteMarks = marked; paintNoteMarks\(entry\.item\.requestId, notes\); \}/, 'drawn again when the comments change, and taken away with the request');
+  assert.match(PAGE, /row\.append\(el\('span', 'plan-note-n', noteNumber\(i\)\)\);/, "the card's list says the same numbers");
+  assert.match(CSS, /::highlight\(plan-notes\) \{/);
+});
+
+test("a compaction's line opens its summary in the new look, and says so with an arrow", () => {
+  assert.match(PAGE, /line\.addEventListener\('click', \(\) => \{ if \(NEW_LOOK && !entry\.details\.hidden\) entry\.details\.open = !entry\.details\.open; \}\);/);
+  assert.match(PAGE, /entry\.el\.className = `compaction status-\$\{item\.status\}\$\{item\.summary \? ' has-summary' : ''\}\$\{entry\.details\.open \? ' open' : ''\}`;/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.compaction-summary > summary \{\n\s*display: none;/, 'in place of the Summary under it');
+  assert.match(CSS, /\.compaction\.has-summary \.compaction-label::after \{\n\s*content: '\\eab6';/);
+});
+
+test('while it compacts the line says "Compacting conversation", the working line "Compacting…" and how long', () => {
+  assert.match(PAGE, /item\.status === 'running' \? \(NEW_LOOK \? 'Compacting conversation' : 'Compacting the conversation…'\)/);
+  assert.match(PAGE, /const lead = compacting \? `Compacting… \$\{seconds\(/);
+});
+
+test("a call's row counts no lines, the date goes only where the day changes, and a selection says how many lines", () => {
+  assert.match(PAGE, /label \|\| \(NEW_LOOK \? '' : `\$\{lines\} line\$\{lines === 1 \? '' : 's'\}`\)/, 'no "30 lines" at the end of a row');
+  assert.match(PAGE, /if \(day !== last && !\(NEW_LOOK && !last\)\) \{/, "not over the conversation's first message");
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.day-wave \{\n\s*height: 1px;\n\s*mask: none;/, 'between straight lines');
+  assert.match(PAGE, /selBtn\.textContent = NEW_LOOK && lineCount \? `\$\{lineCount\} line\$\{lineCount === 1 \? '' : 's'\} selected` : item\.label;/, '"3 lines selected"');
+  const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+  assert.match(PANEL, /\.\.\.\(Number\(x\.startLine\) > 0 \? \{ startLine: Number\(x\.startLine\), endLine: Math\.max\(Number\(x\.startLine\), Number\(x\.endLine\) \|\| 0\) \} : \{\}\)/,
+    'the host passes the lines on');
+});
+
+test('a turn that only compacted, or whose message a hook blocked, has no figures line', () => {
+  const only = /function notesOnly\(turn\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(only, /if \(!NEW_LOOK \|\| turn == null\) return false;/, 'a Codex page keeps its figures');
+  assert.match(only, /if \(it\.kind !== 'compaction' && !\(it\.kind === 'other' && it\.otherKind === 'promptBlocked'\)\) return false;/);
+  assert.match(PAGE, /entry\.row\.classList\.toggle\('quiet', item\.quiet === true \|\| notesOnly\(item\.turn\)\);/);
+});

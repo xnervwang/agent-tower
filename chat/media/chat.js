@@ -18,7 +18,7 @@
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
  *               { ctrlEnter, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
- *               prefill { id, text }, draftMessage { id, text }, focus, agentMap { shown, me, background, detached, runs,
+ *               prefill { id, text }, draftMessage { id, text }, ask { id, title, quote, detail, buttons }, focus, agentMap { shown, me, background, detached, runs,
  *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
  *               pin, toggle }, userColor { color }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
  *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }, parent { parent: { id, title },
@@ -32,7 +32,7 @@
  *               background, stopWork { key },
  *               mapAction { key, action },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
- *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, messageDrafted { id, ok, busy },
+ *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan,
  *               savePlan { text }, branch { itemId }.
@@ -2211,13 +2211,15 @@
   const SILENT_SHELL = /^\(Bash completed with no output\)$/;
   /* A Claude Code call named as the Claude Code panel's new look names it, or null for the call's own name: the file
      Claude Code keeps a plan in is "plan" on the row that writes it, which stays closed; the call that presents the plan
-     is "Claude's plan" with the plan's title; a WebFetch is "Web fetch" and its address. */
+     is "Claude's plan" with the plan's title; a WebFetch is "Web fetch" and its address; going into plan mode is a line,
+     "Plan mode" and then "Entered", with nothing to open. */
   const PLAN_FILE = /[\\/]\.claude[\\/]plans[\\/][^\\/]+\.md$/;
   function ownRow(item) {
     const path = item.file && typeof item.file.path === 'string' ? item.file.path : '';
     if ((item.name === 'Write' || item.name === 'Edit') && PLAN_FILE.test(path)) return { name: item.name, summary: 'plan', planFile: true };
     if (item.name === 'ExitPlanMode') return { name: 'Claude’s plan', summary: String(item.summary || '').replace(/^#{1,6}\s*/, '').replace(/^Plan:\s*/i, '').trim() };
     if (item.name === 'WebFetch') return { name: 'Web fetch', summary: String(item.summary || '') };
+    if (item.name === 'EnterPlanMode') return { name: 'Plan mode', summary: '', entered: true };
     return null;
   }
   function diffCell(r, side, numbered) {
@@ -2760,6 +2762,8 @@
     if (!text) return;
     entry.noteText = text;
     const sel = window.getSelection();
+    /* Kept now: the selection goes once the comment's box takes the focus. */
+    entry.noteRange = sel.getRangeAt(0).cloneRange();
     const r = sel.getRangeAt(0).getBoundingClientRect();
     const box = entry.noteBtn.parentElement.getBoundingClientRect();
     entry.noteBtn.style.top = `${Math.max(0, r.bottom - box.top + 4)}px`;
@@ -2785,8 +2789,12 @@
     const comment = entry.noteInput.value.trim();
     if (!ask || !comment || !entry.noteText) { if (!ask) noteClose(entry); return; }
     const id = ask.item.requestId;
-    planNotes.set(id, [...(planNotes.get(id) || []), { id: `n${++noteSeq}`, selectedText: entry.noteText, comment }]);
     const sel = window.getSelection();
+    /* Where the comment is, kept when the text was picked (notePick), to mark it in the plan's text while the request
+       is open (paintNoteMarks). */
+    const range = entry.noteRange && entry.body.contains(entry.noteRange.commonAncestorContainer) ? entry.noteRange : null;
+    entry.noteRange = null;
+    planNotes.set(id, [...(planNotes.get(id) || []), { id: `n${++noteSeq}`, selectedText: entry.noteText, comment, range, body: entry.body }]);
     if (sel) sel.removeAllRanges();
     noteClose(entry);
     fill(ask, ask.item);
@@ -2797,12 +2805,35 @@
     const e = [...nodes.values()].find((x) => x.item && x.item.kind === 'permission' && x.item.requestId === requestId);
     if (e) fill(e, e.item);
   }
+  /* A comment's number as the Claude Code panel marks it in the plan: ①, ② and on, then (21) and on. */
+  const noteNumber = (i) => (i < 20 ? String.fromCharCode(0x2460 + i) : `(${i + 1})`);
+  /* Marks in the plan's text where each comment of request `requestId` is: its words lit (CSS.highlights, where the
+     page has it) and its number after them. Called with no notes, takes the marks away. */
+  function paintNoteMarks(requestId, notes) {
+    for (const s of document.querySelectorAll('sup.plan-note-mark')) if (s.dataset.request === requestId) s.remove();
+    const live = notes.filter((n) => n.range && n.body && n.body.isConnected && n.body.contains(n.range.endContainer));
+    live.forEach((n) => {
+      const at = n.range.cloneRange();
+      at.collapse(false);
+      const mark = el('sup', 'plan-note-mark', noteNumber(notes.indexOf(n)));
+      mark.dataset.request = requestId;
+      at.insertNode(mark);
+    });
+    const lit = window.CSS && CSS.highlights && typeof window.Highlight === 'function';
+    if (lit) {
+      const ranges = [...planNotes.values()].flat().filter((n) => n.range && n.body && n.body.isConnected).map((n) => n.range);
+      if (ranges.length) CSS.highlights.set('plan-notes', new window.Highlight(...ranges));
+      else CSS.highlights.delete('plan-notes');
+    }
+  }
   /* An open plan request with comments, as Claude Code's card has it: "Send N comments?" over the comments, each with
-     its quote and a button that removes it, and only "Send feedback and keep planning", which key 1 presses; without
-     comments its own answers. */
+     its number, its quote and a button that removes it, and only "Send feedback and keep planning", which key 1 presses;
+     without comments its own answers. */
   function paintPlanNotes(entry, req, decided) {
     const plan = typeof req.plan === 'string';
     const notes = plan && !decided ? planNotes.get(entry.item.requestId) || [] : [];
+    const marked = notes.map((n) => n.id).join(' ');
+    if (entry.noteMarks !== marked) { entry.noteMarks = marked; paintNoteMarks(entry.item.requestId, notes); }
     if (!entry.notesBox) {
       if (!notes.length) return;
       entry.notesBox = el('div', 'plan-notes');
@@ -2814,8 +2845,9 @@
       entry.heading.querySelector('.perm-label').textContent = `Send ${notes.length} ${many}?`;
       entry.desc.textContent = `Remove the ${many} to ${req.plan.trim() ? 'accept the plan' : 'exit plan mode'}`;
       entry.desc.hidden = false;
-      entry.notesBox.replaceChildren(el('div', 'plan-notes-title', `Comments (${notes.length})`), ...notes.map((n) => {
+      entry.notesBox.replaceChildren(el('div', 'plan-notes-title', `Comments (${notes.length})`), ...notes.map((n, i) => {
         const row = el('div', 'plan-note');
+        row.append(el('span', 'plan-note-n', noteNumber(i)));
         const body = el('div', 'plan-note-body');
         body.append(el('div', 'plan-note-quote', `"${n.selectedText.length > 80 ? `${n.selectedText.slice(0, 80)}\u2026` : n.selectedText}"`), el('div', null, n.comment));
         const x = el('button', 'plan-note-remove', '\u00d7');
@@ -3553,6 +3585,9 @@
         entry.body = el('div', 'md');
         entry.details.append(el('summary', null, 'Summary'), entry.body);
         entry.el.append(line, entry.details);
+        /* In the new look the line itself opens the summary, "Compacted · … ›" as the Claude Code panel has it. */
+        line.addEventListener('click', () => { if (NEW_LOOK && !entry.details.hidden) entry.details.open = !entry.details.open; });
+        entry.details.addEventListener('toggle', () => entry.el.classList.toggle('open', entry.details.open));
         break;
       }
       case 'subagent':
@@ -3587,6 +3622,19 @@
     const last = turnLast.get(item.turn);
     return last && last.item && last.item.kind === 'text' && last.item.quiet !== true && last.meta ? last : null;
   }
+  /* Whether turn `turn` holds nothing but your message, its figures and lines that say what happened to it: a
+     compaction, or a hook that blocked the message. The Claude Code panel's new look draws no figures for such a turn. */
+  function notesOnly(turn) {
+    if (!NEW_LOOK || turn == null) return false;
+    let said = false;
+    for (const e of nodes.values()) {
+      const it = e.item;
+      if (!it || it.turn !== turn || it.kind === 'user' || it.kind === 'figures') continue;
+      if (it.kind !== 'compaction' && !(it.kind === 'other' && it.otherKind === 'promptBlocked')) return false;
+      said = true;
+    }
+    return said;
+  }
   function placeFigures(entry, item) {
     const host = figuresHost(item);
     if (host) {
@@ -3600,8 +3648,9 @@
       entry.row = el('div', 'figures-row');
       entry.row.dataset.id = `${item.id}-row`;
     }
-    /* A turn that answered with quiet replies only shows nothing of its reply, its figures included. */
-    entry.row.classList.toggle('quiet', item.quiet === true);
+    /* A turn that answered with quiet replies only shows nothing of its reply, its figures included; nor, in the new
+       look, one that only compacted the conversation or whose message a hook blocked. */
+    entry.row.classList.toggle('quiet', item.quiet === true || notesOnly(item.turn));
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
@@ -3987,7 +4036,9 @@
         else if (silent) entry.state.textContent = 'No output';
         /* A web fetch says whether it got the page (the engine's `fetched`); Fetched opens what it got. */
         else if (typeof item.fetched === 'boolean' && item.state === 'done') entry.state.textContent = item.fetched ? 'Fetched' : 'Not fetched';
-        else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label || `${lines} line${lines === 1 ? '' : 's'}` : '');
+        else if (own && own.entered && item.state === 'done') entry.state.textContent = 'Entered';
+        /* A call that ended says how many lines it gave back, except in the new look, whose rows do not count them. */
+        else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label || (NEW_LOOK ? '' : `${lines} line${lines === 1 ? '' : 's'}`) : '');
         else changeLabel(entry.state, change);
         if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change, NEW_LOOK && !!change && change.rows.some((r) => r.k === '-')); }
         entry.diffBox.hidden = !change;
@@ -4001,7 +4052,7 @@
         /* A command shows what it ran and its output from the start, as the Claude Code panel shows a Bash row. */
         /* One Codex read as reading or searching files is a line, as on Codex's own page. */
         if (!shut && P.isShell(item.name) && !named && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
-        entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems;
+        entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered);
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         if (entry.bgBtn) {
           entry.bgBtn.hidden = !(item.movable && item.state === 'running');
@@ -4011,7 +4062,8 @@
         /* On a Claude Code or OpenCode page a change that went through shows only its lines, as the Claude Code panel's
            new look draws an edit, without the sentence the call told the model. */
         entry.outBox.hidden = !(result || ended.noOutput) || (!!todos && item.state !== 'error') || silent || (NEW_LOOK && !!change && item.state === 'done')
-          || (!!problems && item.state === 'done' && !problems.rows.length && !!problems.label);
+          || (!!problems && item.state === 'done' && !problems.rows.length && !!problems.label) || (!!own && !!own.entered && item.state === 'done');
+        entry.el.classList.toggle('bare-row', !!own && !!own.entered && item.state === 'done');
         entry.outBox.classList.toggle('no-output', ended.noOutput);
         const footer = O.commandFooter(AGENT, P.isShell(item.name), item.state, item.display);
         entry.endLine.hidden = !footer;
@@ -4190,8 +4242,8 @@
         break;
       }
       case 'compaction': {
-        entry.el.className = `compaction status-${item.status}`;
-        entry.label.textContent = item.status === 'running' ? 'Compacting the conversation…'
+        entry.el.className = `compaction status-${item.status}${item.summary ? ' has-summary' : ''}${entry.details.open ? ' open' : ''}`;
+        entry.label.textContent = item.status === 'running' ? (NEW_LOOK ? 'Compacting conversation' : 'Compacting the conversation…')
           : item.status === 'completed' ? compactedWords(item.detail)
             : item.status === 'failed' ? `Compacting failed${item.error ? `: ${item.error}` : ''}` : 'Compacting was cancelled';
         entry.details.hidden = !item.summary;
@@ -4368,6 +4420,78 @@
     if (rows.length && rewinds.length) rows.push({ line: true });
     return rows.concat(rewinds);
   }
+  /* A question the host asks on the page (ChatPanel ask), as the Claude Code panel's new look asks before a rewind: a
+     raised box at the top of the page with its title, the message it is about, its words (the lines removed in red and
+     added in green, the files listed, the warning in a block of its own) and its answers numbered, then Cancel. Keys 1
+     to 9 pick one, Enter the first, Esc cancels. A second question takes the place of the first, which is cancelled. */
+  let pageAsk = null;
+  function answerPageAsk(pick) {
+    if (!pageAsk) return;
+    const { id, box } = pageAsk;
+    pageAsk = null;
+    box.remove();
+    api.postMessage({ type: 'askAnswer', id, pick });
+    input.focus();
+  }
+  const ASK_COUNTS = /^([\d,]+ lines?) will be removed and ([\d,]+ lines?) will be added/;
+  const ASK_WARNING = /^(This file is|These files are) replaced or deleted/;
+  function askDetail(detail) {
+    const blocks = [];
+    let files = null;
+    for (const line of String(detail || '').split('\n')) {
+      if (!line.trim()) { files = null; continue; }
+      if (/^ {2}\S/.test(line)) {
+        if (!files) { files = el('div', 'ask-files'); blocks.push(files); }
+        files.append(el('div', 'ask-file', line.trim()));
+        continue;
+      }
+      files = null;
+      if (ASK_WARNING.test(line)) { blocks.push(el('div', 'ask-warn', line)); continue; }
+      const p = el('p', 'ask-line');
+      const m = ASK_COUNTS.exec(line);
+      if (m) p.append(el('span', 'n-del', m[1]), document.createTextNode(' will be removed and '), el('span', 'n-add', m[2]), document.createTextNode(` will be added${line.slice(m[0].length)}`));
+      else p.textContent = line;
+      blocks.push(p);
+    }
+    return blocks;
+  }
+  function showAsk(m) {
+    if (pageAsk) answerPageAsk('');
+    const box = el('div', 'page-ask');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', String(m.title || ''));
+    box.append(el('div', 'ask-title', String(m.title || '')));
+    if (typeof m.quote === 'string' && m.quote.trim()) box.append(el('div', 'ask-quote', m.quote));
+    box.append(...askDetail(m.detail));
+    const answers = el('div', 'ask-answers');
+    const list = [...(Array.isArray(m.buttons) ? m.buttons : []).filter((b) => b && typeof b.label === 'string'), { label: 'Cancel', cancel: true }];
+    list.forEach((b, i) => {
+      const row = el('button', i === 0 ? 'ask-answer primary' : 'ask-answer');
+      row.type = 'button';
+      row.dataset.key = String(i + 1);
+      const words = el('span', 'ask-words');
+      words.append(el('span', 'ask-label', b.label));
+      if (typeof b.description === 'string' && b.description) words.append(el('span', 'ask-desc', b.description));
+      row.append(words);
+      row.addEventListener('click', (e) => { e.stopPropagation(); answerPageAsk(b.cancel ? '' : b.label); });
+      answers.append(row);
+    });
+    box.append(answers);
+    log.before(box);
+    pageAsk = { id: m.id, box, answers };
+    answers.firstChild.focus();
+  }
+  document.addEventListener('keydown', (e) => {
+    if (!pageAsk || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const rows = [...pageAsk.answers.children];
+    const n = /^[1-9]$/.test(e.key) ? Number(e.key) : 0;
+    const row = n ? rows[n - 1] : e.key === 'Escape' ? rows[rows.length - 1] : e.key === 'Enter' && !P.inTextField(e.target) && !rows.includes(e.target) ? rows[0] : null;
+    if (!row || (n && P.inTextField(e.target))) return;
+    e.preventDefault();
+    e.stopPropagation();
+    row.click();
+  }, true);
+
   function openMsgMenu(entry, btn) {
     if (!msgMenu) {
       msgMenu = el('div', 'copy-menu msg-menu');
@@ -4783,13 +4907,14 @@
     if (sideFrame) return;
     sideFrame = requestAnimationFrame(() => { sideFrame = 0; renderSide(); });
   }
-  /* The date line goes on the first message of each day: the date between two wavy lines, as Claude Code draws it. */
+  /* The date line goes on the first message of each day: the date between two wavy lines, as Claude Code draws it. In
+     the Claude Code panel's new look it goes only where the day changes, not over the conversation's first message. */
   function markDays(entries) {
     let last = '';
     for (const e of entries) {
       if (!e.item || e.item.kind !== 'user' || !e.item.at) continue;
       const day = dayOf(e.item.at);
-      if (day !== last) {
+      if (day !== last && !(NEW_LOOK && !last)) {
         if (!e.day) {
           e.day = el('div', 'day-line');
           e.dayLabel = el('span', 'day-label');
@@ -6381,8 +6506,11 @@
         if (verbsOwn) return verbsOwn.mode === 'replace' ? `${P.workingVerb(verbsOwn.listed, head.turnStartedAt)}…` : claudeVerb(head.turnStartedAt, verbsOwn.listed);
         return listed ? `${word}…` : claudeVerb(head.turnStartedAt);
       };
-      const lead = AGENT === 'Claude Code' ? ccLead()
-        : head.turnStartedAt ? `${word} · ${seconds(hostNow() - head.turnStartedAt)}` : word;
+      /* While the conversation is compacted, the Claude Code panel's new look says so, with how long it has taken. */
+      const compacting = NEW_LOOK ? lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running') : null;
+      const lead = compacting ? `Compacting… ${seconds(Math.max(0, hostNow() - (compacting.item.at || head.turnStartedAt || hostNow())))}`
+        : AGENT === 'Claude Code' ? ccLead()
+          : head.turnStartedAt ? `${word} · ${seconds(hostNow() - head.turnStartedAt)}` : word;
       statusEl.replaceChildren(document.createTextNode(lead), ...(tail ? [el('span', 'tool-clock', tail)] : []));
     }
   }
@@ -7022,7 +7150,10 @@
     const { item, goes, pinned } = p;
     ctxPill.className = `pill ctx-pill ctx-${item.kind}${goes ? ' on' : ''}${dropped.has(item.key) ? ' dropped' : ''}`;
     ctxPill.title = item.path;
-    selBtn.textContent = item.label;
+    /* A selection says how many lines it is, as the Claude Code panel's new look has it, its file and lines in the
+       tooltip below. */
+    const lineCount = item.kind === 'selection' && item.startLine > 0 ? item.endLine - item.startLine + 1 : 0;
+    selBtn.textContent = NEW_LOOK && lineCount ? `${lineCount} line${lineCount === 1 ? '' : 's'} selected` : item.label;
     ctxDrop.hidden = !goes;
     const what = item.kind === 'file' ? 'the file open in the editor' : 'the lines selected in the editor';
     if (pinned) selBtn.title = `${item.label} is added to the message`;
@@ -8110,6 +8241,8 @@
       paintSend();
       input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
+    } else if (m.type === 'ask') {
+      showAsk(m);
     } else if (m.type === 'prefill') {
       const want = C.prefillText(input.value, typeof m.text === 'string' ? m.text : '');
       input.value = want;

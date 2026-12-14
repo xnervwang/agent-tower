@@ -1270,6 +1270,22 @@ ${hl}<script src="${media('kit.js')}"></script>
     });
   }
 
+  /* Asks on the page rather than in a modal of the window, as the Claude Code panel's new look asks before a rewind: a
+     box at the top of the page with `title`, the message it is about (`quote`), `detail` and `buttons` ([{ label,
+     description? }]), numbered, then Cancel ('ask' { id, title, quote, detail, buttons } out, 'askAnswer' { id, pick }
+     back). Resolves with the label picked, or undefined for Cancel; null when this page cannot ask (Codex's, one not
+     loaded or not in view), for the caller to ask in a modal. */
+  ask({ title, quote = '', detail = '', buttons = [] } = {}) {
+    const list = (Array.isArray(buttons) ? buttons : []).map((b) => (typeof b === 'string' ? { label: b } : b)).filter((b) => b && typeof b.label === 'string' && b.label);
+    if (this.disposed || !this.ready || !list.length || (this.panel && this.panel.visible === false) || (this.conversation && this.conversation.engine === 'codex')) return Promise.resolve(null);
+    const id = `a${++this.prefillSeq}`;
+    return new Promise((resolve) => {
+      this.prefills.set(id, (pick) => { this.prefills.delete(id); resolve(list.some((b) => b.label === pick) ? pick : undefined); });
+      this.post({ type: 'ask', id, title: String(title || ''), quote: String(quote || '').slice(0, 2000), detail: String(detail || ''),
+        buttons: list.map((b) => ({ label: b.label, ...(typeof b.description === 'string' && b.description ? { description: b.description } : {}) })) });
+    });
+  }
+
   /* Resolves to 'drafted', 'busy' when the box already holds text, false when the page did not take it, or null when
      it does not answer within `ms`. */
   draftMessage(text, ms) {
@@ -1477,7 +1493,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     try { const d = this.selection && this.selection.describe(); label = d && d.label ? String(d.label) : ''; } catch (_) { /* none */ }
     let context = { selection: null, file: null };
     try { if (this.selection && typeof this.selection.context === 'function') context = this.selection.context() || context; } catch (_) { /* none */ }
-    const pick = (x) => (x ? { path: String(x.path), name: String(x.name), label: String(x.label), key: String(x.key) } : null);
+    /* A selection's lines too, which the page counts as the Claude Code panel's new look does ("3 lines selected"). */
+    const pick = (x) => (x ? { path: String(x.path), name: String(x.name), label: String(x.label), key: String(x.key),
+      ...(Number(x.startLine) > 0 ? { startLine: Number(x.startLine), endLine: Math.max(Number(x.startLine), Number(x.endLine) || 0) } : {}) } : null);
     this.post({ type: 'selection', label, context: { selection: pick(context.selection), file: pick(context.file) } });
   }
 
@@ -1691,6 +1709,11 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'draftText': {
         const done = typeof msg.id === 'string' ? this.prefills.get(msg.id) : null;
         if (done) done(msg.text);
+        break;
+      }
+      case 'askAnswer': {
+        const done = typeof msg.id === 'string' && msg.id.startsWith('a') ? this.prefills.get(msg.id) : null;
+        if (done) done(typeof msg.pick === 'string' ? msg.pick : '');
         break;
       }
       case 'prefilled': {

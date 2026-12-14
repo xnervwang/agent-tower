@@ -17,6 +17,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
+const { answerPageAsks } = require('./page-asks');
 
 const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
@@ -55,6 +56,9 @@ test('a rewind with Claude Code\'s choices: code alone, the choice confirmed wit
   const panel = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}` })), panel);
   panel.fromPage({ type: 'ready' });
+  /* The page in view asks the rewind's questions itself, as the Claude Code panel's new look does. */
+  const stopAsks = answerPageAsks(panel, control.state);
+  test.after(stopAsks);
   const caps = () => panel.webview.posted.filter((m) => m.type === 'caps').pop() || {};
   await until(() => (caps().rewindModes || []).length === 3);
   assert.deepStrictEqual([caps().rewind, caps().rewindModes, caps().codeRewind], [true, ['both', 'conversation', 'code'], 'menu'], 'the page hears what the engine can take back');
@@ -114,7 +118,9 @@ test('a rewind with Claude Code\'s choices: code alone, the choice confirmed wit
   panel.fromPage({ type: 'rewind', itemId: second().id });
   await until(() => control.state.said.length > asked && !readDb().sessions[id].staged);
   assert.deepStrictEqual([said().message, said().buttons], ['Rewind', ['Code and conversation', 'Conversation only', 'Code only']]);
-  assert.match(said().options.detail, /^Code and conversation: This message and the later ones will be removed\.\nConversation only: .*\nCode only: The conversation will be unchanged\.\n\n1 line will be removed and 1 line will be added across 1 file:\n {2}rewound\/a\.txt\n/);
+  assert.deepStrictEqual(said().ask.buttons.map((b) => b.description), ['This message and the later ones will be removed.',
+    'This message and the later ones will be removed. The code will be unchanged.', 'The conversation will be unchanged.'], "on the page each choice's words go under it");
+  assert.match(said().options.detail, /^1 line will be removed and 1 line will be added across 1 file:\n {2}rewound\/a\.txt\n/);
   assert.deepStrictEqual([fs.readFileSync(file, 'utf8'), chatItems().length, readDb().sessions[id].staged], ['new\n', 2, undefined], 'Cancel leaves the files and the messages, and drops the staging');
 
   /* Code and conversation. */

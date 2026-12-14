@@ -139,7 +139,16 @@ function choiceConfirmation({ modes, staged = null, error = '', cwd = '', subjec
   const why = error || (staged && typeof staged.error === 'string' ? staged.error : '');
   if (why) lines.push('', why);
   if (codeOk) lines.push('', ...fileLines(staged, cwd));
-  return { message: 'Rewind', detail: lines.join('\n'), buttons: choices.map((c) => ({ mode: c.mode, label: c.label })) };
+  return { message: 'Rewind', detail: lines.join('\n'), buttons: choices.map((c) => ({ mode: c.mode, label: c.label, description: c.description })) };
+}
+
+/* A choice confirmation's detail without the line of each of its `buttons` ("Code only: …"), for a page that writes
+   each choice's words under it, and without the blank lines that leaves at its start. */
+function withoutChoices(detail, buttons) {
+  const heads = (Array.isArray(buttons) ? buttons : []).map((b) => `${b.label}: `);
+  const lines = String(detail || '').split('\n').filter((l) => !heads.some((h) => l.startsWith(h)));
+  while (lines.length && !lines[0].trim()) lines.shift();
+  return lines.filter((l, i) => l.trim() || (i > 0 && lines[i - 1].trim())).join('\n');
 }
 
 /*
@@ -160,4 +169,4 @@ function codeConfirmation(staged, { fork = false, cwd = '', subject = '' } = {})
 /* What Claude Code's panel shows while it works out which files a rewind puts back. */
 const CHECKING = 'Checking code changes\u2026';
 
-module.exports = { messageOf, confirmation, choicesOf, choiceConfirmation, codeConfirmation, fileLines, shownPath, touchesCode, putsBack, CHOICES, CHECKING, STATUS };
+module.exports = { messageOf, confirmation, choicesOf, choiceConfirmation, withoutChoices, codeConfirmation, fileLines, shownPath, touchesCode, putsBack, CHOICES, CHECKING, STATUS };

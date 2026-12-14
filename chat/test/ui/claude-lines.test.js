@@ -128,15 +128,15 @@ test("a Claude Code conversation's modes are named as Claude Code names them, ea
   assert.match(PAGE, /id === 'mode' && AGENT === 'Claude Code' && o \? C\.claudeModes\(o\.values, o\.value\)/);
 });
 
-test("a Claude Code reply's figures are Claude Code Plus's: cost to three places below a dollar, the model without claude- or its geography, the effort by its name", () => {
+test("a Claude Code reply's figures are Claude Code Plus's: cost to three places below a dollar, the model without claude- or its geography, the effort in lower case", () => {
   const vm = require('../../src/ui/view-model');
   const run = (engine, modelId) => {
     const s = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 't1', at: 1000, modelId, effort: 'medium' }, { type: 'text', delta: 'hi', at: 1000 },
       { type: 'usage', input: 10, output: 5, contextUsed: 15, contextWindow: 1000, costUsd: 0.1 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 14000 }], vm.initialState(), 14000);
     return s.items.find((it) => it.kind === 'figures').text;
   };
-  assert.equal(run('claude', 'claude/claude-opus-5-5'), '13s · ctx 2% · cost $0.100 · opus-5-5 Medium');
-  assert.equal(run('claude', 'claude/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.100 · sonnet-5-5 Medium');
+  assert.equal(run('claude', 'claude/claude-opus-5-5'), '13s · ctx 2% · cost $0.100 · opus-5-5 medium');
+  assert.equal(run('claude', 'claude/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.100 · sonnet-5-5 medium');
   assert.equal(run('opencode', 'amazon-bedrock/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.10 · claude-sonnet-5-5 (Global) medium', 'other agents keep theirs');
 });
 
@@ -152,7 +152,9 @@ test("a Claude Code turn in progress reads as one of Claude Code's verbs, or of 
   assert.match(PAGE, /if \(verbsOwn\) return verbsOwn\.mode === 'replace' \? `\$\{P\.workingVerb\(verbsOwn\.listed, head\.turnStartedAt\)\}…` : claudeVerb\(head\.turnStartedAt, verbsOwn\.listed\);/,
     "the listed words alone in replace mode, added to Claude Code's own in append mode");
   assert.match(PAGE, /return listed \? `\$\{word\}…` : claudeVerb\(head\.turnStartedAt\);/, 'a host that sends the words only combined');
-  assert.match(PAGE, /const lead = AGENT === 'Claude Code' \? ccLead\(\)\n\s*: head\.turnStartedAt \? `\$\{word\} · \$\{seconds\(hostNow\(\) - head\.turnStartedAt\)\}` : word;/);
+  assert.match(PAGE, /const lead = compacting \? `Compacting… \$\{seconds\([^\n]*\n\s*: AGENT === 'Claude Code' \? ccLead\(\)\n\s*: head\.turnStartedAt \? `\$\{word\} · \$\{seconds\(hostNow\(\) - head\.turnStartedAt\)\}` : word;/);
+  assert.match(PAGE, /const compacting = NEW_LOOK \? lastEntry\(\(e\) => e\.item && e\.item\.kind === 'compaction' && e\.item\.status === 'running'\) : null;/,
+    'while the conversation is compacted, the new look says "Compacting…" and how long it has taken');
   assert.match(PAGE, /const pool = extra\.length \? \[\.\.\.new Set\(\[\.\.\.CLAUDE_VERBS, \.\.\.extra\]\)\] : CLAUDE_VERBS;/);
   const verbs = /const CLAUDE_VERBS = \[([^\]]+)\]/.exec(PAGE)[1].split(',').map((v) => v.trim().replace(/^'|'$/g, '')).filter(Boolean);
   assert.equal(verbs.length, 82);
@@ -181,11 +183,11 @@ test("once a Claude Code conversation's program runs, the model it applies names
   assert.match(CSS, /\.menu-item\.model-row\.described \.menu-desc \{[^}]*flex-basis: 100%;/);
 });
 
-test("the effort on a Claude Code reply's figures is named as Claude Code names it, Extra high for xhigh", () => {
+test("the effort on a Claude Code reply's figures is named as Claude Code names it, in lower case: extra high for xhigh", () => {
   const vm = require('../../src/ui/view-model');
   const s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-opus-5-5', effort: 'xhigh' },
     { type: 'text', delta: 'hi', at: 1000 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3000 }], vm.initialState(), 3000);
-  assert.equal(s.items.find((it) => it.kind === 'figures').text, '2s · opus-5-5 Extra high');
+  assert.equal(s.items.find((it) => it.kind === 'figures').text, '2s · opus-5-5 extra high');
 });
 
 test("the question card's own classes are put back after the row's class is written anew", () => {

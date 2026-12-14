@@ -82,7 +82,7 @@ test('the page plays no chime at the end of a quiet turn, and still chimes for a
 test('the page hides a quiet reply, and the figures of a quiet turn, and puts no figures on a quiet reply', () => {
   assert.match(PAGE, /if \(item\.kind === 'text'\) entry\.el\.classList\.toggle\('quiet', item\.quiet === true\);/);
   assert.match(PAGE, /last\.item\.kind === 'text' && last\.item\.quiet !== true && last\.meta/);
-  assert.match(PAGE, /entry\.row\.classList\.toggle\('quiet', item\.quiet === true\);/);
+  assert.match(PAGE, /entry\.row\.classList\.toggle\('quiet', item\.quiet === true \|\| notesOnly\(item\.turn\)\);/);
   assert.match(CSS, /\.msg\.reply\.quiet,\s*\.figures-row\.quiet \{\s*display: none;\s*\}/);
 });
 

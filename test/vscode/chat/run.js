@@ -788,34 +788,36 @@ async function main() {
         check(!!waitRow && waitRow.waiting && waitRow.state === '' && waitRow.animation === 'none' && waitRow.dot === waitRow.replyDot,
           "while the request is open, the call that asks has a still grey dot like a reply row's and no status after its summary, as in Claude Code", waitRow);
         const spacing = await chat.evaluate(() => {
-          const dot = (e) => e.getBoundingClientRect().top + (parseFloat(getComputedStyle(e, '::before').top) || 0) + 3.5;
+          const at = (e) => e.getBoundingClientRect();
+          const dot = (e) => at(e).top + (parseFloat(getComputedStyle(e, '::before').top) || 0) + 3.5;
           const think = document.querySelector('#log details.reasoning.tl');
           const user = think && think.previousElementSibling;
           const reply = think && think.nextElementSibling;
           const tool = reply && reply.nextElementSibling;
-          /* A reply's time has a line of its own (chat/media/chat.css), which the call's dot is below too. */
+          const words = reply && reply.querySelector(':scope > .md');
+          /* A reply in the middle of its turn has no line of its time: that goes under the turn's last reply. */
           const timeLine = reply && reply.querySelector(':scope > .meta');
-          return think && reply && tool && reply.matches('.msg.reply.tl') && tool.matches('.tool.tl') && user && user.matches('.msg.user')
-            ? { userToThink: dot(think) - user.querySelector('.user-box').getBoundingClientRect().bottom, thinkToReply: dot(reply) - dot(think), replyToTool: dot(tool) - dot(reply),
-              timeLine: timeLine ? timeLine.getBoundingClientRect().height : 0 } : null;
+          return think && reply && tool && words && reply.matches('.msg.reply.tl') && tool.matches('.tool.tl') && user && user.matches('.msg.user')
+            ? { userToThink: dot(think) - at(user.querySelector('.user-box')).bottom, thinkToWords: at(words).top - at(think).bottom, wordsToTool: dot(tool) - at(words).bottom,
+              replyDot: getComputedStyle(reply, '::before').display, timeLine: timeLine ? at(timeLine).height : 0 } : null;
         });
-        check(!!spacing && Math.abs(spacing.userToThink - 34) <= 1.5 && Math.abs(spacing.thinkToReply - 52) <= 1.5 && spacing.timeLine > 0
-          && Math.abs(spacing.replyToTool - spacing.timeLine - 46) <= 1.5,
-          "as in Claude Code, a thinking row's dot is 34px below your message's box, the reply's dot 52px below the thinking row's and the call's dot 46px below the reply's, and the line of the reply's time", spacing);
+        check(!!spacing && Math.abs(spacing.userToThink - 22.5) <= 1.5 && Math.abs(spacing.thinkToWords - 10) <= 2 && Math.abs(spacing.wordsToTool - 22.5) <= 3
+          && spacing.replyDot === 'none' && spacing.timeLine === 0,
+          "as in the Claude Code panel's new look, a thinking row's dot is 22.5px below your message's box, the reply's words, without a dot, 10px below the thinking row, and the next call's dot about 22.5px below the words", spacing);
+        /* In the new look the date line goes only where the day changes, so the conversation's first message has none;
+           the times over messages and rows are kept in the page and not shown. */
         const dayLine = await chat.evaluate(() => {
           const u = document.querySelector('#log .msg.user');
           const d = u && u.querySelector(':scope > .day-line');
-          if (!d) return null;
-          const waves = [...d.querySelectorAll('.day-wave')];
-          return { first: u.firstElementChild === d, label: d.querySelector('.day-label').textContent, waves: waves.length,
-            masked: waves.every((w) => /^url\(/.test(getComputedStyle(w).maskImage)), height: Math.round(waves[0] ? waves[0].getBoundingClientRect().height : 0),
-            time: u.querySelector('.meta .time').textContent };
+          const t = u && u.querySelector('.meta .time');
+          const think = document.querySelector('#log details.reasoning.tl summary .time');
+          const seen = (e) => !!e && e.getClientRects().length > 0;
+          return u ? { day: !!d, dayShown: seen(d), time: t ? t.textContent : '', timeShown: seen(t), thinkTimeShown: seen(think) } : null;
         });
-        check(!!dayLine && dayLine.first && /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), [A-Z][a-z]{2} \d{1,2}$/.test(dayLine.label) && dayLine.waves === 2 && dayLine.masked && dayLine.height === 7
-          && /^\d\d:\d\d:\d\d$/.test(dayLine.time),
-          "the day's first message starts with its date between two wavy lines, and a time from today has no date in front, as in Claude Code Plus", dayLine);
-        await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request', 'date line'],
-          expect: 'At the top the day\'s date (such as "Sat, Dec 5") between two thin wavy grey lines. Under it the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, its time only hours, minutes and seconds; below it a reasoning block and a reply that starts "I\'ll look at the test first.", each on the thin line down the left with a dot; a read_file tool row (green dot, "2 lines"), an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"); and, right above the message box, a framed permission box: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, "Edit sum.js" on the line below it, then the numbered rows 1 Allow once (highlighted), 2 Allow in this project, 3 Deny and a View diff row.',
+        check(!!dayLine && !dayLine.day && /^\d\d:\d\d:\d\d$/.test(dayLine.time) && !dayLine.timeShown && !dayLine.thinkTimeShown,
+          "as in the Claude Code panel's new look, no date line over the conversation's first message and no time over your messages or a thinking row", dayLine);
+        await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request'],
+          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line and no time above it. Below it a "Thinking" row with a dot and no time, then the reply "I\'ll look at the test first." with no dot, then a read_file row (green dot, "2 lines" at the right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), their two dots joined by a short line. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, "Edit sum.js" on the line below it, the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with "Esc" at the right of that row, and under them a small grey "View diff" with no fill.',
           part: '#workbench\\.parts\\.editor' });
         // 3a. Folding a permission request with its arrow, across a reload of the page.
         if (asked) {
@@ -841,12 +843,13 @@ async function main() {
             return f && await f.evaluate(() => !window.oapBeforeReload && !!document.querySelector('#log .permission:not(.settled)')).catch(() => false) ? f : null;
           }, 30000);
           const redrawn = chat ? await until(async () => { const v = await foldView(); return v && v.folded ? v : null; }, 10000) : null;
+          /* Folded, the card keeps its edge and its 12px padding around the title row. */
           check(!!opened && !opened.folded && opened.expanded === 'true' && opened.answers === 3 && opened.fromRight <= 16 && opened.offMiddle <= 3
-            && !!folded && folded.expanded === 'false' && folded.answers === 0 && !folded.time && folded.height <= folded.titleHeight + 20 && !!redrawn && redrawn.answers === 0,
+            && !!folded && folded.expanded === 'false' && folded.answers === 0 && !folded.time && folded.height <= folded.titleHeight + 28 && !!redrawn && redrawn.answers === 0,
           "the arrow folds the request to its title row, and it stays folded after the page reloads", { opened, folded, redrawn });
           await chat.hover('#input').catch(() => {});
           await shot('03a-permission-folded', { features: ['permission request folded'],
-            expect: 'Right above the message box the permission box is folded to one row: "Allow edit_file?" in bold, the arrow at its right end now pointing up. No time, no "Edit sum.js", no numbered rows, View diff or hint under it. The rest of the conversation looks as in the picture before.',
+            expect: 'Right above the message box the raised permission box is folded to one row: "Allow edit_file?" in bold, the arrow at its right end now pointing up. No "Edit sum.js", no change, no numbered rows, View diff or hint under it. The rest of the conversation looks as in the picture before.',
             part: '#workbench\\.parts\\.editor' });
           if (chat) await chat.click('#log .permission:not(.settled) .perm-fold').catch(() => {});
           const unfolded = chat ? await until(async () => { const v = await foldView(); return v && !v.folded && v.answers === 3 ? v : null; }, 5000) : null;
@@ -881,22 +884,27 @@ async function main() {
         const stopIcon = await until(async () => { const t = await tabOf(sessionId); const i = t ? await iconOf(t.label) : ''; return /tab-stopped-dark-/.test(i) ? i : null; }, 10000);
         check(!!stopIcon, "once the turn is over, the chat tab's icon is the plain logo", stopIcon);
         /* The rows of the first reply, from the row after your message to the last row before anything else. */
+        /* The steps of the first reply that follow one another (calls, requests), which share a line in the Claude Code
+           panel's new look; its words have no dot and no line. */
         const replyLine = await chat.evaluate(() => {
           const u = document.querySelector('#log .msg.user');
           const rows = [];
           for (let n = u && u.nextElementSibling; n && n.classList.contains('tl'); n = n.nextElementSibling) rows.push(n);
-          if (rows.length < 2) return null;
+          const first = rows.find((r) => r.dataset.steps === 'first');
+          const last = first && rows.slice(rows.indexOf(first)).find((r) => r.dataset.steps === 'last');
+          if (!first || !last) return null;
           const px = (v) => parseFloat(v) || 0;
           const dotMiddle = (e) => { const b = getComputedStyle(e, '::before'); return px(b.top) + px(b.height) / 2; };
-          const a = getComputedStyle(rows[0], '::after'), z = getComputedStyle(rows[rows.length - 1], '::after');
-          const last = rows[rows.length - 1];
-          return { rows: rows.length, firstStart: px(a.top), firstDot: dotMiddle(rows[0]), lastEnd: px(z.top) + px(z.height), lastDot: dotMiddle(last),
-            lastHeight: Math.round(last.getBoundingClientRect().height) };
+          const a = getComputedStyle(first, '::after'), z = getComputedStyle(last, '::after');
+          return { rows: rows.length, firstStart: px(a.top), firstDot: dotMiddle(first), lastEnd: px(z.top) + px(z.height), lastDot: dotMiddle(last),
+            lastHeight: Math.round(last.getBoundingClientRect().height),
+            replyLines: rows.filter((r) => r.matches('.msg.reply')).map((r) => getComputedStyle(r, '::after').display) };
         });
-        check(!!replyLine && Math.abs(replyLine.firstStart - replyLine.firstDot) <= 1 && Math.abs(replyLine.lastEnd - replyLine.lastDot) <= 1 && replyLine.lastHeight > replyLine.lastEnd + 10,
-          "the line down the reply runs from its first row's dot to its last row's dot, not to the bottom of the last row, as in Claude Code", replyLine);
+        check(!!replyLine && Math.abs(replyLine.firstStart - replyLine.firstDot) <= 1 && Math.abs(replyLine.lastEnd - replyLine.lastDot) <= 1 && replyLine.lastHeight > replyLine.lastEnd + 10
+          && replyLine.replyLines.every((d) => d === 'none'),
+          "the line down the reply's steps runs from the first one's dot to the last one's dot, not to the bottom of the last row, and its words have none, as in the Claude Code panel's new look", replyLine);
         await shot('04-reply', { features: ['reply', 'reply figures'],
-          expect: 'Below your message\'s box the reply hangs on a thin line down the left with a dot on each row; the line starts at the first row\'s dot and stops at the last row\'s dot, not below it. The request allowed once has no row of its own: the edit_file row, with "+1 -1" after "sum.js", is open on its diff (the old line in red, the new one in green) and an OUT line "Edited sum.js (1 replacement)."; the last row reads "Fixed: sum subtracted instead of adding." with a code block, its small grey time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) on a line of their own above it.',
+          expect: 'Below your message\'s box a "Thinking" row with a dot, the reply "I\'ll look at the test first." with no dot, then the read_file and edit_file rows, each with a dot, the two dots joined by a short line that stops at the second dot. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, "Fixed: sum subtracted instead of adding." with a code block, and under it, on one line, small Copy, More, Bookmark and Fork icons at the left and the time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) at the right.',
           part: '#workbench\\.parts\\.editor' });
 
         // 4z. Rename from the chat tab's menu: the tab, the page and the list show the new title.
@@ -1422,12 +1430,18 @@ async function main() {
               const px = (v) => parseFloat(v) || 0;
               const runs = [];
               let run = [];
+              const bad = [];
+              /* As in the Claude Code panel's new look, steps that follow one another share a line; a reply has none. */
               for (const n of document.getElementById('log').children) {
                 if (!n.getClientRects().length) continue;
-                if (n.classList.contains('tl')) run.push(n); else { if (run.length) runs.push(run); run = []; }
+                if (n.classList.contains('tl') && !n.matches('.msg.reply')) run.push(n);
+                else {
+                  if (run.length) runs.push(run);
+                  run = [];
+                  if (n.matches('.msg.reply.tl') && getComputedStyle(n, '::after').display !== 'none') bad.push({ id: n.dataset.id, reply: 'line' });
+                }
               }
               if (run.length) runs.push(run);
-              const bad = [];
               for (const r of runs) {
                 const a = getComputedStyle(r[0], '::after'), z = getComputedStyle(r[r.length - 1], '::after');
                 const dot = (e) => { const b = getComputedStyle(e, '::before'); return px(b.top) + px(b.height) / 2; };
@@ -1437,7 +1451,7 @@ async function main() {
               }
               return { runs: runs.length, bad };
             });
-            check(hiddenLines.runs > 0 && !hiddenLines.bad.length, "with the subagents' rows hidden, each reply's line still runs from its first shown dot to its last", hiddenLines);
+            check(hiddenLines.runs > 0 && !hiddenLines.bad.length, "with the subagents' rows hidden, each run of steps still has its line from its first shown dot to its last, and a reply none", hiddenLines);
             /* With the subagents hidden, a folded call's row ends with its box. */
             const foldGaps = await chat.evaluate(() => [...document.querySelectorAll('#log .tool.sub-fold')].filter((t) => t.getClientRects().length).map((t) => {
               let n = t.nextElementSibling;
@@ -1920,9 +1934,11 @@ async function main() {
             await call(`const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(${JSON.stringify(colours)}));
               const ed = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true });
               ed.selection = new vscode.Selection(1, 0, 1, 33); return true;`);
-            /* The button may name the file before the selection's lines reach the page. */
-            const selLabel = await until(() => chat.evaluate(() => { const b = document.getElementById('addSelection'); return b && !b.hidden && /:\d/.test(b.textContent) ? b.textContent : ''; }), 15000)
+            /* The button may name the file before the selection's lines reach the page. In the Claude Code panel's new look
+               it counts the lines ("1 line selected"), its file and lines in its tooltip. */
+            const selLabel = await until(() => chat.evaluate(() => { const b = document.getElementById('addSelection'); return b && !b.hidden && /:\d|lines? selected/.test(b.textContent) ? b.textContent : ''; }), 15000)
               || await chat.evaluate(() => { const b = document.getElementById('addSelection'); return b && !b.hidden ? b.textContent : ''; });
+            const selTip = await chat.evaluate(() => { const b = document.getElementById('addSelection'); return b ? b.title : ''; });
             /* With agentTower.chat.attachSelection on, the selection goes with the message by itself; off, the open file does
                instead (agentTower.chat.attachOpenFile is on), and the selection waits to be added. */
             const pillNow = () => chat.evaluate(() => { const c = document.getElementById('ctxPill'), b = document.getElementById('addSelection');
@@ -1936,23 +1952,24 @@ async function main() {
               'with agentTower.chat.attachSelection on the selection goes with the message by itself; off, the open file goes instead, and reset the selection goes again', { pillOn, pillOff, pillBack });
             if (selLabel) await chat.click('#addSelection');
             const selChip = await until(() => chat.evaluate(() => [...document.querySelectorAll('#attachments .att-selection')].map((e) => e.textContent).join(' | ')), 10000);
-            check(/colours\.txt:2/.test(selLabel || '') && /colours\.txt:2/.test(selChip || ''), 'with text selected in an editor the page offers it, and adding it shows it in the box', { selLabel, selChip });
+            check(selLabel === '1 line selected' && /colours\.txt:2/.test(selTip || '') && /colours\.txt:2/.test(selChip || ''),
+              'with text selected in an editor the page offers it as "1 line selected", its file and line in the tooltip, and adding it shows it in the box', { selLabel, selTip, selChip });
             if (gapBeforeSplit < 40) {
               const gapAfterSplit = await until(async () => { const g = await logGap(); return g < 40 ? g : null; }, 3000);
               check(gapAfterSplit !== null, 'a log at its end stays there when an editor opened beside the chat narrows it', { gapBeforeSplit, now: await logGap() });
             }
-            /* With the editor beside it the log is narrow, so each message shows its time on a line of its own. */
+            /* With the editor beside it the log is narrow; the pinned copy of your message, like the log's own messages in
+               the Claude Code panel's new look, shows no time, so its text starts at its left edge on its first line. */
             const pinNarrow = await chat.evaluate(() => {
               const p = document.getElementById('pinned');
-              const meta = document.querySelector('#log .msg.user .meta');
-              if (!p || p.hidden || !meta) return null;
-              const t = p.querySelector('.time').getBoundingClientRect(), x = p.querySelector('.pinned-text').getBoundingClientRect();
-              return { narrow: getComputedStyle(meta).float === 'none', logWidth: document.getElementById('log').clientWidth, timeBottom: Math.round(t.bottom), textTop: Math.round(x.top),
-                timeLeft: Math.round(t.left), textLeft: Math.round(x.left) };
+              if (!p || p.hidden) return null;
+              const t = p.querySelector('.time'), x = p.querySelector('.pinned-text').getBoundingClientRect(), box = p.getBoundingClientRect();
+              return { logWidth: document.getElementById('log').clientWidth, timeShown: !!t && t.getClientRects().length > 0,
+                textLeft: Math.round(x.left - box.left), textTop: Math.round(x.top - box.top) };
             });
-            if (!pinNarrow || !pinNarrow.narrow) console.log(`  note  no pinned copy over a narrow log at 11c (${JSON.stringify(pinNarrow)}), so its narrow layout is not checked`);
-            else check(pinNarrow.timeBottom <= pinNarrow.textTop + 1 && Math.abs(pinNarrow.timeLeft - pinNarrow.textLeft) <= 1,
-              "over a narrow log the pinned copy of your message has its time on a line above its text, as the log's own messages do", pinNarrow);
+            if (!pinNarrow) console.log('  note  no pinned copy over a narrow log at 11c, so its narrow layout is not checked');
+            else check(!pinNarrow.timeShown && pinNarrow.textLeft <= 20 && pinNarrow.textTop <= 14,
+              "over a narrow log the pinned copy of your message shows no time, its text at the start of its first line, as the log's own messages do", pinNarrow);
             /* An answered request that wraps puts its answer at the start of a line, where its dot falls in the strip
                the row cuts away left of its text. */
             const permWrap = await chat.evaluate(() => [...document.querySelectorAll('#log .permission.settled')].map((p) => {
@@ -1968,7 +1985,7 @@ async function main() {
             else check(wrapped.every((x) => Math.abs(x.fromStart) <= 1 && x.dot === 'absolute' && Math.abs(x.dotWidth - x.gap) <= 0.5 && x.cut),
               'in a narrow log an answered request that wraps starts its next line with the answer, with no dot in front of it', wrapped);
             await shot('11c-selection', { features: ['selection button', 'pinned message in a narrow log'],
-              expect: 'The editor is split: colours.txt on the right with line 2 selected. In the chat, the row of buttons under the message box has a pill for colours.txt:2 with a selection icon, and the box holds a chip "Selection colours.txt:2" with a × button. In a narrow chat the pill and the mode pill may be cut short with an ellipsis, such as "colours.t…" and "Ask…", and the mode pill and the send button may sit at the right end of a second row. If a copy of your message is pinned at the top of the log, its time is on a line of its own above its text, as on the messages in the log. Where an answered permission row too long for the log shows, it goes on with "Allowed once" at the start of the next line, with no dot in front of it and none at the end of the line above; the pinned copy may cover part of it.',
+              expect: 'The editor is split: colours.txt on the right with line 2 selected. In the chat, the row of buttons under the message box has a pill "1 line selected" with a selection icon, and the box holds a chip "Selection colours.txt:2" with a × button. In a narrow chat the pill and the mode pill may be cut short with an ellipsis, such as "1 line s…", and the row stays one row, some buttons showing only their icons or left out. If a copy of your message is pinned at the top of the log, it shows no time, as the messages in the log show none. Where an answered permission row too long for the log shows, it goes on with "Allowed once" at the start of the next line, with no dot in front of it and none at the end of the line above; the pinned copy may cover part of it.',
               part: '#workbench\\.parts\\.editor' });
             /* The row of buttons, with the selection pill in it, can wrap at these widths. The side bar is closed meanwhile,
                so that the chat beside the editor is wide enough for the widest box. */
@@ -2212,23 +2229,33 @@ async function main() {
             check(!!atEnd, 'the diff hid the page while the turn went on, and once it shows again the log still follows the turn to its last row', atEnd || { gap: await endGap() });
             check(read(rewound) === 'v1' && /^Changed notes\.?\s*$/.test(read(notes) || ''), 'the turn wrote rewind-me.txt and changed notes.txt', { rewound: read(rewound), notes: read(notes) });
 
-            // 3p. Rewind to before that message: cancelled first (the files come back), then confirmed.
+            // 3p. Rewind to before that message: cancelled first (the files come back), then confirmed. In the Claude Code
+            // panel's new look it is a row of the message's Fork or rewind menu.
             const rewindOn = () => chat.evaluate((t) => {
               const msg = [...document.querySelectorAll('#log .msg.user')].reverse().find((m) => m.querySelector('.bubble').textContent === t);
-              const b = msg && msg.querySelector('button.rewind');
+              const b = msg && msg.querySelector('button.msg-actions');
               if (!b || b.hidden) return false;
               b.click();
+              const row = [...document.querySelectorAll('.msg-menu:not([hidden]) .menu-item')].find((r) => r.dataset.act === 'rewind');
+              if (!row) return false;
+              row.click();
               return true;
             }, REWIND_TEXT);
-            const dialog = () => page.evaluate(() => { const d = document.querySelector('.monaco-dialog-box'); return d ? d.textContent : ''; });
-            const clickDialog = (label) => page.locator('.monaco-dialog-box .dialog-buttons a, .monaco-dialog-box .dialog-buttons button', { hasText: label }).first().click();
+            /* The rewind asks in a box at the top of the page, as the Claude Code panel's new look asks, its answers
+               numbered rows. */
+            const dialog = () => chat.evaluate(() => { const d = document.querySelector('.page-ask'); return d ? d.textContent : ''; });
+            const clickDialog = (label) => chat.evaluate((l) => {
+              const row = [...document.querySelectorAll('.page-ask .ask-answer')].find((r) => r.querySelector('.ask-label').textContent === l);
+              if (row) row.click();
+              return !!row;
+            }, label);
             const offered = await rewindOn();
             const asking = await until(dialog, 20000);
             const midway = { rewound: read(rewound), notes: read(notes) };
             check(offered && /Rewind the conversation to before this message\?/.test(asking || '') && /rewind-me\.txt: removed/.test(asking || '') && /notes\.txt: changed back/.test(asking || ''),
               'Rewind to here asks first, listing the files that go back', { offered, asking, midway });
             await shot('17-rewind-confirm', { features: ['rewind confirmation'],
-              expect: 'A dialog over the window: "Rewind the conversation to before this message?", saying the message and all messages after it will be removed from the conversation, listing rewind-me.txt (removed) and notes.txt (changed back), that Cancel undoes it, and that rewinding is experimental; buttons Rewind and Cancel.' });
+              expect: 'A raised box at the top of the chat page, over the log: "Rewind the conversation to before this message?" in bold, the message it is about quoted under it, saying the message and all messages after it will be removed from the conversation, listing rewind-me.txt (removed) and notes.txt (changed back) in a darker block, that Cancel undoes it, and that rewinding is experimental; then the numbered rows 1 Rewind (filled) and 2 Cancel.' });
             if (asking) await clickDialog('Cancel');
             const restored = await until(() => (read(rewound) === 'v1' && /^Changed notes/.test(read(notes) || '') ? { rewound: read(rewound), notes: read(notes) } : null), 20000);
             const stillThere = await chat.evaluate((t) => [...document.querySelectorAll('#log .msg.user .bubble')].some((b) => b.textContent === t), REWIND_TEXT);
@@ -2490,7 +2517,7 @@ async function main() {
               if (d) { d.open = true; log.scrollTop = d.closest('.compaction').offsetTop - log.offsetTop; }
             });
             await shot('09b-compacted', { features: ['compaction divider'],
-              expect: 'A horizontal line labelled "Conversation compacted", scrolled as near the top as the log goes, with a "Summary" below it, unfolded to show the summary OpenCode wrote (headings such as Objective); the figures line of the /compact turn follows the summary, possibly below the visible part. The rail of five small buttons is on the right edge.',
+              expect: 'A horizontal line labelled "Conversation compacted" with a small downward arrow after the words, scrolled as near the top as the log goes, and under it the summary OpenCode wrote, unfolded (headings such as Objective). No figures line follows for the /compact turn. The rail of five small buttons is on the right edge.',
               part: '#workbench\\.parts\\.editor' });
           }
         }

@@ -39,7 +39,10 @@ test('the choices are Claude Code\'s, in its order, and say whether the conversa
 test('the confirmation with a choice lists the files the code choices put back, and leaves those out when there are none or the check failed', () => {
   const all = rewinding.choiceConfirmation({ modes: ['both', 'conversation', 'code'], staged: { tracked: true, files: FILES }, cwd: '/work/p', subject: 'Add the export' });
   assert.equal(all.message, 'Rewind');
-  assert.deepEqual(all.buttons, [{ mode: 'both', label: 'Code and conversation' }, { mode: 'conversation', label: 'Conversation only' }, { mode: 'code', label: 'Code only' }]);
+  assert.deepEqual(all.buttons, [
+    { mode: 'both', label: 'Code and conversation', description: 'This message and the later ones will be removed.' },
+    { mode: 'conversation', label: 'Conversation only', description: 'This message and the later ones will be removed. The code will be unchanged.' },
+    { mode: 'code', label: 'Code only', description: 'The conversation will be unchanged.' }]);
   assert.deepEqual(all.detail.split('\n'), [
     'Add the export', '',
     'Code and conversation: This message and the later ones will be removed.',
@@ -48,6 +51,14 @@ test('the confirmation with a choice lists the files the code choices put back, 
     '3 lines will be removed and 3 lines will be added across 2 files:', '  src/a.js', '  notes.txt',
     'These files are replaced or deleted, losing any later edits. Command and agent edits elsewhere stay.',
   ]);
+  /* A page that writes each choice's words under it has the detail without their lines (ChatPanel ask). */
+  assert.deepEqual(rewinding.withoutChoices(all.detail, all.buttons).split('\n'), [
+    'Add the export', '',
+    '3 lines will be removed and 3 lines will be added across 2 files:', '  src/a.js', '  notes.txt',
+    'These files are replaced or deleted, losing any later edits. Command and agent edits elsewhere stay.',
+  ]);
+  assert.equal(rewinding.withoutChoices('Code only: The conversation will be unchanged.\n\n1 line will be removed', [{ label: 'Code only' }]), '1 line will be removed',
+    'no blank line is left at its start');
   const none = rewinding.choiceConfirmation({ modes: ['both', 'conversation', 'code'], staged: { tracked: true, files: [] } });
   assert.deepEqual(none.buttons.map((b) => b.mode), ['conversation'], 'no file to put back: only the conversation');
   const untracked = rewinding.choiceConfirmation({ modes: ['both', 'conversation', 'code'], staged: { tracked: false, files: FILES } });

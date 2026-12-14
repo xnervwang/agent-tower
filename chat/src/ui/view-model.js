@@ -427,8 +427,8 @@ function figuresText(f, engine) {
   if (model) parts.push(effort ? `${model} ${effort}` : model);
   return parts.filter(Boolean).join(' · ');
 }
-/* Claude Code's names of its effort levels, as its panel writes them. */
-const CLAUDE_EFFORTS = Object.freeze({ low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' });
+/* Claude Code's names of its effort levels, in lower case as the Claude Code panel's new look writes them. */
+const CLAUDE_EFFORTS = Object.freeze({ low: 'low', medium: 'medium', high: 'high', xhigh: 'extra high', max: 'max' });
 
 function clip(text, max = MAX_SHOWN) {
   const s = String(text == null ? '' : text);
