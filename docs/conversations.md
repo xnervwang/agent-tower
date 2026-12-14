@@ -1,6 +1,6 @@
 # Conversations sidebar
 
-The **Conversations** sidebar shows this workspace's conversations from Claude Code Plus, Codex Plus and OpenCode Agent Plus in one list. You can also start a conversation here.
+The **Conversations** sidebar shows this workspace's Claude Code, Codex and OpenCode conversations in one list. You can also start a conversation here.
 
 ![The Conversations sidebar with a Claude Code conversation that waits for an answer and a Codex conversation](../images/shots/conversations.png)
 
@@ -159,7 +159,7 @@ Each block starts with the agent's logo and name and up to three links. Labels a
 
 Rest your pointer on a supervised conversation to see its supervisors in the row's details box.
 
-The crown appears whichever agent the supervisor runs in. [Supervisors](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md) are a feature of Claude Code Plus.
+The crown appears whichever agent the [supervisor](supervisor.md) runs in.
 
 ## Restricted Mode
 
