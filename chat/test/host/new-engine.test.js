@@ -93,10 +93,10 @@ test('at auto, New Conversation starts the first of Claude Code, Codex and OpenC
 
   control.setConfig('agentTower.chat.model', '');
   control.setConfig('agentTower.chat.engine', 'auto');
-  await new Promise((r) => setTimeout(r, 50));
-  assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'opencode', 'here no program is found, so auto is OpenCode');
-  const before = new Set(Object.keys(records()));
+  const from = control.state.progress.length;
   await control.state.handlers['agentTower.chat.newConversation']();
-  const id = Object.keys(records()).find((k) => !before.has(k));
-  assert.ok(id, 'and New Conversation starts an OpenCode conversation');
+  const title = control.state.progress.slice(from).map((o) => String(o.title || '')).find((t) => /^Starting a new /.test(t)) || '';
+  assert.deepStrictEqual([title, control.state.context['agentTower.chat.newEngine']], ['Starting a new OpenCode conversation', 'opencode'],
+    'here no program is found, so auto starts OpenCode, and the title bar\'s context key says so from then on');
+  control.setConfig('agentTower.chat.engine', 'opencode');
 });

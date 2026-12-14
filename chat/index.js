@@ -1285,9 +1285,10 @@ function start(context, log, gate, channel, core) {
      '' when either failed. A temporary one's id is returned even if its tab did not open: Agent Tower registers it and
      later deletes it like any closed temporary conversation. */
   /* The agent New Conversation starts: a Claude Code or Codex model in the model setting picks its agent; otherwise the
-     engine setting does, and at auto the agent src/host/new-engine.js picks from the programs found, looked for again
-     before each new conversation. The context key NEW_ENGINE has it, so that the editor title bar leaves out its New
-     Codex Conversation button while the New Conversation button beside it starts Codex as well. */
+     engine setting does, and at auto the agent src/host/new-engine.js picks from the programs found, looked for before
+     each new conversation (not at activation, which loads no backend: until the first, auto names the first agent of
+     that order). The context key NEW_ENGINE has it, so that the editor title bar leaves out its New Codex Conversation
+     button while the New Conversation button beside it starts Codex as well. */
   let autoEngine = newEnginePick.ORDER[0];
   function newEngine() {
     const model = named();
@@ -1300,10 +1301,8 @@ function start(context, log, gate, channel, core) {
   const lookAuto = () => newEnginePick.pick(backend ? backend.engines() : [])
     .then((id) => { if (id !== autoEngine) { autoEngine = id; noteNewEngine(); } return id; }, () => autoEngine);
   noteNewEngine();
-  lookAuto();
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration(`${brand.prefix}.engine`) || e.affectsConfiguration(`${brand.prefix}.model`)) noteNewEngine();
-    if (e.affectsConfiguration(`${brand.prefix}.claude.channels`) || e.affectsConfiguration(`${brand.prefix}.codex.channels`)) lookAuto();
   }));
 
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab' } = {}) {
