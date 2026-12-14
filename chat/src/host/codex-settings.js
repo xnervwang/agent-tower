@@ -14,6 +14,10 @@
  * Both of those start a turn nobody asked for, so they are off in Restricted Mode. Otherwise the token mode decides
  * (src/shared/token-mode.js): outside Custom its table, and in Custom agentTower.chat.codex.wakeUps and
  * agentTower.chat.codex.detachedEndNotices, each on until it is turned off.
+ *
+ * onDidChangeSettings(vscode, fn) calls fn when any of these may have changed: one of the settings, the token mode, or
+ * the workspace being trusted. The conversation host keeps the values of the window's latest configure, which the
+ * window sends again then (src/agent-host/remote.js).
  */
 const brand = require('../brand');
 const tokenMode = require('../shared/token-mode');
@@ -44,4 +48,20 @@ function codexSettings(vscode) {
   };
 }
 
-module.exports = { codexSettings, KEYS };
+/* The settings codexSettings() reads as they are, under agentTower.chat. */
+const OWN = Object.freeze(['codex.contextWindow', 'codex.skillsListBudget', 'codex.disabledSkills']);
+
+/* Whether a configuration change `e` may change what codexSettings() gives. */
+function affects(e) {
+  if (!e || typeof e.affectsConfiguration !== 'function') return false;
+  return OWN.some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`)) || Object.values(KEYS).some((k) => e.affectsConfiguration(k))
+    || e.affectsConfiguration(tokenMode.SETTING);
+}
+
+function onDidChangeSettings(vscode, fn) {
+  const subs = [vscode.workspace.onDidChangeConfiguration((e) => { if (affects(e)) fn(); })];
+  if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => fn()));
+  return { dispose: () => { for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } } } };
+}
+
+module.exports = { codexSettings, onDidChangeSettings, affects, KEYS };

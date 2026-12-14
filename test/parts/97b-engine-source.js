@@ -283,7 +283,9 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const none = { extensions: { getExtension: () => undefined }, Uri: uri };
     const claudeAgent = AGENTS.find((a) => a.engine === 'claude');
     const store = tmp('marks');
-    const mark = (engine) => { const f = logoFiles(root, store, engine); return f ? { light: uri.file(f.light), dark: uri.file(f.dark) } : null; };
+    /* The chat pages' extension folder is chat/ (extension.js startChat), where their images are. */
+    const chatRoot = path.join(root, 'chat');
+    const mark = (engine) => { const f = logoFiles(chatRoot, store, engine); return f ? { light: uri.file(f.light), dark: uri.file(f.dark) } : null; };
     const drawn = logoOf(claudeAgent, none, (p) => fs.existsSync(p), mark);
     eq(drawn && [path.basename(drawn.light.fsPath), path.basename(drawn.dark.fsPath), fs.readFileSync(drawn.dark.fsPath, 'utf8').includes('#c5c5c5')],
       ['claude-logo-light.svg', 'claude-logo-dark.svg', true], 'without the official extension the logo is Agent Tower\'s own mark, drawn in each theme\'s colour');
@@ -292,9 +294,11 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     fs.writeFileSync(path.join(ext, 'resources', 'claude-logo.svg'), '<svg/>');
     const official = logoOf(claudeAgent, { extensions: { getExtension: () => ({ extensionPath: ext }) }, Uri: uri }, (p) => fs.existsSync(p), mark);
     eq(official && official.light.fsPath, path.join(ext, 'resources', 'claude-logo.svg'), 'with it installed, its own');
-    const tabs = ['opencode', 'claude', 'codex'].map((e) => tabIcons(root, store, e));
+    const tabs = ['opencode', 'claude', 'codex'].map((e) => tabIcons(chatRoot, store, e));
     eq([tabs.every(Boolean), new Set(tabs.map((t) => fs.readFileSync(t.working.light, 'utf8'))).size], [true, 3],
-      'each agent\'s chat tabs get icons of their own drawing');
+      'each agent\'s chat tabs get icons of their own drawing, read from the chat pages\' own folder');
+    eq(['claude', 'codex'].map((e) => fs.existsSync(path.join(chatRoot, 'images', 'marks', `${e}.svg`))), [true, true],
+      'the marks of Claude Code and Codex are among the chat pages\' images, where the chat pages look for them');
   }
 
   /* ── a stopped conversation with a plan is listed for the Conversations view ── */

@@ -645,12 +645,13 @@ function createOpenCode() {
     listSessions: async () => Object.values(read().sessions).filter((s) => !s.parent).map(row).sort((a, b) => b.lastActiveAt - a.lastActiveAt),
     isChild: (id) => !!(read().sessions[id] || {}).parent,
     onDidChangeSessions(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
-    /* `temporary` is kept in the record, for a check that the window asked for a temporary conversation. */
-    async createSession(cwd, { model, temporary } = {}) {
+    /* `temporary` and `engine` are kept in the record, for checks of what the window asked for. */
+    async createSession(cwd, { model, temporary, engine } = {}) {
       const db = read();
       const now = Date.now();
       const s = { id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: '', cwd, lastActiveAt: now, lastUserAt: 0, lastReplyAt: 0, model: model || MODELS[0].id, events: [] };
       if (temporary === true) s.temporary = true;
+      if (typeof engine === 'string' && engine) s.engine = engine;
       db.sessions[s.id] = s;
       write(db);
       changed(s.id);

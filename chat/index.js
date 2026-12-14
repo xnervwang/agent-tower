@@ -65,7 +65,7 @@ const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
 const { engineOfModel } = require('../src/engines/index');
-const { codexSettings } = require('./src/host/codex-settings');
+const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice } = require('./src/host/model-choice');
@@ -97,6 +97,7 @@ const { createStewards } = require('./src/host/steward');
 const { createSupervisorMarks } = require('./src/host/supervisor-marks');
 const { createUnwatched } = require('./src/host/unwatched');
 const unreading = require('./src/host/unread-marks');
+const { createUnseenRecord } = require('./src/host/unseen-record');
 const { createRetitles } = require('./src/host/retitle');
 const { createMessageChecks } = require('./src/host/messages');
 const { createSuperviseChecks } = require('./src/host/supervise');
@@ -151,6 +152,10 @@ const CONTEXT_OTHER_CHAT = `${brand.prefix}.otherChatLast`;
 const OTHER_CHAT = /claudeVSCodePanel/;
 /* Whether the chat pages chime. The footer's button sets it, and it stays on until muted, as in Claude Code Plus. */
 const SOUND_KEY = `${brand.prefix}.sound`;
+/* Settings of agentTower.chat that each turn a part of the chat page off; the page is told their names (chat-panel.js
+   postView). */
+const PAGE_PARTS = Object.freeze(['timestamps', 'turnFigures', 'replyDuration', 'conversationNavigation', 'userMessageEdge', 'infoButton',
+  'lowContextOutline', 'chimeButton']);
 /* The window entry's pageAt is rounded down to this. */
 const PAGE_AT_STEP_MS = 30000;
 /* The newest conversations a reply can link to on OpenCode 2, as many as listSessions() gives by default. */
@@ -275,10 +280,32 @@ function start(context, log, gate, channel, core) {
       engines: {
         opencode: { ...engineContext('opencode', 'OpenCode'), opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) },
         claude: engineContext('claude', 'Claude Code'),
-        codex: { ...engineContext('codex', 'Codex'), codexSettings: () => codexSettings(vscode) },
+        codex: { ...engineContext('codex', 'Codex'), codexSettings: () => codexSettings(vscode), onDidChangeSettings: (fn) => onDidChangeCodexSettings(vscode, fn) },
       },
     }),
   });
+  /* A change of agentTower.chat.codex.contextWindow applies to the Codex conversations started or opened afterwards: an
+     open one keeps the window Codex loaded it with until Codex loads it again (src/engines/codex/context-window.js).
+     One notice for each change, after the typing stops, and only when an open conversation keeps another window. */
+  let windowTold = null;
+  subs.push({ dispose: () => { if (windowTold) clearTimeout(windowTold); } });
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (!e.affectsConfiguration(`${brand.prefix}.codex.contextWindow`)) return;
+    if (windowTold) clearTimeout(windowTold);
+    windowTold = setTimeout(() => {
+      windowTold = null;
+      const codex = backend.engine('codex');
+      if (!codex || typeof codex.contextWindowsKept !== 'function') return;
+      Promise.resolve(codex.contextWindowsKept(codexSettings(vscode).contextWindow || {})).then((kept) => {
+        const list = Array.isArray(kept) ? kept : [];
+        if (!list.length) return;
+        const one = list.length === 1, it = one ? 'it' : 'they', them = one ? 'it' : 'them';
+        const named = list.slice(0, 3).map((k) => `"${String((k && k.title) || 'New conversation').slice(0, 60)}"`);
+        const names = list.length > 3 ? `${named.join(', ')} and ${list.length - 3} more` : named.length > 1 ? `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}` : named[0];
+        tell(`Agent Tower: ${names} ${one ? 'keeps' : 'keep'} the context window Codex loaded ${them} with; the new one applies once ${it} ${one ? 'is' : 'are'} opened again${inHost ? ` after the background conversation host has closed ${them}` : ''}.`);
+      }, (err) => log(`the Codex conversations that keep their context window: ${(err && err.message) || err}`));
+    }, 1200);
+  }));
   /* Show Status asks this backend's engines for their own lines (src/host.js, src/engine-status.js). */
   if (core && typeof core.offerStatus === 'function') {
     try { subs.push(core.offerStatus({ engine: (id) => backend.engine(id), started: () => backend.started })); } catch (e) { log(`Show Status: ${(e && e.message) || e}`); }
@@ -389,8 +416,11 @@ function start(context, log, gate, channel, core) {
   const interrupted = createInterrupted({ store: () => path.join(context.globalStorageUri.fsPath, 'interrupted-turns'), log });
   const unsent = createUnsent({ store: () => path.join(context.globalStorageUri.fsPath, 'unsent-messages'), log });
   unsent.prune();
+  /* The conversations with a reply nobody here has looked at, so that a reload keeps their envelope (unseen-record.js). */
+  const unseenRecord = createUnseenRecord({ memo: context.workspaceState });
   let manager = null;
   manager = createSessionManager({
+    unseen: (id) => unseenRecord.has(id),
     locks,
     keepInterrupted: (id) => interrupted.save(id),
     keepUnsent: (id, items) => unsent.save(id, items),
@@ -437,6 +467,7 @@ function start(context, log, gate, channel, core) {
     log,
   });
   subs.push(manager);
+  subs.push(manager.onDidChange((e) => { const s = e && manager.snapshot(e.sessionId); if (s) unseenRecord.note(s.sessionId, s.unseen === true); }));
   modelChanges = createSetModel({
     manager,
     models: () => models.list().then(() => models.shown()),
@@ -495,15 +526,28 @@ function start(context, log, gate, channel, core) {
     for (const c of chats) if (!c.disposed && c.conversation && c.conversation.id === id) c.replaceHistory(shown.events);
     log(`${id} was drawn again from the conversation host's events`);
   }));
+  /* The chimes: agentTower.chat.chime where it is set, else what the toolbar's note button last chose in this editor.
+     The button sets the setting, so that every window follows it. */
   let soundOn = memo ? memo.get(SOUND_KEY, true) !== false : true;
+  const chimeSet = () => {
+    const cfg = vscode.workspace.getConfiguration(brand.prefix);
+    if (typeof cfg.inspect === 'function') {
+      const i = cfg.inspect('chime');
+      return i ? [i.workspaceFolderValue, i.workspaceValue, i.globalValue].find((v) => typeof v === 'boolean') : undefined;
+    }
+    const v = cfg.get('chime');
+    return typeof v === 'boolean' ? v : undefined;
+  };
   const sound = {
-    on: () => soundOn,
+    on: () => { const set = chimeSet(); return set !== undefined ? set : soundOn; },
     set(on) {
       soundOn = on === true;
       if (memo) Promise.resolve(memo.update(SOUND_KEY, soundOn)).catch(() => {});
+      Promise.resolve(vscode.workspace.getConfiguration(brand.prefix).update('chime', soundOn, vscode.ConfigurationTarget.Global)).catch(() => {});
       for (const c of chats) c.postSound();
     },
   };
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${brand.prefix}.chime`)) for (const c of chats) c.postSound(); }));
 
   /* Focus view, the pinned prompt and the colour of your own messages (agentTower.chat.focusView, .pinPrompt,
      .userMessageColor) go to every chat page as they change; a value set for the colour that is none gets a warning. */
@@ -512,10 +556,13 @@ function start(context, log, gate, channel, core) {
     pin: () => vscode.workspace.getConfiguration(brand.prefix).get('pinPrompt', true) !== false,
     setFocus: (on) => vscode.workspace.getConfiguration(brand.prefix).update('focusView', on === true, vscode.ConfigurationTarget.Global),
     userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
+    /* The parts of the page a setting turns off (PAGE_PARTS), which the page hides. */
+    partsOff: () => PAGE_PARTS.filter((k) => vscode.workspace.getConfiguration(brand.prefix).get(k, true) === false),
   };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     const color = e.affectsConfiguration(`${brand.prefix}.userMessageColor`);
     if (color || e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
+    else if (PAGE_PARTS.some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.postView();
     const typed = color ? String(view.userColor() || '').trim() : '';
     if (typed && !require('./src/ui/chat-panel').ownColor(typed)) {
       noticeTime.warning(vscode, `"${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); your messages keep their colour.`);
@@ -967,7 +1014,8 @@ function start(context, log, gate, channel, core) {
      end the turn. */
   /* Restarting OpenCode stops the background commands and subagents that run in it, but not a detached command. */
   /* A message held in the page's box is not in OpenCode, so a restart does not wait for it. */
-  const asking = (s) => s.activity === 'waiting' && !(s.waitingFor && s.waitingFor.kind === 'heldMessage');
+  /* Nor does the wait for the answer to a question a reply left: no turn runs for it (afterTurn). */
+  const asking = (s) => s.activity === 'waiting' && !(s.waitingFor && (s.waitingFor.kind === 'heldMessage' || s.waitingFor.afterTurn === true));
   const idleHere = () => manager.list().every((s) => s.activity !== 'working' && !asking(s) && !(s.background && s.background.length));
   const whenIdle = () => new Promise((resolve) => {
     if (idleHere()) { resolve(); return; }
@@ -1122,7 +1170,8 @@ function start(context, log, gate, channel, core) {
    */
   async function loadRestored() {
     const all = vscode.workspace.getConfiguration(brand.prefix).get('loadRestoredTabs', false) === true;
-    const waiting = (t) => ap.isChatTab(t) && unsent.has(ap.sessionOfUri(t.input.uri));
+    /* Also those with a reply nobody had looked at, so that their tabs carry the envelope again. */
+    const waiting = (t) => ap.isChatTab(t) && (unsent.has(ap.sessionOfUri(t.input.uri)) || unseenRecord.has(ap.sessionOfUri(t.input.uri)));
     if (!all && !vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => !t.isActive && waiting(t)))) return 0;
     loadingTabs = true;
     let n = 0;
@@ -1132,7 +1181,10 @@ function start(context, log, gate, channel, core) {
     } finally {
       loadingTabs = false;
     }
-    if (n) log(`loaded ${n} restored chat tab(s) that were behind another tab${all ? '' : ', for the messages queued in them'}`);
+    /* While the tabs were brought forward none counted as seen; the one in front now is. */
+    const front = activeTab();
+    if (n && ap.isChatTab(front) && vscode.window.state.focused) manager.seen(ap.sessionOfUri(front.input.uri));
+    if (n) log(`loaded ${n} restored chat tab(s) that were behind another tab${all ? '' : ', for the messages queued in them or a reply not yet read'}`);
     return n;
   }
   const loadTimer = setTimeout(() => { loadRestored().catch((e) => log(`loading the restored chat tabs failed: ${(e && e.message) || e}`)); }, 8000);
@@ -1168,8 +1220,9 @@ function start(context, log, gate, channel, core) {
     const model = named();
     const setting = String(vscode.workspace.getConfiguration(brand.prefix).get('engine') || 'opencode');
     const ofModel = model ? engineOfModel(model) : '';
-    /* The model setting names a model for new conversations of its own agent; it does not choose the agent. */
-    const engine = asked || setting;
+    /* A Claude Code or Codex model in the model setting picks its agent; otherwise the engine setting does. A command
+       that names its agent starts that one. */
+    const engine = asked || (ofModel === 'claude' || ofModel === 'codex' ? ofModel : setting);
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
     /* Codex records which conversations it started as temporary (src/engines/codex/temporary.js); the other engines
@@ -1238,6 +1291,16 @@ function start(context, log, gate, channel, core) {
   subs.push(unreadMarks, vscode.window.tabGroups.onDidChangeTabs(() => unreadMarks.tabsChanged()),
     manager.onDidChange((e) => { if (e && e.sessionId && !manager.has(e.sessionId)) unreadMarks.forget(e.sessionId); }));
   if (typeof vscode.window.tabGroups.onDidChangeTabGroups === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabGroups(() => unreadMarks.tabsChanged()));
+  /* The session list's Mark as Read and Mark as Unread, and its seeing the conversation in front, for the conversations
+     open here: read clears the reply nobody had looked at and the tab's mark, unread puts the envelope on the tab. */
+  const seenInList = (ids, seen) => {
+    for (const id of Array.isArray(ids) ? ids : []) {
+      if (typeof id !== 'string') continue;
+      if (seen) unseenRecord.note(id, false);
+      if (!manager.has(id)) continue;
+      if (seen) { manager.seen(id); unreadMarks.clear(id); } else unreadMarks.mark(id);
+    }
+  };
 
   /* A dot on a chat tab's icon shows what its conversation is doing, red too for a question in its plan
      (src/host/plan-asks.js), and an envelope after its title marks a reply the user has not read yet. */
@@ -1266,6 +1329,8 @@ function start(context, log, gate, channel, core) {
       if (left.length) setImmediate(() => { if (manager.has(id)) resendUnsent(id, left); });
     },
     focus: (id) => { if (link) link.focus(id); },
+    /* A tab the loading of restored tabs brings forward for a moment is not looked at. */
+    loading: () => loadingTabs,
     busy: (id) => takeOver(id),
     ownWindow: (id) => locks.ownWindow(id),
     heldPage: (panel, held) => showHeld(panel, held),
@@ -1374,6 +1439,15 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar' }).then((id) => !!id)),
+    /* Ctrl+N (Cmd+N on macOS) where a chat page has focus, as Claude Code's and Codex's own panels have it: a new
+       conversation with the agent of the one shown, in a new tab from a tab and in the sidebar from the sidebar. An empty
+       sidebar starts the agent New Conversation would. */
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationFromPage`, (arg) => {
+      const where = arg && arg.where === 'sidebar' ? 'sidebar' : 'tab';
+      const tab = activeTab();
+      const id = where === 'sidebar' ? sidebar.current() : (ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) : '');
+      return newConversationId({ engine: id ? engineOfId(id) : '', where }).then((made) => !!made);
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),
     vscode.commands.registerCommand(`${brand.prefix}.openConversation`, (arg) => {
       const id = typeof arg === 'string' ? arg : arg && arg.id;
@@ -1723,6 +1797,7 @@ function start(context, log, gate, channel, core) {
     allConversations: () => windows.readAll(),
     timeZone: () => timeZone,
     sessions: sessionSource,
+    seenInList,
     messages: {
       madeRequest: (id, kind, text, details) => messageChecks.madeRequest(id, kind, text, details),
       bypasses: () => runsUnasked(),
@@ -1855,7 +1930,9 @@ function start(context, log, gate, channel, core) {
   const startEngineSources = () => {
     if (!core || engineSources) return !!engineSources;
     try {
-      engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, open: (id, where) => openSession(id, where),
+      engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, seenInList, open: (id, where) => openSession(id, where),
+        /* The editor title bar's New Codex Conversation shows where Codex's program was found. */
+        programFound: (engine, found) => { if (engine === 'codex') Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.codexFound', found === true)).catch(() => {}); },
         closeTabs: (id) => closeShown(id), shownIn, fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
         create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this

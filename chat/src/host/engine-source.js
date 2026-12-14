@@ -404,6 +404,30 @@ function createEngineSource(agent, deps) {
     if (typeof deps.fork !== 'function' || !r || r.parentId) return false;
     try { return deps.backend.canFork(String(r.id)) === true; } catch (_) { return false; }
   };
+  /* Codex's temporary conversations (docs/protocol.md, Temporary conversations): started from the list's hourglass,
+     marked on their tab (deps.temporary, src/host/temporary.js), and deleted by the engine (deleteTemporary) once Agent
+     Tower asks, with their plans and those of their subagents. */
+  const temps = () => { try { return agent.engine === 'codex' && typeof deps.temporary === 'function' ? deps.temporary(agent.engine) : null; } catch (_) { return null; } };
+  const canTemp = () => { const t = temps(); try { return !!t && t.supported() === true; } catch (_) { return false; } };
+  async function removeTemporary(id) {
+    const t = temps();
+    if (!canTemp()) return { sessionId: id, outcome: 'refused', reason: 'Not deleted: this window does not keep temporary conversations.' };
+    if (!t.registered(id)) return { sessionId: id, outcome: 'refused', reason: 'Not deleted: it is not a temporary conversation.' };
+    if (deps.manager.has(id)) return { sessionId: id, outcome: 'refused', reason: 'it is open in this window' };
+    let e = null;
+    try { e = deps.backend && typeof deps.backend.engine === 'function' ? deps.backend.engine(agent.engine) : null; } catch (_) { e = null; }
+    if (!e || typeof e.deleteTemporary !== 'function') return { sessionId: id, outcome: 'refused', reason: 'Not deleted: Codex has not started in this window yet.' };
+    const r = (await e.deleteTemporary(id)) || {};
+    const outcome = ['done', 'refused', 'failed'].includes(r.outcome) ? r.outcome : 'failed';
+    if (outcome === 'done') {
+      for (const x of [id, ...(Array.isArray(r.children) ? r.children : [])]) {
+        try { removeThreadPlan(String(x), planDir()); } catch (err) { log(`could not delete the plan files of ${x}: ${(err && err.message) || err}`); }
+      }
+      if (typeof deps.forget === 'function') { try { deps.forget(id); } catch (_) { /* nothing kept */ } }
+    }
+    return { sessionId: id, outcome, reason: String(r.reason || '').slice(0, 300) };
+  }
+
   async function runOne(action, id, args) {
     try {
       if (action === FORK_OWN.id) {
@@ -426,6 +450,7 @@ function createEngineSource(agent, deps) {
         return { sessionId: id, outcome: 'done', reason: '' };
       }
       if (action === 'delete') {
+        if (args && args.temporary === true) return removeTemporary(id);
         if (deps.manager.has(id)) return { sessionId: id, outcome: 'refused', reason: 'it is open in this window' };
         const snap = await listSessions({ folders: [] }).then((r) => r.sessions.find((s) => s.sessionId === id), () => null);
         if (snap && (snap.activity === 'working' || snap.activity === 'waiting')) return { sessionId: id, outcome: 'refused', reason: 'it is running in another process' };
@@ -459,8 +484,11 @@ function createEngineSource(agent, deps) {
   async function runSessionAction(action, sessionIds, args) {
     if (!trusted()) return { results: (sessionIds || []).map((id) => ({ sessionId: id, outcome: 'refused', reason: 'the workspace is not trusted' })) };
     if (action === 'create') {
+      const temporary = !!args && args.temporary === true;
+      if (temporary && !canTemp()) return { results: [{ sessionId: '', outcome: 'refused', reason: 'Not started: this window cannot start temporary conversations.' }] };
       try {
-        const id = await deps.create(agent.engine, placeOf(args));
+        const id = await deps.create(agent.engine, placeOf(args), temporary ? { temporary: true } : undefined);
+        if (temporary && typeof id === 'string' && id) temps().answered(id);
         return { results: [{ sessionId: typeof id === 'string' ? id : '', outcome: 'done', reason: '' }] };
       } catch (e) {
         return { results: [{ sessionId: '', outcome: 'failed', reason: String((e && e.message) || e).slice(0, 300) }] };
@@ -491,7 +519,7 @@ function createEngineSource(agent, deps) {
         ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : []),
         ...(typeof deps.setModel === 'function' ? ['setModel'] : []),
         ...(typeof source.noteSeen === 'function' ? ['sessionSeen'] : []), ...(typeof source.importSessions === 'function' ? ['sessionImport'] : []),
-        ...(typeof source.sessionsNotice === 'function' ? ['sessionsNotice'] : [])]);
+        ...(typeof source.sessionsNotice === 'function' ? ['sessionsNotice'] : []), ...(canTemp() ? ['temporary'] : [])]);
     },
     id: agent.id,
     label: agent.label,
@@ -600,11 +628,19 @@ function createEngineSource(agent, deps) {
   /* Codex's own read marks, its archive, sections and pins, and what deleting a conversation removes, when its engine
      keeps them (markSeen(), importSessions(), describeDeletion()). The engine is looked up when asked, as for Account &
      usage. */
+  /* What the list marks read or unread reaches this window's tabs of the conversations open here (deps.seenInList):
+     their own unread mark, which only the source clears, and the envelope after their tab's title. */
+  const seenHere = (ids, seen) => {
+    if (typeof deps.seenInList !== 'function' || !ids.length) return;
+    try { deps.seenInList(ids, seen !== false); } catch (e) { log(`read marks here: ${(e && e.message) || e}`); }
+  };
+  if (typeof deps.seenInList === 'function') source.noteSeen = (sessionIds, seen) => seenHere((Array.isArray(sessionIds) ? sessionIds : []).map(String).filter(mine), seen);
   if (deps.backend && typeof deps.backend.engine === 'function' && agent.engine === 'codex') {
     const engine = () => { try { return deps.backend.engine(agent.engine); } catch (_) { return null; } };
     source.noteSeen = (sessionIds, seen) => {
       const e = engine();
       const ids = (Array.isArray(sessionIds) ? sessionIds : []).map(String).filter(mine);
+      seenHere(ids, seen);
       if (!e || typeof e.markSeen !== 'function' || !ids.length || !trusted()) return;
       Promise.resolve().then(() => e.markSeen(ids, seen !== false)).then((r) => {
         for (const x of Array.isArray(r) ? r : []) if (x && x.outcome === 'failed') log(`read mark of ${x.sessionId}: ${x.reason}`);
@@ -660,7 +696,12 @@ function createEngineSource(agent, deps) {
         let found = '';
         try { found = typeof e.program === 'function' ? String((await e.program()) || '') : ''; } catch (_) { found = ''; }
         missing = !found;
-      })().catch(() => { missing = null; }).finally(() => { looking = null; update(); });
+      })().catch(() => { missing = null; }).finally(() => {
+        looking = null;
+        update();
+        /* The window shows its button for new Codex conversations once the program is known to be there. */
+        if (missing !== null && typeof deps.programFound === 'function') { try { deps.programFound(agent.engine, missing === false); } catch (_) { /* no button */ } }
+      });
       return looking;
     };
     if (typeof deps.onDidChangeMissingNoted === 'function') {

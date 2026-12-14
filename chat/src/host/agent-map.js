@@ -26,7 +26,9 @@
  *
  * A wake-up is { key, kind: 'wakeup', id (the conversation's), prompt, everyMinutes, nextMs (0 while paused), expiresMs,
  * paused }. The goal is { key: 'goal', kind: 'goal', status, objective, tokensUsed, tokenBudget (0 without a budget),
- * actions }: `status` is Codex's, `actions` what the dialog's buttons may do to it now ('pause', 'resume', 'clear').
+ * timeUsedSeconds, updatedAt (epoch milliseconds, when Codex last counted the time), actions }: `status` is Codex's,
+ * `actions` what the dialog's buttons and the page's goal bar (media/goal-bar.js) may do to it now ('pause', 'resume',
+ * 'clear').
  */
 
 const { dotOf } = require('./plan-asks');
@@ -85,7 +87,7 @@ function goalOf(g) {
   if (!g || typeof g !== 'object') return null;
   const actions = GOAL_ACTIONS.filter((a) => Array.isArray(g.actions) && g.actions.includes(a));
   return { key: 'goal', kind: 'goal', status: str(g.status, 40), objective: str(g.objective, MAX_TEXT), tokensUsed: num(g.tokensUsed),
-    tokenBudget: num(g.tokenBudget), actions };
+    tokenBudget: num(g.tokenBudget), timeUsedSeconds: num(g.timeUsedSeconds), updatedAt: num(g.updatedAt), actions };
 }
 
 /* The map's wake-ups for the engine's WakeUps, by the conversation they belong to. */

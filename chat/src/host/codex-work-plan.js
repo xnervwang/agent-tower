@@ -33,6 +33,7 @@ const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
 const tokenMode = require('../shared/token-mode');
+const planOffer = require('./plan-offer');
 const runtime = require('../shared/python-runtime');
 const pythonOffer = require('../shared/python-offer');
 const noticeTime = require('../shared/notice-time');
@@ -169,7 +170,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   /* What config.json is written from (plugin.js settingsValues). */
   const settings = () => ({ mode: tokenMode.modeNow(vscode), workPlan: own(KEYS.workPlan, true) !== false,
     conversationBrief: own(KEYS.conversationBrief, true) !== false, timeZone: own(KEYS.timeZone, true) !== false,
-    skillSearch: tokenMode.skillSearchValue(vscode), replyImages: own(REPLY_IMAGES, true) !== false });
+    skillSearch: tokenMode.skillSearchValue(vscode), replyImages: own(REPLY_IMAGES, true) !== false, ...planOffer.offerValues(vscode) });
   const interfaceMode = () => tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
 
   function planNotice() {
@@ -324,7 +325,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
    * Codex runs the plugin's hooks only once they are trusted, and asks again whenever the plugin's files change. The
    * user decides: this names how many wait and, only on their yes, has the engine write what Codex's own Trust writes,
    * for exactly the hooks that were named. When those changed while the dialog was open, nothing is written and the new
-   * list is asked about. `command` for the Trust command, which lists them first and asks in a modal dialog.
+   * list is asked about, always in a dialog, which shows how many wait and why. `command` for the Trust command, which
+   * lists them first.
    */
   async function trustFlow({ command = false, list = null } = {}) {
     let hooks = list;
@@ -343,7 +345,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         : `: ${mod} changed since you last trusted them, and ${n - mod} ${n - mod === 1 ? 'is' : 'are'} not trusted yet`;
       const detail = `${n === 1 ? 'One work plan hook needs' : `${n} work plan hooks need`} your trust${since}. Codex runs trusted hooks outside `
         + `its sandbox. Choose "${SHOW}" to review ${n === 1 ? 'its command' : 'their commands'}.`;
-      let pick = await ask('warning', 'Trust the work plan hooks in Codex?', { modal: command || round > 0, detail }, GO, SHOW);
+      let pick = await ask('warning', 'Trust the work plan hooks in Codex?', { modal: true, detail }, GO, SHOW);
       if (pick === SHOW) {
         await showHooks(hooks).catch((err) => say(`showing the hooks failed: ${msgOf(err)}`));
         pick = await ask('warning', `Trust the ${n === 1 ? 'hook' : `${n} hooks`} listed in "${HOOKS_TITLE}"?`, GO);
@@ -422,7 +424,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     vscode.commands.registerCommand(COMMANDS.trust, () => trustCommand()),
     vscode.workspace.onDidChangeConfiguration((e) => {
       const mode = e.affectsConfiguration(tokenMode.SETTING);
-      if (!mode && !tokenMode.affectsSkillSearch(e) && ![...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k))) return;
+      if (!mode && !tokenMode.affectsSkillSearch(e) && !planOffer.affectsOffer(e) && ![...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k))) return;
       if (!writable()) return;
       run(async (en) => { if (mode) await followMode(en); await writeSettingsIn(en); }).catch((err) => say(msgOf(err))).finally(note);
     }),

@@ -1,0 +1,120 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * media/goal-bar.js: the goal bar above a Codex conversation's message box, in Codex's own panel's words, with the time
+ * a goal has been pursued, or the tokens used of its budget, and its buttons; and the bar itself, on a small stand-in
+ * for the page's document.
+ */
+const test = require('node:test');
+const assert = require('node:assert');
+const GB = require('../../media/goal-bar');
+
+const T0 = Date.parse('2026-12-01T10:00:00Z');
+const goal = (o = {}) => ({ key: 'goal', kind: 'goal', status: 'active', objective: 'Keep the import tests green\nand tidy up', tokensUsed: 12345,
+  tokenBudget: 0, timeUsedSeconds: 6, updatedAt: T0, actions: ['pause', 'clear'], ...o });
+
+test("each status has Codex's panel's label, and an unknown one is a plain Goal", () => {
+  assert.deepStrictEqual(['active', 'paused', 'blocked', 'usageLimited', 'budgetLimited', 'complete', 'odd'].map(GB.labelOf),
+    ['Pursuing goal', 'Paused goal', 'Goal stalled', 'Goal usage limited', 'Goal limited', 'Goal achieved', 'Goal']);
+});
+
+test('the time goes on from Codex\'s count while the goal is active, and stays at it otherwise', () => {
+  assert.strictEqual(GB.elapsedMs(goal(), T0 + 4000), 10000);
+  assert.strictEqual(GB.elapsedMs(goal({ status: 'paused' }), T0 + 4000), 6000);
+  assert.strictEqual(GB.elapsedMs(goal({ updatedAt: 0 }), T0 + 4000), 6000, 'without a time of its count, the count alone');
+  assert.deepStrictEqual([GB.duration(6000), GB.duration(65000), GB.duration(3725000), GB.duration(-5)], ['6s', '1m 5s', '1h 2m', '0s']);
+});
+
+test('the figure is the time, or the tokens used of the budget while a goal with one runs or has spent it', () => {
+  assert.strictEqual(GB.figureOf(goal(), T0), '6s');
+  assert.strictEqual(GB.figureOf(goal({ tokenBudget: 50000 }), T0), '12.3K / 50K');
+  assert.strictEqual(GB.figureOf(goal({ tokenBudget: 50000, status: 'budgetLimited' }), T0), '12.3K / 50K');
+  assert.strictEqual(GB.figureOf(goal({ tokenBudget: 50000, status: 'paused' }), T0), '6s');
+});
+
+test('the bar shows the first line of the objective, Clear and Pause or Resume as the goal offers them, and Edit always', () => {
+  const b = GB.barOf(goal(), T0);
+  assert.deepStrictEqual([b.label, b.objective, b.tooltip, b.figure, b.ticking, b.buttons],
+    ['Pursuing goal', 'Keep the import tests green', 'Keep the import tests green\nand tidy up', '6s', true, ['clear', 'pause', 'edit']]);
+  assert.deepStrictEqual(GB.barOf(goal({ status: 'paused', actions: ['resume', 'clear'] }), T0).buttons, ['clear', 'resume', 'edit']);
+  assert.deepStrictEqual(GB.barOf(goal({ status: 'complete', actions: ['clear'] }), T0).buttons, ['clear', 'edit']);
+  assert.strictEqual(GB.barOf(goal({ tokenBudget: 100 }), T0).ticking, false, 'tokens do not tick');
+  assert.deepStrictEqual([GB.barOf(null, T0), GB.barOf({ objective: 'x' }, T0), GB.barOf('active', T0)], [null, null, null]);
+});
+
+/* Just enough of a document for the bar. */
+function fakeDoc() {
+  const byId = new Map();
+  const make = (tag) => {
+    const el = {
+      tagName: tag.toUpperCase(), children: [], parent: null, attrs: {}, dataset: {}, listeners: {}, hidden: false, disabled: false, title: '', className: '', type: '',
+      _text: '',
+      get textContent() { return this._text + this.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join(''); },
+      set textContent(v) { this._text = String(v); this.children = []; },
+      set id(v) { byId.set(v, this); },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      append(...xs) { for (const x of xs) this.appendChild(x); },
+      appendChild(x) { if (x && typeof x === 'object') x.parent = this; this.children.push(x); return x; },
+      remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); },
+      addEventListener(type, fn) { this.listeners[type] = fn; },
+      closest(sel) { let e = this; while (e) { if (sel.startsWith('button') && e.tagName === 'BUTTON' && e.dataset.goal) return e; e = e.parent; } return null; },
+    };
+    return el;
+  };
+  const doc = { head: make('head'), documentElement: make('html'), createElement: make, getElementById: (id) => byId.get(id) || null };
+  return doc;
+}
+const buttonsOf = (bar) => bar.el.children[3].children.filter((c) => typeof c === 'object');
+
+test('the bar in the page: hidden without a goal, its buttons ask the extension or open Edit, and a second click waits for the answer', () => {
+  const doc = fakeDoc();
+  const asked = [];
+  let edits = 0;
+  const bar = GB.create(doc, { now: () => T0 + 1000, onAction: (a) => asked.push(a), onEdit: () => { edits += 1; } });
+  assert.strictEqual(bar.el.hidden, true);
+  assert.strictEqual(doc.head.children.length, 1, 'its style goes in once');
+  GB.create(doc, {});
+  assert.strictEqual(doc.head.children.length, 1);
+  bar.update(goal({ status: 'paused', actions: ['resume', 'clear'] }));
+  assert.strictEqual(bar.el.hidden, false);
+  assert.strictEqual(bar.el.textContent, 'Paused goal Keep the import tests green• 6s');
+  const [clear, resume, edit] = buttonsOf(bar);
+  assert.deepStrictEqual([clear.title, resume.title, edit.title, resume.className], ['Clear goal', 'Resume goal', 'Edit goal', 'codicon codicon-play']);
+  const click = (btn) => bar.el.children[3].listeners.click({ target: btn });
+  click(resume);
+  assert.deepStrictEqual(asked, ['resume']);
+  assert.strictEqual(buttonsOf(bar)[0].disabled, true, 'waiting for the extension');
+  click(buttonsOf(bar)[0]);
+  assert.deepStrictEqual(asked, ['resume'], 'not asked twice');
+  click(buttonsOf(bar)[2]);
+  assert.strictEqual(edits, 1, 'Edit is not held');
+  bar.done();
+  click(buttonsOf(bar)[0]);
+  assert.deepStrictEqual(asked, ['resume', 'clear']);
+  bar.update(null);
+  assert.strictEqual(bar.el.hidden, true);
+  bar.dispose();
+});
+
+test('the page loads goal-bar.js before chat.js, draws the map\'s goal above the plan bar, and its buttons go where the map\'s goal card\'s do', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const { ChatPanel } = require('../../src/ui/chat-panel');
+  const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+  const ROOT = path.join(__dirname, '..', '..');
+  const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const conv = { id: 'thr-1', engine: 'codex', on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {} };
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel: createFakePanel(), extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond() {} });
+  const html = chat.panel.webview.html;
+  chat.dispose();
+  assert.match(html, /media\/page-extras\.js"><\/script>\n<script src="[^"]*media\/goal-bar\.js"><\/script>/);
+  assert.ok(html.indexOf('media/goal-bar.js') < html.indexOf('media/chat.js'));
+  assert.match(PAGE, /applyGoal\(agentMap && agentMap\.goal \? agentMap\.goal : null\);/);
+  assert.match(PAGE, /dock\.insertBefore\(goalBar\.el, planBar \? planBar\.el : menuEl\);/);
+  assert.match(PAGE, /onAction: \(action\) => api\.postMessage\(\{ type: 'mapAction', key: 'goal', action \}\)/);
+  assert.match(PAGE, /onEdit: \(\) => api\.postMessage\(\{ type: 'pageCommand', name: 'goal', text: '' \}\)/);
+  assert.match(PAGE, /if \(goalBar && m\.key === 'goal'\) goalBar\.done\(\);/);
+});

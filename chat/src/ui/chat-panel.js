@@ -560,6 +560,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
 <script src="${media('page-extras.js')}"></script>
+<script src="${media('goal-bar.js')}"></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
@@ -1124,6 +1125,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     let color = '';
     try { color = this.view && typeof this.view.userColor === 'function' ? ownColor(this.view.userColor()) : ''; } catch (_) { color = ''; }
     this.post({ type: 'userColor', color });
+    /* The parts of the page its settings turn off (view.partsOff(), chat/index.js PAGE_PARTS). */
+    let off = [];
+    try { off = this.view && typeof this.view.partsOff === 'function' ? this.view.partsOff() : []; } catch (_) { off = []; }
+    this.post({ type: 'parts', off: (Array.isArray(off) ? off : []).filter((k) => typeof k === 'string' && /^[A-Za-z]{1,40}$/.test(k)) });
   }
 
   /* Folders a relative path in a reply is resolved against: the workspace folders and the conversation's own folder. */

@@ -188,6 +188,15 @@
       {
         "command": "agentTower.chat.newCodexConversation",
         "title": "New Codex Conversation",
+        "category": "Agent Tower",
+        "icon": {
+          "light": "chat/images/editor-title-codex-light.svg",
+          "dark": "chat/images/editor-title-codex-dark.svg"
+        }
+      },
+      {
+        "command": "agentTower.chat.newConversationFromPage",
+        "title": "New Conversation with the Agent Shown",
         "category": "Agent Tower"
       },
       {
@@ -554,6 +563,10 @@
       ],
       "commandPalette": [
         {
+          "command": "agentTower.chat.newConversationFromPage",
+          "when": "false"
+        },
+        {
           "command": "agentTower.refreshWorkPlan",
           "when": "!agentTower.alone"
         },
@@ -831,6 +844,11 @@
           "command": "agentTower.chat.newConversationInEditor",
           "when": "isWorkspaceTrusted",
           "group": "navigation@0.5"
+        },
+        {
+          "command": "agentTower.chat.newCodexConversation",
+          "when": "isWorkspaceTrusted && agentTower.chat.codexFound",
+          "group": "navigation@0.6"
         }
       ],
       "webview/context": [
@@ -1003,7 +1021,7 @@
         "agentTower.chat.model": {
           "type": "string",
           "default": "",
-          "description": "Model for new conversations of its agent, as provider/model: amazon-bedrock/us.xai.grok-4.7 for OpenCode, claude/sonnet for Claude Code, codex/<model> for Codex. It does not choose the agent: agentTower.chat.engine, or the agent picked in the session list, does. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, OpenCode asks for a model at a conversation's first message, and Claude Code and Codex use their default."
+          "description": "Model for new conversations of its agent, as provider/model: amazon-bedrock/us.xai.grok-4.7 for OpenCode, claude/sonnet for Claude Code, codex/<model> for Codex. A Claude Code or Codex model also picks the agent of New Conversation; otherwise agentTower.chat.engine does, and the agent picked in the session list starts its own. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, OpenCode asks for a model at a conversation's first message, and Claude Code and Codex use their default."
         },
         "agentTower.chat.openCodeModels": {
           "type": "string",
@@ -1272,6 +1290,80 @@
           "scope": "application",
           "markdownDescription": "Focus view: show only your messages and the last reply of each turn, hiding tool calls, thinking, subagents and the work in progress. Requests waiting for you still show. Toggle it with the Focus button under the message box or Ctrl+Alt+F in a chat tab."
         },
+        "agentTower.chat.timestamps": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "The time above each of your messages and each block of a reply in the chat page, in the time zone the page runs in. Changes take effect at once."
+        },
+        "agentTower.chat.turnFigures": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Beside the time on a turn's last reply: how long the turn took, its share of the context window, its cost where the agent reports one, and its model and effort. Changes take effect at once."
+        },
+        "agentTower.chat.replyDuration": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "How long a turn took, at the front of its figures (`agentTower.chat.turnFigures`). Changes take effect at once."
+        },
+        "agentTower.chat.conversationNavigation": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "The rail on the right edge of the chat page that moves between your messages, and the list of them its middle button opens. Changes take effect at once."
+        },
+        "agentTower.chat.userMessageEdge": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "A bar down the leading edge of **your own messages** in the theme's focus colour, and a light fill of its blue (no fill in a high contrast theme). Off leaves a plain outlined box. Changes take effect at once."
+        },
+        "agentTower.chat.infoButton": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "The information button in the message box's toolbar, which opens the conversation's context, cost and files. Changes take effect at once."
+        },
+        "agentTower.chat.lowContextOutline": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "An outline round the context meter once little of the context window is left: 15% or less, or for an agent that says where it compacts, less than 15% of the window before that point. Changes take effect at once."
+        },
+        "agentTower.chat.chime": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "A short sound in a chat tab when a turn finishes, or when it stops for your permission or for an answer to a question it asked. The note button in the message box's toolbar turns it on and off. Changes take effect at once."
+        },
+        "agentTower.chat.chimeButton": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "The note button in the message box's toolbar that turns the chimes (`agentTower.chat.chime`) on and off. Off hides the button and leaves the chimes as they are. Changes take effect at once."
+        },
+        "agentTower.chat.workPlanOfferMinTurns": {
+          "type": "integer",
+          "default": 3,
+          "minimum": 0,
+          "scope": "application",
+          "markdownDescription": "How many messages you must have sent before a conversation without a work plan is offered one. Used by the work plan plugin of every agent."
+        },
+        "agentTower.chat.workPlanOfferMinToolCalls": {
+          "type": "integer",
+          "default": 25,
+          "minimum": 0,
+          "scope": "application",
+          "markdownDescription": "How many tool calls one turn must make before that offer (`#agentTower.chat.workPlanOfferMinTurns#`)."
+        },
+        "agentTower.chat.workPlanQuietWhenReplyMatches": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "A regular expression (Python syntax) tested on the conversation's latest reply. A match silences the work plan's reminders around a compaction and the notes on the time zone and reply images, for conversations that relay another model's replies word for word. Empty matches nothing."
+        },
         "agentTower.chat.runInBackground": {
           "type": "boolean",
           "default": true,
@@ -1326,6 +1418,20 @@
         "key": "cmd+shift+escape",
         "mac": "cmd+shift+escape",
         "when": "activeCustomEditorId == 'agentTower.chat.chat'"
+      },
+      {
+        "command": "agentTower.chat.newConversationFromPage",
+        "key": "ctrl+n",
+        "mac": "cmd+n",
+        "args": { "where": "tab" },
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.newConversationFromPage",
+        "key": "ctrl+n",
+        "mac": "cmd+n",
+        "args": { "where": "sidebar" },
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
       },
       {
         "command": "agentTower.chat.toggleFocusView",

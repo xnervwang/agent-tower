@@ -915,7 +915,28 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
+  /* A turn's figures (view-model figuresText) into `el`: the duration, when the text begins with it, in a span of its
+     own, so that agentTower.chat.replyDuration can hide it (chat.css); `only-dur` when nothing follows it. */
+  function figuresInto(el, item) {
+    const text = String((item && item.text) || '');
+    el.textContent = '';
+    el.classList.remove('only-dur');
+    const m = item && item.durationMs >= 1000 ? /^([^\u00b7]+?)( \u00b7 |$)/.exec(text) : null;
+    if (!m) { el.textContent = text; return; }
+    const doc = el.ownerDocument;
+    const dur = doc.createElement('span');
+    dur.className = 'dur';
+    dur.textContent = m[1];
+    el.appendChild(dur);
+    const rest = text.slice(m[0].length);
+    if (!rest) { el.classList.add('only-dur'); return; }
+    const sep = doc.createElement('span');
+    sep.className = 'dur-sep';
+    sep.textContent = m[2];
+    el.append(sep, doc.createTextNode(rest));
+  }
+
+  return { figuresInto, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -3035,7 +3056,7 @@
         break;
       }
       case 'figures': {
-        entry.el.textContent = item.text || '';
+        P.figuresInto(entry.el, item);
         const parts = [];
         if (item.turnCostUsd != null) parts.push(`This turn: $${item.turnCostUsd.toFixed(item.turnCostUsd < 0.01 ? 3 : 2)}`);
         if (item.costUsd != null) parts.push(`Conversation so far: $${item.costUsd.toFixed(item.costUsd < 0.01 ? 3 : 2)}`);
@@ -5741,6 +5762,25 @@
     planBar.update(summary || null);
   }
 
+  /* ---------- the goal bar ---------- */
+
+  /* A Codex conversation's goal, from the agent map, drawn above the message box as Codex's own panel draws it
+     (media/goal-bar.js); above the plan bar when both show. Clear, Pause and Resume ask the extension as the map's goal
+     card does ('mapAction'); Edit runs the page command /goal, which asks for the objective with the current one filled
+     in. */
+  const GB = window.ChatGoalBar;
+  let goalBar = null;
+  function applyGoal(goal) {
+    if (!GB || typeof GB.create !== 'function') return;
+    if (!goalBar) {
+      if (!goal) return;
+      goalBar = GB.create(document, { now: hostNow, onAction: (action) => api.postMessage({ type: 'mapAction', key: 'goal', action }),
+        onEdit: () => api.postMessage({ type: 'pageCommand', name: 'goal', text: '' }) });
+      dock.insertBefore(goalBar.el, planBar ? planBar.el : menuEl);
+    }
+    goalBar.update(goal || null);
+  }
+
   /* ---------- a history shown while another program has the conversation ---------- */
 
   /* 'readOnly' { text, retry, busy }: a banner above the log says where the conversation is open, with Retry, which
@@ -5930,6 +5970,7 @@
       const keys = new Set(entriesOf(agentMap).map((x) => x.key));
       for (const k of [...stopping]) if (!keys.has(k)) stopping.delete(k);
       drawMap();
+      applyGoal(agentMap && agentMap.goal ? agentMap.goal : null);
     } else if (m.type === 'stopWork') {
       if (m.ok !== true) {
         stopping.delete(String(m.key || ''));
@@ -5937,6 +5978,7 @@
       }
     } else if (m.type === 'mapAction') {
       acting.delete(String(m.key || ''));
+      if (goalBar && m.key === 'goal') goalBar.done();
       if (agentMap) drawMap();
     } else if (m.type === 'commands') {
       commands = Array.isArray(m.commands) ? m.commands : [];
@@ -6018,6 +6060,9 @@
       paintFocus();
       renderSide();
       renderStatus();
+    } else if (m.type === 'parts') {
+      /* chat.css hides each part named here (body[data-off]). */
+      document.body.dataset.off = (Array.isArray(m.off) ? m.off : []).filter((k) => typeof k === 'string' && /^[A-Za-z]{1,40}$/.test(k)).join(' ');
     } else if (m.type === 'userColor') {
       /* chat.css colours your messages' words with it; without it they keep the theme's text colour. */
       const color = P.ownColor(m.color);

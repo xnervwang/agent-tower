@@ -4340,3 +4340,42 @@ body.read-only #welcome {
   flex: 1 1 auto;
   font-weight: 600;
 }
+
+/* ---------- parts of the page a setting turns off (chat.js puts their names in body[data-off]) ---------- */
+
+/* agentTower.chat.timestamps: the times, and each row's delay after the message. */
+body[data-off~="timestamps"] .meta .time,
+body[data-off~="timestamps"] #pinned > .time,
+body[data-off~="timestamps"] .elapsed {
+  display: none;
+}
+/* agentTower.chat.turnFigures, and agentTower.chat.replyDuration for the duration at their front (chat.js figuresInto). */
+body[data-off~="turnFigures"] .figures,
+body[data-off~="turnFigures"] .figures-row,
+body[data-off~="replyDuration"] .figures .dur,
+body[data-off~="replyDuration"] .figures .dur-sep,
+body[data-off~="replyDuration"] .figures.only-dur {
+  display: none;
+}
+/* agentTower.chat.conversationNavigation, agentTower.chat.infoButton and agentTower.chat.chimeButton: chat.js shows and
+   hides these with `hidden`, which this outranks. */
+body[data-off~="conversationNavigation"] #rail,
+body[data-off~="conversationNavigation"] #outline,
+body[data-off~="infoButton"] #infoBtn,
+body[data-off~="chimeButton"] #sound {
+  display: none !important;
+}
+/* agentTower.chat.lowContextOutline. */
+body[data-off~="lowContextOutline"] .ring.low {
+  outline: none;
+}
+/* agentTower.chat.userMessageEdge: a plain outlined box, its left side as wide as the others. */
+body[data-off~="userMessageEdge"] .msg.user,
+body[data-off~="userMessageEdge"] #pinned {
+  --own-bar: color-mix(in srgb, var(--own) 28%, transparent);
+  --own-bg: var(--vscode-input-background, var(--page-bg));
+}
+body[data-off~="userMessageEdge"] .msg.user .user-box {
+  border-left-width: 1px;
+  padding-left: 10px;
+}

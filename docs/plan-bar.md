@@ -31,7 +31,7 @@ When a row waits for another conversation or another row, a second line in the h
 
 For a conversation, the line reads `waiting for "<title>"`, with the same title you see in the **Work plan** view (see [Rows that wait for something](work-plan.md#rows-that-wait-for-something)). Rest your pointer on the line to see `It is doing: <title>`, where `<title>` is the first doing row in that conversation's plan. If it has no doing row, nothing appears.
 
-Click the conversation link to bring the window that shows it to the front, just as you do with the arrow on its row in the **Conversations** view. If no VS Code window on this machine shows the conversation, you see `"<title>" is not open in any VS Code window on this machine.` The message includes an **Open it here** button if the conversation's agent extension can open it in this window.
+Click the conversation link to bring the window that shows it to the front, just as you do with the arrow on its row in the **Conversations** view. If no VS Code window on this machine shows the conversation, it opens in this window when the conversation's agent extension can open it here. Otherwise you see `"<title>" is not open in any VS Code window on this machine.`
 
 A row that waits for row 3 gets the line `waiting for row 3 "<title>"`. Once row 3 closes, the line ends with `(done)` or `(dropped)`. Click the row link to show this conversation's plan in the **Work plan** view, with row 3 selected and the rows it sits under expanded. A missing row shows as `waiting for row 3 (no such row)`, and clicking it shows the plan with nothing selected.
 

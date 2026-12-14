@@ -204,13 +204,31 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   await new Promise((r) => setImmediate(r));
   eq([asked.filter((a) => a[0] === 'markSeen'), imported.archived], [[['markSeen', [HELD], true], ['markSeen', [PAUSED], false]], [{ sessionId: DONE, at: 0 }]],
     'read and unread marks go to Codex for its own conversations only, and the import is Codex\'s own');
+  {
+    /* With the window's seenInList, both sources pass the list's read and unread marks of their own conversations on to
+       the tabs open here, and Codex's still to Codex. */
+    const told = [];
+    const regs = [];
+    registerAll({ vscode, core: { registerSource: (s) => { regs.push(s); return { accepted: true, registration: { dispose() {} } }; } }, backend, manager,
+      seenInList: (ids, seen) => told.push([ids, seen]), open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '',
+      folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home, switchRecord: { read: () => 'legacy' } });
+    const cx = regs.find((s) => s.id === 'codex');
+    const cc = regs.find((s) => s.id === 'claude-code');
+    asked.length = 0;
+    cx.noteSeen([HELD, CC], true);
+    cc.noteSeen([CC, HELD], false);
+    await new Promise((r) => setImmediate(r));
+    eq([cc.features.includes('sessionSeen'), told, asked.filter((a) => a[0] === 'markSeen')], [true, [[[HELD], true], [[CC], false]], [['markSeen', [HELD], true]]],
+      "the list's read marks reach this window's tabs of each source's own conversations, and Codex's own record as well");
+  }
   const said = typeof codex.describeDeletion === 'function' ? await codex.describeDeletion([HELD, CC]) : null;
   eq([said, asked.filter((a) => a[0] === 'describeDeletion')], [[{ sessionId: HELD, what: 'Codex\'s record of it (1.5 KB)' }], [['describeDeletion', [HELD], { planDir }]]],
     'the delete confirmation says what Codex removes, asked with the plan folder the source reads, so that it lists the plan and wake-up there');
 
   /* ── deleting one another process holds ── */
   fs.mkdirSync(planDir, { recursive: true });
-  const sides = ['.json', '.wakeup', '.woke', '.model.json', '.title.json'];
+  /* The plan, the wake-up, and the files the window and the plugin keep beside them. */
+  const sides = ['.json', '.wakeup', '.woke', '.model.json', '.title.json', '.reply.json', '.tz', '.skills', '.images-told', '.skill-search-told'];
   for (const id of [PAUSED, DONE, ACTIVE]) for (const s of sides) fs.writeFileSync(path.join(planDir, `${id}${s}`), '{}');
   deleteError = Object.assign(new EngineError('elsewhere', 'Not deleted: it is still held by Agent Tower in another window, which lets go within about a minute. Try again then.'),
     { engine: 'codex', retryable: true });
@@ -247,8 +265,10 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const stub = { listSessions: async () => { lists.push(1); return []; }, onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => '', engine: () => null,
       engines: () => engines };
     const regs = [];
+    const found = [];
     const two = registerAll({ vscode, core: { registerSource: (s) => { regs.push(s); return { accepted: true, registration: { dispose() {} } }; } }, backend: stub, manager,
       open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], installed: () => false, log: () => {}, env: {},
+      programFound: (engine, ok) => found.push([engine, ok]),
       home: tmp('codex-notice-home'), missingNoted: (engine) => engine !== 'codex' || used,
       onDidChangeMissingNoted: (fn) => { usedFns.add(fn); return { dispose: () => usedFns.delete(fn) }; } });
     const cx = regs.find((s) => s.id === 'codex');
@@ -283,11 +303,52 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     engines = [];
     await cx.listSessions({ folders: ['/w'] });
     eq([cx.sessionsNotice(), told], [null, 4], 'without the Codex engine nothing is known of its program, and nothing is said');
+    eq([found.length > 0, found.every(([e]) => e === 'codex'), found.slice(-2).map(([, ok]) => ok)], [true, true, [false, true]],
+      'each look for the program tells the window whether Codex was found (its title bar button), and nothing when the engine is not there to ask');
     two.dispose();
+  }
+
+  /* ── temporary conversations ── */
+  {
+    const TEMP = '01a20000-0000-7000-8000-0000000d0101', CHILD = '01a20000-0000-7000-8000-0000000d0102', PLAIN = '01a20000-0000-7000-8000-0000000d0103';
+    const tempHome = tmp('codex-temp-home');
+    const tempPlans = path.join(tempHome, '.codex', 'plugins', 'data', 'agent-work-plan-codex-plus');
+    fs.mkdirSync(tempPlans, { recursive: true });
+    for (const id of [TEMP, CHILD, PLAIN]) for (const x of ['.json', '.reply.json', '.tz']) fs.writeFileSync(path.join(tempPlans, `${id}${x}`), '{}');
+    let supported = true;
+    const answered = [], created = [], deleted = [], forgot = [];
+    const records = { supported: () => supported, registered: (id) => id === TEMP, answered: (id) => answered.push(id) };
+    const stub = { listSessions: async () => [], onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => 'codex', engines: () => [],
+      engine: () => ({ deleteTemporary: async (id) => { deleted.push(id); return { sessionId: id, outcome: 'done', reason: '', children: [CHILD] }; } }) };
+    const regs = [];
+    registerAll({ vscode, core: { registerSource: (x) => { regs.push(x); return { accepted: true, registration: { dispose() {} } }; } }, backend: stub, manager,
+      temporary: (engine) => (engine === 'codex' ? records : null), forget: (id) => forgot.push(id),
+      open: async () => true, create: async (engine, where, opts) => { created.push([engine, where, opts || null]); return 'new-temp-id'; }, isChatTab: () => false, sessionOfUri: () => '',
+      folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home: tempHome, switchRecord: { read: () => 'legacy' } });
+    const cx = regs.find((x) => x.id === 'codex'), cc = regs.find((x) => x.id === 'claude-code');
+    eq([cx.features.includes('temporary'), cc.features.includes('temporary')], [true, false], 'the Codex source starts temporary conversations while this window keeps them; the Claude Code source does not');
+    const made = (await cx.runSessionAction('create', [], { where: 'tab', temporary: true })).results[0];
+    eq([made, created, answered], [{ sessionId: 'new-temp-id', outcome: 'done', reason: '' }, [['codex', 'tab', { temporary: true }]], ['new-temp-id']],
+      'a temporary one starts as such and is registered once its id is known');
+    const refusedPlain = (await cx.runSessionAction('delete', [PLAIN], { temporary: true })).results[0];
+    const gone = (await cx.runSessionAction('delete', [TEMP], { temporary: true })).results[0];
+    const left = (id) => ['.json', '.reply.json', '.tz'].filter((x) => fs.existsSync(path.join(tempPlans, `${id}${x}`)));
+    eq([refusedPlain.outcome, gone, deleted, left(TEMP), left(CHILD), left(PLAIN), forgot], ['refused', { sessionId: TEMP, outcome: 'done', reason: '' }, [TEMP], [], [], ['.json', '.reply.json', '.tz'], [TEMP]],
+      'deleting a temporary one is refused for one that is not, and otherwise left to Codex, then its plans and its subagents\' go and this window forgets it');
+    supported = false;
+    eq([cx.features.includes('temporary'), (await cx.runSessionAction('create', [], { where: 'tab', temporary: true })).results[0].outcome], [false, 'refused'],
+      'while this window keeps no temporary conversations, the source offers none');
   }
 
   /* ── the commands in the manifest ── */
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  {
+    const button = pkg.contributes.menus['editor/title'].find((m) => m.command === 'agentTower.chat.newCodexConversation') || {};
+    const cmd = pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.newCodexConversation') || {};
+    eq([button.when, /^navigation@/.test(button.group || ''), ['light', 'dark'].every((t) => cmd.icon && fs.existsSync(path.join(root, cmd.icon[t])))],
+      ['isWorkspaceTrusted && agentTower.chat.codexFound', true, true],
+      'the editor title bar has a button for a new Codex conversation, with Codex\'s mark in each theme, where Codex\'s program was found');
+  }
   const cmds = ['pause', 'resume', 'clear'].map((a) => pkg.contributes.commands.find((c) => c.command === `agentTower.chat.${a}Goal`) || {});
   eq(cmds.map((c) => [c.title, c.category]), [['Pause Goal', 'Agent Tower'], ['Resume Goal', 'Agent Tower'], ['Clear Goal', 'Agent Tower']],
     'Pause Goal, Resume Goal and Clear Goal are commands of Agent Tower');

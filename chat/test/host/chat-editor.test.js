@@ -19,7 +19,7 @@ const { uriOf } = require('../../src/host/agenttower-source');
 
 const A = '3f2b6c1e-0000-4000-8000-00000000000a';
 
-function setup({ locked = false, onBusy = null, ownWindow = null, titleOf = null } = {}) {
+function setup({ locked = false, onBusy = null, ownWindow = null, titleOf = null, loading = null } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ce-'));
   const other = createLocks({ dir, pid: 7777, alive: () => true });
   if (locked) other.acquire(A);
@@ -43,6 +43,7 @@ function setup({ locked = false, onBusy = null, ownWindow = null, titleOf = null
     busy: async (id, pid) => { busy.push([id, pid]); return onBusy ? onBusy(other, provider) : false; },
     ...(ownWindow ? { ownWindow } : {}),
     ...(titleOf ? { titleOf } : {}),
+    ...(loading ? { loading } : {}),
   });
   return { manager, provider, shown, focused, busy, convs };
 }
@@ -286,4 +287,19 @@ test('a release that comes while an attempt is still running is not lost, and a 
   assert.strictEqual(s.views[0].disposed, 1);
   assert.strictEqual(s.released.size, 0);
   assert.strictEqual(s.provider.reopen(A), false);
+});
+
+test('a tab brought forward while restored tabs load is not taken as looked at', async () => {
+  let loading = true;
+  const s = setup({ loading: () => loading });
+  const panel = control.panel();
+  await open(s.provider, uriOf(A), panel);
+  s.convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 5 });
+  panel.setActive(false);
+  panel.setActive(true);
+  assert.strictEqual(s.manager.snapshot(A).unseen, true, 'still unseen while the tabs load');
+  loading = false;
+  panel.setActive(false);
+  panel.setActive(true);
+  assert.strictEqual(s.manager.snapshot(A).unseen, false, 'seen once it comes to the front after that');
 });

@@ -70,3 +70,13 @@ test('the conversations a command acts on', () => {
   assert.deepStrictEqual(chosen({ uri: B }, { groupId: 1, editorIndex: 0 }, of), [B], 'a second argument that is not a list');
   assert.deepStrictEqual(chosen({ file: 1 }, [{ uri: B }], of), [], 'nothing for something that is not a chat tab');
 });
+
+test('clear() takes the mark away, as the session list marking the conversation read does, and says so once', () => {
+  const marks = createUnreadMarks({ front: () => '' });
+  const fired = [];
+  marks.onDidChange((e) => fired.push(e.sessionId));
+  marks.mark('a');
+  marks.clear('a');
+  marks.clear('a');
+  assert.deepStrictEqual([marks.has('a'), fired], [false, ['a', 'a']]);
+});

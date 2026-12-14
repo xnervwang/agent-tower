@@ -14,6 +14,8 @@ const { createWorkPlan, KEYS, DOWNLOAD, RETRY } = require('../../src/host/work-p
 
 const ROOT = path.join(__dirname, '..', '..');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-wp-'));
+/* The plan offer and the reminders' quiet pattern at their defaults (src/host/plan-offer.js). */
+const OFFER = { offerMinTurns: 3, offerMinToolCalls: 25, quietWhenReplyMatches: '' };
 
 function make({ trusted = true, find, config = {} } = {}) {
   const home = tmp();
@@ -48,7 +50,7 @@ test('the token mode decides the switches; in Custom our own settings do', () =>
   for (const [config, want] of cases) {
     const { plan } = make({ config });
     const unloaded = config['agentTower.tokenMode'] === 'interface';
-    assert.deepEqual(plan.values(), { ...want, replyImages: !unloaded, skillSearch: unloaded ? 'off' : 'auto', unloaded }, JSON.stringify(config));
+    assert.deepEqual(plan.values(), { ...want, replyImages: !unloaded, skillSearch: unloaded ? 'off' : 'auto', unloaded, ...OFFER }, JSON.stringify(config));
     assert.equal(plan.brief(), want.enabled && want.brief);
     plan.dispose();
   }
@@ -71,7 +73,7 @@ test('start copies the plugin and scripts, writes config.json with this storage 
     assert.deepEqual(fs.readFileSync(path.join(dir, 'vendor', 'skillfind', n)), fs.readFileSync(path.join(vendored, n)), `skillfind's ${n} beside the scripts`);
   }
   assert.ok(fs.existsSync(path.join(home, 'opencode-plugin', 'skills', 'skill-search', 'SKILL.md')), 'and the skill-search skill beside the others');
-  assert.deepEqual(read(), { enabled: true, brief: true, tellTimeZone: true, replyImages: true, skillSearch: 'auto', unloaded: false, extensionMarkers: [storage] });
+  assert.deepEqual(read(), { enabled: true, brief: true, tellTimeZone: true, replyImages: true, skillSearch: 'auto', unloaded: false, ...OFFER, extensionMarkers: [storage] });
   assert.ok(fs.existsSync(storage), 'the marker folder exists');
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'hooks', 'launcher.json'), 'utf8')), { row: ['C:/Py/python.exe'] });
   assert.equal(plan.planNotice(), null);
@@ -92,6 +94,11 @@ test('a change of token mode rewrites config.json at once', async () => {
   assert.equal(read().brief, false);
   control.setConfig(KEYS.conversationBrief, true);
   assert.equal(read().brief, true);
+  control.setConfig('agentTower.chat.workPlanOfferMinTurns', 5);
+  control.setConfig('agentTower.chat.workPlanOfferMinToolCalls', -1);
+  control.setConfig('agentTower.chat.workPlanQuietWhenReplyMatches', '^Relayed');
+  assert.deepEqual([read().offerMinTurns, read().offerMinToolCalls, read().quietWhenReplyMatches], [5, 25, '^Relayed'],
+    'the plan offer and the quiet pattern are rewritten at once, and a count out of range keeps its default');
   plan.dispose();
 });
 
