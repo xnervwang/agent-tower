@@ -46,9 +46,10 @@ const text = (v) => (typeof v === 'string' ? v.trim() : '');
  * The engine's arguments for one start. `session` is { resume } for a conversation that exists, { id } for a new one
  * with its id chosen here, or { fork, id } for a copy of `fork` under the new id; `at`, with resume or fork, is the
  * uuid of the record the conversation goes on from (--resume-session-at): a rewind, or a copy made from before a
- * message. `model`, `effort` and `permissionMode` are passed only when given and valid.
+ * message. `model`, `effort` and `permissionMode` are passed only when given and valid. `allowBypass` lets the program
+ * switch to bypassPermissions while it runs (--allow-dangerously-skip-permissions), which it refuses without.
  */
-function argsFor({ session = {}, model = '', effort = '', permissionMode = '' } = {}) {
+function argsFor({ session = {}, model = '', effort = '', permissionMode = '', allowBypass = false } = {}) {
   const args = [...STREAM_ARGS];
   if (session.fork && SESSION_ID.test(session.fork) && SESSION_ID.test(session.id || '')) args.push('--resume', session.fork, '--fork-session', '--session-id', session.id);
   else if (session.resume && SESSION_ID.test(session.resume)) args.push('--resume', session.resume);
@@ -57,6 +58,7 @@ function argsFor({ session = {}, model = '', effort = '', permissionMode = '' } 
   if (text(model)) args.push('--model', text(model));
   if (EFFORTS.includes(effort)) args.push('--effort', effort);
   if (MODES.includes(permissionMode)) args.push('--permission-mode', permissionMode);
+  if (allowBypass === true) args.push('--allow-dangerously-skip-permissions');
   return args;
 }
 

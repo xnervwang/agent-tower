@@ -44,8 +44,11 @@
  * A subagent's records are in a transcript of its own, <session>/subagents/agent-<id>.jsonl, beside a .meta.json that
  * names the tool call that started it (toolUseId). Its steps follow that call as `subagent` events shaped as a running
  * conversation gives them (mapper.js), and the call's result ends it: done, failed, or stopped when its metadata says it
- * did not finish. Records of subagents kept in the main transcript (isSidechain) and the ones Claude Code adds for the
- * model only (isMeta) are not part of the conversation shown.
+ * did not finish. A subagent started in the background (run_in_background) goes on after its call's result, which says
+ * it was launched: it ends with the notice of its task (<task-notification>), done, failed or stopped as that says, its
+ * `subagent` event carrying the report it handed back before, as the running conversation's does (mapper.js); one the
+ * transcript does not end is stopped at its end. Records of subagents kept in the main transcript (isSidechain) and
+ * the ones Claude Code adds for the model only (isMeta) are not part of the conversation shown.
  */
 const fs = require('fs');
 const path = require('path');
@@ -72,6 +75,10 @@ const WINDOW = 200000;
 /* The price of a token of each kind, as a share of an input token's; Anthropic's prices keep these ratios. */
 const WEIGHTS = Object.freeze({ input: 1, output: 5, cacheRead: 0.1, cache5m: 1.25, cache1h: 2 });
 const AGENT_TOOLS = new Set(['Task', 'Agent']);
+/* How the notice of a subagent's task names its end, and the <result> it has when the report came as a message. */
+const TASK_ENDS = Object.freeze({ completed: 'done', failed: 'failed', killed: 'stopped', stopped: 'stopped' });
+const AGENT_ENDED = /^Agent "([\s\S]*)" (?:finished|failed|was stopped)/;
+const REPORT_ELSEWHERE = /^This agent's report was delivered to you as a message/;
 /* What a record holds when the replay reads it; other records are skipped unparsed. */
 const WANTED = ['"type":"user"', '"type":"assistant"', '"type":"system"', '"type":"custom-title"', '"type":"ai-title"', '"type":"cost-state"'];
 
@@ -358,11 +365,13 @@ function activeBranch(records) {
   return out;
 }
 
-/* `records` up to the one with uuid `upTo`, which is left out with everything after it; all of them without one. */
-function upToRecord(records, upTo) {
-  if (!upTo) return records;
-  const i = records.findIndex((x) => x.r && x.r.uuid === upTo);
-  return i < 0 ? records : records.slice(0, i);
+/* `records` up to the one with uuid `upTo`, which is left out with everything after it, or up to and with the one with
+   uuid `through`; all of them without either, or when the record is not among them. */
+function upToRecord(records, upTo, through = '') {
+  const end = upTo || through;
+  if (!end) return records;
+  const i = records.findIndex((x) => x.r && x.r.uuid === end);
+  return i < 0 ? records : records.slice(0, upTo ? i : i + 1);
 }
 
 /*
@@ -372,8 +381,10 @@ function upToRecord(records, upTo) {
  *   windows   { [model]: context window } reported by turns run here, by baseModel()
  *   upTo      the uuid of a record: the replay stops before it (a copy made from before that message, or a rewind to
  *             before it that no message has followed yet)
+ *   through   the uuid of a record: the replay stops after it (a copy of the whole conversation, made when that record
+ *             was its last)
  */
-async function historyOf(file, { turns, before, windows = null, upTo = '' } = {}) {
+async function historyOf(file, { turns, before, windows = null, upTo = '', through = '' } = {}) {
   let fh;
   try { fh = await fs.promises.open(file, 'r'); } catch (_) { return []; }
   try {
@@ -400,7 +411,7 @@ async function historyOf(file, { turns, before, windows = null, upTo = '' } = {}
     });
     if (!cost) cost = await lastCostBefore(fh, firstAt > 0 ? firstAt : end);
     const named = before === undefined ? custom || (await tailTitle(fh, size)) || ai : '';
-    const records = upToRecord(activeBranch(back.reverse()), upTo);
+    const records = upToRecord(activeBranch(back.reverse()), upTo, through);
     return await replay(file, records, { firstAt, cost, title: named, windows, carry: before === undefined });
   } catch (_) {
     return [];
@@ -430,6 +441,28 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
      and whether its last call asked for tools. */
   let turnUsage = null, turnModel = '', turnRequested = '', costSum = 0, costKnown = true, priced = new Set(), answered = false, working = false;
   const callsOpen = new Map();
+  /* The subagents started in the background that have not ended, by the id of their call: { title }; and the reports
+     subagents handed back, by their agent id. */
+  const inBackground = new Map();
+  const reports = new Map();
+  const tagOf = (text, name) => { const m = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(text); return m ? m[1].trim() : ''; };
+  /* The `subagent` event that ends a subagent from the notice of its task, the record `r`; null for another task's. */
+  const backgroundEnd = (r) => {
+    const text = userText(contentOf(r));
+    const toolId = tagOf(text, 'tool-use-id');
+    const known = inBackground.get(toolId);
+    const summary = tagOf(text, 'summary');
+    const named = AGENT_ENDED.exec(summary);
+    if (!toolId || (!known && !named)) return null;
+    inBackground.delete(toolId);
+    const status = TASK_ENDS[tagOf(text, 'status')] || 'done';
+    const result = tagOf(text, 'result');
+    const report = reports.get(tagOf(text, 'task-id')) || (result && !REPORT_ELSEWHERE.test(result) ? result : '');
+    const ev = { type: 'subagent', childId: toolId, title: known ? known.title : named[1], status, toolId };
+    if (report) ev.summary = report;
+    if (status === 'failed' && (report || summary)) ev.error = report || summary;
+    return ev;
+  };
 
   const addCost = (key, model, usage) => {
     if (!usage || priced.has(key)) return;
@@ -549,6 +582,9 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
     if (SYNTHETIC.has(o)) {
       flushCompaction();
       if (o === 'subagent-report' && !agents) agents = await subagentsOf(file);
+      const handed = r.origin && typeof r.origin === 'object' ? r.origin : {};
+      if (o === 'subagent-report' && typeof handed.handbackReportText === 'string' && handed.handbackReportText.trim()) reports.set(String(handed.senderTaskId || handed.from || ''), handed.handbackReportText);
+      if (o === 'task-notification') { const done = backgroundEnd(r); if (done) out.push(done); }
       const ev = syntheticMessage(r, o, at, { title: titleOf, dir });
       /* It goes into a turn still at work; else it waits for the model's answer to begin one. */
       if (open && !(answered && !working)) { out.push(ev); continue; }
@@ -608,7 +644,9 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
         const c = callsOpen.get(id);
         if (c) {
           callsOpen.delete(id);
-          out.push({ type: 'subagent', childId: id, title: c.title, status: b.is_error === true ? 'failed' : c.meta && c.meta.finished === false ? 'stopped' : 'done', toolId: id });
+          const launched = single && r.toolUseResult && typeof r.toolUseResult === 'object' && (r.toolUseResult.status === 'async_launched' || r.toolUseResult.isAsync === true);
+          if (launched && b.is_error !== true) inBackground.set(id, { title: c.title });
+          else out.push({ type: 'subagent', childId: id, title: c.title, status: b.is_error === true ? 'failed' : c.meta && c.meta.finished === false ? 'stopped' : 'done', toolId: id });
         }
       }
     }
@@ -616,6 +654,7 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
   flushCompaction();
   end();
   release();
+  for (const [id, c] of inBackground) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id });
   /* The turns shown cost less than the whole conversation when earlier ones are left out, or when the session paid
      for calls no turn made (titles, compaction): that part comes first, so that the cost the last reply shows is the
      session's as Claude Code counts it. */
@@ -658,12 +697,17 @@ async function subagentEvents(file, priced) {
 
 /*
  * The messages the user typed, first to last: [{ messageId, text, at }], read through the whole transcript, without
- * those of the branches a rewind left (activeBranch); `upTo` as historyOf()'s.
+ * those of the branches a rewind left (activeBranch); `upTo` and `through` as historyOf()'s.
  */
-async function userMessagesOf(file, { upTo = '' } = {}) {
+async function userMessagesOf(file, { upTo = '', through = '' } = {}) {
   const typed = [];
+  /* `through` may name a record that is not a typed message: the messages after its line are left out. */
+  const last = through ? `"uuid":"${through}"` : '';
+  let past = false;
   try {
     await eachLine(file, (line) => {
+      if (past) return;
+      if (last && line.indexOf(last) >= 0) past = true;
       if (line.indexOf('"type":"user"') < 0 || line.indexOf('"type":"tool_result"') >= 0) return;
       const r = parse(line.toString('utf8'));
       if (originOf(r) !== 'typed' || !startsTurn(r)) return;
@@ -674,6 +718,31 @@ async function userMessagesOf(file, { upTo = '' } = {}) {
   let at = 0;
   for (const m of out) { if (m.at) at = m.at; else m.at = at; }
   return out;
+}
+
+/*
+ * The uuid of the last user or assistant record of the conversation in `file`, not a subagent's: where a copy of the
+ * whole conversation made now goes on from (--resume-session-at), so that what the conversation says after it is not
+ * copied. '' when it has none. A record longer than LINE_MAX, whose uuid is past the part read, is passed over.
+ */
+async function lastRecordOf(file) {
+  let fh;
+  try { fh = await fs.promises.open(file, 'r'); } catch (_) { return ''; }
+  let found = '';
+  try {
+    await eachLineBack(fh, (await fh.stat()).size, (line, offset, cut) => {
+      if (cut || (line.indexOf('"type":"user"') < 0 && line.indexOf('"type":"assistant"') < 0)) return true;
+      const r = parse(line.toString('utf8'));
+      if (!r || (r.type !== 'user' && r.type !== 'assistant') || r.isSidechain === true || typeof r.uuid !== 'string' || !r.uuid) return true;
+      found = r.uuid;
+      return false;
+    });
+  } catch (_) {
+    found = '';
+  } finally {
+    await fh.close().catch(() => {});
+  }
+  return found;
 }
 
 /* The record of `file` whose uuid is `uuid`, read through the whole transcript; null when it has none. */
@@ -691,5 +760,5 @@ async function recordOf(file, uuid) {
   return found;
 }
 
-module.exports = { historyOf, userMessagesOf, recordOf, activeBranch, costSoFar, originOf, shownText, imagesOf, baseModel, weightOf, pricesOf, windowOf, eachLineBack,
+module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, activeBranch, costSoFar, originOf, shownText, imagesOf, baseModel, weightOf, pricesOf, windowOf, eachLineBack,
   TURNS, WHOLE_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };

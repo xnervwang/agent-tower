@@ -25,6 +25,7 @@ const COPIED = Object.freeze([
   'src/token-mode.js',
   'chat/src/opencode',
   'chat/src/workplan',
+  'chat/src/claude-workplan',
   'chat/src/shared',
   'chat/src/paths.js',
   'chat/src/brand.js',
