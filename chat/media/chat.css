@@ -807,6 +807,34 @@ body.vscode-high-contrast .md pre {
 .reply-act .codicon {
   font-size: 14px;
 }
+/* The Copy menu of a reply's … button (chat.js openCopyMenu), styled as the page's other menus. */
+.copy-menu {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 4px 0;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+}
+.copy-menu[hidden] {
+  display: none;
+}
+.copy-menu .menu-item {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  line-height: 18px;
+}
+.copy-menu .menu-item:hover, .copy-menu .menu-item:focus-visible {
+  background: var(--vscode-list-hoverBackground);
+  outline: none;
+}
 .reply-act:hover, .reply-act:focus-visible {
   color: var(--vscode-foreground);
   background: var(--pill);

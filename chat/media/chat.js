@@ -13,7 +13,7 @@
  *               options { options: [{ id, name, value, values: [{ value, name, description? }] }] },
  *               commands { commands: [{ name, description }] },
  *               caps { images, files, selection, rewind, info, replyImages, connect, forkFrom, detached, denyMessage,
- *               earlier, compact, implementPlan, savePlan, branch }, ideContext { shown, on },
+ *               earlier, compact, implementPlan, savePlan, branch, cwd }, ideContext { shown, on },
  *               selection { label, context: { selection, file } }, selectionAdded { item }, files { seq, query, items },
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
@@ -27,7 +27,7 @@
  *               { requestId, decision, message? }, question { requestId, action, values }, viewDiff, setModel,
  *               setOption, reloadModels, connectProvider, copy,
  *               openLink, findFiles { query, seq }, addSelection, planBarOpen { part: 'plan' | 'answer', row? }, rewind
- *               { itemId }, forkFrom { itemId }, info, setSound { on }, image { id, src }, saveImage { dataUrl, name },
+ *               { itemId }, forkFrom { itemId }, info, setSound { on }, image { id, src }, saveImage { dataUrl, name }, copyCwd,
  *               background, stopWork { key },
  *               mapAction { key, action },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
@@ -748,6 +748,35 @@
     return img.naturalWidth > img.clientWidth + 1 || img.naturalHeight > img.clientHeight + 1;
   }
 
+  /* The conversation as Markdown, as Codex's own page copies it with Copy as Markdown: your messages and the agent's
+     replies in order, each under a heading with who wrote it; its narration between calls, its reasoning and its calls are
+     left out. `agent` names the agent's headings. */
+  function conversationMarkdown(items, agent) {
+    const out = [];
+    let last = '';
+    for (const it of items || []) {
+      if (!it) continue;
+      const who = it.kind === 'user' && !it.sender ? 'You' : it.kind === 'text' && it.phase !== 'commentary' ? String(agent || 'Agent') : '';
+      const text = who ? String(it.text || '').trim() : '';
+      if (!text) continue;
+      if (who !== last) out.push(`## ${who}`);
+      out.push(text);
+      last = who;
+    }
+    return out.join('\n\n');
+  }
+  /* The rows of the Copy menu under a reply, as Codex's own page has Copy as Markdown and Copy working directory, with
+     the reply's own text as Markdown or as it reads first; Copy working directory only for a conversation the extension
+     knows the folder of. */
+  function copyMenuRows(hasFolder) {
+    return [
+      { id: 'reply-md', label: 'Copy as Markdown', title: 'Copy this reply as the Markdown the agent wrote' },
+      { id: 'reply-text', label: 'Copy as plain text', title: 'Copy this reply as it reads, without its Markdown' },
+      { id: 'conv-md', label: 'Copy conversation as Markdown', title: 'Copy your messages and the replies of the whole conversation as Markdown' },
+      ...(hasFolder ? [{ id: 'cwd', label: 'Copy working directory', title: 'Copy the folder the conversation works in' }] : []),
+    ];
+  }
+
   /* The card of something that went with a message, as Codex's own page draws a message's attachments: `name`, the
      file's name or Image; `label`, its type and for a selection its lines (MD · 3-6); `icon`; `path`, which a click
      opens; `thumb`, the image file a picture's card shows small, when the agent names one by an absolute path; `line`,
@@ -853,7 +882,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, attachmentCard, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -2504,13 +2533,83 @@
     if (!host.acts) {
       host.acts = el('div', 'reply-acts');
       host.copyBtn = actButton('reply-copy', 'copy', 'Copy the reply');
+      host.moreBtn = actButton('reply-more', 'ellipsis', 'More ways to copy');
+      host.moreBtn.setAttribute('aria-haspopup', 'menu');
+      host.moreBtn.setAttribute('aria-expanded', 'false');
       host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
-      host.acts.append(host.copyBtn, host.markBtn);
+      host.acts.append(host.copyBtn, host.moreBtn, host.markBtn);
       addBranchButton(host);
       host.el.appendChild(host.acts);
     }
     paintMark(host);
   }
+  /* The Copy menu of a reply's … button (P.copyMenuRows), over the page next to the button: Esc, a click elsewhere or a
+     pick closes it, and its Esc does not stop the turn. */
+  let copyMenu = null;
+  function openCopyMenu(host, btn) {
+    if (!copyMenu) {
+      copyMenu = el('div', 'copy-menu');
+      copyMenu.setAttribute('role', 'menu');
+      copyMenu.hidden = true;
+      document.body.append(copyMenu);
+      copyMenu.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const row = e.target.closest('.menu-item');
+        if (row && copyMenu.host) copyFrom(copyMenu.host, row.dataset.copy);
+        closeCopyMenu();
+      });
+    }
+    copyMenu.host = host;
+    copyMenu.btn = btn;
+    copyMenu.replaceChildren(...P.copyMenuRows(caps.cwd === true).map((r) => {
+      const row = el('button', 'menu-item');
+      row.type = 'button';
+      row.setAttribute('role', 'menuitem');
+      row.dataset.copy = r.id;
+      row.title = r.title;
+      row.append(icon('copy'), el('span', 'menu-name', r.label));
+      return row;
+    }));
+    copyMenu.hidden = false;
+    const at = btn.getBoundingClientRect();
+    const w = copyMenu.offsetWidth;
+    const h = copyMenu.offsetHeight;
+    copyMenu.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - w - 8))}px`;
+    copyMenu.style.top = `${at.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, at.top - h - 4) : at.bottom + 4}px`;
+    btn.setAttribute('aria-expanded', 'true');
+    const first = copyMenu.querySelector('.menu-item');
+    if (first) first.focus({ preventScroll: true });
+  }
+  function closeCopyMenu() {
+    if (!copyMenu || copyMenu.hidden) return;
+    copyMenu.hidden = true;
+    const btn = copyMenu.btn;
+    copyMenu.host = null;
+    copyMenu.btn = null;
+    if (btn) { btn.setAttribute('aria-expanded', 'false'); if (btn.isConnected) btn.focus({ preventScroll: true }); }
+  }
+  function copyFrom(host, what) {
+    const item = host.item || {};
+    if (what === 'cwd') { api.postMessage({ type: 'copyCwd' }); return; }
+    const text = what === 'reply-text' ? ((host.body && host.body.innerText) || item.text || '').trim()
+      : what === 'conv-md' ? P.conversationMarkdown(ordered.map((e) => e.item), AGENT) : item.text || '';
+    api.postMessage({ type: 'copy', text });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (!copyMenu || copyMenu.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeCopyMenu(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const rows = [...copyMenu.querySelectorAll('.menu-item')];
+      const i = rows.indexOf(document.activeElement);
+      const next = rows[(i + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length];
+      if (next) next.focus({ preventScroll: true });
+    }
+  }, true);
+  document.addEventListener('mousedown', (e) => {
+    if (copyMenu && !copyMenu.hidden && !copyMenu.contains(e.target) && e.target !== copyMenu.btn && !(copyMenu.btn && copyMenu.btn.contains(e.target))) closeCopyMenu();
+  }, true);
+
   /* Fork from here under a reply, as the Codex page's Branch in new chat: a new conversation with everything up to the
      reply. Under the latest reply that is the whole conversation (/fork); under an earlier one it is the conversation
      before the next message of yours, with the message box left empty. Shown while the conversation is idle and its
@@ -5448,6 +5547,11 @@
     if (act) {
       const entry = nodes.get(act.closest('[data-id]').dataset.id);
       if (!entry || !entry.item) return;
+      if (act.classList.contains('reply-more')) {
+        if (copyMenu && !copyMenu.hidden && copyMenu.btn === act) closeCopyMenu();
+        else openCopyMenu(entry, act);
+        return;
+      }
       if (act.classList.contains('reply-copy')) {
         api.postMessage({ type: 'copy', text: entry.item.text || '' });
         act.classList.add('copied');
@@ -5746,7 +5850,7 @@
       const imagesWere = caps.replyImages;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
-        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true };
+        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       for (const e of nodes.values()) if (e.plan) paintPlan(e);
       /* agentTower.chat.replyImages changed: the replies drawn so far show their images, or their words and paths. */

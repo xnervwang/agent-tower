@@ -990,7 +990,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
       detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function',
-      implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch });
+      implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch,
+      cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd });
     this.postIdeContext();
   }
 
@@ -1508,6 +1509,12 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'copy':
         Promise.resolve(this.vscode.env.clipboard.writeText(String(msg.text || ''))).catch(() => {});
         break;
+      /* Copy working directory, from the Copy menu under a reply. */
+      case 'copyCwd': {
+        const cwd = (this.conversation && typeof this.conversation.cwd === 'string' && this.conversation.cwd) || '';
+        if (cwd) Promise.resolve(this.vscode.env.clipboard.writeText(cwd)).catch(() => {});
+        break;
+      }
       case 'openLink': {
         const href = String(msg.href || '');
         if (/^https?:\/\//i.test(href)) Promise.resolve(this.vscode.env.openExternal(this.vscode.Uri.parse(href))).catch(() => {});
