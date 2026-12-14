@@ -299,6 +299,23 @@ test('nothing runs in Restricted Mode until the workspace is trusted, and the co
   t.plan.dispose();
 });
 
+test('a window disposed while its pass runs shows nothing and writes nothing once the pass goes on', async () => {
+  const t = make();
+  t.f.st.review = [HOOK(0)];
+  let release;
+  const held = new Promise((r) => { release = r; });
+  const status = t.f.e.pluginStatus;
+  t.f.e.pluginStatus = async (o) => { await held; return status(o); };
+  const started = t.plan.start();
+  await new Promise((r) => setImmediate(r));
+  t.plan.dispose();
+  release();
+  await started;
+  await t.plan.whenIdle();
+  assert.deepEqual([said(t, 'Trust the work plan hooks in Codex?').length, t.f.writes()], [0, []],
+    'the pass that was under way asks nothing and changes nothing in Codex after the window is gone');
+});
+
 test('the window\'s opener runs the engine\'s methods against one app-server per session, and its status names a copy from another marketplace', async () => {
   const home = tmp(), codexHome = tmp();
   const fakeServer = path.join(ROOT, 'test', 'fake-codex-app-server.js');

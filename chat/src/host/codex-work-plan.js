@@ -11,7 +11,8 @@
  * A pass runs once in each window, at activation, and again from the Install command: the plugin is installed when
  * Codex's copy is not this one, the token mode followed, its hooks offered for the user's trust, and config.json and the
  * reader's time zone written for the hooks. A change of the settings config.json follows writes it again. In Restricted
- * Mode nothing runs until the workspace is trusted.
+ * Mode nothing runs until the workspace is trusted. Once disposed, nothing more is asked of Codex or of the user: a pass
+ * under way stops before its next step.
  *
  * While Codex's config.toml has Codex load the same plugin from another marketplace (agent-work-plan@<marketplace>,
  * plugin.js otherCopies), a pass does none of that: a conversation would run both copies' hooks, with two plans and two
@@ -149,12 +150,14 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   let others = [];
   let seenConfig = null;
   let lastSaid = '';
+  let disposed = false;
   const problems = { others: null, install: null, python: null, trust: null };
 
   const trusted = () => vscode.workspace.isTrusted !== false;
   const blocked = () => others.length > 0;
   const writable = () => trusted() && !blocked();
-  const ask = (kind, text, ...rest) => Promise.resolve(noticeTime[kind](vscode, text, ...rest)).catch(() => undefined);
+  const ask = (kind, text, ...rest) => (disposed ? Promise.resolve(undefined)
+    : Promise.resolve(noticeTime[kind](vscode, text, ...rest)).catch(() => undefined));
   const tell = (text) => { ask('info', text); };
   const sayOnce = (line) => { if (line !== lastSaid) { lastSaid = line; say(line); } };
   const cwds = () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath);
@@ -174,6 +177,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   let shownNotice = 'null';
   /* The context key of the commands and the row above the plan, after anything that can change them. */
   function note() {
+    if (disposed) return;
     const on = trusted();
     if (on !== shownKey) { shownKey = on; Promise.resolve(vscode.commands.executeCommand('setContext', CONTEXT, on)).catch(() => {}); }
     const n = JSON.stringify(planNotice());
@@ -191,7 +195,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
 
   /* Runs fn(engine) in a session of its own, after the ones before it. */
   function run(fn) {
-    const task = queue.then(() => opener(fn));
+    const task = queue.then(() => (disposed ? null : opener(fn)));
     queue = task.catch(() => {});
     return task;
   }
@@ -246,6 +250,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     keptOnce = true;
     let st;
     try { st = await e.pluginStatus({ python }); } catch (err) { problems.install = notInstalled('Reading what Codex holds of the plugin', msgOf(err)); return; }
+    if (disposed) return;
     if (st && st.home) codexHome = st.home;
     const loadedHere = st && st.load === 'loaded';
     if (st && Array.isArray(st.others) && st.others.length) { holdBack(st.others, loadedHere); return; }
@@ -262,10 +267,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       } catch (err) { problems.install = notInstalled('Installing the plugin into Codex', msgOf(err)); say(`installing the plugin failed: ${msgOf(err)}`); }
     } else problems.install = null;
     problems.python = python ? null : noPython();
-    await followMode(e);
-    await listHooks(e);
-    await writeSettingsIn(e);
-    await writeZoneIn(e, zone());
+    for (const step of [followMode, listHooks, writeSettingsIn, (en) => writeZoneIn(en, zone())]) {
+      if (disposed) return;
+      await step(e);
+    }
   }
 
   async function pass(e) {
@@ -276,6 +281,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   /* One pass; a pass already waiting or running is joined rather than run twice. While another copy of the plugin held
      this one back and config.toml is as it was then, there is nothing to start Codex for. */
   function sync() {
+    if (disposed) return Promise.resolve(null);
     if (!trusted()) { note(); return Promise.resolve(null); }
     if (blocked() && seenConfig !== null && seenConfig === configStat()) { note(); return Promise.resolve(null); }
     if (running) return running;
@@ -287,7 +293,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
 
   /* The hooks waiting for trust, offered once in a window for each list of them. */
   function offerTrust() {
-    if (!review.length || !writable()) return;
+    if (disposed || !review.length || !writable()) return;
     const sig = review.map((h) => `${h.key}\u0000${h.currentHash}`).sort().join('\n');
     if (sig === offered) return;
     offered = sig;
@@ -440,6 +446,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       }
     },
     dispose() {
+      disposed = true;
       if (timer) clearInterval(timer);
       for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
     },

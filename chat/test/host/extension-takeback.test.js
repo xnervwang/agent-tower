@@ -104,7 +104,10 @@ test('the lock of an earlier host of this window that does not answer is taken b
   const started = Date.now();
   await provider.resolveCustomEditor(provider.openCustomDocument(uriOf(id)), panel);
   assert.ok(Date.now() - started >= 9000, 'it waited for the earlier host first');
-  assert.deepStrictEqual(control.state.said.slice(saidBefore).filter((m) => m.kind !== 'error'), [], 'nothing asked');
+  /* Only the question of taking it over counts: other parts of the window show notices of their own meanwhile, such as
+     the work plan plugin's hooks in Codex waiting for trust when a codex program is on PATH. */
+  assert.deepStrictEqual(control.state.said.slice(saidBefore).filter((m) => String(m.message).includes(BUSY)
+    || (m.buttons || []).includes('Take over here')), [], 'nothing asked');
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, `${id}.lock`), 'utf8')).pid, process.pid);
   assert.match(panel.webview.html, /media\/chat\.js/);
   extension.deactivate();
