@@ -105,6 +105,19 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       [[LEAD.sessionId, true]], 'with nothing pending it is reported to its lead after 30 minutes, under its own source, its plan read from its agent\'s folder');
     u.dispose();
 
+    /* The record of a Claude Code conversation's lead is written from what Agent Tower lists under Claude Code's source,
+       which is where its supervisors are. */
+    const { createStewards } = require(path.join(root, 'chat', 'src', 'host', 'steward.js'));
+    const sdir = path.join(base, 'steward-plans');
+    fs.mkdirSync(sdir, { recursive: true });
+    const st = createStewards({ dir: () => sdir, ids: () => [CL], title: () => 'Charlie', sourceOf: () => 'claude-code', log: () => {}, pollMs: 3600000 });
+    st.attach({ features: ['stewardList', 'stewardLead'], onDidChangeStewards: () => ({ dispose() {} }),
+      stewardsOf: (source, id) => (source === 'claude-code' && id === CL ? [Object.assign({ lead: true }, LEAD)] : []) });
+    st.refresh();
+    const rec = (() => { try { return JSON.parse(fs.readFileSync(path.join(sdir, `${CL}.steward.json`), 'utf8')).lead; } catch (e) { return e.code; } })();
+    eq(rec && [rec.sourceId, rec.sessionId], ['claude-code', LEAD.sessionId], 'a Claude Code conversation\'s lead is recorded beside the plans, as unwatched.js reads it');
+    st.dispose();
+
     /* The session manager keeps how many things the latest pending event lists. */
     const listeners = new Set();
     const mgr = createManager({ makeConversation: () => ({ id: CL, on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); }, history: async () => [] }), isLooking: () => false, log: () => {} });
