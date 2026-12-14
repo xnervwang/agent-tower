@@ -89,12 +89,42 @@ body.cx-tl #log .tool.cx-call:hover .tool-summary {
   }
 }
 
-/* The images a turn looked at are one gallery: the rows after the first are their images only, under it. */
-body.cx-tl #log .tool.cx-gallery-more > .tool-head {
+/* The images a turn looked at are one gallery, as Codex's page shows them under "Viewed N images": side by side
+   under a line down their left, 4px apart, each at most 80px high with round corners, scrolling sideways when they do
+   not fit; a click on the row folds them. The other images' rows are put away, their images in the gallery. */
+body.cx-tl #log .tool.cx-gallery-more {
+  display: none !important;
+}
+.cx-gallery-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  margin: 4px 0 0 7px;
+  padding: 0 0 4px 16px;
+  border-left: 1px solid var(--line);
+}
+.cx-gallery-strip[hidden] {
   display: none;
 }
-body.cx-tl #log .tool.cx-gallery-more {
-  padding-top: 0;
+body.cx-tl #log .cx-gallery-strip > .md.tool-image {
+  flex: none;
+  margin: 0;
+}
+body.cx-tl #log .cx-gallery-strip > .md.tool-image.viewed img.reply-image {
+  max-width: min(20rem, 100%);
+  max-height: 80px;
+  margin: 0;
+  border-radius: 12px;
+}
+body.cx-tl #log .tool.cx-gallery > .tool-head > .tool-summary:empty,
+body.cx-tl #log .tool.cx-gallery > .tool-head > .tool-state:empty {
+  display: none;
+}
+body.cx-tl #log .tool.cx-gallery.cx-gallery-open > .tool-head .chev::before {
+  content: '\eab4';
+  opacity: 1;
 }
 
 /* Codex's page has no line over its message box saying a turn works, for how long, and which calls run out of view;

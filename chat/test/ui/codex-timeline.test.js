@@ -1044,8 +1044,17 @@ test("the images a turn looked at are one gallery after the group they came in, 
   assert.deepEqual(order, ['c1', 'c2', 'v1', 'v2'], 'the gallery after both commands');
   const row = (n) => [...f.rows.values()].find((r) => r.item.toolId === n);
   assert.equal(row('v1').name.textContent, 'Viewed 2 images', 'its first row says how many');
-  assert.ok(row('v2').el.classList.contains('cx-gallery-more') && !row('v1').el.classList.contains('cx-gallery-more'), 'the other only its image');
-  assert.match(CSS, /body\.cx-tl #log \.tool\.cx-gallery-more > \.tool-head \{\n  display: none;/);
+  const strip = findIn(row('v1').el, /\bcx-gallery-strip\b/);
+  assert.deepEqual(strip && strip.children, [row('v1').madeBox, row('v2').madeBox], 'under it, both images side by side');
+  assert.equal(strip.hidden, false, 'open at first');
+  assert.ok(row('v2').el.classList.contains('cx-gallery-more') && !row('v1').el.classList.contains('cx-gallery-more'), "the other image's row put away");
+  let stopped = false;
+  row('v1').head.listeners.click[0]({ stopPropagation: () => { stopped = true; } });
+  assert.equal(strip.hidden, true, 'a click on the row folds the images');
+  assert.equal(stopped, true, "and goes no further, so chat.js does not open the row's input and result");
+  assert.match(CSS, /body\.cx-tl #log \.tool\.cx-gallery-more \{\n  display: none !important;/);
+  assert.match(CSS, /\.cx-gallery-strip \{\n  display: flex;\n  align-items: flex-start;\n  gap: 4px;/, '4px apart');
+  assert.match(CSS, /max-height: 80px;\n  margin: 0;\n  border-radius: 12px;/, 'at most 80px high, with round corners');
 });
 
 test("a skill is a folder under .codex/skills, .agents/skills or a plugin's, as Codex's page finds it; any other SKILL.md is a file read", () => {

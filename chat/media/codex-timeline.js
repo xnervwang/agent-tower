@@ -1739,6 +1739,38 @@
       if ((from === 'Thinking' || from === STARTING) && words !== 'Thinking') handoff(thinkLine, from, false);
     }
 
+    /* A gallery's row (`first`, the first image's) as Codex's page draws it: under its words, a strip of the images of
+       `rows` side by side, each row's image moved into it; open until a click on the row folds it (a click that does
+       not reach chat.js, which would open the row's input and result instead). */
+    const galleryOpen = new Map();
+    function galleryRow(first, key, rows) {
+      if (!first.cxStrip) {
+        first.cxStrip = el('div', 'cx-gallery-strip');
+        first.el.append(first.cxStrip);
+      }
+      first.cxGallery = key;
+      if (first.head && !first.cxGalleryClick) {
+        first.cxGalleryClick = true;
+        first.head.addEventListener('click', (ev) => {
+          if (!first.el.classList.contains('cx-gallery')) return;
+          ev.stopPropagation();
+          galleryOpen.set(first.cxGallery, !(galleryOpen.has(first.cxGallery) ? galleryOpen.get(first.cxGallery) : true));
+          paintTimeline();
+        }, true);
+      }
+      const strip = first.cxStrip;
+      let at = null;
+      for (const r of rows) {
+        if (!r.madeBox) continue;
+        if (at ? at.nextElementSibling !== r.madeBox : strip.children[0] !== r.madeBox) { if (at) at.after(r.madeBox); else strip.prepend(r.madeBox); }
+        at = r.madeBox;
+      }
+      const open = galleryOpen.has(key) ? galleryOpen.get(key) : true;
+      strip.hidden = !open;
+      first.el.classList.toggle('cx-gallery-open', open);
+      if (first.head) first.head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
     /* Draws the Worked for lines, the groups' lines and the MCP calls' lines, the lines between messages far apart in
        time, and the time under each turn's reply; hides what a closed line holds. */
     function paintTimeline() {
@@ -1888,8 +1920,10 @@
 
       for (const [id, nodes] of lead) { const e = byId.get(id); if (e && e.el.parentNode) placeBefore(e.el, nodes); }
       /* The images a turn looked at are one gallery after the group they came in (imageGalleries), as on Codex's page:
-         the first image's row says how many there are, each other's row only its image, under the one before. */
+         the first image's row says how many there are, and under it, open until a click on it folds it, the images side
+         by side; the other images' rows are put away, their images moved into it (galleryRow). */
       const counts = new Map();
+      const inGallery = new Set();
       for (const gal of imageGalleries(items)) {
         const shown = gal.ids.map((id) => byId.get(id)).filter((e) => e && e.el.parentNode);
         if (!shown.length) continue;
@@ -1897,10 +1931,19 @@
         let at = after && after.el.parentNode ? after.el : null;
         shown.forEach((e, n) => {
           e.el.classList.toggle('cx-gallery-more', n > 0);
+          e.el.classList.toggle('cx-gallery', n === 0);
           if (at && at.nextElementSibling !== e.el) at.after(e.el);
           at = e.el;
+          inGallery.add(e);
         });
+        galleryRow(shown[0], gal.key, shown);
         counts.set(shown[0].item.id, shown.length);
+      }
+      for (const e of entries) {
+        if (inGallery.has(e) || !e.madeBox) continue;
+        e.el.classList.remove('cx-gallery', 'cx-gallery-more');
+        if (e.madeBox.parentNode !== e.el && e.head) e.head.after(e.madeBox);
+        if (e.cxStrip) e.cxStrip.hidden = true;
       }
       const recount = [...counts].filter(([id, n]) => (galleryCounts.get(id) || 1) !== n).map(([id]) => id);
       galleryCounts = counts;
