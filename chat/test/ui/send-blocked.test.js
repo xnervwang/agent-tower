@@ -85,7 +85,7 @@ test('the dialog: Codex\'s words, OK and the close button, Escape and a click be
   assert.match(OWN, /ok\.textContent = 'OK';/);
   assert.match(OWN, /shut\.setAttribute\('aria-label', 'Close dialog'\);/);
   assert.match(OWN, /box\.setAttribute\('role', 'dialog'\);/);
-  assert.match(OWN, /e\.key === 'Escape'/);
+  assert.match(OWN, /window\.addEventListener\('keydown', \(e\) => \{\n\s*if \(!cover \|\| cover\.hidden\) return;\n\s*if \(e\.key === 'Escape'/, 'Escape is taken before the page\'s own keys, wherever the focus is');
   assert.match(OWN, /if \(e\.target === cover\) close\(\);/);
   assert.doesNotMatch(OWN, /innerHTML/, 'its words are set as text');
   assert.doesNotMatch(CSS, /#[0-9a-f]{3,8}\b|rgba?\(/i, 'no colour of its own');

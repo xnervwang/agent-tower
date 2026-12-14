@@ -76,11 +76,13 @@
     cover.append(box);
     /* A click beside the dialog closes it, as one outside Codex's own does. */
     cover.addEventListener('mousedown', (e) => { if (e.target === cover) close(); });
-    box.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+    /* Escape closes it wherever the focus is, before the page's own keys see it. */
+    window.addEventListener('keydown', (e) => {
+      if (!cover || cover.hidden) return;
+      if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
       /* Tab stays in the dialog, between OK and the close button. */
-      if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === ok ? shut : ok).focus(); }
-    });
+      if (e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); (document.activeElement === ok ? shut : ok).focus(); }
+    }, true);
     document.body.append(cover);
   }
 
@@ -92,7 +94,10 @@
     cover.querySelector('.sb-text').textContent = b.message;
     if (cover.hidden) lastFocus = document.activeElement;
     cover.hidden = false;
-    cover.querySelector('.sb-ok').focus();
+    const ok = cover.querySelector('.sb-ok');
+    ok.focus();
+    /* Again once the key that sent has been handled, which may give the box the focus back. */
+    setTimeout(() => { if (!cover.hidden) ok.focus(); }, 0);
   }
 
   /* Whether what is in the box is not to be sent; the dialog is up when it is not. */
