@@ -50,4 +50,6 @@ module.exports = [
   require('./branching'),
   /* A listed conversation's name from Codex's session index when its database row has none, and the MCP tools' titles. */
   require('./items'),
+  /* The open conversations that keep the context window Codex loaded them with after the setting changed. */
+  require('./context-window'),
 ];
