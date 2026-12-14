@@ -2606,7 +2606,7 @@ function start(context, log, gate, channel, core) {
       temporary: (id) => { const t = temporaries.forId(id); return { supported: t.supported(), marked: temporaries.is(id), registered: t.registered(id) }; },
       told: () => told.slice(), sound: () => soundOn, links: () => links.list(), infoRows: (id) => infoRows(id), mcp: () => showMcp(), chats: () => chats.size,
       zoneFile: () => path.join(workplan.planDir(), 'client-time-zone.json'), plan: () => ({ values: plan.values(), python: plan.python, notice: plan.planNotice(), dir: workplan.planDir(), launch: plan.launch(settings.options()).env }),
-      backendInfo: () => backend.info(), usesHost: () => backend.usesHost, downloadOffered: () => fetcher.offered,
+      backendInfo: () => backend.info(), usesHost: () => backend.usesHost, hostStarts: () => backend.hostStarts(), downloadOffered: () => fetcher.offered,
       /* For tests: the program the sign-in terminal runs in place of the OpenCode found ('' to run that one), and how many
          times the sign-in ran. */
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),

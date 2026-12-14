@@ -63,6 +63,14 @@ const HOST_ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
 
 const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear', 'userMessages',
   'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths', 'credentials', 'sessionStore'];
+/* What the user does that starts a host again after the user stopped one: opening or starting a conversation,
+   renaming, deleting, forking or rewinding one, a supervisor's choice, reloading the model list, restarting OpenCode
+   (`call` ones by the call's name), and anything done on a conversation's page (live()). What the window asks by
+   itself, such as its session list and the checks of an engine's program, data and records, starts none. */
+const ACTIONS = new Set(['open', 'createSession', 'restart', 'call:renameSession', 'call:deleteSession', 'call:forkSession', 'call:forkBefore',
+  'call:rewindStage', 'call:rewindCommit', 'call:rewindClear', 'call:keepSupervisorChoice', 'call:refreshModels']);
+/* The answers of the other requests kept for the time the user has the host stopped, at most this many. */
+const ANSWERS_KEPT = 100;
 
 function modelValue(m) {
   if (!m) return '';
@@ -107,6 +115,8 @@ function connectHost(options = {}) {
   /* Each host engine's part of Account & usage as this window last heard it (accountView). */
   const accountViews = new Map();
   let stoppedByUser = false;
+  /* How many hosts this window started. */
+  let starts = 0;
   let disposed = false;
   const build = options.build !== undefined ? String(options.build || '') : windowBuild();
   const loadedAt = Number(options.loadedAt) || LOADED_AT;
@@ -138,7 +148,9 @@ function connectHost(options = {}) {
   const client = make({
     d, version, log,
     client: { build, loadedAt },
-    start: () => { stoppedByUser = false; return start(); },
+    start: () => { starts += 1; return start(); },
+    /* After the user stopped the host another starts only for what the user does next (request() and live()). */
+    mayStart: () => !stoppedByUser,
     connectMs: options.connectMs, reconnectMs: options.reconnectMs,
     shouldReconnect: () => !disposed && !stoppedByUser && [...proxies.values()].some((p) => !p.disposed),
     init: async (hello, direct) => {
@@ -347,9 +359,11 @@ function connectHost(options = {}) {
         return p.resyncing;
       },
       closedByHost() { p.gone = true; p.attached = false; },
-      /* Before a request: a conversation the host closed opens again. */
-      async live() {
+      /* Before a request: a conversation the host closed opens again. It counts as the user's, which starts a host
+         after the user stopped one, unless `read` (what the page asks by itself). */
+      async live(read = false) {
         if (p.disposed) throw new Error('the conversation was closed in this window');
+        if (!read) stoppedByUser = false;
         if (p.resyncing) await p.resyncing;
         if (p.gone || !p.attached) await attach(p.attached ? p.seq : 0, p.seq > 0);
       },
@@ -456,7 +470,7 @@ function connectHost(options = {}) {
       },
       /* The context window's use by category from the engine's conversation, or null. */
       async contextUsage(o) {
-        await p.live();
+        try { await p.live(true); } catch (e) { if (e && e.code === 'notRunning') return null; throw e; }
         return c.request('contextUsage', { key: p.key, estimate: !!(o && o.estimate) }).catch(() => null);
       },
       /* Starts the conversation's program before its first message, where its engine's conversation can (the snap's
@@ -473,7 +487,7 @@ function connectHost(options = {}) {
          can (the snap's `takesBack`); queueActions() says what the program lets it do as the latest snap has it. */
       ...(p.snap.takesBack ? {
         async queued() {
-          await p.live();
+          try { await p.live(true); } catch (e) { if (e && e.code === 'notRunning') return []; throw e; }
           const r = await c.request('queued', { key: p.key }).catch(() => []);
           return Array.isArray(r) ? r : [];
         },
@@ -560,10 +574,26 @@ function connectHost(options = {}) {
       return run();
     }
   }
+  /* The last answer of each request that is not one of ACTIONS, by the request; used while the user has the host
+     stopped. */
+  const lastAnswers = new Map();
   const request = (method, params) => {
     if (disposed) return Promise.reject(new Error('the agent backend was disposed'));
-    stoppedByUser = false;
-    return onward(() => client.request(method, params));
+    const kind = method === 'call' ? `call:${(params && params.name) || ''}` : method;
+    if (ACTIONS.has(kind)) { stoppedByUser = false; return onward(() => client.request(method, params)); }
+    const k = `${method}\0${JSON.stringify(params === undefined ? null : params)}`;
+    return onward(() => client.request(method, params)).then((r) => {
+      lastAnswers.delete(k);
+      lastAnswers.set(k, r);
+      if (lastAnswers.size > ANSWERS_KEPT) lastAnswers.delete(lastAnswers.keys().next().value);
+      return r;
+    }, (e) => {
+      /* No host runs since the user stopped it: what this window last heard stays the answer, with the conversations
+         the session list had as running stopped, as they are. */
+      if (!(e && e.code === 'notRunning' && lastAnswers.has(k))) throw e;
+      const was = lastAnswers.get(k);
+      return method === 'listSessions' && Array.isArray(was) ? was.map((r) => (r && r.status && r.status !== 'idle' ? { ...r, status: 'idle' } : r)) : was;
+    });
   };
 
   async function session(id, opts = {}) {
@@ -632,6 +662,8 @@ function connectHost(options = {}) {
     conversations: () => whenRunning('conversations'),
     /* Closes every conversation of the host and stops it; null when no host runs. */
     stop: () => whenRunning('stop'),
+    /* How many conversation hosts this window started. */
+    hostStarts: () => starts,
     dispose: async () => {
       disposed = true;
       if (oldTimer) { clearTimeout(oldTimer); oldTimer = null; }
@@ -809,6 +841,7 @@ function createBackend(options = {}) {
     onDidReset: conn.onDidReset,
     conversations: conn.conversations,
     stop: conn.stop,
+    hostStarts: conn.hostStarts,
     dispose: async () => { await router.dispose(); await conn.dispose(); },
   });
 }

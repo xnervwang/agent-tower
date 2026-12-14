@@ -255,6 +255,11 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
 
   /* Stopping, from a window that does not use the host, starting none. */
   {
+    /* A window connected to the host that counts the hosts it starts; it has listed the conversations once. */
+    let starts = 0;
+    let next = null;
+    const w3 = window({ start: () => { starts += 1; next = makeHost(); return next.listen(); } });
+    const listed = await w3.listSessions();
     /* A turn that waits for a permission when the host is stopped: it is stopped, and its conversation let go of only
        once the turn has ended, so that the engine stops what the turn runs while its program is still there. */
     const c7 = await w2.createSession(base, {});
@@ -271,8 +276,31 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq([exited, fs.existsSync(instanceDirs(d, host.instanceId).dir), fs.existsSync(d.lock), fs.readdirSync(d.leases).length], [1, false, false, 0],
       'the host exits and removes its instance folder, its lock and its leases');
     eq(await remote.askHost('conversations', { d }), null, 'after that nothing answers, and asking starts no host');
+    /* The user stopped it: what a window reads by itself starts no other host, and the session list keeps its rows. */
+    const t0 = Date.now();
+    const again = await w3.listSessions().catch((e) => e);
+    eq([Array.isArray(again) && again.map((r) => r.id).join(), starts], [listed.map((r) => r.id).join(), 0],
+      "after the user stopped the host, a window's session list starts no other host and keeps the conversations it listed");
+    ok(`and answers at once (${Date.now() - t0} ms)`);
+    const asked = await w3.userMessages('nothing-asked-before').catch((e) => e);
+    eq([asked && asked.code, starts], ['notRunning', 0], 'a request it had not made before, not one of what the user does, finds no host and starts none');
+    const made = await w3.createSession(base, {}).catch((e) => e);
+    eq([starts, !!(made && made.id)], [1, true], 'what the user does next, a new conversation, starts a host again');
+    await w3.dispose();
+    if (next) await next.close();
     await w1.dispose();
     await w2.dispose();
+  }
+
+  /* A client that may not start a host fails at once when none answers, and starts none. */
+  {
+    let calls = 0;
+    const cl = H('client.js').createClient({ d, version: 't', start: () => { calls += 1; }, mayStart: () => false, connectMs: 3000 });
+    const t0 = Date.now();
+    const e = await cl.request('conversations').catch((x) => x);
+    cl.close();
+    eq([e && e.code, calls], ['notRunning', 0], "with mayStart() saying no, a request finds no host and is refused with 'notRunning', starting none");
+    ok(`without waiting out connectMs (${Date.now() - t0} ms)`);
   }
 
   /* A host left by a crash: its lock is taken over once its process is gone. */
