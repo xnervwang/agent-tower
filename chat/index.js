@@ -1638,6 +1638,14 @@ function start(context, log, gate, channel, core) {
   subs.push(sessionSource, manager.onDidChange((e) => sessionSource.touched(e && e.sessionId)),
     backend.onDidChangeSessions((e) => sessionSource.touched(e && e.sessionId)));
   sessionListChanged = () => sessionSource.changed();
+  /* The conversation host's conversations, read from its state file: the list follows a turn that runs with no page of it
+     here, and a window that closes, as they happen (src/host/host-states.js). */
+  const hostChanged = new vscode.EventEmitter();
+  subs.push(hostChanged);
+  if (inHost) {
+    subs.push(require('./src/host/host-states').watchHost({ instancesDir: require('../src/agent-host/dirs').dirs().instances,
+      readStates: require('../src/agent-host/state').readStates, onChange: () => { sessionSource.touched(); hostChanged.fire(); } }));
+  }
 
   /* Agent Plus. Everything above works the same when Agent Plus is not installed or turns down this registration. */
   let logo;
@@ -1826,6 +1834,7 @@ function start(context, log, gate, channel, core) {
         /* Claude Code's plugin runs its hooks with a Python looked for where OpenCode's is, the Python downloaded for
            OpenCode's plugin among them, so the offer of Python is its too while none was found. Codex's plugin has its
            own row: the take-over, the install, the hooks to trust (src/host/codex-work-plan.js planNotice). */
+        onDidChangeHost: hostChanged.event,
         planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
         onDidChangePlanNotice: (fn) => {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];

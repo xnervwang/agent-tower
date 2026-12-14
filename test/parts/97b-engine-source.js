@@ -58,6 +58,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   let inSidebar = '';
   const snaps = new Map();
   const managerFired = [];
+  const hostFired = [];
   const manager = {
     has: (id) => snaps.has(id),
     snapshot: (id) => (snaps.has(id) ? { ...snaps.get(id) } : null),
@@ -79,6 +80,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     env: {},
     home: tmp('engine-source-home'),
     switchRecord: { read: (part) => (switched.has(part) ? 'agent-plus' : 'legacy') },
+    onDidChangeHost: (fn) => { hostFired.push(fn); return { dispose() {} }; },
   };
 
   /* ── which sources register ── */
@@ -271,6 +273,8 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     for (const fn of sessionsFired) fn({ sessionId: CX });
     for (const fn of sessionsFired) fn({ sessionId: OC });
     eq(fired, 1, 'the list changes when one of its conversations does, not for another engine\'s');
+    for (const fn of hostFired) fn();
+    eq(fired, 2, 'and when the conversation host\'s conversations change, as when a turn ends in a tab that was closed');
     d.dispose();
     const data = (agent, name) => path.join(deps.home, agent, 'plugins', 'data', name);
     eq([codex.planPath(CX), claude.planDir()], [path.join(data('.codex', 'agent-work-plan-codex-plus'), `${CX}.json`), data('.claude', 'agent-work-plan-claude-code-plus')],

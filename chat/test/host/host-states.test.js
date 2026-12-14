@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { hostConversations } = require('../../src/host/host-states');
+const { hostConversations, watchHost } = require('../../src/host/host-states');
 const { readStates } = require('../../../src/agent-host/state');
 
 function instances(files) {
@@ -45,4 +45,46 @@ test('no running instance, a missing folder, a broken file or a failing reader g
   assert.deepEqual(hostConversations({ instancesDir: dir, engine: 'opencode', readStates: () => { throw new Error('x'); }, alive: () => true }), []);
   const odd = instances({ c: state(7, 1, { x: null, y: { engine: 'opencode', id: '' }, z: { engine: 'opencode', id: 'ok', state: 'stopped' } }) });
   assert.deepEqual(hostConversations({ instancesDir: odd, engine: 'opencode', readStates, alive: () => true }), [{ id: 'ok', state: 'stopped' }]);
+});
+
+test('the watcher tells a change of what the conversations do or of the windows attached, and nothing else', () => {
+  let file = { a: state(9, 1, { 'claude:c1': { engine: 'claude', id: 'c1', state: 'working', attached: 1, title: 'T', lastActiveAt: 1 } }) };
+  const ticks = [];
+  let stopped = null;
+  const told = [];
+  const w = watchHost({ instancesDir: '/x', readStates: () => Object.values(file), alive: () => true, everyMs: 2000, onChange: () => told.push(1),
+    setInterval: (fn, ms) => { ticks.push([fn, ms]); return 7; }, clearInterval: (t) => { stopped = t; } });
+  const tick = () => ticks[0][0]();
+  assert.equal(ticks[0][1], 2000);
+  tick();
+  assert.equal(told.length, 0, 'nothing changed');
+  file.a.conversations['claude:c1'].title = 'Renamed';
+  file.a.conversations['claude:c1'].lastActiveAt = 5;
+  tick();
+  assert.equal(told.length, 0, 'a title or a time is not a change of what it does');
+  file.a.conversations['claude:c1'].attached = 0;
+  tick();
+  assert.equal(told.length, 1, 'its tab closed: no window is attached');
+  file.a.conversations['claude:c1'].state = 'stopped';
+  tick();
+  tick();
+  assert.equal(told.length, 2, 'its turn ended, told once');
+  file = {};
+  tick();
+  assert.equal(told.length, 3, 'the host went');
+  w.dispose();
+  assert.equal(stopped, 7);
+});
+
+test('a watcher whose reader throws keeps quiet until it reads again', () => {
+  let fail = true;
+  const ticks = [];
+  const told = [];
+  watchHost({ instancesDir: '/x', readStates: () => { if (fail) throw new Error('busy'); return [state(4, 1, {})]; }, alive: () => true, onChange: () => told.push(1),
+    setInterval: (fn) => { ticks.push(fn); return 1; }, clearInterval: () => {} });
+  ticks[0]();
+  assert.equal(told.length, 0);
+  fail = false;
+  ticks[0]();
+  assert.equal(told.length, 1, 'a host it can read again is a change');
 });
