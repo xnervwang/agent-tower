@@ -213,6 +213,8 @@
     for (const it of items || []) {
       if (!it || ['user', 'figures', 'compaction'].includes(it.kind)) continue;
       if (it.kind === 'other' && it.otherKind === 'plan') continue;
+      /* A turn's change card stays, as the plan does: it is what the turn did. */
+      if (it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length) continue;
       if (it.kind === 'text' && kept.has(it.id)) continue;
       if ((it.kind === 'permission' || it.kind === 'question') && !it.decision) continue;
       if (it.kind === 'other' && it.otherKind === 'agentMessage' && it.answered !== true) continue;
@@ -1757,6 +1759,7 @@
     const style = O.otherStyle(item);
     if (style === 'plan') { createPlan(entry); return; }
     if (style === 'review') { createReview(entry); return; }
+    if (style === 'changes') { createChanges(entry); return; }
     if (item.otherKind === 'reasoning') {
       entry.el = el('details', 'reasoning other-raw tl');
       const summary = el('summary');
@@ -1795,6 +1798,7 @@
     if (entry.ask) { fillAsk(entry, item); return; }
     if (entry.plan) { fillPlan(entry, item); return; }
     if (entry.review) { fillReview(entry, item); return; }
+    if (entry.changes) { fillChanges(entry, item); return; }
     stampIn(entry.time, item, item.doneAt && item.doneAt !== item.at ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
     if (entry.raw) {
       put(entry.label, item.title || 'Raw reasoning');
@@ -1840,6 +1844,71 @@
      until Expand plan; the card watches its size to know. */
   const planWatch = new ResizeObserver((list) => { for (const r of list) { const e = planOf.get(r.target); if (e) paintPlanSize(e); } });
   const planOf = new WeakMap();
+  /* A turn's changes as Codex's own page closes a turn: a card with what it edited and the lines added and removed in
+     all, a row per file that opens it, and View changes, which shows the turn's diff under them. */
+  function createChanges(entry) {
+    entry.changes = true;
+    entry.el = el('div', 'changes-card tl');
+    const { meta, time } = metaRow();
+    entry.time = time;
+    const box = el('div', 'changes-box');
+    const top = el('div', 'changes-head');
+    const mark = el('span', 'changes-icon');
+    mark.append(icon('diff'));
+    const words = el('div', 'changes-words');
+    entry.label = el('span', 'changes-title');
+    entry.counts = el('span', 'changes-counts');
+    words.append(entry.label, entry.counts);
+    entry.viewBtn = el('button', 'changes-view secondary', 'View changes');
+    entry.viewBtn.type = 'button';
+    top.append(mark, words, entry.viewBtn);
+    entry.files = el('div', 'changes-files');
+    entry.moreBtn = el('button', 'changes-more');
+    entry.moreBtn.type = 'button';
+    entry.diffBox = el('div', 'tool-diff changes-diff');
+    entry.diffBox.hidden = true;
+    box.append(top, entry.files, entry.moreBtn, entry.diffBox);
+    entry.el.append(meta, box);
+    entry.viewBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      entry.diffShown = !entry.diffShown;
+      if (entry.item) fillChanges(entry, entry.item);
+    });
+    entry.moreBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      entry.filesWhole = !entry.filesWhole;
+      if (entry.item) fillChanges(entry, entry.item);
+    });
+  }
+  function countsOf(added, removed) {
+    return [el('span', 'n-add', `+${added}`), document.createTextNode(' '), el('span', 'n-del', `-${removed}`)];
+  }
+  function fillChanges(entry, item) {
+    stampIn(entry.time, item);
+    const c = O.changesCard(item, !!entry.filesWhole);
+    put(entry.label, c.title);
+    entry.counts.replaceChildren(...countsOf(c.added, c.removed));
+    entry.label.title = c.list ? '' : (c.rows[0] && c.rows[0].path) || '';
+    entry.files.hidden = !c.list;
+    entry.files.replaceChildren(...(c.list ? c.rows.map((r) => {
+      const row = el('button', `changes-file kind-${r.kind}`);
+      row.type = 'button';
+      row.title = `Open ${r.path}`;
+      row.dataset.path = r.path;
+      row.append(el('span', 'changes-name', r.name), ...(r.dir ? [el('span', 'changes-dir', r.dir)] : []), el('span', 'changes-n', ''));
+      row.lastChild.replaceChildren(...countsOf(r.added, r.removed));
+      return row;
+    }) : []));
+    entry.moreBtn.hidden = !c.list || (!c.more && !entry.filesWhole);
+    put(entry.moreBtn, entry.filesWhole ? 'Show fewer files' : `Show ${c.more} more file${c.more === 1 ? '' : 's'}`);
+    const change = item.change || null;
+    entry.viewBtn.hidden = !change;
+    put(entry.viewBtn, entry.diffShown ? 'Hide changes' : 'View changes');
+    entry.viewBtn.setAttribute('aria-expanded', entry.diffShown ? 'true' : 'false');
+    if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
+    entry.diffBox.hidden = !(change && entry.diffShown);
+  }
+
   function createPlan(entry) {
     entry.plan = true;
     entry.el = el('div', 'plan-card tl');
@@ -2225,9 +2294,10 @@
         outWrap.append(outRow.pre, entry.outMore, entry.outTail);
         entry.todoBox = el('div', 'todo-list');
         entry.diffBox = el('div', 'tool-diff');
-        /* How a command ended, under its output, as Codex's own command card ends (O.commandEnd). */
+        /* How a command ended, under its output, as Codex's own command card ends (O.commandFooter). */
         entry.endLine = el('div', 'tool-end');
-        entry.endLine.append(icon('check'), el('span', null, 'Success'));
+        entry.endWords = el('span', null, 'Success');
+        entry.endLine.append(icon('check'), entry.endWords);
         entry.endLine.hidden = true;
         entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.inBox, entry.outBox, entry.endLine);
         /* An image the call made shows under its row whether or not the row is open, as a reply's image shows. */
@@ -2573,9 +2643,11 @@
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}`;
         entry.el.hidden = !!item.questionItem && !asking;
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
-        entry.name.textContent = asking ? 'Question' : item.name;
+        /* A command Codex read as reading or searching files, and an MCP call, are named in Codex's words. */
+        const named = O.callHead(item);
+        entry.name.textContent = asking ? 'Question' : named ? named.name : item.name;
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
-        const said = inFolder(item.summary || '');
+        const said = inFolder((named ? named.summary : item.summary) || '');
         const where = item.file && item.file.path ? inFolder(item.file.path) : '';
         const parts = where && said.startsWith(where) ? { ...P.pathParts(where), rest: said.slice(where.length) } : null;
         put(entry.summary, parts ? parts.name + parts.rest : said);
@@ -2583,7 +2655,8 @@
         entry.dir.hidden = !(parts && parts.dir);
         if (entry.summary.title !== (item.summary || '')) entry.summary.title = item.summary || '';
         /* A shell command that ended with a non-zero exit code says which at the end of its row, in red. */
-        const code = item.state === 'error' ? P.exitCode(item.name, item.result) : null;
+        const given = O.failedCode(item.display);
+        const code = item.state === 'error' ? (given != null ? given : P.exitCode(item.name, item.result)) : null;
         entry.exit.hidden = code == null;
         put(entry.exit, code == null ? '' : `Exit code ${code}`);
         fromSubagent(entry.from, item.subagent);
@@ -2605,24 +2678,32 @@
         if (todos && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         if (change && !entry.shownOnce && item.state !== 'running') { entry.shownOnce = true; setOpen(entry, true); }
         /* A command shows what it ran and its output from the start, as the Claude Code panel shows a Bash row. */
-        if (P.isShell(item.name) && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
+        /* One Codex read as reading or searching files is a line, as on Codex's own page. */
+        if (P.isShell(item.name) && !named && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos;
         const ended = O.commandEnd(AGENT, P.isShell(item.name), item.state, result);
         entry.outBox.hidden = !(result || ended.noOutput) || (!!todos && item.state !== 'error');
         entry.outBox.classList.toggle('no-output', ended.noOutput);
-        entry.endLine.hidden = !ended.success;
-        const made = O.generatedImage(item.name, item.state, result);
+        const footer = O.commandFooter(AGENT, P.isShell(item.name), item.state, item.display);
+        entry.endLine.hidden = !footer;
+        entry.endLine.classList.toggle('failed', /^Exit code/.test(footer));
+        entry.endLine.firstChild.hidden = footer !== 'Success';
+        put(entry.endWords, footer);
+        /* An image Codex made, or one it looked at, which shows small, as on Codex's own page. */
+        const viewed = O.viewedImage(AGENT, item.name, item.file);
+        const made = O.generatedImage(item.name, item.state, result) || viewed;
         if (made !== (entry.made || '')) {
           entry.made = made;
           entry.madeBox.replaceChildren();
           if (made) {
             const img = el('img');
             img.setAttribute('src', made);
-            img.alt = summarizedPrompt(item);
+            img.alt = viewed ? P.pathParts(viewed).name : summarizedPrompt(item);
             entry.madeBox.append(img);
             placeImages(entry.madeBox);
           }
         }
+        entry.madeBox.classList.toggle('viewed', !!viewed && made === viewed);
         entry.madeBox.hidden = !made;
         /* A subagent's call shows the prompt it gave, on one line until opened, and the result it got back. */
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
@@ -5101,6 +5182,11 @@
     if (from && from.dataset.session) {
       e.preventDefault();
       api.postMessage({ type: 'openSupervisor', sourceId: from.dataset.source || '', sessionId: from.dataset.session, title: from.dataset.title || '' });
+      return;
+    }
+    const changed = target.closest('button.changes-file');
+    if (changed && changed.dataset.path) {
+      api.postMessage({ type: 'openFile', path: changed.dataset.path, line: 0, col: 0 });
       return;
     }
     const file = target.closest('.file-link');

@@ -85,10 +85,10 @@ test("a Codex command that ended well says Success, and one that printed nothing
   assert.deepEqual(O.commandEnd('Codex', false, 'done', ''), { noOutput: false, success: false }, 'only a command');
   assert.deepEqual(O.commandEnd('Claude Code', true, 'done', ''), { noOutput: false, success: false });
   assert.deepEqual(O.commandEnd('OpenCode', true, 'done', ''), { noOutput: false, success: false });
-  assert.match(PAGE, /entry\.endLine\.append\(icon\('check'\), el\('span', null, 'Success'\)\);/);
+  assert.match(PAGE, /entry\.endWords = el\('span', null, 'Success'\);\n\s*entry\.endLine\.append\(icon\('check'\), entry\.endWords\);/);
   assert.match(PAGE, /const ended = O\.commandEnd\(AGENT, P\.isShell\(item\.name\), item\.state, result\);/);
   assert.match(PAGE, /entry\.outBox\.hidden = !\(result \|\| ended\.noOutput\)/, 'the OUT box shows for a command with no output');
-  assert.match(PAGE, /entry\.endLine\.hidden = !ended\.success;/);
+  assert.match(PAGE, /const footer = O\.commandFooter\(AGENT, P\.isShell\(item\.name\), item\.state, item\.display\);\n\s*entry\.endLine\.hidden = !footer;/);
   assert.match(PAGE, /function showOutput\(entry, result\) \{[\s\S]{0,300}?if \(O\.commandEnd\(AGENT, P\.isShell\(it\.name\), it\.state, result\)\.noOutput\) result = 'No output';/);
   assert.match(CSS, /\.tool-out\.no-output pre \{[^}]*color: var\(--muted\);/);
   assert.match(CSS, /\.tool-end \{[^}]*justify-content: flex-end;/);
@@ -156,7 +156,7 @@ test('an image Codex generated shows under its row, by the path its result gives
   assert.equal(O.generatedImage('read', 'done', '/w/chart.png'), '', 'only an image the call made');
   assert.match(PAGE, /entry\.madeBox = el\('div', 'md tool-image'\);/);
   assert.match(PAGE, /entry\.el\.append\(meta, entry\.head, entry\.madeBox, entry\.bodyBox\);/, 'outside the body, so it shows while the row is closed');
-  assert.match(PAGE, /const made = O\.generatedImage\(item\.name, item\.state, result\);/);
+  assert.match(PAGE, /const made = O\.generatedImage\(item\.name, item\.state, result\) \|\| viewed;/);
   assert.match(PAGE, /entry\.madeBox\.append\(img\);\n\s+placeImages\(entry\.madeBox\);/, 'loaded as a reply image is');
 });
 
