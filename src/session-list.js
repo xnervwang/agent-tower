@@ -982,7 +982,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     switch (name) {
       case 'openTab': return list[0] && openRow(list[0], 'tab');
       case 'openSidebar': return list[0] && openRow(list[0], 'sidebar');
-      case 'openChat': return list[0] && Promise.resolve(vscode.commands.executeCommand('agentTower.chat.openConversation', rows.get(list[0]).sessionId))
+      case 'openChat': return list[0] && Promise.resolve(vscode.commands.executeCommand('agentTower.chat.openConversation', { id: rows.get(list[0]).sessionId, fromList: true }))
         .catch((err) => say(`session list: opening in the chat pages: ${(err && err.message) || err}`));
       case 'pin': if (!ro) store.pin(pairs, true); break;
       case 'unpin': if (!ro) store.pin(pairs, false); break;

@@ -4,14 +4,26 @@
 
 'use strict';
 /*
- * The editor group a conversation opens in: one that already holds chat tabs, else the first group, the main editor
- * area. The active group alone does not decide, since that is often a split to the right, and no new split is opened.
+ * The editor group a conversation opens in.
+ *
+ * chatColumn(): one that already holds chat tabs, else the first group, the main editor area. The active group alone
+ * does not decide, since that is often a split to the right, and no new split is opened.
+ *
+ * placeChat() (agentTower.chat.lockEditorGroups, agentTower.chat.openSessionsInActiveGroup): a conversation picked in a
+ * list with openSessionsInActiveGroup on goes into the active group. Otherwise, with lockEditorGroups on, it goes into a
+ * group that holds chat tabs alone, else into an empty group, else into a new group beside the active one; a group it
+ * makes its own that way is locked once the tab is in it, so that files open in the others. With lockEditorGroups off,
+ * chatColumn() decides and nothing is locked. Returns { viewColumn, lock }.
  */
-function chatColumn(vscode, isChatTab) {
-  const groups = vscode.window.tabGroups.all.map((g) => {
+function groupsOf(vscode, isChatTab) {
+  return vscode.window.tabGroups.all.map((g) => {
     const chats = (g.tabs || []).filter((t) => isChatTab(t)).length;
     return { viewColumn: g.viewColumn, isActive: !!g.isActive, chats, other: (g.tabs || []).length - chats };
   });
+}
+
+function chatColumn(vscode, isChatTab) {
+  const groups = groupsOf(vscode, isChatTab);
   const pick = (test) => (groups.find((g) => g.isActive && test(g)) || groups.find(test) || {}).viewColumn;
   const found = pick((g) => g.chats > 0 && g.other === 0) || pick((g) => g.chats > 0);
   if (found) return found;
@@ -19,4 +31,19 @@ function chatColumn(vscode, isChatTab) {
   return columns.length ? Math.min(...columns) : vscode.ViewColumn.One;
 }
 
-module.exports = { chatColumn };
+function placeChat(vscode, isChatTab, { lock = true, fromList = false, inActiveGroup = false } = {}) {
+  if (fromList && inActiveGroup) {
+    const active = vscode.window.tabGroups.activeTabGroup;
+    if (active && typeof active.viewColumn === 'number') return { viewColumn: active.viewColumn, lock: false };
+  }
+  if (!lock) return { viewColumn: chatColumn(vscode, isChatTab), lock: false };
+  const groups = groupsOf(vscode, isChatTab);
+  const pick = (test) => (groups.find((g) => g.isActive && test(g)) || groups.find(test) || {}).viewColumn;
+  const own = pick((g) => g.chats > 0 && g.other === 0);
+  if (own) return { viewColumn: own, lock: false };
+  const empty = pick((g) => g.chats === 0 && g.other === 0);
+  if (empty) return { viewColumn: empty, lock: true };
+  return { viewColumn: vscode.ViewColumn.Beside, lock: true };
+}
+
+module.exports = { chatColumn, placeChat };

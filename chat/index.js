@@ -61,7 +61,7 @@ const paths = require('./src/paths');
 const { createLocks, windowToken } = require('./src/host/locks');
 const { createSessionManager } = require('./src/host/session-manager');
 const { createUnsent } = require('./src/host/unsent');
-const { chatColumn } = require('./src/host/chat-group');
+const { placeChat } = require('./src/host/chat-group');
 const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
@@ -1158,8 +1158,9 @@ function start(context, log, gate, channel, core) {
 
   /* Brings the conversation's tab or the sidebar showing it in this window to the front, or opens it in a new tab or,
      with `where` 'sidebar', in the sidebar. A tab or sidebar there that shows only why the conversation did not open
-     tries to open it again. Returns false when another window has it open and does not let go. */
-  async function openSession(id, where = 'tab') {
+     tries to open it again. Returns false when another window has it open and does not let go. A new tab goes where
+     placeChat() puts it, `fromList` for a conversation picked in a list. */
+  async function openSession(id, where = 'tab', { fromList = false } = {}) {
     const panel = manager.panelOf(id);
     if (panel) { panel.reveal(panel.viewColumn); return true; }
     if (locks.holder(id) && !(await takeOver(id))) return false;
@@ -1171,10 +1172,22 @@ function start(context, log, gate, channel, core) {
     /* A tab restored after a reload and not shown since has no page yet, and its resource may carry an older title:
        that tab is brought to the front rather than a second one opened beside it. */
     const tab = chatTabs(id)[0];
+    const cfg = vscode.workspace.getConfiguration(brand.prefix);
+    const place = tab ? null : placeChat(vscode, ap.isChatTab, { lock: cfg.get('lockEditorGroups', false) === true, fromList,
+      inActiveGroup: cfg.get('openSessionsInActiveGroup', false) === true });
     await vscode.commands.executeCommand('vscode.openWith', tab ? tab.input.uri : ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
-      { preview: false, viewColumn: tab ? tab.group.viewColumn : chatColumn(vscode, ap.isChatTab) });
+      { preview: false, viewColumn: tab ? tab.group.viewColumn : place.viewColumn });
+    if (place && place.lock) await lockChatGroup(id);
     editor.reopen(id);
     return true;
+  }
+  /* Locks the group the new tab of `id` went into, when it is the active one and holds chat tabs alone, so that files
+     open in the others (agentTower.chat.lockEditorGroups). */
+  async function lockChatGroup(id) {
+    const g = vscode.window.tabGroups.activeTabGroup;
+    const tabs = (g && g.tabs) || [];
+    if (!tabs.length || !tabs.every((t) => ap.isChatTab(t)) || !chatTabs(id).some((t) => t.group && t.group.viewColumn === g.viewColumn)) return;
+    try { await vscode.commands.executeCommand('workbench.action.lockEditorGroup'); } catch (e) { log(`locking the chat's editor group: ${(e && e.message) || e}`); }
   }
 
   /* A chat tab VS Code restored behind another and has not shown since holds conversation `id` without a page, so the
@@ -1476,7 +1489,7 @@ function start(context, log, gate, channel, core) {
   gate.useEditor(editor);
   /* The history list of the chat pages (src/host/history-list.js): the session list's rows; a pick opens the
      conversation as a chat page does, in the sidebar for the sidebar's page. */
-  const history = historyList.createHistoryList({ core, ownId: () => ap.ID, openChat: (id, where) => openSession(id, where), log });
+  const history = historyList.createHistoryList({ core, ownId: () => ap.ID, openChat: (id, where) => openSession(id, where, { fromList: true }), log });
   subs.push(history);
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
@@ -1581,9 +1594,10 @@ function start(context, log, gate, channel, core) {
     }),
     /* The editor title bar's button with agentTower.chat.tabBarButton set to sidebar: the view, with what it holds. */
     vscode.commands.registerCommand(`${brand.prefix}.openSidebar`, () => vscode.commands.executeCommand(`${sidebar.viewId}.focus`)),
+    /* `arg` is the conversation's id, or { id, fromList } from the Conversations list's Open in Agent Tower Chat. */
     vscode.commands.registerCommand(`${brand.prefix}.openConversation`, (arg) => {
       const id = typeof arg === 'string' ? arg : arg && arg.id;
-      return id ? openSession(id) : pickConversation();
+      return id ? openSession(id, 'tab', { fromList: !!(arg && arg.fromList === true) }) : pickConversation();
     }),
     /* From a chat tab's editor title bar and its tab's context menu. */
     vscode.commands.registerCommand(`${brand.prefix}.renameConversation`, async (arg) => {
@@ -1867,7 +1881,7 @@ function start(context, log, gate, channel, core) {
       instancesDir: require('../src/agent-host/dirs').dirs().instances, readStates: require('../src/agent-host/state').readStates }) : []),
     steward: (id) => crowns.has(id),
     onPoll: () => crowns.check(),
-    open: (id, where) => openSession(id, where),
+    open: (id, where) => openSession(id, where, { fromList: true }),
     /* This source's conversations are OpenCode's, whatever New Conversation would start: Agent Tower records a
        temporary one under this source's id. */
     create: (where, opts) => newConversationId({ ...opts, engine: 'opencode', where }),
@@ -2094,7 +2108,7 @@ function start(context, log, gate, channel, core) {
   const startEngineSources = () => {
     if (!core || engineSources) return !!engineSources;
     try {
-      engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, seenInList, open: (id, where) => openSession(id, where),
+      engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, seenInList, open: (id, where) => openSession(id, where, { fromList: true }),
         /* The editor title bar's New Codex Conversation shows where Codex's program was found. */
         programFound: (engine, found) => { if (engine === 'codex') Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.codexFound', found === true)).catch(() => {}); },
         restored: (id) => restoredTab(id), load: (id) => loadTab(id),

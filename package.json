@@ -1458,6 +1458,18 @@
           "scope": "application",
           "markdownDescription": "The context meter in the message box's toolbar: a ring with the share of the context window in use, its details on hover. Off, the toolbar has no meter. Changes take effect at once."
         },
+        "agentTower.chat.lockEditorGroups": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Open a new chat tab in an editor group of its own: one that holds only chat tabs, else an empty one, else a new group beside the one you are in, which is then locked so that files open in the others. Off, a chat tab opens in a group that has chat tabs, else in the first group, and no group is locked."
+        },
+        "agentTower.chat.openSessionsInActiveGroup": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Open a conversation you pick in the **Conversations** list or the history list in the editor group you are in, instead of where `#agentTower.chat.lockEditorGroups#` puts a chat tab."
+        },
         "agentTower.chat.spinnerVerbs": {
           "type": "object",
           "default": { "mode": "append", "verbs": [] },
