@@ -133,6 +133,8 @@ For example, this entry in `agentTower.chat.claude.channels` runs Claude Code on
 { "name": "Bedrock", "env": { "CLAUDE_CODE_USE_BEDROCK": "1", "AWS_PROFILE": "my-profile", "AWS_REGION": "us-east-1" } }
 ```
 
+Every Claude Code channel gets the variables set in the official Claude Code extension's `claudeCode.environmentVariables`, so the Bedrock variables you set there for the Claude Code panel work here too. If a channel's `env` sets the same variable, the channel's value takes precedence.
+
 ## Sign in
 
 **Sign In to Claude Code or Codex** asks you to choose an agent or channel wherever you have more than one choice. It runs the program's own sign-in (`claude auth login`, `codex login`) in a terminal with the channel's program, arguments and environment. The program stores your account in its usual location without sharing its tokens with Agent Tower.

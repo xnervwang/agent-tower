@@ -65,6 +65,7 @@ const { chatColumn } = require('./src/host/chat-group');
 const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
+const { overOfficialEnv } = require('./src/host/official-env');
 const { engineOfModel } = require('../src/engines/index');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings } = require('./src/host/left-running-notices');
@@ -269,7 +270,9 @@ function start(context, log, gate, channel, core) {
   };
   /* Each engine's EngineContext (src/engines/contract.js). */
   const engineContext = (id, label) => {
-    const ch = createChannels({ vscode, section: brand.prefix, engine: { id, label }, log });
+    const own = createChannels({ vscode, section: brand.prefix, engine: { id, label }, log });
+    /* Claude Code's channels start with the variables set for it in its official extension (src/host/official-env.js). */
+    const ch = id === 'claude' ? overOfficialEnv(vscode, own) : own;
     return { log: (line) => log(`${label}: ${line}`), channels: ch.channels, onDidChangeChannels: ch.onDidChangeChannels,
       storageDir: path.join(context.globalStorageUri.fsPath, id), env: process.env };
   };
