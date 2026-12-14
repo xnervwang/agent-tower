@@ -876,6 +876,15 @@
   const HOOK_COMMON = Object.freeze([{ key: 'if', label: 'Only when the tool call matches (optional)', kind: 'text', placeholder: 'Bash(git *)' },
     { key: 'timeout', label: 'Timeout in seconds (optional)', kind: 'number' }, { key: 'statusMessage', label: 'Status message while running (optional)', kind: 'text' }]);
   const HOOK_KEYS = new Set(['type', ...Object.values(HOOK_FIELDS).flatMap((f) => f.map((x) => x.key)), ...HOOK_COMMON.map((x) => x.key)]);
+  /* The events whose hooks the program runs only when their tool call matches the hook's "if"; on any other the panel
+     leaves the field out, unless the hook has one already, which it shows with a warning. */
+  const IF_EVENTS = Object.freeze(['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'PermissionDenied', 'PreSkillShellCommand']);
+  /* For the form of `event` editing `config` (none for a new hook): whether the event takes "if", and whether the field
+     is left out. */
+  function hookIf(event, config) {
+    const takes = IF_EVENTS.includes(event);
+    return { takes, dropped: !takes && !(plainObject(config) && config.if) };
+  }
   const hookType = (t) => (HOOK_TYPES.some((x) => x.value === t) ? t : 'command');
   const plainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   /* A field's text in the form from a hook's value. */
@@ -1998,7 +2007,8 @@
       if (h.busy || !h.form) return;
       const editing = h.view === 'edit' ? h.row : null;
       const catalog = Array.isArray(dialog.data && dialog.data.eventCatalog) ? dialog.data.eventCatalog : [];
-      const made = hookOf(h.form, editing && editing.editable ? editing.editable.config : undefined);
+      const original = editing && editing.editable ? editing.editable.config : undefined;
+      const made = hookOf(hookIf(h.form.event, original).dropped ? { ...h.form, fields: { ...h.form.fields, if: '' } } : h.form, original);
       if (!made.ok) { h.error = made.error; h.problem = made.key; paintDialog(); return; }
       const ev = catalog.find((e) => e.name === h.form.event);
       const matcher = (ev && ev.supportsMatcher === true) || (editing && h.form.event === editing.event) ? h.form.matcher : '';
@@ -2113,11 +2123,23 @@
       if (!editing) out.push(hookChoice(h, 'Save to', HOOK_SAVE_TO, f.source, (v) => set('source', v)));
       out.push(hookChoice(h, 'Event', catalog.map((e) => ({ value: e.name, label: bidiSafe(e.name), description: bidiSafe(e.summary || '') })), f.event, (v) => set('event', v), 'cl-hook-event'));
       const ev = catalog.find((e) => e.name === f.event);
+      const cond = hookIf(f.event, editing ? editing.editable.config : undefined);
       if ((ev && ev.supportsMatcher === true) || (editing && editing.editable.matcher)) {
-        out.push(hookField(h, { key: 'matcher', label: 'Matcher (leave empty to match everything)', kind: 'text', placeholder: 'Bash' }, f.matcher, (v) => { f.matcher = v; }));
+        out.push(hookField(h, { key: 'matcher', label: 'Matcher (leave empty to match everything)', kind: 'text', ...(cond.takes ? { placeholder: 'Bash' } : {}) }, f.matcher, (v) => { f.matcher = v; }));
       }
       out.push(hookChoice(h, 'Type', HOOK_TYPES, f.type, (v) => set('type', v)));
-      for (const spec of [...HOOK_FIELDS[f.type], ...HOOK_COMMON]) out.push(hookField(h, spec, f.fields[spec.key] || '', (v) => { f.fields[spec.key] = v; if (h.problem === spec.key) { h.problem = ''; h.error = ''; } }));
+      for (const spec of [...HOOK_FIELDS[f.type], ...HOOK_COMMON.filter((s) => !(cond.dropped && s.key === 'if'))]) {
+        const field = hookField(h, spec, f.fields[spec.key] || '', (v) => { f.fields[spec.key] = v; if (h.problem === spec.key) { h.problem = ''; h.error = ''; } });
+        if (spec.key === 'if' && !cond.takes) {
+          const warn = el('div', 'cl-rule-banner', `The hook doesn’t run on ${bidiSafe(f.event)} while this field is filled.`);
+          warn.setAttribute('role', 'alert');
+          warn.id = 'cl-hook-field-if-warning';
+          const input = field.querySelector('input');
+          if (input) input.setAttribute('aria-describedby', [warn.id, input.getAttribute('aria-describedby')].filter(Boolean).join(' '));
+          field.append(warn);
+        }
+        out.push(field);
+      }
       const acts = el('div', 'cl-memory-actions cl-hook-actions');
       acts.append(button('cl-action primary', h.busy && !h.confirm ? 'Saving…' : editing ? 'Save hook' : 'Add hook', () => hookSubmit(h)));
       if (editing) {
@@ -2828,5 +2850,5 @@
   return { cacheWindow, idleText, agoText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
     autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
     loadFailedBox, boxCaution, boxButtons, versionText, marketSource, BUILTIN_GROUPS, removeMarketBox, permissionView, RULE_DESTINATIONS, memoryView, memoryAgo,
-    memoryShown, hooksView, hookFormOf, hookOf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
+    memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
 }));

@@ -1250,6 +1250,24 @@ test('a hook is added with Save to, its event and type, edited, removed after th
   assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'settingsFileOpen', file: '/w/.claude/settings.local.json' });
 });
 
+test('a hook\'s "if" is asked for only on the events that take it; on another a hook that has one shows it with the panel\'s warning', () => {
+  assert.deepEqual([X.hookIf('PreToolUse'), X.hookIf('Stop'), X.hookIf('Stop', { type: 'command', if: 'Bash(git *)' })],
+    [{ takes: true, dropped: false }, { takes: false, dropped: true }, { takes: false, dropped: false }]);
+  const ids = (p) => p.box().querySelectorAll('input').map((i) => i.id);
+  const p = openWith('hooks', HOOKS);
+  byClass(p.box(), 'cl-hook-add').fire('click');
+  assert.ok(ids(p).includes('cl-hook-field-if'), 'PreToolUse, the first event, takes it');
+  const event = p.box().querySelectorAll('select').find((s) => s.id === 'cl-hook-event');
+  event.value = 'Stop';
+  event.fire('change');
+  assert.equal(ids(p).includes('cl-hook-field-if'), false);
+  const withIf = { ...HOOKS, hooks: [{ ...HOOKS.hooks[2], editable: { matcher: '', config: { type: 'command', command: 'say', if: 'Bash(git *)' } } }] };
+  const q = openWith('hooks', withIf);
+  q.box().querySelectorAll('.cl-hook-row')[0].fire('click');
+  assert.ok(ids(q).includes('cl-hook-field-if'));
+  assert.ok(texts(q.box(), 'cl-rule-banner').includes('The hook doesn’t run on Stop while this field is filled.'));
+});
+
 /* ---------- the Plugins dialog's marketplaces ---------- */
 
 test('a marketplace is added from the Marketplaces tab and removed after the panel asks which installed plugins go with it', async () => {
