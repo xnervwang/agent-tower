@@ -695,6 +695,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     const now = this.now();
     this.state = vm.reduce(this.state, ev, now);
     if (this.events) this.keepEvent(ev, now);
+    /* A message a hook blocked before the model saw it goes back into an empty message box, as Claude Code's panel
+       gives it back. */
+    const blocked = ev && ev.type === 'other' && ev.kind === 'promptBlocked' && ev.detail && typeof ev.detail.prompt === 'string' ? ev.detail.prompt : '';
+    if (blocked.trim() && this.ready) this.post({ type: 'draft', text: blocked });
     if (ev && (ev.type === 'permissionSettled' || ev.type === 'turnEnd')) forgetDiffs(this, ev.type === 'turnEnd' ? undefined : ev.requestId);
     /* A Claude Code request to edit a file opens its diff beside the conversation by itself, without the focus, as Claude
        Code's panel opens one; View diff opens it with the focus, which shows its title bar's answers. */

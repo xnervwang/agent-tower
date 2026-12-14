@@ -1631,6 +1631,32 @@ body.vscode-high-contrast .exit-code {
 .notice > .time:has(+ .elapsed) {
   margin-right: 0;
 }
+/* What a command the program ran itself said, grey as in Claude Code's panel. */
+.notice.level-local {
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+.notice.level-local.failed {
+  color: var(--vscode-errorForeground);
+}
+/* A message a hook blocked: a warning line, and under it the hook's event and script. */
+.notice.level-warning .blocked-head {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  white-space: pre-wrap;
+}
+.notice.level-warning .blocked-head .codicon {
+  color: var(--vscode-editorWarning-foreground);
+  flex-shrink: 0;
+  align-self: center;
+}
+.notice.level-warning .blocked-source {
+  margin-left: 22px;
+  color: var(--muted);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
 .notice.level-error {
   padding: 4px 10px;
   color: var(--vscode-errorForeground);

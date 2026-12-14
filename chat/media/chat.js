@@ -2046,6 +2046,18 @@
     if (style === 'changes') { createChanges(entry); return; }
     if (style === 'forked') { createForked(entry); return; }
     if (style === 'cwd') { createCwd(entry); return; }
+    /* What a command the program ran itself said (/model, /cost), a grey line as in Claude Code's panel; a message a
+       hook blocked, a warning line with the hook under it. */
+    if (style === 'line' || style === 'blocked') {
+      entry.line = style;
+      entry.el = el('div', style === 'line' ? 'notice level-local' : 'notice level-warning prompt-blocked');
+      if (style === 'blocked') {
+        entry.lineHead = el('div', 'blocked-head');
+        entry.lineSource = el('div', 'blocked-source');
+        entry.el.append(entry.lineHead, entry.lineSource);
+      }
+      return;
+    }
     if (item.otherKind === 'reasoning') {
       entry.el = el('details', 'reasoning other-raw tl');
       const summary = el('summary');
@@ -2088,6 +2100,18 @@
     if (entry.changes) { fillChanges(entry, item); return; }
     if (entry.forked) { fillForked(entry, item); return; }
     if (entry.cwd) { fillCwd(entry, item); return; }
+    if (entry.line === 'line') {
+      put(entry.el, String(item.text || item.title || ''));
+      entry.el.classList.toggle('failed', item.state === 'error');
+      return;
+    }
+    if (entry.line === 'blocked') {
+      const b = O.blockedPrompt(item);
+      entry.lineHead.replaceChildren(icon('warning'), el('span', 'blocked-words', `A hook blocked the prompt${b.reason ? `: ${b.reason}` : ''}`));
+      put(entry.lineSource, b.source);
+      entry.lineSource.hidden = !b.source;
+      return;
+    }
     stampIn(entry.time, item, item.doneAt && item.doneAt !== item.at ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
     if (entry.raw) {
       put(entry.label, item.title || 'Raw reasoning');

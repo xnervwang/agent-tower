@@ -1,0 +1,54 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Two lines of Claude Code's own that the chat page draws as Claude Code's panel does: what a command the program ran
+ * itself said (/model, /cost), a grey line, and a message a UserPromptSubmit hook blocked, a warning line with the hook
+ * and its script under it, whose message goes back into the message box.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const O = require('../../media/agent-own.js');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+const BLOCKED = 'UserPromptSubmit operation blocked by hook:\n  [~/.claude/hooks/no-secrets.sh]: The message names a key\n\nOriginal prompt: deploy with key AKIA';
+
+test('a local command is a line and a blocked message a warning, each in its own style', () => {
+  assert.equal(O.otherStyle({ otherKind: 'localCommand' }), 'line');
+  assert.equal(O.otherStyle({ otherKind: 'promptBlocked' }), 'blocked');
+  assert.deepEqual(O.blockedPrompt({ text: BLOCKED, title: 'A UserPromptSubmit hook blocked this message: The message names a key' }),
+    { reason: 'The message names a key', source: 'UserPromptSubmit · ~/.claude/hooks/no-secrets.sh' });
+  const two = 'UserPromptSubmit operation blocked by hook:\n  [a.sh]: first\n  [b.sh]: second';
+  assert.deepEqual(O.blockedPrompt({ text: two }), { reason: '[a.sh]: first\n  [b.sh]: second', source: 'UserPromptSubmit' }, 'two scripts keep their names in the reason');
+  assert.deepEqual(O.blockedPrompt({ text: '', title: 'A UserPromptSubmit hook blocked this message: no tokens' }), { reason: 'no tokens', source: '' });
+  assert.deepEqual(O.blockedPrompt({ text: '', title: 'A UserPromptSubmit hook blocked this message.' }), { reason: '', source: '' });
+  assert.match(PAGE, /`A hook blocked the prompt\$\{b\.reason \? `: \$\{b\.reason\}` : ''\}`/);
+  assert.match(CSS, /\.notice\.level-local \{[^}]*color: var\(--muted\);/);
+  assert.match(CSS, /\.notice\.level-warning \.blocked-source \{/);
+});
+
+test('the message a hook blocked goes back into the message box, once the page is up', async () => {
+  const listeners = new Set();
+  const conversation = { engine: 'claude', on(fn) { listeners.add(fn); return () => listeners.delete(fn); }, send() {}, abort() {}, setModel: async () => {}, dispose() {},
+    attachments: () => ({ images: false, files: false, selection: false }) };
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => true });
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  const fire = (ev) => { for (const fn of [...listeners]) fn(ev); };
+  fire({ type: 'other', kind: 'promptBlocked', id: 'blocked:u1', title: 'A UserPromptSubmit hook blocked this message: The message names a key', text: BLOCKED,
+    detail: { reason: 'The message names a key', prompt: 'deploy with key AKIA' }, status: 'failed', at: 5 });
+  fire({ type: 'other', kind: 'localCommand', id: 'local:u2', title: 'Set model to Haiku', text: 'Set model to Haiku', status: 'done', at: 6 });
+  await settle();
+  assert.deepEqual(panel.posted.filter((m) => m.type === 'draft').map((m) => m.text), ['deploy with key AKIA'], 'only the blocked message comes back');
+  chat.dispose();
+});

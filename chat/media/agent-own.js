@@ -84,7 +84,7 @@
   /* How an other row is drawn: 'raw' for raw reasoning, folded as Thinking is; 'plan' for a plan Codex proposes, a card
      of its Markdown; 'review' for the start of a code review, which its end replaces, a line across the log; 'row' for
      any other, a row as a tool call's. */
-  const STYLES = Object.freeze({ reasoning: 'raw', plan: 'plan', enteredReviewMode: 'review', exitedReviewMode: 'review' });
+  const STYLES = Object.freeze({ reasoning: 'raw', plan: 'plan', enteredReviewMode: 'review', exitedReviewMode: 'review', localCommand: 'line', promptBlocked: 'blocked' });
   /* A whole turn's diff that names its files is a card of them ('changes'), as Codex's own page closes a turn. */
   const otherStyle = (item) => (item && item.otherKind === 'turn/diff/updated' && Array.isArray(item.files) && item.files.length ? 'changes'
     : item && item.otherKind === 'forkedFrom' ? 'forked'
@@ -204,6 +204,29 @@
     return { label: target ? `${label}: ${target}` : label, prompt, promptLine: prompt ? `Review prompt: ${line(prompt)}` : '' };
   }
 
+  /* A message a hook stopped before the model saw it (Claude Code's 'promptBlocked'), as Claude Code's panel words it:
+     `reason` what follows "A hook blocked the prompt:", and `source` the hook's event and, when one script blocked it,
+     that script ("UserPromptSubmit · ~/hooks/check.sh"). Read from what the program told the user; without its words,
+     the reason is the row's title after its first colon. */
+  const BLOCKED_HEAD = /^(UserPromptSubmit|UserPromptExpansion) operation blocked by hook:\n\s*(?=\S)/;
+  const BLOCKED_SCRIPT = /^\[((?:[^[\]]|\[[^[\]]*\])*)\]: \s*(?=\S)/;
+  const BLOCKED_PROMPT = /\n\nOriginal prompt: /;
+  function blockedPrompt(item) {
+    const text = String((item && item.text) || '');
+    const head = BLOCKED_HEAD.exec(text);
+    if (!head) {
+      const title = String((item && item.title) || '');
+      const at = title.indexOf(': ');
+      return { reason: at >= 0 ? title.slice(at + 2).trim() : '', source: '' };
+    }
+    const rest = text.slice(head[0].length);
+    const cut = rest.search(BLOCKED_PROMPT);
+    const said = cut < 0 ? rest : rest.slice(0, cut);
+    const script = BLOCKED_SCRIPT.exec(said);
+    const one = !!script && !said.includes(']: ', script[0].length);
+    return { reason: said.slice(one ? script[0].length : 0).trimEnd(), source: one ? `${head[1]} \u00b7 ${script[1]}` : head[1] };
+  }
+
   /* The label of the answer a settled request took, '' when it took one of the common three. */
   function choiceWords(req, choice) {
     const list = choicesOf(req);
@@ -296,5 +319,5 @@
     return lines[0] || 'Image generation failed';
   }
 
-  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, commandEnd, commandFooter, failedCode, callHead, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES };
+  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, commandEnd, commandFooter, failedCode, callHead, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, blockedPrompt, MAX_CHOICES };
 }));
