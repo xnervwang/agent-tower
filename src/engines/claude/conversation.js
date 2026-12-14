@@ -453,7 +453,8 @@ function createConversation(opts) {
   let queueKnown = false, canSendNow = false;
   const queueChanged = () => emit({ type: 'queue', messageIds: [...queuedIds] });
   const unqueue = (uuid) => { if (queuedIds.delete(uuid)) queueChanged(); };
-  const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}`, jobs: createJobs({ dir: () => sessions.homeOf(here()), now }) });
+  const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}`, jobs: createJobs({ dir: () => sessions.homeOf(here()), now }),
+    transcript: (sid) => sessions.transcriptOf(sid, { cwd, env: here() }) });
   /* The figures of each reply (opts.figures): the replies kept, and keeping one. */
   const keptFigures = () => { try { return opts.figures && typeof opts.figures.of === 'function' ? opts.figures.of() : null; } catch (_) { return null; } };
   const keepFigure = (f) => { try { if (opts.figures && typeof opts.figures.keep === 'function') opts.figures.keep(f); } catch (_) { /* not kept */ } };

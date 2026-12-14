@@ -1,0 +1,149 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What a Claude Code subagent's `subagent` events carry besides its steps (src/engines/contract.js): `tokens`, what it
+ * has used so far; `transcript`, the absolute path of its own transcript; and `model`, the model it runs on. mapper.js
+ * learns them from the program's messages (createSubagentData()), history.js from the transcripts (tokensOf(),
+ * modelOf()), and both put them on the events with decorate().
+ *
+ * The program's messages (2.1.346):
+ *   task_started       { task_id, tool_use_id, task_type: 'local_agent', … }: the task id is the subagent's agent id,
+ *                      and its transcript is <session>/subagents/agent-<agent id>.jsonl beside the conversation's own
+ *                      <session>.jsonl (subagentFile()), written from the moment it starts.
+ *   task_progress      { task_id, tool_use_id, usage: { total_tokens, tool_uses, duration_ms }, last_tool_name }, after
+ *                      each of its tool calls; the task_notification of its end has the same usage.
+ *   tool_use_result    of its Agent call: { agentId, resolvedModel }, and totalTokens once one in the foreground ended.
+ *   assistant messages of its own (parent_tool_use_id its call) name the model that answered in message.model.
+ * Its call's input may name a model too, the alias it asked for ("haiku").
+ *
+ * total_tokens is what the subagent's last model call took in and gave out: that call's input_tokens,
+ * cache_creation_input_tokens, cache_read_input_tokens and output_tokens added up (tokensOf()), which is how a replay
+ * works it out from the subagent's transcript. A subagent that ended has the count its end gave: its call's
+ * totalTokens, or the <subagent_tokens> of its task's notice.
+ *
+ * The model named is the one its latest model call answered from, else the one its call resolved to, else the alias
+ * its call asked for: the order in which Claude Code's panel takes them for the subagent's details.
+ */
+const path = require('path');
+
+const AGENT_TOOLS = new Set(['Task', 'Agent']);
+const AGENT_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const MAX_KEPT = 500;
+
+const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+const str = (v) => (typeof v === 'string' ? v.trim() : '');
+
+/* What a model call took in and gave out, from its usage; 0 without one. */
+function tokensOf(usage) {
+  if (!usage || typeof usage !== 'object') return 0;
+  return count(usage.input_tokens) + count(usage.cache_creation_input_tokens) + count(usage.cache_read_input_tokens) + count(usage.output_tokens);
+}
+
+/* The model an assistant message names; '' for a reply the program made up itself (<synthetic>). */
+function modelOf(message) {
+  const m = str(message && message.model);
+  return m === '<synthetic>' ? '' : m;
+}
+
+/* The file of the transcript of subagent `agentId` of the conversation whose transcript is `file`; '' when either is
+   not one. */
+function subagentFile(file, agentId) {
+  const f = String(file || '');
+  if (!f.endsWith('.jsonl') || !AGENT_ID.test(String(agentId || ''))) return '';
+  return path.join(f.slice(0, -'.jsonl'.length), 'subagents', `agent-${agentId}.jsonl`);
+}
+
+/* What is known of one subagent, { tokens, transcript, model, resolved, asked }, as the fields its events carry. */
+function fieldsOf(s) {
+  const out = {};
+  if (!s) return out;
+  if (count(s.tokens)) out.tokens = s.tokens;
+  if (s.transcript) out.transcript = s.transcript;
+  const model = s.model || s.resolved || s.asked;
+  if (model) out.model = model;
+  return out;
+}
+
+/* Puts on each `subagent` event of `events` that carries no step of its own the fields `of(id)` gives for the call
+   that started it; a field the event has already is kept. */
+function decorate(events, of) {
+  for (const ev of events) {
+    if (!ev || ev.type !== 'subagent' || ev.event) continue;
+    const f = of(String(ev.toolId || ev.childId || ''));
+    for (const [k, v] of Object.entries(f || {})) if (ev[k] === undefined) ev[k] = v;
+  }
+  return events;
+}
+
+/*
+ * The subagents of a running conversation, by the id of the call that started each. see(msg) takes in one of the
+ * program's messages and gives the ids of the calls whose subagent's tokens or transcript it changed, which their
+ * events show as they change; its model goes with its next event. fields(id) gives what its events carry.
+ * `transcript()` gives the conversation's own transcript, '' while it is not known; the subagent's is looked for again
+ * at its next message until it is.
+ */
+function createSubagentData({ transcript = () => '' } = {}) {
+  const subs = new Map();
+  const fileOf = (agentId) => {
+    let main = '';
+    try { main = String(transcript() || ''); } catch (_) { main = ''; }
+    return subagentFile(main, agentId);
+  };
+  const add = (id, asked) => {
+    if (subs.has(id)) return;
+    subs.set(id, { agentId: '', transcript: '', tokens: 0, model: '', resolved: '', asked });
+    if (subs.size > MAX_KEPT) subs.delete(subs.keys().next().value);
+  };
+  const shown = (s) => `${s.tokens}\n${s.transcript}`;
+  /* Runs `fn` on the subagent of call `id` and gives [id] when what its events show changed. */
+  const change = (id, fn) => {
+    const s = subs.get(id);
+    if (!s) return [];
+    const before = shown(s);
+    fn(s);
+    if (s.agentId && !s.transcript) s.transcript = fileOf(s.agentId);
+    return shown(s) === before ? [] : [id];
+  };
+  const named = (s, agentId) => { if (!s.agentId && AGENT_ID.test(agentId)) s.agentId = agentId; };
+  const counted = (s, n) => { if (count(n)) s.tokens = n; };
+
+  return {
+    see(msg) {
+      if (!msg || typeof msg !== 'object') return [];
+      if (msg.type === 'assistant') {
+        const m = msg.message || {};
+        for (const b of Array.isArray(m.content) ? m.content : []) {
+          if (b && b.type === 'tool_use' && AGENT_TOOLS.has(b.name) && b.id) add(String(b.id), str(b.input && b.input.model));
+        }
+        const parent = str(msg.parent_tool_use_id);
+        const model = modelOf(m);
+        if (parent && model && subs.has(parent)) subs.get(parent).model = model;
+        return [];
+      }
+      if (msg.type === 'system') {
+        const id = str(msg.tool_use_id);
+        const s = msg.subtype;
+        if (s === 'task_started' && msg.task_type === 'local_agent') return change(id, (x) => named(x, str(msg.task_id)));
+        if (s === 'task_progress' || s === 'task_notification') return change(id, (x) => counted(x, msg.usage && msg.usage.total_tokens));
+        return [];
+      }
+      if (msg.type === 'user') {
+        const r = msg.tool_use_result;
+        const results = msg.message && Array.isArray(msg.message.content) ? msg.message.content.filter((b) => b && b.type === 'tool_result') : [];
+        if (!r || typeof r !== 'object' || results.length !== 1) return [];
+        return change(str(results[0].tool_use_id), (x) => {
+          named(x, str(r.agentId));
+          counted(x, r.totalTokens);
+          if (str(r.resolvedModel)) x.resolved = str(r.resolvedModel);
+        });
+      }
+      return [];
+    },
+    fields: (id) => fieldsOf(subs.get(String(id || ''))),
+  };
+}
+
+module.exports = { createSubagentData, decorate, fieldsOf, tokensOf, modelOf, subagentFile };
