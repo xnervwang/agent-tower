@@ -92,6 +92,38 @@ test("Don't trust, or closing the box, is kept for the window until it is review
   assert.equal(await gate.gate(claudeConversation({ cwd: '/w/other' })), 'declined', 'another folder is asked about on its own');
 });
 
+test('the home folder is asked about once in each window, whatever the engine kept from another window, and its answer counts as trusted', async () => {
+  /* The engine's answers for the home folder: no record, and once a page trusted it, trusted and accepted for the
+     rest of the engine's run (src/engines/claude/trust.js). */
+  const home = () => {
+    const c = claudeConversation({ cwd: '/h', key: '/h' });
+    c.accepted = false;
+    c.folderTrust = async () => ({ directory: '/h', root: '', key: '/h', trusted: c.accepted, accepted: c.accepted, home: true, file: '/h/.claude.json', dialog: DIALOG });
+    c.trustFolder = async () => { c.marked++; c.accepted = true; return { directory: '/h', root: '', key: '/h', home: true, written: false, reason: 'home', trusted: true, accepted: true, dialog: DIALOG }; };
+    return c;
+  };
+  const one = boxes(['Trust folder']);
+  const first = createTrustGate({ vscode: one.vscode });
+  const a = home();
+  assert.deepEqual([await first.gate(a), await first.gate(a), one.asked.length, a.marked], ['trusted', 'trusted', 1, 1],
+    'trusted, though nothing is written, and not asked again in this window');
+  const two = boxes(['Don’t trust']);
+  const second = createTrustGate({ vscode: two.vscode });
+  const b = home();
+  b.accepted = true;
+  assert.deepEqual([await second.gate(b), two.asked.length], ['declined', 1], 'a new window asks again, even while the engine still accepts the folder');
+});
+
+test('the box names the repository the folder is part of from the trust the engine gives, when it gives no words', async () => {
+  const { vscode, asked } = boxes(['Don’t trust']);
+  const gate = createTrustGate({ vscode });
+  const c = claudeConversation({ cwd: '/w/app/src', key: '/w/app' });
+  c.folderTrust = async () => ({ directory: '/w/app/src', root: '/w/app', key: '/w/app', trusted: false, home: false });
+  await gate.gate(c);
+  assert.deepEqual([asked[0].title, asked[0].detail], ['Trust this folder in Claude Code?',
+    '/w/app/src\n\nThis folder is part of the repository at /w/app. Trusting it trusts the whole repository.']);
+});
+
 function setup(conversation, gate) {
   const vscode = createFakeVscode();
   const panel = createFakePanel();

@@ -452,6 +452,16 @@ function createEngineSource(agent, deps) {
     } catch (_) { return true; }
   };
 
+  /* Whether Codex keeps a thread of the conversation, as it says itself (a Codex conversation's hasThread()); undefined
+     when it does not say. */
+  const hasThread = (sessionId) => {
+    try {
+      const c = deps.manager.get ? (deps.manager.get(sessionId) || {}).conversation : null;
+      const v = c && typeof c.hasThread === 'function' ? c.hasThread() : undefined;
+      return typeof v === 'boolean' ? v : undefined;
+    } catch (_) { return undefined; }
+  };
+
   /* Claude Code's crossSessionInbound for a Claude Code conversation (deps.inbound for the checks), '' otherwise. */
   const inboundOf = (sessionId) => {
     if (agent.engine !== 'claude') return '';
@@ -473,7 +483,7 @@ function createEngineSource(agent, deps) {
     const message = !!messages && isMessage(String(text));
     /* A Codex conversation that has had no message yet takes none from another conversation, as Codex's own extension's new tab. */
     const snap = message ? snapshotOf(sessionId) : null;
-    if (snap && codexDeliver.unstarted(agent.engine, snap, () => lastRows.some((r) => String(r.id) === sessionId))) return { outcome: 'notReceived', reason: codexDeliver.NOT_OPEN };
+    if (snap && codexDeliver.unstarted(agent.engine, snap, () => lastRows.some((r) => String(r.id) === sessionId), hasThread(sessionId))) return { outcome: 'notReceived', reason: codexDeliver.NOT_OPEN };
     const inbound = message ? inboundOf(sessionId) : '';
     if (inbound === 'refuse') return { outcome: 'notReceived', reason: REFUSED };
     const own = answer && agent.engine === 'claude' && !isMessage(String(text)) && !supervisorLine.senderOf(String(text)) && !isNotice(String(text));
