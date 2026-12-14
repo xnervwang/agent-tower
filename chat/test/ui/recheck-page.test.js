@@ -123,6 +123,19 @@ test("a subagent's details are laid out as the Claude Code panel's: its tokens w
   assert.deepEqual([C.tokenText({ tokens: 11900 }), C.tokenText({ tokens: 950 }), C.tokenText({})], ['11.9k tokens', '950 tokens', '']);
 });
 
+test("a reply's figures name the model the reply itself came from, as Claude Code Plus does, not the alias the user picked", () => {
+  const vm = require('../../src/ui/view-model');
+  const run = (usage) => {
+    const s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/sonnet', effort: 'medium' },
+      { type: 'text', delta: 'hi', at: 1000 }, { type: 'usage', input: 10, output: 5, contextUsed: 15, contextWindow: 1000, costUsd: 0.1, ...usage },
+      { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 2000 }], vm.initialState(), 2000);
+    const f = s.items.find((it) => it.kind === 'figures');
+    return [f.text, f.modelId];
+  };
+  assert.deepEqual(run({ model: 'claude-sonnet-5-5' }), ['1s · ctx 2% · cost $0.100 · sonnet-5-5 medium', 'claude-sonnet-5-5'], 'the reply names its own model');
+  assert.deepEqual(run({}), ['1s · ctx 2% · cost $0.100 · sonnet medium', 'claude/sonnet'], 'without it, the model the turn started with, as before');
+});
+
 test("the agent map carries a subagent's transcript, running and ended, from the engine's events", async () => {
   const listeners = new Set();
   const conv = { on(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; }, send: () => Promise.resolve(), abort() {}, dispose() {} };

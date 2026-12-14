@@ -828,8 +828,9 @@ function endTurn(s, ev, at) {
     contextPct: contextPct(used, turn.contextWindow),
     turnCostUsd: turn.costKnown ? turn.costUsd : null,
     costUsd: s.costKnown ? s.costUsd : null,
-    model: shortModel(turn.modelId),
-    modelId: turn.modelId,
+    /* The model the reply came from, as Claude Code Plus names it, where the agent says; else the one the turn started with. */
+    model: shortModel(turn.replyModel || turn.modelId),
+    modelId: turn.replyModel || turn.modelId,
     effort: turn.effort || '',
     reason: ev.reason || 'endTurn',
   };
@@ -1773,6 +1774,8 @@ function reduce(s, ev, now) {
         && (!s.turn || !s.turn.modelId || s.turn.modelId === s.model.id)) s = { ...s, model: { ...s.model, contextWindow: win, windowFromUsage: true } };
       if (cost != null) s = { ...s, costUsd: s.costUsd + cost, costKnown: true };
       if (s.turn) {
+        /* The model the call itself names, which may differ from the one picked: a picked alias such as "sonnet". */
+        const replied = typeof ev.model === 'string' && ev.model.trim() ? oneLine(ev.model.trim(), 200) : '';
         s = {
           ...s,
           turn: {
@@ -1781,6 +1784,7 @@ function reduce(s, ev, now) {
             contextUsed: used,
             costUsd: s.turn.costUsd + (cost || 0),
             costKnown: s.turn.costKnown || cost != null,
+            ...(replied ? { replyModel: replied } : {}),
           },
         };
       }
