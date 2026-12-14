@@ -295,6 +295,19 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const said = typeof e.describeDeletion === 'function' ? await e.describeDeletion([P, 'not-an-id'], { planDir }) : 'no describeDeletion';
       eq(said, [{ sessionId: P, what: 'the rollout and 1 sub-agent conversation, the work plan, the wake-up (1.5\u00a0KB)' }],
         'Delete... is told what goes: Codex\'s record of the conversation and its sub-agents with their size, and the work plan and wake-up in the folder given');
+      /* The long pastes the chat page kept for it: in its own folder under any working folder's name; a folder that
+         holds something else is not one. */
+      const paste = (work, uuid, more) => { const d = path.join(home, 'scratch', work, P, 'attachments', uuid); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'Pasted text.txt'), 'rows'); if (more) fs.writeFileSync(path.join(d, more), 'x'); };
+      paste('-w', '1ef25744-03f7-4ca3-a72d-58d0949fd8f9');
+      paste('-elsewhere', '2ef25744-03f7-4ca3-a72d-58d0949fd8f9');
+      paste('-w', '3ef25744-03f7-4ca3-a72d-58d0949fd8f9', 'notes.txt');
+      const pasted = await e.describeDeletion([P], { planDir });
+      eq(pasted.map((x) => x.what), ['the rollout and 1 sub-agent conversation, the work plan, the wake-up, 2 pasted texts (1.5\u00a0KB)'],
+        'and the long pastes it was sent, which go with it');
+      fs.rmSync(path.join(home, 'scratch'), { recursive: true, force: true });
+      paste('-w', '1ef25744-03f7-4ca3-a72d-58d0949fd8f9');
+      eq((await e.describeDeletion([P])).map((x) => x.what), ['the rollout and 1 sub-agent conversation, the pasted text (1.5\u00a0KB)'], 'one of them is the pasted text');
+      fs.rmSync(path.join(home, 'scratch'), { recursive: true, force: true });
       locks(lockLine(1, 4801, C));
       const held = typeof e.describeDeletion === 'function' ? await e.describeDeletion([P]) : [];
       unlessWindows('Delete... with a sub-agent open in the terminal interface', () => eq(held.map((x) => x.what),
