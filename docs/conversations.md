@@ -87,7 +87,7 @@ A row's details appear after your pointer rests on it for 600 ms.
 | `A dialog waits for you`, `Asked you a question and stopped`, `Asked you a question and is still working`, `A turn is running`, `Background work is running` | When the row has a dot |
 | `Supervisors: <title> (lead); observing: <title>` | When other conversations supervise it, lead first: `no lead` when it has only observers, and `not open` after a supervisor that no VS Code window shows |
 | `Open in this window`, `Open in the VS Code window "<name>"`, `Runs in <place>` | Where it is open, and where a turn runs |
-| `Worktree: <name>`, `Open in 2 processes at once` | When they apply |
+| `Worktree: <name>`, `Open in 2 processes at once` | When they apply. When its agent names the processes, `Claude Code runs this conversation in 2 processes at once, and what is sent to it can reach any of them:` instead, then a line for each: `pid <pid>, started <date and time>, in <place>`, the place being the window that shows it when Agent Tower runs it |
 | Its agent's badges and extra lines | When its agent adds them |
 
 The details box appears below the row or, if there isn't room, above it. Buttons in the New bar and on each row show their names in a similar box after you hover for 400 ms.
