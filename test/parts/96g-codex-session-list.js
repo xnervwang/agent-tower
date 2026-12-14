@@ -78,8 +78,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   for (const th of fixture.threads) fixture.turns[th.id] = [turn(th.updatedAt - 10, th.updatedAt)];
   fixture.turns[U1] = [turn(1797000290, 1797000300), turn(1797000200, 1797000210)];
   const file = path.join(top, 'threads.json');
-  /* Written whole and then put in place, since the fake app-server may be reading it. */
-  const save = (d) => { fs.writeFileSync(`${file}.new`, JSON.stringify(d)); fs.renameSync(`${file}.new`, file); };
+  /* Written whole and then put in place, since the fake app-server may be reading it: on Windows that can refuse the
+     rename for a moment, so it is put in place as the engine puts its own files (replace-file.js). */
+  const { renameSync } = require(path.join(root, 'src', 'engines', 'codex', 'replace-file.js'));
+  const save = (d) => { fs.writeFileSync(`${file}.new`, JSON.stringify(d)); renameSync(`${file}.new`, file); };
   const load = () => JSON.parse(fs.readFileSync(file, 'utf8'));
   save(fixture);
   const logFile = path.join(top, 'requests.jsonl');
@@ -183,10 +185,14 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       save(d);
       const count = () => requests().filter((q) => q.method === 'thread/list').length;
       const before = count();
-      const listing = engine.listSessions({ folders: [proj] });
+      /* Held with a handler from the start: a listing that fails while the step does other things fails the step, not
+         the whole run. */
+      const listing = engine.listSessions({ folders: [proj] }).then((rows) => ({ rows }), (error) => ({ error }));
       for (let i = 0; i < 500 && count() === before; i++) await wait(10);
       await engine.renameSession(GR, 'Renamed here');
-      const r = byId(await listing).get(GR);
+      const listed = await listing;
+      if (listed.error) throw listed.error;
+      const r = byId(listed.rows).get(GR);
       const d2 = load();
       delete d2.holdList;
       save(d2);

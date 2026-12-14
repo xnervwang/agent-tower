@@ -29,7 +29,7 @@ const NOT_SHOWN = 'nothing in the conversation or the conversation list shows it
 const SERVER_REQUESTS = Object.freeze({
   'item/commandExecution/requestApproval': { in: 'conversation.js', handled: 'a permission event for the command, or for network access when it carries networkApprovalContext; respondPermission() answers it' },
   'item/fileChange/requestApproval': { in: 'conversation.js', handled: 'a permission event for the edit, with its diff when it changes one file' },
-  'item/permissions/requestApproval': { in: 'conversation.js', handled: 'a permission event for the network or file system access it asks for' },
+  'item/permissions/requestApproval': { in: 'conversation.js', handled: 'a permission event for the network or file system access it asks for; one asking for none is answered at once with nothing granted' },
   execCommandApproval: { in: 'conversation.js', handled: 'a permission event for the command, in the first protocol, which some builds still use' },
   applyPatchApproval: { in: 'conversation.js', handled: 'a permission event for the edit, in the first protocol, which some builds still use' },
   'item/tool/requestUserInput': { in: 'conversation.js', handled: 'a question event built from its questions; respondQuestion() answers it' },

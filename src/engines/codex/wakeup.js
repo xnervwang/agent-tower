@@ -51,6 +51,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { hostName } = require('../../agent-host/dirs');
+const replaceFile = require('./replace-file');
 
 const PLAN_FOLDER = 'agent-work-plan-agent-tower';
 const SUFFIX = '.wakeup';
@@ -74,7 +75,7 @@ function readJson(file) {
 /* The temporary name carries the machine as well as the process: two machines sharing the folder can have one id. */
 function writeJson(file, value) {
   const tmp = `${file}.${hostName()}.${process.pid}.tmp`;
-  try { fs.writeFileSync(tmp, JSON.stringify(value)); fs.renameSync(tmp, file); } catch (_) { try { fs.unlinkSync(tmp); } catch (e) { /* gone */ } }
+  try { fs.writeFileSync(tmp, JSON.stringify(value)); replaceFile.renameSync(tmp, file); } catch (_) { try { fs.unlinkSync(tmp); } catch (e) { /* gone */ } }
 }
 
 /* The wake-ups in folder `dir` (only those of `names` when given), as { thread, everyMinutes, prompt, setMs, expiresMs,

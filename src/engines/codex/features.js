@@ -20,6 +20,9 @@
  *                             holders.js holderOfThread gives it, or null when this system cannot name it)
  *   pending(id)               PendingItems of its own for conversation `id`, which pending.js adds to the list it
  *                             sends once a turn is over
+ *   resumeFailed(s, id, err)  thread/resume of `id` on handle `s` failed with `err`: a Promise of an answer to open the
+ *                             conversation with in its place ({ thread, model, reasoningEffort }), or of null
+ *   beforeOpen(s, thread)     a Promise session() waits for before it makes the conversation of `thread`
  *   dispose()                 when the engine is disposed
  * `api` is { ctx, log, server(channel), open, fireSessions(ev), holderOf(id, s), subAgentsOf(s, id), codexHomeOf(s),
  * ownServers(), pick(channel), features, openConfig(s, model), modelOf(s, id) }: open is the Map of this window's open
@@ -52,4 +55,8 @@ module.exports = [
   require('./items'),
   /* A listed conversation waiting for the answer to questions Codex left in a reply. */
   require('./reply-questions'),
+  /* The open conversations that keep the context window Codex loaded them with after the setting changed. */
+  require('./context-window'),
+  /* A sub-agent's conversation opened in its own tab: unloaded when Codex will not resume it, and naming its parent. */
+  require('./subagent-open'),
 ];

@@ -49,7 +49,7 @@
  */
 const fs = require('fs');
 const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf } = require('./mapper');
-const { commandChoicesOf, fileChoicesOf, questionWaitOf } = require('./native');
+const { commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf } = require('./native');
 const { readWhole } = require('./history-read');
 
 /* The approval modes of Codex's own panel, with its words. */
@@ -118,6 +118,11 @@ const DECISION = { allowOnce: 'accept', allowSession: 'acceptForSession', deny: 
 const LEGACY_DENIED = Object.freeze({ denied: Object.freeze({ rejection: 'The user denied this request.' }) });
 const LEGACY_DECISION = { allowOnce: 'approved', allowSession: 'approved_for_session', deny: LEGACY_DENIED };
 const METHOD_NOT_FOUND = -32601;
+/* The question's own-answer box sits in the form as a string property named after the question with this suffix, the
+   way the page draws a choice's box of the user's own (chat/src/ui/view-model.js formFields). Its description is the
+   box's placeholder, Codex's panel's words for an answer of the user's own. */
+const OWN_ANSWER = '_custom';
+const OWN_ANSWER_WORDS = 'No, and tell Codex what to do differently';
 
 const DIFF_FILE_MAX = 2 * 1024 * 1024;
 const readSmall = (file) => (fs.statSync(file).size > DIFF_FILE_MAX ? null : fs.readFileSync(file, 'utf8'));
@@ -622,11 +627,16 @@ function createConversation(opts) {
         const legacy = method === 'execCommandApproval';
         const command = legacy ? (Array.isArray(p.command) ? p.command.join(' ') : String(p.command || '')) : String(p.command || '');
         const network = !legacy && p.networkApprovalContext;
-        /* The choices Codex offers beyond the common three, its rules among them; respondPermission() takes their ids. */
+        /* The choices Codex offers, its rules among them; respondPermission() takes their ids. */
         const choices = legacy ? null : commandChoicesOf(p);
+        /* A host not on the network allowlist, named as Codex's panel names it: with its scheme for a web address. */
+        const host = network ? String(network.host || '') : '';
+        const destination = network && (network.protocol === 'http' || network.protocol === 'https') ? `${network.protocol}://${host}` : host;
         const request = network
-          ? { kind: 'other', tool: 'shell', summary: 'Allow network access', detail: [p.reason, command].filter(Boolean).join('\n') }
-          : { kind: 'command', tool: 'shell', summary: command || 'Run a command', command, ...(p.reason ? { detail: String(p.reason) } : {}) };
+          ? { kind: 'other', tool: 'shell', summary: `Connect to ${destination}`, detail: `${host} isn't on the current network allowlist`,
+            ...permissionWords('network', { destination }, from) }
+          : { kind: 'command', tool: 'shell', summary: command || 'Run a command', command, ...(p.reason ? { detail: String(p.reason) } : {}),
+            ...permissionWords('command', { reason: legacy ? '' : p.reason }, from) };
         if (!legacy && p.cwd) request.cwd = String(p.cwd);
         if (choices) request.choices = choices.map((c) => ({ id: c.id, label: c.label, ...(c.description ? { description: c.description } : {}) }));
         add({ kind: 'permission', tool: 'shell', choices, answerFor: (d) => {
@@ -646,7 +656,7 @@ function createConversation(opts) {
         const root = !legacy && p.grantRoot ? `Codex asks to change any file under ${p.grantRoot} for the rest of the conversation.` : '';
         const detail = [p.reason ? String(p.reason) : '', root].filter(Boolean).join('\n');
         const request = { kind: 'edit', tool: 'apply_patch', summary: paths.length ? `Edit ${paths.join(', ')}` : 'Edit files', ...(paths[0] ? { path: paths[0] } : {}),
-          ...(detail ? { detail } : {}), ...(diff ? { diff } : {}) };
+          ...(detail ? { detail } : {}), ...(diff ? { diff } : {}), ...permissionWords('edit', { count: paths.length }, from) };
         /* The same four answers as a command's: denying can let Codex carry on or stop the turn. */
         const choices = legacy ? null : fileChoicesOf();
         if (choices) request.choices = choices.map((c) => ({ id: c.id, label: c.label, ...(c.description ? { description: c.description } : {}) }));
@@ -663,28 +673,51 @@ function createConversation(opts) {
         const granted = {};
         if (asked.network) granted.network = asked.network;
         if (asked.fileSystem) granted.fileSystem = asked.fileSystem;
-        const request = { kind: 'other', tool: 'permissions', summary: 'Grant more permissions', detail: [p.reason, JSON.stringify(granted)].filter(Boolean).join('\n') };
-        add({ kind: 'permission', tool: 'permissions', answerFor: (d) => (d === 'allowOnce' || d === 'allowSession' ? { permissions: granted, scope: d === 'allowSession' ? 'session' : 'turn' } : { permissions: {}, scope: 'turn' }) },
+        const actions = permissionActionsOf(asked);
+        /* Nothing to grant: Codex's panel answers such a request at once with nothing, rather than ask about it. */
+        if (!actions.length) { resolve({ permissions: {}, scope: 'turn' }); return; }
+        const sentence = actions.join(', ');
+        const request = { kind: 'other', tool: 'permissions', summary: sentence[0].toUpperCase() + sentence.slice(1), ...(p.reason ? { detail: String(p.reason) } : {}),
+          ...permissionWords('permissions', { actions }, from), choices: PERMISSION_CHOICES.map((c) => ({ id: c.id, label: c.label })) };
+        add({ kind: 'permission', tool: 'permissions', choices: PERMISSION_CHOICES, answerFor: (d) => (d === 'allowOnce' || d === 'allowSession' ? { permissions: granted, scope: d === 'allowSession' ? 'session' : 'turn' } : { permissions: {}, scope: 'turn' }) },
           { type: 'permission', requestId: key, request, ...(p.itemId ? { toolId: String(p.itemId) } : {}) });
         return;
       }
       if (method === 'item/tool/requestUserInput') {
-        const questions = Array.isArray(p.questions) ? p.questions : [];
+        const questions = (Array.isArray(p.questions) ? p.questions : []).filter((q) => q && q.id);
         const properties = {};
+        /* A question's options, each with its description, as Codex's panel lists them; with isOther (Codex sets it by
+           default) a box for an answer of the user's own as well, as that panel draws one under the options. */
         for (const q of questions) {
-          if (!q || !q.id) continue;
-          const labels = Array.isArray(q.options) ? q.options.map((o) => o && o.label).filter(Boolean) : [];
-          properties[q.id] = labels.length && !q.isOther
-            ? { type: 'string', enum: labels, title: q.header || q.question, description: q.question }
-            : { type: 'string', title: q.header || q.question, description: q.question };
+          const options = Array.isArray(q.options) ? q.options.filter((o) => o && o.label) : [];
+          const title = q.header || q.question;
+          properties[q.id] = options.length
+            ? { type: 'string', title, description: q.question, oneOf: options.map((o) => ({ const: String(o.label), title: String(o.label),
+              ...(typeof o.description === 'string' && o.description.trim() ? { description: o.description } : {}) })) }
+            : { type: 'string', title, description: q.question };
         }
-        const schema = { type: 'object', properties, required: Object.keys(properties) };
-        const message = questions.map((q) => q && q.question).filter(Boolean).join('\n');
+        const own = new Map();
+        for (const q of questions) {
+          const box = `${q.id}${OWN_ANSWER}`;
+          if (!q.isOther || !properties[q.id].oneOf || properties[box]) continue;
+          properties[box] = { type: 'string', title: properties[q.id].title, description: OWN_ANSWER_WORDS };
+          own.set(q.id, box);
+        }
+        const schema = { type: 'object', properties, required: questions.map((q) => String(q.id)) };
+        const message = questions.map((q) => q.question).filter(Boolean).join('\n');
         const wait = questionWaitOf(method, p);
+        /* Each question answered with the option picked, else the words typed in its own-answer box, as Codex's panel
+           answers; one left empty is left out. */
         add({ kind: 'question', tool: 'question', ...waitOf(wait), answerFor: (action, content) => {
-          if (action !== 'accept' || !content) return { answers: {} };
+          if (action !== 'accept' || !content || typeof content !== 'object') return { answers: {} };
           const answers = {};
-          for (const [k, v] of Object.entries(content)) answers[k] = { answers: (Array.isArray(v) ? v : [v]).map(String) };
+          for (const q of questions) {
+            const v = content[q.id];
+            let picked = (Array.isArray(v) ? v : [v]).filter((x) => x != null && String(x).trim()).map(String);
+            const typed = own.has(q.id) ? String(content[own.get(q.id)] || '').trim() : '';
+            if (!picked.length && typed) picked = [typed];
+            if (picked.length) answers[q.id] = { answers: picked };
+          }
           return { answers };
         } }, { type: 'question', requestId: key, message, schema, ...(p.itemId ? { toolId: String(p.itemId) } : {}), ...questionFields(wait) });
         return;

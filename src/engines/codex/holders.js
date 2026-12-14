@@ -27,6 +27,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { hostName } = require('../../agent-host/dirs');
+const replaceFile = require('./replace-file');
 
 const LOCK_DIR = 'thread-writer-locks';
 const HOSTS_DIR = 'hosts';
@@ -189,7 +190,7 @@ function writeHostRecord(dir, rec, { now = Date.now(), host = '' } = {}) {
   try {
     fs.mkdirSync(folder, { recursive: true });
     fs.writeFileSync(tmp, JSON.stringify({ ...r, host: machineOf(host), at: now }));
-    fs.renameSync(tmp, file);
+    replaceFile.renameSync(tmp, file);
     return true;
   } catch (_) {
     try { fs.unlinkSync(tmp); } catch (_e) { /* not there */ }
