@@ -1458,6 +1458,12 @@
           "scope": "application",
           "markdownDescription": "The context meter in the message box's toolbar: a ring with the share of the context window in use, its details on hover. Off, the toolbar has no meter. Changes take effect at once."
         },
+        "agentTower.chat.scrollToBottomOnSend": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Scroll the chat page to its end when you send a message. Off, the page stays where you are reading. Changes take effect at once."
+        },
         "agentTower.chat.lowContextOutline": {
           "type": "boolean",
           "default": true,

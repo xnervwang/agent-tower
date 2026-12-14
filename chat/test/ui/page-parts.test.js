@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The settings that turn parts of the chat page off (agentTower.chat.timestamps, .turnFigures, .replyDuration,
- * .conversationNavigation, .userMessageEdge, .infoButton, .lowContextOutline, .chimeButton, .contextMeter): the panel names them to the
- * page with the view, the page puts them on its body and chat.css hides each; the chimes follow agentTower.chat.chime;
+ * .conversationNavigation, .userMessageEdge, .infoButton, .lowContextOutline, .chimeButton, .contextMeter, and .scrollToBottomOnSend for
+ * the scroll on sending): the panel names them to the page with the view, the page puts them on its body and chat.css hides each; the chimes follow agentTower.chat.chime;
  * and the work plan's offer and quiet pattern go into every agent's plugin settings.
  */
 const test = require('node:test');
@@ -26,7 +26,7 @@ const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const PROPS = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties));
 const PARTS = ['timestamps', 'turnFigures', 'replyDuration', 'conversationNavigation', 'userMessageEdge', 'infoButton', 'lowContextOutline', 'chimeButton',
-  'contextMeter'];
+  'contextMeter', 'scrollToBottomOnSend'];
 
 test('each part has a setting, on by default, and the extension tells every page again when one changes', () => {
   for (const k of [...PARTS, 'chime']) {
@@ -54,6 +54,10 @@ test('the panel names the parts turned off with the view, and drops what is not 
   assert.deepEqual(posted(() => ['x y', 7, 'infoButton'])[0], { type: 'parts', off: ['infoButton'] });
   assert.deepEqual(posted(() => { throw new Error('no settings'); })[0], { type: 'parts', off: [] });
   assert.deepEqual(posted(null)[0], { type: 'parts', off: [] });
+});
+
+test('scrollToBottomOnSend off leaves the log where it is when a message is sent', () => {
+  assert.match(PAGE, /if \(!\(document\.body\.dataset\.off \|\| ''\)\.split\(' '\)\.includes\('scrollToBottomOnSend'\)\) stick = true;\n  \}\n\n  input\.addEventListener\('keydown'/);
 });
 
 test('the page puts the names on its body, and chat.css hides each part they name', () => {

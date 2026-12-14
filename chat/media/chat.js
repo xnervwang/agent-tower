@@ -6072,7 +6072,8 @@
     closeMenu();
     saveDraft();
     paintSend();
-    stick = true;
+    /* agentTower.chat.scrollToBottomOnSend off leaves the log where it is. */
+    if (!(document.body.dataset.off || '').split(' ').includes('scrollToBottomOnSend')) stick = true;
   }
 
   input.addEventListener('keydown', (e) => {

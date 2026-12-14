@@ -158,10 +158,10 @@ const OTHER_CHAT = /claudeVSCodePanel/;
 const SOUND_KEY = `${brand.prefix}.sound`;
 /* The agent New Conversation starts now (newEngine), for the editor title bar's buttons. */
 const NEW_ENGINE = `${brand.prefix}.newEngine`;
-/* Settings of agentTower.chat that each turn a part of the chat page off; the page is told their names (chat-panel.js
-   postView). */
+/* Settings of agentTower.chat that each turn a part of the chat page off, or its scroll to the end on sending; the page is
+   told their names (chat-panel.js postView). */
 const PAGE_PARTS = Object.freeze(['timestamps', 'turnFigures', 'replyDuration', 'conversationNavigation', 'userMessageEdge', 'infoButton',
-  'lowContextOutline', 'chimeButton', 'contextMeter']);
+  'lowContextOutline', 'chimeButton', 'contextMeter', 'scrollToBottomOnSend']);
 /* The window entry's pageAt is rounded down to this. */
 const PAGE_AT_STEP_MS = 30000;
 /* The newest conversations a reply can link to on OpenCode 2, as many as listSessions() gives by default. */
