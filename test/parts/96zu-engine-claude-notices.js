@@ -217,7 +217,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       eq(seq(evs), ['turnStart', 'userMessage', `line:warning:${said(X, Y)}`, 'text', 'turnEnd'],
         'the refusal the program gives as it starts on the message, before it replays it, is a warning line after the message, as on Claude Code\'s panel; the message of level info is not shown');
       eq(inOrder(evs), true, 'the line comes no earlier than the message, though the time the program gives it is when it began');
-      eq([models(evs), replies(evs), c.getModel()], [[`claude/${Y}`], ['claude-fake-9'], `claude/${Y}`],
+      eq([models(evs), replies(evs), c.getModel()], [[`claude/${Y}`], ['claude/claude-fake-9'], `claude/${Y}`],
         'the turn, its reply and the conversation still name the model the program runs on instead');
       const from = evs.length;
       const refused = await c.setModel('claude/claude-fake-bad').then(() => '', (e) => e.message);
@@ -236,7 +236,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     try {
       const c = await next.session(id, { cwd: t.cwd });
       const replay = await c.history();
-      eq([seq(replay), ids(replay), models(replay), replies(replay)], [seq(live), ids(live), ['claude/claude-fake-9', 'claude/claude-fake-9'], ['claude-fake-9', 'claude-fake-9']],
+      eq([seq(replay), ids(replay), models(replay), replies(replay)], [seq(live), ids(live), ['claude/claude-fake-9', 'claude/claude-fake-9'], ['claude/claude-fake-9', 'claude/claude-fake-9']],
         'the next window, before its program starts, replays the same lines from the transcript, and its turns name the model of their replies without the [1m] mark of the one chosen, a refused switch after the refused start notwithstanding');
     } finally {
       await next.dispose();
