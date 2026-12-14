@@ -45,17 +45,37 @@
  * cost-state row ({ totalCostUSD }) of its transcript, written as its process ends. A session whose record says it
  * still works but that has no process and has not been updated for DEAD_AFTER_MS has died.
  *
- * Stopping. createWork's stoppable(id) says what stopping one of these items stops, a task of the program's own or a
- * `claude --bg` session, and stop.js stops it.
+ * A subagent the program runs in the background can end twice: it hands back while a command it moved to the background
+ * still runs (its task_notification, the program listing that command with the subagent's task as its
+ * parent_task_id), and once the command ends the program starts it again under the same task id (the list names it
+ * again, then a task_started) until a second task_notification, the one with its report. So the end of a subagent that
+ * still has work of its own running in the background waits for that second notice, and a subagent started again after
+ * it ended runs again (a `subagent` event, under its title) until it ends again.
+ *
+ * Detached commands and `claude -p` workers (left-running.js, Linux). Once the program has started (scheduled(), whose
+ * list durableJobs() gives with the conversation's id and folder) the work follows what the conversation started that
+ * runs outside Claude Code's processes: /proc is read soon after each Bash call and every RECHECK_MS while anything is
+ * listed, and each becomes a `background` event (kind 'detached' or 'worker') and a PendingItem.
+ *
+ * The `claude --bg` sessions a conversation started in an earlier process are found again in its transcript as it
+ * starts: a Bash call whose command ran `--bg` and whose result has the program's launch line or hints.
+ *
+ * Stopping. createWork's stoppable(id) says what stopping one of these items stops, a task of the program's own, a
+ * `claude --bg` session, a detached command or a worker, and stop.js stops it.
  */
 const fs = require('fs');
 const path = require('path');
 const { claudeRecordElsewhere } = require('./machine');
+const { createTracker } = require('./left-running');
 
 /* How early the program may run a one-shot prompt, and how long after its time one that did not show is dropped. */
 const EARLY_MS = 90000;
 const STALE_MS = 10 * 60000;
 const DEAD_AFTER_MS = 2 * 60000;
+/* How long a subagent that handed back while its own command ran waits, once that command has ended, to be started
+   again before its end counts. */
+const HOLD_MS = 60000;
+const SELF_MS = 5000;
 /* How long after a session ends its cost is looked for in its transcript. */
 const COST_WAIT_MS = 2 * 60000;
 const MAX_LABEL = 200;
@@ -201,14 +221,70 @@ function alive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return !!(e && e.code === 'EPERM'); }
 }
 
+/* The transcript of session `sessionId` in Claude Code folder `home`, or ''. */
+function transcriptIn(home, sessionId) {
+  const sid = str(sessionId);
+  if (!home || !/^[0-9a-f-]{36}$/i.test(sid)) return '';
+  try {
+    for (const p of fs.readdirSync(path.join(home, 'projects'))) {
+      const f = path.join(home, 'projects', p, `${sid}.jsonl`);
+      if (fs.existsSync(f)) return f;
+    }
+  } catch (_) { /* no projects folder */ }
+  return '';
+}
+
+/* How much of a transcript's end is read for the `claude --bg` sessions it launched. */
+const LAUNCH_BYTES = 8 * 1024 * 1024;
+const LAUNCH_NEEDLES = ['backgrounded · ', 'claude attach ', 'claude logs ', 'claude stop ', '--bg'];
+
+/*
+ * The `claude --bg` sessions transcript `file` says the conversation launched, oldest first: [{ id, toolId }]. A launch is
+ * the result of a Bash call whose command ran `--bg` and that has the program's launch line or its hints (launchesIn);
+ * a result that only prints such a line, a grep of another transcript say, answers a command without `--bg`.
+ */
+function launchesInTranscript(file, { known = () => true, maxBytes = LAUNCH_BYTES } = {}) {
+  let text = '';
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size;
+    const n = Math.min(size, maxBytes);
+    const buf = Buffer.alloc(n);
+    fs.readSync(fd, buf, 0, n, size - n);
+    text = buf.toString('utf8');
+  } catch (_) { return []; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
+  const bg = new Set();
+  const out = [];
+  for (const line of text.split('\n')) {
+    if (!LAUNCH_NEEDLES.some((s) => line.includes(s))) continue;
+    let r;
+    try { r = JSON.parse(line); } catch (_) { continue; }
+    const content = r && r.message && Array.isArray(r.message.content) ? r.message.content : [];
+    for (const b of content) {
+      if (!b) continue;
+      if (b.type === 'tool_use' && b.input && typeof b.input.command === 'string' && /--bg\b/.test(b.input.command)) bg.add(String(b.id));
+      else if (b.type === 'tool_result' && bg.has(String(b.tool_use_id))) {
+        const t = typeof b.content === 'string' ? b.content : Array.isArray(b.content) ? b.content.map((c) => (c && typeof c.text === 'string' ? c.text : '')).join('\n') : '';
+        for (const id of launchesIn(t, { known })) if (!out.some((x) => x.id === id)) out.push({ id, toolId: String(b.tool_use_id) });
+      }
+    }
+  }
+  return out;
+}
+
 /*
  * The `claude --bg` sessions of one conversation, read from the records in `dir()` (the conversation's Claude Code
  * folder). add(id) starts watching one; check() reads the records again and returns a `background` event for each
- * session whose state changed: kind 'session', `id` its job id, `status` 'running' (with its `state`, and `needs` when
- * it waits for an answer) until it has ended, then 'done' with `outcome` ('done', 'failed', 'stopped' or 'died'), its
- * `result`, and `costUsd` once its transcript has it.
+ * session whose state changed: kind 'session', `id` its job id, `status` 'running' (with its `state`, its `detail` while
+ * it works, `needs` when it waits for an answer, and the `tokens` it has used) until it has ended, then 'done' with
+ * `outcome` ('done', 'failed', 'stopped' or 'died'), its `result`, `endedAt`, and `costUsd` once its transcript has it.
+ * Every event has `startedAt` (when the session was created) and `task`, its prompt.
+ *
+ * tracker(sessionId) gives the follower of the conversation's detached commands and workers (left-running.js
+ * createTracker); `track` replaces it, and `transcript` the finding of a session's transcript, for the checks.
  */
-function createJobs({ dir, now = Date.now, isAlive = alive } = {}) {
+function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transcript = transcriptIn } = {}) {
   const home = typeof dir === 'function' ? dir : () => dir;
   const watched = new Map();
   const recordOf = (id) => {
@@ -228,24 +304,20 @@ function createJobs({ dir, now = Date.now, isAlive = alive } = {}) {
   };
   const transcriptOf = (d) => {
     if (typeof d.linkScanPath === 'string' && d.linkScanPath) return d.linkScanPath;
-    const sid = str(d.sessionId);
-    if (!sid) return '';
-    try {
-      for (const p of fs.readdirSync(path.join(home(), 'projects'))) {
-        const f = path.join(home(), 'projects', p, `${sid}.jsonl`);
-        if (fs.existsSync(f)) return f;
-      }
-    } catch (_) { /* no projects folder */ }
-    return '';
+    return transcript(home(), d.sessionId);
   };
   const eventOf = (j) => {
     const ev = { type: 'background', id: j.id, kind: 'session', title: j.title, status: j.ended ? 'done' : 'running', at: now(), state: j.state };
     if (j.toolId) ev.toolId = j.toolId;
+    if (j.startedAt) ev.startedAt = j.startedAt;
+    if (j.task) ev.task = j.task;
+    if (j.detail && !j.ended) ev.detail = j.detail;
     if (j.needs) ev.needs = j.needs;
     if (j.tokens) ev.tokens = j.tokens;
     if (j.ended) {
       ev.outcome = j.outcome;
       if (j.result) ev.result = j.result;
+      if (j.endedAt) ev.endedAt = j.endedAt;
       if (j.costUsd !== null) ev.costUsd = j.costUsd;
     }
     return ev;
@@ -258,11 +330,14 @@ function createJobs({ dir, now = Date.now, isAlive = alive } = {}) {
       j.ended = true; j.outcome = 'died'; j.state = 'died'; j.endedAt = now(); j.costUsd = null;
       return true;
     }
-    const before = JSON.stringify([j.state, j.needs, j.ended, j.costUsd, j.title]);
+    const before = JSON.stringify([j.state, j.needs, j.ended, j.costUsd, j.title, j.tokens, j.detail]);
     j.title = clip(str(d.name) || firstLine(d.intent) || j.title || `claude --bg ${j.id}`);
     j.tokens = num(d.tokens);
+    j.startedAt = time(d.createdAt) || j.startedAt;
+    j.task = cut(str(d.intent));
     if (!j.ended) {
       j.state = str(d.state);
+      j.detail = clip(d.detail, 300);
       j.needs = j.state === 'blocked' ? clip(d.needs, 300) : '';
       const result = d.output && typeof d.output === 'object' ? d.output.result : d.output;
       if (ENDED_STATES.has(j.state)) {
@@ -277,15 +352,28 @@ function createJobs({ dir, now = Date.now, isAlive = alive } = {}) {
       const c = file ? costOf(file) : null;
       if (c !== null) j.costUsd = Math.round(c * 10000) / 10000;
     }
-    return before !== JSON.stringify([j.state, j.needs, j.ended, j.costUsd, j.title]);
+    return before !== JSON.stringify([j.state, j.needs, j.ended, j.costUsd, j.title, j.tokens, j.detail]);
   };
   return {
+    /* The Claude Code folder the records are in. */
+    home: () => home(),
+    /* The follower of conversation `sessionId`'s detached commands and workers. */
+    tracker: (sessionId) => (track ? track(sessionId)
+      : createTracker({ sessionId, home: () => home(), now, transcript: (sid) => transcript(home(), sid) })),
+    /* The sessions conversation `sessionId`'s transcript says it launched, watched from now on: their first events. */
+    fromTranscript(sessionId) {
+      const file = transcript(home(), sessionId);
+      if (!file) return [];
+      const out = [];
+      for (const { id, toolId } of launchesInTranscript(file, { known: (x) => JOB_ID.test(x) && !!recordOf(x) })) { const ev = this.add(id, { toolId }); if (ev) out.push(ev); }
+      return out;
+    },
     known: (id) => JOB_ID.test(id) && !!recordOf(id),
     /* Starts watching job `id`; returns its first event, or null when it is watched already. */
     add(id, { toolId = '', title = '' } = {}) {
       if (!JOB_ID.test(id) || watched.has(id)) return null;
-      const j = { id, toolId, title: clip(title) || `claude --bg ${id}`, state: 'working', needs: '', tokens: 0, ended: false, outcome: '', result: '',
-        costUsd: null, endedAt: 0, addedAt: now() };
+      const j = { id, toolId, title: clip(title) || `claude --bg ${id}`, state: 'working', needs: '', detail: '', task: '', tokens: 0, startedAt: 0, ended: false,
+        outcome: '', result: '', costUsd: null, endedAt: 0, addedAt: now() };
       watched.set(id, j);
       look(j, liveJobs());
       return eventOf(j);
@@ -301,6 +389,8 @@ function createJobs({ dir, now = Date.now, isAlive = alive } = {}) {
     },
     /* The sessions that have not ended. */
     running: () => [...watched.values()].filter((j) => !j.ended),
+    /* Every session watched, oldest first: { id, title, ended, outcome, costUsd }. */
+    sessions: () => [...watched.values()].map((j) => ({ id: j.id, title: j.title, ended: j.ended, outcome: j.outcome, costUsd: j.costUsd })),
     /* Whether session `id` is watched and has not ended. */
     isRunning: (id) => { const j = watched.get(String(id || '')); return !!j && !j.ended; },
     /* Whether check() can still learn something. */
@@ -308,27 +398,88 @@ function createJobs({ dir, now = Date.now, isAlive = alive } = {}) {
   };
 }
 
-/* The durable prompts the session `sessionId` scheduled in project `cwd` (its .claude/scheduled_tasks.json). */
+/*
+ * The durable prompts the session `sessionId` scheduled in project `cwd` (its .claude/scheduled_tasks.json), as the
+ * program starts. The list also names the conversation and its folder (`session`: { id, cwd }), which is how
+ * createWork's scheduled() learns whose work it follows.
+ */
 function durableJobs(cwd, sessionId) {
-  let d;
-  try { d = JSON.parse(fs.readFileSync(path.join(String(cwd || ''), '.claude', 'scheduled_tasks.json'), 'utf8')); } catch (_) { return []; }
+  let d = null;
+  try { d = JSON.parse(fs.readFileSync(path.join(String(cwd || ''), '.claude', 'scheduled_tasks.json'), 'utf8')); } catch (_) { /* none */ }
   const tasks = d && Array.isArray(d.tasks) ? d.tasks : [];
-  return tasks.filter((t) => t && typeof t.id === 'string' && typeof t.cron === 'string' && (!t.createdBySessionId || t.createdBySessionId === sessionId))
-    .map((t) => ({ id: t.id, cron: t.cron, prompt: str(t.prompt), recurring: t.recurring === true, durable: true, createdAt: num(t.createdAt), maxAgeMs: num(t.maxAgeMs) }));
+  const list = tasks.filter((t) => t && typeof t.id === 'string' && typeof t.cron === 'string' && (!t.createdBySessionId || t.createdBySessionId === sessionId))
+    .map((t) => ({ id: t.id, cron: t.cron, prompt: str(t.prompt), recurring: t.recurring === true, durable: true, createdAt: num(t.createdAt), maxAgeMs: num(t.maxAgeMs),
+      firedAt: num(t.lastFiredAt) }));
+  return Object.defineProperty(list, 'session', { value: { id: str(sessionId), cwd: str(cwd) }, enumerable: false });
+}
+
+/* Whether the scheduler lock of project `cwd` (.claude/scheduled_tasks.lock) is held by a process that still runs with
+   the lock's start time: that session delivers the project's durable prompts whose own conversation has ended. */
+function lockHeld(cwd, { proc = '/proc', isAlive = alive } = {}) {
+  let d;
+  try { d = JSON.parse(fs.readFileSync(path.join(String(cwd || ''), '.claude', 'scheduled_tasks.lock'), 'utf8')); } catch (_) { return false; }
+  if (!d || !Number.isInteger(d.pid) || d.pid <= 1 || !isAlive(d.pid)) return false;
+  if (!d.procStart) return true;
+  try {
+    const stat = fs.readFileSync(path.join(proc, String(d.pid), 'stat'), 'utf8');
+    return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19] === String(d.procStart);
+  } catch (_) { return process.platform !== 'linux'; }
 }
 
 /* ---------- the work of one conversation ---------- */
 
+const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /*
  * The mapper feeds it the conversation's tool calls, their results and its system messages, and asks it what is
- * pending. Its answers are AgentEvents (`background`) and, for a subagent whose task ended, { type: 'subagentEnd',
- * toolId, status: 'done' | 'failed' | 'stopped', summary }, which the mapper turns into a `subagent` event.
+ * pending. Its answers are AgentEvents (`background`, and `subagent` for a background subagent started again) and,
+ * for a subagent whose task ended, { type: 'subagentEnd', toolId, title, status: 'done' | 'failed' | 'stopped',
+ * summary }, which the mapper turns into a `subagent` event.
+ *
+ * A scheduled prompt's PendingItem also has its `id`, `prompt`, `cron`, `recurring`, `durable`, `firedAt` (when it last
+ * fired, 0 for never) and `armed`: whether Claude Code will still deliver it, true while the conversation's process runs
+ * and, for a durable one after that, while a session holding its project's scheduler lock runs (lockHeld()).
  */
-function createWork({ now = Date.now, jobs = null } = {}) {
+function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
   const calls = new Map();
   const tasks = new Map();
   const timers = new Map();
   let order = 0;
+  /* The conversation (learnt as its program starts), whether its process runs, and its detached commands and workers. */
+  const session = { id: '', cwd: '' };
+  let running = false;
+  let left = null;
+  /* Events learnt outside a message's handling (the sessions found in the transcript), for the next check(). */
+  const queued = [];
+  /* Whether a process of the conversation runs now by its session record, looked at most every SELF_MS: the program
+     says it has started only to the first scheduled(), and a process started again later says nothing until its first
+     tool call. */
+  let self = { at: -Infinity, live: false };
+  const selfRuns = () => {
+    if (!session.id || !jobs || typeof jobs.home !== 'function') return false;
+    if (now() - self.at < SELF_MS) return self.live;
+    let live = false;
+    try {
+      const dir = path.join(jobs.home(), 'sessions');
+      for (const n of fs.readdirSync(dir).filter((x) => /^\d+\.json$/.test(x))) {
+        let d;
+        try { d = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (_) { continue; }
+        if (d && d.sessionId === session.id && d.kind !== 'bg' && Number.isInteger(d.pid) && alive(d.pid)) { live = true; break; }
+      }
+    } catch (_) { /* no sessions folder */ }
+    self = { at: now(), live };
+    return live;
+  };
+  const learn = (id, cwd) => {
+    if (cwd && !session.cwd) session.cwd = cwd;
+    if (session.id || !SESSION_ID.test(String(id || ''))) return;
+    session.id = String(id);
+    if (jobs && typeof jobs.tracker === 'function') {
+      try { left = jobs.tracker(session.id); } catch (_) { left = null; }
+      if (left) left.kick(0);
+    }
+    if (jobs && typeof jobs.fromTranscript === 'function') { try { queued.push(...jobs.fromTranscript(session.id)); } catch (_) { /* none read */ } }
+  };
 
   const kindOf = (t) => {
     if (AGENT_TYPES.test(t.type)) return 'agent';
@@ -337,10 +488,24 @@ function createWork({ now = Date.now, jobs = null } = {}) {
   };
   const taskOf = (id) => {
     let t = tasks.get(id);
-    if (!t) { t = { taskId: id, toolId: '', tool: '', output: '', type: '', title: '', listed: false, background: false, started: false, ended: false, status: '', order: ++order }; tasks.set(id, t); }
+    if (!t) {
+      t = { taskId: id, toolId: '', tool: '', output: '', type: '', title: '', parent: '', listed: false, background: false, started: false, ended: false, status: '',
+        held: null, order: ++order };
+      tasks.set(id, t);
+    }
     return t;
   };
   const byTool = (toolId) => [...tasks.values()].find((t) => t.toolId === toolId) || null;
+  /* Whether background subagent `t` still has a command of its own running in the background. */
+  const waitsOnOwn = (t) => [...tasks.values()].some((x) => x !== t && x.parent === t.taskId && !x.ended && (x.listed || x.background));
+  /* A background subagent that had ended is started again: it runs until its next end. */
+  const reopen = (t, out) => {
+    if (!t.ended || kindOf(t) !== 'agent') return;
+    t.ended = false;
+    t.started = true;
+    t.held = null;
+    if (t.toolId) out.push({ type: 'subagent', childId: t.toolId, title: t.title || 'Subagent', status: 'running', toolId: t.toolId });
+  };
 
   /* The event that the background task `t` runs, once it is known which tool call it came from. */
   const start = (t, out) => {
@@ -349,16 +514,22 @@ function createWork({ now = Date.now, jobs = null } = {}) {
     if (kindOf(t) === 'agent') return;
     out.push({ type: 'background', id: t.toolId || t.taskId, kind: kindOf(t), title: t.title, status: 'running', at: now(), taskId: t.taskId });
   };
-  const end = (t, status, summary, out) => {
+  const end = (t, status, summary, out, { force = false } = {}) => {
     if (t.ended) return;
+    const outcome = status === 'killed' ? 'stopped' : status || 'completed';
+    /* A subagent that hands back while its own background command runs is started again once that command ends. */
+    if (kindOf(t) === 'agent' && !force && outcome === 'completed' && waitsOnOwn(t)) {
+      if (!t.held || summary) t.held = { status, summary, freeAt: 0 };
+      return;
+    }
     t.ended = true;
+    t.held = null;
     const gone = [...tasks.values()].filter((x) => x.ended);
     for (const x of gone.slice(0, Math.max(0, gone.length - MAX_ENDED))) tasks.delete(x.taskId);
     const was = t.started;
     if (!was && !t.listed) return;
-    const outcome = status === 'killed' ? 'stopped' : status || 'completed';
     if (kindOf(t) === 'agent') {
-      out.push({ type: 'subagentEnd', toolId: t.toolId || t.taskId, status: outcome === 'completed' ? 'done' : outcome === 'failed' ? 'failed' : 'stopped', summary: cut(summary) });
+      out.push({ type: 'subagentEnd', toolId: t.toolId || t.taskId, title: t.title, status: outcome === 'completed' ? 'done' : outcome === 'failed' ? 'failed' : 'stopped', summary: cut(summary) });
       return;
     }
     if (!was) { t.started = true; out.push({ type: 'background', id: t.toolId || t.taskId, kind: kindOf(t), title: t.title, status: 'running', at: now(), taskId: t.taskId }); }
@@ -374,7 +545,7 @@ function createWork({ now = Date.now, jobs = null } = {}) {
   const setTimer = (j) => {
     const prompt = str(j.prompt);
     const t = { id: str(j.id), kind: j.kind, cron: str(j.cron), prompt, label: clip(j.label || firstLine(prompt) || j.cron || 'Scheduled prompt'),
-      until: Math.round(num(j.until)), offset: 0, durable: j.durable === true, expiresAt: num(j.expiresAt) };
+      until: Math.round(num(j.until)), offset: 0, durable: j.durable === true, expiresAt: num(j.expiresAt), firedAt: num(j.firedAt) };
     if (t.kind === 'loop' && t.cron && t.until) { const base = prevCron(t.cron, t.until); t.offset = base ? t.until - base : 0; }
     if (t.kind === 'wakeUp') for (const [k, x] of timers) if (x.kind === 'wakeUp') timers.delete(k);
     timers.set(t.id || `${t.kind}:${t.until}`, t);
@@ -399,7 +570,7 @@ function createWork({ now = Date.now, jobs = null } = {}) {
       const isWake = j.recurring !== true && (was ? was.kind === 'wakeUp' : (!!wake && wake.prompt === str(j.prompt)) || AUTONOMOUS.test(str(j.prompt)));
       const label = was ? was.label : isWake && wake ? wake.label : '';
       setTimer({ id: j.id, kind: j.recurring === true ? 'loop' : isWake ? 'wakeUp' : 'timer', cron: j.cron, prompt: j.prompt, label,
-        until: num(j.nextFireAt), durable: was ? was.durable : j.durable !== false, expiresAt: was ? was.expiresAt : 0 });
+        until: num(j.nextFireAt), durable: was ? was.durable : j.durable !== false, expiresAt: was ? was.expiresAt : 0, firedAt: was ? was.firedAt : 0 });
     }
   };
 
@@ -418,6 +589,7 @@ function createWork({ now = Date.now, jobs = null } = {}) {
   return {
     /* A tool call of the conversation or of one of its subagents. */
     call(id, name, input) {
+      running = true;
       if (!id) return;
       const kept = {};
       for (const k of KEPT_INPUT) if (input && input[k] !== undefined) kept[k] = typeof input[k] === 'string' ? input[k].slice(0, 2000) : input[k];
@@ -429,6 +601,8 @@ function createWork({ now = Date.now, jobs = null } = {}) {
     result(id, { meta = null, text = '', isError = false } = {}) {
       const out = [];
       const call = calls.get(String(id || ''));
+      /* A command may have left something running outside the program, finished or not. */
+      if (call && call.name === 'Bash' && left) left.kick();
       if (!call || isError) return out;
       const r = meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {};
       const input = call.input;
@@ -463,8 +637,11 @@ function createWork({ now = Date.now, jobs = null } = {}) {
     system(msg) {
       const out = [];
       const s = msg && msg.subtype;
+      if (msg) running = true;
+      if (!session.id && msg && msg.session_id) learn(msg.session_id, '');
       if (s === 'task_started' && typeof msg.task_id === 'string') {
         const t = taskOf(msg.task_id);
+        reopen(t, out);
         t.toolId = str(msg.tool_use_id) || t.toolId;
         const call = calls.get(t.toolId);
         if (call) { t.tool = t.tool || call.name; t.output = t.output || call.output; }
@@ -490,13 +667,16 @@ function createWork({ now = Date.now, jobs = null } = {}) {
           if (!x || typeof x.task_id !== 'string') continue;
           listed.add(x.task_id);
           const t = taskOf(x.task_id);
+          if (typeof x.parent_task_id === 'string' && x.parent_task_id) t.parent = x.parent_task_id;
+          if (t.ended && AGENT_TYPES.test(t.type || str(x.task_type))) reopen(t, out);
           if (t.ended) continue;
           t.type = t.type || str(x.task_type);
           t.title = t.title || clip(x.description);
           if (t.listed && !t.started) start(t, out);
           t.listed = true;
         }
-        for (const t of tasks.values()) if (!listed.has(t.taskId) && (t.listed || t.started) && !t.ended) end(t, t.status, '', out);
+        /* A subagent that handed back while its own command runs is left to its next notice. */
+        for (const t of tasks.values()) if (!listed.has(t.taskId) && (t.listed || t.started) && !t.ended && !t.held) end(t, t.status, '', out);
       }
       return out;
     },
@@ -508,8 +688,10 @@ function createWork({ now = Date.now, jobs = null } = {}) {
      * What stopping item `id` stops (stop.js): a task of the program's own in the background, named by the id of its
      * `background` event (its call's id, or its task's id) or, for a subagent, by its call's id, as { kind: 'task',
      * taskId, type } with `type` 'shell', 'monitor' or 'agent'; a `claude --bg` session, named by its job id, as
-     * { kind: 'session', jobId }; null for one that has ended, that runs in the foreground of a turn, or that the
-     * conversation does not have.
+     * { kind: 'session', jobId }; a detached command or a worker, named by the id of its `background` event, as
+     * left-running.js stoppable() gives it ({ kind: 'detached' | 'worker', pid, start, … }), with done() to call once it
+     * is stopped; null for one that has ended, that runs in the foreground of a turn, or that the conversation does not
+     * have.
      */
     stoppable(id) {
       const key = String(id || '');
@@ -517,6 +699,8 @@ function createWork({ now = Date.now, jobs = null } = {}) {
       const t = tasks.get(key) || byTool(key);
       if (t && !t.ended && (t.background || t.listed)) return { kind: 'task', taskId: t.taskId, type: kindOf(t) };
       if (jobs && typeof jobs.isRunning === 'function' && jobs.isRunning(key)) return { kind: 'session', jobId: key };
+      const p = left ? left.stoppable(key) : null;
+      if (p) return { ...p, done: () => left.stopped(key) };
       return null;
     },
 
@@ -531,11 +715,15 @@ function createWork({ now = Date.now, jobs = null } = {}) {
         if (!best || Math.abs(t.until - at) < Math.abs(best[1].until - at)) best = [k, t];
       }
       if (best && best[1].kind === 'timer') timers.delete(best[0]);
-      else if (best) untilOf(best[1], Math.max(at, best[1].until));
+      else if (best) { best[1].firedAt = at; untilOf(best[1], Math.max(at, best[1].until)); }
     },
 
-    /* The durable prompts the program took up again from its project's file as it started. */
+    /* The program has started: `list` is durableJobs()'s, the durable prompts it took up again from its project's file,
+       and it names the conversation, whose detached commands, workers and earlier `claude --bg` sessions are followed
+       from then on. */
     scheduled(list) {
+      running = true;
+      if (list && list.session) learn(list.session.id, list.session.cwd);
       for (const j of Array.isArray(list) ? list : []) {
         if (timers.has(j.id)) continue;
         const at = now();
@@ -543,30 +731,41 @@ function createWork({ now = Date.now, jobs = null } = {}) {
         if (!next) continue;
         const expiresAt = j.recurring && j.maxAgeMs ? (j.createdAt || at) + j.maxAgeMs : 0;
         if (expiresAt && expiresAt <= at) continue;
-        setTimer({ id: j.id, kind: j.recurring ? 'loop' : 'timer', cron: j.cron, prompt: j.prompt, until: next, durable: true, expiresAt });
+        setTimer({ id: j.id, kind: j.recurring ? 'loop' : 'timer', cron: j.cron, prompt: j.prompt, until: next, durable: true, expiresAt, firedAt: j.firedAt });
       }
     },
 
-    /* The process has exited: its tasks and its prompts other than durable ones are gone. */
+    /* The process has exited: its tasks and its prompts other than durable ones are gone. What runs outside it, its
+       detached commands and workers, goes on. */
     ended() {
       const out = [];
-      for (const t of tasks.values()) if (!t.ended) end(t, 'stopped', '', out);
+      running = false;
+      for (const t of tasks.values()) if (!t.ended) end(t, 'stopped', '', out, { force: true });
       for (const [k, t] of timers) if (!t.durable) timers.delete(k);
       return out;
     },
 
-    /* The `claude --bg` sessions' changes, and launches written to the output of a background command since. */
+    /* The `claude --bg` sessions' changes, launches written to the output of a background command since, a subagent
+       left waiting on its own command after that command ended without the subagent being started again, and the
+       detached commands and workers that started or ended. */
     check() {
-      const out = [];
+      const out = queued.splice(0);
       for (const t of tasks.values()) if (!t.ended && t.output) launches(readOutput(t.output), t.toolId, out);
+      for (const t of tasks.values()) {
+        if (!t.held || t.ended) continue;
+        if (waitsOnOwn(t)) { t.held.freeAt = 0; continue; }
+        if (!t.held.freeAt) t.held.freeAt = now();
+        else if (now() - t.held.freeAt > HOLD_MS) end(t, t.held.status, t.held.summary, out, { force: true });
+      }
       if (jobs) out.push(...jobs.check());
+      if (left) out.push(...left.check());
       return out;
     },
 
     /* Whether check() can still learn something. */
     watching() {
-      if (jobs && jobs.watching()) return true;
-      return [...tasks.values()].some((t) => !t.ended && !!t.output);
+      if (queued.length || (jobs && jobs.watching()) || (left && left.watching())) return true;
+      return [...tasks.values()].some((t) => !t.ended && (!!t.output || !!t.held));
     },
 
     /* The PendingItems of src/engines/contract.js, in the order they began; scheduled prompts by when they are due. */
@@ -578,12 +777,20 @@ function createWork({ now = Date.now, jobs = null } = {}) {
         const k = kindOf(t);
         items.push({ kind: k === 'agent' ? 'subagent' : k === 'monitor' ? 'monitor' : 'command', label: t.title || t.taskId });
       }
+      if (left) items.push(...left.pending());
       if (jobs) for (const j of jobs.running()) items.push({ kind: 'subagent', label: j.title });
       const due = [];
+      let lock = null;
       for (const [k, t] of timers) {
         if ((t.expiresAt && t.expiresAt <= at) || (t.kind !== 'loop' && t.until && t.until + STALE_MS < at)) { timers.delete(k); continue; }
         const until = untilOf(t, at);
-        due.push(until ? { kind: t.kind, until, label: t.label } : { kind: t.kind, label: t.label });
+        const item = until ? { kind: t.kind, until, label: t.label } : { kind: t.kind, label: t.label };
+        if (t.kind !== 'wakeUp') {
+          if (lock === null && !running && t.durable) lock = selfRuns() || held(session.cwd);
+          Object.assign(item, { id: t.id, prompt: t.prompt, cron: t.cron, recurring: t.kind === 'loop', durable: t.durable, firedAt: t.firedAt,
+            armed: running || (t.durable && lock === true) });
+        }
+        due.push(item);
       }
       due.sort((a, b) => (a.until || Infinity) - (b.until || Infinity));
       return items.concat(due);
