@@ -156,5 +156,8 @@ module.exports = async ({ eq, root, tmp }) => {
     ], 'a replayed subagent has its transcript where the file is there, its model, and the tokens its end gave or, for one that did not end, what its own transcript\'s last model call used');
     eq(h.filter((e) => e.type === 'subagent' && e.event).some((e) => 'tokens' in e || 'transcript' in e || 'model' in e), false,
       'a replayed subagent\'s steps carry none of these');
+    const times = (id) => h.filter((e) => e.type === 'subagent' && e.childId === id && !e.event).map((e) => `${e.status} ${new Date(e.at).toISOString().slice(14, 16)}`);
+    eq([times('tu-fg'), times('tu-bg'), times('tu-run')], [['running 02', 'done 05'], ['running 02', 'done 07'], ['running 02', 'stopped 08']],
+      'a replayed subagent starts when its call was made and ends when its call\'s result or its task\'s notice came, or with the transcript when it did not end');
   }
 };

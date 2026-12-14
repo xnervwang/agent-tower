@@ -60,8 +60,9 @@
  * `subagent` event carrying the report it handed back before, as the running conversation's does (mapper.js); one the
  * transcript does not end is stopped at its end. Its events other than its steps carry, as a running conversation's do,
  * its transcript where the file is there, its model and its tokens: the count its end gave (its call's totalTokens, the
- * <subagent_tokens> of its task's notice), else what its own transcript's last model call used (subagent-data.js).
- * Records of subagents kept in the main transcript (isSidechain) and
+ * <subagent_tokens> of its task's notice), else what its own transcript's last model call used (subagent-data.js); and
+ * each has the time of the record it comes from (`at`), its call's for its start and its end's for its end, which is
+ * how long the agent map shows it ran. Records of subagents kept in the main transcript (isSidechain) and
  * the ones Claude Code adds for the model only (isMeta) are not part of the conversation shown.
  */
 const fs = require('fs');
@@ -477,6 +478,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   const subData = new Map();
   const dataOf = (id) => { if (!subData.has(id)) subData.set(id, { tokens: 0, transcript: '', model: '', resolved: '', asked: '' }); return subData.get(id); };
   const isFile = (f) => fs.promises.stat(f).then((s) => s.isFile(), () => false);
+  /* When a subagent's event happened, the time of the record it comes from, which the agent map's times go by. */
+  const when = (t) => (t > 0 ? { at: t } : {});
   /* What the result of subagent call `id` says of it, `account` the call's toolUseResult. */
   const fromResult = async (id, account) => {
     if (!account || typeof account !== 'object') return;
@@ -499,7 +502,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     const status = TASK_ENDS[tagOf(text, 'status')] || 'done';
     const result = tagOf(text, 'result');
     const report = reports.get(tagOf(text, 'task-id')) || (result && !REPORT_ELSEWHERE.test(result) ? result : '');
-    const ev = { type: 'subagent', childId: toolId, title: known ? known.title : named[1], status, toolId };
+    const ev = { type: 'subagent', childId: toolId, title: known ? known.title : named[1], status, toolId, ...when(timeOf(r) || lastAt) };
     if (report) ev.summary = report;
     if (status === 'failed' && (report || summary)) ev.error = report || summary;
     const tokens = Number(tagOf(text, 'subagent_tokens'));
@@ -517,7 +520,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   /* `at`: the time of the turn's last record, not of the message that begins the next one. */
   const end = (reason = 'endTurn', at = lastAt) => {
     if (!open) return;
-    for (const [id, c] of callsOpen) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id });
+    for (const [id, c] of callsOpen) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id, ...when(at) });
     callsOpen.clear();
     /* Where the turn's usage event goes, which settle() fills or leaves out. */
     const slot = { type: 'usage' };
@@ -680,7 +683,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
             if (!agents) agents = await subagentsOf(file);
             const title = String(input.description || input.subagent_type || 'Subagent');
             const id = String(b.id);
-            out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id });
+            out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id, ...when(at) });
             const a = agents.get(id);
             callsOpen.set(id, { title, meta: a ? a.meta : null });
             const d = dataOf(id);
@@ -714,7 +717,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           if (single) await fromResult(id, r.toolUseResult);
           const launched = single && r.toolUseResult && typeof r.toolUseResult === 'object' && (r.toolUseResult.status === 'async_launched' || r.toolUseResult.isAsync === true);
           if (launched && b.is_error !== true) inBackground.set(id, { title: c.title });
-          else out.push({ type: 'subagent', childId: id, title: c.title, status: b.is_error === true ? 'failed' : c.meta && c.meta.finished === false ? 'stopped' : 'done', toolId: id });
+          else out.push({ type: 'subagent', childId: id, title: c.title, status: b.is_error === true ? 'failed' : c.meta && c.meta.finished === false ? 'stopped' : 'done', toolId: id, ...when(at) });
         }
       }
     }
@@ -722,7 +725,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   flushCompaction();
   end();
   release();
-  for (const [id, c] of inBackground) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id });
+  for (const [id, c] of inBackground) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id, ...when(lastAt) });
   decorate(out, (id) => fieldsOf(subData.get(id)));
   const recorded = cost && typeof cost.totalCostUSD === 'number' ? cost.totalCostUSD : null;
   const shown = settle(out, ended, { total: carry ? recorded : null, newest: carry, lead: firstAt > 0, from: costFrom, until: carry ? null : recorded, figures, costAt, onNewest });
