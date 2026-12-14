@@ -183,9 +183,10 @@ async function run(t) {
       expect: `The OpenCode lead chat tab. Its title "OpenCode lead" has a crown after it, and no other tab has one. The page shows the user's "Use the supervise_list tool." with a supervise_list tool row and the reply "Listed.", then "Use the supervise_relay tool to pass ${OC}:ses_… this message: Run the docs build." with "Reply with only the word built." on the next line, a supervise_relay tool row and the reply "Passed on.". No error notice.` });
 
     // V4b. With a plan of its own, OpenCode lead's plan bar ends with what it leads and observes: "Leads 1 · Observes 1",
-    // and "Lead 1 · Obs 1" in a bar narrower than 400 pixels. Agent Tower counts these from the stewardsOf() of Claude
-    // Code Plus's source, so a stand-in for it names OpenCode lead as Docs pass's lead and as an observer of a
-    // conversation of its own meanwhile. The stand-in and the plan go again afterwards.
+    // and "Lead 1 · Obs 1" in a bar narrower than 400 pixels. Agent Tower counts these from its own supervisors' table
+    // (src/supervisors/leads.js listOf), so meanwhile the table has OpenCode lead manage, besides Docs pass, which it
+    // leads, a Claude Code conversation that another supervisor leads; a stand-in for Claude Code Plus lists that
+    // conversation. The table, the stand-in and the plan go back afterwards.
     fs.mkdirSync(path.join(t.home, 'own-label-stand-in-plans'), { recursive: true });
     const ownStandIn = await call(`${CORE}
       const lead = { sourceId: 'opencode', sessionId: arg.lead, title: 'OpenCode lead', lead: true, open: true };
@@ -197,6 +198,15 @@ async function run(t) {
       globalThis.__agentTowerChatOwnLabelStandIn = r.registration;
       return { accepted: r.accepted, reason: r.reason || '' };`, { lead: X, docs: Y, other: 'bbbbbbbb-2222-4333-8444-555555555555', dir: path.join(t.home, 'own-label-stand-in-plans') });
     check(!!ownStandIn && ownStandIn.accepted, 'a stand-in for Claude Code Plus that names OpenCode lead as Docs pass\'s lead and as an observer of its own conversation registers with Agent Tower', ownStandIn);
+    const tableFile = path.join(data, 'stewards.json');
+    const tableWas = fs.readFileSync(tableFile, 'utf8');
+    const otherKey = 'claude-code:bbbbbbbb-2222-4333-8444-555555555555', otherLead = 'claude-code:cccccccc-3333-4444-8555-666666666666';
+    const putTable = (text) => { fs.writeFileSync(`${tableFile}.tmp`, text); fs.renameSync(`${tableFile}.tmp`, tableFile); };
+    putTable(JSON.stringify({ version: 5,
+      stewards: { [leadKey]: { manages: [docsKey, otherKey], at: Date.now(), title: 'OpenCode lead', names: { [docsKey]: 'Docs pass', [otherKey]: 'Release notes' },
+        paths: { [docsKey]: path.join(plans, `${Y}.json`) } },
+      [otherLead]: { manages: [otherKey], at: Date.now(), title: 'Release lead', names: { [otherKey]: 'Release notes' }, paths: {} } },
+      leads: { [docsKey]: { lead: leadKey, term: 1, at: Date.now(), why: 'first' }, [otherKey]: { lead: otherLead, term: 1, at: Date.now(), why: 'first' } }, tickets: {} }));
     const ownPlan = path.join(plans, `${X}.json`);
     fs.mkdirSync(plans, { recursive: true });
     fs.writeFileSync(ownPlan, JSON.stringify({ format: 1, nodes: [{ title: 'Watch the docs pass', state: 'doing' }] }));
@@ -237,6 +247,7 @@ async function run(t) {
       expect: 'The same plan bar as wide as the box: "Plan" in English and the play bubble with "1" at the left; at the right, a solid amber pill with a question mark and "1 待你定" in dark words, then the compass and "监督 1 · 旁观 1" in the light grey capsule, then an arrow. The Chinese characters are drawn as characters, not boxes, and neither pill is cut off.' });
     await setLang(langWas);
     await call('const r = globalThis.__agentTowerChatOwnLabelStandIn; if (r) r.dispose(); globalThis.__agentTowerChatOwnLabelStandIn = null; return true;').catch(() => {});
+    putTable(tableWas);
     fs.rmSync(ownPlan, { force: true });
 
     // V5. How Docs pass draws the message.
