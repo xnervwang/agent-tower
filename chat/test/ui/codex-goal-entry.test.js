@@ -101,6 +101,34 @@ test('opening a conversation whose goal is paused asks Resume paused goal? once;
   } finally { chat.dispose(); }
 });
 
+test('a goal read only after the page opened is asked about when it is paused; one paused while the page is open is not', async () => {
+  const late = setup(null, { info: undefined });
+  try {
+    late.panel.fromPage({ type: 'ready' });
+    await settle();
+    late.conv.emit({ type: 'goal', goal: goal('paused') });
+    await until(() => late.asked.length);
+    assert.deepEqual(late.asked, [['Resume paused goal?', ['Resume goal']]], 'the goal the page opened on, read late');
+  } finally { late.chat.dispose(); }
+  const open = setup(goal('active'));
+  try {
+    open.panel.fromPage({ type: 'ready' });
+    await settle();
+    open.conv.emit({ type: 'goal', goal: goal('paused') });
+    await settle(60);
+    assert.deepEqual(open.asked, [], 'paused with the page open, by its bar or by the model');
+  } finally { open.chat.dispose(); }
+  const later = setup(null);
+  try {
+    later.panel.fromPage({ type: 'ready' });
+    await settle();
+    later.conv.emit({ type: 'goal', goal: goal('active') });
+    later.conv.emit({ type: 'goal', goal: goal('paused') });
+    await settle(60);
+    assert.deepEqual(later.asked, [], 'a goal first heard active, then paused');
+  } finally { later.chat.dispose(); }
+});
+
 test('the page has goal mode with Codex\'s words, sends its words as the goal, and marks a message that set one', () => {
   assert.equal(T.GOAL_PLACEHOLDER, 'Describe your goal, define measurable outcomes for best results');
   assert.equal(T.GOAL_SENT, 'Sent as goal');

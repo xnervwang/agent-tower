@@ -633,12 +633,14 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* Applies one AgentEvent or ui.* action and schedules a post. */
   dispatch(ev) {
     if (this.disposed) return;
-    /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it; a paused one may be asked to
-       resume once (askResumeGoal). */
+    /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it. A paused one is asked to
+       resume (askResumeGoal) only as the goal the page opened on, when it was read after the page was ready; a goal
+       paused while the page is open (its bar's Pause, or the model) is not. */
     if (ev && ev.type === 'goal') {
       const g = ev.goal;
       if (g && g.status === 'complete' && typeof this.conversation.clearGoal === 'function') Promise.resolve().then(() => this.conversation.clearGoal()).catch(() => {});
-      else if (g && this.ready) this.askResumeGoal(g);
+      else if (g && this.ready && !this.goalSeen) this.askResumeGoal(g);
+      if (this.ready) this.goalSeen = true;
     }
     /* Codex dropped a message and everything after it (Edit message): so does the page. */
     if (ev && ev.type === 'rewound') {
@@ -1379,7 +1381,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postRecent();
         this.postReadOnly();
         this.postParent();
-        if (typeof this.conversation.setGoal === 'function') Promise.resolve().then(() => (typeof this.conversation.goal === 'function' ? this.conversation.goal() : null)).then((g) => this.askResumeGoal(g), () => {});
+        if (typeof this.conversation.setGoal === 'function') Promise.resolve().then(() => (typeof this.conversation.goal === 'function' ? this.conversation.goal() : null)).then((g) => { if (g) this.goalSeen = true; this.askResumeGoal(g); }, () => {});
         break;
       /* What the page's goal mode (or /goal with its words) sends: the conversation's goal, as Codex's own page sets it. */
       case 'setGoal':
