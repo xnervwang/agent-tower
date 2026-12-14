@@ -372,6 +372,26 @@
   const PENDING_READS = 30;
   const STATUS_WORDS = Object.freeze({ kept: 'Not loaded', failed: 'Failed to load', disabled: 'Disabled' });
   const BUILTIN_ATTENTION = 'Built-in, needs attention';
+  /* The groups of the Built-in tab, in the panel's order, by the category the program gives a built-in plugin (one it
+     does not know goes in Other). */
+  const BUILTIN_GROUPS = Object.freeze({ interface: 'Interface', commands: 'Commands', 'model-input': 'What Claude sees', 'skills-and-agents': 'Skills and agents',
+    notices: 'Notices', background: 'Background', security: 'Security', other: 'Other' });
+  /* A plugin's version as the panel writes it among its facts: none when the program does not know it or it does not
+     read as one, "version" and the first 7 characters of a commit, "v" before one that starts with a number. */
+  function versionText(v) {
+    const s = typeof v === 'string' ? v : '';
+    if (!s || s === 'unknown' || !/^[\w.+-]{1,40}$/.test(s)) return '';
+    if (/^(?=\d*[a-f])[0-9a-f]{12}(-[0-9a-f]{8})?$/.test(s)) return `version ${s.slice(0, 7)}`;
+    return /^\d+\.\d/.test(s) ? `v${s}` : `version ${s}`;
+  }
+  /* Whether the panel names a plugin's scope among its facts: one installed for you, this project or this folder, or
+     by the organization (unless it keeps it on), from a marketplace that has something to install; not one of
+     another project. */
+  function scopeShown(p, otherProject) {
+    const at = p.id.lastIndexOf('@');
+    if (at < 0 || NOT_UNINSTALLED.includes(p.id.slice(at + 1)) || otherProject || !SCOPES[p.scope]) return false;
+    return !(p.scope === 'managed' && p.enabled === true);
+  }
 
   /* ---------- where an available plugin comes from, as the panel links it ---------- */
 
@@ -436,6 +456,14 @@
   function marketRepo(cfg, name, href) {
     const repo = cfg.source === 'github' ? (OWNER_REPO.exec(cfg.repo) || [])[0] : cfg.source === 'git' ? (GITHUB_URL.exec(cfg.url) || [])[1] : undefined;
     return repo && href === `https://github.com/${repo}/tree/main/plugins/${name}` ? repo : undefined;
+  }
+  const MARKET_KINDS = Object.freeze({ github: 'GitHub', git: 'Git', url: 'URL', directory: 'Directory', file: 'File', npm: 'npm' });
+  /* A marketplace's source as the panel's Marketplaces tab names it, from its row of listPlugins() ({ source, path }):
+     "Directory: <path>" and the like, or '' for a kind it does not name. */
+  function marketSource(m) {
+    const where = String(m.path || '');
+    const kind = Object.prototype.hasOwnProperty.call(MARKET_KINDS, m.source) ? MARKET_KINDS[m.source] : '';
+    return kind && where ? `${kind}: ${where}` : '';
   }
   /* A count of installs as the panel writes it. */
   function installsText(n) {
@@ -509,13 +537,17 @@
         uninstallable: WRITE_SCOPES.includes(p.scope) && at > 0 && !NOT_UNINSTALLED.includes(p.id.slice(at + 1)) && !other,
         removable: WRITE_SCOPES.includes(p.scope) && at >= 0 && !NOT_UNINSTALLED.includes(p.id.slice(at + 1)),
         otherProject: other,
-        from: [p.marketplace && !p.builtin ? `from ${bidiSafe(p.marketplace)}` : '', p.version ? `v${bidiSafe(String(p.version).replace(/^v/, ''))}` : '', SCOPES[p.scope] && p.scope !== 'managed' ? SCOPES[p.scope] : ''].filter(Boolean).join(' · '),
+        from: [at >= 0 && !NOT_UNINSTALLED.includes(p.id.slice(at + 1)) && p.marketplace ? `from ${bidiSafe(p.marketplace)}` : '', versionText(p.version),
+          scopeShown(p, other) ? SCOPES[p.scope] : ''].filter(Boolean).join(' · '),
+        group: Object.prototype.hasOwnProperty.call(BUILTIN_GROUPS, p.category) ? p.category : 'other',
         meta: lock ? PLUGIN_LOCKS[lock] : '', summary: bidiSafe(p.summary || ''),
         state, kept, statusText, dot: state === 'kept' || state === 'failed' || attention || (enabled && noteLines.length > 0),
         errors, errorDetails, errorLines: errors.map((e, i) => errorLine(e, errorDetails[i])), noteLines, servers };
     };
     const installed = rows.filter((p) => !p.builtin).filter((p) => hit(p.name, p.displayName, p.marketplace, p.summary)).map(row);
-    const builtin = rows.filter((p) => p.builtin).filter((p) => hit(p.name, p.displayName, p.summary)).map(row);
+    const builtin = rows.filter((p) => p.builtin).filter((p) => hit(p.name, p.displayName, p.summary)).map(row).sort((a, b) => a.name.localeCompare(b.name));
+    /* The Built-in tab as the panel groups it: by the program's category, in the panel's order of groups, by name. */
+    const builtinGroups = Object.entries(BUILTIN_GROUPS).map(([key, title]) => ({ title, rows: builtin.filter((r) => r.group === key) })).filter((g) => g.rows.length > 0);
     /* As the panel lists them above the installed ones: the built-in plugins that are on, or that the organization
        keeps off, and failed to load. */
     const attention = q ? [] : builtin.filter((r) => r.errors.length > 0 && (r.enabled || r.lock === 'off'));
@@ -527,11 +559,11 @@
         ...availableSource(p, markets) }))
       .sort((a, b) => b.count - a.count);
     const marketplaces = markets.filter((m) => m && m.name).filter((m) => hit(m.name, m.path))
-      .map((m) => ({ name: bidiSafe(m.name), source: bidiSafe([m.source, m.path].filter(Boolean).join(' · ')) }));
+      .map((m) => ({ name: bidiSafe(m.name), source: bidiSafe(marketSource(m)) }));
     const all = rows.map(row);
     const pending = live instanceof Map ? [...live].filter(([k, v]) => k.startsWith('plugin:') && v && v.status === 'pending').length
       : all.reduce((n, r) => n + r.servers.filter((s) => s.status === 'pending').length, 0);
-    return { installed, attention, builtin, available, marketplaces, pending,
+    return { installed, attention, builtin, builtinGroups, available, marketplaces, pending,
       counts: { plugins: rows.filter((p) => !p.builtin).length, builtin: rows.filter((p) => p.builtin).length, marketplaces: markets.length } };
   }
   /* The mark the panel puts before a box's title, from its title, message and the labels of its answers: 'failed' where
@@ -543,6 +575,16 @@
     if (has(/^(Run command .*|Remove|Uninstall (for everyone|and delete data))$/)) return 'warning';
     if (ORG_DECIDES.test(`${title} ${message}`)) return 'locked';
     return has(/^(Copy error|Copied|Try again)$/) && !String(title || '').endsWith("isn't loaded") ? 'failed' : '';
+  }
+  /* A box's buttons as the panel's box draws them: its answers then the one that closes it, [{ label, primary, removes }].
+     The answer marked primary is the main one, or the first when none is marked either way, and the close button is when
+     no answer is; one that is not the main one and deletes, removes or uninstalls something is drawn as such. */
+  function boxButtons(actions, closeLabel = 'Cancel') {
+    const marked = actions.some((a) => a.primary !== undefined);
+    const main = (a, i) => (a.primary !== undefined ? a.primary === true : !marked && i === 0);
+    const out = actions.map((a, i) => ({ label: a.label, primary: main(a, i) }));
+    out.push({ label: closeLabel, primary: !out.some((a) => a.primary) });
+    return out.map((a) => ({ ...a, removes: !a.primary && /^(Delete|Remove|Uninstall)\b/.test(a.label) }));
   }
   /*
    * The box a row's load errors open (`row` as pluginTabs() gives it): { title, message, buttons: [{ label, primary,
@@ -1363,10 +1405,14 @@
       box.append(title);
       for (const [i, line] of (b.detail || []).filter(Boolean).entries()) box.append(el('p', `cl-detail${i > 0 ? ' boxed' : ''}`, line));
       if (b.message) box.append(el('p', 'cl-submessage', b.message));
-      const actions = el('div', 'cl-subactions');
-      const anyPrimary = (b.actions || []).some((a) => a.primary !== undefined);
-      (b.actions || []).forEach((a, i) => actions.append(button(`cl-subbutton${a.primary === true || (!anyPrimary && i === 0) ? ' primary' : ''}`, a.label, () => a.run())));
-      actions.append(button(`cl-subbutton${(b.actions || []).some((a, i) => a.primary === true || (!anyPrimary && i === 0)) ? '' : ' primary'}`, b.closeLabel || 'Cancel', () => { plug().box = null; paintDialog(); }));
+      /* As the panel's box has them: a column of answers, side by side when there are two, the one that removes
+         something in red. */
+      const answers = boxButtons(b.actions || [], b.closeLabel || 'Cancel');
+      const actions = el('div', `cl-subactions${answers.length === 2 ? ' halves' : ''}`);
+      answers.forEach((a, i) => {
+        const run = i < (b.actions || []).length ? () => b.actions[i].run() : () => { plug().box = null; paintDialog(); };
+        actions.append(button(`cl-subbutton${a.primary ? ' primary' : ''}${a.removes ? ' removes' : ''}`, a.label, run));
+      });
       box.append(actions);
       cover.append(box);
       return cover;
@@ -1521,8 +1567,10 @@
           const repo = p.scopeFor === a.id ? '' : a.link.repo;
           const line = el('div', 'cl-plugin-from', `${repo ? 'GitHub:' : 'Source:'} `);
           const link = el('a', 'cl-link', `${repo || a.link.href}${repo && a.link.sha ? `\u00a0·\u00a0${a.link.sha}` : ''}`);
-          link.href = '#';
+          /* One link to the address itself, as the panel has it; the browser opens it through the host. */
+          link.href = a.link.href;
           link.title = a.link.href;
+          link.classList.add('cl-source-link');
           link.addEventListener('click', (e) => { e.preventDefault(); if (typeof deps.openLink === 'function') deps.openLink(a.link.href); });
           line.append(link);
           if (a.link.folder) line.append(document.createTextNode(` · ${a.link.folder}`));
@@ -1563,12 +1611,17 @@
         else avail.append(el('p', 'cl-help', 'No other plugins in your marketplaces'));
         out.push(avail);
       } else if (tab === 'builtin') {
-        out.push(t.builtin.length ? list(t.builtin, pluginRow) : el('p', 'cl-help', 'No built-in plugins in this session'));
+        if (!t.builtinGroups.length) out.push(el('p', 'cl-help', 'No built-in plugins in this session'));
+        for (const g of t.builtinGroups) {
+          const sec = section(g.title);
+          sec.append(list(g.rows, pluginRow));
+          out.push(sec);
+        }
       } else {
         out.push(t.marketplaces.length ? list(t.marketplaces, (m) => {
           const li = el('li', 'cl-plugin');
           li.append(el('span', 'cl-plugin-name', m.name));
-          if (m.source) li.append(el('div', 'cl-plugin-from', m.source));
+          if (m.source) li.append(el('div', 'cl-market-source', m.source));
           return li;
         }) : el('p', 'cl-help', 'No marketplaces added'));
         if (d && d.marketplacesError) out.push(el('p', 'cl-help warn', d.marketplacesError));
@@ -1661,5 +1714,5 @@
 
   return { cacheWindow, idleText, agoText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
     autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
-    loadFailedBox, boxCaution, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
+    loadFailedBox, boxCaution, boxButtons, versionText, marketSource, BUILTIN_GROUPS, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
 }));
