@@ -26,6 +26,7 @@ const confirmRequest = require('./confirm-request');
 const setModel = require('./set-model');
 const updateNotice = require('./update-notice');
 const { withChatPages } = require('./chat-pages');
+const sessionHistory = require('./session-history');
 
 const FAMILY = 'agent-tower';
 /*
@@ -234,6 +235,15 @@ function start(context, log, opts = {}) {
     if (Array.isArray(disposables)) disposables.push(sub);
     return sub;
   };
+  /* The chat pages' history list follows the session list's changes once the views are built (src/session-history.js). */
+  const historyChanges = sources.emitter();
+  const listenHistory = (listener, thisArgs, disposables) => {
+    if (typeof listener !== 'function') throw new TypeError('a listener is a function');
+    const d = historyChanges.event(listener, thisArgs);
+    const sub = disposable(() => d.dispose());
+    if (Array.isArray(disposables)) disposables.push(sub);
+    return sub;
+  };
   /* Null in Restricted Mode, where deliver() could not hand anything to a steward either. */
   const stewardQuery = (a, b) => {
     const one = a && typeof a === 'object';
@@ -369,6 +379,7 @@ function start(context, log, opts = {}) {
       if (views && views.sessionList) {
         try { views.sessionList.onDidChangeDeletionDue((e) => { if (!closing) dueChanges.fire(e); }); } catch (_) { /* none told */ }
         try { views.sessionList.onDidChangeTemporary((e) => { if (!closing) tempChanges.fire(Object.freeze({ sourceId: e.sourceId })); }); } catch (_) { /* none told */ }
+        try { views.sessionList.onDidChange(() => { if (!closing) historyChanges.fire(); }); } catch (_) { /* none told */ }
       }
     }
     if (views && typeof views.setActive === 'function') { try { views.setActive(on); } catch (_) { /* drawn next time */ } }
@@ -623,6 +634,24 @@ function start(context, log, opts = {}) {
       if (!id || !ids.length || closing || !views || !views.sessionList || typeof views.sessionList.markUnreadFor !== 'function') return Object.freeze([]);
       try { return Object.freeze((await views.sessionList.markUnreadFor(id, ids)).slice()); } catch (e) { say(`mark unread: ${(e && e.message) || e}`); return Object.freeze([]); }
     },
+    /* For Agent Tower's own chat pages too: their history list. snapshot() gives the rows of this window's session list
+       (src/session-history.js), or null without the views; onDidChange fires when they may differ; open(key, where) does
+       what the row menu's Open in Sidebar or Open in Tab does, and archive(key) what its Archive does. Neither rejects. */
+    sessionHistory: Object.freeze({
+      snapshot() {
+        if (closing || !views || !views.sessionList) return null;
+        try { return sessionHistory.historyOf(views.sessionList); } catch (e) { say(`history list: ${(e && e.message) || e}`); return null; }
+      },
+      onDidChange: listenHistory,
+      async open(key, where) {
+        if (closing || !views || !views.sessionList || typeof key !== 'string' || !key) return 'gone';
+        try { return await views.sessionList.act(where === 'sidebar' ? 'openSidebar' : 'openTab', [key]); } catch (e) { say(`history list: opening: ${(e && e.message) || e}`); return 'failed'; }
+      },
+      async archive(key) {
+        if (closing || !views || !views.sessionList || typeof key !== 'string' || !key) return 'gone';
+        try { return await views.sessionList.act('archive', [key]); } catch (e) { say(`history list: archiving: ${(e && e.message) || e}`); return 'failed'; }
+      },
+    }),
     /* With 'confirmRequest' (src/confirm-request.js). */
     confirmRequest: (sourceId, sessionId, kind, text, details) => confirm(local(sourceId), sessionId, kind, text, details),
     /* With 'planPathOf'. */

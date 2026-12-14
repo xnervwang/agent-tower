@@ -1,0 +1,89 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * sessionHistory, how the history list of Agent Tower's own chat pages reads this window's session list: its rows as
+ * one list, most recently active first, without what the list hides and without archived ones, with what a waiting one
+ * waits for; and opening or archiving a row as the row menu does.
+ */
+const { boot } = require('../boot');
+
+module.exports = async ({ eq, tmp, root, wait }) => {
+  const now = Date.now();
+  const sessions = [
+    { sessionId: 'old', title: 'Old idea', activity: 'stopped', lastActiveAt: now - 3 * 3600e3 },
+    { sessionId: 'run', title: 'Runs tests', activity: 'working', running: true, lastActiveAt: now - 120e3 },
+    { sessionId: 'ask', title: 'Wants a command', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash' }, lastActiveAt: now - 30e3 },
+    { sessionId: 'qst', title: 'Has a question', activity: 'waiting', waitingFor: { kind: 'question' }, lastActiveAt: now - 3600e3 },
+    { sessionId: 'bg', title: 'Background helper', kind: 'background', parentId: 'run', activity: 'working', running: true, lastActiveAt: now - 10e3 },
+  ].map((s) => Object.assign({ cwd: '/w', running: false, lastReplyAt: s.lastActiveAt }, s));
+  const source = (vscode, opened) => {
+    const ev = new vscode.EventEmitter();
+    return { protocol: 1, id: 'codex', label: 'Codex', features: ['sessions'], onDidChangeSessions: ev.event,
+      listConversations: async () => [], onDidChangeConversations: ev.event,
+      listSessions: async () => ({ sessions, cursor: null }),
+      sessionActions: { open: ['tab', 'sidebar'], create: [], rename: false, delete: false, own: [] },
+      runSessionAction: async (a, ids, args) => { opened.push([a, ids.slice(), args && args.where]); return { results: ids.map((x) => ({ sessionId: x, outcome: 'done' })) }; } };
+  };
+
+  {
+    const b = boot(root, tmp, {});
+    b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file(tmp('ws-history')) }];
+    const opened = [];
+    b.api.registerSource(source(b.vscode, opened));
+    let fired = 0;
+    const sub = b.api.sessionHistory.onDidChange(() => { fired++; });
+    await wait(700);
+    const h = b.api.sessionHistory.snapshot();
+    eq(h.rows.map((r) => r.id), ['ask', 'run', 'qst', 'old'],
+      'the history lists the conversations of the session list, most recently active first, without the background one the list hides');
+    eq([h.total, h.running, h.waiting, h.restricted, h.sources], [4, 1, 2, false, [{ id: 'codex', label: 'Codex' }]],
+      'it counts the conversations it holds, those running and those waiting for the user');
+    const by = Object.fromEntries(h.rows.map((r) => [r.id, r]));
+    eq([by.ask.wait, by.qst.wait, by.run.wait, by.old.wait, by.ask.dot, by.run.dot, by.run.runs, by.ask.needs],
+      ['Needs approval', 'Needs input', '', '', 'red', 'green', true, true],
+      'a row waiting for an approval or an answer says so, in the words of Codex\'s list; the dots are the list\'s');
+    eq([by.old.time, by.qst.time, by.ask.time, by.ask.s, by.ask.chatOpen, by.ask.depth, 'ctx' in by.ask, typeof by.ask.key],
+      ['3h', '1h', 'now', 'codex', true, 0, false, 'string'],
+      'a row has the list\'s relative time, its source, whether the chat pages open it, and only what the history draws');
+    eq(Object.keys(h.logos), ['codex'], 'each source has its logo, or null');
+    eq(fired > 0, true, 'the history follows the list\'s changes');
+
+    opened.length = 0;
+    eq([await b.api.sessionHistory.open(by.old.key, 'sidebar'), await b.api.sessionHistory.open(by.qst.key, 'tab')], ['done', 'done'],
+      'open() opens a row as the row menu does');
+    eq(opened, [['open', ['old'], 'sidebar'], ['open', ['qst'], 'tab']], 'in the sidebar or in a tab, as asked');
+    eq([await b.api.sessionHistory.open('', 'tab'), await b.api.sessionHistory.open(null), opened.length], ['gone', 'gone', 2], 'and nothing without a row');
+
+    await b.api.sessionHistory.archive(by.old.key);
+    await wait(400);
+    const after = b.api.sessionHistory.snapshot();
+    eq([after.rows.map((r) => r.id), after.total], [['ask', 'run', 'qst'], 3], 'an archived conversation leaves the history');
+    sub.dispose();
+    b.close();
+  }
+  {
+    const b = boot(root, tmp, { trusted: false });
+    b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file(tmp('ws-history-ro')) }];
+    b.api.registerSource(source(b.vscode, []));
+    await wait(700);
+    const h = b.api.sessionHistory.snapshot();
+    const row = h && h.rows.find((r) => r.id === 'old');
+    if (row) await b.api.sessionHistory.archive(row.key);
+    await wait(300);
+    const after = b.api.sessionHistory.snapshot();
+    eq([!!h && h.restricted, !!(after && after.rows.some((r) => r.id === 'old'))], [true, true],
+      'in Restricted Mode the history says so, and archiving does nothing');
+    b.close();
+  }
+  {
+    const b = boot(root, tmp, { views: false });
+    eq([b.api.sessionHistory.snapshot(), await b.api.sessionHistory.open('["codex","old"]', 'tab'), await b.api.sessionHistory.archive('["codex","old"]')],
+      [null, 'gone', 'gone'], 'without the views there is no history');
+    eq([Object.isFrozen(b.api.sessionHistory), b.api.features.includes('sessionHistory')], [true, false],
+      'it is for the chat pages, not a feature of the protocol');
+    b.close();
+  }
+};
