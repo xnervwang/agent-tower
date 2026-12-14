@@ -6,8 +6,8 @@
 /*
  * Through extension.js with the window tests' fake backend: the folder a new conversation is started in. With a
  * folder open, every agent's starts there; with none, an OpenCode or Claude Code conversation starts in the home folder
- * and a Codex one is given no folder, which the Codex engine refuses, and the window says so with the words of Codex's
- * own page.
+ * and a Codex one is given no folder, which the Codex engine makes a conversation of that refuses each message, as
+ * Codex's own page does (src/engines/codex/no-folder.js): the window says nothing of a folder as it starts it.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -23,7 +23,7 @@ process.env.AGENT_TOWER_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ne
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
-const { newFolder, NO_FOLDER_OK } = require('../../src/host/new-folder');
+const { newFolder } = require('../../src/host/new-folder');
 test.after(() => extension.deactivate());
 
 const memo = new Map();
@@ -39,17 +39,16 @@ const context = {
 const records = () => { try { return JSON.parse(fs.readFileSync(path.join(process.env.AGENT_TOWER_CHAT_HOME, 'fake-backend.json'), 'utf8')).sessions; } catch (_) { return {}; } };
 process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'na-new-folder-path-'));
 
-test('with no folder open a new Codex conversation is refused with the words of Codex\'s own page, and the others start in the home folder', async () => {
+test('with no folder open a new Codex conversation is not refused as it starts, and the others start in the home folder', async () => {
   extension.activate(context);
   vscode.workspace.workspaceFolders = undefined;
-  /* Only OpenCode is the fake backend here: Codex is its engine, with no codex program on PATH. Given no folder, the
-     engine refuses before it looks for one; given the home folder, it would look for one and fail for want of it. */
+  /* Only OpenCode is the fake backend here: Codex is its engine, with no codex program on PATH, so the new Codex
+     conversation fails for want of codex, as one with a folder would; nothing says a folder is missing before it. */
   const from = control.state.said.length;
   assert.strictEqual(await control.state.handlers['agentTower.chat.newCodexConversation'](), false);
   const said = control.state.said.slice(from);
-  assert.deepStrictEqual(said.map((e) => [e.kind, e.message, e.options && e.options.detail, e.options && e.options.modal]),
-    [['error', 'Unable to send message', 'Please open a folder or workspace to continue', true]]);
-  assert.deepStrictEqual(NO_FOLDER_OK, { title: 'OK', isCloseAffordance: true }, 'its one button is OK, which closes it, so no Cancel is added');
+  assert.ok(said.length > 0 && said.every((e) => !/Unable to send message|open a folder/i.test(`${e.message} ${(e.options && e.options.detail) || ''}`)),
+    JSON.stringify(said.map((e) => e.message)));
   const before = new Set(Object.keys(records()));
   await control.state.handlers['agentTower.chat.newOpenCodeConversation']();
   const id = Object.keys(records()).find((k) => !before.has(k));

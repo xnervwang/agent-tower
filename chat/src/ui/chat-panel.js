@@ -192,6 +192,7 @@ const FLUSH_MS = 16;
 const CHILD_FLUSH_MS = 200;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
+const sendBlocked = require('../host/send-blocked');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
 const { execFile } = require('child_process');
@@ -619,6 +620,8 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('codex-composer.css')}">
 <link rel="stylesheet" href="${media('codex-messages.css')}">
 <link rel="stylesheet" href="${media('codex-chrome.css')}">
+<link rel="stylesheet" href="${media('send-blocked.css')}">
+<link rel="stylesheet" href="${media('resume-failed.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}">
 <div id="middle">
@@ -677,6 +680,8 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <script src="${media('page-extras.js')}"></script>
 <script src="${media('goal-bar.js')}"></script>
 <script src="${media('codex-timeline.js')}"></script>
+<script src="${media('send-blocked.js')}"></script>
+<script src="${media('resume-failed.js')}"></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
@@ -1209,7 +1214,8 @@ ${hl}<script src="${media('kit.js')}"></script>
       implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch,
       cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd, queue: this.takesQueue(),
       editMessage: typeof this.conversation.editMessage === 'function', goal: typeof this.conversation.setGoal === 'function',
-      reviewBranches: this.conversation.engine === 'codex', contextUsage: typeof this.conversation.contextUsage === 'function' });
+      reviewBranches: this.conversation.engine === 'codex', contextUsage: typeof this.conversation.contextUsage === 'function',
+      sendBlock: sendBlocked.blockOf(this.conversation) });
     this.postIdeContext();
   }
 
@@ -1604,7 +1610,12 @@ ${hl}<script src="${media('kit.js')}"></script>
         /* A send the agent refuses comes back as a turn that ended in error (as a Codex sub-agent's does), which is shown. */
         Promise.resolve().then(() => (this.beforeSend ? this.beforeSend() : undefined)).catch(() => {})
           .then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, ide ? { ...extra, ideContext: ide } : extra) : this.conversation.send(text)))
-          .then((r) => { if (r && r.type === 'turnEnd' && r.error && r.error.message) this.showError(new Error(String(r.error.message))); })
+          .then((r) => {
+            /* Refused for want of a folder: the page's dialog, with the words back in the box (src/host/send-blocked.js). */
+            const blocked = sendBlocked.refusedOf(r);
+            if (blocked) { this.post({ type: 'sendBlocked', ...blocked }); this.post({ type: 'draft', text }); return; }
+            if (r && r.type === 'turnEnd' && r.error && r.error.message) this.showError(new Error(String(r.error.message)));
+          })
           .catch((err) => this.showError(err));
         break;
       }

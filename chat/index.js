@@ -61,7 +61,7 @@ const brand = require('./src/brand');
 const paths = require('./src/paths');
 const { createLocks, windowToken } = require('./src/host/locks');
 const { createSessionManager } = require('./src/host/session-manager');
-const { newFolder, NO_FOLDER_OK } = require('./src/host/new-folder');
+const { newFolder } = require('./src/host/new-folder');
 const { createUnsent } = require('./src/host/unsent');
 const { placeChat } = require('./src/host/chat-group');
 const { createBackend } = require('./src/host/backend');
@@ -1436,11 +1436,6 @@ function start(context, log, gate, channel, core) {
     }
     try { s = await making; } catch (e) {
       usedEngine(engine, e);
-      /* Codex starts no conversation without a folder; its own page says so in these words. */
-      if (e && (e.noFolder === true || /Please open a folder or workspace to continue/.test(String(e.message || '')))) {
-        Promise.resolve(vscode.window.showErrorMessage('Unable to send message', { modal: true, detail: 'Please open a folder or workspace to continue' }, NO_FOLDER_OK)).catch(() => {});
-        return '';
-      }
       fail('A new conversation could not be started', e);
       return '';
     }
