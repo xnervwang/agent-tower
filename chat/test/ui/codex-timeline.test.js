@@ -320,3 +320,12 @@ test("View changes opens the turn's files in a Codex Diff tab, each against what
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   assert.match(SRC, /deps\.api\.postMessage\(\{ type: 'openChanges', itemId: entry\.item\.id \}\);\n {6}\}, true\);/, 'View changes is caught before the card opens its own diff');
 });
+
+test("the rows a Codex page draws in Codex's words have their tips drawn over the page, not the browser's", () => {
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /function tip\(node, text\) \{\n {6}if \(!node\) return;\n {6}node\.removeAttribute\('title'\);/);
+  assert.ok((SRC.match(/tip\(entry\.head, entry\.head\.getAttribute\('title'\)/g) || []).length >= 2, "a call's row and an other row move their tips");
+  assert.match(SRC, /document\.addEventListener\('mouseover', \(e\) => \{/);
+  assert.match(CSS, /\.cx-tip \{\n  position: fixed;/);
+  assert.match(PAGE, /parentBar\.querySelector\('\.parent-title'\)\.textContent = p\.title \|\| '';\n {4}if \(CT\) CT\.paintParent\(parentBar\);/, "a sub-agent's tab heads its log with its own name, as Codex's page");
+});

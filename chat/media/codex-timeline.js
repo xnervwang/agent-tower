@@ -584,9 +584,12 @@
     function paintOther(entry, item) {
       if (!entry || !entry.el) return;
       if (entry.detailBox && !otherDetailShown(item)) entry.detailBox.hidden = true;
+      if (entry.head) tip(entry.head, entry.head.getAttribute('title') || entry.head.dataset.tip || '');
+      if (entry.summary) tip(entry.summary, entry.summary.getAttribute('title') || entry.summary.dataset.tip || '');
       const d = dividerOf(item);
       entry.el.classList.toggle('cx-divider', !!d);
       if (!d) { if (entry.cxDivider) entry.cxDivider.hidden = true; return; }
+      if (entry.head) tip(entry.head, '');
       if (!entry.cxDivider) {
         entry.cxDivider = el('div', 'cx-divider-line');
         entry.cxDividerText = el('span', 'cx-divider-text');
@@ -599,8 +602,6 @@
       put(entry.cxDividerText, d.text);
       entry.cxDividerInfo.hidden = !d.tip;
       tip(entry.cxDividerInfo, d.tip);
-      if (entry.head) { entry.head.removeAttribute('title'); }
-      if (entry.summary) entry.summary.removeAttribute('title');
     }
 
     /* ---- requests, in the place of the message box ---- */
@@ -723,6 +724,21 @@
       else if (item.kind === 'compaction') paintCompaction(entry, item);
       else if (item.kind === 'subagent') paintChild(entry, item);
       else if (item.kind === 'tool' && item.child && entry.childC) paintChild(entry, item.child);
+    }
+    /* A sub-agent's tab heads its log with a back arrow and the sub-agent's own name, as Codex's page does; the arrow
+       opens the conversation that started it, which its tip names. */
+    function paintParent(bar) {
+      const node = bar || (typeof document !== 'undefined' ? document.getElementById('parentBar') : null);
+      if (!node || node.hidden) return;
+      const h = head();
+      const own = h && typeof h.title === 'string' ? h.title.trim() : '';
+      const label = node.querySelector('.parent-label');
+      const title = node.querySelector('.parent-title');
+      const back = node.querySelector('.parent-back');
+      if (!own || !title) return;
+      if (label) label.hidden = true;
+      if (title.textContent !== own) { node.dataset.parentTitle = title.textContent; title.textContent = own; }
+      if (back) tip(back, back.getAttribute('title') || back.dataset.tip || '');
     }
     /* The agent map's pill says its words, and what a click does in a tip drawn over the page. */
     function pillTip(node, words) { tip(node, words || ''); }
@@ -1052,6 +1068,7 @@
         else if (e.changes) paintChanges(e);
       }
 
+      paintParent(null);
       /* While a request waits in its place, the message box is put away, as on Codex's page. */
       if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('cx-request-open', !!openRequest());
 
@@ -1070,7 +1087,7 @@
       for (const e of entries) if (e && e.item && e.item.kind === 'tool' && e.item.state === 'running' && e.head) paintTool(e, e.item);
     }
 
-    return { paintTool, paintOther, paintReasoning, paintRequest, paintItem, pillTip, paintTimeline, tick, clockName };
+    return { paintTool, paintOther, paintReasoning, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName };
   }
 
   return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, exploreWords, callWords, clockName, reasoningTitle,

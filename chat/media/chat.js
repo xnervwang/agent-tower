@@ -6801,6 +6801,7 @@
     back.disabled = m.open !== true;
     back.title = `Open the conversation that started this sub-agent${p.title ? `: ${p.title}` : ''}`;
     parentBar.querySelector('.parent-title').textContent = p.title || '';
+    if (CT) CT.paintParent(parentBar);
   }
 
   /* ---------- messages from the extension ---------- */
