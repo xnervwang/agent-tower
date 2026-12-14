@@ -737,6 +737,17 @@
     return { path: p, line, col };
   }
 
+  /* The page opens each of its links itself, through the extension, and prevents the click's default. VS Code's webview
+     also opens a link clicked with the mouse or the keyboard, from a listener on the window, whether or not the page
+     took the click; so a click the page took on a link stops at the document, which every listener of the page's
+     still hears, and the link opens once. */
+  function keepTakenLinks(doc) {
+    doc.addEventListener('click', (e) => {
+      const t = e.target;
+      if (e.defaultPrevented && t && typeof t.closest === 'function' && t.closest('a[href]')) e.stopPropagation();
+    });
+  }
+
   /* The paths a drop of VS Code's own files carries, once each. The list of URIs comes first, else the two JSON lists,
      whose items are URIs or { resource } with a URI or a remote path. */
   function dropPaths(get) {
@@ -1124,7 +1135,7 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf };
 }));
 
 (function () {
@@ -6057,6 +6068,7 @@
     /* The list of your messages closes on a click anywhere else, as a popup does. */
     if (outlineOpen && !outlineEl.contains(e.target) && !navBtn.contains(e.target)) closeOutline();
   });
+  P.keepTakenLinks(document);
 
   /* The open permission request the number keys answer: the oldest one still waiting, if any. */
   function openPermission() {

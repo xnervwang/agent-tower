@@ -52,6 +52,25 @@ test('a web address, another scheme, a place in the page and a malformed link ar
   assert.equal(P.linkFile(`/${'a'.repeat(1100)}`), null, 'a path longer than the extension takes');
 });
 
+test('a click the page took on a link stops at the document, so VS Code\'s webview, listening on the window, does not open the link again', () => {
+  const heard = [];
+  const doc = { addEventListener: (type, fn) => heard.push({ type, fn }) };
+  P.keepTakenLinks(doc);
+  assert.deepEqual(heard.map((l) => l.type), ['click']);
+  const link = { closest: (sel) => (sel === 'a[href]' ? link : null) };
+  const text = { closest: () => null };
+  const click = (target, taken) => {
+    const e = { target, defaultPrevented: taken, stopped: false, stopPropagation() { this.stopped = true; } };
+    heard[0].fn(e);
+    return e.stopped;
+  };
+  assert.equal(click(link, true), true, 'a taken link');
+  assert.equal(click(link, false), false, 'a link the page left alone is VS Code\'s to open');
+  assert.equal(click(text, true), false, 'a taken click elsewhere goes on to the window');
+  assert.equal(click(null, true), false);
+  assert.match(PAGE, /\n\s*P\.keepTakenLinks\(document\);\n/, 'the page puts it on its document');
+});
+
 test('a click on a link to a file posts openFile with its line; any other link goes to openLink', () => {
   assert.match(PAGE, /const to = link\.classList\.contains\('image-link'\) \? null : P\.linkFile\(link\.getAttribute\('href'\)\);\n\s*if \(to\) api\.postMessage\(\{ type: 'openFile', path: to\.path, line: to\.line, col: to\.col \}\);\n\s*else api\.postMessage\(\{ type: 'openLink', href: link\.getAttribute\('href'\) \}\);/);
 });
