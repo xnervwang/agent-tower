@@ -735,11 +735,12 @@ function createEngine(ctx = {}) {
      *                    goes on from the record before the message (conversation.js rewindTo), for a page that names no
      *                    mode
      * Staging changes nothing on disk. For 'code' and 'both' it asks the program for a dry run and resolves
-     * { messageId, tracked, files, insertions, deletions, modes, error? }: `tracked` whether the program has a
+     * { messageId, tracked, files, insertions, deletions, modes, forks?, error? }: `tracked` whether the program has a
      * checkpoint for the message, `files` what the rewind changes (rewind.js filesOf), `insertions` and `deletions` the
      * lines it adds and removes in all, `modes` the modes commit can then take (the code only where files differ from
      * the checkpoint), `error` the program's reason when it has none. For 'conversation' and none it resolves
-     * { messageId, tracked: false, files: [], conversationOnly: true }. A copy is a new conversation when the message is
+     * { messageId, tracked: false, files: [], conversationOnly: true }. `forks` is true for 'both' and 'conversation',
+     * whose commit makes the copy, as Claude Code's panel says. A copy is a new conversation when the message is
      * the first; without a mode the first message is refused. rewindCommit(id, { mode }) carries out the staged rewind,
      * in one of its `modes` given there instead; rewindClear() forgets it.
      */
@@ -752,7 +753,7 @@ function createEngine(ctx = {}) {
       if (!asked && !place.at) throw new EngineError('unsupported', 'The conversation cannot be rewound to before its first message; start a new one instead.');
       if (!asked || asked === 'conversation') {
         staged.set(id, { ...place, mode: asked, modes: asked ? ['conversation'] : [''] });
-        return { messageId: place.before, tracked: false, files: [], conversationOnly: true };
+        return { messageId: place.before, tracked: false, files: [], conversationOnly: true, ...(asked ? { forks: true } : {}) };
       }
       const c = open.get(id) || (await conversationOf(id));
       let answer;
@@ -766,7 +767,7 @@ function createEngine(ctx = {}) {
       const modes = rewind.modesOf(check);
       staged.set(id, { ...place, mode: asked, modes, check });
       return { messageId: place.before, tracked: check.canRewind, files: shown.files, insertions: shown.insertions, deletions: shown.deletions, modes,
-        ...(check.error ? { error: check.error } : {}) };
+        ...(asked === 'both' ? { forks: true } : {}), ...(check.error ? { error: check.error } : {}) };
     },
     rewindCommit: async (id, o = {}) => {
       const s = staged.get(id);
