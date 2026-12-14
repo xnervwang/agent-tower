@@ -1356,8 +1356,9 @@
   /* The supervisors of this conversation, as lower-case `<sourceId>:<sessionId>` keys ('supervisors'). */
   let supKeys = new Set();
   /* The list of the user's messages and the subagent filter, as the user last left them in this page. The filter is
-     'all', 'main' or a subagent's childId (C.savedSubagentView), kept as `hideSubagents` for Main and `subagentView`. */
-  const kept = api.getState() || {};
+     'all', 'main' or a subagent's childId (C.savedSubagentView), kept as `hideSubagents` for Main and `subagentView`.
+     They are this conversation's own, which the sidebar's one saved state keeps apart from the others' (view-state.js). */
+  const kept = window.ViewState ? window.ViewState.own(api.getState(), document.body.dataset.conversation || '') : (api.getState() || {});
   /* The plans Implement this plan? was answered for. */
   const planAnswered = new Set(Array.isArray(kept.planAnswered) ? kept.planAnswered.filter((x) => typeof x === 'string').slice(-50) : []);
   let outlineOpen = kept.outline === true;
@@ -4576,7 +4577,10 @@
 
   /* ---------- the rail, the list of your messages and the subagent filter ---------- */
 
-  function keep(patch) { api.setState({ ...(api.getState() || {}), ...patch }); }
+  function keep(patch) {
+    const st = api.getState() || {};
+    api.setState(window.ViewState ? window.ViewState.put(st, document.body.dataset.conversation || '', patch) : { ...st, ...patch });
+  }
   /* Whether rows carry Focus view's focus-out mark. */
   let focusMarked = false;
   /* Focus view's line of each turn by turn (placeFocusLines), and the turns whose rows a click on it showed. */
@@ -6577,7 +6581,7 @@
     const id = implementBox.dataset.plan || '';
     if (!id) return;
     planAnswered.add(id);
-    api.setState({ ...(api.getState() || {}), planAnswered: [...planAnswered].slice(-50) });
+    keep({ planAnswered: [...planAnswered].slice(-50) });
     if (yes) api.postMessage({ type: 'implementPlan' });
     paintImplement();
   }
