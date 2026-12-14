@@ -1820,7 +1820,7 @@ function start(context, log, gate, channel, core) {
       return r.outcome === 'done';
     }),
     vscode.commands.registerCommand(`${brand.prefix}.showMcpServers`, () => showMcp()),
-    vscode.commands.registerCommand(`${brand.prefix}.showLogs`, () => { channel.show(true); return true; }),
+    vscode.commands.registerCommand(`${brand.prefix}.showLogs`, () => { showHostLog(); channel.show(true); return true; }),
     vscode.commands.registerCommand(`${brand.prefix}.stopBackgroundConversations`, () => background.stopBackground({
       confirm: (text, detail) => { told.push(String(text)); if (told.length > 50) told.shift();
         return Promise.resolve(vscode.window.showWarningMessage(text, { modal: true, detail }, background.STOP)).then((pick) => pick === background.STOP, () => false); },
@@ -1977,6 +1977,17 @@ function start(context, log, gate, channel, core) {
     mcpChannel.appendLine('Add a server with `opencode mcp add` in a terminal, or in OpenCode\'s configuration file.');
     mcpChannel.show(true);
     return text;
+  }
+
+  /* What the conversation host and its engines logged since Show Logs last showed it, the programs' standard error among
+     it, goes into this log before it is shown (src/host/host-log.js). */
+  const hostLog = require('./src/host/host-log').createHostLog({ file: () => path.join(require('../src/agent-host/dirs').dirs().run, 'host.log') });
+  function showHostLog() {
+    if (!backend || !backend.usesHost) return;
+    const lines = hostLog.newLines();
+    if (!lines.length) return;
+    channel.appendLine(`The conversation host's log (${hostLog.file()}), since it was last shown here:`);
+    for (const l of lines) channel.appendLine(`  ${l}`);
   }
 
   /* The Allow and Deny buttons in the title bar of a permission request's diff answer the request and close the

@@ -288,7 +288,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Download Python for Work Plans** | On Windows, downloads Python from python.org for the work plans of OpenCode and Claude Code conversations; on Linux and macOS, where python.org has no such build, says to install Python 3 |
 | **Look for Python Again for Work Plans** | Looks again for the Python that the work plans of OpenCode and Claude Code conversations run on, after you install one |
 | **Show MCP Servers** | Shows the output of `opencode mcp list`, or, when the chat tab in front is a Codex conversation, Codex's MCP servers and their state |
-| **Show Logs** | Opens the **Agent Tower Chat** output channel |
+| **Show Logs** | Opens the **Agent Tower Chat** output channel, with what the conversation host and the agents' programs logged since it was last shown, their error output among it |
 | **Stop Background Conversations** | Stops the conversations running in the background, after asking: [Conversations in the background](#conversations-in-the-background) |
 | **Restart Background Host** | Restarts the background process with the newest Agent Tower installed, while OpenCode keeps running: [Conversations in the background](#conversations-in-the-background) |
 | **Toggle Focus View** | Turns `agentTower.chat.focusView` on or off |
