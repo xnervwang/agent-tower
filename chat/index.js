@@ -2514,6 +2514,10 @@ function start(context, log, gate, channel, core) {
            OpenCode's plugin among them, so the offer of Python is its too while none was found. Codex's plugin has its
            own row: the install, the hooks to trust (src/host/codex-work-plan.js planNotice). */
         onDidChangeHost: hostChanged.event,
+        /* What the conversation host's state file says of each Claude Code and Codex conversation it runs, for the rows
+           no page of this window shows, as for the OpenCode source. */
+        hosted: async (engine) => (inHost ? require('./src/host/host-states').hostConversations({ engine,
+          instancesDir: require('../src/agent-host/dirs').dirs().instances, readStates: require('../src/agent-host/state').readStates }) : []),
         planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
         /* Claude Code's plugin keeps a brief while the token mode gives it the plan and the brief. */
         brief: (engine) => { if (engine !== 'claude') return false; const v = claudePlan.values(); return v.enabled === true && v.brief === true; },
