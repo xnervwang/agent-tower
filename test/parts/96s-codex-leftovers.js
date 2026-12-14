@@ -316,13 +316,13 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const got = page.planInjections(rollout);
     eq([got.count, got.chars, got.sinceCompaction], [2, plan('2 doing').length + plan('3 open').length, true],
       'the plan the plugin gave the model is counted back to the last compaction, and a user\'s own text is not');
-    eq(page.planLine(got, 2000), `added 2 times since the last compaction: ${got.chars} characters, about ${Math.round(got.chars / 4)} tokens, ${Math.round(100 * Math.round(got.chars / 4) / 2000)}% of the 2,000 in context`,
+    eq(page.planLine(got, 2000), `injected 2 times since the last compaction: ${got.chars} characters, about ${Math.round(got.chars / 4)} tokens, ${Math.round(100 * Math.round(got.chars / 4) / 2000)}% of the 2,000 in context`,
       'as the information box says it, with its share of the context');
     const e = createEngine({ channels: () => [channel({ FAKE_CODEX_ROLLOUT: rollout })], env: process.env });
     try {
       const conv = await e.createSession('/w');
       const row = (await conv.info()).find((r) => r.label === 'Work plan');
-      eq(row && row.value.startsWith('added 2 times since the last compaction'), true, 'and the information box of a Codex conversation has that row');
+      eq(row && row.value.startsWith('injected 2 times since the last compaction'), true, 'and the information box of a Codex conversation has that row');
       conv.dispose();
     } finally { await e.dispose(); }
   });

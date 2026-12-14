@@ -41,7 +41,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
       id = conv.id;
       await conv.send('count');
-      eq(row(await conv.info(), 'Context'), '1,200 of 570,000 (0%), compacts at 540,000', 'the box gives the window of the model call Codex reported');
+      eq(row(await conv.info(), 'Context'), '1,200 of 570,000 (0%)', 'the box gives the window of the model call Codex reported');
       conv.dispose();
     } finally { await engine.dispose(); }
 
@@ -55,7 +55,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const u = evs.find((e) => e.type === 'usage') || {};
       eq([u.contextUsed, u.contextWindow, u.compactAt], [250, 570000, 540000],
         'the count Codex sends as it loads the conversation keeps its context in use, with the window Codex works with now rather than the last run\'s');
-      eq(row(await conv.info(), 'Context'), '250 of 570,000 (0%), compacts at 540,000', 'and the box says the same window');
+      eq(row(await conv.info(), 'Context'), '250 of 570,000 (0%)', 'and the box says the same window');
       const m = (await engine.listModels()).find((x) => x.id === 'codex/gpt-test');
       eq(m && m.contextWindow, 570000, 'the model list gives the window Codex was seen working with for the model, opened with the window set for it');
       conv.dispose();
@@ -71,11 +71,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await until(() => evs.some((e) => e.type === 'usage'));
       const u = evs.find((e) => e.type === 'usage') || {};
       eq([u.contextUsed, u.contextWindow, u.compactAt], [250, undefined, undefined], 'a window not known yet is not given at all');
-      eq(row(await conv.info(), 'Context'), '250 of 400,000 (0%), as of its last turn, compacts at 378,947', 'the box gives the last run\'s window, saying it is that');
+      eq(row(await conv.info(), 'Context'), '250 of 400,000 (0%), as of its last turn', 'the box gives the last run\'s window, saying it is that');
       const m = (await engine.listModels()).find((x) => x.id === 'codex/gpt-test');
       eq(m && m.contextWindow, 0, 'nor does the model list');
       await conv.send('count');
-      eq(row(await conv.info(), 'Context'), '1,200 of 665,000 (0%), compacts at 630,000', 'until Codex reports the window in a model call');
+      eq(row(await conv.info(), 'Context'), '1,200 of 665,000 (0%)', 'until Codex reports the window in a model call');
       conv.dispose();
     } finally { await engine.dispose(); }
   });
