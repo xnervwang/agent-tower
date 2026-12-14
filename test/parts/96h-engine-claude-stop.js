@@ -49,6 +49,18 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq([w.stoppable('tu2'), w.stoppable('tu3'), w.stoppable('tu4')],
       [{ kind: 'task', taskId: 'b2', type: 'monitor' }, { kind: 'task', taskId: 'a3', type: 'agent' }, null],
       'a monitor and a subagent in the background (by its call\'s id, the childId of its subagent events) are tasks to stop; a command a turn waits for is not');
+    /* A subagent the turn waits for: the program stops it with stop_task as well (2.1.346). */
+    w.call('tu5', 'Agent', { description: 'Read the logs', prompt: 'Sleep, then say done.' });
+    w.system(sys('task_started', { task_id: 'a5', tool_use_id: 'tu5', description: 'Read the logs', is_backgrounded: false, task_type: 'local_agent' }));
+    const asked = [];
+    const r = await X.stopWork('tu5', { find: (k) => w.stoppable(k), wait: noWait,
+      request: async (sub, fields) => {
+        asked.push([sub, fields]);
+        w.system(sys('task_updated', { task_id: 'a5', patch: { status: 'killed' } }));
+        w.system(sys('task_notification', { task_id: 'a5', tool_use_id: 'tu5', status: 'stopped', summary: 'Read the logs' }));
+      } });
+    eq([asked, r, w.stoppable('tu5')], [[['stop_task', { task_id: 'a5' }]], { ok: true, said: '' }, null],
+      'a subagent in the foreground of a turn is stopped by its call\'s id with stop_task, and once its task has ended there is nothing to stop');
   }
 
   /* A claude --bg session: stoppable by its job id while its record says it runs */

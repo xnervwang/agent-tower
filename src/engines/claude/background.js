@@ -706,14 +706,15 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
      * taskId, type } with `type` 'shell', 'monitor' or 'agent'; a `claude --bg` session, named by its job id, as
      * { kind: 'session', jobId }; a detached command or a worker, named by the id of its `background` event, as
      * left-running.js stoppable() gives it ({ kind: 'detached' | 'worker', pid, start, … }), with done() to call once it
-     * is stopped; null for one that has ended, that runs in the foreground of a turn, or that the conversation does not
-     * have.
+     * is stopped; null for one that has ended, a command that runs in the foreground of a turn, or one that the
+     * conversation does not have. A subagent in the foreground of a turn is a task too, which the program stops with
+     * stop_task as it stops one in the background (2.1.346).
      */
     stoppable(id) {
       const key = String(id || '');
       if (!key) return null;
       const t = tasks.get(key) || byTool(key);
-      if (t && !t.ended && (t.background || t.listed)) return { kind: 'task', taskId: t.taskId, type: kindOf(t) };
+      if (t && !t.ended && t.taskId && (t.background || t.listed || kindOf(t) === 'agent')) return { kind: 'task', taskId: t.taskId, type: kindOf(t) };
       if (jobs && typeof jobs.isRunning === 'function' && jobs.isRunning(key)) return { kind: 'session', jobId: key };
       const p = left ? left.stoppable(key) : null;
       if (p) return { ...p, done: () => left.stopped(key) };
