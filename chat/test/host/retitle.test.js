@@ -31,7 +31,7 @@ function conversation() {
   };
 }
 
-function setup({ open = [A], rename, confirmMs = 200, stored } = {}) {
+function setup({ open = [A], rename, confirmMs = 200, stored, elsewhere } = {}) {
   const plans = fs.mkdtempSync(path.join(os.tmpdir(), 'na-retitle-'));
   const dir = path.join(plans, 'retitle');
   fs.mkdirSync(dir);
@@ -45,6 +45,7 @@ function setup({ open = [A], rename, confirmMs = 200, stored } = {}) {
     rename: rename || (async (id, title) => { renamed.push([id, title, records.read(id) && records.read(id).by]); if (stored) stored[id] = title; }),
     records,
     ...(stored ? { storedTitle: async (id) => (id in stored ? stored[id] : null) } : {}),
+    ...(elsewhere ? { elsewhere } : {}),
     strip: (t) => marks.withoutMarks(t),
     confirmMs,
     pollMs: 60000,
@@ -91,6 +92,19 @@ test('a request whose call this window did not see is refused, and one for a con
   u.ask({ sessionId: B });
   await u.r.take(`${KEY}.json`);
   assert.deepEqual(u.names(), [`${KEY}.json`], 'left for the window that has it open');
+});
+
+test('a request for a conversation another program has open is refused at once by a window that does not have it open', async () => {
+  const t = setup({ open: [A], elsewhere: (id) => (id === B ? 'a terminal' : '') });
+  t.ask({ sessionId: B });
+  await t.r.take(`${KEY}.json`);
+  const a = t.answer();
+  assert.deepEqual([a && a.outcome, /^OpenCode in a terminal has this conversation open and would write its old title back/.test((a && a.reason) || ''), t.renamed],
+    ['refused', true, []]);
+  const u = setup({ open: [A], elsewhere: () => '' });
+  u.ask({ sessionId: B });
+  await u.r.take(`${KEY}.json`);
+  assert.deepEqual(u.names(), [`${KEY}.json`], 'without such a program it is left for the window that has it open');
 });
 
 test('a call of another tool, or with another title, asked or suggest, does not confirm a request', async () => {

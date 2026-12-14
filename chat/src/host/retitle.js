@@ -13,7 +13,9 @@
  *
  * The window that has the conversation open takes its request, and acts on it only after seeing, among the
  * conversation's events, its own set_title call with the same title, `asked` and `suggest`; a request any other process
- * wrote is refused. The title is cleaned of the marks this extension draws and of extra white space, but never
+ * wrote is refused. A window that does not have it open refuses the request at once when its agent's list says another
+ * program has the conversation open (deps.elsewhere), as a terminal's claude does: that process would write its old
+ * title back. The title is cleaned of the marks this extension draws and of extra white space, but never
  * shortened; then title-record.js's rules apply:
  *
  *   asked     the user asked for this rename: the user's latest message typed here (not a supervisor's, not one a plugin
@@ -102,6 +104,8 @@ const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true
  *   rename(id, title)   Promise: renames the conversation, in OpenCode and in this window
  *   records             title-record.js createTitleRecords over the same plans folder
  *   storedTitle(id)     optional: Promise of OpenCode's stored title of the conversation, or null
+ *   elsewhere(id)       optional: where another program has the conversation open, as its agent's list names the place
+ *                       ('a terminal'), or ''
  *   strip(title)        optional: takes the extension's marks off a title
  *   log(line)           optional
  *   now(), pollMs, confirmMs   optional, for tests
@@ -233,12 +237,17 @@ function createRetitles(deps) {
     const dir = folder();
     let body = null;
     try { body = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch (_) { return; }
-    if (!body || body.format !== FORMAT || body.agent !== spec.agent || !openIds().has(body.sessionId)) return;
+    if (!body || body.format !== FORMAT || body.agent !== spec.agent) return;
+    const here = openIds().has(body.sessionId);
+    let where = '';
+    if (!here) { try { where = typeof deps.elsewhere === 'function' ? String(deps.elsewhere(body.sessionId) || '') : ''; } catch (_) { where = ''; } }
+    if (!here && !where) return;
     const claimed = path.join(dir, `${m[1]}.claimed`);
     busy.add(name);
     try {
       try { fs.renameSync(path.join(dir, name), claimed); } catch (_) { return; }
-      const r = await answer(body);
+      const r = here ? await answer(body)
+        : refused(`${spec.agent} in ${where.slice(0, 120)} has this conversation open and would write its old title back; rename it once that process has ended`);
       log(`retitle of ${body.sessionId}: ${r.outcome}${r.reason ? ` (${r.reason})` : ''}`);
       try { writeJson(path.join(dir, `${m[1]}.result.json`), { format: FORMAT, key: m[1], ...r, at: now() }); } catch (e) { log(`writing the retitle answer failed: ${(e && e.message) || e}`); }
       try { fs.unlinkSync(claimed); } catch (_) { /* gone */ }
