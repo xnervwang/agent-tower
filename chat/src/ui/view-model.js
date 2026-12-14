@@ -471,16 +471,31 @@ function figuresText(f, engine) {
 /* The figures over a call's row, as Claude Code Plus writes them over each tool call: the context share, the cost and
    the model with its effort as they stand in the turn (figuresText, by endTurn's rules), without a duration, which the
    row's delay after the message gives. A call takes them when it comes and again with the usage of the reply that made
-   it ('usage', the turn's sinceUsage). '' when there are none. */
+   it ('usage', the turn's sinceUsage). As { callFigures, callFacts }: a Claude Code call before its turn knows the
+   window shows no context, as Claude Code Plus writes no share with no window, and keeps the figures it stood at in
+   `callFacts` for its share once the window is known (callShares); a call of another agent shows its tokens. */
 function callFigures(s) {
   const turn = s.turn;
-  if (!turn) return '';
+  if (!turn) return { callFigures: '', callFacts: null };
   const own = s.engine !== 'claude' || turn.contextUsed != null;
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
-  return figuresText({
+  const facts = {
     durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, turn.contextWindow), costUsd: s.costKnown && own ? s.costUsd : null,
     model: shortModel(turn.replyModel || turn.modelId), effort: turn.effort || '',
-  }, s.engine);
+  };
+  const waits = s.engine === 'claude' && facts.contextPct == null && facts.contextUsed > 0;
+  return { callFigures: figuresText(waits ? { ...facts, contextUsed: 0 } : facts, s.engine), callFacts: waits ? facts : null };
+}
+
+/* The calls of the turn in progress that waited for its window, with their shares of it once it is known. */
+function callShares(s) {
+  const turn = s.turn;
+  if (!turn || !turn.unwindowed || !(turn.contextWindow > 0)) return s;
+  for (const it of s.items) {
+    if (!it || it.kind !== 'tool' || it.turn !== turn.id || !it.callFacts) continue;
+    s = replace(s, it.id, { callFigures: figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, turn.contextWindow) }, s.engine), callFacts: null });
+  }
+  return { ...s, turn: { ...s.turn, unwindowed: false } };
 }
 
 function clip(text, max = MAX_SHOWN) {
@@ -1615,13 +1630,14 @@ function reduce(s, ev, now) {
         state: 'running', result: '', doneAt: null,
         ...(change ? { change } : {}), ...(todos ? { todos } : {}), ...(file ? { file } : {}), ...(prompt != null ? { prompt } : {}),
         ...(described ? { description: described.slice(0, 2000) } : {}),
-        ...(figures ? { callFigures: figures } : {}),
+        ...(figures.callFigures ? { callFigures: figures.callFigures } : {}), ...(figures.callFacts ? { callFacts: figures.callFacts } : {}),
         ...(actions ? { actions } : {}), ...(mcp ? { mcp } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
         /* The namespace of a dynamic tool (Codex's), which tells apart two tools of the same name. */
         ...(typeof ev.namespace === 'string' && ev.namespace ? { namespace: ev.namespace } : {}),
       });
-      return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id] } };
+      return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id],
+        ...(figures.callFacts ? { unwindowed: true } : {}) } };
     }
 
     case 'toolResult': {
@@ -1852,9 +1868,10 @@ function reduce(s, ev, now) {
         const since = s.turn.sinceUsage || [];
         if (since.length) {
           const figures = callFigures(s);
-          for (const id of since) s = replace(s, id, { callFigures: figures });
-          s = { ...s, turn: { ...s.turn, sinceUsage: [] } };
+          for (const id of since) s = replace(s, id, figures);
+          s = { ...s, turn: { ...s.turn, sinceUsage: [], ...(figures.callFacts ? { unwindowed: true } : {}) } };
         }
+        s = callShares(s);
       }
       return s;
     }
