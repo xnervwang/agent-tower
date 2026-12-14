@@ -30,13 +30,14 @@ messages/ folder Agent Tower's windows share and waits for one of them to answer
 rollout. Such a call can wait about a minute, so it runs on its own thread and the other
 tools keep answering.
 
-The six supervise_* tools are for a conversation the user picked as a supervisor in Claude Code Plus's Supervisor panel
+The six supervise_* tools are for a conversation the user picked as a supervisor in Agent Tower's Supervisor panel
 (Agent Tower's docs/protocol.md, "Supervisors in any agent"). Each names its caller by Agent Tower's key for the
 conversation, codex:<thread>. supervise_list prints the conversations the supervisor looks after (steward.py --key <key>
 --list), and supervise_peek prints one conversation's state, plan and latest reply (peeking.peek()); both read files on
 this machine only. The other four hand their request to supervising.py (request_relay and the other request_*
-functions), which puts it in Claude Code Plus's relay folder and waits for one of its windows to answer. Before carrying
-a request out, the window has Agent Tower confirm that this conversation's rollout records the call. All six run on their own threads too.
+functions), which puts it in the supervisors' relay folder and waits for the Agent Tower window that shows this
+conversation to answer. Before carrying a request out, that window confirms that this conversation's rollout records
+the call. All six run on their own threads too.
 """
 import importlib.util
 import json
@@ -187,8 +188,8 @@ TOOLS = [
 ]
 SUPERVISE_KEY = {"type": "string", "description": "The conversation's session id, or its key "
                  "<source id>:<session id>, exactly as supervise_list gives it."}
-SUPERVISE_ANSWER = (" A VS Code window with Claude Code Plus open carries the request out; the answer comes within about "
-                    "15 seconds when no window takes it, at most about %d seconds otherwise.")
+SUPERVISE_ANSWER = (" The VS Code window where Agent Tower shows this conversation carries the request out; the answer "
+                    "comes within about 15 seconds when no window takes it, at most about %d seconds otherwise.")
 TOOLS += [
     {"name": "supervise_list", "description": "List the conversations you look after for the user as their supervisor: "
      "whether you lead or observe each and how each stands now. Load the supervisor skill before acting on one.",
@@ -216,7 +217,7 @@ TOOLS += [
          "asked": {"type": "boolean", "description": "With rename: true only when the user asked for this rename or "
                    "agreed to the title."}}}},
     {"name": "supervise_manage", "description": "When the user asks for it in this conversation, tick a conversation "
-     "for you in Claude Code Plus's Supervisor panel (op take) or untick it (drop), or turn All, including new ones "
+     "for you in Agent Tower's Supervisor panel (op take) or untick it (drop), or turn All, including new ones "
      "(all) or New conversations (new) on or off." + SUPERVISE_ANSWER % 40,
      "annotations": dict(ANNOTATIONS, title="Change the conversations this supervisor looks after"),
      "inputSchema": {"type": "object", "required": ["thread", "op"], "additionalProperties": False, "properties": {
@@ -232,7 +233,7 @@ TOOLS += [
          "thread": THREAD, "key": SUPERVISE_KEY,
          "ask": {"type": "boolean", "description": "True to get the question for the user first."}}}},
     {"name": "supervise_hand_over", "description": "When a notice asks you to hand a conversation you lead to another "
-     "supervisor, hand it over with this tool; text is a short note, which Claude Code Plus sends to the conversation."
+     "supervisor, hand it over with this tool; text is a short note, which Agent Tower sends to the conversation."
      + SUPERVISE_ANSWER % 40,
      "annotations": dict(ANNOTATIONS, title="Hand a conversation over"),
      "inputSchema": {"type": "object", "required": ["thread", "key", "text"], "additionalProperties": False, "properties": {
@@ -396,7 +397,7 @@ def message_conversation(args):
 
 
 def supervisor(args):
-    """codex:<thread>, this conversation's key in Claude Code Plus's table of supervisors."""
+    """codex:<thread>, this conversation's key in the supervisors' table."""
     return "codex:" + message_thread(args)
 
 
@@ -420,7 +421,7 @@ def flag_arg(args, name):
 
 
 NO_LIST = ("This conversation looks after no conversations: the user picks a supervisor and ticks conversations for it "
-           "in Claude Code Plus's Supervisor panel.")
+           "in Agent Tower's Supervisor panel.")
 # The first version of the supervisors' table that can name a Codex conversation as a supervisor.
 TABLE_VERSION = 5
 
