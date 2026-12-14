@@ -2891,6 +2891,43 @@
     hookBanner.querySelector('.hook-stats-btn').classList.toggle('hook-bad', st.blocked > 0 || st.failed > 0);
     hookBanner.hidden = false;
   }
+  /* While Claude Code does not trust the conversation's folder, the line Claude Code's panel shows above its message box
+     instead of starting a session, with Review trust, which asks again, and Hide. */
+  const UNTRUSTED = 'This folder isn\u2019t trusted, so Claude Code doesn\u2019t start a session here.';
+  let trustLine = null;
+  function paintTrust(trusted) {
+    if (trusted) { if (trustLine) trustLine.hidden = true; return; }
+    if (!trustLine) {
+      trustLine = el('div', 'hook-banner trust-line');
+      trustLine.setAttribute('role', 'status');
+      const review = el('button', 'trust-review', 'Review trust');
+      review.type = 'button';
+      review.addEventListener('click', () => {
+        if (review.getAttribute('aria-busy') === 'true') return;
+        review.setAttribute('aria-busy', 'true');
+        review.textContent = 'Checking\u2026';
+        api.postMessage({ type: 'reviewTrust' });
+      });
+      const hide = el('button', 'chip-act trust-hide');
+      hide.type = 'button';
+      hide.title = 'Hide';
+      hide.setAttribute('aria-label', 'Hide');
+      hide.append(icon('close'));
+      hide.addEventListener('click', () => { trustLine.hidden = true; });
+      const text = el('div', 'hook-text');
+      const line = el('p', 'hook-line');
+      line.append(document.createTextNode(`${UNTRUSTED} `), review);
+      text.append(line);
+      const acts = el('div', 'hook-acts');
+      acts.append(hide);
+      trustLine.append(icon('warning'), text, acts);
+      $('queued').before(trustLine);
+    }
+    const review = trustLine.querySelector('.trust-review');
+    review.removeAttribute('aria-busy');
+    review.textContent = 'Review trust';
+    trustLine.hidden = false;
+  }
   /* Hook stats of a turn (O.hookStats): Runs, Blocked and Failed, then its Run history, each run opening to what it
      said. Esc, Close or a click outside the box closes it. */
   let hookBox = null;
@@ -7793,6 +7830,8 @@
       for (const img of [...log.querySelectorAll('img.reply-image')]) if (img.dataset.src === src) drawImage(img, src);
       for (const img of [...log.querySelectorAll('img.att-img')]) if (img.dataset.src === src) drawAttImage(img);
       if (wasAtBottom) scheduleEnd();
+    } else if (m.type === 'folderTrust') {
+      paintTrust(m.trusted === true);
     } else if (m.type === 'draft') {
       if (!input.value.trim() && typeof m.text === 'string') {
         input.value = m.text;

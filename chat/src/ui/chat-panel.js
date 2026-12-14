@@ -530,6 +530,12 @@ class ChatPanel {
     this.commandsStore = opts.commandsStore && typeof opts.commandsStore.get === 'function' ? opts.commandsStore : null;
     if (!(Array.isArray(this.commands) && this.commands.length)) this.commands = this.knownCommands();
     this.findFiles = typeof opts.findFiles === 'function' ? opts.findFiles : null;
+    /* Whether Claude Code trusts the conversation's folder, asked before its program starts (`trustGate`,
+       src/host/claude-folder-trust.js): '' until asked, then 'trusted' or 'declined'. */
+    this.trustGate = opts.trustGate && typeof opts.trustGate.gate === 'function' ? opts.trustGate : null;
+    this.trustState = '';
+    this.trustSub = this.trustGate && typeof this.trustGate.onTrusted === 'function'
+      ? this.trustGate.onTrusted(() => { if (this.trustState === 'declined') this.afterTrust(this.folderTrusted()); }) : null;
     /* recent() and openRecent(id): the folder's latest other conversations, listed on an empty page. */
     this.recent = typeof opts.recent === 'function' ? opts.recent : null;
     this.openRecent = typeof opts.openRecent === 'function' ? opts.openRecent : null;
@@ -791,10 +797,34 @@ ${hl}<script src="${media('kit.js')}"></script>
      not loaded and starts nothing. */
   startProgram() {
     const c = this.conversation;
-    if (this.programStarted || typeof c.startProgram !== 'function') return;
+    /* Refused: the page has its line, and nothing starts until the folder is trusted (afterTrust). */
+    if (this.programStarted || this.trustState === 'declined' || typeof c.startProgram !== 'function') return;
     this.programStarted = true;
-    Promise.resolve().then(() => c.startProgram()).then(() => this.startedModel())
-      .catch((e) => { try { if (this.log) this.log(`starting Claude Code: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } });
+    Promise.resolve().then(() => this.folderTrusted()).then((ok) => {
+      if (!ok) { this.programStarted = false; return undefined; }
+      return Promise.resolve(c.startProgram()).then(() => this.startedModel());
+    }).catch((e) => { try { if (this.log) this.log(`starting Claude Code: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } });
+  }
+
+  /* Whether the conversation's program may start in its folder: true without a trust gate and once the folder is
+     trusted; with `review`, asked again after Don't trust. The page shows the line Claude Code's panel shows while it
+     may not (postTrust). */
+  async folderTrusted({ review = false } = {}) {
+    if (!this.trustGate || this.trustState === 'trusted') return true;
+    let answer = 'trusted';
+    try { answer = await (review && typeof this.trustGate.review === 'function' ? this.trustGate.review(this.conversation) : this.trustGate.gate(this.conversation)); } catch (_) { answer = 'trusted'; }
+    if (this.disposed) return false;
+    this.trustState = answer === 'declined' ? 'declined' : 'trusted';
+    this.postTrust();
+    return this.trustState === 'trusted';
+  }
+  /* The page's line about the folder's trust: shown while the folder is not trusted, gone once it is. */
+  postTrust() {
+    if (this.trustState) this.post({ type: 'folderTrust', trusted: this.trustState === 'trusted' });
+  }
+  /* Once the folder is trusted after a refusal, the program starts as it would have. */
+  afterTrust(asked) {
+    Promise.resolve(asked).then((ok) => { if (ok) this.startProgram(); }).catch((err) => this.showError(err));
   }
 
   /* Once the program runs, the model it applies names the model pill before the first message has named one. */
@@ -1684,7 +1714,12 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postReadOnly();
         this.postParent();
         this.readClaudeQueue();
+        this.postTrust();
         this.startProgram();
+        break;
+      /* The Review trust of the page's line about a folder that is not trusted: asked again. */
+      case 'reviewTrust':
+        this.afterTrust(this.folderTrusted({ review: true }));
         break;
       /* What the page's goal mode (or /goal with its words) sends: the conversation's goal, as Codex's own page sets it. */
       case 'setGoal':
@@ -1719,6 +1754,16 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'send': {
         if (this.readOnly) break;
         const text = String(msg.text || '');
+        /* In a folder Claude Code does not trust no session starts, as in Claude Code's panel: the message goes back to
+           the box and the page's line says why. */
+        if (this.trustGate && this.trustState !== 'trusted' && msg.trustChecked !== true) {
+          this.folderTrusted().then((ok) => {
+            if (ok) return this.onMessage({ ...msg, trustChecked: true });
+            this.post({ type: 'draft', text });
+            return undefined;
+          }).catch((err) => this.showError(err));
+          break;
+        }
         const extra = this.extraOf(msg);
         /* The key that does the other one of the follow-up behaviour (agentTower.chat.codex.followUpQueueMode) for this
            message while a turn runs. */
@@ -2311,6 +2356,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    if (this.trustSub) { try { this.trustSub.dispose(); } catch (_) { /* gone */ } this.trustSub = null; }
     this.rebuild.dispose();
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;

@@ -716,6 +716,10 @@ function start(context, log, gate, channel, core) {
     },
   });
 
+  /* Whether Claude Code trusts a conversation's folder, asked before its program starts as Claude Code's panel asks;
+     the answers are this window's (src/host/claude-folder-trust.js). */
+  const folderTrust = require('./src/host/claude-folder-trust').createTrustGate({ vscode, log });
+
   function show(panel, entry) {
     const { ChatPanel } = require('./src/ui/chat-panel');
     const conv = entry.conversation;
@@ -756,6 +760,7 @@ function start(context, log, gate, channel, core) {
       panel,
       extensionUri: context.extensionUri,
       conversation: conv,
+      trustGate: conv.engine === 'claude' ? folderTrust : null,
       commandsStore: memo ? { get: (engine) => memo.get(`${COMMANDS_KEY}.${engine}`, []), set: (engine, list) => { Promise.resolve(memo.update(`${COMMANDS_KEY}.${engine}`, list)).catch(() => {}); } } : null,
       recent: () => recentConversations(conv.id),
       openRecent: (id) => openSession(id),

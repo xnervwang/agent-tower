@@ -137,7 +137,7 @@ function withModelChoice(inner, deps) {
     'stopDetached', 'removeWakeup', 'subagents', 'workLeft', 'queued', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
     'setGoal', 'pauseGoal', 'resumeGoal', 'clearGoal', 'parent', 'readOnly', 'usePersistent', 'stopAllBackground', 'deniedReviews',
     'approveDenied', 'sessionChanges', 'readSessionChanges', 'sessionChangeText', 'promptCache', 'statusInfo', 'sandboxInfo', 'skillsInfo',
-    'autoMode', 'answerAutoDefault', 'respondDialog', 'takeBack', 'sendNow', 'queueActions']) {
+    'autoMode', 'answerAutoDefault', 'respondDialog', 'takeBack', 'sendNow', 'queueActions', 'folderTrust', 'trustFolder']) {
     if (typeof inner[name] === 'function') facade[name] = (...a) => inner[name](...a);
   }
   return facade;
