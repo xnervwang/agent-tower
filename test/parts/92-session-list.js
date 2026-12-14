@@ -458,6 +458,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([rec('b').group, rec('b').unreadMark, codex.seen.pop()], [null, true, [['b'], false]], 'out of the group; marked unread, which the source is told');
     await list.act('markRead', [k('b')]);
     eq([rec('b').unreadMark, codex.seen.pop()], [false, [['b'], true]], 'marked read again');
+    await list.act('copyId', [k('b'), k('a')]);
+    const copyItem = list.model().menu.find((x) => x.name === 'copyId') || {};
+    eq([t.control.state.clipboard, copyItem.title, copyItem.plural, copyItem.when, list.model().sections.flatMap((x) => x.rows).every((r) => r.copyable)],
+      ['b\na', 'Copy Session ID', 'Copy {n} Session IDs', 'row', true], 'Copy Session ID puts the ids of the rows picked on the clipboard, one a line, on every row');
     await list.act('archive', [k('a')]);
     eq([rec('a').archived, rec('a').pinned, rec('a').group], [true, false, null], 'archiving by hand unpins and takes it out of its group');
     await list.rename(k('a'), 'Renamed while archived');
