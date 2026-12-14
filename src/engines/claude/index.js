@@ -239,6 +239,13 @@ function createEngine(ctx = {}) {
       writeAtomic(windowsFile, JSON.stringify(windows));
     } catch (e) { log(`the context windows could not be kept: ${e.message}`); }
   };
+  /* A reply's figures handed over from a replay with no window, with the one kept for its model, as withWindows() gives
+     it to the usage event the page shows. */
+  const withWindow = (f) => {
+    if (!f || f.contextWindow > 0 || !f.model) return f;
+    const w = Number(readWindows()[baseModel(f.model)]);
+    return w > 0 ? { ...f, contextWindow: w } : f;
+  };
   /* The replay's usage events without a context window get the one kept for the model of their turn. */
   const withWindows = (events) => {
     if (!Array.isArray(events)) return events;
@@ -292,7 +299,7 @@ function createEngine(ctx = {}) {
       onMode: (m) => { if (choices.get(c.id).mode) choices.set(c.id, { mode: m }); },
       thinking: thinkingNow() || undefined, onThinking: (v) => { thinkingLevel = v; },
       /* A copy's history is the original's until it has a transcript of its own, so the original's replies count too. */
-      figures: { of: () => figures.of([o.forkFrom, c.id].filter(Boolean)), keep: (f) => figures.keep(c.id, f) },
+      figures: { of: () => figures.of([o.forkFrom, c.id].filter(Boolean)), keep: (f) => figures.keep(c.id, withWindow(f)) },
     });
     open.set(c.id, c);
     extras.attach(c, { transcript: () => fileOf(c.id, c.cwd) });

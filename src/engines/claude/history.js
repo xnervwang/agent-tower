@@ -397,9 +397,9 @@ function upToRecord(records, upTo, through = '') {
  *   figures   the replies kept here (reply-figures.js), a Map of uuid to { contextUsed, contextWindow, costUsd,
  *             turnCostUsd }, each null when not kept: the turns they end show those figures
  *   onNewest  called with the newest turn's figures as worked out here, { id, contextUsed, contextWindow, costUsd,
- *             turnCostUsd }, `id` the uuid of its last reply, when none were kept for it and it has ended: its last model
- *             call asked for no tool and a cost-state record follows it. Its context comes only with a window known
- *             rather than guessed.
+ *             turnCostUsd, model }, `id` the uuid of its last reply, when none were kept for it and it has ended: its last
+ *             model call asked for no tool and a cost-state record follows it. Its window is there only where it is known
+ *             rather than guessed; `model` names the model of its last call, whose window may be known elsewhere.
  */
 async function historyOf(file, { turns, before, windows = null, upTo = '', through = '', figures = null, onNewest = null } = {}) {
   let fh;
@@ -503,7 +503,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     /* Where the turn's usage event goes, which settle() fills or leaves out. */
     const slot = { type: 'usage' };
     out.push(slot);
-    const t = { slot, start: open, replies, offset: replyAt, done: answered && !working, computed: null, own: null, known: false };
+    const t = { slot, start: open, replies, offset: replyAt, done: answered && !working, computed: null, own: null, known: false, model: turnModel };
     if (turnUsage) {
       const u = usageOf(turnUsage);
       const w = windowOf(turnModel, turnRequested, u.contextUsed, windows, long);
@@ -716,7 +716,7 @@ const costEvent = (costUsd) => ({ type: 'usage', input: 0, output: 0, cacheRead:
 
 /*
  * The replay's events `out` with each turn's usage event settled. `ended` holds the turns as replay() ended them:
- * { slot, start, replies, offset, done, computed, own, known }, `slot` standing where the turn's usage event goes,
+ * { slot, start, replies, offset, done, computed, own, known, model }, `slot` standing where the turn's usage event goes,
  * `start` its turnStart, `computed` the figures of its last model call and `own` what its calls cost, null when not
  * known. A turn kept here (`figures`) shows what it was kept with, and the newest turn that called the model, when
  * `newest`, shows what is worked out now for what was not kept, `total` being the session's cost. Every other slot is
@@ -771,9 +771,9 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
     }
     fill.set(t.slot, ev);
     if (newestHere && !k && onNewest && t.done && costAt > t.offset && t.replies.length) {
-      const share = t.known && used > 0;
       try {
-        onNewest({ id: t.replies[t.replies.length - 1], contextUsed: share ? used : null, contextWindow: share ? win : null, costUsd: to === null ? null : round6(to), turnCostUsd: own });
+        onNewest({ id: t.replies[t.replies.length - 1], contextUsed: used > 0 ? used : null, contextWindow: t.known && win > 0 ? win : null,
+          costUsd: to === null ? null : round6(to), turnCostUsd: own, model: t.model });
       } catch (_) { /* not kept */ }
     }
   }

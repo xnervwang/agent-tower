@@ -92,8 +92,8 @@ module.exports = async ({ eq, tmp, root }) => {
       'that event comes just before the newest turn begins, once the turns before it have ended, and the costs add up to the session\'s total');
     eq(tails(evs), ['fake-1', 'fake-1', 'ctx 1.1k · cost $0.010 · fake-1'],
       'so the page writes no context and no cost under the older replies, and the session\'s cost under the newest');
-    eq(handed, [{ id: ID(133), contextUsed: null, contextWindow: null, costUsd: 0.01, turnCostUsd: 0.00134 }],
-      'the newest reply\'s figures are handed over for keeping, keyed by its last message, without a context whose window is not known');
+    eq(handed, [{ id: ID(133), contextUsed: 1130, contextWindow: null, costUsd: 0.01, turnCostUsd: 0.00134, model: 'claude-fake-1' }],
+      'the newest reply\'s figures are handed over for keeping, keyed by its last message, with no window where none is known and the model whose window it is');
   }
 
   {
@@ -128,7 +128,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const big = { ...use, cache_read_input_tokens: 250000 };
     const guessed = await onNewest([rec({ type: 'user', uuid: ID(140), message: { role: 'user', content: [{ type: 'text', text: 'Big' }] } }),
       rec({ type: 'assistant', uuid: ID(141), message: { id: 'msg_big', role: 'assistant', model: 'claude-fake-1', content: [{ type: 'text', text: 'ok' }], usage: big, stop_reason: 'end_turn' } }), costState(0.5)]);
-    eq(guessed.map((f) => [f.contextUsed, f.contextWindow, f.costUsd]), [[null, null, 0.5]], 'nor with a window taken for a million from the size of the context');
+    eq(guessed.map((f) => [f.contextUsed, f.contextWindow, f.costUsd]), [[250130, null, 0.5]], 'nor a window taken for a million from the size of the context');
     const windows = async (o) => usages(await H.historyOf(write(`w${Object.keys(o).join('')}`, [...turn(150, 'One', { answer: o }), costState(0.002)])))
       .filter((u) => u[0] > 0).map((u) => u[1]);
     eq([await windows({ requestedModel: 'claude-fake-1[1m]' }), await windows({ message: { id: 'msg_w', role: 'assistant', model: 'claude-fake-1', content: [{ type: 'text', text: 'ok' }], usage: big, stop_reason: 'end_turn' } }),
@@ -190,10 +190,14 @@ module.exports = async ({ eq, tmp, root }) => {
       const answer = (uuid, text) => line({ type: 'assistant', uuid, message: { id: `msg_${uuid.slice(-4)}`, role: 'assistant', model: 'claude-fake-1', content: [{ type: 'text', text }], usage: use, stop_reason: 'end_turn' } });
       fs.writeFileSync(tx, [ask(ID(201), 'From the terminal'), answer(ID(202), 'Hi.'), line({ type: 'cost-state', totalCostUSD: 0.003 }),
         ask(ID(203), 'step'), answer(replies[0], 'stepping'), answer(replies[1], 'stepped'), ask(ID(204), 'hello'), answer(replies[2], 'echo: hello'),
-        line({ type: 'cost-state', totalCostUSD: 0.02, modelUsage: { 'claude-fake-1': { inputTokens: 1000, costUSD: 0.002 } } })].join('\n') + '\n');
+        line({ type: 'cost-state', totalCostUSD: 0.02 }), ask(ID(205), 'Again from the terminal'), answer(ID(206), 'Again.'),
+        line({ type: 'cost-state', totalCostUSD: 0.025, modelUsage: { 'claude-fake-1': { inputTokens: 1000, costUSD: 0.002 } } })].join('\n') + '\n');
       const shown = await c.history();
-      eq(tails(shown), ['fake-1', `ctx ${Math.round(live[0].contextUsed / 2000)}% · cost $0.010 · fake-1`, `ctx ${Math.round(live[1].contextUsed / 2000)}% · cost $0.020 · fake-1`],
-        'its history shows the terminal\'s turn without figures and each turn run here with the figures it ended with');
+      eq(tails(shown), ['fake-1', `ctx ${Math.round(live[0].contextUsed / 2000)}% · cost $0.010 · fake-1`, `ctx ${Math.round(live[1].contextUsed / 2000)}% · cost $0.020 · fake-1`,
+        'ctx 1% · cost $0.025 · fake-1'],
+        'its history shows the terminal\'s turns without figures but the newest, and each turn run here with the figures it ended with');
+      eq(RF.read(file).pop(), [ID(206), 1130, 200000, 0.025, 0.00067],
+        'the newest reply, a terminal\'s, is kept as shown, out of the window kept for its model from the turns run here');
       const what = (await engine.describeDeletion([c.id]))[0].what;
       const bytes = fs.statSync(file).size + fs.statSync(tx).size;
       eq(what, `1 transcript (${bytes >= 1024 ? `${Math.round(bytes / 102.4) / 10} KB` : `${bytes} B`})`, 'the size the confirmation gives counts the file of figures');
