@@ -1198,6 +1198,13 @@
           "default": true,
           "description": "Send your editor selection with each message; the message box shows it. When off, click the pill under the input box or press Alt+K to add it."
         },
+        "agentTower.chat.contextUsageThreshold": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Show the context meter under the message box once more than this percentage of the context window is in use. 0 shows it from the first reply."
+        },
         "agentTower.chat.escapeStops": {
           "type": "boolean",
           "default": true,

@@ -83,6 +83,13 @@
     return { at: next, text: list[next] };
   }
 
+  /* Whether the context ring stays hidden: a share of the window `pct` (null while not known) at or below
+     `threshold`, a percentage; never with a threshold of 0. */
+  function belowThreshold(pct, threshold) {
+    const t = Number(threshold) || 0;
+    return t > 0 && (pct == null || pct <= t);
+  }
+
   /* The permission mode Shift+Tab moves to, as in Claude Code's panel: the one after `current` among `values`, round to
      the first; null with fewer than two. */
   function nextMode(values, current) {
@@ -567,6 +574,6 @@
     })).filter((g) => g.families.length);
   }
 
-  return { COMMANDS_SHOWN, slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
+  return { COMMANDS_SHOWN, belowThreshold, slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
     mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox };
 }));

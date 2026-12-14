@@ -4373,6 +4373,12 @@
      naming the effort the conversation is set to, so a change of the options paints it again. A conversation that can
      compact (caps.compact) compacts when the ring is clicked; while a turn runs the ring is dimmed and a click does
      nothing. */
+  /* agentTower.chat.contextUsageThreshold: the ring shows once more of the window than that is in use, as Claude Code's
+     panel shows its context usage. */
+  let ringPct = null;
+  function paintThreshold() {
+    ring.classList.toggle('below-threshold', C.belowThreshold(ringPct, composerSet.contextThreshold));
+  }
   function paintRing() {
     if (!head) return;
     const lines = R.meterLines(head, optionSels.effort.dataset.current || '');
@@ -4412,6 +4418,8 @@
     const early = R.lowBeforeCompact(h);
     ring.classList.toggle('low', early != null ? early : C.ringLow(pct));
     ring.classList.toggle('empty', pct == null);
+    ringPct = pct;
+    paintThreshold();
     ringLabel.textContent = pct == null ? '' : `${pct}%`;
     /* What the box over the ring says, read out for the ring itself; the box has the rest. */
     ring.setAttribute('aria-label', pct != null ? `${pct}% of the context window used. Context usage` : 'Context usage');
@@ -6500,7 +6508,8 @@
       perm = { shown: m.shown === true, auto: m.auto === true, bypass: m.bypass === true };
       applyOptions(lastOptions);
     } else if (m.type === 'composer') {
-      composerSet = { ctrlEnter: m.ctrlEnter === true, escapeStops: m.escapeStops !== false, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false };
+      composerSet = { ctrlEnter: m.ctrlEnter === true, escapeStops: m.escapeStops !== false, contextThreshold: Number(m.contextThreshold) || 0, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false };
+      paintThreshold();
       placeholder();
       renderAttachments();
     } else if (m.type === 'note') {

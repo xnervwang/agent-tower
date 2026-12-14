@@ -871,10 +871,11 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration(`${brand.prefix}.replyImages`)) for (const c of chats) if (!c.disposed) c.postCaps();
   }));
-  const composerSettings = () => ({ ctrlEnter: cfg().get('useCtrlEnterToSend') === true, escapeStops: cfg().get('escapeStops') !== false, attachFile: cfg().get('attachOpenFile') !== false,
+  const composerSettings = () => ({ ctrlEnter: cfg().get('useCtrlEnterToSend') === true, escapeStops: cfg().get('escapeStops') !== false,
+    contextThreshold: Math.max(0, Math.min(100, Number(cfg().get('contextUsageThreshold')) || 0)), attachFile: cfg().get('attachOpenFile') !== false,
     attachSelection: cfg().get('attachSelection') !== false });
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (['useCtrlEnterToSend', 'escapeStops', 'attachOpenFile', 'attachSelection'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
+    if (['useCtrlEnterToSend', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
   }));
 
   /* The chat tab that was active last, and whether the Claude Code panel became active after it. */

@@ -4625,3 +4625,8 @@ body[data-off~="userMessageEdge"] .msg.user .user-box {
 .tool-head .tool-bg {
   border-color: var(--vscode-widget-border, var(--muted));
 }
+
+/* agentTower.chat.contextUsageThreshold (chat.js applyHead). */
+#ring.below-threshold {
+  display: none;
+}

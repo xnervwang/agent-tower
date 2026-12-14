@@ -34,7 +34,7 @@ test('the setting goes from package.json through the panel to the page\'s Esc an
   const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties || {}));
   assert.equal(props['agentTower.chat.escapeStops'].default, true);
   assert.match(HOST, /escapeStops: cfg\(\)\.get\('escapeStops'\) !== false/);
-  assert.match(HOST, /\['useCtrlEnterToSend', 'escapeStops', 'attachOpenFile', 'attachSelection'\]/, 'a change reaches the open pages');
+  assert.match(HOST, /\['useCtrlEnterToSend', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection'\]/, 'a change reaches the open pages');
   const panel = createFakePanel();
   const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: createFakeConversation({ turns: [] }),
     listModels: async () => [], respond() {}, composer: () => ({ escapeStops: false }) });
@@ -45,4 +45,16 @@ test('the setting goes from package.json through the panel to the page\'s Esc an
   assert.match(PAGE, /stops: composerSet\.escapeStops !== false \}\);/);
   assert.match(PAGE, /const escHint = \(\) => \(composerSet\.escapeStops !== false \? ' · Esc stops the turn' : ''\);/);
   assert.equal((PAGE.match(/to answer\$\{escHint\(\)\}/g) || []).length, 2, 'both hints');
+});
+
+test('the context ring stays hidden until more of the window than agentTower.chat.contextUsageThreshold is in use', () => {
+  assert.equal(C.belowThreshold(30, 50), true);
+  assert.equal(C.belowThreshold(50, 50), true, 'more than the threshold, as Claude Code words it');
+  assert.equal(C.belowThreshold(51, 50), false);
+  assert.equal(C.belowThreshold(null, 50), true, 'nothing known yet');
+  assert.equal(C.belowThreshold(null, 0), false, 'a threshold of 0 shows it from the start');
+  const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties || {}));
+  assert.equal(props['agentTower.chat.contextUsageThreshold'].default, 0);
+  assert.match(HOST, /contextThreshold: Math\.max\(0, Math\.min\(100, Number\(cfg\(\)\.get\('contextUsageThreshold'\)\) \|\| 0\)\)/);
+  assert.match(PAGE, /ring\.classList\.toggle\('below-threshold', C\.belowThreshold\(ringPct, composerSet\.contextThreshold\)\);/);
 });
