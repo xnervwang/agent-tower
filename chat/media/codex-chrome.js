@@ -1088,7 +1088,7 @@
         if (next >= 0) { e.preventDefault(); e.stopPropagation(); list[next].focus({ preventScroll: true }); }
       });
       (doc.body || b.parentNode).append(menu);
-      /* Over the button, from its left, 4px off it, as Codex's. */
+      /* Over the button, 1px in from its left and 5px above it, as Codex's. */
       const a = b.getBoundingClientRect();
       const h = menu.offsetHeight;
       menu.style.left = `${Math.max(PICKER_EDGE, Math.round(a.left + 1))}px`;
