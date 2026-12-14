@@ -1158,6 +1158,26 @@ test("a conversation's first message says Starting chat the moment it shows, unt
   glt = 540;
   gone.paint();
   assert.equal(label(gone), 'Thinking', 'drawn again 440 ms on, Thinking, not Starting chat over again');
+  /* Its time up, each frame finds it so and draws the log again, with no other drawing and whatever its timer does: the
+     browser may hold a page's timers back to once a second while it still draws every frame. */
+  const frames = [];
+  const hadRaf = Object.prototype.hasOwnProperty.call(global, 'requestAnimationFrame');
+  const rafWas = global.requestAnimationFrame;
+  global.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
+  try {
+    let fc = 100;
+    const framed = fakeLog(() => vm.reduceAll([{ type: 'userMessage', text: 'First.', at: 40000 }, { type: 'turnStart', turnId: 't1', at: 40010 }], codex(), 1000).items,
+      { head: () => ({ status: 'working' }), now: () => 40000, clock: () => fc });
+    framed.paint();
+    assert.equal(label(framed), 'Starting chat');
+    fc = 300;
+    frames.splice(0).forEach((fn) => fn());
+    assert.equal(label(framed), 'Starting chat', 'a frame before its time, still Starting chat');
+    fc = 530;
+    frames.splice(0).forEach((fn) => fn());
+    assert.equal(label(framed), 'Thinking', 'the first frame after it, Thinking');
+    assert.equal(frames.length, 0, 'and no more frames asked for');
+  } finally { if (hadRaf) global.requestAnimationFrame = rafWas; else delete global.requestAnimationFrame; }
   /* The host's time as the page reckons it falls back 700 ms meanwhile (it moves with each message the host sends): the
      line counts on the page's own clock. */
   let host = 20000;

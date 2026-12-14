@@ -1939,9 +1939,21 @@
        Words of a summary that take over from Thinking or Starting chat come in as a handoff. */
     /* When this page first drew the line for the conversation's first message: { id, since }. */
     let firstStart = null;
+    /* While the line says Starting chat, each frame looks whether its time is up, and draws the log again then: the
+       browser may hold a page's timers back to once a second while it still draws every frame. The timer stays for a
+       page not drawn. */
+    let thinkFrame = 0;
+    function watchStarting() {
+      thinkFrame = 0;
+      if (!thinkLine || thinkLine.shown !== STARTING) return;
+      if (clock() - thinkLine.since >= STARTING_MS) { paintTimeline(); return; }
+      thinkFrame = requestAnimationFrame(watchStarting);
+    }
     function paintThink(entries, { thinking, liveTitle, first, firstAt, firstId, waiting }) {
       clearTimeout(thinkTimer);
       if (!thinking) {
+        if (thinkFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(thinkFrame);
+        thinkFrame = 0;
         if (thinkLine) { shine(thinkLine.label, false); thinkLine.el.remove(); thinkLine = null; }
         return;
       }
@@ -1968,6 +1980,7 @@
          nothing drawn since, which says Thinking then; still waiting, it looks again at the most it says Starting chat. */
       if (waiting) thinkTimer = later(paintTimeline, (clock() - thinkLine.since < STARTING_MS ? thinkLine.since + STARTING_MS : thinkLine.since + WAIT_MAX_MS) - clock() + 20);
       else if (starting && !liveTitle) thinkTimer = later(paintTimeline, thinkLine.since + STARTING_MS - clock() + 20);
+      if (starting && !liveTitle && clock() - thinkLine.since < STARTING_MS && !thinkFrame && typeof requestAnimationFrame === 'function') thinkFrame = requestAnimationFrame(watchStarting);
       const words = liveTitle || (starting ? STARTING : 'Thinking');
       if (thinkLine.shown === words) return;
       const from = thinkLine.shown;
