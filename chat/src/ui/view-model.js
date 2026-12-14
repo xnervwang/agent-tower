@@ -283,6 +283,25 @@ function taskLineOf(task) {
    panel's row of a subagent's end opens to its result, else an info line, with its parts (`task`) when it has them. */
 const taskRow = (task, line) => (task && task.result ? { kind: 'aside', label: line, text: task.result }
   : { kind: 'notice', level: 'info', text: line, unsolicited: true, ...(taskLineOf(task) ? { task: taskLineOf(task) } : {}) });
+/* The rows of a task's end: a subagent's that brings its report is two, as Claude Code Plus draws it, its report as an
+   aside ("Report from “…”") and its end as its line; any other is its one row (taskRow). */
+function taskRows(task, line) {
+  const parts = taskLineOf(task);
+  if (task && task.result && parts && parts.kind === 'Agent') {
+    return [{ kind: 'aside', label: `Report from “${parts.name}”`, text: task.result }, { kind: 'notice', level: 'info', text: line, unsolicited: true, task: parts }];
+  }
+  return [taskRow(task, line)];
+}
+/* Appends a task's end (taskRows) to the turn in progress or, before any, to what the next turn takes, `by` saying
+   whose that turn is. */
+function addTaskRows(s, task, line, at, by) {
+  const turn = s.turn ? s.turn.id : null;
+  for (const row of taskRows(task, line)) {
+    const r = append({ ...s, lastAt: at }, { ...row, turn, at, origin: 'task-notification' });
+    s = s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
+  }
+  return s;
+}
 const taskNoticeText = (t) => t.summary || (/^[a-z]+$/i.test(t.status) ? `A background task ${t.status.toLowerCase()}.` : 'A background task ended.');
 
 /* { sourceId, sessionId, title, body } when `text` is a message from another conversation, `body` being its words: the
@@ -1410,10 +1429,10 @@ function originMessage(s, ev, at) {
   if (ev.origin === 'task-notification') {
     const task = taskNoticeOf(text);
     const line = task ? taskNoticeText(task) : 'A background task ended.';
-    const row = taskRow(task, line);
-    if (own && row.kind === 'notice') return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at, ...(row.task ? { task: row.task } : {}) }), lastAt: at };
+    const rows = taskRows(task, line);
+    if (own && rows.length === 1 && rows[0].kind === 'notice') return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at, ...(rows[0].task ? { task: rows[0].task } : {}) }), lastAt: at };
     if (own) s = replace(s, own.id, { hidden: true, own: false });
-    return placed(append({ ...s, lastAt: at }, { ...row, turn, at, origin: ev.origin }), keptBy);
+    return addTaskRows(s, task, line, at, keptBy);
   }
   if (own) s = replace(s, own.id, { hidden: true, own: false });
   if (ev.origin === 'subagent-report') {
@@ -1478,8 +1497,7 @@ function reduce(s, ev, now) {
       if (task) {
         /* The end of a background task, which Claude Code tells the model as a message: a line, and no change to whose
            turn it is. */
-        const r = append({ ...s, queued, lastAt: at }, { ...taskRow(task, taskNoticeText(task)), turn: s.turn ? s.turn.id : null, at, origin: 'task-notification' });
-        return s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose ? s.loose.by : '' } };
+        return addTaskRows({ ...s, queued }, task, taskNoticeText(task), at, s.loose ? s.loose.by : '');
       }
       const woke = WAKEUP_LINE.exec(text);
       const from = woke ? null : supervisorOf(text);
