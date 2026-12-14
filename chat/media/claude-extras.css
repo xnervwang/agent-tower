@@ -126,6 +126,7 @@
   background: color-mix(in srgb, var(--vscode-editor-background) 60%, transparent);
 }
 .cl-dialog-box {
+  position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -223,6 +224,11 @@
   gap: 2px;
 }
 .cl-option {
+  box-sizing: border-box;
+  width: 100%;
+  text-align: left;
+  color: var(--vscode-foreground);
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -261,8 +267,7 @@
   height: 16px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--vscode-foreground) 25%, transparent);
-  opacity: 0.7;
-  cursor: not-allowed;
+  cursor: pointer;
 }
 .cl-switch::after {
   content: '';
@@ -274,10 +279,32 @@
   border-radius: 50%;
   background: var(--vscode-foreground);
 }
-/* Every switch here is read only, so an on one is drawn as Claude Code's panel draws a switch it locks: grey, its knob
-   to the right. */
+.cl-switch.on {
+  background: var(--vscode-button-background);
+}
 .cl-switch.on::after {
   left: 16px;
+  background: var(--vscode-button-foreground);
+}
+.cl-switch:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+.cl-switch[aria-busy='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+/* A switch the user cannot move is drawn as Claude Code's panel draws a locked one: grey, its knob where it is. */
+.cl-switch.locked, .cl-switch.locked.on {
+  background: color-mix(in srgb, var(--vscode-foreground) 25%, transparent);
+  opacity: 0.7;
+  cursor: default;
+}
+.cl-switch.locked::after {
+  background: var(--vscode-foreground);
+}
+.cl-switch-label.inert {
+  opacity: 0.7;
 }
 .cl-list {
   margin: 4px 0;
@@ -380,4 +407,222 @@
 }
 .cl-text-btn:hover {
   text-decoration: underline;
+}
+
+/* The dialogs' changes. */
+.cl-option:hover:not(:disabled), .cl-option:focus-visible {
+  background: var(--pill-hover);
+}
+.cl-option:disabled {
+  cursor: default;
+}
+.cl-option:disabled:not(.current) {
+  opacity: 0.6;
+}
+.cl-option-mark {
+  flex: none;
+  display: inline-flex;
+  width: 16px;
+}
+.cl-add-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.cl-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 4px;
+}
+.cl-input:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.cl-action {
+  flex: none;
+  padding: 3px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.cl-action.primary {
+  border-color: var(--vscode-button-background);
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+.cl-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.cl-done {
+  margin: 0 0 10px;
+}
+.cl-done.quiet {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.cl-skill-pick, .cl-plugin-actions {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+button.cl-skill-state {
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--muted);
+  cursor: pointer;
+}
+button.cl-skill-state:hover:not(:disabled) {
+  color: var(--vscode-foreground);
+  background: var(--pill);
+}
+.cl-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 5;
+  min-width: 240px;
+  margin-top: 2px;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+}
+.cl-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 8px;
+  text-align: left;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.cl-menu-item:hover, .cl-menu-item:focus-visible {
+  background: var(--vscode-menu-selectionBackground, var(--pill-hover));
+  color: var(--vscode-menu-selectionForeground, inherit);
+}
+.cl-menu-item.danger .cl-menu-label {
+  color: var(--vscode-errorForeground);
+}
+.cl-menu-item.off {
+  opacity: 0.7;
+}
+.cl-menu-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.cl-menu-note {
+  font-size: var(--small);
+  color: var(--muted);
+}
+.cl-plugin-name.off {
+  color: var(--muted);
+}
+.cl-plugin-busy {
+  margin-left: 8px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.cl-scope-step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
+.cl-scope-caution {
+  margin-bottom: 4px;
+  font-size: var(--small);
+  color: var(--muted);
+  line-height: 1.4;
+}
+.cl-restart {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--pill);
+}
+.cl-restart-text {
+  margin: 0;
+}
+/* The box over a dialog: a failure with what can be done about it, or a question before an uninstall, centred on the
+   page over the dialog, as Claude Code's panel puts it. */
+.cl-subcover {
+  position: fixed;
+  inset: 0;
+  z-index: 1002;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--vscode-editor-background) 45%, transparent);
+}
+.cl-subbox {
+  box-sizing: border-box;
+  width: min(400px, calc(100% - 32px));
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  box-shadow: 0 8px 24px var(--vscode-widget-shadow, transparent);
+}
+.cl-subtitle {
+  margin: 0 0 8px;
+  font-size: calc(var(--vscode-font-size, 13px) + 1px);
+  font-weight: 600;
+}
+.cl-submessage, .cl-detail {
+  margin: 0 0 8px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.cl-detail.boxed {
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  background: var(--pill);
+}
+.cl-subactions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.cl-subbutton {
+  width: 100%;
+  padding: 6px 8px;
+  text-align: left;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.cl-subbutton:hover {
+  background: var(--pill-hover);
+}
+.cl-subbutton.primary {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  font-weight: 700;
+}
+/* A menu floats over the dialog by its button (media/claude-extras.js placeMenus). */
+.cl-menu.floating {
+  position: fixed;
+  z-index: 1001;
+  margin-top: 0;
 }
