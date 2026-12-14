@@ -214,24 +214,3 @@ test('stopLoading disables the plugin and drops the token mode\'s mark; load ena
   assert.equal(cw.enabledIn(config, cw.REF), true);
   assert.equal((await cw.load({ claude: claude.file, config, home, python })).enabled, false, 'a plugin already loaded is left as it is');
 });
-
-test('unregister copies the plans aside and takes the plugin out of Claude Code; one not registered is left alone', async () => {
-  const config = tmp(), home = tmp(), bin = tmp();
-  const claude = fakeRemover(bin, config);
-  const python = { launcher: ['python3'], executable: '/usr/bin/python3' };
-  await cw.register({ claude: claude.file, config, home, python });
-  const a = SID(21);
-  write(path.join(cw.planDir(config), `${a}.json`), '{"nodes":[]}');
-  write(path.join(cw.planDir(config), 'closed', `${a}.json`), '{"nodes":[]}');
-  const r = await cw.unregister({ claude: claude.file, config, home, stamp: '20261214T010203' });
-  assert.equal(r.ok, true);
-  assert.equal(r.kept, path.join(home, 'backup', 'plans-20261214T010203', 'claude'));
-  assert.equal(read(path.join(r.kept, `${a}.json`)), '{"nodes":[]}');
-  assert.equal(read(path.join(r.kept, 'closed', `${a}.json`)), '{"nodes":[]}');
-  assert.equal(cw.listed(config, cw.REF), false);
-  assert.ok(claude.calls().includes(`plugin uninstall ${cw.REF}`));
-  assert.ok(claude.calls().includes(`plugin marketplace remove ${cw.MARKETPLACE}`));
-  const before = claude.calls().length;
-  assert.equal((await cw.unregister({ claude: claude.file, config, home })).ok, true);
-  assert.equal(claude.calls().length, before, 'nothing is run for a plugin Claude Code does not list');
-});

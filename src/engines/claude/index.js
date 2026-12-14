@@ -530,8 +530,13 @@ function createEngine(ctx = {}) {
     remoteEvents: ['onEditorRequest'],
     onEditorRequest: (fn) => editor.onEditorRequest(fn),
     answerEditor: async (id, answer) => editor.answerEditor(id, answer),
-    /* Show Status's lines: the program a channel that names none starts, where it was found, and its version. */
-    statusRows: async () => { const f = programAndPlace({ env }); return statusLines(f, f.file ? await versionOf(f.file) : ''); },
+    /* Show Status's lines: the program a channel that names none starts, where it was found, and its version; then, for
+       each Claude Code folder of the channels, the work plan plugin and what it adds (chat/src/claude-workplan/status.js). */
+    statusRows: async () => {
+      const f = programAndPlace({ env });
+      const own = statusLines(f, f.file ? await versionOf(f.file) : '');
+      try { return [...own, ...require('../../../chat/src/claude-workplan/status').lines(homes().map((h) => h.dir))]; } catch (e) { return [...own, `Claude Code work plan plugin: not read here: ${String((e && e.message) || e).split('\n')[0]}`]; }
+    },
     loginArgs: ['auth', 'login'],
     program,
     owns: (id) => SESSION_ID.test(String(id || '')) && (open.has(id) || !!fileOf(id) || !!unsent.get(id)),

@@ -22,8 +22,12 @@
  * reads them again.
  *
  * stopLoading() disables the plugin in Claude Code, as the user asked, and load() enables and registers it again;
- * unregister() takes it out of Claude Code when no editor holds a copy of Agent Tower any more, the plans copied to
- * ~/.agent-tower/backup/plans-<time>/claude/ first, since unregistering deletes the folder they are in.
+ * removeSync() takes it out of Claude Code for the uninstall hook once no editor holds a copy of Agent Tower any more,
+ * the plans copied to ~/.agent-tower/backup/plans-<time>/claude/ first, since unregistering deletes the folder they are
+ * in, and deletes the marketplace folder after it.
+ *
+ * Claude Code loads a plugin of a folder marketplace from that folder each time, not from its own plugin cache: with
+ * the marketplace folder gone a registered plugin is not loaded, and its plans are left where they are.
  *
  * Claude Code may load agent-work-plan from another marketplace as well. A copy that an installed extension keeps up to
  * date (others()) is one this copy does not run beside: two copies would put two plans and every note twice in each
@@ -458,43 +462,130 @@ async function load(opts = {}) {
   return { ...reg, said: `Claude Code loads ${REF} again`, enabled: true };
 }
 
-/* Copies every file of the plans folder to `to`, folder by folder; resolves to the number of files copied. */
-function copyPlans(from, to) {
-  let n = 0;
-  for (const rel of filesUnder(from, () => true)) {
-    fs.mkdirSync(path.dirname(path.join(to, rel)), { recursive: true });
-    fs.copyFileSync(path.join(from, rel), path.join(to, rel));
-    n++;
+/** Whether Claude Code's records name this plugin's marketplace: known_marketplaces.json, or settings.json's
+    extraKnownMarketplaces, where `claude plugin marketplace add` declares a folder. */
+function marketKnown(config) {
+  const has = (o) => !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, MARKETPLACE);
+  const s = readJson(path.join(config, 'settings.json'));
+  return has(record(config, 'known_marketplaces.json')) || has(s && typeof s === 'object' ? s.extraKnownMarketplaces : null);
+}
+
+/*
+ * The files and folders of Claude Code's folder `config` that `claude plugin uninstall` and `marketplace remove`
+ * write, those there that this process cannot write. In a folder only partly writable the uninstall can delete the
+ * plans folder and then fail on a record, so nothing is run while one is listed.
+ */
+function unwritable(config) {
+  const out = [];
+  for (const p of [config, path.join(config, 'settings.json'), path.join(config, 'plugins'), path.join(config, 'plugins', 'installed_plugins.json'),
+    path.join(config, 'plugins', 'known_marketplaces.json'), dataRoot(config), planDir(config)]) {
+    try { fs.accessSync(p, fs.constants.W_OK); } catch (e) { if (!e || e.code !== 'ENOENT') out.push(p); }
   }
-  return n;
+  return out;
+}
+
+/* The bytecode the hooks' Python leaves in the plans folder is not copied with the plans. */
+const BYTECODE = new Set(['__pycache__', 'pycache']);
+const BACKUP_NOTE = 'WHAT-THIS-IS.txt';
+
+/* Beside the copied plans, since nothing else says what the folder is. */
+const savedNote = (config) => `These files are work plans from Agent Tower's work plan plugin for Claude Code, one group of files
+for each conversation, named by its session id.
+
+Agent Tower copied them here before removing the plugin from Claude Code, which deletes the plugin's data directory with
+it. Nothing reads this folder; keep it or delete it.
+
+To use them again, install Agent Tower, then copy these files back into
+${planDir(config)}
+`;
+
+/*
+ * Copies the plans folder `from` into a new folder `to`, with `note` beside the files as WHAT-THIS-IS.txt, each file
+ * read back by its size. Returns `to`, or '' when the folder keeps no conversation's file (a plan, a file beside one,
+ * or one in closed/ or stewards-told/). Throws when `to` is there already or a file is not copied whole.
+ */
+function backupPlans(from, to, note) {
+  const files = filesUnder(from, (r, isDir) => (isDir ? !BYTECODE.has(path.basename(r)) : !r.endsWith('.pyc')));
+  const top = (r) => r.split(path.sep)[0];
+  if (!files.some((r) => SIDE_FILE.test(r) || top(r) === CLOSED_DIR || top(r) === TOLD_DIR)) return '';
+  if (fs.existsSync(to)) throw new Error(`${to} is there already`);
+  for (const rel of files) {
+    const src = path.join(from, rel), dst = path.join(to, rel);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(src, dst);
+    if (fs.statSync(dst).size !== fs.statSync(src).size) throw new Error(`${dst} was not copied whole`);
+  }
+  fs.writeFileSync(path.join(to, BACKUP_NOTE), note, 'utf8');
+  return to;
+}
+
+/* The claude program run with `args`, waited for: { ok, said }, as run() gives. */
+function runSync(claude, args, env = process.env, platform = process.platform) {
+  let command = claude, all = args;
+  if (platform === 'win32') {
+    try { ({ command, args: all } = windowsLaunch({ command: claude, args, env })); } catch (e) { return { ok: false, said: (e && e.message) || String(e) }; }
+  }
+  const r = cp.spawnSync(command, all, { timeout: TIMEOUT_MS, windowsHide: true, env, encoding: 'utf8' });
+  const ok = !r.error && r.status === 0;
+  const text = (String(r.stdout || '') + String(r.stderr || '')).trim();
+  return { ok, said: text ? text.split('\n').pop().trim() : r.error ? r.error.message : ok ? '' : `it exited with ${r.status}` };
 }
 
 /**
- * Takes the plugin out of Claude Code, for the uninstall hook once no editor holds a copy of Agent Tower: the plans
- * folder is copied to <home>/backup/plans-<stamp>/claude/ first (home is ~/.agent-tower), and nothing is removed when
- * that fails. Then `claude plugin uninstall` and `claude plugin marketplace remove`. A plugin Claude Code does not list
- * is left alone. Resolves to { ok, said, kept }, `kept` the folder the plans were copied to, '' when there were none.
+ * Takes the plugin out of Claude Code's folder `config`, synchronously, for the uninstall hook, which runs with plain
+ * Node once no editor holds a copy of Agent Tower (src/uninstall.js). `home` is the ~/.agent-tower folder, `claude` the
+ * program to run: by default the one a channel naming none starts (src/engines/claude/launch.js findProgram), and none
+ * when it is ''.
+ *
+ * In order, stopping at the first step that cannot be done:
+ *   1. Neither the plugin nor its marketplace registered in `config`: the marketplace folder is deleted.
+ *   2. No claude program: the marketplace folder is deleted, so that no Claude Code loads the plugin, and the
+ *      registration and the plans are left where they are.
+ *   3. A file or folder of `config` the commands write cannot be written: nothing changes.
+ *   4. The plans are copied to <home>/backup/plans-<stamp>/claude/ (backupPlans()); nothing changes when they cannot be.
+ *   5. `claude plugin uninstall`, which deletes the plans folder, and `claude plugin marketplace remove`, each read back
+ *      from Claude Code's records; the marketplace folder stays while either is still there.
+ *   6. The marketplace folder is deleted.
+ *
+ * Returns { outcome, kept, said }: `outcome` 'removed', 'not registered', 'no claude program', 'not writable',
+ * 'copy failed' or 'failed'; `kept` the folder the plans were copied to, '' when none were; `said` a line for the log.
+ * Each step is safe to run again.
  */
-async function unregister({ claude, env = process.env, config = configDir(env), home, stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '') } = {}) {
-  if (!listed(config, REF)) return { ok: true, said: `${REF} is not registered in Claude Code`, kept: '' };
-  if (!claude) return { ok: false, said: 'no claude program was found', kept: '' };
-  const from = planDir(config);
+function removeSync({ claude, env = process.env, config = configDir(env), home, stamp = new Date().toISOString().replace(/[:.]/g, '-') } = {}) {
+  const staged = marketDir(home);
+  const dropStaged = () => {
+    try { fs.rmSync(staged, { recursive: true, force: true }); } catch (e) { return `; its marketplace folder ${staged} could not be deleted: ${(e && e.message) || e}`; }
+    try { fs.rmdirSync(path.dirname(staged)); } catch (_) { /* not empty, or not there */ }
+    return '';
+  };
+  const registered = listed(config, REF);
+  if (!registered && !marketKnown(config)) return { outcome: 'not registered', kept: '', said: `${REF} is not registered in ${config}${dropStaged()}` };
+  const program = claude !== undefined ? claude : require('../../../src/engines/claude/launch').findProgram({ env });
+  if (!program) {
+    return { outcome: 'no claude program', kept: '', said: `no claude program was found to take ${REF} out of ${config}, so it stays registered there with its plans; `
+      + `its marketplace folder is deleted, so Claude Code does not load it${dropStaged()}` };
+  }
+  const locked = unwritable(config);
+  if (locked.length) return { outcome: 'not writable', kept: '', said: `${locked.join(', ')} cannot be written, so ${REF} was left registered in ${config} with its plans` };
   let kept = '';
-  try {
-    if (fs.existsSync(from) && filesUnder(from, () => true).length) {
-      kept = path.join(home || path.join(os.homedir(), '.agent-tower'), 'backup', `plans-${stamp}`, 'claude');
-      copyPlans(from, kept);
-    }
-  } catch (e) { return { ok: false, said: `the plans could not be copied, so the plugin was left registered: ${(e && e.message) || e}`, kept: '' }; }
-  const un = await run(claude, ['plugin', 'uninstall', REF], env);
-  if (!un.ok && listed(config, REF)) return { ok: false, said: un.said, kept };
-  await run(claude, ['plugin', 'marketplace', 'remove', MARKETPLACE], env);
-  return { ok: true, said: `${REF} was taken out of Claude Code`, kept };
+  try { kept = backupPlans(planDir(config), path.join(home || path.join(os.homedir(), '.agent-tower'), 'backup', `plans-${stamp}`, 'claude'), savedNote(config)); } catch (e) {
+    return { outcome: 'copy failed', kept: '', said: `the plans in ${planDir(config)} could not be copied (${(e && e.message) || e}), so ${REF} was left registered with them` };
+  }
+  const copied = kept ? `; its plans were copied to ${kept}` : '';
+  if (registered) {
+    const r = runSync(program, ['plugin', 'uninstall', REF], env);
+    if (listed(config, REF)) return { outcome: 'failed', kept, said: `claude plugin uninstall ${REF} left it registered in ${config}: ${r.said}${copied}` };
+  }
+  if (marketKnown(config)) {
+    const r = runSync(program, ['plugin', 'marketplace', 'remove', MARKETPLACE], env);
+    if (marketKnown(config)) return { outcome: 'failed', kept, said: `claude plugin marketplace remove ${MARKETPLACE} left it registered in ${config}: ${r.said}${copied}` };
+  }
+  return { outcome: 'removed', kept, said: `${REF} was taken out of ${config}${copied}${dropStaged()}` };
 }
 
 module.exports = {
   PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, YIELDED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, marketDir, sourceDir,
   STAGED_BY, buildOf, compareVersions, newerBuild, listed, enabledIn, copiesLoaded, marketFolders, ownerOf, installedHere, kept, others, strays, dropStrays, digest, fitHooks, stage, run, register,
   follow, followTokenMode,
-  sideFiles, removeSessionFiles, liveSessions, sweepOrphans, stopLoading, load, unregister,
+  sideFiles, removeSessionFiles, liveSessions, sweepOrphans, stopLoading, load, marketKnown, unwritable, backupPlans, BACKUP_NOTE, runSync, removeSync,
 };
