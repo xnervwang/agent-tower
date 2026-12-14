@@ -118,6 +118,7 @@ const { createModuleApi } = require('./module-api');
 const { createWindowActions } = require('./window-actions');
 const { KINDS: WAIT_KINDS } = require('../wait-reason');
 const { familyToLetGo } = require('./unshown');
+const { historyFrom } = require('../../chat/src/host/history-from');
 
 const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
 const IDLE_HOST_MS = 10 * 60 * 1000;
@@ -466,6 +467,8 @@ function createHost(deps) {
     let ring;
     let epoch;
     let writer;
+    /* The events that come while history() reads, which the record takes in after its history (history-from.js). */
+    let took = () => [];
     if (saved) {
       base = saved.base;
       ring = createRing({ maxBytes: ringBytes, base, start: saved.start });
@@ -473,7 +476,7 @@ function createHost(deps) {
       epoch = saved.meta.epoch;
       writer = saved.writer();
     } else {
-      try { const h = await conv.history(); base = Array.isArray(h) ? h : []; } catch (e) { log(`history of ${key}: ${(e && e.message) || e}`); }
+      try { const h = await historyFrom(conv); base = h.events; took = h.took; } catch (e) { log(`history of ${key}: ${(e && e.message) || e}`); }
       epoch = `${instanceId}.${++gen}`;
       ring = createRing({ maxBytes: ringBytes, base });
       writer = journal.start(key, { engine, id, cwd: conv.cwd, epoch, base });
@@ -484,8 +487,11 @@ function createHost(deps) {
     for (const ev of base) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) track(rec, ev);
     if (saved) for (const x of saved.events) if (x.ev && (x.ev.type === 'background' || x.ev.type === 'subagent' || x.ev.type === 'pending')) track(rec, x.ev);
     records.set(key, rec);
+    /* Taken, listened to and played in one go, so that no event comes in between. */
+    const gap = took();
     const off = conv.on((ev) => onEvent(rec, ev));
     rec.unsub = typeof off === 'function' ? off : () => { if (off && typeof off.dispose === 'function') off.dispose(); };
+    for (const ev of gap) onEvent(rec, ev);
     freshSnap(rec);
     noteState(rec);
     reviewHost();
