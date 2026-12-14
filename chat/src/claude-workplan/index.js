@@ -18,9 +18,6 @@
  *               agent-tower. Run again after a stop, it does the same and ends the same.
  *   agent-tower  This plugin keeps them, in <config>/plugins/data/agent-work-plan-agent-tower/.
  *
- * Its hooks run only while the part is agent-tower (hooks/gated.py), so a conversation that loaded both plugins hears
- * from one only.
- *
  * The plans are merged by session id: every file whose name begins with a conversation's session id, at the top of a
  * source and in its closed/ folder, is taken from the source where it was written last. The sources are Claude Code
  * Plus's data folder, the precopy, and the newest copy Claude Code Plus's uninstall left in

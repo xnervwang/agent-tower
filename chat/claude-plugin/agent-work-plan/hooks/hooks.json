@@ -5,16 +5,16 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/gated.py\" \"${CLAUDE_PLUGIN_ROOT}/hooks/inject-work-plan.py\" \"${CLAUDE_PLUGIN_DATA}\""
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/inject-work-plan.py\" \"${CLAUDE_PLUGIN_DATA}\""
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/gated.py\" \"${CLAUDE_PLUGIN_ROOT}/hooks/run-event.py\" \"${CLAUDE_PLUGIN_DATA}\"",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/run-event.py\" \"${CLAUDE_PLUGIN_DATA}\"",
             "timeout": 25
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/gated.py\" \"${CLAUDE_PLUGIN_ROOT}/hooks/steward.py\" \"${CLAUDE_PLUGIN_DATA}\""
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/steward.py\" \"${CLAUDE_PLUGIN_DATA}\""
           }
         ]
       }
@@ -24,7 +24,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/gated.py\" \"${CLAUDE_PLUGIN_ROOT}/hooks/run-event.py\" \"${CLAUDE_PLUGIN_DATA}\"",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/run-event.py\" \"${CLAUDE_PLUGIN_DATA}\"",
             "timeout": 60
           }
         ]
@@ -35,7 +35,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/gated.py\" \"${CLAUDE_PLUGIN_ROOT}/hooks/record-background.py\" \"${CLAUDE_PLUGIN_DATA}\""
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/record-background.py\" \"${CLAUDE_PLUGIN_DATA}\""
           }
         ]
       }
@@ -46,7 +46,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/gated.py\" \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-work-plan.py\" \"${CLAUDE_PLUGIN_DATA}\""
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-work-plan.py\" \"${CLAUDE_PLUGIN_DATA}\""
           }
         ]
       },
@@ -55,7 +55,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/gated.py\" \"${CLAUDE_PLUGIN_ROOT}/hooks/steward-send-guard.py\" \"${CLAUDE_PLUGIN_DATA}\""
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/steward-send-guard.py\" \"${CLAUDE_PLUGIN_DATA}\""
           }
         ]
       }
@@ -65,7 +65,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/gated.py\" \"${CLAUDE_PLUGIN_ROOT}/hooks/run-event.py\" \"${CLAUDE_PLUGIN_DATA}\"",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/run-event.py\" \"${CLAUDE_PLUGIN_DATA}\"",
             "timeout": 30
           }
         ]
@@ -77,7 +77,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/gated.py\" \"${CLAUDE_PLUGIN_ROOT}/hooks/tell-skill-search.py\" \"${CLAUDE_PLUGIN_DATA}\""
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/tell-skill-search.py\" \"${CLAUDE_PLUGIN_DATA}\""
           }
         ]
       },
@@ -86,11 +86,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/gated.py\" \"${CLAUDE_PLUGIN_ROOT}/hooks/resume-work-plan.py\" \"${CLAUDE_PLUGIN_DATA}\""
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/resume-work-plan.py\" \"${CLAUDE_PLUGIN_DATA}\""
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/gated.py\" \"${CLAUDE_PLUGIN_ROOT}/hooks/run-event.py\" \"${CLAUDE_PLUGIN_DATA}\"",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/run-event.py\" \"${CLAUDE_PLUGIN_DATA}\"",
             "timeout": 15
           }
         ]

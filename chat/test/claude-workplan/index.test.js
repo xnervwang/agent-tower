@@ -163,12 +163,12 @@ test('the staged plugin is fitted to the Python found: as it ships for python3, 
   const hooks = (h) => Object.values(json(path.join(cw.marketDir(h), cw.PLUGIN, 'hooks', 'hooks.json')).hooks).flat().flatMap((g) => g.hooks);
   const shipped = hooks(home);
   assert.deepEqual([plain.changed, again.changed], [true, false]);
-  assert.ok(shipped.length > 5 && shipped.every((h) => /^python3 "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/gated\.py" "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/[\w-]+\.py" "\$\{CLAUDE_PLUGIN_DATA\}"$/.test(h.command)),
-    'every hook goes through gated.py');
+  assert.ok(shipped.length > 5 && shipped.every((h) => /^python3 "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/[\w-]+\.py" "\$\{CLAUDE_PLUGIN_DATA\}"$/.test(h.command)),
+    'every hook is python3 with its script and the plugin data folder');
   const other = cw.stage({ home, python: { launcher: ['py', '-3'], executable: 'C:/Py/python.exe' } });
   const fitted = hooks(home);
   assert.equal(other.changed, true);
-  assert.ok(fitted.every((h) => h.command === 'C:/Py/python.exe' && h.args.length === 3 && h.args[0].endsWith('/hooks/gated.py')));
+  assert.ok(fitted.every((h) => h.command === 'C:/Py/python.exe' && h.args.length === 2 && /\/hooks\/[\w-]+\.py$/.test(h.args[0])));
   assert.deepEqual(json(path.join(cw.marketDir(home), cw.PLUGIN, 'hooks', 'launcher.json')), { row: ['py', '-3'] });
   assert.match(read(path.join(cw.marketDir(home), cw.PLUGIN, 'skills', 'maintain', 'SKILL.md')), /run with `py -3`\./);
   cw.stage({ home, python: null });
@@ -246,26 +246,3 @@ test('the token mode unloads the plugin in Interface features and loads it again
   assert.deepEqual(claude.calls(), [`plugin disable ${cw.REF}`, `plugin enable ${cw.REF}`]);
 });
 
-test('gated.py runs a hook only while the switch record gives Agent Tower the claude part, and only a hook beside it', (t) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { t.skip('no Python 3.7 or later here'); return; }
-  const home = tmp();
-  const hooks = path.join(cw.sourceDir(), cw.PLUGIN, 'hooks');
-  const dir = tmp();
-  for (const f of ['gated.py', 'switch_record.py']) fs.copyFileSync(path.join(hooks, f), path.join(dir, f));
-  fs.writeFileSync(path.join(dir, 'probe.py'), 'import sys\nprint("ran", sys.argv[1:], sys.stdin.read())\nsys.exit(7)\n');
-  const elsewhere = tmp();
-  fs.writeFileSync(path.join(elsewhere, 'probe.py'), 'print("ran elsewhere")\n');
-  /* Python takes the home folder from USERPROFILE on Windows, as Node does. */
-  const run = (script) => cp.spawnSync(python, ['-B', path.join(dir, 'gated.py'), script, '/data'], { encoding: 'utf8', input: '{"x":1}', env: { ...process.env, HOME: home, USERPROFILE: home } });
-  const before = run(path.join(dir, 'probe.py'));
-  fs.mkdirSync(path.join(home, '.agent-tower'), { recursive: true });
-  fs.writeFileSync(path.join(home, '.agent-tower', 'switch.json'), JSON.stringify({ format: 1, parts: { claude: { state: 'migrating' } } }));
-  const migrating = run(path.join(dir, 'probe.py'));
-  fs.writeFileSync(path.join(home, '.agent-tower', 'switch.json'), JSON.stringify({ format: 1, parts: { claude: { state: 'agent-tower' } } }));
-  const after = run(path.join(dir, 'probe.py'));
-  const outside = run(path.join(elsewhere, 'probe.py'));
-  assert.deepEqual([before.status, before.stdout, migrating.status, migrating.stdout], [0, '', 0, '']);
-  assert.deepEqual([after.status, after.stdout.trim()], [7, "ran ['/data'] {\"x\":1}"]);
-  assert.deepEqual([outside.status, outside.stdout], [0, '']);
-});

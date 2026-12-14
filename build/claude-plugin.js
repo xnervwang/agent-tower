@@ -9,8 +9,7 @@
  * rendered from its template with Claude Code's fill (shared/build/sync-shared.js render), and the data folder Claude
  * Code Plus's plugin gets is named in it as the one Agent Tower's plugin gets. The supervisor skill is left out until
  * Agent Tower carries out a supervisor's requests. hooks.json, plugin-host.json and the two manifests are the plugin's
- * own and are not made here: hooks.json names every hook through gated.py, which runs it only while the machine's switch
- * record gives Agent Tower the claude part.
+ * own and are not made here.
  *
  *   node build/claude-plugin.js           write the made files
  *   node build/claude-plugin.js --check   exit 1 if a made file differs from what would be written
@@ -29,7 +28,7 @@ const HOOKS = ['plan_path.py', 'claude_data.py', 'source_ids.py', 'plan_common.p
   'peeking.py', 'skill-search.py', 'tell-skill-search.py', 'switch_record.py'];
 const CLAUDE = ['plan_agent.py', 'steward-relay.py', 'steward.py', 'steward-peek.py', 'steward_table.py', 'steward-send-guard.py',
   'proc_alive.py', 'agent_states.py', 'guard-work-plan.py', 'record-background.py', 'refresh-work-plan.py', 'run-event.py',
-  'skill-list.py', 'gated.py'];
+  'skill-list.py'];
 const SKILLS = ['maintain', 'retitle', 'messages', 'skill-search'];
 const VENDOR = ['skillfind/__init__.py', 'skillfind/__main__.py', 'skillfind/cli.py', 'skillfind/core.py', 'skillfind/frontmatter.py',
   'skillfind/reader.py', 'skillfind/store.py'];
