@@ -159,7 +159,7 @@ Each block starts with the agent's logo and name and up to three links. Labels a
 
 Rest your pointer on a supervised conversation to see its supervisors in the row's details box.
 
-The crown appears whichever agent the supervisor runs in. [Supervisors](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md) are a feature of Claude Code Plus.
+The crown appears whichever agent the supervisor runs in. See [Supervisor panel](supervisor.md).
 
 ## Restricted Mode
 
