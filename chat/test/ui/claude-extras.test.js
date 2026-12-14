@@ -679,13 +679,3 @@ test('package.json has Review Session Changes and, on a changes tab\'s title bar
 test('/rewind\'s list says how long ago each message was sent, as the panel\'s list does', () => {
   assert.deepEqual([0, 59999, 60000, 30 * 60000, 3 * 3600000, 2 * 86400000].map(X.agoText), ['just now', 'just now', '1m ago', '30m ago', '3h ago', '2d ago']);
 });
-
-test('an available plugin names its GitHub repository and commit where the engine gives them, and nothing else otherwise', () => {
-  assert.equal(X.sourceLine({ github: 'obra/superpowers', commit: '522986d1f00' }), 'GitHub: obra/superpowers \u00b7 522986d');
-  assert.equal(X.sourceLine({ github: 'anthropics/claude-plugins-official', commit: 'c976f69aa', path: 'plugins/frontend-design' }),
-    'GitHub: anthropics/claude-plugins-official \u00b7 c976f69 \u00b7 plugins/frontend-design');
-  assert.equal(X.sourceLine({ github: 'a/b' }), 'GitHub: a/b');
-  assert.equal(X.sourceLine(undefined), '');
-  const tabs = X.pluginTabs({ available: [{ id: 'sp@dir', name: 'superpowers', marketplace: 'dir', source: { github: 'obra/superpowers', commit: '522986d1' } }, { id: 'x@dir', name: 'x', marketplace: 'dir' }] });
-  assert.deepEqual(tabs.available.map((a) => [a.from, a.source]), [['from dir', 'GitHub: obra/superpowers \u00b7 522986d'], ['from dir', '']]);
-});

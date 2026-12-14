@@ -270,21 +270,10 @@
     const builtin = rows.filter((p) => p.builtin).filter((p) => hit(p.name, p.displayName, p.summary)).map(row);
     const taken = new Set(rows.map((p) => p.id));
     const available = (Array.isArray(d.available) ? d.available : []).filter((p) => p && p.id && !taken.has(p.id)).filter((p) => hit(p.name, p.marketplace, p.description))
-      .map((p) => ({ id: p.id, name: p.name || p.id, description: String(p.description || ''), from: p.marketplace ? `from ${p.marketplace}` : '', source: sourceLine(p.source) }));
+      .map((p) => ({ id: p.id, name: p.name || p.id, description: String(p.description || ''), from: p.marketplace ? `from ${p.marketplace}` : '' }));
     const marketplaces = (Array.isArray(d.marketplaces) ? d.marketplaces : []).filter((m) => m && m.name).filter((m) => hit(m.name, m.path))
       .map((m) => ({ name: m.name, source: [m.source, m.path].filter(Boolean).join(' · ') }));
     return { installed, builtin, available, marketplaces, counts: { plugins: rows.filter((p) => !p.builtin).length, builtin: rows.filter((p) => p.builtin).length, marketplaces: (Array.isArray(d.marketplaces) ? d.marketplaces : []).length } };
-  }
-
-  /* Where a plugin comes from, as the panel's new look shortens it: "GitHub: owner/repo · 522986d", then the folder in
-     the repository, from the engine's `source` { github, commit, path }; '' for a plugin the engine names no
-     repository of. */
-  function sourceLine(source) {
-    const s = source && typeof source === 'object' ? source : {};
-    const repo = String(s.github || '').trim();
-    if (!repo) return '';
-    const commit = String(s.commit || '').trim().slice(0, 7);
-    return [`GitHub: ${repo}${commit ? ` \u00b7 ${commit}` : ''}`, String(s.path || '').trim()].filter(Boolean).join(' \u00b7 ');
   }
 
   /* A plugin id's name, as the panel names a plugin in its sentences. */
@@ -1134,7 +1123,6 @@
         li.append(top);
         if (a.description) li.append(el('div', 'cl-plugin-desc', a.description));
         if (a.from) li.append(el('div', 'cl-plugin-from', a.from));
-        if (a.source) li.append(el('div', 'cl-plugin-from cl-plugin-source', a.source));
         if (p.scopeFor === a.id) {
           const pick = el('div', 'cl-scope-step');
           pick.setAttribute('role', 'group');
@@ -1262,6 +1250,6 @@
   }
 
   return { cacheWindow, idleText, agoText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
-    autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, sourceLine, failureBox, failureWords, uninstallAsk, savedDataAsk,
+    autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
     INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
 }));
