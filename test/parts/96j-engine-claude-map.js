@@ -315,6 +315,9 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(n.rows(), [{ label: 'Detached sessions', value: '2 · $0.05 so far', tooltip: 'old one: $0.05\nsleep 100 bg-done: no cost until its process ends' }],
       'the Detached sessions row counts the sessions and the cost of those that ended');
     eq(rows > 0, true, 'and says when it changed');
+    const fresh = N.createNotices({ now });
+    fresh.follow({ on: (fn) => { fn({ type: 'background', kind: 'session', id: '5c5c5c5c', title: 'new', status: 'running', state: 'working' }); return () => {}; } });
+    eq(fresh.rows().map((r) => r.value), ['1 · no cost yet'], 'before any session has a cost the row says so');
     sent.length = 0;
     conv.status = 'working';
     emit({ type: 'background', kind: 'session', id: '2f2f2f2f', title: 'asks', status: 'running', state: 'working', needs: 'Allow Bash: rm build?' });
