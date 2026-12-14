@@ -325,3 +325,13 @@ test('a plan request whose plan has no card shows the plan in the request, where
 test("on a Claude Code request, key 4 goes to the box for what to do instead, Claude Code's fourth answer", () => {
   assert.match(PAGE, /if \(entry && AGENT === 'Claude Code' && !entry\.choiceKey && e\.key === '4' && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/);
 });
+
+test("a Claude Code request's second answer names the grant the engine gives with it (allowSession)", () => {
+  const cc = (allowSession) => P.allowLabel({ kind: 'edit', tool: 'Edit', allowSession }, 'Claude Code');
+  assert.deepEqual(cc({ label: 'all edits and deletes this session', rules: [], directories: [], mode: 'acceptEdits', destination: 'session', where: 'this session', file: '' }),
+    { text: 'Yes, allow all edits and deletes this session', title: 'this session' });
+  assert.equal(cc({ label: 'Bash(npm test *) for this project (just you)', rules: ['Bash(npm test:*)'], directories: [], destination: 'localSettings', where: 'this project (just you)', file: '.claude/settings.local.json' }).text,
+    'Yes, allow Bash(npm test *) for this project (just you)');
+  assert.deepEqual(cc({ label: 'switching back to normal mode', rules: [], directories: [], mode: 'default', destination: 'session' }), { text: 'Yes, return to normal mode', title: '' });
+  assert.equal(P.allowLabel({ allowSession: { label: 'x' } }), null, 'other agents read their own fields');
+});

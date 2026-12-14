@@ -506,6 +506,16 @@
   const CLAUDE_PLACES = { localSettings: 'this project (just you)', projectSettings: 'this project (shared)', userSettings: 'all projects', session: 'this session' };
   function allowLabel(req, agent) {
     const r = req && typeof req === 'object' ? req : {};
+    /* Claude Code's request names its grant itself (`allowSession`, src/engines/contract.js): "Yes, allow" and its
+       label, or "Yes, return to normal mode" for a switch back to it alone. */
+    const g = agent === 'Claude Code' && r.allowSession && typeof r.allowSession === 'object' ? r.allowSession : null;
+    if (g) {
+      const rules = Array.isArray(g.rules) ? g.rules.filter((x) => typeof x === 'string') : [];
+      const folders = Array.isArray(g.directories) ? g.directories.filter((x) => typeof x === 'string') : [];
+      if (!rules.length && !folders.length && g.mode === 'default') return { text: 'Yes, return to normal mode', title: '' };
+      const label = typeof g.label === 'string' ? oneRow(g.label).trim() : '';
+      if (label) return { text: `Yes, allow ${cut(label, 120)}`, title: [...rules, ...folders, text(g.file) || text(g.where)].filter(Boolean).join('\n') };
+    }
     const rules = (Array.isArray(r.allowRules) ? r.allowRules : []).filter((x) => x && typeof x === 'object' && text(x.tool));
     const dirs = (Array.isArray(r.allowDirectories) ? r.allowDirectories : []).filter((x) => x && typeof x === 'object' && text(x.path));
     const mode = r.allowMode && typeof r.allowMode === 'object' && r.allowMode.mode === 'acceptEdits' ? r.allowMode : null;
