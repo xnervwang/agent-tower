@@ -432,7 +432,9 @@ function start(context, log, gate, channel, core) {
       let inner = made.get(id);
       if (!inner) {
         try {
-          inner = await backend.session(id, folders.has(id) ? { cwd: folders.get(id) } : {});
+          /* The window's folders, none or more: where a Codex conversation whose own folder is gone goes on. */
+          const here = (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath);
+          inner = await backend.session(id, { ...(folders.has(id) ? { cwd: folders.get(id) } : {}), folders: here });
         } catch (e) {
           if (e && e.code === 'notKept') replaceNotKept(id, e);
           usedEngine(backend.engineOf(id) || 'opencode', e);

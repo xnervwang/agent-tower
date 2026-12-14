@@ -535,7 +535,8 @@ function connectHost(options = {}) {
   async function session(id, opts = {}) {
     const sid = String(id || '');
     for (const p of proxies.values()) if (p.id === sid && !p.disposed) return p.conv;
-    return proxyOf(client, await request('open', { id: sid, cwd: opts.cwd || '' }));
+    const folders = Array.isArray(opts.folders) ? { folders: opts.folders.map(String).filter(Boolean) } : {};
+    return proxyOf(client, await request('open', { id: sid, cwd: opts.cwd || '', ...folders }));
   }
 
   function askChildren() {
