@@ -118,6 +118,17 @@ function apply(d, op) {
       break;
     case 'pin': for (const k of op.keys) rec(k).p = later(rec(k).p, [!!op.on, op.at]); break;
     case 'color': for (const k of op.keys) rec(k).c = later(rec(k).c, [COLORS.includes(op.color) ? op.color : null, op.at]); break;
+    /* A conversation that goes on in another in its place, as a rewind's copy: the other takes its group and its pin,
+       which it leaves, as Claude Code's panel puts the copy in the original's group, and its title colour too. */
+    case 'takePlace': {
+      const from = d.s[op.from];
+      if (!from || op.from === op.to) break;
+      const to = rec(op.to);
+      if (Array.isArray(from.g) && from.g[0]) { to.g = later(to.g, [from.g[0], op.at]); from.g = later(from.g, [null, op.at]); }
+      if (Array.isArray(from.p) && from.p[0]) { to.p = later(to.p, [true, op.at]); from.p = later(from.p, [false, op.at]); }
+      if (Array.isArray(from.c) && COLORS.includes(from.c[0])) to.c = later(to.c, [from.c[0], op.at]);
+      break;
+    }
     case 'seen': {
       const r = rec(op.key);
       if (!(r.r >= op.replyAt)) r.r = op.replyAt;
@@ -266,6 +277,8 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
     archive: (list, on, { since = 0, keepPin = false } = {}) => change({ type: 'archive', keys: keysOf(list), on: !!on, since: +since || 0, keepPin: !!keepPin }),
     pin: (list, on) => change({ type: 'pin', keys: keysOf(list), on: !!on }),
     color: (list, color) => change({ type: 'color', keys: keysOf(list), color: color || null }),
+    /* Conversation `to` ([sourceId, sessionId]) goes on in the place of `from`: its group, pin and title colour. */
+    takePlace: (from, to) => change({ type: 'takePlace', from: keysOf([from])[0], to: keysOf([to])[0] }),
     seen: (sourceId, sessionId, replyAt) => change({ type: 'seen', key: storeKey(sourceId, sessionId), replyAt: +replyAt || 0 }),
     markUnread: (list, on) => change({ type: 'unread', keys: keysOf(list), on: !!on }),
     /* `value` is a temporary record, or null to make the conversations ordinary. */

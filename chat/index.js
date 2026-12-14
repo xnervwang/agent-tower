@@ -1148,6 +1148,7 @@ function start(context, log, gate, channel, core) {
       if ((await askCode(chat, target, staged, ask, true, cwdOfConversation(id))) !== ask.button || !ask.button) return null;
     }
     const f = await backend.forkBefore(id, mid, target.code === true ? { code: true } : undefined);
+    copyMade(id, f);
     if (f.cwd) folders.set(f.id, f.cwd);
     if (target.text && target.branch !== true) drafts.set(f.id, target.text);
     log(`forked ${id} before ${mid} as ${f.id}${target.code === true ? ', its files put back' : ''}`);
@@ -1161,6 +1162,23 @@ function start(context, log, gate, channel, core) {
     if (skipped && Number(skipped.skippedLinks) > 0 && typeof skipped.text === 'string' && skipped.text) warn(skipped.text);
     return opened;
   }
+
+  /* What a copy `f` of conversation `from` brings along, as Claude Code's panel finishes a fork, before the copy opens:
+     the bookmarks of the original's pages here go to the copy's page, named by the records the copy says it made of
+     the original's (`copiedFrom`, src/ui/fork-marks.js), and its word on what it could not copy (`copyNotice`, as a
+     plan) is shown as a warning. */
+  function copyMade(from, f) {
+    if (!f || typeof f !== 'object') return;
+    const records = f.copiedFrom && typeof f.copiedFrom === 'object' ? f.copiedFrom.records : null;
+    if (records && typeof records === 'object' && typeof f.id === 'string') {
+      const marks = require('./src/ui/fork-marks');
+      const named = pagesOf(from).flatMap((c) => (typeof c.marksByMessage === 'function' ? c.marksByMessage() : []));
+      marks.hold(f.id, marks.copied(named, records));
+    }
+    if (typeof f.copyNotice === 'string' && f.copyNotice) warn(f.copyNotice);
+  }
+  /* The chat pages here that show conversation `id`. */
+  const pagesOf = (id) => [...chats].filter((c) => !c.disposed && c.conversation && c.conversation.id === id);
 
   async function branchThrough(id, conv, turnId) {
     const f = await conv.forkThrough(turnId);
@@ -1329,6 +1347,7 @@ function start(context, log, gate, channel, core) {
     if (r && typeof r === 'object' && typeof r.id === 'string' && r.id && r.id !== id) {
       if (r.cwd) folders.set(r.id, r.cwd);
       if (mode !== 'code' && target.text) drafts.set(r.id, target.text);
+      copyMade(id, r);
       log(`rewound ${id} to before ${mid} (${mode}); it goes on as ${r.id}${beside ? ', beside it' : ''}`);
       /* From the conversation's first message, or while it holds work (`beside`), the Claude Code panel opens the new
          conversation in a tab of its own and leaves this one as it is, in its tab and in the list. */
@@ -1341,6 +1360,9 @@ function start(context, log, gate, channel, core) {
       if ((await openSession(r.id, inSidebar ? 'sidebar' : 'tab')) && !inSidebar) await closeShown(id);
       if (typeof r.warning === 'string' && r.warning) warn(r.warning);
       const agent = engineAgents.AGENTS.find((a) => a.engine === backend.engineOf(id));
+      /* The copy takes the place of the original in the session list as well, as in Claude Code's panel: its group,
+         and its pin and title colour (src/session-list.js takePlace), before the original is archived. */
+      require('../src/session-list').takePlace(agent ? agent.id : ap.ID, id, r.id);
       const kept = await archiving.archiveHere(core, agent ? agent.id : ap.ID, id);
       log(`the conversation ${id} the rewind went on from: ${kept.outcome}${kept.reason ? ` (${kept.reason})` : ''}`);
       return true;
@@ -1359,13 +1381,37 @@ function start(context, log, gate, channel, core) {
      make one or making it failed, which the user is told. */
   async function forkWhole(id) {
     if (!backend.canFork(id)) { tell(`${engineLabel(id)} cannot fork this conversation from here.`); return null; }
+    /* As Claude Code's panel's /fork, a conversation with nothing in it yet, and one whose engine says a turn of it is
+       still running (code 'busy'), are told so by a line in the conversation; other failures are errors. */
+    if (nothingToFork(id)) { lineIn(id, NOTHING_TO_FORK); return null; }
     let f;
-    try { f = await backend.forkSession(id); } catch (e) { fail('The conversation could not be forked', e); return null; }
+    try { f = await backend.forkSession(id); } catch (e) {
+      if (e && e.code === 'busy') { lineIn(id, String(e.message || STILL_WORKING)); return null; }
+      fail('The conversation could not be forked', e);
+      return null;
+    }
+    copyMade(id, f);
     titleRecords.noteCreated(f.id);
     folders.set(f.id, f.cwd);
     log(`forked ${id} as ${f.id}`);
     return { id: f.id, opened: (await openSession(f.id)) === true };
   }
+  const NOTHING_TO_FORK = 'There is nothing to fork yet.';
+  const STILL_WORKING = 'Claude is still working. Fork the session once it has finished.';
+  /* Whether the pages here that show conversation `id` have nothing of it to copy: no message and no reply, and no
+     earlier turns to load, while the conversation has had no message or reply. false when no page here shows it. */
+  const nothingToFork = (id) => {
+    const pages = pagesOf(id);
+    const s = manager.snapshot(id);
+    return pages.length > 0 && !(s && (s.lastUserAt > 0 || s.lastReplyAt > 0))
+      && pages.every((c) => !c.state.earlier && !c.state.items.some((it) => it.kind === 'user' || it.kind === 'text'));
+  };
+  /* `text` as a grey line in conversation `id`, on each page here that shows it; told as a notice when none does. */
+  const lineIn = (id, text) => {
+    const pages = pagesOf(id);
+    if (!pages.length) { tell(text); return; }
+    for (const c of pages) c.noteLine(text);
+  };
   /* /fork [prompt]: the copy opens and, with words typed after the command, they go to it as its first message once
      its chat page is there; a page that does not come in time gets them in its box instead. */
   const FORK_SEND_MS = 15000;
@@ -1602,6 +1648,8 @@ function start(context, log, gate, channel, core) {
     try {
       const draft = chat ? await chat.draftText(1500) : '';
       if (draft) drafts.set(id, draft);
+      /* So do its bookmarks, which the new page takes by the records they follow (src/ui/fork-marks.js). */
+      if (chat && typeof chat.marksToCarry === 'function') require('./src/ui/fork-marks').hold(id, chat.marksToCarry());
       await vscode.commands.executeCommand('vscode.openWith', ap.uriOf(id, title), ap.VIEW_TYPE, { viewColumn: tab.group.viewColumn, preview: false });
       await vscode.window.tabGroups.close(tab, true);
       log(`reopened the tab of ${id} under its title`);
@@ -2427,7 +2475,7 @@ function start(context, log, gate, channel, core) {
     tabbed: (id) => chatTabs(id).length > 0 || sidebar.current() === id,
     closeTabs: (id) => closeShown(id),
     canFork: (id) => backend.canFork(id),
-    fork: async (id) => { const f = await backend.forkSession(id); titleRecords.noteCreated(f.id); folders.set(f.id, f.cwd); log(`forked ${id} as ${f.id}`); return openSession(f.id); },
+    fork: async (id) => { const f = await backend.forkSession(id); copyMade(id, f); titleRecords.noteCreated(f.id); folders.set(f.id, f.cwd); log(`forked ${id} as ${f.id}`); return openSession(f.id); },
     markViewed: (id, idle) => sessionIndex.view(id, idle),
     stats: (from, to, zone) => sessionIndex.stats(from, to, zone),
     models: () => models.state(),
