@@ -592,8 +592,11 @@ function createOpenCode(opts = {}) {
       if (proc === p) proc = null;
       server.stopAcp(started.child);
       const tail = started.stderrTail().trim().split('\n').slice(-3).join(' ');
-      const err = e instanceof server.OpenCodeError ? e : new server.OpenCodeError('startFailed', `OpenCode did not start: ${e.message}${tail ? ` (${tail})` : ''}`);
-      throw err;
+      if (e instanceof server.OpenCodeError) throw e;
+      const said = `OpenCode did not start: ${e.message}${tail ? ` (${tail})` : ''}`;
+      /* An OpenCode too old to list the conversations with may also have no `acp` to start: the version says what to do. */
+      if (server.tooOld(found.version)) { log(said); throw server.tooOldError(found.version); }
+      throw new server.OpenCodeError('startFailed', said);
     });
     proc = p;
     armIdle();
