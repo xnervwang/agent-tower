@@ -516,6 +516,9 @@ function start(context, log, gate, channel, core) {
       messageChecks.track(id, conv);
       superviseChecks.track(id, conv);
       modelFiles.track(id, conv);
+      /* In the conversation host a turn goes on while the window reloads, and its events after history() come before
+         the first page of the conversation is made (show()) and subscribes: they are kept for that page. */
+      if (backend.usesHost) require('./src/host/late-events').keepLate(conv);
       return conv;
     },
     isLooking: (id) => {
@@ -594,7 +597,7 @@ function start(context, log, gate, channel, core) {
   subs.push(backend.onDidReset(({ id, events }) => {
     const shown = historyFor(events);
     const e = manager.get(id);
-    if (e) e.conversation.saved = shown;
+    if (e) { e.conversation.saved = shown; if (typeof e.conversation.dropLate === 'function') e.conversation.dropLate(); }
     for (const c of chats) if (!c.disposed && c.conversation && c.conversation.id === id) c.replaceHistory(shown.events);
     log(`${id} was drawn again from the conversation host's events`);
   }));
@@ -920,8 +923,10 @@ function start(context, log, gate, channel, core) {
     if (draft) { drafts.delete(entry.id); chat.compose({ draft }); }
     /* Another page of this conversation has the turns this window ran since it opened, which conv.saved lacks. */
     const twin = [...chats].find((c) => c !== chat && !c.disposed && c.conversation === conv);
+    /* The events that came between the conversation's history and this page, which keepLate() kept for the first one. */
+    const late = typeof conv.takeLate === 'function' ? conv.takeLate() : [];
     if (twin) chat.adopt(twin.state, twin.events);
-    else chat.replay((conv.saved && conv.saved.events) || [], conv.model || infoOf(conv.modelName));
+    else chat.replay([...((conv.saved && conv.saved.events) || []), ...late], conv.model || infoOf(conv.modelName));
     /* Shows the model a turn runs on (turnStart.modelId) and, after the model's first call, the context window
        OpenCode has learned for it. */
     const follow = (name) => {
