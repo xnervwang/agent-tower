@@ -496,7 +496,7 @@ function createConversation(opts) {
   };
   const windowOf = (m) => { try { return typeof opts.windowOf === 'function' ? Number(opts.windowOf(m)) || 0 : 0; } catch (_) { return 0; } };
   /* The newest replayed turn that shows its context with no window: { model, contextUsed }, until a turn begins; and
-     the figures the replay last handed over for keeping, which that window completes. */
+     the figures the replay last handed over for keeping, which a window learned later completes. */
   let unwindowed = null, newestKept = null;
   const keepNewest = (f) => { newestKept = f; keepFigure(f); };
   /* Replayed events with their turns' models marked and their usage events given the windows windowOf() knows; with
@@ -599,7 +599,7 @@ function createConversation(opts) {
 
   const emit = (ev) => {
     if (!ev) return;
-    if (ev.type === 'turnStart') { markModel(ev); unwindowed = null; newestKept = null; }
+    if (ev.type === 'turnStart') { markModel(ev); unwindowed = null; }
     if (ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
     if (ev.type === 'turnEnd') { noteKnown(); if (modelCommand) { modelCommand = false; afterModelCommand(); } }
     if (ev.type === 'background' || ev.type === 'pending') watchJobs();
@@ -1585,18 +1585,21 @@ function createConversation(opts) {
   /* The program's answer to initialize (models, account, version), or null before it. */
   conv.programInfo = () => info;
   /* The engine knows more of its models' windows (opts.windowOf): while no turn has begun since, the newest replayed
-     turn that showed its context with no window has it now, in a usage event outside any turn, and is kept with it. */
+     turn that showed its context with no window has it now, in a usage event outside any turn; and the newest reply
+     kept without a window, shown with none or with a million for the [1m] mark, is kept with the one its model now has,
+     as for a reply whose window was known when it was replayed. */
   conv.windowsChanged = () => {
-    if (!unwindowed || current) return;
-    const w = windowOf(unwindowed.model);
-    if (!(w > 0)) return;
-    const u = unwindowed;
-    unwindowed = null;
-    emit({ type: 'usage', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed: u.contextUsed, contextWindow: w });
-    /* What the reply shows now is what is kept for it, as for one whose window was known when it was replayed. */
+    if (unwindowed && !current) {
+      const w = windowOf(unwindowed.model);
+      if (w > 0) {
+        const u = unwindowed;
+        unwindowed = null;
+        emit({ type: 'usage', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed: u.contextUsed, contextWindow: w });
+      }
+    }
     const f = newestKept;
-    newestKept = null;
-    if (f && f.contextUsed === u.contextUsed && !(f.contextWindow > 0)) keepFigure({ ...f, contextWindow: w });
+    const kept = f && f.contextUsed > 0 && !(f.contextWindow > 0) && f.model ? windowOf(f.model) : 0;
+    if (kept > 0) { newestKept = null; keepFigure({ ...f, contextWindow: kept }); }
   };
   /* The program's get_usage answer: under `session`, the session's cost (total_cost_usd), time in API calls and in all
      (total_api_duration_ms, total_duration_ms), lines added and removed, and each model's figures (model_usage); null
