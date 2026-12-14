@@ -16,12 +16,13 @@
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { fakePid } = require('../lib/fake-pids');
 
 const HERE = 'linux:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:pid:[4026531836]';
 const THERE = 'linux:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:pid:[4026531836]';
 /* Pids no process has here: a window of either machine, and the holder of a lock on the other one. */
-const WINDOW_PID = 2147483001;
-const GONE = 2147483000;
+const WINDOW_PID = fakePid(1);
+const GONE = fakePid(2);
 const ID = (n) => `019a6a10-0000-7000-8000-${String(n).repeat(12)}`;
 
 module.exports = async ({ eq, note, tmp, root }) => {
