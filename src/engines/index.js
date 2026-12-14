@@ -154,8 +154,9 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     renameSession: (id, title) => routed(id, 'renameSession', title),
     deleteSession: (id) => routed(id, 'deleteSession'),
     forkSession: async (id) => tag(await whose(id), await routed(id, 'forkSession')),
-    forkBefore: async (id, messageId) => tag(await whose(id), await routed(id, 'forkBefore', messageId)),
-    rewindStage: (id, messageId) => routed(id, 'rewindStage', messageId),
+    forkBefore: async (id, messageId, o) => tag(await whose(id), await routed(id, 'forkBefore', messageId, ...(o ? [o] : []))),
+    rewindStage: (id, messageId, o) => routed(id, 'rewindStage', messageId, ...(o ? [o] : [])),
+    rewindCheck: (id, messageId, o) => routed(id, 'rewindCheck', messageId, ...(o ? [o] : [])),
     rewindCommit: (id) => routed(id, 'rewindCommit'),
     rewindClear: (id) => routed(id, 'rewindClear'),
     userMessages: (id) => routed(id, 'userMessages'),
@@ -170,6 +171,13 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     canFork: (id) => cap(id, 'canFork', 'forkSession'),
     canForkBefore: (id) => cap(id, 'canForkBefore', 'forkBefore'),
     canRewind: (id) => cap(id, 'canRewind', 'rewindStage'),
+    /* What rewinding the conversation can take back ('both', 'code', 'conversation'), [] when it cannot be rewound, and
+       null from an engine that does not say, which the page reads from canRewind() as it did. */
+    rewindModes: (id) => {
+      const e = loaded.get(id ? owner.get(id) || fallback : fallback);
+      if (!e || !cap(id, 'canRewind', 'rewindStage')) return [];
+      return typeof e.rewindModes === 'function' ? e.rewindModes(id) : null;
+    },
     isChild: (id) => {
       const e = loaded.get(owner.get(id) || fallback);
       return !!e && typeof e.isChild === 'function' && e.isChild(id) === true;

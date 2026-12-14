@@ -11,12 +11,23 @@
  *   forkBefore(id, messageId), canForkBefore()   a new conversation with the history before the user message
  *                                                `messageId` (a replayed userMessage's), by thread/fork's beforeTurnId:
  *                                                Promise of { id, cwd, title }
- *   rewindStage(id, messageId), rewindCommit(id), rewindClear(id), canRewind()
- *                                                taking the conversation back to before a user message, as Codex's
- *                                                panel does when a message is edited and sent again: thread/revert
- *                                                drops that message's turn and every later one from the history. Codex
- *                                                leaves the files as they are, so stage changes nothing and answers
- *                                                { messageId, tracked: false, files: [] }; commit reverts
+ *   rewindModes(id)              what rewinding `id` can take back: ['both', 'code', 'conversation'] when its folder is
+ *                                in a git repository, else ['conversation']
+ *   rewindStage(id, messageId, { mode, scope }), rewindCommit(id), rewindClear(id), canRewind()
+ *                                taking the conversation, its files or both back to before a user message, `mode`
+ *                                'conversation' (the default), 'code' or 'both'. `messageId` is a replayed userMessage's
+ *                                id, or a turn's id for a turn with none. The conversation goes back as Codex's panel takes
+ *                                it back when a message is edited and sent again: commit has thread/revert drop that
+ *                                message's turn and every later one. The files go back as Codex's panel undoes a turn
+ *                                (turn-patch.js): staging puts them back at once, the files of that turn and every later
+ *                                one, or of that turn alone with `scope: 'turn'` (the Undo of the card under one turn's
+ *                                edits), and answers { messageId, tracked, files: [{ file, status, additions, deletions,
+ *                                patch }] }, `tracked` whether its files are put back; clear applies them again, and
+ *                                commit keeps them as they are, dropping nothing from the conversation under 'code'
+ *   rewindCheck(id, messageId, { mode, scope })   Promise of { ok, why, files }: whether staging would put the files
+ *                                back, without doing it. `why` is '' or 'running' (a turn runs), 'notGitRepo',
+ *                                'outsideRepo', 'tooLarge', 'unknownChange' (turn-patch.js planOf), 'noTurn'; `files` as
+ *                                staging gives them, [] for nothing to put back
  * Conversation methods:
  *   forkThrough(turnId)        Codex's "Branch in new chat" under a reply: a new conversation with the history up to
  *                              and with turn `turnId`, by thread/fork's lastTurnId, named as Codex's panel names it
@@ -24,10 +35,23 @@
  *
  * Codex 0.177 measured: thread/fork with lastTurnId gives the turns through that one, with beforeTurnId those before
  * it; a fork reports config.toml's sandbox, not the source's; a conversation with forks cannot be deleted while they
- * are ("forked history still references it"); thread/revert keeps the files on disk as they are.
+ * are ("forked history still references it"); thread/revert keeps the files on disk as they are. A fork does not put
+ * any files back (forkBefore with { code: true } is refused): it works in the same folder as its source, whose files
+ * would change with it.
+ *
+ * A rewind that cannot put the files back is refused with an EngineError of code 'rewindFailed' whose message is the
+ * title Codex's panel shows ("Undo requires a Git repository", "No changes reverted", ...), `detail` the text under it,
+ * and `result` git's answer ({ status, appliedPaths, skippedPaths, conflictedPaths, output }) when git refused; the
+ * files are left as they were. Putting them back again (clear) is refused the same way, in the panel's words for
+ * reapplying.
  */
 const { readWhole } = require('./history-read');
 const { EngineError } = require('../contract');
+const patch = require('./turn-patch');
+
+const MODES = Object.freeze(['both', 'code', 'conversation']);
+const RUNNING = 'Stop the turn or wait for it to end before rewinding.';
+const FILE_REASONS = Object.freeze({ notGitRepo: 'notGitRepo', outsideRepo: 'outsideRepo', tooLarge: 'tooLarge', unknownChange: 'unknownChange' });
 
 /* Codex's panel numbers a fork "<title> (n)", n from 2, the whole at most TITLE_MAX characters. */
 const NUMBERED = /^(.*) \((\d+)\)$/u;
@@ -68,10 +92,48 @@ function create(api) {
     return (r && r.thread && Array.isArray(r.thread.turns) ? r.thread.turns : []);
   }
   async function turnOfMessage(s, id, messageId) {
-    const turn = (await turnsOf(s, id)).find((t) => (t.items || []).some((i) => i && i.type === 'userMessage' && String(i.id) === String(messageId)));
-    if (!turn) throw new EngineError('unsupported', 'Codex has no turn that begins with that message.');
-    return turn;
+    return (await turnAndAfter(s, id, messageId)).turn;
   }
+  /* The turn of `id` that begins with user message `messageId` (or whose id it is), with the turns after it. */
+  async function turnAndAfter(s, id, messageId) {
+    const turns = await turnsOf(s, id);
+    const want = String(messageId);
+    let at = turns.findIndex((t) => (t.items || []).some((i) => i && i.type === 'userMessage' && String(i.id) === want));
+    if (at < 0) at = turns.findIndex((t) => String(t.id) === want);
+    if (at < 0) throw new EngineError('unsupported', 'Codex has no turn that begins with that message.');
+    return { turn: turns[at], turns: turns.slice(at) };
+  }
+  const serverOf = async (id) => (api.open.get(id) ? api.open.get(id)._server : api.server());
+  const busy = (id) => { const open = api.open.get(id); return !!open && open.status !== 'idle' && open.turnRunning !== false; };
+  const cwdOf = (id, turn) => { const open = api.open.get(id); return String((open && open.cwd) || (turn && turn.cwd) || ''); };
+
+  /* What putting back the files of `messageId`'s turn (and the later ones unless `scope` is 'turn') would do:
+     { messageId, turnId, root, patches, files } or { why }. */
+  async function filePlan(id, messageId, scope) {
+    const s = await serverOf(id);
+    const { turn, turns } = await turnAndAfter(s, id, messageId);
+    const cwd = cwdOf(id, turn);
+    const batches = patch.batchesOf(scope === 'turn' ? [turn] : turns, cwd);
+    const base = { messageId: String(messageId), turnId: String(turn.id) };
+    if (!batches.length) return { ...base, root: '', patches: [], files: [] };
+    const root = await patch.gitRootOf(batches[0].cwd || cwd) || await patch.gitRootOf(cwd);
+    if (!root) return { ...base, why: FILE_REASONS.notGitRepo };
+    const plan = patch.planOf(batches, root);
+    if (plan.why) return { ...base, why: FILE_REASONS[plan.why] || plan.why };
+    return { ...base, root, patches: plan.patches, files: plan.files };
+  }
+  function refusal(action, why, result) {
+    const r = why === FILE_REASONS.notGitRepo ? { errorCode: 'not-git-repo', appliedPaths: [], skippedPaths: [], conflictedPaths: [] } : result;
+    const w = patch.failureOf(action, r);
+    const detail = why === FILE_REASONS.outsideRepo ? 'Some of the files it changed are outside the Git repository.'
+      : why === FILE_REASONS.tooLarge ? 'Its changes are too large to undo.' : why === FILE_REASONS.unknownChange ? 'Codex reported a change it cannot undo.' : w.detail;
+    return Object.assign(new EngineError('rewindFailed', w.title), { detail, ...(result ? { result } : {}), ...(why ? { why } : {}) });
+  }
+  const modeOf = (o) => {
+    const m = o && o.mode !== undefined ? String(o.mode) : 'conversation';
+    if (!MODES.includes(m)) throw new EngineError('unsupported', `Codex cannot rewind with mode ${m}.`);
+    return m;
+  };
 
   /* thread/fork of `id` at `at` ({ lastTurnId } or { beforeTurnId }), named after the source as Codex's panel names a
      fork: { id, cwd, title }. The fork runs with the source's model, effort and approval mode (index.js forkParams):
@@ -102,7 +164,8 @@ function create(api) {
     return { id: newId, cwd: String(t.cwd || cwd || ''), title: name || String(t.name || '') };
   }
 
-  /* The rewind staged for each conversation: the turn to revert from. */
+  /* The rewind staged for each conversation: { before, mode, root, patches }, `before` the turn to revert from and
+     `patches` the ones staging applied the other way, empty when it put no files back. */
   const staged = new Map();
 
   return {
@@ -114,30 +177,73 @@ function create(api) {
         return fork(s, id, {}, { title: open ? open.title : '', cwd: open ? open.cwd : '' });
       },
       canForkBefore: () => true,
-      async forkBefore(id, messageId) {
+      async forkBefore(id, messageId, o = {}) {
+        if (o && o.code) throw new EngineError('unsupported', 'Codex cannot put the files back for a new conversation: it works in the same folder as this one.');
         const s = await api.server();
         const turn = await turnOfMessage(s, id, messageId);
         const open = api.open.get(id);
         return fork(s, id, { beforeTurnId: String(turn.id) }, { title: open ? open.title : '', cwd: open ? open.cwd : '' });
       },
       canRewind: () => true,
-      async rewindStage(id, messageId) {
-        const s = api.open.get(id) ? api.open.get(id)._server : await api.server();
-        const turn = await turnOfMessage(s, id, messageId);
-        staged.set(id, String(turn.id));
-        return { messageId: String(messageId), tracked: false, files: [] };
+      rewindModes(id) {
+        const open = api.open.get(id);
+        return open && patch.insideGitRepo(open.cwd) ? [...MODES] : ['conversation'];
+      },
+      async rewindCheck(id, messageId, o = {}) {
+        const mode = modeOf(o);
+        const noTurn = (e) => { if (e instanceof EngineError) return { ok: false, why: 'noTurn', files: [] }; throw e; };
+        if (mode === 'conversation') {
+          try { await turnOfMessage(await serverOf(id), id, messageId); } catch (e) { return noTurn(e); }
+          return { ok: true, why: '', files: [] };
+        }
+        if (busy(id)) return { ok: false, why: 'running', files: [] };
+        let plan;
+        try { plan = await filePlan(id, messageId, o.scope); } catch (e) { return noTurn(e); }
+        return plan.why ? { ok: false, why: plan.why, files: [] } : { ok: true, why: '', files: plan.files };
+      },
+      async rewindStage(id, messageId, o = {}) {
+        const mode = modeOf(o);
+        const had = staged.get(id);
+        if (had && had.patches.length) throw new EngineError('unsupported', 'Another rewind of this conversation is waiting to be committed or cleared.');
+        if (mode === 'conversation') {
+          const turn = await turnOfMessage(await serverOf(id), id, messageId);
+          staged.set(id, { before: String(turn.id), mode, root: '', patches: [] });
+          return { messageId: String(messageId), tracked: false, files: [] };
+        }
+        if (busy(id)) throw new Error(RUNNING);
+        const plan = await filePlan(id, messageId, o.scope);
+        if (plan.why) throw refusal('undo', plan.why);
+        const back = [...plan.patches].reverse();
+        if (back.length) {
+          const r = await patch.applyAll(plan.root, back, true);
+          if (!r.ok) throw refusal('undo', '', r.result);
+          log(`rewind of ${id} put back ${plan.files.length} files from turn ${plan.turnId}${o.scope === 'turn' ? ' alone' : ' on'}`);
+        }
+        staged.set(id, { before: plan.turnId, mode, root: plan.root, patches: back });
+        return { messageId: String(messageId), tracked: true, files: plan.files };
       },
       async rewindCommit(id) {
-        const before = staged.get(id);
-        if (!before) throw new EngineError('unsupported', 'No rewind is staged for this conversation.');
+        const st = staged.get(id);
+        if (!st) throw new EngineError('unsupported', 'No rewind is staged for this conversation.');
+        if (st.mode === 'code') { staged.delete(id); return; }
         const open = api.open.get(id);
-        if (open && open.status !== 'idle' && open.turnRunning !== false) throw new Error('Stop the turn or wait for it to end before rewinding.');
+        if (open && open.status !== 'idle' && open.turnRunning !== false) throw new Error(RUNNING);
         const s = open ? open._server : await api.server();
-        await s.request('thread/revert', { threadId: id, beforeTurnId: before });
+        await s.request('thread/revert', { threadId: id, beforeTurnId: st.before });
         staged.delete(id);
         api.fireSessions({ sessionId: id });
       },
-      async rewindClear(id) { staged.delete(id); },
+      async rewindClear(id) {
+        const st = staged.get(id);
+        if (!st) return;
+        if (st.patches.length) {
+          const again = [...st.patches].reverse();
+          const r = await patch.applyAll(st.root, again, false);
+          if (!r.ok) throw refusal('reapply', '', r.result);
+          log(`rewind of ${id} cleared: its files applied again`);
+        }
+        staged.delete(id);
+      },
     },
     conversation(conv) {
       return {
