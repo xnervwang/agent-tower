@@ -5476,6 +5476,27 @@ body[data-off~="userMessageEdge"] .msg.user .user-box {
   border-left-width: 1px;
   padding-left: 10px;
 }
+/* On a Claude Code or OpenCode page your messages are filled and unframed with large corners, as in the Claude Code
+   panel's new look: the bar down the edge where agentTower.chat.userMessageEdge is on, the fill alone where it is off. */
+body:not([data-agent="Codex"]) .msg.user .user-box {
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: var(--at-radius);
+  padding: 6px 12px 6px 10px;
+}
+body:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user,
+body:not([data-agent="Codex"])[data-off~="userMessageEdge"] #pinned {
+  --own-bg: var(--at-fill);
+}
+body:not([data-agent="Codex"])[data-off~="userMessageEdge"] .msg.user .user-box {
+  border-left: 0;
+  padding-left: 12px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .user-box {
+  border: 1px solid var(--vscode-contrastBorder, var(--own));
+  border-left: 3px solid var(--own-bar);
+}
 
 /* Copy command and Run in background on a call's row (chat.js): the copy button shows on pointing at the row. */
 .tool-head .tool-act {

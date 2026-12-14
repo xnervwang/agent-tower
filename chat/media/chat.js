@@ -6254,8 +6254,9 @@
     modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []));
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
     if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
-    /* A Claude Code page adds how long the prompt cache stays warm, as the Claude Code panel's pill says it. */
-    if (CL) { modelSel.dataset.tip = modelSel.title; CL.paintModel(); }
+    /* A Claude Code page's pill says what it does, and how long the prompt cache stays warm, as the Claude Code panel's
+       pill says it. */
+    if (CL) { modelSel.dataset.tip = loading ? modelSel.title : 'Switch model or effort'; CL.paintModel(); }
   }
   /* The efforts under the model list, one button each, the current one lit. */
   const effortBox = el('div', 'model-effort-box');
@@ -6773,6 +6774,8 @@
     if (caps.files) hints.push('@ for files');
     const busy = !!head && head.status !== 'idle';
     input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
+    /* A Claude Code page's idle box reads as Claude Code's panel has it; the hints stay in the tooltip. */
+    if (!busy && AGENT === 'Claude Code') input.placeholder = 'Ask Claude';
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
     if (CH) input.placeholder = CH.placeholder({ plan: T.planOn(lastOptions), started: userEntries.length > 0 });
     if (goalMode) input.placeholder = T.GOAL_PLACEHOLDER;
