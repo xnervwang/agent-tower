@@ -164,7 +164,7 @@ test('a conversation whose engine stops its own work: a command still running af
 });
 
 test('a conversation with stopBackground stops its background commands and subagents by id, and the rest of its map is by signal', () => {
-  assert.deepEqual(BACKGROUND_STOPS, { command: 'id', subagent: 'id' });
+  assert.deepEqual(BACKGROUND_STOPS, { command: 'id', subagent: 'id', worker: 'id', session: 'id' });
   assert.equal(stopOf('command', 0, false, BACKGROUND_STOPS), 'engine', 'Claude Code gives no pid for a background command');
   assert.equal(stopOf('subagent', 0, false, BACKGROUND_STOPS), 'engine');
   assert.equal(stopOf('detached', 777, true, BACKGROUND_STOPS), 'signal', 'one that left the agent is still stopped by signal');
@@ -183,4 +183,39 @@ test('find() looks up a codex exec, a wake-up and the goal too', () => {
   assert.equal(find(m, `wakeup:${THREAD}`).everyMinutes, 10);
   assert.equal(find(m, 'goal').status, 'active');
   assert.equal(find(mapOf(snap(), found), 'goal'), null);
+});
+
+test('a Claude Code conversation\'s detached commands, workers, claude --bg sessions and scheduled prompts each have a list of their own', () => {
+  const m = mapOf(snap({ background: [
+    { kind: 'detached', id: 'detached:65166:900', title: 'python3 job.py', pid: 65166, since: T0 + 3, command: 'python3 /tmp/job.py --fast', byWorker: '580756f7-aaaa' },
+    { kind: 'worker', id: 'worker:5a0b', title: 'nightly', pid: 92038, since: T0 + 2, command: 'claude -p "go"', sessionId: '5a0b-ses', state: 'busy' },
+    { kind: 'session', id: 'c00adc6b', title: 'bg2 sleep 600 test', pid: 0, since: T0 + 4, state: 'blocked', needs: 'approve Write: notes.txt', tokens: 306, task: 'Write notes' },
+  ], ended: [
+    { kind: 'session', id: 'aa11bb22', title: 'sleep 20 bg-done', pid: 0, since: T0, state: 'done', result: 'BG-DONE', costUsd: 0.0557, endedAt: T0 + 9 },
+  ], scheduled: [
+    { id: '401c2133', prompt: 'Say DURABLE-PING\nand stop', label: 'Say DURABLE-PING', cron: '42 4 14 12 *', recurring: false, durable: true, until: T0 + 100, firedAt: 0, armed: true },
+    { id: 'bad', label: 'no prompt' },
+  ] }), { detached: [{ pid: 65166, command: 'python3 /tmp/job.py --fast', startedAt: T0 + 3 }] }, { signals: true, engine: BACKGROUND_STOPS });
+  assert.deepEqual(m.detached, [{ key: 'detached:65166:detached:65166:900', kind: 'detached', id: 'detached:65166:900', pid: 65166, command: 'python3 /tmp/job.py --fast',
+    title: 'python3 job.py', startMs: T0 + 3, stop: 'engine', byWorker: '580756f7-aaaa' }], 'the engine\'s own report, stopped through it; the same process found by the scan is not listed twice');
+  assert.deepEqual(m.workers, [{ key: 'worker:92038:worker:5a0b', kind: 'worker', id: 'worker:5a0b', pid: 92038, command: 'claude -p "go"', title: 'nightly', startMs: T0 + 2,
+    stop: 'engine', sessionId: '5a0b-ses', state: 'busy' }]);
+  assert.deepEqual(m.sessions.map((x) => [x.id, x.state, x.ended, x.stop, x.costUsd, x.endMs]), [['aa11bb22', 'done', true, '', 0.0557, T0 + 9], ['c00adc6b', 'blocked', false, 'engine', null, 0]],
+    'ended and running, oldest first; only a running one can be stopped');
+  assert.deepEqual([m.sessions[1].needs, m.sessions[1].tokens, m.sessions[1].task, m.sessions[0].result], ['approve Write: notes.txt', 306, 'Write notes', 'BG-DONE']);
+  assert.deepEqual(m.scheduled, [{ key: 'scheduled:401c2133', kind: 'scheduled', id: '401c2133', prompt: 'Say DURABLE-PING\nand stop', cron: '42 4 14 12 *', recurring: false,
+    durable: true, nextMs: T0 + 100, firedMs: 0, armed: true }], 'a scheduled prompt without its prompt is left out');
+  assert.deepEqual([m.background, m.subagents, m.runs], [[], [], []]);
+  for (const e of [...m.detached, ...m.workers, ...m.sessions, ...m.scheduled]) assert.equal(find(m, e.key), e, `find() looks up ${e.key}`);
+});
+
+test('ended claude --bg sessions, a scheduled prompt or a subagent that ended with a report show the map on their own', () => {
+  assert.equal(mapOf(snap({ ended: [{ kind: 'session', id: 'aa11bb22', title: 's', state: 'stopped', endedAt: T0 }] })).sessions.length, 1);
+  assert.equal(mapOf(snap({ scheduled: [{ id: '401c2133', prompt: 'p' }] })).scheduled.length, 1);
+  const sub = mapOf(snap({ ended: [{ kind: 'subagent', id: 'toolu_1', title: 'Look for the bug', since: T0, status: 'done', summary: 'REPORT-OK', endedAt: T0 + 5 }] }), null,
+    { engine: BACKGROUND_STOPS });
+  assert.deepEqual(sub.subagents, [{ key: 'subagent:0:toolu_1', kind: 'subagent', id: 'toolu_1', pid: 0, command: '', title: 'Look for the bug', startMs: T0, stop: '', ended: true,
+    status: 'done', summary: 'REPORT-OK', endMs: T0 + 5 }], 'with its report, and nothing to stop');
+  assert.equal(mapOf(snap({ ended: [{ kind: 'subagent', id: 'toolu_2', title: 'x', since: T0, status: 'done', summary: '' }] })), NO_MAP, 'one without a report is not kept');
+  assert.equal(mapOf(snap({ scheduled: [{ id: 'x', label: 'no prompt' }] })), NO_MAP);
 });

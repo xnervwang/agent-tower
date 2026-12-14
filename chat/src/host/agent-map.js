@@ -24,6 +24,20 @@
  *             through the conversation's engine (Codex's stopBackground and stopDetached), '' when it cannot be stopped
  *             from here
  *
+ * A Claude Code conversation's map has more, each list in the map only when it has some (src/engines/claude/
+ * background.js and left-running.js, through the session manager):
+ *
+ *   detached   also the commands the engine itself found left running, each with its `id` and `byWorker` (the session id
+ *              of the `claude -p` worker that left it, or '')
+ *   workers    its `claude -p` workers: kind 'worker', with `sessionId` and `state` (busy, shell or idle)
+ *   sessions   its `claude --bg` sessions, running and ended: kind 'session', with `state` (working,
+ *              blocked, done, failed, stopped, died), `detail`, `needs`, `tokens`, `task`, `result`, `costUsd` (null
+ *              until known), `endMs` and `ended`
+ *   scheduled  the prompts it scheduled: { key, kind: 'scheduled', id, prompt, cron, recurring, durable, nextMs, firedMs,
+ *              armed (whether it will be delivered) }
+ *   subagents  also the background subagents that ended with a report: `ended` true, `status` and `summary`
+
+ *
  * A wake-up is { key, kind: 'wakeup', id (the conversation's), prompt, everyMinutes, nextMs (0 while paused), expiresMs,
  * paused }. The goal is { key: 'goal', kind: 'goal', status, objective, tokensUsed, tokenBudget (0 without a budget),
  * timeUsedSeconds, updatedAt (epoch milliseconds, when Codex last counted the time), actions }: `status` is Codex's,
@@ -42,7 +56,12 @@ const STOP_BY_KIND = Object.freeze({ command: 'signal', detached: 'signal', run:
 const ENGINE_STOPS = Object.freeze({ command: 'id', detached: 'pid', codexExec: 'pid' });
 /* What a conversation with stopBackground() stops itself by id (Claude Code: its background commands, Monitors, background
    subagents and claude --bg sessions, and its subagents); the rest of its map is stopped by signal where it can be. */
-const BACKGROUND_STOPS = Object.freeze({ command: 'id', subagent: 'id' });
+const BACKGROUND_STOPS = Object.freeze({ command: 'id', subagent: 'id', worker: 'id', session: 'id' });
+/* A detached command the engine itself reported (it has the id of its background event) is stopped through the engine
+   too; one the /proc scan found is stopped by signal. */
+const REPORTED_STOPS = Object.freeze({ ...BACKGROUND_STOPS, detached: 'id' });
+const SESSION_STATES = Object.freeze(['working', 'blocked', 'done', 'failed', 'stopped', 'died']);
+const MAX_REPORT = 4000;
 const GOAL_ACTIONS = Object.freeze(['pause', 'resume', 'clear']);
 const MAX_COMMAND = 300;
 const MAX_NAME = 200;
@@ -80,6 +99,17 @@ function entryOf(kind, x, stops) {
 }
 
 const objects = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
+const newestLast = (a, b) => (a.endMs || a.startMs) - (b.endMs || b.startMs);
+const money = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+
+/* A claude --bg session of the snapshot, running (`ended` false) or ended. */
+function sessionOf(b, stops, ended) {
+  const e = entryOf('session', { id: b.id, title: b.title, startMs: b.since }, ended ? { signals: false, engine: false } : stops);
+  const state = SESSION_STATES.includes(b.state) ? b.state : ended ? 'done' : 'working';
+  return { ...e, state, detail: str(b.detail, 300), needs: str(b.needs, 300), tokens: num(b.tokens), task: str(b.task, MAX_TEXT), result: str(b.result, MAX_TEXT),
+    costUsd: money(b.costUsd), endMs: ended ? num(b.endedAt) : 0, ended };
+}
+
 const withPid = (v) => objects(v).filter((x) => num(x.pid) > 0);
 
 /* The map's goal for an engine's Goal, or null. */
@@ -119,24 +149,49 @@ function mapOf(snapshot, found, { signals = false, engine = false, goal = null, 
   if (!snapshot || typeof snapshot !== 'object') return NO_MAP;
   const stops = { signals, engine };
   const own = objects(snapshot.background);
+  const ended = objects(snapshot.ended);
   const scan = Array.isArray(found) ? { detached: found } : found && typeof found === 'object' ? found : {};
   const background = own.filter((b) => b.kind === 'command')
     .map((b) => entryOf('command', { id: b.id, pid: b.pid, command: b.title, startMs: b.since }, stops)).sort(order);
-  const subagents = own.filter((b) => b.kind === 'subagent')
-    .map((b) => entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, stops)).sort(order);
-  const detached = withPid(scan.detached).map((d) => entryOf('detached', { pid: d.pid, command: d.command, startMs: d.startedAt }, stops)).sort(order);
+  /* The subagents that run, then the background subagents that ended with a report. */
+  const subagents = [...own.filter((b) => b.kind === 'subagent').map((b) => entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, stops)).sort(order),
+      ...ended.filter((b) => b.kind === 'subagent' && str(b.summary, MAX_REPORT)).map((b) => ({ ...entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, { signals: false, engine: false }),
+        ended: true, status: ['done', 'failed', 'stopped'].includes(b.status) ? b.status : 'done', summary: str(b.summary, MAX_REPORT), endMs: num(b.endedAt) })).sort(newestLast)];
+  const reported = withPid(own.filter((b) => b.kind === 'detached'))
+    .map((b) => ({ ...entryOf('detached', { id: b.id, pid: b.pid, command: b.command, title: b.title, startMs: b.since },
+      { signals, engine: engine && typeof engine === 'object' ? REPORTED_STOPS : engine }), byWorker: str(b.byWorker, MAX_NAME) }));
+  const seen = new Set(reported.map((d) => d.pid));
+  const detached = [...reported, ...withPid(scan.detached).filter((d) => !seen.has(num(d.pid)))
+    .map((d) => entryOf('detached', { pid: d.pid, command: d.command, startMs: d.startedAt }, stops))].sort(order);
   const runs = withPid(scan.runs)
     .map((r) => entryOf('run', { pid: r.pid, command: r.command, title: r.title, sessionId: r.sessionId, startMs: r.startedAt }, stops)).sort(order);
   const execs = withPid(scan.codexExec).map((d) => entryOf('codexExec', { pid: d.pid, command: d.command, startMs: d.startedAt }, stops)).sort(order);
+  const workers = own.filter((b) => b.kind === 'worker')
+    .map((b) => ({ ...entryOf('worker', { id: b.id, pid: b.pid, command: b.command, title: b.title, startMs: b.since }, stops), sessionId: str(b.sessionId, MAX_NAME),
+      state: str(b.state, 40) })).sort(order);
+  const sessions = [...ended.filter((b) => b.kind === 'session').map((b) => sessionOf(b, stops, true)),
+    ...own.filter((b) => b.kind === 'session').map((b) => sessionOf(b, stops, false))].sort(order);
+  const scheduled = scheduledOf(snapshot.scheduled);
   const timers = wakeupsOf(wakeups);
   const target = goalOf(goal);
-  if (!background.length && !subagents.length && !detached.length && !runs.length && !execs.length && !timers.length && !target) return NO_MAP;
+  if (![background, subagents, detached, runs, execs, workers, sessions, scheduled, timers].some((l) => l.length) && !target) return NO_MAP;
   const me = { title: str(snapshot.title, MAX_NAME), dot: dotOf(snapshot.activity, snapshot.asks) };
   const map = { type: TYPE, shown: true, me, background, detached, runs, subagents };
   if (execs.length) map.codexExec = execs;
+  if (workers.length) map.workers = workers;
+  if (sessions.length) map.sessions = sessions;
+  if (scheduled.length) map.scheduled = scheduled;
   if (timers.length) map.wakeups = timers;
   if (target) map.goal = target;
   return map;
+}
+
+/* The map's scheduled prompts for the snapshot's, soonest first. */
+function scheduledOf(list) {
+  return objects(list).filter((x) => str(x.id, MAX_NAME) && typeof x.prompt === 'string')
+    .map((x) => ({ key: `scheduled:${str(x.id, MAX_NAME)}`, kind: 'scheduled', id: str(x.id, MAX_NAME), prompt: str(x.prompt, MAX_TEXT), cron: str(x.cron, 100),
+      recurring: x.recurring === true, durable: x.durable === true, nextMs: num(x.until), firedMs: num(x.firedAt), armed: x.armed === true }))
+    .sort((a, b) => (a.nextMs || Infinity) - (b.nextMs || Infinity) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 const NO_MAP = Object.freeze({ type: TYPE, shown: false, me: null, background: Object.freeze([]), detached: Object.freeze([]),
@@ -145,11 +200,11 @@ const NO_MAP = Object.freeze({ type: TYPE, shown: false, me: null, background: O
 function find(map, key) {
   if (!map || typeof key !== 'string' || !key) return null;
   if (map.goal && map.goal.key === key) return map.goal;
-  for (const list of [map.background, map.detached, map.runs, map.subagents, map.codexExec, map.wakeups]) {
+  for (const list of [map.background, map.detached, map.runs, map.subagents, map.codexExec, map.workers, map.sessions, map.scheduled, map.wakeups]) {
     const e = Array.isArray(list) ? list.find((x) => x && x.key === key) : null;
     if (e) return e;
   }
   return null;
 }
 
-module.exports = { mapOf, NO_MAP, stopOf, find, STOP_BY_KIND, ENGINE_STOPS, BACKGROUND_STOPS, GOAL_ACTIONS, TYPE };
+module.exports = { mapOf, NO_MAP, stopOf, find, STOP_BY_KIND, ENGINE_STOPS, BACKGROUND_STOPS, REPORTED_STOPS, GOAL_ACTIONS, TYPE };

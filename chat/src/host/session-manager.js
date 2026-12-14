@@ -299,7 +299,9 @@ function createSessionManager(deps) {
              keeps the one it had. */
           const was = e.background.get(key);
           const title = String(ev.title || '') || (was ? was.title : '');
-          if (was && was.title === title) return;
+          /* One that ended and is started again (Claude Code's, once its own command ends) runs again. */
+          const back = e.ended.delete(key);
+          if (was && was.title === title && !back) return;
           e.background.set(key, { kind: 'subagent', id: String(ev.childId || ''), title, pid: 0, since: was ? was.since : at });
         } else {
           const was = e.background.get(key);
