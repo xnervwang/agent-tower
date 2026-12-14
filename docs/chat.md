@@ -106,6 +106,8 @@ Before starting `claude`, Agent Tower checks folder trust as Claude Code's panel
 
 Click **Don’t trust** or close the box and no session starts. Above the message box, the page shows `This folder isn’t trusted, so Claude Code doesn’t start a session here.` with **Review trust**. Your message returns to the box. The window won't ask about that folder again until you click **Review trust** or reload the window. Claude Code saves no answer for your home folder. Each new window asks again.
 
+A supervisor or another conversation can open a conversation here with a message. The chat page asks about folder trust. While the page is open and the folder is untrusted in this window, the message waits in the message box and nothing starts. The sender learns it waits there because the folder is untrusted. As in Claude Code's panel, it stays there after you click **Trust folder**. Press Enter to send it. With no chat page open in any window, the message reaches the conversation. `claude` uses only your user settings, not `.claude/settings.json`, `.claude/settings.local.json` or `.mcp.json`. The page asks about trust when you open it.
+
 A Claude Code conversation also shows what Claude Code's panel shows beside the chat:
 
 | What you see | What it is |

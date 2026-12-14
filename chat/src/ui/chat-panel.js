@@ -836,6 +836,19 @@ ${hl}<script src="${media('kit.js')}"></script>
   afterTrust(asked) {
     Promise.resolve(asked).then((ok) => { if (ok) this.startProgram(); }).catch((err) => this.showError(err));
   }
+  /* Whether a message from elsewhere (another conversation, a supervisor) waits in the message box instead of starting
+     the program: while this page is shown or loaded and its folder is not trusted in this window, as Claude Code's panel
+     starts no session there and keeps a prompt it was opened with in the box. The page asks as it does for the user's
+     own message. A page neither loaded nor shown holds nothing: the engine starts the program with the user's settings
+     alone, and the page asks once it is opened. */
+  async holdsForTrust() {
+    if (this.disposed || !this.trustGate || this.trustState === 'trusted') return false;
+    if (!this.ready && !(this.panel && this.panel.visible)) return false;
+    if (this.trustState === 'declined') return true;
+    let known = 'trusted';
+    try { if (typeof this.trustGate.known === 'function') known = await this.trustGate.known(this.conversation); } catch (_) { known = 'trusted'; }
+    return known !== 'trusted';
+  }
 
   /* Bypass permissions no longer allowed (chat/index.js): a Claude Code conversation in it goes back to the default
      mode, as Claude Code's panel takes a session out of it when its setting is turned off, so that the mode shown and
