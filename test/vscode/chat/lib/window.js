@@ -14,6 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
+const { assertIsolated } = require('../../../lib/real-home');
 
 const HELPER = path.join(__dirname, '..', 'helper');
 /* For the body of a call(): Agent Tower active, with the chat pages' test handle in `api` (its members in api.test).
@@ -38,8 +39,11 @@ async function until(test, ms, every = 250) {
 
 /* `exe` VS Code's executable; `profile` { exts, user, folder, control }; `env` the window's environment; `trust` leaves
    Workspace Trust on, which the user settings then decide; `scale` the window's pixels per CSS pixel, with the screen
-   of `size` CSS pixels made that much larger under xvfb-run. */
-async function open({ exe, profile, env, playwright, log, size = '1600x1000', trust = false, scale = 1 }) {
+   of `size` CSS pixels made that much larger under xvfb-run. An `env` that leaves the home folder, or Claude Code's
+   or Codex's folder, in the real home folder is refused before anything starts (test/lib/real-home.js). */
+async function open({ exe, profile, env = process.env, playwright, log, size = '1600x1000', trust = false, scale = 1 }) {
+  const childEnv = { ...env, AGENT_TOWER_CHAT_UI_CONTROL: profile.control };
+  assertIsolated(childEnv);
   fs.mkdirSync(profile.control, { recursive: true });
   const portFile = path.join(profile.user, 'DevToolsActivePort');
   fs.rmSync(portFile, { force: true });
@@ -49,7 +53,7 @@ async function open({ exe, profile, env, playwright, log, size = '1600x1000', tr
   const [prog, argv] = process.platform === 'linux' && !env.DISPLAY
     ? ['xvfb-run', ['-a', `--server-args=-screen 0 ${screen}x24`, exe, ...args]]
     : [exe, args];
-  const proc = spawn(prog, argv, { env: { ...env, AGENT_TOWER_CHAT_UI_CONTROL: profile.control }, stdio: ['ignore', 'pipe', 'pipe'], detached: !WINDOWS });
+  const proc = spawn(prog, argv, { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'], detached: !WINDOWS });
   const out = fs.createWriteStream(log);
   proc.stdout.pipe(out);
   proc.stderr.pipe(out);
