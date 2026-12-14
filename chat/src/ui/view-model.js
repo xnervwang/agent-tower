@@ -751,7 +751,8 @@ function endTurn(s, ev, at) {
   }
   const used = turn.contextUsed != null ? turn.contextUsed : s.contextUsed;
   const figures = {
-    durationMs: Math.max(0, at - turn.startedAt),
+    /* An engine that measured the turn (Codex's Turn.durationMs) says so; its start and end may be whole seconds. */
+    durationMs: Number.isFinite(ev.durationMs) && ev.durationMs >= 0 ? ev.durationMs : Math.max(0, at - turn.startedAt),
     contextUsed: used || 0,
     contextWindow: turn.contextWindow,
     contextPct: contextPct(used, turn.contextWindow),
@@ -1423,7 +1424,9 @@ function reduce(s, ev, now) {
       if (!woke && !peer && (from || !isNotice(text))) s = answerAsks(s, text, at);
       /* A notice or a hand-off an extension sent is not the user's: the page folds it to a line, as an aside. */
       const notice = !woke && !from && !peer ? noticeParts(text) : null;
-      const r = append({ ...s, queued, lastAt: at }, notice ? { kind: 'aside', turn: item.turn, at, label: notice.label, text: clip(notice.text) } : item);
+      const r = append({ ...s, queued, lastAt: at }, notice ? { kind: 'aside', turn: item.turn, at, label: notice.label, text: clip(notice.text),
+        /* Codex's own page folds a notice to all of its lines. */
+        ...(s.engine === 'codex' ? { line: clip(notice.line) } : {}) } : item);
       if (s.turn) return { ...r.s, turnBy: by };
       return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
     }

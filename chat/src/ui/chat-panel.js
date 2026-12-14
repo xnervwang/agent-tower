@@ -233,6 +233,7 @@ const RELOAD_WINDOW = 'Reload Window';
 const codexMentions = require('../host/codex-composer').mentionsOf;
 const codexFiles = require('../host/codex-files');
 const { followUpModeOf } = require('../host/codex-settings');
+const codexTimeline = require('../host/codex-timeline');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
 const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
@@ -500,6 +501,8 @@ class ChatPanel {
     this.waiting = [];
     this.prefills = new Map();
     this.prefillSeq = 0;
+    /* The text in the page's message box as the page last saved it (src/host/kept-drafts.js). */
+    this.keptDraft = '';
     this.detachedTimer = null;
     /* True while the conversation's compact() is asked (compactNow). */
     this.compacting = false;
@@ -612,6 +615,7 @@ ${pageRebuild.watchScript(nonce)}
 ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${rows('session-row.css')}">
 <link rel="stylesheet" href="${media('history-list.css')}">
+<link rel="stylesheet" href="${media('codex-timeline.css')}">
 <link rel="stylesheet" href="${media('codex-composer.css')}">
 <link rel="stylesheet" href="${media('codex-messages.css')}">
 <link rel="stylesheet" href="${media('codex-chrome.css')}">
@@ -672,6 +676,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <script src="${media('codex-chrome.js')}"></script>
 <script src="${media('page-extras.js')}"></script>
 <script src="${media('goal-bar.js')}"></script>
+<script src="${media('codex-timeline.js')}"></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
@@ -1518,6 +1523,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (done) done(msg.ok === true ? 'drafted' : msg.busy === true ? 'busy' : false);
         break;
       }
+      case 'draftKept':
+        this.keptDraft = typeof msg.text === 'string' ? msg.text : '';
+        break;
       case 'held':
         this.held = msg.on === true;
         try { if (this.onHeld) this.onHeld(this.held); } catch (_) { /* nobody listening */ }
@@ -1614,6 +1622,14 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'savePlan':
         this.savePlan(typeof msg.text === 'string' ? msg.text.slice(0, PLAN_MAX) : '').catch((err) => this.showError(err));
         break;
+      case 'openPlan':
+        codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
+        break;
+      case 'openChanges': {
+        const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'other');
+        if (item) codexTimeline.openChanges(this.vscode, { diff: item.text, cwd: (this.conversation && this.conversation.cwd) || '' }).catch((err) => this.showError(err));
+        break;
+      }
       case 'saveImage':
         this.saveImage(msg.dataUrl, msg.name).catch((err) => this.showError(err));
         break;

@@ -724,7 +724,7 @@
     }
 
     /* What the log's rows say beyond each row: the stop banner, with its row folded away meanwhile, and the folds of
-       automatic review. */
+       automatic review, unless the page folds each turn's whole work (deps.ownFolds), automatic review's rows with it. */
     function paintTimeline() {
       const entries = typeof deps.entries === 'function' ? deps.entries() : [];
       const b = stopBanner(entries.map((e) => e && e.item));
@@ -733,7 +733,7 @@
       if (stopRow && stopRow !== row && stopRow.el) stopRow.el.classList.remove('cx-in-banner');
       if (row && row.el) row.el.classList.add('cx-in-banner');
       stopRow = row;
-      placeFolds(entries);
+      placeFolds(typeof deps.ownFolds === 'function' && deps.ownFolds() ? [] : entries);
     }
 
     /* ---- the agent map's Background processes ---- */
@@ -998,6 +998,14 @@
     };
   }
 
+  /* The message box with a message from another conversation added for the user to send, as Codex's own page adds one
+     (chat/src/host/engine-source.js deliver): at the end of what the box holds, after a space unless it is empty or ends in
+     one. */
+  function heldText(had, text) {
+    const h = String(had || ''), t = String(text || '');
+    return h && !/\s$/.test(h) ? `${h} ${t}` : h + t;
+  }
+
   return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, statusRows, feedbackReady, tokenOf, namedOptions,
-    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, create };
+    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, heldText, create };
 }));

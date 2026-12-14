@@ -1,0 +1,152 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The host's side of a Codex page's log drawn as Codex's own page draws it (chat/media/codex-timeline.js): Open on a
+ * plan Codex proposed, which shows the plan's Markdown in an editor tab of its own, as Codex's page opens a plan beside
+ * the conversation; and View changes on a turn's change card, which opens the turn's files in the editor's diff of
+ * several files, titled Codex Diff, as Codex's page opens its own: each file side by side, the lines it left alone
+ * folded, the editor's own buttons switching to one column.
+ *
+ * A turn's diff (the change card's text, git's unified diff of each file) gives the lines around each change, not the
+ * whole files. A file the turn changed is shown as it is on disk against what it was before the turn, which the diff
+ * undoes from it; once the file has changed since, so that the diff no longer fits it, both sides are the diff's own
+ * lines.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const PLAN_MAX = 200000;
+const SCHEME = 'agent-tower-codex-diff';
+const KEPT = 400;
+
+/* Opens `text`, a proposed plan, as an untitled Markdown document in the editor; false when there is nothing to open
+   or the editor cannot. */
+async function openPlan(vscode, text) {
+  const body = typeof text === 'string' ? text.slice(0, PLAN_MAX) : '';
+  const ws = vscode && vscode.workspace;
+  const w = vscode && vscode.window;
+  if (!body.trim() || !ws || !w || typeof ws.openTextDocument !== 'function' || typeof w.showTextDocument !== 'function') return false;
+  const doc = await ws.openTextDocument({ language: 'markdown', content: body });
+  await w.showTextDocument(doc, { preview: true });
+  return true;
+}
+
+/*
+ * A unified diff by file: [{ from, to, kind: 'add' | 'delete' | 'update', hunks: [{ oldStart, newStart, lines }] }],
+ * `lines` each with its sign (' ', '-' or '+'). Paths are as the diff writes them, without git's a/ and b/.
+ */
+function parseDiff(text) {
+  const out = [];
+  let cur = null;
+  let hunk = null;
+  const strip = (p) => String(p || '').trim().replace(/^[ab]\//, '');
+  for (const line of String(text || '').split('\n')) {
+    let m;
+    if ((m = /^diff --git a\/(.+) b\/(.+)$/.exec(line))) { cur = { from: m[1], to: m[2], kind: 'update', hunks: [] }; out.push(cur); hunk = null; continue; }
+    if (!cur) continue;
+    if (/^new file mode/.test(line)) { cur.kind = 'add'; continue; }
+    if (/^deleted file mode/.test(line)) { cur.kind = 'delete'; continue; }
+    if ((m = /^rename from (.+)$/.exec(line))) { cur.from = m[1]; continue; }
+    if ((m = /^rename to (.+)$/.exec(line))) { cur.to = m[1]; continue; }
+    if (!hunk && (m = /^--- (.+)$/.exec(line))) { if (m[1].trim() !== '/dev/null') cur.from = strip(m[1]); continue; }
+    if (!hunk && (m = /^\+\+\+ (.+)$/.exec(line))) { if (m[1].trim() !== '/dev/null') cur.to = strip(m[1]); continue; }
+    if ((m = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line))) { hunk = { oldStart: Number(m[1]), newStart: Number(m[2]), lines: [] }; cur.hunks.push(hunk); continue; }
+    if (hunk && /^[ +-]/.test(line)) hunk.lines.push(line);
+    else if (hunk && line === '') hunk.lines.push(' ');
+  }
+  return out;
+}
+
+/* The file before the turn, from `after` (its lines now) and the turn's hunks, or null when the hunks do not fit it. */
+function undo(after, hunks) {
+  const before = [];
+  let at = 0;
+  for (const h of hunks) {
+    const start = Math.max(0, h.newStart - (h.newStart > 0 ? 1 : 0));
+    if (start < at || start > after.length) return null;
+    before.push(...after.slice(at, start));
+    at = start;
+    for (const l of h.lines) {
+      const sign = l[0];
+      const t = l.slice(1);
+      if (sign === '-') { before.push(t); continue; }
+      if (after[at] !== t) return null;
+      if (sign === ' ') before.push(t);
+      at += 1;
+    }
+  }
+  before.push(...after.slice(at));
+  return before;
+}
+/* Both sides from the hunks alone: the lines kept and removed, and the lines kept and added. */
+function sides(hunks) {
+  const before = [];
+  const after = [];
+  hunks.forEach((h, i) => {
+    if (i) { before.push('\u22ef'); after.push('\u22ef'); }
+    for (const l of h.lines) {
+      if (l[0] !== '+') before.push(l.slice(1));
+      if (l[0] !== '-') after.push(l.slice(1));
+    }
+  });
+  return { before: before.join('\n'), after: after.join('\n') };
+}
+
+/*
+ * What the diff of several files is given for a turn's `diff` in folder `cwd`: [{ label, before, after }], `label` the
+ * file's path, `before` the text of its left side, and `after` the text of its right side, or null where the right side
+ * is the file on disk; `undefined` for the side a file the turn added or deleted does not have. `read(file)` gives a
+ * file's text, or null for none.
+ */
+function changesOf(diff, cwd, read) {
+  return parseDiff(diff).map((f) => {
+    const file = path.resolve(cwd || '/', f.kind === 'delete' ? f.from : f.to);
+    if (f.kind === 'add') return { label: file, before: undefined, after: null, exists: read(file) != null, hunks: f.hunks };
+    const now = f.kind === 'delete' ? null : read(file);
+    if (f.kind === 'delete') return { label: file, before: sides(f.hunks).before, after: undefined };
+    const lines = now == null ? null : now.split('\n');
+    const was = lines ? undo(lines, f.hunks) : null;
+    if (was) return { label: file, before: was.join('\n'), after: null };
+    const s = sides(f.hunks);
+    return { label: file, before: s.before, after: s.after };
+  }).map((c) => (c.after === null && c.exists === false ? { label: c.label, before: undefined, after: sides(c.hunks).after } : { label: c.label, before: c.before, after: c.after }));
+}
+
+/* The texts the diff's sides are read from, by the query of their address, which also has the file's own path so that
+   the diff names each file as itself; the latest KEPT are kept. */
+const texts = new Map();
+let provider = null;
+let seq = 0;
+function sideUri(vscode, label, text) {
+  const id = String(++seq);
+  texts.set(id, text);
+  while (texts.size > KEPT) texts.delete(texts.keys().next().value);
+  return vscode.Uri.from({ scheme: SCHEME, path: String(label), query: id });
+}
+
+/* Opens a turn's change card's files in the diff of several files, titled Codex Diff; false when there is nothing to
+   show or the editor cannot. `subscriptions`, when given, takes the provider of the diff's sides. */
+async function openChanges(vscode, { diff, cwd, subscriptions } = {}) {
+  const ws = vscode && vscode.workspace;
+  if (!ws || !vscode.commands || typeof vscode.commands.executeCommand !== 'function' || !vscode.Uri) return false;
+  const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (_) { return null; } };
+  const list = changesOf(diff, cwd, read);
+  if (!list.length) return false;
+  if (!provider && typeof ws.registerTextDocumentContentProvider === 'function') {
+    provider = ws.registerTextDocumentContentProvider(SCHEME, { provideTextDocumentContent: (uri) => texts.get(uri.query) || '' });
+    if (Array.isArray(subscriptions)) subscriptions.push(provider);
+  }
+  const resources = list.map((c) => {
+    const file = vscode.Uri.file(c.label);
+    const left = c.before === undefined ? undefined : sideUri(vscode, c.label, c.before);
+    const right = c.after === undefined ? undefined : c.after === null ? file : sideUri(vscode, c.label, c.after);
+    return [file, left, right];
+  });
+  await vscode.commands.executeCommand('vscode.changes', 'Codex Diff', resources);
+  return true;
+}
+
+module.exports = { openPlan, PLAN_MAX, parseDiff, undo, changesOf, openChanges, SCHEME };

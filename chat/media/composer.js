@@ -181,6 +181,8 @@
     const d = String(draft || '');
     if (!d) return t;
     if (!t.trim()) return d;
+    /* A box VS Code restored with that draft already holds it. */
+    if (t.trim() === d.trim()) return t;
     return `${t.replace(/\s+$/, '')}\n\n${d}`;
   }
 
@@ -364,7 +366,7 @@
       return [part(sessions.length, 'bg done', 'bg done'), part(subs.length, 'agent done', 'agents done')].filter(Boolean).join(' · ');
     }
     return [agent === 'Codex' ? part(n('subagents'), 'agent', 'agents') : part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
-      part(n('background'), 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
+      agent === 'Codex' ? part(n('background'), 'terminal', 'terminals') : part(n('background'), 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
       part(n('wakeups'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
   }
 
