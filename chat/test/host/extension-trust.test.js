@@ -95,6 +95,7 @@ test('in Restricted Mode nothing starts: no OpenCode, no conversation, no file, 
   const editor = control.state.editors['agentTower.chat.chat'];
   assert.ok(editor, 'the chat editor is registered');
   assert.strictEqual(editor.opts.supportsMultipleEditorsPerDocument, false);
+  assert.deepStrictEqual(editor.opts.webviewOptions, { retainContextWhenHidden: true, enableFindWidget: true }, 'Ctrl+F finds words in a chat tab, as in Claude Code\'s panel');
   panel = control.panel();
   await editor.provider.resolveCustomEditor(editor.provider.openCustomDocument(chatUri(SESSION)), panel);
   assert.match(panel.webview.html, /does nothing in Restricted Mode\. It starts when you trust this workspace\./);

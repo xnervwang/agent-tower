@@ -50,10 +50,12 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - `,` and `.` go to your previous and next message while no text field has the focus.
 - Up and Down in an empty message box bring back the messages you sent in the conversation. Change one and it goes as a new message.
 - Shift+Tab in the message box moves the permission mode on to the next one.
+- Ctrl+F (Cmd+F on macOS) in a chat tab finds words in the conversation.
 - In the `/` list, Enter runs the command you moved to with the arrow keys, or one of the page's own that you typed in full; otherwise it sends what you typed. Tab puts the highlighted command in the box.
 - `@` lists files and folders. A folder goes in as `@<folder>/`. Files git ignores are left out while `agentTower.chat.respectGitIgnore` is on.
 - A Claude Code request to edit a file opens its diff beside the conversation. **View diff** brings it to the front, where its title bar has **Allow Once**, **Allow in This Project** and **Deny**.
 - The history button under the message box, or `/history`, opens the list of your conversations above the message box, with the ones running and the ones waiting for you marked.
+- `/instructions` opens the folder's `CLAUDE.md` in a Claude Code conversation, or its `AGENTS.md` in the others, made empty if there is none. `/extension-settings` opens Agent Tower's settings, and `/docs` this help. `/copy` copies the latest reply, `/copy 2` the one before it. `/export` saves the conversation as Markdown, to the file you name after it or one you pick. In a Claude Code conversation, `/hooks` and `/permissions` open the Claude Code settings file you pick (the user's, the project's or the project's local one), made if there is none, and `/memory` a `CLAUDE.md` file.
 - Click an image in a reply that is shown smaller than its size to see it larger. Esc or a click closes it.
 - A very long Claude Code transcript opens with its latest turns. **Load earlier messages** at the top reads the turns before them.
 - The subagent filter under the message box shows all rows, only the main agent's (**Main**), or one subagent's.
@@ -168,6 +170,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages |
 | `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. Off, add it by clicking the pill that shows the file name in the row under the message box, or with Alt+K |
 | `agentTower.chat.useCtrlEnterToSend` | `false` | Sends with Ctrl+Enter (Cmd+Enter on macOS), and Enter starts a new line |
+| `agentTower.chat.contextUsageThreshold` | `0` | The context meter shows once more than this percentage of the context window is in use; `0` shows it from the first reply |
 | `agentTower.chat.escapeStops` | `true` | Esc stops the turn while the agent works. Off, only the Stop button stops it; Esc still closes menus and boxes |
 | `agentTower.chat.respectGitIgnore` | `true` | Leaves the files git ignores out of the @ list. Files git tracks are listed either way |
 | `agentTower.chat.showFixActions` | `true` | Shows **Fix with Agent Tower** among the quick fixes on an error or a warning |

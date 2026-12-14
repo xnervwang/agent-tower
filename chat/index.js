@@ -93,6 +93,10 @@ const { createCodexWorkPlan } = require('./src/host/codex-work-plan');
 const { createFileSearch } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
 const { urisOf, cellDraft, testFixDraft, mergeDraft } = require('./src/host/editor-entries');
+const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile, claudeFiles, pickAndOpen } = require('./src/host/page-entries');
+const { nthReply, exportPath } = require('./src/host/transcript');
+/* The chat page's pure part, for /export's Markdown (P.conversationMarkdown). */
+const PAGE = require('./media/chat.js');
 const { createSelectionTracker } = require('./src/host/selection');
 const { createIdeContext } = require('./src/host/ide-context');
 const { createPlanBar } = require('./src/host/plan-bar');
@@ -525,6 +529,8 @@ function start(context, log, gate, channel, core) {
   /* The user's time zone, as the last chat page to load reported it. The plugin's time-zone hook reads it from
      client-time-zone.json in the plans folder. */
   const memo = context.globalState && typeof context.globalState.get === 'function' ? context.globalState : null;
+  /* The slash commands each agent listed last (ChatPanel's commandsStore), under this key and the engine's id. */
+  const COMMANDS_KEY = 'chat.knownCommands';
   let timeZone = memo ? String(memo.get(ZONE_KEY, '') || '') : '';
   /* When a chat page in this window last sent anything. */
   let pageHeardAt = 0;
@@ -686,12 +692,34 @@ function start(context, log, gate, channel, core) {
     const codex = require('./src/host/codex-map').codexMap({ conversation: conv, engine: conv.engine === 'codex' ? backend.engine('codex') : null });
     const infoOf = (name) => (name ? models.cached(name) || { id: name, providerId: name.includes('/') ? name.split('/')[0] : '', name, contextWindow: 0 } : undefined);
     /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js). */
+    /* /export [file]: the conversation as Markdown, written to `file` in the conversation's folder, or where the save
+       dialog says. */
+    const exportConversation = async (file) => {
+      const title = String(chat.state.title || '').trim() || 'Conversation';
+      const md = `# ${title}\n\n${PAGE.conversationMarkdown(chat.state.items, AGENTS[conv.engine || 'opencode'] || AGENTS.opencode)}\n`;
+      let target = exportPath(file, instructionsFolder());
+      if (!target) {
+        const name = `${title.replace(/[\\/:*?"<>|\n\r]+/g, ' ').trim().slice(0, 80) || 'conversation'}.md`;
+        const picked = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(instructionsFolder() || os.homedir(), name)), filters: { Markdown: ['md'] } });
+        if (!picked) return false;
+        target = picked.fsPath;
+      }
+      try {
+        await vscode.workspace.fs.writeFile(vscode.Uri.file(target), Buffer.from(md, 'utf8'));
+      } catch (e) { fail('The conversation could not be saved', e); return false; }
+      chat.post({ type: 'note', text: `Saved this conversation to ${target}.` });
+      return true;
+    };
+    /* /instructions: the folder the conversation works in, else the window's first. */
+    const instructionsFolder = () => conv.cwd || folderPaths()[0] || '';
+    const openInstructions = (file) => openInstructionsFile(vscode, file).catch((e) => fail('The instructions file could not be opened', e));
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
       onCommands: () => chat.postCommands(), memo }) : null;
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
       conversation: conv,
+      commandsStore: memo ? { get: (engine) => memo.get(`${COMMANDS_KEY}.${engine}`, []), set: (engine, list) => { Promise.resolve(memo.update(`${COMMANDS_KEY}.${engine}`, list)).catch(() => {}); } } : null,
       recent: () => recentConversations(conv.id),
       openRecent: (id) => openSession(id),
       /* Slash commands the host runs for this tab. */
@@ -710,6 +738,19 @@ function start(context, log, gate, channel, core) {
           list.push(...cxComposer.pageCommands(), { name: 'mcp', description: "List Codex's MCP servers", icon: 'server' },
             { name: 'settings', description: 'Open Codex Settings: MCP servers, hooks, plugins, instructions and memories', icon: 'settings-gear' });
         }
+        /* As Claude Code's panel opens its instructions, its settings and its help (src/host/page-entries.js). */
+        if (instructionsFile(engine, instructionsFolder())) list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
+        /* Claude Code's dialogs for these are its terminal's: here each opens the file they edit. */
+        if (engine === 'claude') {
+          list.push({ name: 'hooks', description: 'Open a Claude Code settings file to edit its hooks', icon: 'symbol-event', over: true },
+            { name: 'permissions', description: 'Open a Claude Code settings file to edit its permission rules', icon: 'shield', over: true },
+            { name: 'memory', description: 'Open a CLAUDE.md memory file', icon: 'book', over: true });
+        }
+        list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' },
+          { name: 'docs', description: "Open Agent Tower's help", icon: 'question' },
+          /* `over`: Claude Code's own are commands of its terminal (src/host/transcript.js). */
+          { name: 'copy', description: 'Copy the latest reply, or with a number N the N-th latest', icon: 'copy', args: true, over: true },
+          { name: 'export', description: 'Save this conversation as Markdown, to the file named after it or one you pick', icon: 'save', args: true, over: true });
         return list;
       },
       runPageCommand: (name, text) => {
@@ -724,6 +765,22 @@ function start(context, log, gate, channel, core) {
         if (name === 'mcp') return showMcp(entry.id);
         if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
         if (cxComposer && name === 'settings') return vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: entry.id });
+        if (name === 'instructions') return openInstructions(instructionsFile(conv.engine || 'opencode', instructionsFolder()));
+        if (name === 'extension-settings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension ? context.extension.id : 'xnervwang.agent-tower'}`);
+        if (name === 'docs') return vscode.env.openExternal(vscode.Uri.parse(DOCS_URL));
+        if (conv.engine === 'claude' && (name === 'hooks' || name === 'permissions' || name === 'memory')) {
+          const home = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+          const title = name === 'memory' ? 'Open a CLAUDE.md file' : `Open the settings file to edit its ${name === 'hooks' ? 'hooks' : 'permission rules'} in`;
+          return pickAndOpen(vscode, claudeFiles(name === 'memory' ? 'memory' : 'settings', home, instructionsFolder()), title)
+            .catch((e) => fail('The file could not be opened', e));
+        }
+        if (name === 'copy') {
+          const n = Math.max(1, parseInt(String(text || '').trim(), 10) || 1);
+          const reply = nthReply(chat.state.items, n);
+          if (!reply) { chat.post({ type: 'note', text: n === 1 ? 'There is no reply to copy yet.' : `This conversation has fewer than ${n} replies.` }); return false; }
+          return Promise.resolve(vscode.env.clipboard.writeText(reply)).then(() => { chat.post({ type: 'note', text: n === 1 ? 'Copied the latest reply.' : `Copied the reply ${n} back.` }); return true; });
+        }
+        if (name === 'export') return exportConversation(typeof text === 'string' ? text : '');
         return undefined;
       },
       listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
@@ -862,10 +919,11 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration(`${brand.prefix}.replyImages`)) for (const c of chats) if (!c.disposed) c.postCaps();
   }));
-  const composerSettings = () => ({ ctrlEnter: cfg().get('useCtrlEnterToSend') === true, escapeStops: cfg().get('escapeStops') !== false, attachFile: cfg().get('attachOpenFile') !== false,
+  const composerSettings = () => ({ ctrlEnter: cfg().get('useCtrlEnterToSend') === true, escapeStops: cfg().get('escapeStops') !== false,
+    contextThreshold: Math.max(0, Math.min(100, Number(cfg().get('contextUsageThreshold')) || 0)), attachFile: cfg().get('attachOpenFile') !== false,
     attachSelection: cfg().get('attachSelection') !== false });
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (['useCtrlEnterToSend', 'escapeStops', 'attachOpenFile', 'attachSelection'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
+    if (['useCtrlEnterToSend', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
   }));
 
   /* The chat tab that was active last, and whether the Claude Code panel became active after it. */

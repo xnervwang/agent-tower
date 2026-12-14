@@ -12,6 +12,9 @@
   else root.ChatComposer = api;
 }(typeof self !== 'undefined' ? self : this, () => {
   /* A command being typed: `/` at the very start of the input and no space before the caret. */
+  /* The most commands the slash menu lists for one query. */
+  const COMMANDS_SHOWN = 300;
+
   function slashToken(text, caret) {
     const t = String(text || '');
     const at = typeof caret === 'number' ? caret : t.length;
@@ -21,8 +24,9 @@
     return { start: 0, end: at, query: head.slice(1) };
   }
 
-  /* Commands matching a query, best first: name prefix, then name substring, then description substring. */
-  function filterCommands(commands, query, limit = 30) {
+  /* Commands matching a query, best first: name prefix, then name substring, then description substring; the menu
+     scrolls through all of them, as Claude Code's panel lists every command. */
+  function filterCommands(commands, query, limit = COMMANDS_SHOWN) {
     const q = String(query || '').toLowerCase();
     const list = Array.isArray(commands) ? commands.filter((c) => c && typeof c.name === 'string') : [];
     const score = (c) => {
@@ -35,11 +39,16 @@
       .sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, limit).map((x) => x[2]);
   }
 
+  /* The page's commands and the agent's for `query`; an agent's command hides the page's of its name, except one the
+     page marks `over`, which stands in for the agent's (a command of Claude Code's terminal that its program does not
+     run for a chat page). */
   function slashItems(agent, page, query) {
     const named = (list) => (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name);
-    const taken = new Set(named(agent).map((c) => c.name.toLowerCase()));
+    const over = new Set(named(page).filter((c) => c.over === true).map((c) => c.name.toLowerCase()));
+    const theirs = named(agent).filter((c) => !over.has(c.name.toLowerCase()));
+    const taken = new Set(theirs.map((c) => c.name.toLowerCase()));
     const own = named(page).filter((c) => !taken.has(c.name.toLowerCase()));
-    return [...filterCommands(own, query).map((c) => ({ ...c, page: true })), ...filterCommands(agent, query).map((c) => ({ ...c, page: false }))];
+    return [...filterCommands(own, query).map((c) => ({ ...c, page: true })), ...filterCommands(theirs, query).map((c) => ({ ...c, page: false }))];
   }
 
   /* What Enter does with the slash menu open, as in Claude Code's panel: `{ pick }`, the item to take, when the user
@@ -72,6 +81,13 @@
     if (next < 0 || (dir < 0 && !list.length)) return null;
     if (next >= list.length) return shown === null ? null : { at: list.length, text: draft };
     return { at: next, text: list[next] };
+  }
+
+  /* Whether the context ring stays hidden: a share of the window `pct` (null while not known) at or below
+     `threshold`, a percentage; never with a threshold of 0. */
+  function belowThreshold(pct, threshold) {
+    const t = Number(threshold) || 0;
+    return t > 0 && (pct == null || pct <= t);
   }
 
   /* The permission mode Shift+Tab moves to, as in Claude Code's panel: the one after `current` among `values`, round to
@@ -658,5 +674,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText };
+  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold };
 }));
