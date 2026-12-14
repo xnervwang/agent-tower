@@ -2467,11 +2467,17 @@
     goalEdit.area.focus();
     goalEdit.area.setSelectionRange(goalEdit.area.value.length, goalEdit.area.value.length);
   }
-  /* A message of yours that set the goal (/goal <objective>) says so under it, as on Codex's own page. */
+  /* The objective of a goal you set (a userMessage with `goal`, view-model) says so under it with Codex's goal mark, as
+     on Codex's own page. */
   function paintSentGoal(entry, item) {
-    const on = AGENT === 'Codex' && T.sentAsGoal(item.text);
+    const on = AGENT === 'Codex' && item.goal === true;
     if (!on) { if (entry.goalMark) { entry.goalMark.remove(); entry.goalMark = null; } return; }
-    if (!entry.goalMark) { entry.goalMark = el('div', 'sent-goal', T.GOAL_SENT); entry.box.after(entry.goalMark); }
+    if (!entry.goalMark) {
+      if (window.ChatGoalBar) window.ChatGoalBar.ensureStyle(document);
+      entry.goalMark = el('div', 'sent-goal');
+      entry.goalMark.append(icon('target'), el('span', null, T.GOAL_SENT));
+      entry.box.after(entry.goalMark);
+    }
   }
   /* A request for a code review is marked Review mode, as on Codex's own page. */
   function paintReview(entry, item) {
@@ -2912,6 +2918,23 @@
     }
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
+  }
+  /* "Goal achieved in <time>" at the end of the action row under the reply of the turn that achieved a Codex goal (the
+     figures' goalAchieved, view-model markAchieved), after a rule and a check, as Codex's panel has it; on the turn's
+     figures row when the turn has no reply. */
+  function paintAchieved(entry, item) {
+    const GBar = window.ChatGoalBar;
+    const on = AGENT === 'Codex' && item.goalAchieved != null && !!GBar;
+    if (!on) { if (entry.achieved) { entry.achieved.remove(); entry.achieved = null; } return; }
+    if (!entry.achieved) {
+      GBar.ensureStyle(document);
+      entry.achieved = el('span', 'goal-achieved');
+      entry.achieved.append(el('span', 'goal-achieved-rule'), icon('pass'), el('span', 'goal-achieved-text'));
+    }
+    entry.achieved.lastChild.textContent = GBar.achievedText(item.goalAchieved);
+    const host = figuresHost(item);
+    const row = host && host.acts ? host.acts : entry.row;
+    if (row && entry.achieved.parentElement !== row) row.appendChild(entry.achieved);
   }
 
   /* Copy and Bookmark under a turn's reply, as the Claude Code panel has them under each of its replies. A bookmarked
@@ -3408,6 +3431,7 @@
         placeFigures(entry, item);
         endedTurns.add(item.turn);
         placeChanges();
+        paintAchieved(entry, item);
         break;
       }
       case 'other':

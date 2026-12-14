@@ -458,6 +458,12 @@ function start(context, log, gate, channel, core) {
       noteVersion();
       let events = [];
       try { events = await inner.history(); } catch (e) { log(`history of ${id}: ${(e && e.message) || e}`); }
+      /* The goal achieved last while the conversation was open, which its engine keeps and Codex's replay lacks
+         (contract.js achievedGoal()): the replay ends with it, so that the page labels the turn that achieved it. */
+      if (typeof inner.achievedGoal === 'function') {
+        const achieved = await Promise.resolve().then(() => inner.achievedGoal()).catch(() => null);
+        if (achieved && typeof achieved === 'object') events = [...(Array.isArray(events) ? events : []), { type: 'goal', achieved }];
+      }
       /* Loads the model list too: drawing a restored reply's context share needs the model's context window. */
       await models.list().catch(() => null);
       const conv = withModelChoice(inner, {

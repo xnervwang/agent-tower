@@ -108,7 +108,9 @@
  *                              (to 'active') Promise of the Goal after the change; clearGoal Promise of whether there
  *                              was one to clear. A change to a conversation another process has open rejects with an
  *                              `elsewhere` error; a Codex without goals, or a status or token budget Codex does not
- *                              take, with 'unsupported'.
+ *                              take, with 'unsupported', as does resumeGoal (or setGoal to 'active') on a goal that
+ *                              spent its token budget, which Codex keeps stopped. setGoal with an objective that leaves
+ *                              the goal active gives the conversation, when it is open here, a userMessage with `goal`.
  *   markSeen(ids, seen)        optional (Codex): writes the session list's read mark into Codex's own read receipt,
  *                              read unless `seen` is false and unread then, so that Codex's app agrees with the list;
  *                              Promise of [{ sessionId, outcome: 'done' | 'skipped' | 'failed', reason }], 'skipped' for
@@ -387,7 +389,8 @@
  * Events the agent core emits for one conversation; the UI draws from these and nothing else.
  *
  *   turnStart        `modelId` is `provider/model`. `unsolicited: true` marks a turn the agent began itself, with no
- *                    userMessage, after a subagent or a background command it waited for finished. `effort` is the
+ *                    userMessage, after a subagent or a background command it waited for finished, or (Codex) to keep
+ *                    working toward the conversation's goal, each such turn one of its own. `effort` is the
  *                    level the turn runs at; Claude Code gives the one its program applies when none was chosen, and
  *                    a turn that has to start the program comes once the program has said both, or after a short
  *                    wait without them.
@@ -397,6 +400,13 @@
  *                    marks a hook's prompt that keeps the agent going, such as a Stop hook's, so that the page can show
  *                    it folded. Codex also sends, live, a message another client sent into the conversation, in the
  *                    shape of a replayed one.
+ *                    `goal: true` (Codex) marks the objective of a goal the user set with words of its own,
+ *                    sent when the goal is set and before the turn Codex starts toward it, which Codex's page marks
+ *                    "Sent as goal"; Codex does not record it, so a replay has no such message.
+ *   goal             (Codex) the conversation's goal changed: `goal` is the Goal, or null once it is cleared. When the
+ *                    model marks the goal complete, the event carries `achieved`, an Achievement, and the goal is then
+ *                    cleared, as Codex's panel clears it; the page writes "Goal achieved in <time>" under the turn it
+ *                    names. Only while the conversation is open here.
  *   text, reasoning  a replayed one may carry the `at` of its message. A Codex text carries `phase` when Codex classes
  *                    the message: 'commentary' for its narration between tool calls, 'partial_answer' or 'final_answer'
  *                    for its answer; live and replayed.
@@ -472,7 +482,8 @@
  *                    `status` 'failed'), in a conversation's history where it happened and live once for an open one.
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true } |
- *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string } |
+ *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string, goal?: true } |
+ *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
  *   { type: 'reasoning', delta: string, at?: number } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, subagent?: { childId: string, title: string } } |
@@ -511,13 +522,21 @@
  * A conversation's goal (Codex's): an objective the agent works toward on its own, starting turns by itself while the
  * goal is active and the conversation is open and idle, until the model marks it complete or blocked, or the token
  * budget or the account's usage limit is reached. `tokenBudget` is null without a budget; `createdAt` and `updatedAt`
- * are epoch milliseconds. `actions` is what the user can do to it now: 'pause' while it is active, 'resume' when the
- * user paused it or the agent stopped it, and 'clear' always.
+ * are epoch milliseconds. `actions` is what the user can do to it now: 'pause' while it is active, 'resume' while it is
+ * paused, blocked or at the usage limit ('paused', 'blocked', 'usageLimited'; one that spent its token budget the agent
+ * keeps stopped, so it offers no Resume), and 'clear' always.
  * @typedef {{
  *   status: 'active' | 'paused' | 'blocked' | 'usageLimited' | 'budgetLimited' | 'complete',
  *   objective: string, tokensUsed: number, tokenBudget: number | null, timeUsedSeconds: number,
  *   createdAt: number, updatedAt: number, actions: Array<'pause' | 'resume' | 'clear'>
  * }} Goal
+ */
+
+/**
+ * A goal the model marked complete (Codex's), as its conversation keeps it: the objective, the tokens and time Codex
+ * counted for it, `at` (epoch milliseconds) when it was marked, and `turnId`, the turn it was marked in ('' when Codex
+ * did not name one; the page then takes the turn that ran at `at`, or the last that began before then).
+ * @typedef {{ objective: string, tokensUsed: number, tokenBudget: number | null, timeUsedSeconds: number, at: number, turnId: string }} Achievement
  */
 
 /**
@@ -575,10 +594,13 @@
  *                    the next turn runs with as Codex writes them: the mode's own for 'read-only' and 'full-access',
  *                    and for 'default' what Codex reported when the conversation started or was opened; null when it
  *                    reported nothing.
- *   goal, readGoal, onGoal, pauseGoal, resumeGoal, clearGoal   optional (Codex): goal() answers at once with the
- *                    conversation's Goal as last known (null before the first read, or without one), readGoal() is a
- *                    Promise of it read anew, onGoal(fn) calls fn(goal) each time it changes and returns a function that
- *                    stops it; the other three are the engine's calls of the same names for this conversation.
+ *   goal, readGoal, onGoal, setGoal, pauseGoal, resumeGoal, clearGoal   optional (Codex): goal() answers at once with
+ *                    the conversation's Goal as last known (null before the first read, or without one), readGoal() is
+ *                    a Promise of it read anew, onGoal(fn) calls fn(goal) each time it changes and returns a function
+ *                    that stops it; the other four are the engine's calls of the same names for this conversation.
+ *   achievedGoal     optional (Codex): the Achievement of the goal achieved last while the conversation was open here,
+ *                    null before one; setting a new goal keeps it, since the turn it labels is still there. Through the
+ *                    conversation host it is a call, a Promise of the same.
  *   runsUnasked      optional: true when the conversation runs tools without asking first (Claude Code's
  *                    bypassPermissions mode, Codex's never-ask approval with full access, OpenCode with its permission
  *                    prompts off), false when it asks, null while that is not known. A message from another conversation
@@ -638,6 +660,8 @@
  *   goal?(): Goal | null,
  *   readGoal?(): Promise<Goal | null>,
  *   onGoal?(fn: (goal: Goal | null) => void): () => void,
+ *   setGoal?(wish: { objective?: string, status?: string, tokenBudget?: number | null }): Promise<Goal | null>,
+ *   achievedGoal?(): Achievement | null | Promise<Achievement | null>,
  *   pauseGoal?(): Promise<Goal | null>,
  *   resumeGoal?(): Promise<Goal | null>,
  *   clearGoal?(): Promise<boolean>,

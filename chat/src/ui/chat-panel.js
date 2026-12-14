@@ -652,12 +652,14 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* Applies one AgentEvent or ui.* action and schedules a post. */
   dispatch(ev) {
     if (this.disposed) return;
-    /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it; a paused one may be asked to
-       resume once (askResumeGoal). */
+    /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it. A paused one is asked to
+       resume (askResumeGoal) only as the goal the page opened on, when it was read after the page was ready; a goal
+       paused while the page is open (its bar's Pause, or the model) is not. */
     if (ev && ev.type === 'goal') {
       const g = ev.goal;
       if (g && g.status === 'complete' && typeof this.conversation.clearGoal === 'function') Promise.resolve().then(() => this.conversation.clearGoal()).catch(() => {});
-      else if (g && this.ready) this.askResumeGoal(g);
+      else if (g && this.ready && !this.goalSeen) this.askResumeGoal(g);
+      if (this.ready) this.goalSeen = true;
     }
     /* Codex dropped a message and everything after it (Edit message): so does the page. */
     if (ev && ev.type === 'rewound') {
@@ -1415,7 +1417,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postRecent();
         this.postReadOnly();
         this.postParent();
-        if (typeof this.conversation.setGoal === 'function') Promise.resolve().then(() => (typeof this.conversation.goal === 'function' ? this.conversation.goal() : null)).then((g) => this.askResumeGoal(g), () => {});
+        if (typeof this.conversation.setGoal === 'function') Promise.resolve().then(() => (typeof this.conversation.goal === 'function' ? this.conversation.goal() : null)).then((g) => { if (g) this.goalSeen = true; this.askResumeGoal(g); }, () => {});
         break;
       /* What the page's goal mode (or /goal with its words) sends: the conversation's goal, as Codex's own page sets it. */
       case 'setGoal':
@@ -1773,8 +1775,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     }
   }
 
-  /* Sets the goal from the page as Codex's own page does: asks first when the conversation works toward another, and in
-     a conversation with no message yet sends /goal <objective> as its first one before setting it. */
+  /* Sets the goal from the page as Codex's own page does: asks first when the conversation works toward another. The
+     engine puts the objective in the conversation as the user's message marked as a goal (contract.js userMessage
+     `goal`), before the turn Codex starts toward it. */
   async setGoalFromPage(objective, { edit = false } = {}) {
     const text = String(objective || '').trim();
     const c = this.conversation;
@@ -1790,7 +1793,6 @@ ${hl}<script src="${media('kit.js')}"></script>
         : GOAL_ASKS.replaceGo;
       if (pick !== GOAL_ASKS.replaceGo) { this.post({ type: 'draft', text }); return; }
     }
-    if (!this.state.items.some((it) => it.kind === 'user')) await c.send(`/goal ${text}`);
     await c.setGoal({ objective: text, status: 'active' });
   }
 
