@@ -64,6 +64,25 @@ test('the window gives the Claude engine its settings, and the conversation host
   assert.equal(broken.claude.claudeSettings, null, 'a window that cannot say sends none');
 });
 
+test("the conversation host tells the Claude engine when a configure brings other settings, so its open conversations say their options again", () => {
+  let value = { allowDangerouslySkipPermissions: false };
+  const window = { claude: { channels: () => [], storageDir: '/s', claudeSettings: () => value } };
+  const host = createContexts({});
+  host.update({ engines: pack(window) });
+  const ctx = host.contexts().claude;
+  let heard = 0;
+  const sub = ctx.onDidChangeSettings(() => { heard++; });
+  host.update({ engines: pack(window) });
+  assert.equal(heard, 0, 'the same settings again: nothing to tell');
+  value = { allowDangerouslySkipPermissions: true };
+  host.update({ engines: pack(window) });
+  assert.deepEqual([heard, ctx.claudeSettings().allowDangerouslySkipPermissions], [1, true], 'told once the values have changed');
+  sub.dispose();
+  value = { allowDangerouslySkipPermissions: false };
+  host.update({ engines: pack(window) });
+  assert.equal(heard, 1, 'a listener that went hears no more');
+});
+
 /* A globalState stand-in. */
 function memoOf(values = {}) {
   const v = { ...values };
