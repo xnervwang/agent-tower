@@ -180,7 +180,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const events = [];
     conv.on((ev) => events.push(ev));
     eq([conv.engine, conv.getModel(), conv.cwd, conv.options().map((o) => [o.id, o.value, o.values.map((v) => v.value)])],
-      ['codex', 'codex/gpt-test', '/w', [['effort', 'medium', ['low', 'medium', 'high']], ['mode', 'default', ['default', 'read-only', 'full-access']]]],
+      ['codex', 'codex/gpt-test', '/w', [['effort', 'medium', ['low', 'medium', 'high']], ['mode', 'ask', ['ask', 'auto-review', 'full-access']]]],
       'a new conversation belongs to the engine and has its model and folder, with the model\'s effort levels and the modes as options');
     const init = requests()[0];
     eq([init.method, init.params.clientInfo.name, init.params.clientInfo.version], ['initialize', 'agent_plus', '9.9.9'], 'the app-server is initialised with Agent Plus as its client');
@@ -195,7 +195,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq([conv.status, conv.lastUserAt > 0, conv.lastReplyAt > 0], ['idle', true, true], 'after the turn the conversation is idle');
 
     await conv.setOption('effort', 'high');
-    await conv.setOption('mode', 'read-only');
+    await conv.setOption('mode', 'auto-review');
     events.length = 0;
     const asked = conv.send('approve');
     for (let i = 0; i < 100 && !events.some((e) => e.type === 'permission'); i++) await wait(10);
@@ -203,8 +203,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq(perm && [perm.request.kind, perm.request.command, perm.request.detail, perm.toolId, conv.status, conv.waitingKind],
       ['command', 'echo hi', 'needs approval', 'c1', 'waiting', 'permission'], 'an approval request shows its command and reason, and the conversation waits for it');
     const start = requests().filter((r) => r.method === 'turn/start').pop();
-    eq([start.params.effort, start.params.approvalPolicy, start.params.sandboxPolicy], ['high', 'on-request', { type: 'readOnly', networkAccess: false }],
-      'the chosen effort and mode go with the next turn');
+    eq([start.params.effort, start.params.permissions, start.params.approvalPolicy, start.params.approvalsReviewer], ['high', ':workspace', 'on-request', 'auto_review'],
+      'the chosen effort goes with the next turn, and so does the mode where Codex cannot keep it in the conversation\'s settings');
     eq(conv.respondPermission(perm.requestId, 'allowOnce'), true, 'the request is answered');
     const after = await asked;
     const result = events.find((e) => e.type === 'toolResult');
@@ -411,7 +411,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
         eq([sent.find((r) => r.method === 'thread/start').params.config, sent.find((r) => r.method === 'thread/resume').params.config, sent.find((r) => r.method === 'thread/fork').params.config],
           [{ model_context_window: 400000, skills }, { model_context_window: 2000000, skills }, { model_context_window: 2000000, skills }],
           'a new conversation gets the window set for the default model; one opened again or forked gets its own model\'s, read from Codex; each gets the skills budget and config.toml\'s skill entries with the turned-off one');
-        eq(sent.filter((r) => r.method === 'config/read').length, 1, 'config.toml\'s skill entries are read once for the app-server');
+        eq(sent.filter((r) => r.method === 'config/read' && !(r.params && r.params.cwd)).length, 1, 'config.toml\'s skill entries are read once for the app-server');
         c1.dispose(); old.dispose();
       } finally { await cfgEngine.dispose(); }
       eq(requests().filter((r) => r.method === 'thread/start').every((r) => r.params.config === undefined), true, 'with none of the settings a conversation opens with no config of its own');

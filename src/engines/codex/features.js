@@ -22,8 +22,9 @@
  *                             sends once a turn is over
  *   dispose()                 when the engine is disposed
  * `api` is { ctx, log, server(channel), open, fireSessions(ev), holderOf(id, s), subAgentsOf(s, id), codexHomeOf(s),
- * ownServers(), pick(channel), features }: open is the Map of this window's open conversations by id, and features the
- * list of the others' objects.
+ * ownServers(), pick(channel), features, openConfig(s, model), modelOf(s, id) }: open is the Map of this window's open
+ * conversations by id, features the list of the others' objects, openConfig the `config` a request that opens a
+ * conversation of `model` gets, and modelOf the model a thread last ran with.
  */
 module.exports = [
   require('./temporary'),
@@ -45,4 +46,6 @@ module.exports = [
   require('./skill-list'),
   /* Approvals asked for in another window or in the terminal interface, from the plugin's marks. */
   require('./waiting-marks'),
+  /* Forking from a turn or before a message, and rewinding to before a message. */
+  require('./branching'),
 ];

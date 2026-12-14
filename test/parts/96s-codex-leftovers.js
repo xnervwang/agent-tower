@@ -66,12 +66,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     await section('the approval policy and sandbox', async () => {
       const conv = await engine.createSession('/w');
       const sandbox = { type: 'readOnly', networkAccess: false };
-      eq(conv.policy(), { approvalPolicy: 'on-request', sandbox }, 'policy() is the approval policy and sandbox Codex reported when the conversation started');
+      eq(conv.policy(), { approvalPolicy: 'on-request', sandbox, approvalsReviewer: 'user' }, 'policy() is the approval policy, sandbox and reviewer Codex reported when the conversation started');
       const mode = conv.options().find((o) => o.id === 'mode');
-      eq(mode.values.find((v) => v.value === 'default').description, 'Uses Codex\'s own approval and sandbox settings: on-request, read only',
-        'and the Codex settings mode says what they are');
+      eq([mode.value, /read only now/.test(mode.values.find((v) => v.value === 'ask').description)], ['ask', true],
+        'a read-only sandbox is Ask for approval, which says so');
       await conv.setOption('mode', 'full-access');
-      eq(conv.policy(), { approvalPolicy: 'never', sandbox: { type: 'dangerFullAccess' } }, 'a mode of its own gives its own policy and sandbox');
+      eq(conv.policy(), { approvalPolicy: 'never', sandbox: { type: 'dangerFullAccess' }, approvalsReviewer: 'user', profile: ':danger-full-access' }, 'a mode gives its own policy, sandbox and reviewer');
       eq(conv.remoteFields.includes('policy'), true, 'and a window reads it through the conversation host, as it reads runsUnasked');
       conv.dispose();
     });

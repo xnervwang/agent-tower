@@ -25,11 +25,11 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { startAppServer } = require('./app-server');
-const { createConversation } = require('./conversation');
+const { createConversation, MODE_SETTINGS } = require('./conversation');
 const { readWhole } = require('./history-read');
 const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./mapper');
 const { lockHolders, holderOfThread, isUnder, isHeldError, seesLocks, pidAlive, HOST_ENV, HOSTS_DIR } = require('./holders');
-const { configFor, skillsConfigOf, tidy } = require('./codex-config');
+const { configFor, windowFor, skillsConfigOf, tidy } = require('./codex-config');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
 const { createUnsentIds } = require('../unsent-ids');
@@ -38,7 +38,7 @@ const FEATURES = require('./features');
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
    the parts' methods) a window may make there. */
 const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup']);
-const REMOTE_CALLS = Object.freeze(['stopBackground']);
+const REMOTE_CALLS = Object.freeze(['stopBackground', 'implementPlan']);
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
    window keeps (Account & usage), told by the host's meta (canTemporary), or used only inside the engine. */
 const LOCAL_ONLY = Object.freeze(['accountInfo', 'onDidChangeAccountInfo', 'canTemporary', 'wakeupMessage', 'checkWakeups']);
@@ -64,6 +64,10 @@ const NO_RECORD = /no rollout found/i;
 const ARCHIVED = /\bis archived\b/i;
 /* What thread/name/set answers for a thread Codex keeps nothing of on disk. */
 const NO_METADATA = /does not support metadata updates/i;
+/* The approval mode picked for a new conversation, kept in the engine's storage folder for the next one. */
+const MODE_FILE = 'codex-mode.json';
+/* The keys of config.toml that set how Codex asks for approval: with any of them, a new conversation takes them. */
+const APPROVAL_KEYS = Object.freeze(['approval_policy', 'sandbox_mode', 'approvals_reviewer', 'default_permissions']);
 /* How long a listing waits for the fields a part reads for a row it has not read before (a goal, say); what comes
    later reaches the list with the next onDidChangeSessions. */
 const ROW_FIELDS_WAIT_MS = 1500;
@@ -246,11 +250,15 @@ function createEngine(ctx = {}) {
     return null;
   }
 
+  /* The token count Codex sends right after it answers thread/resume, by thread, when it is read before the
+     conversation that resume opens is made: the conversation gets it once its opener has it (wrap). */
+  const early = new Map();
   /* `channel` is the name of the channel whose app-server sent it. */
   function route(method, p, channel) {
     const threadId = String(p.threadId || (p.thread && p.thread.id) || '');
     const conv = threadId && open.get(threadId);
     if (conv) conv._onNotification(method, p);
+    else if (method === 'thread/tokenUsage/updated' && threadId && opening.has(threadId)) early.set(threadId, p);
     /* A sub-agent's request answered elsewhere is settled in the conversation that showed it. */
     else if (method === 'serverRequest/resolved' && threadId) { const up = parentOf(threadId); if (up) up.conv._onNotification(method, p); }
     /* Codex writes a conversation down with its first turn, so from then on it is not one that was never sent. */
@@ -311,6 +319,23 @@ function createEngine(ctx = {}) {
     return entry.ready;
   }
 
+  /* Codex's collaboration mode presets on handle `s`, read once as Codex's panel reads them: [{ name, mode }], one for
+     each of plan and default, plan first; [] where the app-server has none. */
+  function collabList(s) {
+    if (!s._collab) {
+      s._collab = s.request('collaborationMode/list', {}).then((r) => {
+        const seen = {};
+        for (const m of (r && Array.isArray(r.data) ? r.data : [])) {
+          if (!m || m.mode == null) continue;
+          const kind = m.mode === 'plan' ? 'plan' : 'default';
+          if (!seen[kind]) seen[kind] = { name: String(m.name || kind), mode: kind };
+        }
+        return ['plan', 'default'].map((k) => seen[k]).filter(Boolean);
+      }, (e) => { log(`collaborationMode/list: ${e.message}`); return []; }).then((list) => { s._collabList = list; return list; });
+    }
+    return s._collab;
+  }
+
   async function modelList(s) {
     if (models.length && Date.now() - modelsAt < 5 * 60 * 1000) return models;
     const out = [];
@@ -326,8 +351,52 @@ function createEngine(ctx = {}) {
     return models;
   }
 
-  /* The approval policy and sandbox an answer to thread/start or thread/resume reports. */
-  const policyOf = (r) => (r && r.approvalPolicy ? { approvalPolicy: r.approvalPolicy, sandbox: r.sandbox || null } : null);
+  /* A model's ModelInfo with the window Codex was last seen working with for it, opened with the model_context_window
+     the contextWindow setting gives it now; 0 until a model call has reported one. */
+  function withWindow(m) {
+    const info = modelInfoOf(m);
+    const w = windows();
+    if (!w) return info;
+    const settings = tidy(typeof ctx.codexSettings === 'function' ? ctx.codexSettings() : {});
+    const id = String(m.id || m.model || '');
+    return { ...info, contextWindow: w.ofModel(id, windowFor(settings.contextWindow, id)) || 0 };
+  }
+
+  /* The approval settings an answer to thread/start, thread/resume or thread/fork reports: { approvalPolicy, sandbox,
+     approvalsReviewer, profile? }. */
+  const policyOf = (r) => (r && r.approvalPolicy ? { approvalPolicy: r.approvalPolicy, sandbox: r.sandbox || null, approvalsReviewer: r.approvalsReviewer || 'user',
+    ...(r.activePermissionProfile && r.activePermissionProfile.id ? { profile: String(r.activePermissionProfile.id) } : {}) } : null);
+  /* The mode picked last in a conversation not yet sent a message, or ''. */
+  const modeFile = ctx.storageDir ? path.join(ctx.storageDir, MODE_FILE) : '';
+  let keptMode = null;
+  const readMode = () => {
+    if (keptMode !== null) return keptMode;
+    keptMode = '';
+    try { const d = JSON.parse(fs.readFileSync(modeFile, 'utf8')); if (d && MODE_SETTINGS[d.mode]) keptMode = d.mode; } catch (_) { /* none kept */ }
+    return keptMode;
+  };
+  const keepMode = (m) => {
+    if (!MODE_SETTINGS[m] || readMode() === m) return;
+    keptMode = m;
+    if (!modeFile) return;
+    try { fs.mkdirSync(path.dirname(modeFile), { recursive: true }); fs.writeFileSync(modeFile, JSON.stringify({ mode: m })); } catch (e) { log(`the mode for new conversations could not be kept: ${e.message}`); }
+  };
+  /*
+   * The approval settings a new conversation in `cwd` starts with, as Codex's panel picks them: the mode picked last for
+   * a new conversation; else none, when config.toml sets how Codex asks (Codex then applies it); else Ask for approval.
+   */
+  async function startSettings(s, cwd) {
+    const kept = readMode();
+    if (kept) return MODE_SETTINGS[kept];
+    /* Read once for each app-server and folder: a project's .codex/config.toml can set its own. */
+    if (!s._approvalConfig) s._approvalConfig = new Map();
+    if (!s._approvalConfig.has(cwd)) {
+      s._approvalConfig.set(cwd, s.request('config/read', cwd ? { cwd } : {}).then((r) => (r && r.config) || null, (e) => { log(`config/read for the approval settings: ${e.message}`); return null; }));
+    }
+    const config = await s._approvalConfig.get(cwd);
+    if (config && APPROVAL_KEYS.some((k) => config[k] != null)) return null;
+    return MODE_SETTINGS.ask;
+  }
   /* The model each conversation last ran with, as the list and the requests that opened it said. */
   const threadModels = new Map();
   const noteModel = (id, model) => { if (id && model) threadModels.set(String(id), String(model).replace(/^codex\//, '')); };
@@ -369,9 +438,27 @@ function createEngine(ctx = {}) {
     }
   }
 
+  /* The part that keeps the window Codex works with for each conversation (page-info.js), or null. */
+  const windows = () => (features.find((f) => f && f.windows) || {}).windows || null;
+  const windowSentOf = (config) => (config && Number(config.model_context_window) > 0 ? Number(config.model_context_window) : 0);
+  /* Codex loaded `conv` on handle `s` with `config`: what it was given, and that its window is to be reported again. */
+  function loadedAgain(conv, config) {
+    conv._noteWindowSent(windowSentOf(config));
+    const w = windows();
+    if (w) w.reloaded(conv);
+  }
+
+  /* The threads whose thread/resume is on its way. */
+  const opening = new Set();
+
   function wrap(s, channelName, thread, extra = {}) {
     const conv = createConversation({
       server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, policy: extra.policy, log, models: () => models,
+      windowSent: windowSentOf(extra.config),
+      keepMode,
+      collaborationModes: () => (conv && conv._server && conv._server._collabList) || s._collabList || [],
+      collaborationMode: extra.collaborationMode || null,
+      windowNow: () => { const w = windows(); return w ? w.now(conv) : 0; },
       channel: channelName,
       channels: () => channelsOf().map((c) => c.name),
       /* A conversation moves between turns. This window's app-server lets it go (stopping when nothing else of its
@@ -389,14 +476,18 @@ function createEngine(ctx = {}) {
           await from.stop();
         }
         const to = await server(name);
-        await resume(to, conv.id, { waitMs: others ? MOVE_WAIT_MS : 10000, config: await openConfig(to, modelIdOfConv(conv)) });
+        const config = await openConfig(to, modelIdOfConv(conv));
+        await resume(to, conv.id, { waitMs: others ? MOVE_WAIT_MS : 10000, config });
+        loadedAgain(conv, config);
         log(`conversation ${conv.id} moved from channel ${fromName} to ${name}`);
         fireSessions({ sessionId: conv.id });
         return to;
       },
       reattach: async () => {
         const to = await server(conv._channel);
-        await resume(to, conv.id, { waitMs: 10000, config: await openConfig(to, modelIdOfConv(conv)) });
+        const config = await openConfig(to, modelIdOfConv(conv));
+        await resume(to, conv.id, { waitMs: 10000, config });
+        loadedAgain(conv, config);
         log(`conversation ${conv.id} resumed after Codex restarted`);
         return to;
       },
@@ -416,6 +507,9 @@ function createEngine(ctx = {}) {
     conv.remoteCalls = [...REMOTE_CALLS, ...added].filter((k, i, all) => all.indexOf(k) === i && typeof conv[k] === 'function'
       && !conv.remoteFields.includes(k) && !/^(on[A-Z]|_)/.test(k));
     open.set(conv.id, conv);
+    /* After the opener's own continuation, which attaches its listeners: microtasks run before setImmediate. */
+    const first = early.get(conv.id);
+    if (first) { early.delete(conv.id); setImmediate(() => { if (open.get(conv.id) === conv) conv._onNotification('thread/tokenUsage/updated', first); }); }
     return conv;
   }
 
@@ -535,15 +629,16 @@ function createEngine(ctx = {}) {
     async createSession(cwd, opts = {}) {
       const channel = pick(opts.channel);
       const s = await server(channel.name);
-      await modelList(s).catch((e) => log(`model/list: ${e.message}`));
+      await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s)]);
       const model = opts.model ? String(opts.model).replace(/^codex\//, '') : '';
       /* A temporary conversation is an ordinary thread (src/engines/codex/temporary.js); only the record of the ones
          sent no message says it was started as one. */
       const def = models.find((m) => m && m.isDefault);
       const config = await openConfig(s, model || (def ? String(def.model || def.id || '') : ''));
-      const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(config ? { config } : {}) });
+      const approval = await startSettings(s, cwd);
+      const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(config ? { config } : {}), ...(approval || {}) });
       noteModel(r.thread && r.thread.id, r.model || model);
-      const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '', policy: policyOf(r) });
+      const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '', policy: policyOf(r), config });
       unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.temporary === true });
       fireSessions({ sessionId: conv.id });
       return conv;
@@ -560,13 +655,15 @@ function createEngine(ctx = {}) {
       const kept = await stillUnsent(id, s);
       const h = kept ? null : holderInfo(id, s);
       if (h && !h.leaving) throw heldError(id, h);
-      await modelList(s).catch((e) => log(`model/list: ${e.message}`));
+      await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s)]);
       const waitMs = h ? (Number.isFinite(ctx.leavingWaitMs) ? ctx.leavingWaitMs : LEAVING_WAIT_MS)
         : kept || seesLocks({ proc: ctx.proc || '/proc' }) ? (Number.isFinite(ctx.openWaitMs) ? ctx.openWaitMs : OPEN_WAIT_MS) : 0;
       if (h) log(`opening ${id}: still held by ${h.where}; waiting up to ${Math.round(waitMs / 1000)} s for it to let go`);
       /* Without its turns, which history() reads when the page asks for them. */
       let r;
-      const again = async () => resume(s, id, { cwd: opts.cwd || '', waitMs, config: await openConfig(s, await modelOf(s, id)) });
+      let config = null;
+      const again = async () => { config = await openConfig(s, await modelOf(s, id)); return resume(s, id, { cwd: opts.cwd || '', waitMs, config }); };
+      opening.add(id);
       try {
         r = await again().catch(async (e) => {
           if (!ARCHIVED.test(String((e && e.message) || ''))) throw e;
@@ -583,7 +680,8 @@ function createEngine(ctx = {}) {
       }
       unsent.drop(id);
       noteModel(id, r.model);
-      return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r) });
+      opening.delete(id);
+      return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config, collaborationMode: r.collaborationMode || null });
     },
     async runningElsewhere(id) {
       if (open.has(id) || (unsent.get(id) && await stillUnsent(id, await server()))) return '';
@@ -595,13 +693,13 @@ function createEngine(ctx = {}) {
     },
     async listModels() {
       const s = await server();
-      return (await modelList(s)).map(modelInfoOf);
+      return (await modelList(s)).map(withWindow);
     },
     async defaultModel() {
       const s = await server();
       const list = await modelList(s);
       const m = list.find((x) => x.isDefault);
-      return m ? modelInfoOf(m) : null;
+      return m ? withWindow(m) : null;
     },
     canRename: () => true,
     async renameSession(id, title) {
@@ -676,7 +774,7 @@ function createEngine(ctx = {}) {
       await Promise.all(all.map((e) => e.ready.then((h) => h.stop(), () => {})));
     },
   };
-  const api = { ctx, log, server, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features };
+  const api = { ctx, log, server, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf };
   features = FEATURES.map((m) => {
     try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
   });
