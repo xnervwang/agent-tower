@@ -19,6 +19,8 @@ const COPIED = Object.freeze([
   'package.json',
   'src/agent-host',
   'src/engines',
+  /* Which of two builds is newer (handoff.js, and the work plan plugin's copy). */
+  'src/build-order.js',
   'src/files.js',
   'src/folders.js',
   'src/notice-time.js',
@@ -56,6 +58,8 @@ const COPIED = Object.freeze([
   'chat/src/host/title-record.js',
   /* The model file a Codex conversation's change gets while no window shows it (host-model-change.js). */
   'chat/src/host/model-file.js',
+  /* What module-api.js requires to refuse a Claude Code conversation's model change while its pick would not stay with it. */
+  'chat/src/host/set-model.js',
   /* What engine-source.js and module-api.js require for the Codex conversations not open in a window, and what
      engine-source.js requires for their title records. */
   'chat/src/host/codex-listed.js',

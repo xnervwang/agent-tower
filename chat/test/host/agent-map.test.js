@@ -249,6 +249,8 @@ test('ended claude --bg sessions, a scheduled prompt or a subagent that ended wi
     { engine: BACKGROUND_STOPS });
   assert.deepEqual(sub.subagents, [{ key: 'subagent:0:toolu_1', kind: 'subagent', id: 'toolu_1', pid: 0, command: '', title: 'Look for the bug', startMs: T0, stop: '', ended: true,
     status: 'done', summary: 'REPORT-OK', endMs: T0 + 5 }], 'with its report, and nothing to stop');
+  const counted = mapOf(snap({ ended: [{ kind: 'subagent', id: 'toolu_3', title: 'y', since: T0, status: 'done', summary: 'R', endedAt: T0 + 5, tokens: 12100 }] }));
+  assert.equal(counted.subagents[0].tokens, 12100, 'its tokens when the engine counted them');
   assert.equal(mapOf(snap({ ended: [{ kind: 'subagent', id: 'toolu_2', title: 'x', since: T0, status: 'done', summary: '' }] })), NO_MAP, 'one without a report is not kept');
   assert.equal(mapOf(snap({ scheduled: [{ id: 'x', label: 'no prompt' }] })), NO_MAP);
 });
@@ -264,4 +266,12 @@ test('a Codex conversation that lists its subagents shows them all, finished one
   assert.equal(mapOf(snap({ activity: 'stopped' }), null, { engine: true, subagents: [] }), NO_MAP, 'none, nothing');
   assert.deepEqual(mapOf(snap({ background: [{ kind: 'subagent', id: 'thr_a', title: 'Newton', since: T0 }] }), null, { engine: true }).subagents.map((x) => x.id), ['thr_a'],
     'an engine that does not list them leaves the session manager\'s');
+});
+
+test("a Codex sub-agent says whether it has a reply nobody has read, and is Codex's to open in a tab, as Codex Plus has it", () => {
+  const list = [{ id: 'thr_a', title: 'Newton', dot: 'working', createdMs: T0 + 1, unseen: true }, { id: 'thr_b', title: 'Kepler', dot: 'stopped', createdMs: T0 + 2, unseen: 'yes' }];
+  const m = mapOf(snap({ activity: 'stopped' }), null, { engine: true, subagents: list });
+  assert.deepEqual(m.subagents.map((x) => [x.id, x.unseen, x.source]), [['thr_a', true, 'codex'], ['thr_b', false, 'codex']], 'only true is unseen');
+  assert.equal(mapOf(snap({ background: [{ kind: 'subagent', id: 'toolu_1', title: 'x', since: T0 }] })).subagents[0].source, undefined,
+    "a subagent of another engine's conversation has no tab of its own to open");
 });

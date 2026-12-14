@@ -61,7 +61,7 @@ const path = require('path');
 const brand = require('./src/brand');
 const paths = require('./src/paths');
 const { createLocks, windowToken } = require('./src/host/locks');
-const { createSessionManager } = require('./src/host/session-manager');
+const { createSessionManager, historyFrom } = require('./src/host/session-manager');
 const { newFolder } = require('./src/host/new-folder');
 const { createUnsent } = require('./src/host/unsent');
 const { placeChat } = require('./src/host/chat-group');
@@ -96,7 +96,7 @@ const newEnginePick = require('./src/host/new-engine');
 const { createFileSearch } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
 const { urisOf, cellDraft, testFixDraft, mergeDraft } = require('./src/host/editor-entries');
-const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile, claudeFiles, pickAndOpen } = require('./src/host/page-entries');
+const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile } = require('./src/host/page-entries');
 const { nthReply, exportPath } = require('./src/host/transcript');
 /* The chat page's pure part, for /export's Markdown (P.conversationMarkdown). */
 const PAGE = require('./media/chat.js');
@@ -504,7 +504,9 @@ function start(context, log, gate, channel, core) {
       made.delete(id);
       noteVersion();
       let events = [];
-      try { events = await inner.history(); } catch (e) { log(`history of ${id}: ${(e && e.message) || e}`); }
+      /* What comes while the rest is read below goes with the history: nothing else here listens to it yet. */
+      let took = () => [];
+      try { ({ events, took } = await historyFrom(inner)); } catch (e) { log(`history of ${id}: ${(e && e.message) || e}`); }
       /* The goal achieved last while the conversation was open, which its engine keeps and Codex's replay lacks
          (contract.js achievedGoal()): the replay ends with it, so that the page labels the turn that achieved it. */
       if (typeof inner.achievedGoal === 'function') {
@@ -533,6 +535,7 @@ function start(context, log, gate, channel, core) {
       }
       autoEditing.guard(conv, { enabled: () => autoEdit.get(id), folder: () => conv.cwd || (folders.get(id) || ''),
         answer: (requestId) => saveEdited().then(() => conv.respond(requestId, 'allowOnce')), log });
+      events = [...events, ...took()];
       conv.saved = historyFor(events);
       conv.on(onAuth);
       replies.track(id, conv, events);
@@ -540,8 +543,9 @@ function start(context, log, gate, channel, core) {
       messageChecks.track(id, conv);
       superviseChecks.track(id, conv);
       modelFiles.track(id, conv);
-      /* In the conversation host a turn goes on while the window reloads, and its events after history() come before
-         the first page of the conversation is made (show()) and subscribes: they are kept for that page. */
+      /* In the conversation host a turn goes on while the window reloads, and its events from here (the ones since
+         history() are in conv.saved, above) come before the first page of the conversation is made (show()) and
+         subscribes: they are kept for that page. */
       if (backend.usesHost) require('./src/host/late-events').keepLate(conv);
       return conv;
     },
@@ -561,6 +565,9 @@ function start(context, log, gate, channel, core) {
     keep: (id, choice) => backend.keepSupervisorChoice(id, choice),
     title: (id) => { const s = manager.snapshot(id); return s ? marks.withoutMarks(s.title) : ''; },
     notify: (text) => { Promise.resolve(noticeTime.info(vscode, text)).catch(() => {}); },
+    changed: (id, model) => { for (const c of chats) if (!c.disposed && c.conversation && c.conversation.id === id && typeof c.modelChanged === 'function') c.modelChanged(model); },
+    remember: () => { const c = vscode.workspace.getConfiguration(brand.prefix); return { model: c.get('rememberModelPerConversation', true) !== false, effort: c.get('rememberEffortPerConversation', true) !== false }; },
+    section: brand.prefix,
     language: () => languageOf(String(vscode.workspace.getConfiguration(brand.prefix).get('supervisorBadgeLanguage') || 'auto'), vscode.env.language),
     log,
   });
@@ -767,8 +774,13 @@ function start(context, log, gate, channel, core) {
   function show(panel, entry) {
     const { ChatPanel } = require('./src/ui/chat-panel');
     const conv = entry.conversation;
-    /* A Codex conversation's agent map comes from the conversation and its engine, not from OpenCode's /proc scan. */
-    const codex = require('./src/host/codex-map').codexMap({ conversation: conv, engine: conv.engine === 'codex' ? backend.engine('codex') : null });
+    /* A Codex conversation's agent map comes from the conversation and its engine, not from OpenCode's /proc scan; its
+       sub-agents with a reply nobody has read, from Agent Tower's session list. */
+    const subUnread = core && typeof core.unreadOf === 'function' ? {
+      of: (ids) => core.unreadOf('codex', ids),
+      onDidChange: (fn) => (core.sessionHistory && typeof core.sessionHistory.onDidChange === 'function' ? core.sessionHistory.onDidChange(fn) : { dispose() {} }),
+    } : null;
+    const codex = require('./src/host/codex-map').codexMap({ conversation: conv, engine: conv.engine === 'codex' ? backend.engine('codex') : null, unread: subUnread });
     const infoOf = (name) => (name ? models.cached(name) || { id: name, providerId: name.includes('/') ? name.split('/')[0] : '', name, contextWindow: 0 } : undefined);
     /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js). */
     /* /export [file]: the conversation as Markdown, written to `file` in the conversation's folder, or where the save
@@ -808,6 +820,10 @@ function start(context, log, gate, channel, core) {
       commandsStore: memo ? { get: (engine) => memo.get(`${COMMANDS_KEY}.${engine}`, []), set: (engine, list) => { Promise.resolve(memo.update(`${COMMANDS_KEY}.${engine}`, list)).catch(() => {}); } } : null,
       recent: () => recentConversations(conv.id),
       openRecent: (id) => openSession(id),
+      /* The agent's model list changed under this tab: its other tabs list the models again too. */
+      modelsChanged: () => {
+        for (const c of chats) if (c !== chat && !c.disposed && c.conversation && (c.conversation.engine || 'opencode') === (conv.engine || 'opencode')) c.reloadModels();
+      },
       /* Slash commands the host runs for this tab. */
       pageCommands: () => {
         const engine = conv.engine || 'opencode';
@@ -824,13 +840,10 @@ function start(context, log, gate, channel, core) {
           list.push(...cxComposer.pageCommands(), { name: 'mcp', description: "List Codex's MCP servers", icon: 'server' },
             { name: 'settings', description: 'Open Codex Settings: MCP servers, hooks, plugins, instructions and memories', icon: 'settings-gear' });
         }
-        /* As Claude Code's panel opens its instructions, its settings and its help (src/host/page-entries.js). */
-        if (instructionsFile(engine, instructionsFolder())) list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
-        /* Claude Code's dialogs for these are its terminal's: here each opens the file they edit. */
-        if (engine === 'claude') {
-          list.push({ name: 'hooks', description: 'Open a Claude Code settings file to edit its hooks', icon: 'symbol-event', over: true },
-            { name: 'permissions', description: 'Open a Claude Code settings file to edit its permission rules', icon: 'shield', over: true },
-            { name: 'memory', description: 'Open a CLAUDE.md memory file', icon: 'book', over: true });
+        /* As Claude Code's panel opens its instructions, its settings and its help (src/host/page-entries.js); a Claude
+           Code conversation's /instructions, /hooks, /permissions and /memory open its dialogs (src/host/claude-extras.js). */
+        if (instructionsFile(engine, instructionsFolder()) && !(clExtras && clExtras.runs('instructions'))) {
+          list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
         }
         if (clExtras) list.push(...clExtras.pageCommands());
         list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' },
@@ -856,12 +869,6 @@ function start(context, log, gate, channel, core) {
         if (name === 'instructions') return openInstructions(instructionsFile(conv.engine || 'opencode', instructionsFolder()));
         if (name === 'extension-settings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension ? context.extension.id : 'xnervwang.agent-tower'}`);
         if (name === 'docs') return vscode.env.openExternal(vscode.Uri.parse(DOCS_URL));
-        if (conv.engine === 'claude' && (name === 'hooks' || name === 'permissions' || name === 'memory')) {
-          const home = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
-          const title = name === 'memory' ? 'Open a CLAUDE.md file' : `Open the settings file to edit its ${name === 'hooks' ? 'hooks' : 'permission rules'} in`;
-          return pickAndOpen(vscode, claudeFiles(name === 'memory' ? 'memory' : 'settings', home, instructionsFolder()), title)
-            .catch((e) => fail('The file could not be opened', e));
-        }
         if (name === 'copy') {
           const n = Math.max(1, parseInt(String(text || '').trim(), 10) || 1);
           const reply = nthReply(chat.state.items, n);
@@ -899,7 +906,8 @@ function start(context, log, gate, channel, core) {
       view,
       loadImage: (src, o) => loadImage(src, o),
       replyImages,
-      connectProvider: () => connectProvider(),
+      /* OpenCode's sign-in to a model provider, which only an OpenCode conversation's model list offers. */
+      connectProvider: (conv.engine || 'opencode') === 'opencode' ? () => connectProvider() : undefined,
       composer: composerSettings,
       permissionMode: {
         get: () => autoEdit.get(entry.id),
@@ -2452,6 +2460,9 @@ function start(context, log, gate, channel, core) {
   /* The notices already sent are kept in this extension's global storage, so a reload does not send them again. */
   const unwatched = createUnwatched({
     dir: () => workplan.planDir(),
+    planDir: (id) => planDirOf(id),
+    engineOf: (id) => backend.engineOf(id) || 'opencode',
+    sourceOf: (id) => { const a = engineAgents.AGENTS.find((x) => x.engine === backend.engineOf(id)); return a ? a.id : ''; },
     store: () => path.join(context.globalStorageUri.fsPath, 'unwatched-waits'),
     ids: () => manager.ids().filter((id) => manager.panelOf(id)),
     snapshot: (id) => manager.snapshot(id),

@@ -23,23 +23,30 @@ Uninstall Agent Tower in the **Extensions** view.
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
 | `~/.agent-tower-chat/` | The chat pages' files: the OpenCode work plan plugin and its plans, OpenCode's model list and conversation records, and the locks and window records that keep a conversation open in one window |
 | `~/.agent-tower/` | The background conversation process: copies of its scripts and of Node, its log, and while it runs its socket and state. Stop the process first with **Stop Background Conversations** |
-| `~/.agent-tower/marketplace/` | The files Agent Tower stages for its work plan plugins in Claude Code and Codex |
+| `~/.agent-tower/marketplace/` | Agent Tower's work plan plugins for Claude Code and Codex. The script normally deletes `~/.agent-tower/marketplace/claude/` when you uninstall Agent Tower and no other editor on the machine still has it; see [The work plan plugin in Claude Code](#the-work-plan-plugin-in-claude-code). |
 | `~/.agent-work-plan/supervisors/` | Once Agent Tower keeps the [supervisors](supervisor.md): who manages whom, their requests in flight and what each supervisor was told |
 | `~/.agent-tower/migrate/supervisors/` | The copy of Claude Code Plus's supervisors that Agent Tower keeps until it takes them over |
 | `~/.agent-tower/backup/plans-<time>/codex/` | The plans of Agent Tower's work plan plugin for Codex, copied there when the plugin is removed from Codex as the last copy of Agent Tower on the machine is uninstalled |
 | `~/.agent-tower/backup/plans-<time>/claude/` | The plans of Agent Tower's work plan plugin for Claude Code, copied there when the plugin is removed from Claude Code as the last copy of Agent Tower on the machine is uninstalled |
+| Claude Code's folder (the one the `CLAUDE_CONFIG_DIR` environment variable names, or `~/.claude` if it is unset) | This folder can retain the registration for Agent Tower's work plan plugin and the conversation plans; see [The work plan plugin in Claude Code](#the-work-plan-plugin-in-claude-code). |
 | VS Code's `service-worker.js` | The raised request limit, until the next VS Code update or until you put it back |
 | Your settings | The `agentTower.*` entries in your settings.json |
 
 VS Code removes Agent Tower's own storage folder, which holds the icons for the conversation lists, with the extension.
 
-An extension that uses Agent Tower keeps its own work plans. See that extension's handbook to remove them.
-
-The script uses the `CLAUDE_CONFIG_DIR` that VS Code runs with, or `~/.claude` if it is not set. In that folder, Claude Code registers the plugin in `plugins/installed_plugins.json`, `plugins/known_marketplaces.json` and the `enabledPlugins` and `extraKnownMarketplaces` entries in `settings.json`. Its plans are in `plugins/data/agent-work-plan-agent-tower/`.
-
-If another editor on the machine still has Agent Tower, nothing changes. The registration and plans also stay if the script cannot copy the plans, write a required Claude Code file or find `claude`. They stay in any other `CLAUDE_CONFIG_DIR` set for a Claude Code channel. With the last copy of Agent Tower gone, the script deletes `~/.agent-tower/marketplace/claude/`, so Claude Code no longer loads the plugin.
-
 When you uninstall Agent Tower, any remaining temporary conversations and any archived conversations waiting for deletion stay in their agent's storage. Nothing deletes them after that.
+
+### The work plan plugin in Claude Code
+
+The `agent-work-plan@agent-tower` plugin stores the plans for your Claude Code conversations.
+
+The script uses the `CLAUDE_CONFIG_DIR` that VS Code runs with, or `~/.claude` if it is not set. In that folder, Claude Code registers the plugin in `plugins/installed_plugins.json`, `plugins/known_marketplaces.json` and the `enabledPlugins` and `extraKnownMarketplaces` entries in `settings.json`. The plugin's plans are in `plugins/data/agent-work-plan-agent-tower/`.
+
+If another editor on the machine still has Agent Tower, the script leaves the registration and plans in place, and Claude Code continues to load the plugin from `~/.agent-tower/marketplace/claude/`. When you uninstall the last copy of Agent Tower, the script normally backs up the plans, unregisters the plugin and its marketplace in Claude Code, and deletes `~/.agent-tower/marketplace/claude/`. After that, `claude plugin list` no longer shows the plugin.
+
+If the script cannot find `claude` or copy the plans, it leaves the registration and plans in place but deletes `~/.agent-tower/marketplace/claude/`. The same happens if the script cannot write a Claude Code file it needs to update during removal. `claude plugin list` then shows `agent-work-plan@agent-tower` as "failed to load". If the `claude plugin uninstall` or `claude plugin marketplace remove` that the script runs leaves the plugin registered, the script keeps `~/.agent-tower/marketplace/claude/`, so Claude Code can still load the plugin from there.
+
+If a Claude Code [channel](chat.md#choose-how-each-program-starts) uses a different `CLAUDE_CONFIG_DIR`, that folder retains its plugin registration and plans. That channel uses the same marketplace folder, so deleting it stops Claude Code from loading the plugin. You can remove a remaining registration with the commands in [Remove what is left](#remove-what-is-left).
 
 ## Remove what is left
 

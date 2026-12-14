@@ -307,7 +307,17 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     /* The runners this host started that still run. */
     count: () => live.size,
     list: () => [...live.values()].map((c) => ({ id: c.runnerId, pid: c.pid || 0 })),
-    stopAll() { for (const c of live.values()) c.stop(STOP_GRACE_MS); },
+    /* Asks the runner of each program this host started to stop it; resolves once each of those programs has exited,
+       or after waitMs. Its exit releases the runner, so a host that waits for this before it exits leaves no runner
+       waiting for a release (runner.js). */
+    stopAll({ waitMs = 0 } = {}) {
+      const all = [...live.values()].filter((c) => !c.detached);
+      for (const c of all) c.stop(STOP_GRACE_MS);
+      if (!(waitMs > 0) || !all.length) return Promise.resolve();
+      const ended = (c) => new Promise((r) => { if (c.exitCode !== null || c.signalCode) r(); else c.once('exit', () => r()); });
+      let timer = null;
+      return Promise.race([Promise.all(all.map(ended)), new Promise((r) => { timer = setTimeout(r, waitMs); })]).finally(() => clearTimeout(timer));
+    },
   };
 }
 

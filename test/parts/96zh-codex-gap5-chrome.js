@@ -11,6 +11,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -38,7 +39,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const { createEngine } = require(path.join(dir, 'index.js'));
   const engine = createEngine({ home: tmp('codex-gap5-home'),
     channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log } }], env: process.env });
-  const sent = (method) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []).filter((r) => r.method === method).map((r) => r.params);
+  const sent = (method) => readJsonLines(log).filter((r) => r.method === method).map((r) => r.params);
   const until = async (fn) => { for (let i = 0; i < 300 && !fn(); i++) await wait(10); return fn(); };
   try {
     const conv = await engine.createSession('/w', { model: 'codex/openai.gpt-6.1-sol', effort: 'ultra' });

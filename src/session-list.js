@@ -939,6 +939,15 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return keys.map((k) => rows.get(k).sessionId);
   }
 
+  /* Which of `ids`, conversations of source `sourceId`, have a reply nobody has read, as their rows' envelope says;
+     a row the list hides (a subagent's, while agentTower.sessions.hideBackground is on) counts too. */
+  function unreadFor(sourceId, ids) {
+    return [...new Set(Array.isArray(ids) ? ids : [])].filter((id) => {
+      const r = typeof id === 'string' ? rows.get(keyOf(sourceId, id)) : null;
+      return !!r && !!r.detail && rules.unread(r);
+    });
+  }
+
   async function remove(keys) {
     const want = keys.map((k) => rows.get(k)).filter(Boolean);
     const blocked = want.map((r) => [r, rules.deleteBlocker(r)]).filter(([, why]) => why);
@@ -1475,6 +1484,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     renameFor,
     closeFor,
     markUnreadFor,
+    unreadFor,
     dispose() {
       closed = true;
       if (timer) clearTimeout(timer);

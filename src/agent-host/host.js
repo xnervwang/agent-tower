@@ -74,7 +74,8 @@
  *                                         to start on it
  *   accountInfo { engine, sessionId }     the engine's accountInfo(sessionId) (its part of Account & usage), or null
  *   stop                                  { stopped }: closes every conversation, stops the runners and exits
- *   yield { build, loadedAt } or { now }  { yielding }: hands the host over to a newer build once it is quiet, or
+ *   yield { build, loadedAt, installed, version } or { now }
+ *                                         { yielding }: hands the host over to a newer build once it is quiet, or
  *                                         at once with `now` (handoff.js); refused for a build that is not newer
  *
  * Until the runners an earlier host left have stopped (runners.js cleanup), the requests that may start a program
@@ -133,6 +134,9 @@ const HANDOVER_WAIT_MS = 10000;
 /* How long a host stopped by stop() waits for the turns and the background commands it stopped to end before it
    closes. */
 const STOP_TURNS_MS = 5000;
+/* How long a closing host waits for the programs its runners run to exit, each exit releasing its runner. A runner
+   reports its program's exit within 2 s of it (runner.js), and one whose exit comes later leaves by itself. */
+const RUNNERS_STOP_MS = 3000;
 /* The kinds of `background` event that are conversations of their own (a `claude --bg` session, a `claude -p` worker),
    which stopping the host leaves running. */
 const OWN_SESSIONS = new Set(['session', 'worker']);
@@ -203,6 +207,7 @@ function descendants(pid) {
  *   actionMs               optional: how long a window has to answer a windowAction
  *   version, log, now, descendants(pid)   descendants is a test seam
  *   build                  the build this host runs (handoff.js), '' when not run from a copy
+ *   installed              when VS Code installed that build, 0 when it did not (build-order.js)
  *   capabilities           what the hello answer names (test seam; by default ['yield'])
  *   idleConversationMs, idleHostMs, ringBytes
  *   onExit()               called once, after the host has closed
@@ -217,7 +222,8 @@ function createHost(deps) {
   const countDescendants = deps.descendants || descendants;
   const instanceId = crypto.randomBytes(8).toString('hex');
   const inst = instanceDirs(d, instanceId);
-  const self = { instanceId, pid: process.pid, version: String(deps.version || ''), protocol: PROTOCOLS.max, build: String(deps.build || '') };
+  const self = { instanceId, pid: process.pid, version: String(deps.version || ''), protocol: PROTOCOLS.max, build: String(deps.build || ''),
+    installed: Number(deps.installed) || 0 };
   const capabilities = Array.isArray(deps.capabilities) ? deps.capabilities.slice() : ['yield'];
   const withEnv = typeof deps.withEnv === 'function' ? deps.withEnv : (env, fn) => fn();
   const leases = createLeases({ dir: d.leases, self, now });
@@ -900,11 +906,13 @@ function createHost(deps) {
       setImmediate(() => { stopTurns().then(() => close({ byUser: true })); });
       return { stopped: n };
     },
-    yield(p) {
+    yield(p, c) {
       if (!capabilities.includes('yield')) throw new HostError('unsupported', 'no such request: yield');
       const o = p || {};
       if (o.now === true) return { yielding: handoff.want({ now: true }) };
-      if (!newer({ build: o.build, loadedAt: o.loadedAt }, { hostBuild: self.build, hostBuildAt: buildAt })) return { yielding: false, refused: 'notNewer' };
+      /* A window from before builds were compared sends no install stamp or version; its hello had the version. */
+      const theirs = { build: o.build, at: o.loadedAt, installed: o.installed, version: typeof o.version === 'string' ? o.version : (c && c.version) || '' };
+      if (!newer(theirs, { build: self.build, at: buildAt, installed: self.installed, version: self.version })) return { yielding: false, refused: 'notNewer' };
       return { yielding: handoff.want({ build: o.build, loadedAt: o.loadedAt }) };
     },
     windowActions(p, c) { c.actions = (Array.isArray(p && p.names) ? p.names : []).filter((x) => typeof x === 'string').slice(0, 50); return true; },
@@ -954,13 +962,14 @@ function createHost(deps) {
     c.protocol = protocol;
     c.pid = Number(p.client && p.client.pid) || 0;
     c.build = String((p.client && p.client.build) || '');
+    c.version = String(p.clientVersion || '');
     if (c.build && c.build === self.build) buildAt = Math.max(buildAt, Number(p.client.loadedAt) || 0);
     clearTimeout(c.helloTimer);
     if (p.clientVersion && p.clientVersion !== self.version) log(`a window of version ${p.clientVersion} connected to this host of version ${self.version}`);
     reviewHost();
     metaJson = JSON.stringify(metaOf());
     send(c, { id: 0, result: { protocol, hostVersion: self.version, instanceId, proof: proof(secret, p.nonce), capabilities, build: self.build, buildAt,
-      stopping: !!closing, meta: JSON.parse(metaJson) } });
+      installed: self.installed, stopping: !!closing, meta: JSON.parse(metaJson) } });
   }
 
   function onMessage(c, msg) {
@@ -1185,7 +1194,7 @@ function createHost(deps) {
         }
       } else if (backend && typeof backend.dispose === 'function') { try { await backend.dispose(); } catch (e) { log(`stopping the engines: ${(e && e.message) || e}`); } }
       for (const k of kept.splice(0)) { try { k.child.stop(3000); } catch (_) { /* gone */ } }
-      if (runners) runners.stopAll();
+      if (runners) await runners.stopAll({ waitMs: RUNNERS_STOP_MS });
       leases.releaseAll();
       state.close();
       for (const c of conns) { try { c.sock.end(); } catch (_) { /* gone */ } }

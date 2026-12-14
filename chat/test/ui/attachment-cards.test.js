@@ -39,6 +39,18 @@ test('the view model keeps the path that a card opens', () => {
     [{ kind: 'selection', name: 'a.js:2', path: '/w/a.js' }, { kind: 'image', name: 'shot.png', path: '/w/shot.png' }, { kind: 'file', name: 'x' }]);
 });
 
+test('a selection with its lines (Claude\'s) is named name#from-to, as Claude Code\'s own panel names it', () => {
+  assert.deepEqual(P.attachmentCard({ kind: 'selection', name: 'cli.py', path: '/w/cli.py', startLine: 4, endLine: 9, opened: true }),
+    { kind: 'selection', name: 'cli.py#4-9', label: 'PY', icon: 'list-selection', path: '/w/cli.py', thumb: '', dataUrl: '', webUrl: '', line: 4 });
+  assert.equal(P.attachmentCard({ kind: 'selection', name: 'cli.py', path: '/w/cli.py', startLine: 7, endLine: 7 }).name, 'cli.py#7', 'one line');
+  const s = vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 1 },
+    { type: 'userMessage', text: 'look', at: 1, attachments: [{ kind: 'selection', name: 'cli.py', path: '/w/cli.py', startLine: 4, endLine: 9, opened: true },
+      { kind: 'file', name: 'b.js', path: '/w/b.js', opened: true }, { kind: 'file', name: 'c.js', path: '/w/c.js', startLine: 2, opened: 'yes' }] }]);
+  assert.deepEqual(s.items.find((it) => it.kind === 'user').attachments,
+    [{ kind: 'selection', name: 'cli.py', path: '/w/cli.py', startLine: 4, endLine: 9, opened: true }, { kind: 'file', name: 'b.js', path: '/w/b.js', opened: true },
+      { kind: 'file', name: 'c.js', path: '/w/c.js' }], 'the lines of a selection and the editor\'s mark are kept, nothing else');
+});
+
 test('the page draws a card each, asks for a picture once, and a click opens the file or shows the picture large', () => {
   assert.match(PAGE, /entry\.att\.replaceChildren\(\.\.\.\(item\.attachments \|\| \[\]\)\.map\(attachmentEl\)\);/);
   assert.match(PAGE, /\} else if \(c\.thumb\) \{[\s\S]{0,200}askImage\(c\.thumb, true\);\n\s*drawAttImage\(img\);/, 'read from its file, whatever agentTower.chat.replyImages says');

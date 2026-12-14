@@ -38,9 +38,13 @@ If no window shows the current lead when you confirm, the supervisor in front ta
 
 ## Ask a supervisor to act
 
-You can ask a supervisor to pass on a message; rename, close, open or resume a conversation; take or hand over the lead; change a conversation's model; or change its own list. The VS Code window that shows the supervisor carries out the request unless the background process carries it out instead, as described in [Supervisors in the background](#supervisors-in-the-background). It first asks the supervisor's own agent extension to confirm that the request came from the supervisor conversation itself.
+You can ask a supervisor to pass on a message; rename, close, open or resume a conversation; take or hand over the lead; change a conversation's model; or change its own list. You can also ask a Claude Code supervisor to suggest a draft answer in the Answer view or archive conversations. The VS Code window that shows the supervisor carries out the request unless the background process carries it out instead, as described in [Supervisors in the background](#supervisors-in-the-background). It first asks the supervisor's own agent extension to confirm that the request came from the supervisor conversation itself.
 
-For a change to the supervisor's own list, a model change or a rename you asked for, you must have typed in the supervisor conversation in the 30 minutes before the request. When the supervisor passes on your message, the receiving conversation gets it as a message from you, with a first line naming the supervisor.
+For a change to the supervisor's own list, a model change, an archive or a rename you asked for, you must have typed in the supervisor conversation in the 30 minutes before the request. The latest message there must also be one you typed yourself. Agent Tower refuses the request if the latest message is an answer from the Answer view that Agent Tower typed into the conversation within the last day. When the supervisor passes on your message, the receiving conversation gets it as a message from you, with a first line naming the supervisor.
+
+Agent Tower does not archive a conversation that is working, waiting for you or running background work. It tells the supervisor why it left each one out and archives the others.
+
+For a Claude Code conversation, Agent Tower refuses a model change while `agentTower.chat.rememberModelPerConversation` is off and an effort change while `agentTower.chat.rememberEffortPerConversation` is off. With the corresponding setting off, a model or effort you pick for one conversation becomes Claude Code's default for every conversation. If a window shows the conversation, its model picker shows the new model and effort as soon as a supervisor changes them.
 
 ## Supervisors in the background
 
@@ -48,7 +52,9 @@ For a change to the supervisor's own list, a model change or a rename you asked 
 
 A VS Code window asks the background process to take over. It checks when its conversation list changes and every 30 seconds. It asks for control back if you turn the setting off or a conversation from another extension appears. Only one side handles requests at a time. If the background process stops, windows take over. Windows keep the Supervisor panel and pass your ticks and switches to the background process.
 
-A supervisor can start a conversation in the background process in any folder on this machine. A connected window closes tabs, shows resumed or new conversations whose folder is its first folder, and marks new conversations as temporary. Without one, plan row drafts and archives are not carried out. If the recipient awaits approval or an answer, the message is not delivered and the supervisor is told why.
+When the background process carries out requests, a supervisor can start a conversation only in a folder that a connected VS Code window has as its first folder. Otherwise, Agent Tower refuses the request and tells the supervisor to ask you to open that folder first. That window shows the new conversation and marks it as temporary only if the supervisor asked for a temporary conversation. A connected window also closes tabs. Plan row drafts and archives require a connected window.
+
+If a supervisor sends a message to a conversation whose tab you closed, Agent Tower first reopens it in a window whose first folder is the conversation's folder. A request to resume the conversation opens it the same way. If a window already shows the conversation, Agent Tower refuses the resume request and names the window because a plain message reaches the conversation there. If the recipient awaits approval or an answer, the message is not delivered and the supervisor is told why.
 
 ## See when a conversation needs attention
 
@@ -62,7 +68,7 @@ Your supervisor receives notices only while it is open in a VS Code window unles
 
 ## Limits
 
-To move conversations from one supervisor to another, you must untick them in one supervisor's panel and tick them in the other's, because Agent Tower cannot move them at a supervisor's request. While Agent Tower keeps the supervisors, a supervisor cannot suggest a draft answer or archive conversations.
+To move conversations from one supervisor to another, you must untick them in one supervisor's panel and tick them in the other's, because Agent Tower cannot move them at a supervisor's request. Only a Claude Code supervisor can open a new conversation, resume a conversation that no window shows, close a conversation's tab, archive conversations or put a suggested answer in the Answer view.
 
 When VS Code windows carry out requests, a supervisor can open a new conversation only in the VS Code window that shows the supervisor, and only if that window's first folder is the folder requested. In that case Agent Tower carries out requests only while the supervisor is open in a VS Code window; for requests that the background process carries out, see [Supervisors in the background](#supervisors-in-the-background).
 

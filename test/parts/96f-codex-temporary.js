@@ -9,6 +9,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, bad, tmp, root }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -22,7 +23,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   fs.writeFileSync(path.join(proc, 'locks'), '');
   const store = tmp('codex-temp-store');
   const log = path.join(tmp('codex-temp-log'), 'requests.jsonl');
-  const requests = () => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
+  const requests = () => { try { return readJsonLines(log); } catch (_) { return []; } };
   const deletes = () => requests().filter((r) => r.method === 'thread/delete').map((r) => r.params.threadId);
   /* A /proc/locks line for a write lock process `pid` holds on conversation `id`'s writer lock file. */
   const lockLine = (n, pid, id) => {

@@ -13,6 +13,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 const cp = require('child_process');
 
 /* What npm 10's cmd-shim writes as <prefix>\codex.cmd for `npm install -g @openai/codex` on Windows: the package's
@@ -160,7 +161,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       eq([kind(OPEN), kind(LEFT)], [['agentTower', false, 'Agent Tower in another window'], ['agentTowerGone', true, 'Agent Tower in a window that has reloaded or closed']],
         'a record of an extension host that runs names that window, and one whose extension host has gone is letting go, told by whether the process runs');
       const log = path.join(tmp('codex-compat-fake'), 'requests.jsonl');
-      const resumes = (id) => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').filter((l) => l && JSON.parse(l).method === 'thread/resume' && JSON.parse(l).params.threadId === id).length; } catch (_) { return 0; } };
+      const resumes = (id) => { try { return readJsonLines(log).filter((r) => r.method === 'thread/resume' && r.params.threadId === id).length; } catch (_) { return 0; } };
       const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, FAKE_CODEX_HELD: OPEN, FAKE_CODEX_RELEASING: LEFT } }],
         env: process.env, storageDir: store, leavingWaitMs: 4000 });
       try {

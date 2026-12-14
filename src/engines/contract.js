@@ -589,6 +589,9 @@
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
  *                    'running' until the process exits, then 'done'. `kind` is 'shell' for a command; Claude Code's
  *                    are also 'monitor', 'agent' and 'session' (a `claude --bg` session, its `id` the job id).
+ *                    Codex's are also the commands its subagents run, at any depth, during their turns and after
+ *                    (src/engines/codex/subagent-work.js): the `id` of one (`subagent:<thread>:<item>`) names no call of
+ *                    the conversation, and its `subagent` is { childId, title } of the subagent that runs it.
  *   foreground       Claude Code: tool call `toolId`, a command or a subagent, has run in the foreground for a few
  *                    seconds; until its toolResult the conversation's runInBackground(toolId) can move it to the
  *                    background. `toolId` may name a subagent's call.
@@ -653,7 +656,8 @@
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string,
  *     trigger?: 'manual' | 'auto', preTokens?: number, postTokens?: number } |
  *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent, noLine?: true } |
- *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number } |
+ *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number,
+ *     subagent?: { childId: string, title: string } } |
  *   { type: 'foreground', toolId: string, at: number } |
  *   { type: 'pending', items: PendingItem[] } |
  *   { type: 'queue', messageIds?: string[], items?: Array<{ id: string, text: string, attachments?: Attachment[], mine?: boolean }>, paused?: 'interrupted' } |
@@ -840,17 +844,20 @@
  *   stopBackground   optional: stops one item of what the conversation left running after its turn, named by the id its
  *                    events gave it: a `background` event's id, or a `subagent` event's childId. Promise of { ok, said },
  *                    `said` a sentence for the user when nothing was stopped. Claude Code's stops its commands,
- *                    monitors, subagents and `claude --bg` sessions; Codex's the commands it left running.
+ *                    monitors, subagents and `claude --bg` sessions; Codex's the commands it left running and the ones
+ *                    its subagents run (thread/backgroundTerminals/terminate on the subagent's thread).
  *   stopAllBackground optional (Codex, among its remoteCalls; OpenCode): stops every command the conversation left
  *                    running at once, as Codex's panel's "Stop all background terminals" does; the conversation host
  *                    calls it when its background conversations are stopped. Promise of { ok, said }, as
- *                    stopBackground's.
+ *                    stopBackground's. Codex's stops its subagents' commands too, with thread/backgroundTerminals/clean
+ *                    of each subagent that runs any, as the background pill counts them.
  *                    Codex's abort() leaves those commands running when it stops a turn, as Codex's panel does, and
  *                    stops them all when no turn runs.
  *   stopAllLeftRunning optional (Codex): stops everything the conversation left running at once, the commands that
- *                    left the agent too (Codex's: stopAllBackground(), then each of detached()'s detached commands, its
- *                    `codex exec`s going on); the conversation host calls it in place of stopAllBackground() when its
- *                    background conversations are stopped. Promise of { ok, said }, as stopBackground's.
+ *                    left the agent too (Codex's: stopAllBackground(), then each of detached()'s detached commands,
+ *                    its subagents' among them, its `codex exec`s going on); the conversation host calls it in place of
+ *                    stopAllBackground() when its background conversations are stopped. Promise of { ok, said }, as
+ *                    stopBackground's.
  *   deniedReviews, approveDenied   optional (Codex, among its remoteCalls): deniedReviews() lists the actions automatic
  *                    review denied in this conversation, the most recent first, [{ reviewId, action, rationale,
  *                    riskLevel, at }]; approveDenied(reviewId) records the user's approval of one, as Codex's panel's

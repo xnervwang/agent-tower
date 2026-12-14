@@ -51,6 +51,8 @@ const os = require('os');
 const path = require('path');
 const { windowsLaunch } = require('../../../src/engines/claude/shim');
 const copies = require('../shared/installed-copies');
+/* Which of two builds is newer (newerBuild), the same as for the conversation host's handover. */
+const { compareVersions, newerBuild } = require('../../../src/build-order');
 /* The file in the marketplace folder that says which build staged the copy: { version, installed }. Not part of the
    copy's digest. */
 const STAGED_BY = '.staged-by.json';
@@ -179,25 +181,6 @@ function fitHooks(dir, python) {
 function buildOf(root = path.join(__dirname, '..', '..', '..')) {
   const pkg = readJson(path.join(root, 'package.json'));
   return { version: pkg && typeof pkg.version === 'string' ? pkg.version : '', installed: copies.installStamp(root) };
-}
-
-/* -1, 0 or 1 as version `a` is lower than, the same as or higher than `b`, by their dotted numbers. */
-function compareVersions(a, b) {
-  const p = (v) => String(v || '').split(/[-+]/)[0].split('.').map((x) => Number.parseInt(x, 10) || 0);
-  const x = p(a), y = p(b);
-  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; }
-  return 0;
-}
-
-/**
- * Whether build `a` is newer than build `b`: installed later when VS Code stamped both, else of a higher version. A
- * build installed again is the user's choice, so the later install counts even when its version is lower.
- */
-function newerBuild(a, b) {
-  if (!a || typeof a !== 'object') return false;
-  const at = (x) => (x && Number.isFinite(x.installed) && x.installed > 0 ? x.installed : 0);
-  if (at(a) && at(b)) return at(a) > at(b);
-  return compareVersions(a.version, b && b.version) > 0;
 }
 
 /**

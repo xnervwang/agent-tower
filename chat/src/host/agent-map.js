@@ -36,11 +36,13 @@
  *              and `ended`
  *   scheduled  the prompts it scheduled: { key, kind: 'scheduled', id, prompt, cron, recurring, durable, nextMs, firedMs,
  *              armed (whether it will be delivered) }
- *   subagents  also the background subagents that ended with a report: `ended` true, `status` and `summary`
+ *   subagents  also the background subagents that ended with a report: `ended` true, `status`, `summary`, `endMs`, and
+ *              `tokens` when the engine counted them
  *
  * A Codex conversation's subagents come from the conversation (src/engines/codex/subagents.js, `subagents` given to
  * mapOf) when it lists them: every one Codex has not archived, finished ones too, each with `dot` (working, waiting,
- * background or stopped) and `lastActiveMs`.
+ * background or stopped), `lastActiveMs`, `unseen` (a reply nobody has read, src/host/codex-map.js) and `source`
+ * ('codex', for opening it in a tab).
  *
  * A wake-up is { key, kind: 'wakeup', id (the conversation's), prompt, everyMinutes, nextMs (0 while paused), expiresMs,
  * paused }. The goal is { key: 'goal', kind: 'goal', status, objective, tokensUsed, tokenBudget (0 without a budget),
@@ -120,10 +122,11 @@ function sessionOf(b, stops, ended) {
     costUsd: money(b.costUsd), costPending: ended && money(b.costUsd) === null && b.costPending === true, endMs: ended ? num(b.endedAt) : 0, ended };
 }
 
-/* A Codex subagent of the conversation's subagents(). */
+/* A Codex subagent of the conversation's subagents(): `unseen` while it has a reply nobody has read, and `source`, the
+   agent whose conversation it is, which the dialog opens in a tab as Codex Plus does. */
 function codexSubOf(x, stops) {
   const e = entryOf('subagent', { id: x.id, title: x.title, startMs: x.createdMs }, stops);
-  return { ...e, dot: SUB_DOTS.includes(x.dot) ? x.dot : 'stopped', lastActiveMs: num(x.lastActiveMs) };
+  return { ...e, dot: SUB_DOTS.includes(x.dot) ? x.dot : 'stopped', lastActiveMs: num(x.lastActiveMs), unseen: x.unseen === true, source: 'codex' };
 }
 const withPid = (v) => objects(v).filter((x) => num(x.pid) > 0);
 
@@ -173,7 +176,8 @@ function mapOf(snapshot, found, { signals = false, engine = false, goal = null, 
   const subagents = Array.isArray(listed) ? objects(listed).filter((x) => str(x.id, MAX_NAME)).map((x) => codexSubOf(x, stops)).sort(order)
     : [...own.filter((b) => b.kind === 'subagent').map((b) => entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, stops)).sort(order),
       ...ended.filter((b) => b.kind === 'subagent' && str(b.summary, MAX_REPORT)).map((b) => ({ ...entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, { signals: false, engine: false }),
-        ended: true, status: ['done', 'failed', 'stopped'].includes(b.status) ? b.status : 'done', summary: str(b.summary, MAX_REPORT), endMs: num(b.endedAt) })).sort(newestLast)];
+        ended: true, status: ['done', 'failed', 'stopped'].includes(b.status) ? b.status : 'done', summary: str(b.summary, MAX_REPORT), endMs: num(b.endedAt),
+        ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}) })).sort(newestLast)];
   const reported = withPid(own.filter((b) => b.kind === 'detached'))
     .map((b) => ({ ...entryOf('detached', { id: b.id, pid: b.pid, command: b.command, title: b.title, startMs: b.since },
       { signals, engine: engine && typeof engine === 'object' ? REPORTED_STOPS : engine }), byWorker: str(b.byWorker, MAX_NAME) }));

@@ -59,3 +59,28 @@ test("a model's description reads as Claude Code's model list reads it: the deta
   assert.deepEqual(w('Max', 'Costs $3 · per million'), ['Max', 'Costs $3 · per million'], 'a head with a price is not a name');
   assert.deepEqual(w('Fable 5', 'Custom model · claude-fable-5'), ['Fable 5', 'Custom model · claude-fable-5'], 'a head that is another name stays');
 });
+
+test("a Claude Code page lists its models in the order the program gives, with no Reload, and only OpenCode's offers Connect a provider", () => {
+  const list = [{ id: 'claude/default', name: 'Default' }, { id: 'claude/claude-fable-5-2', name: 'Fable 5.2' }, { id: 'claude/sonnet', name: 'Sonnet 5.5' }, { id: 'claude/opus', name: 'Opus 5.5' }];
+  const one = (o) => C.modelFamilies(list, () => 'Anthropic', o)[0].families.map((f) => f.name);
+  assert.deepEqual(one({ ordered: true }), ['Default', 'Fable 5.2', 'Sonnet 5.5', 'Opus 5.5'], 'in the order the program lists them');
+  assert.deepEqual(one(), ['Default', 'Fable 5.2', 'Opus 5.5', 'Sonnet 5.5'], 'by name without');
+  const fs = require('fs');
+  const path = require('path');
+  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
+  assert.match(PAGE, /C\.modelFamilies\(models\.list, groupOf, \{ ordered: AGENT === 'Claude Code' \}\)/);
+  assert.match(PAGE, /if \(AGENT !== 'Claude Code'\) actions\.push\(modelRow\('model-action', 'Reload the model list', '', \{ action: 'reload' \}, false\)\);/);
+  assert.match(INDEX, /connectProvider: \(conv\.engine \|\| 'opencode'\) === 'opencode' \? \(\) => connectProvider\(\) : undefined,/);
+});
+
+test('the listed model a conversation runs is the one of its id, else the one only a context mark tells apart; In use only when none is', () => {
+  const list = [{ id: 'claude/us.anthropic.claude-sonnet-4-6' }, { id: 'claude/us.anthropic.claude-sonnet-4-6[1m]' }, { id: 'claude/global.anthropic.claude-opus-5-5[1m]' }];
+  assert.equal(C.listedCurrent(list, 'claude/global.anthropic.claude-opus-5-5'), 'claude/global.anthropic.claude-opus-5-5[1m]', 'Claude Code runs the [1m] model it lists under the bare id');
+  assert.equal(C.listedCurrent(list, 'claude/us.anthropic.claude-sonnet-4-6'), 'claude/us.anthropic.claude-sonnet-4-6', 'its own id first');
+  assert.equal(C.listedCurrent([{ id: 'a/x[1m]' }, { id: 'a/x[2m]' }], 'a/x'), '', 'two it could be: neither');
+  assert.equal(C.listedCurrent(list, 'claude/other'), '', 'none: In use');
+  const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  assert.match(PAGE, /const current = C\.listedCurrent\(models\.list, given\) \|\| given;/);
+  assert.match(PAGE, /if \(current && !query && !models\.list\.some\(\(x\) => x\.id === current\)\) \{\n\s*out\.push\(section\('In use'/);
+});

@@ -38,6 +38,10 @@
  * own (sendNotice()) once it is idle, at most once every BATCH_MS; ends that come meanwhile wait for the next. This
  * extension did not start the process, so its exit code cannot be known.
  *
+ * A conversation's sub-agents, at any depth (src/engines/codex/subagent-work.js kinOf), are its own as well: what a
+ * reading finds of theirs is listed with its own, each with the sub-agent's `threadId`, and stopped as its own; the end
+ * of one is no notice to this conversation, since the command was the sub-agent's.
+ *
  * A listed row of a conversation open here gets `hover`, a line for each thing it left running: what it is
  * (HOVER_WORDS), then the command or the sub-agent's name: the commands Codex still runs after their turn, the
  * ones that left Codex, the `codex exec`s and the sub-agents still running, at most HOVER_MAX lines. A row of a
@@ -417,8 +421,9 @@ function create(api) {
   const stopTimer = timers.clearInterval || clearInterval;
   const can = ctx.proc ? true : (ctx.platform || process.platform) === 'linux' && supported(proc);
   const reader = createReader(proc, (line) => api.log(line));
-  /* Per conversation id: { found: { detached, codexExec }, seen (key -> detached entry), ends (waiting for a notice),
-     toldAt, key (of the last list told), ran (a command ran in its running turn) }. */
+  /* Per conversation id: { found: { detached, codexExec }, family (the same of its sub-agents, each entry with
+     threadId), seen (key -> detached entry), ends (waiting for a notice), toldAt, key (of the last list told), ran (a
+     command ran in its running turn) }. */
   const state = new Map();
   const listeners = new Set();
   /* The sub-agents each open conversation has running: id → Map(childId → title). */
@@ -435,10 +440,26 @@ function create(api) {
   };
   const fire = (id) => { for (const fn of [...listeners]) { try { fn({ sessionId: id }); } catch (e) { api.log(`left running listener: ${e.message}`); } } };
   /* The key take() gives a reading that found nothing for a conversation, so that a first such reading is no change. */
-  const NOTHING_FOUND = JSON.stringify([[], []]);
+  const NOTHING_FOUND = JSON.stringify([[], [], [], []]);
   const stateOf = (id) => {
-    if (!state.has(id)) state.set(id, { found: { detached: [], codexExec: [] }, seen: new Map(), ends: [], toldAt: 0, key: NOTHING_FOUND, ran: false });
+    if (!state.has(id)) state.set(id, { found: { detached: [], codexExec: [] }, family: { detached: [], codexExec: [] }, seen: new Map(), ends: [], toldAt: 0, key: NOTHING_FOUND, ran: false });
     return state.get(id);
+  };
+  /* The sub-agents of open conversation `id`, in lower case (subagent-work.js). */
+  const kinOf = (id) => {
+    const f = (api.features || []).find((x) => x && typeof x.kinOf === 'function');
+    try { return f ? f.kinOf(id).map((k) => String(k).toLowerCase()) : []; } catch (_) { return []; }
+  };
+  /* What reading `r` found of the sub-agents of conversation `id`, each entry with its sub-agent's threadId. */
+  const familyIn = (r, id) => {
+    const out = { detached: [], codexExec: [] };
+    for (const k of kinOf(id)) {
+      const b = r.found.get(k);
+      if (!b) continue;
+      for (const e of b.detached) out.detached.push({ ...e, threadId: k });
+      for (const e of b.codexExec) out.codexExec.push({ ...e, threadId: k });
+    }
+    return out;
   };
   const openIds = () => new Set([...api.open.keys()].map((k) => String(k).toLowerCase()));
   const convOf = (id) => { for (const [k, c] of api.open) if (String(k).toLowerCase() === id) return c; return null; };
@@ -477,7 +498,7 @@ function create(api) {
   /* What `r` found for each open conversation, and the timer for what still runs. */
   function apply(r) {
     const open = openIds();
-    for (const id of open) take(id, r.found.get(id) || { detached: [], codexExec: [] });
+    for (const id of open) take(id, r.found.get(id) || { detached: [], codexExec: [] }, familyIn(r, id));
     sync();
   }
   /* Reads /proc for every conversation on the machine, one reading at a time, and shares it. A reading under way began
@@ -520,14 +541,14 @@ function create(api) {
     for (const id of [...children.keys()]) if (!want.has(id)) children.delete(id);
     if (!want.size) { sync(); return Promise.resolve(false); }
     if (!fresh) {
-      if (last && now() - last.at < KEEP_MS) return Promise.resolve(true);
+      if (last && now() - last.at < KEEP_MS) { apply(last); return Promise.resolve(true); }
       const sh = readShared();
       if (sh && now() - sh.at < SHARE_MS) { apply(sh); return Promise.resolve(true); }
     }
     return readNow({ fresh }).then((r) => !!r);
   }
 
-  function take(id, found) {
+  function take(id, found, family = { detached: [], codexExec: [] }) {
     const s = stateOf(id);
     const live = new Map(found.detached.map((e) => [`${e.pid}:${e.start}`, e]));
     for (const [k, e] of s.seen) {
@@ -537,7 +558,8 @@ function create(api) {
     }
     for (const [k, e] of live) if (!s.seen.has(k)) s.seen.set(k, e);
     s.found = found;
-    const key = JSON.stringify([found.detached, found.codexExec].map((l) => l.map((e) => `${e.pid}:${e.start}`)));
+    s.family = family;
+    const key = JSON.stringify([found.detached, found.codexExec, family.detached, family.codexExec].map((l) => l.map((e) => `${e.pid}:${e.start}`)));
     /* The session list too, whose row's hover names them. */
     if (key !== s.key) { s.key = key; fire(id); if (typeof api.fireSessions === 'function') api.fireSessions({ sessionId: id }); }
     if (s.ends.length) setImmediate(() => tell(id));
@@ -558,9 +580,9 @@ function create(api) {
     if (done === null) { s.ends = ends.concat(s.ends); s.toldAt = 0; }
   }
 
-  /* One timer, while some open conversation has detached work, to notice when it ends. */
+  /* One timer, while some open conversation or one of its sub-agents has detached work, to notice when it ends. */
   function sync() {
-    const busy = [...state.values()].some((s) => s.seen.size || s.ends.length);
+    const busy = [...state.values()].some((s) => s.seen.size || s.ends.length || s.family.detached.length);
     if (busy && !timer && !disposed) {
       timer = startTimer(() => { scan({ fresh: true }).then(() => { for (const id of state.keys()) tell(id); }); }, RECHECK_MS);
       if (timer && typeof timer.unref === 'function') timer.unref();
@@ -569,8 +591,17 @@ function create(api) {
 
   const listed = (id) => {
     const s = state.get(id);
-    const strip = (e) => ({ pid: e.pid, command: e.command, startedAt: e.startedAt });
-    return s ? { detached: s.found.detached.map(strip), runs: [], codexExec: s.found.codexExec.map(strip) } : { detached: [], runs: [], codexExec: [] };
+    const strip = (e) => ({ pid: e.pid, command: e.command, startedAt: e.startedAt, ...(e.threadId ? { threadId: e.threadId } : {}) });
+    return s ? { detached: s.found.detached.concat(s.family.detached).map(strip), runs: [], codexExec: s.found.codexExec.concat(s.family.codexExec).map(strip) }
+      : { detached: [], runs: [], codexExec: [] };
+  };
+  /* The thread whose process `e` is, { pid, startedAt?, threadId? } of conversation `id`'s detached(): the sub-agent's
+     its reading found it under, else the conversation's own. */
+  const ownerOf = (id, e) => {
+    const s = state.get(id);
+    const fam = s ? s.family.detached.concat(s.family.codexExec) : [];
+    const hit = fam.find((x) => x.pid === Number(e.pid) && (!e.threadId || x.threadId === String(e.threadId).toLowerCase()));
+    return hit ? hit.threadId : id;
   };
 
   return {
@@ -600,14 +631,15 @@ function create(api) {
       });
       return {
         /* Promise of { detached, runs, codexExec }: the conversation's detached commands and `codex exec`s as
-           [{ pid, command, startedAt }], read from /proc ([] where it cannot be); `runs` is always []. */
+           [{ pid, command, startedAt }], read from /proc ([] where it cannot be), then its sub-agents' with their
+           `threadId`; `runs` is always []. */
         async detached() { await scan(); return listed(id); },
         /* Stops `entry`, one of detached()'s detached commands or `codex exec`s: Promise of { ok, signalled,
            killed, said }. */
         async stopDetached(entry) {
           const e = entry && typeof entry === 'object' ? entry : {};
           if (!can) return { ok: false, signalled: [], killed: [], said: 'This cannot be stopped from here.' };
-          const r = await stopProcess({ proc, pid: e.pid, threadId: id, startedAt: Number(e.startedAt) || 0,
+          const r = await stopProcess({ proc, pid: e.pid, threadId: ownerOf(id, e), startedAt: Number(e.startedAt) || 0,
             protect: api.ownServers().map((o) => o.pid), ...(ctx.kill ? { kill: ctx.kill } : {}), ...(ctx.wait ? { wait: ctx.wait } : {}) });
           await scan({ fresh: true });
           return r;
@@ -666,10 +698,10 @@ function create(api) {
       const away = [];
       for (const [id, s] of state) {
         const c = convOf(id);
-        for (const e of s.found.detached.concat(s.found.codexExec)) away.push({ c, id, e });
+        for (const e of s.found.detached.concat(s.found.codexExec, s.family.detached, s.family.codexExec)) away.push({ c, id, e });
       }
       rows.push(`Commands that left Codex: ${away.length ? away.sort((a, b) => a.e.startedAt - b.e.startedAt)
-        .map((x) => `${x.e.command.slice(0, 60)} (pid ${x.e.pid}, since ${x.e.startedAt ? `${timeOf(x.e.startedAt)} UTC` : 'an unknown time'}, in ${(x.c && x.c.title) || x.id})`).join('; ') : 'none'}`);
+        .map((x) => `${x.e.command.slice(0, 60)} (pid ${x.e.pid}, since ${x.e.startedAt ? `${timeOf(x.e.startedAt)} UTC` : 'an unknown time'}, in ${(x.c && x.c.title) || x.id}${x.e.threadId ? `, by its sub-agent ${x.e.threadId}` : ''})`).join('; ') : 'none'}`);
       const r = latest();
       const open = openIds();
       const others = r ? [...r.found].filter(([id]) => !open.has(id)).flatMap(([id, b]) => b.detached.concat(b.codexExec).map((e) => ({ id, e }))) : [];

@@ -12,6 +12,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -122,7 +123,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   const store = tmp('eh-store');
   const hosts = path.join(store, 'hosts');
   const log = path.join(tmp('eh-fake'), 'requests.jsonl');
-  const requests = () => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)); } catch (_) { return []; } };
+  const requests = () => { try { return readJsonLines(log); } catch (_) { return []; } };
   const count = (method, id) => requests().filter((r) => r.method === method && r.params.threadId === id).length;
   /* A lock file of `id` in CODEX_HOME, and its line in a lock list as `pid` holding it. */
   const lockLine = (n, pid, id) => {

@@ -393,15 +393,15 @@ async function main() {
   win = w;
   const { page, call } = w;
   /* Another window on the same home, for a step that needs two (lib/agent-host.js): extensions, user data and control
-     folders of its own, Agent Tower installed in it as in the first, `settings` added to its user settings. Its ext()
-     is the first window's for it; close() it when done. */
-  const second = async (settings = {}) => {
-    const q = { exts: path.join(root, 'exts-2'), user: path.join(root, 'user-2'), folder: p.folder, control: path.join(root, 'ctl-2') };
+     folders of its own, named after `name`, Agent Tower installed in it as in the first, `settings` added to its user
+     settings. Its ext() is the first window's for it; close() it when done. */
+  const second = async (settings = {}, name = '2') => {
+    const q = { exts: path.join(root, `exts-${name}`), user: path.join(root, `user-${name}`), folder: p.folder, control: path.join(root, `ctl-${name}`) };
     for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
     const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], env);
-    if (r.status !== 0) throw new Error(`installing ${vsix} for the second window failed: ${r.out}`);
+    if (r.status !== 0) throw new Error(`installing ${vsix} for window ${name} failed: ${r.out}`);
     writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
-    const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, 'vscode-2.log') });
+    const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, `vscode-${name}.log`) });
     const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
     await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
     return { ...two, ext: ext2 };
@@ -1327,13 +1327,21 @@ async function main() {
               const c = ((await ext('return api.test.conversations();')) || []).find((x) => x.sessionId === sessionId);
               /* Recorded only after the parent's own turn is over: the turn that matters is the one OpenCode starts after it. */
               if (c && (await figures()) > beforeSub) activities.add(c.activity);
-              /* The agent map's card, read without opening the dialog, which would cover the permission buttons. */
+              /* The agent map's card, and the Stop agent in the details a click on it shows, read without opening the
+                 dialog, which would cover the permission buttons. */
               if (!subCard) {
                 subCard = await chat.evaluate(() => {
-                  const it = document.querySelector('#background .map-agents .map-item');
-                  const stop = it && it.querySelector('.map-stop');
-                  return it && stop ? { text: it.querySelector('.map-card').textContent.replace(/\u00a0/g, ' '), off: stop.getAttribute('aria-disabled') === 'true', why: stop.title,
+                  const card = document.querySelector('#background .map-agents .map-card[data-detail]');
+                  if (!card) return null;
+                  const text = card.textContent.replace(/\u00a0/g, ' ');
+                  const onCard = !!document.querySelector('#background .map-agents .map-stop');
+                  card.click();
+                  const stop = document.querySelector('#background .map-sub .map-stop');
+                  const got = stop ? { text, onCard, label: stop.textContent, off: stop.getAttribute('aria-disabled') === 'true', why: stop.title,
                     pill: document.querySelector('#background > summary').textContent } : null;
+                  const back = document.querySelector('#background .map-back');
+                  if (back) back.click();
+                  return got;
                 });
               }
               if (!runningShot && await chat.$('#log .tool .child.state-running')) {
@@ -1359,8 +1367,9 @@ async function main() {
             /* A turn that starts when background work ends counts as the user's, so Agent Tower announces its reply. */
             const told = await ext('return (await api.test.source.listConversations()).find((c) => c.sessionId === arg) || null;', sessionId);
             check(!!told && told.lastTurnByUser !== false, 'the source does not list this conversation with lastTurnByUser false', told);
-            check(!!subCard && /\bsubagent\b/.test(subCard.pill) && /started /.test(subCard.text) && subCard.off && /cannot stop one subagent on its own/.test(subCard.why),
-              'while it ran, the agent map\'s card for the subagent showed its start time, and its Stop was greyed out with the reason', subCard);
+            check(!!subCard && /\bsubagent\b/.test(subCard.pill) && /started /.test(subCard.text) && !subCard.onCard && subCard.label === 'Stop agent' && subCard.off
+              && /cannot stop one subagent on its own/.test(subCard.why),
+              'while it ran, the agent map\'s card for the subagent showed its start time and no Stop, and the Stop agent in its details was greyed out with the reason', subCard);
             let kinds = {};
             if (!real) kinds = gapCi.fakeParents(p.agentHome);
             else try { kinds = JSON.parse(fs.readFileSync(path.join(p.agentHome, 'opencode-sessions.json'), 'utf8')).parents || {}; } catch (_) { /* none */ }
@@ -1985,9 +1994,21 @@ async function main() {
               expect: 'The editor is split: colours.txt on the right with line 2 selected. In the chat, the row of buttons under the message box has a pill for colours.txt:2 with a selection icon, and the box holds a chip "Selection colours.txt:2" with a × button. In a narrow chat the pill and the mode pill may be cut short with an ellipsis, such as "colours.t…" and "Ask…", and the mode pill and the send button may sit at the right end of a second row. If a copy of your message is pinned at the top of the log, its time is on a line of its own above its text, as on the messages in the log. Where an answered permission row too long for the log shows, it goes on with "Allowed once" at the start of the next line, with no dot in front of it and none at the end of the line above; the pinned copy may cover part of it.',
               part: '#workbench\\.parts\\.editor' });
             /* The row of buttons, with the selection pill in it, can wrap at these widths. The side bar is closed meanwhile,
-               so that the chat beside the editor is wide enough for the widest box. */
+               so that the chat beside the editor is wide enough for the widest box. On a small screen, such as the Windows
+               runner's 1024 by 768, the chat is narrower than that even so; the window is then zoomed out two steps
+               meanwhile, which gives the page more CSS pixels and leaves the sizes measured in them as they are. */
             const sideShown = await page.evaluate(() => { const s = document.getElementById('workbench.parts.sidebar'); return !!s && s.offsetWidth > 0; });
             if (sideShown) await call('await vscode.commands.executeCommand("workbench.action.closeSidebar"); return true;').catch(() => {});
+            const pageWidth = () => chat.evaluate(() => document.documentElement.clientWidth);
+            const ROOM = 640;
+            const narrowWidth = await pageWidth();
+            const zoomed = narrowWidth < ROOM
+              ? await call('const v = vscode.workspace.getConfiguration("window").inspect("zoomLevel"); return { level: (v && v.globalValue) || 0 };') : null;
+            if (zoomed) {
+              console.log(`  note  the chat beside the editor is ${narrowWidth} pixels wide; the window is zoomed out two steps for the widths of the message box`);
+              await setting('window.zoomLevel', zoomed.level - 2);
+              await until(async () => (await pageWidth()) >= ROOM || null, 10000);
+            }
             const sendEnds = [];
             for (const width of [400, 500, 600]) {
               await chat.evaluate((px) => document.documentElement.style.setProperty('--dock', `${px}px`), width);
@@ -2001,6 +2022,10 @@ async function main() {
               }, width));
             }
             await chat.evaluate(() => document.documentElement.style.removeProperty('--dock'));
+            if (zoomed) {
+              await setting('window.zoomLevel', zoomed.level || undefined);
+              await until(async () => (await pageWidth()) <= narrowWidth + 1 || null, 10000);
+            }
             if (sideShown) await call('await vscode.commands.executeCommand("workbench.action.toggleSidebarVisibility"); return true;').catch(() => {});
             check(sendEnds.every((e) => Math.abs(e.box - e.width) <= 4 && e.fromRight <= 8 && e.fromBottom <= 8 && e.afterMode >= 0 && e.afterMode <= 8),
               'in a message box 400, 500 and 600px wide the send button is at the right end of the row of buttons, after the mode pill', sendEnds);
@@ -2302,7 +2327,9 @@ async function main() {
               const box = r && r.querySelector('.image-missing.image-off');
               return box && !r.querySelector('img.reply-image') ? box.innerText : null;
             }), 15000);
-            check(!!off && /red square/.test(off) && off.includes(square), 'with agentTower.chat.replyImages off the image shows as its words and its path', { off });
+            /* A drive path in a link reaches the page with forward slashes (driveSlashes in chat/media/composer.js). */
+            const shownSquare = process.platform === 'win32' ? square.replace(/\\/g, '/') : square;
+            check(!!off && /red square/.test(off) && off.includes(shownSquare), 'with agentTower.chat.replyImages off the image shows as its words and its path', { off });
             await shot('18c-reply-image-off', { features: ['images in replies'],
               expect: 'The last reply shows, in place of the red square, a box with a dashed border holding "red square" and under it the image\'s path in the editor\'s font, dimmed.',
               part: '#workbench\\.parts\\.editor' });

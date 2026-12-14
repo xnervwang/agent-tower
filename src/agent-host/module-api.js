@@ -30,7 +30,9 @@
  *                          the result shape of src/set-model.js resultOf(): `set`, or `unchanged` when it uses that
  *                          model and effort already; for a conversation the host does not have open, the choice is kept
  *                          for when it opens (the backend's keepSupervisorChoice). A Codex conversation's model file
- *                          records the change of supervisor `by` ({ key, title }) for the window that shows it next
+ *                          records the change of supervisor `by` ({ key, title }) for the window that shows it next. A
+ *                          Claude Code conversation's change is refused while the engine's setRemember() says a pick
+ *                          would not stay with it (chat/src/host/set-model.js rememberRefusal)
  *   rename(hostKey, title, { by, steward })
  *                          { outcome: 'done' } or 'refused' with a reason; it first records who set the title beside
  *                          the plan (chat/src/host/rename-record.js), `by` 'user' or 'supervisor' with its key
@@ -227,6 +229,13 @@ function createModuleApi(inner) {
     const key = String(hostKey || '');
     const rec = inner.records.get(key);
     const b = inner.backend();
+    /* As in a window (chat/src/host/set-model.js), by the settings the windows told the Claude Code engine. */
+    if (key.startsWith('claude:') && b && typeof b.engine === 'function') {
+      let remember = null;
+      try { const e = b.engine('claude'); remember = e && typeof e.setRemember === 'function' ? await e.setRemember({}) : null; } catch (_) { remember = null; }
+      const why = require('../../chat/src/host/set-model').rememberRefusal(remember, { model: want, effort: level });
+      if (why) return out('refused', why);
+    }
     if (!rec) {
       const id = key.slice(key.indexOf(':') + 1);
       if (!b || typeof b.keepSupervisorChoice !== 'function') return out('refused', 'it is not running in the conversation host');

@@ -10,6 +10,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -18,7 +19,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
   const extra = path.join(root, 'test', 'fake-codex', 'background.js');
   const log = path.join(tmp('codex-bg'), 'requests.jsonl');
-  const requests = () => fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const requests = () => readJsonLines(log);
   const until = async (test) => { for (let i = 0; i < 200 && !test(); i++) await wait(10); return test(); };
   const lines = [];
   const engine = createEngine({
@@ -170,7 +171,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     timers: { setInterval: (fn) => { tick = fn; return { unref() {} }; }, clearInterval: () => { tick = null; } },
     kill: (pid, sig) => { killed.push([pid, sig]); if (sig === 'SIGTERM' && pid !== 92) drop(pid); }, wait: async () => {},
   });
-  const turnTexts = () => fs.readFileSync(logD, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => r.method === 'turn/start')
+  const turnTexts = () => readJsonLines(logD).filter((r) => r.method === 'turn/start')
     .map((r) => r.params.input[0].text);
   try {
     const conv = await withProc.createSession('/w', {});

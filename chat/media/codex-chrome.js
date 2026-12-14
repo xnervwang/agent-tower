@@ -442,6 +442,11 @@
   const compactDescription = (share) => (typeof share === 'number' && isFinite(share) ? `Compact this chat's context (${Math.round(share)}% full)` : "Compact this chat's context");
   /* The commands whose rows open a list of their own (›), as Codex's composer has Branch chat and MCP. */
   const SUBMENUS = Object.freeze({ fork: 'Branch chat', mcp: 'MCP' });
+  /* The rows of the slash menu Codex's own panel names by their title rather than by their command; the others keep
+     their /command. */
+  const SLASH_TITLES = Object.freeze({ fork: 'Branch chat', compact: 'Compact', feedback: 'Feedback', goal: 'Goal', ide: 'IDE context', init: 'Init',
+    mcp: 'MCP', plan: 'Plan mode', status: 'Status' });
+  const slashTitle = (it) => (it && typeof it.name === 'string' && Object.prototype.hasOwnProperty.call(SLASH_TITLES, it.name) ? SLASH_TITLES[it.name] : '');
 
   /* ---------- the page ---------- */
 
@@ -1124,7 +1129,7 @@
     }
 
     return {
-      paint, paintModel, paintEffort, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick,
+      paint, paintModel, paintEffort, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick, slashTitle,
       placeholder: (o) => placeholderOf(o),
       pickFiles: () => api.postMessage({ type: 'cxChromePick' }),
       handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')) || (noBox && NO_BOX_TAKES.includes(type)),
@@ -1134,5 +1139,5 @@
   }
 
   return { EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax,
-    placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_OFF, ideSlashWords, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, create };
+    placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_OFF, ideSlashWords, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, SLASH_TITLES, slashTitle, create };
 }));

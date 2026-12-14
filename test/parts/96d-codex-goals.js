@@ -10,6 +10,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -37,7 +38,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
 
   const goalsFile = path.join(tmp('codex-goals'), 'goals.json');
   const log = path.join(tmp('codex-goals-log'), 'requests.jsonl');
-  const requests = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const requests = () => readJsonLines(log);
   const gets = (id) => requests().filter((r) => r.method === 'thread/goal/get' && r.params.threadId === id).length;
   const lastSet = () => requests().filter((r) => r.method === 'thread/goal/set' || r.method === 'thread/goal/clear').pop();
   /* The conversation the stand-in lists as the newest, and one it lists only for the folder /old-project. */

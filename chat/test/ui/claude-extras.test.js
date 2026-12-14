@@ -909,7 +909,7 @@ test('/rewind\'s list says how long ago each message was sent, as the panel\'s l
 
 /* ---------- the Plugins dialog's source links, boxes, Built-in tab and Marketplaces tab, as the panel has them ---------- */
 
-test('a source link is one link to its address, which VS Code\'s webview opens as it opens the panel\'s', () => {
+test('a source link is one link to its address; a click on it, a script\'s too, stays in the page and asks the host to open it once', () => {
   const p = openWith('plugins', MARKET_ROWS);
   const row = p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.availableId === 'sub@claude-plugins-official');
   const links = row.querySelectorAll('.cl-link');
@@ -917,8 +917,22 @@ test('a source link is one link to its address, which VS Code\'s webview opens a
   assert.equal(links[0].href, `https://github.com/owner/tools/tree/${SHA}`);
   assert.equal(links[0].title, `https://github.com/owner/tools/tree/${SHA}`);
   assert.ok(links[0].classList.contains('cl-source-link'));
-  const ev = links[0].fire('click');
-  assert.deepEqual([ev.defaultPrevented, p.links], [false, []], 'the page adds no opening of its own, which would open it a second time');
+  const ev = links[0].fire('click', { isTrusted: false });
+  assert.deepEqual([ev.defaultPrevented, p.links], [true, [`https://github.com/owner/tools/tree/${SHA}`]], 'not followed, so the webview stays on the page; opened by the host, once');
+});
+
+test('a marketplace\'s source link and the Hooks dialog\'s Learn more link are taken by the page and opened by the host once each', () => {
+  const p = openWith('plugins', MARKET_ROWS);
+  byClass(p.box(), 'cl-tabs').querySelectorAll('.cl-tab').find((b) => b.dataset.tab === 'marketplaces').fire('click');
+  const market = byClass(p.box(), 'cl-source-link');
+  assert.equal(market.href, 'https://github.com/anthropics/claude-plugins-official');
+  assert.equal(market.fire('click', { isTrusted: false }).defaultPrevented, true);
+  p.cl.closeDialog();
+  const h = openWith('hooks', { canEdit: false, hooks: [], events: [], eventCatalog: [], notices: [], errors: [] });
+  const more = h.box().querySelectorAll('.cl-link').find((a) => a.textContent === 'Learn more about hooks');
+  assert.equal(more.href, 'https://code.claude.com/docs/en/hooks');
+  assert.equal(more.fire('click').defaultPrevented, true);
+  assert.deepEqual([p.links, h.links], [['https://github.com/anthropics/claude-plugins-official'], ['https://code.claude.com/docs/en/hooks']]);
 });
 
 test('a box\'s answers: the main one filled, one that removes in red, two side by side', () => {
@@ -978,4 +992,331 @@ test('the Marketplaces tab names each source as the panel does', () => {
   const p = openWith('plugins', MARKET_ROWS);
   byClass(p.box(), 'cl-tabs').querySelectorAll('.cl-tab').find((b) => b.dataset.tab === 'marketplaces').fire('click');
   assert.deepEqual(texts(p.box(), 'cl-market-source'), ['GitHub: anthropics/claude-plugins-official', 'Directory: /m']);
+});
+
+/* ---------- the Permission rules dialog ---------- */
+
+const RULES = { canEdit: true, originalCwd: '/w', workspaceDirectories: [{ path: '/extra', source: 'localSettings', sourceLabel: 'project local settings' }], errors: [],
+  rules: [
+    { behavior: 'allow', source: 'userSettings', sourceLabel: 'user settings', rule: 'Bash(ls)', description: { prefix: 'Run ', emphasis: 'ls' }, editability: 'persistent', readOnly: '', removable: true },
+    { behavior: 'allow', source: 'userSettings', sourceLabel: 'user settings', rule: 'WebFetch', description: { prefix: 'Fetch any ', emphasis: 'web page' }, editability: 'persistent', readOnly: '', removable: true },
+    { behavior: 'allow', source: 'session', sourceLabel: 'current session', rule: 'Read', editability: 'session', readOnly: 'Approved for this session only; not saved in a settings file.', removable: false },
+    { behavior: 'deny', source: 'policySettings', sourceLabel: 'enterprise managed settings', rule: 'Bash(rm *)', editability: 'policy', readOnly: 'Managed by enterprise settings.', removable: false },
+  ],
+  offInAutoMode: [{ behavior: 'allow', source: 'userSettings', sourceLabel: 'user settings', rule: 'Bash(curl *)', editability: 'persistent', readOnly: '', removable: true }] };
+
+test('Permission rules lists Allow, Ask and Deny by where each rule comes from, the rules auto mode leaves off in Allow, and the workspace', () => {
+  const v = X.permissionView(RULES, 'auto');
+  assert.deepEqual(v.sections.map((s) => [s.title, s.lines.map((l) => (l.kind === 'source' ? `[${l.text}${l.readOnly ? ` / ${l.readOnly}` : ''}]` : `${l.text}${l.offIn ? ' (off)' : ''}${l.removable ? ' x' : ''}`))]), [
+    ['Allow (4)', ['[From user settings]', 'Bash(ls) x', 'WebFetch x', 'Bash(curl *) (off) x', '[From current session / Approved for this session only; not saved in a settings file.]', 'Read']],
+    ['Ask', []],
+    ['Deny (1)', ['[From enterprise managed settings]', 'Bash(rm *)']]]);
+  assert.equal(v.sections[0].lines[1].description, null, 'an allow rule of Bash with the command alone shows no reading');
+  assert.deepEqual(v.sections[0].lines[2].description, { prefix: 'Fetch any ', emphasis: 'web page' });
+  assert.equal(v.sections[0].lines[3].origin, 'From user settings (off in auto mode)');
+  assert.deepEqual(v.workspace, { title: 'Workspace (2)', rows: [{ text: '/w', from: 'Original working directory' }, { text: '/extra', from: 'From project local settings' }] });
+  const empty = X.permissionView({ canEdit: true, rules: [], workspaceDirectories: [], originalCwd: '/w' }, 'default');
+  assert.deepEqual([empty.empty, empty.emptyText, empty.hint], [true, 'No permission rules are saved.', 'Choosing “Yes, allow” when Claude asks to run a command saves a rule here, or add one below.']);
+  assert.equal(X.permissionView({ rules: [], workspaceDirectories: [] }, 'auto').emptyText, 'This list leaves out allow rules that are off in auto mode.');
+  assert.equal(X.permissionView({ rules: [], workspaceDirectories: [], managedOnly: true }, 'default').banners[0].text, 'Enterprise managed settings allow only managed permission rules.');
+  assert.equal(X.permissionView({ rules: [], errors: [{ file: '/w/.claude/settings.json', message: 'Invalid or malformed JSON' }] }, 'default').banners[0].text,
+    'Settings file failed to load: /w/.claude/settings.json — Invalid or malformed JSON. Its settings, including permission rules, are not in effect.');
+  assert.deepEqual(X.RULE_DESTINATIONS.map((d) => d.label), ['this project (just you)', 'all projects', 'this project (shared)']);
+});
+
+test('a rule is added for where it is saved and removed after the panel\'s question, each through the host, a pending one with the notice', async () => {
+  const p = openWith('permissions', RULES);
+  assert.ok(p.box().className.includes('cl-settings-box'));
+  p.box().querySelectorAll('.cl-rule-add').find((b) => b.getAttribute('aria-label') === 'Add rule to Ask').fire('click');
+  assert.equal(byClass(p.box(), 'cl-rule-panel-title').textContent, 'Add ask rule');
+  byClass(p.box(), 'cl-rule-buttons').querySelectorAll('button')[0].fire('click');
+  assert.equal(byClass(p.box(), 'cl-done').textContent, 'Rule is required.');
+  const input = byClass(p.box(), 'cl-rule-input');
+  input.value = ' Bash(git *) ';
+  input.fire('input');
+  const select = byClass(p.box(), 'cl-rule-select');
+  select.value = 'userSettings';
+  select.fire('change');
+  byClass(p.box(), 'cl-rule-buttons').querySelectorAll('button')[0].fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'ruleAdd', rules: ['Bash(git *)'], behavior: 'ask', destination: 'userSettings' });
+  assert.equal(byClass(p.box(), 'cl-rule-buttons').querySelectorAll('button')[0].textContent, 'Adding…');
+  p.answer({ ok: true, data: { ...RULES, pending: true, notice: 'Saved to user settings. Not listed yet: this session is still re-reading its settings (reopen this dialog to check).' } });
+  await settle();
+  assert.ok(texts(p.box(), 'cl-rule-banner').includes('Saved to user settings. Not listed yet: this session is still re-reading its settings (reopen this dialog to check).'));
+  const remove = p.box().querySelectorAll('.cl-rule-remove').find((b) => b.getAttribute('aria-label') === 'Remove allow rule WebFetch');
+  assert.equal(remove.getAttribute('aria-description'), 'From user settings');
+  remove.fire('click');
+  assert.equal(byClass(p.box(), 'cl-rule-panel-title').textContent, 'Remove allow rule?');
+  assert.equal(byClass(p.box(), 'cl-rule-note').textContent, 'The rule is deleted from its settings file and stops applying to this session once Claude Code has re-read its settings.');
+  byClass(p.box(), 'cl-rule-buttons').querySelectorAll('button')[0].fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'ruleRemove', rule: 'WebFetch', behavior: 'allow', source: 'userSettings' });
+  p.answer({ ok: false, error: { message: 'Rule not found', code: 'not_found' } });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-done').textContent, 'Couldn’t remove the rule: Rule not found');
+  assert.equal(p.posted.filter((m) => m.type === 'claudeDialog' && m.again).length, 1, 'the rules are read again');
+  p.box().fire('keydown', { key: 'Escape' });
+  assert.equal(byClass(p.box(), 'cl-rule-panel'), null, 'Esc goes back to the list');
+  assert.ok(p.box(), 'and leaves the dialog open');
+});
+
+/* ---------- the Memory dialog ---------- */
+
+const NOW = Date.UTC(2026, 11, 14);
+const MEMORY = { files: [{ kind: 'project', path: '/w/CLAUDE.md', label: 'CLAUDE.md', description: 'Project', exists: false, shownDescription: 'Create ./CLAUDE.md' },
+  { kind: 'local', path: '/w/CLAUDE.local.md', label: 'CLAUDE.local.md', description: '', exists: true, shownDescription: 'Local, not checked in' }],
+folders: [{ kind: 'auto', path: '/m', label: 'Open auto-memory folder', description: '/m' }],
+memories: [{ name: 'style', path: '/m/style.md', description: 'How to write', type: 'feedback', modifiedMs: NOW - 3 * 86400000, deletable: true },
+  { name: 'MEMORY', path: '/m/MEMORY.md', description: null, type: 'index', modifiedMs: NOW, deletable: false }],
+autoMemory: { enabled: true, toggleable: true, status: 'on', folderState: 'used' }, autoDream: { shown: false }, chatMemory: null };
+
+test('Memory has its switches, the way to Instructions, the memories with how long ago each changed, and the folders; Instructions the CLAUDE.md files', () => {
+  assert.deepEqual([0, 86400000, 3 * 86400000, 20 * 86400000, 90 * 86400000, 400 * 86400000, 800 * 86400000].map((ms) => X.memoryAgo(NOW - ms, NOW)),
+    ['today', 'yesterday', '3 days ago', '2 weeks ago', '3 months ago', '1 year ago', '2 years ago']);
+  const v = X.memoryView(MEMORY, 'memory', NOW);
+  assert.deepEqual(v.rows.map((r) => [r.kind, r.label, r.meta || r.description || r.detail || '']), [
+    ['toggle', 'Auto-memory', 'Lets Claude keep notes between sessions. Sets the default for all projects.'], ['instructions', 'Instructions', 'Edit CLAUDE.md files'],
+    ['memory', 'style', 'feedback · 3 days ago'], ['memory', 'MEMORY', 'index · today'], ['folder', 'Open auto-memory folder', '/m']]);
+  assert.deepEqual(X.memoryView(MEMORY, 'instructions').rows.map((r) => [r.label, r.description]), [['CLAUDE.md', 'Create ./CLAUDE.md'], ['CLAUDE.local.md', 'Local, not checked in']]);
+  assert.equal(X.memoryView({ ...MEMORY, memories: [] }).empty, 'No memories saved for this project yet');
+  assert.equal(X.memoryView({ ...MEMORY, memories: null, folders: [], autoMemory: { enabled: false } }).empty, 'Saved memories are kept while auto-memory is off.');
+  assert.match(X.memoryView({ ...MEMORY, autoMemory: { folderState: 'moved' } }).empty, /^This project’s memories moved to a Claude account/);
+  assert.deepEqual(X.memoryView({ ...MEMORY, autoDream: { shown: true, enabled: false, toggleable: false, status: 'off while auto-memory is off', detail: '' } }).rows[1].status, 'off while auto-memory is off');
+  assert.deepEqual(X.memoryShown(`a${String.fromCodePoint(0x200b)}b\nc`), { text: 'a\\u{200B}b\nc', hidden: true });
+});
+
+test('a memory is read on its own page, edited and saved with its line breaks, and deleted after the panel\'s question; /instructions opens at the files', async () => {
+  const p = openWith('memory', MEMORY);
+  assert.ok(p.box().className.includes('cl-settings-box'));
+  p.box().querySelectorAll('.cl-memory-row').find((b) => b.textContent.startsWith('style')).fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'memoryRead', row: MEMORY.memories[0] });
+  p.answer({ ok: true, data: { content: 'one\r\ntwo\r\n', version: 'v1', editable: true } });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-step-title').textContent, 'style');
+  assert.equal(byClass(p.box(), 'cl-memory-text').textContent, 'one\ntwo\n');
+  const actions = () => byClass(p.box(), 'cl-memory-actions').querySelectorAll('button').map((b) => b.textContent);
+  assert.deepEqual(actions(), ['Edit', 'Open in editor', 'Delete']);
+  byClass(p.box(), 'cl-memory-actions').querySelectorAll('button')[0].fire('click');
+  const area = byClass(p.box(), 'cl-memory-text');
+  assert.equal(area.tagName, 'TEXTAREA');
+  area.value = 'one\ntwo\nthree\n';
+  area.fire('input');
+  byClass(p.box(), 'cl-memory-save').fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'memoryWrite', row: MEMORY.memories[0], content: 'one\r\ntwo\r\nthree\r\n', version: 'v1' }, 'its line breaks kept');
+  p.answer({ ok: true, data: { content: 'one\r\ntwo\r\nthree\r\n', version: 'v2' } });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-done').textContent, 'Memory saved');
+  const del = byClass(p.box(), 'cl-memory-actions').querySelectorAll('button').find((b) => b.textContent === 'Delete');
+  assert.equal(del.className, 'cl-action', 'a plain answer until its question is asked');
+  del.fire('click');
+  assert.equal(byClass(p.box(), 'cl-confirm-text').textContent, 'Delete style? This cannot be undone.');
+  assert.deepEqual(byClass(p.box(), 'cl-memory-actions').querySelectorAll('button').map((b) => [b.textContent, b.className]),
+    [['Edit', 'cl-action'], ['Open in editor', 'cl-action'], ['Delete memory', 'cl-action removes'], ['Cancel', 'cl-action']], 'the question takes the place of the main answer');
+  byClass(p.box(), 'cl-confirm-row').querySelectorAll('button')[0].fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'memoryDelete', row: MEMORY.memories[0], version: 'v2' });
+  p.answer({ ok: true, data: { ...MEMORY, memories: [MEMORY.memories[1]] } });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-step-head'), null, 'back on the list');
+  p.box().querySelectorAll('.cl-memory-row').find((b) => b.textContent.startsWith('Open auto-memory folder')).fire('click');
+  assert.equal(p.ops().slice(-1)[0].kind, 'memoryFolderOpen');
+  p.answer({ ok: true, data: { path: '/m', missing: true } });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-done').textContent, 'The auto-memory folder doesn’t exist yet. Claude creates it on first use.');
+  /* The switch, through the host; a pending answer says why the switch may not show it. */
+  byClass(p.box().querySelectorAll('.cl-memory-row')[0], 'cl-switch').fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'memorySetting', setting: 'autoMemoryEnabled', enabled: false });
+  p.answer({ ok: true, data: { ...MEMORY, pending: true, notice: 'Saved to your user settings, but this session still shows the previous value.' } });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-done').textContent, 'Saved to your user settings, but this session still shows the previous value.');
+  /* /instructions: the Memory dialog at its files; picking one opens it through the host. */
+  p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'memory', page: 'instructions' });
+  p.cl.onMessage({ type: 'claudeDialog', kind: 'memory', seq: p.posted.filter((m) => m.type === 'claudeDialog' && !m.again).slice(-1)[0].seq, state: 'ready', data: MEMORY });
+  assert.deepEqual(texts(p.box(), 'cl-memory-label'), ['CLAUDE.md', 'CLAUDE.local.md']);
+  p.box().querySelectorAll('.cl-memory-row')[0].fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'instructionsOpen', row: MEMORY.files[0] });
+  p.cl.closeDialog();
+});
+
+test('Memory is laid out as the panel lays it out: a line under the switch, one over the folder after the memories, or the words that say there is none; /instructions is the Instructions dialog', () => {
+  const order = (p) => byClass(p.box(), 'cl-memory-list').childNodes.map((n) => (n.classList.contains('cl-memory-sep') ? '—' : n.classList.contains('cl-memory-empty') ? `(${n.textContent})` : n.querySelector('.cl-memory-label').textContent));
+  const p = openWith('memory', MEMORY);
+  assert.deepEqual(order(p), ['Auto-memory', '—', 'Instructions', 'style', 'MEMORY', '—', 'Open auto-memory folder']);
+  assert.deepEqual(p.box().querySelectorAll('.cl-memory-row').map((r) => !!r.querySelector('.codicon-chevron-right')), [false, true, true, true, true]);
+  assert.deepEqual(texts(p.box().querySelectorAll('.cl-memory-row')[1], 'cl-memory-path'), ['Edit CLAUDE.md files'], 'where Instructions leads, beside its name');
+  const q = openWith('memory', { ...MEMORY, memories: [] });
+  assert.deepEqual(order(q), ['Auto-memory', '—', 'Instructions', '(No memories saved for this project yet)', 'Open auto-memory folder']);
+  const i = page();
+  i.cl.onMessage({ type: 'claudeOpenDialog', kind: 'memory', page: 'instructions' });
+  i.cl.onMessage({ type: 'claudeDialog', kind: 'memory', seq: 1, state: 'ready', data: MEMORY });
+  const box = byClass(i.doc.body, 'cl-dialog-box');
+  assert.deepEqual([byClass(box, 'cl-dialog-title').textContent, box.getAttribute('aria-label'), byClass(box, 'cl-step-head')], ['Instructions', 'Instructions', null]);
+  assert.deepEqual(box.querySelectorAll('.cl-memory-row').map((r) => [r.querySelector('.cl-memory-label').textContent, !!r.querySelector('.codicon-chevron-right')]), [['CLAUDE.md', false], ['CLAUDE.local.md', false]]);
+});
+
+/* ---------- the Hooks dialog ---------- */
+
+const HOOKS = { canEdit: true, notices: [], policy: {}, errors: [],
+  events: [{ name: 'PreToolUse', summary: 'Before a tool runs', supportsMatcher: true, hookCount: 2 }, { name: 'Stop', summary: 'When Claude stops', supportsMatcher: false, hookCount: 1 }],
+  eventCatalog: [{ name: 'PreToolUse', summary: 'Before a tool runs', supportsMatcher: true }, { name: 'Stop', summary: 'When Claude stops', supportsMatcher: false }],
+  hooks: [
+    { event: 'PreToolUse', matcher: 'Bash', source: 'localSettings', sourceBadge: 'Local', sourceLabel: 'Local settings (.claude/settings.local.json)', type: 'command', displayText: 'echo hi', commandText: 'echo hi', contentLabel: 'Command',
+      editable: { matcher: 'Bash', config: { type: 'command', command: 'echo hi', timeout: 5, extra: 1 } }, editableHere: true, readOnly: '' },
+    { event: 'PreToolUse', matcher: '', source: 'pluginHook', sourceBadge: 'Plugin', sourceLabel: 'Plugin', type: 'http', displayText: 'https://h', commandText: 'https://h', contentLabel: 'URL', pluginName: 'p',
+      editableHere: false, readOnly: 'Defined by the p plugin; change it in the plugin.' },
+    { event: 'Stop', matcher: '', source: 'userSettings', sourceBadge: 'User', sourceLabel: 'User settings (~/.claude/settings.json)', type: 'prompt', displayText: 'Check', commandText: 'Check', contentLabel: 'Prompt', disabled: true,
+      editable: { matcher: '', config: { type: 'prompt', prompt: 'Check' } }, editableHere: true, readOnly: '' },
+  ] };
+
+test('Hooks groups hooks by event, each with its source, type and matcher as the panel writes them; the form\'s fields read and write a hook as the panel\'s do', () => {
+  const v = X.hooksView(HOOKS);
+  assert.deepEqual(v.groups.map((g) => [g.event, g.summary, g.matchers.flatMap((m) => m.rows.map((r) => `${r.text} | ${r.badge}${r.disabled ? ' | Disabled' : ''}`))]), [
+    ['PreToolUse', 'Before a tool runs', ['echo hi | Local · Matcher: Bash', 'https://h | Plugin · HTTP · Matcher: (all)']],
+    ['Stop', 'When Claude stops', ['Check | User · Prompt | Disabled']]]);
+  assert.equal(X.hooksView({ ...HOOKS, hooks: [] }).empty, true);
+  assert.deepEqual(X.HOOK_TYPES.map((t) => t.label), ['Command', 'Prompt', 'Agent', 'HTTP', 'MCP tool']);
+  assert.deepEqual(X.HOOK_SAVE_TO.map((t) => [t.label, t.description]), [['Local', 'Private to you in this project (.claude/settings.local.json)'],
+    ['User', 'Available in all your projects (~/.claude/settings.json)'], ['Project', 'Shared via .claude/settings.json in this project']]);
+  const form = X.hookFormOf({ source: 'localSettings', event: 'PreToolUse', matcher: 'Bash', config: HOOKS.hooks[0].editable.config }, HOOKS.eventCatalog);
+  assert.deepEqual([form.type, form.fields.command, form.fields.timeout, form.fields.async], ['command', 'echo hi', '5', '']);
+  form.fields.timeout = '0';
+  assert.deepEqual(X.hookOf(form, HOOKS.hooks[0].editable.config), { ok: false, error: 'Timeout in seconds must be a number above 0.', key: 'timeout' });
+  form.fields.timeout = '10';
+  form.fields.args = '["-c"]';
+  form.fields.async = 'true';
+  assert.deepEqual(X.hookOf(form, HOOKS.hooks[0].editable.config), { ok: true, hook: { extra: 1, type: 'command', command: 'echo hi', args: ['-c'], async: true, timeout: 10 } }, 'a key the form does not show is kept');
+  const spec = (key) => [...Object.values(X.HOOK_FIELDS).flat()].find((s) => s.key === key);
+  assert.deepEqual(X.hookFieldValue(spec('headers'), 'Authorization: Bearer x\nbad'), { ok: false, error: 'Headers must be "Header-Name: value" (line 2).' });
+  assert.deepEqual(X.hookFieldValue(spec('input'), '[1]'), { ok: false, error: 'Input must be a JSON object.' });
+  assert.deepEqual(X.hookFieldValue(spec('url'), ' '), { ok: false, error: 'URL is required.' });
+  assert.equal(X.hookFieldText(spec('headers'), { A: '***' }), 'A: ');
+  const http = X.hookFormOf({ config: { type: 'http', url: 'https://h', headers: { A: '***' } } }, HOOKS.eventCatalog);
+  assert.deepEqual(X.hookOf(http, { type: 'http', url: 'https://h', headers: { A: '***' } }).hook, { type: 'http', url: 'https://h' }, 'headers not typed again are left for the program to keep');
+});
+
+test('a hook is added with Save to, its event and type, edited, removed after the panel\'s question, and a refused edit opens the panel\'s box', async () => {
+  const p = openWith('hooks', HOOKS);
+  assert.ok(p.box().className.includes('cl-hooks-box'));
+  assert.deepEqual(texts(p.box(), 'cl-hook-text'), ['echo hi', 'https://h', 'Check']);
+  assert.equal(byClass(p.box(), 'cl-hook-foot').textContent, 'Learn more about hooks', 'where hooks can be changed here the new look says nothing more');
+  assert.equal(byClass(byClass(p.box(), 'cl-dialog-head'), 'cl-hook-add').textContent, 'Add hook', 'Add hook in the title bar beside the list');
+  const readOnly = openWith('hooks', { ...HOOKS, canEdit: false });
+  assert.equal(byClass(readOnly.box(), 'cl-hook-foot').textContent, 'To add or modify hooks, edit settings.json directly or ask Claude.Learn more about hooks');
+  assert.equal(byClass(readOnly.box(), 'cl-hook-add'), null);
+  readOnly.cl.closeDialog();
+  const none = openWith('hooks', { ...HOOKS, hooks: [] });
+  assert.ok(byClass(none.box(), 'cl-dialog-content').querySelectorAll('.cl-hook-add').length === 1, 'with none, Add hook under the words that say so');
+  none.cl.closeDialog();
+  /* A plugin's hook: its page, read-only. */
+  p.box().querySelectorAll('.cl-hook-row')[1].fire('click');
+  assert.equal(byClass(p.box(), 'cl-step-title').textContent, 'PreToolUse hook');
+  const ro = byClass(p.box(), 'cl-hook-readonly');
+  assert.deepEqual([ro.textContent, !!ro.querySelector('.codicon-lock')], ['Defined by the p plugin; change it in the plugin.', true], 'in a box with a lock, as the panel says it');
+  assert.deepEqual(p.box().querySelectorAll('dt').map((x) => x.textContent), ['Matcher', 'Type', 'Source', 'Plugin']);
+  byClass(p.box(), 'cl-step-back').fire('click');
+  /* Add: Save to, the event, a type and its fields. */
+  byClass(p.box(), 'cl-hook-add').fire('click');
+  assert.equal(byClass(p.box(), 'cl-step-title').textContent, 'Add hook');
+  assert.equal(byClass(byClass(p.box(), 'cl-dialog-head'), 'cl-dialog-title').hidden, true, 'the page\'s name stands in the title bar in place of the dialog\'s');
+  assert.equal(byClass(p.box(), 'cl-step-back').getAttribute('aria-label'), 'Back to list');
+  const saveTo = p.box().querySelectorAll('select').find((s) => s.id === 'cl-hook-choice-save-to');
+  assert.deepEqual([saveTo.querySelectorAll('option').map((o) => o.textContent), texts(p.box(), 'cl-hook-note')[0]],
+    [['Local', 'User', 'Project'], 'Private to you in this project (.claude/settings.local.json)'], 'a list of the choices, and what the one picked is under it');
+  saveTo.value = 'userSettings';
+  saveTo.fire('change');
+  assert.equal(texts(p.box(), 'cl-hook-note')[0], 'Available in all your projects (~/.claude/settings.json)');
+  assert.equal(p.box().querySelectorAll('input').find((i) => i.id === 'cl-hook-field-matcher').placeholder, 'For example Bash');
+  assert.deepEqual(texts(p.box(), 'cl-hook-label-more').slice(0, 2), [' (leave empty to match everything)', ' (JSON array, optional; no shell when set)']);
+  const event = p.box().querySelectorAll('select').find((s) => s.id === 'cl-hook-event');
+  event.value = 'Stop';
+  event.fire('change');
+  assert.equal(p.box().querySelectorAll('input').some((i) => i.id === 'cl-hook-field-matcher'), false, 'an event without matchers asks for none');
+  const command = p.box().querySelectorAll('textarea').find((i) => i.id === 'cl-hook-field-command');
+  command.value = 'say done';
+  command.fire('input');
+  byClass(p.box(), 'cl-memory-actions').querySelectorAll('button')[0].fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'hookEdit', edit: { op: 'add', source: 'userSettings', event: 'Stop', matcher: '', hook: { type: 'command', command: 'say done' } } });
+  p.answer({ ok: true, data: HOOKS });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-done').textContent, 'Hook saved');
+  /* Edit, then remove after the question. */
+  p.box().querySelectorAll('.cl-hook-row')[0].fire('click');
+  assert.equal(byClass(p.box(), 'cl-step-title').textContent, 'Edit hook');
+  byClass(p.box(), 'cl-memory-actions').querySelectorAll('button').find((b) => b.textContent === 'Remove').fire('click');
+  assert.equal(byClass(p.box(), 'cl-confirm-text').textContent, 'Remove this hook from local settings?');
+  byClass(p.box(), 'cl-confirm-row').querySelectorAll('button')[0].fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }).edit, { op: 'remove', source: 'localSettings', event: 'PreToolUse', target: { event: 'PreToolUse', matcher: 'Bash', hook: HOOKS.hooks[0].editable.config } });
+  p.answer({ ok: false, error: { message: 'The local settings file could not be loaded, so the hook could not be removed.', code: 'file_unloadable', detail: 'Unexpected token',
+    result: { refusal: { code: 'unloadable', file: '/w/.claude/settings.local.json' } } } });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-subtitle').textContent, 'Couldn’t change the settings file');
+  assert.deepEqual(p.box().querySelectorAll('.cl-subbutton').map((b) => b.textContent), ['Open settings file', 'Copy error', 'Close']);
+  p.box().querySelectorAll('.cl-subbutton')[1].fire('click');
+  assert.deepEqual(p.posted.filter((m) => m.type === 'copy').map((m) => m.text), ['Unexpected token']);
+  p.box().querySelectorAll('.cl-subbutton')[0].fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'settingsFileOpen', file: '/w/.claude/settings.local.json' });
+});
+
+test('a hook\'s "if" is asked for only on the events that take it; on another a hook that has one shows it with the panel\'s warning', () => {
+  assert.deepEqual([X.hookIf('PreToolUse'), X.hookIf('Stop'), X.hookIf('Stop', { type: 'command', if: 'Bash(git *)' })],
+    [{ takes: true, dropped: false }, { takes: false, dropped: true }, { takes: false, dropped: false }]);
+  const ids = (p) => p.box().querySelectorAll('input').map((i) => i.id);
+  const p = openWith('hooks', HOOKS);
+  byClass(p.box(), 'cl-hook-add').fire('click');
+  assert.ok(ids(p).includes('cl-hook-field-if'), 'PreToolUse, the first event, takes it');
+  const event = p.box().querySelectorAll('select').find((s) => s.id === 'cl-hook-event');
+  event.value = 'Stop';
+  event.fire('change');
+  assert.equal(ids(p).includes('cl-hook-field-if'), false);
+  const withIf = { ...HOOKS, hooks: [{ ...HOOKS.hooks[2], editable: { matcher: '', config: { type: 'command', command: 'say', if: 'Bash(git *)' } } }] };
+  const q = openWith('hooks', withIf);
+  q.box().querySelectorAll('.cl-hook-row')[0].fire('click');
+  assert.ok(ids(q).includes('cl-hook-field-if'));
+  assert.ok(texts(q.box(), 'cl-rule-banner').includes('The hook doesn’t run on Stop while this field is filled.'));
+});
+
+/* ---------- the Plugins dialog's marketplaces ---------- */
+
+test('a marketplace is added from the Marketplaces tab and removed after the panel asks which installed plugins go with it', async () => {
+  const data = { installed: [{ id: 'a@m', name: 'a', marketplace: 'm', scope: 'user', enabled: true }, { id: 'b@m', name: 'b', marketplace: 'm', scope: 'user', enabled: true }],
+    marketplaces: [{ name: 'm', source: 'directory', path: '/m' }], available: [] };
+  const p = openWith('plugins', data);
+  byClass(p.box(), 'cl-tabs').querySelectorAll('.cl-tab').find((b) => b.dataset.tab === 'marketplaces').fire('click');
+  const input = byClass(p.box(), 'cl-market-input');
+  assert.equal(input.placeholder, 'GitHub repo, URL, or path…');
+  input.value = ' owner/repo ';
+  input.fire('input');
+  byClass(p.box(), 'cl-market-add').querySelectorAll('button')[0].fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'marketAdd', source: 'owner/repo' });
+  p.answer({ ok: true, data: { ...data, marketplaces: [...data.marketplaces, { name: 'r', source: 'github', path: 'owner/repo' }], reload: { told: 1, failed: 0 } } });
+  await settle();
+  assert.ok(p.posted.some((m) => m.type === 'claudeDialog' && m.kind === 'plugins' && m.again), 'the plugins are listed again with the new marketplace\'s');
+  const row = p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.marketplace === 'r');
+  assert.equal(byClass(row, 'cl-market-source').textContent, 'GitHub: owner/repo');
+  assert.equal(byClass(row, 'cl-source-link').href, 'https://github.com/owner/repo');
+  const rm = byClass(p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.marketplace === 'm'), 'cl-icon-btn');
+  rm.fire('click');
+  assert.equal(p.ops().slice(-1)[0].kind, 'pluginList', 'the installed plugins are read first');
+  p.answer({ ok: true, data });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-subtitle').textContent, 'Remove this marketplace?');
+  assert.equal(byClass(p.box(), 'cl-submessage').textContent, 'This usually also uninstalls its 2 installed plugins, "a" and "b", and deletes what they saved.');
+  assert.deepEqual(p.box().querySelectorAll('.cl-subbutton').map((b) => [b.textContent, b.className]), [['Remove', 'cl-subbutton removes'], ['Cancel', 'cl-subbutton primary']]);
+  p.box().querySelectorAll('.cl-subbutton')[0].fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'marketRemove', name: 'm' });
+  assert.deepEqual(X.removeMarketBox('x', [], true).message, 'None of its plugins are installed.');
+  assert.match(X.removeMarketBox('x', ['a'], false).message, /^The list of installed plugins couldn't be read\./);
+  /* A plugin whose marketplace is added but cannot be used: the load-failed box offers to add it again or remove it. */
+  const lost = X.pluginTabs({ installed: [{ id: 'z@gone', name: 'z', marketplace: 'gone', scope: 'user', enabled: true, errors: ['x'], errorDetails: [{ type: 'marketplace-not-found', marketplace: 'gone', registrationHidden: 'source' }] }] }).installed[0];
+  assert.deepEqual(X.loadFailedBox(lost).buttons.map((b) => [b.label, b.primary]), [['Add marketplace again', true], ['Remove marketplace', false], ['Disable', false], ['Uninstall', false], ['Copy error', undefined]]);
+});
+
+test('the marketplace Agent Tower\'s work plan plugin comes from has no Remove, as removing it would uninstall that plugin and delete the plans', () => {
+  const plan = { id: 'agent-work-plan@agent-tower', name: 'agent-work-plan', marketplace: 'agent-tower', scope: 'user', enabled: true, workPlan: true };
+  const data = { installed: [plan], marketplaces: [{ name: 'agent-tower', source: 'directory', path: '/t' }, { name: 'm', source: 'directory', path: '/m' }], available: [] };
+  assert.deepEqual(X.pluginTabs(data).marketplaces.map((m) => [m.id, m.keeps]), [['agent-tower', true], ['m', false]]);
+  const p = openWith('plugins', data);
+  byClass(p.box(), 'cl-tabs').querySelectorAll('.cl-tab').find((b) => b.dataset.tab === 'marketplaces').fire('click');
+  const removes = (id) => p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.marketplace === id).querySelectorAll('.cl-icon-btn').length;
+  assert.deepEqual([removes('agent-tower'), removes('m')], [0, 1]);
+  const lost = X.pluginTabs({ installed: [{ ...plan, errors: ['x'], errorDetails: [{ type: 'marketplace-not-found', marketplace: 'agent-tower', registrationHidden: 'source' }] }] }).installed[0];
+  assert.deepEqual(X.loadFailedBox(lost).buttons.map((b) => b.label), ['Add marketplace again', 'Disable', 'Uninstall', 'Copy error']);
 });

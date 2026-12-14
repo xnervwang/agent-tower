@@ -361,7 +361,7 @@
   function badgeWords(lang, title) {
     const name = String(title || '').trim();
     if (lang === 'zh') {
-      return { full: name ? `主管「${name}」的指示` : '主管的指示', short: name || '主管', open: '打开主管 ↗',
+      return { full: name ? `主管「${name}」的指示` : '主管的指示', short: name || '主管', open: '打开主管对话 ↗',
         tip: `${name ? `主管「${name}」` : '主管'}给这个对话的指示，点击打开主管对话` };
     }
     return { full: name ? `Instruction from supervisor ${name}` : 'Instruction from a supervisor', short: name || 'Supervisor',
@@ -737,6 +737,17 @@
     return { path: p, line, col };
   }
 
+  /* The page opens each of its links itself, through the extension, and prevents the click's default. VS Code's webview
+     also opens a link clicked with the mouse or the keyboard, from a listener on the window, whether or not the page
+     took the click; so a click the page took on a link stops at the document, which every listener of the page's
+     still hears, and the link opens once. */
+  function keepTakenLinks(doc) {
+    doc.addEventListener('click', (e) => {
+      const t = e.target;
+      if (e.defaultPrevented && t && typeof t.closest === 'function' && t.closest('a[href]')) e.stopPropagation();
+    });
+  }
+
   /* The paths a drop of VS Code's own files carries, once each. The list of URIs comes first, else the two JSON lists,
      whose items are URIs or { resource } with a URI or a remote path. */
   function dropPaths(get) {
@@ -914,7 +925,8 @@
   /* The card of something that went with a message, as Codex's own page draws a message's attachments: `name`, the
      file's name or Image; `label`, its type and for a selection its lines (MD · 3-6); `icon`; `path`, which a click
      opens; `thumb`, the image file a picture's card shows small, when the agent names one by an absolute path; `line`,
-     the first line of a selection. */
+     the first line of a selection. A selection that comes with its `startLine` and `endLine` (Claude's) is named as
+     Claude Code's own panel names it, name#from-to, or name#line for one line. */
   const ATT_ICONS = Object.freeze({ image: 'file-media', selection: 'list-selection', file: 'file' });
   function attachmentCard(a) {
     const kind = a && typeof a.kind === 'string' ? a.kind : 'file';
@@ -926,7 +938,10 @@
     if (m) { name = m[1]; lines = m[2]; }
     if (kind === 'image' && (!name || name === 'image')) name = 'Image';
     const ext = /\.([A-Za-z0-9]{1,8})$/.exec(name);
-    const label = [ext ? ext[1].toUpperCase() : '', lines].filter(Boolean).join(' · ');
+    const from = kind === 'selection' && !m && a && Number(a.startLine) > 0 ? Math.floor(Number(a.startLine)) : 0;
+    const to = from ? Math.max(from, Math.floor(Number(a.endLine) || from)) : 0;
+    if (from) { name = `${name}#${from === to ? from : `${from}-${to}`}`; lines = String(from); }
+    const label = [ext ? ext[1].toUpperCase() : '', from ? '' : lines].filter(Boolean).join(' · ');
     const url = kind === 'image' && a && typeof a.url === 'string' ? a.url : '';
     const dataUrl = /^data:image\/(?:png|jpeg|gif|webp|svg\+xml)[;,]/i.test(url) ? url : '';
     const webUrl = !dataUrl && /^https?:\/\//i.test(url) ? url : '';
@@ -1037,14 +1052,35 @@
     }
     el.textContent = '';
     const doc = el.ownerDocument;
-    const time = doc.createElement('span');
-    time.className = 'time';
-    time.textContent = stamp(item.at);
-    const text = doc.createElement('span');
-    text.className = 'notice-text';
-    text.textContent = words;
-    el.append(time, text);
+    const span = (cls, t) => { const x = doc.createElement('span'); x.className = cls; x.textContent = t; return x; };
+    const time = span('time', stamp(item.at));
+    /* A subagent's or a background command's end as the Claude Code panel draws it: what it was, its name quoted, and
+       how it ended at the right (view-model taskLineOf). */
+    const t = item.task && typeof item.task === 'object' && typeof item.task.name === 'string' ? item.task : null;
+    if (t) {
+      const line = span('task-line', '');
+      line.append(span('task-kind', String(t.kind || '')), span('task-name', `“${t.name}”`), span(`task-end${t.failed ? ' failed' : ''}`, String(t.end || '')));
+      el.append(time, line);
+      return time;
+    }
+    el.append(time, span('notice-text', words));
     return time;
+  }
+
+  /* A line's words as its inline code and the text around it, [{ text, code }], as the Claude Code panel draws what a
+     command of the program's own said ("Set model to `Haiku 4.5`"): a backtick with no closing one stays text. */
+  function codeSpans(text) {
+    const s = String(text == null ? '' : text);
+    const out = [];
+    const re = /`([^`\n]+)`/g;
+    let at = 0;
+    for (let m = re.exec(s); m; m = re.exec(s)) {
+      if (m.index > at) out.push({ text: s.slice(at, m.index), code: false });
+      out.push({ text: m[1], code: true });
+      at = m.index + m[0].length;
+    }
+    if (at < s.length || !out.length) out.push({ text: s.slice(at), code: false });
+    return out;
   }
 
   /* The head of the box of a Claude Code scheduled prompt in `meta`, as the Claude Code panel draws it: a clock in front
@@ -1088,6 +1124,23 @@
     return s;
   }
 
+  /* Field `name` of a call's input as the view model keeps it (view-model inputText: indented JSON, cut short past a
+     length with a note on a line of its own): its string, true for `true`, or ''. When the JSON was cut short, what is
+     left of a string field, up to the line break the note starts with, which a JSON string never holds. */
+  function inputField(input, name) {
+    const text = typeof input === 'string' ? input : '';
+    try {
+      const v = JSON.parse(text);
+      return v && typeof v === 'object' && (typeof v[name] === 'string' || v[name] === true) ? v[name] : '';
+    } catch (_) { /* cut short */ }
+    if (new RegExp(`"${name}":\\s*true\\b`).test(text)) return true;
+    const m = new RegExp(`"${name}":\\s*"((?:[^"\\\\\\n]|\\\\.)*)`).exec(text);
+    if (!m) return '';
+    /* A \u escape the cut went through is left out. */
+    const kept = m[1].replace(/\\u[0-9a-fA-F]{0,3}$/, '');
+    try { return JSON.parse(`"${kept}"`); } catch (_) { return kept; }
+  }
+
   /* The setting that turns each of a turn's figures after its duration off: the share of the context, the cost, and
      the model with its effort (view-model figuresText writes them in that order). */
   const FIGURE_PARTS = Object.freeze([[/^ctx /, 'contextShare'], [/^cost /, 'cost']]);
@@ -1124,7 +1177,7 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField };
 }));
 
 (function () {
@@ -2267,6 +2320,15 @@
     if (style === 'changes') { createChanges(entry); return; }
     if (style === 'forked') { createForked(entry); return; }
     if (style === 'cwd') { createCwd(entry); return; }
+    /* The model the model box switched to between turns: the model's name between two wavy lines, as Claude Code's
+       panel draws it. */
+    if (style === 'switch') {
+      entry.line = style;
+      entry.el = el('div', 'day-line model-switch');
+      entry.lineLabel = el('span', 'day-label');
+      entry.el.append(el('span', 'day-wave'), entry.lineLabel, el('span', 'day-wave'));
+      return;
+    }
     /* What a command the program ran itself said (/model, /cost), a grey line as in Claude Code's panel; a message a
        hook blocked, a warning line with the hook under it. */
     if (style === 'line' || style === 'blocked') {
@@ -2276,6 +2338,11 @@
         entry.lineHead = el('div', 'blocked-head');
         entry.lineSource = el('div', 'blocked-source');
         entry.el.append(entry.lineHead, entry.lineSource);
+      } else {
+        /* Its time in front, and its words with their inline code, as Claude Code Plus draws the line. */
+        entry.lineTime = el('span', 'time');
+        entry.lineBody = el('span', 'notice-text');
+        entry.el.append(entry.lineTime, entry.lineBody);
       }
       return;
     }
@@ -2321,8 +2388,20 @@
     if (entry.changes) { fillChanges(entry, item); return; }
     if (entry.forked) { fillForked(entry, item); return; }
     if (entry.cwd) { fillCwd(entry, item); return; }
+    if (entry.line === 'switch') {
+      const id = String(item.switchedTo || '');
+      const known = models.list.find((x) => x && (x.id === id || String(x.id).endsWith(`/${id}`)));
+      put(entry.lineLabel, `Switched to ${(known && listedName(known)) || P.modelLabel(id)}`);
+      entry.el.title = String(item.title || '');
+      return;
+    }
     if (entry.line === 'line') {
-      put(entry.el, String(item.text || item.title || ''));
+      stampIn(entry.lineTime, item);
+      const words = String(item.text || item.title || '');
+      if (entry.lineWords !== words) {
+        entry.lineWords = words;
+        entry.lineBody.replaceChildren(...P.codeSpans(words).map((p) => (p.code ? el('code', '', p.text) : document.createTextNode(p.text))));
+      }
       entry.el.classList.toggle('failed', item.state === 'error');
       return;
     }
@@ -3738,6 +3817,13 @@
      name for it (`nameOnly`) goes by the title the conversation list has for its session, as the Claude Code panel names
      the conversation. */
   const senderTitle = (s) => P.senderName(s, titleBy) || (s && !s.sessionId ? 'another Claude Code session' : '');
+  /* Whether another conversation's message shows only its first line (`peerOpen` false, as it first comes), and its ›. */
+  function paintPeerFold(entry, toggle) {
+    const open = entry.peerOpen === true;
+    entry.el.classList.toggle('peer-shut', !open);
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    toggle.title = open ? 'Show only its first line' : 'Show the whole message';
+  }
   function paintSenders() {
     for (const entry of nodes.values()) if (entry.item && entry.item.sender) paintSender(entry);
     if (head) paintQueued(head);
@@ -3766,8 +3852,22 @@
           entry.body.replaceChildren(...P.supervisorParts(item.text).map((part) => (part.own ? el('span', 'sup-own', part.text) : document.createTextNode(part.text))));
         } else {
           if (entry.sup) { entry.sup.box.remove(); entry.sup = null; }
-          entry.body.replaceChildren(...String(item.text || '').split(/(`[^`\n]+`)/).filter(Boolean)
-            .map((part) => (/^`[^`\n]+`$/.test(part) ? el('code', '', part.slice(1, -1)) : document.createTextNode(part))));
+          const words = String(item.text || '').split(/(`[^`\n]+`)/).filter(Boolean)
+            .map((part) => (/^`[^`\n]+`$/.test(part) ? el('code', '', part.slice(1, -1)) : document.createTextNode(part)));
+          /* Another conversation's message folds to its first line with › after it, as Claude Code Plus draws it; ›
+             opens the rest. */
+          if (item.sender) {
+            const text = el('span', 'peer-text');
+            text.append(...words);
+            const toggle = el('button', 'peer-toggle');
+            toggle.type = 'button';
+            toggle.append(icon('chevron-right'));
+            entry.body.replaceChildren(text, toggle);
+            paintPeerFold(entry, toggle);
+          } else {
+            entry.body.replaceChildren(...words);
+            entry.el.classList.remove('peer-shut');
+          }
         }
         if (item.sender) paintSender(entry);
         else if (entry.peer) {
@@ -5399,23 +5499,36 @@
    * the conversation waits for the user and green otherwise. The dialog covers the page: this conversation's own card,
    * then a section for its subagents and one for the work it left running. Each card has a dot, a title, and a line
    * with its kind, its pid and its start time. Under each running card is a Stop button, greyed out and saying why
-   * where that entry cannot be stopped from here. A click on a subagent's or a background command's card shows it in
-   * the conversation; a run's card is not a link.
+   * where that entry cannot be stopped from here. A click on a background command's card shows it in the conversation;
+   * a run's card is not a link.
+   *
+   * Each engine's subagents are drawn as its own panel draws them. A Codex conversation's, as Codex Plus does: a
+   * "Sub-agents" section, an envelope on one with a reply nobody has read, no Stop, and a click that opens it in a tab.
+   * A Claude Code or OpenCode conversation's, as the Claude Code panel does: the conversation's card says "Main agent"
+   * and the model's name, and a click on a subagent's card shows its details in the list's place, with its Stop agent;
+   * Esc or the back button there goes back to the list.
    *
    * A Codex conversation also has a section for its wake-up and one for its goal, as Codex Plus draws them, each only
    * when the map has it: a click on the card opens the prompt or the objective under it, and the buttons under the card
    * (Remove; Pause, Resume and Clear, as the goal offers them) ask the extension ('mapAction'). The pill's dot is
    * orange while only a wake-up that will be sent is left, and grey for a paused one or a goal alone.
    */
-  const MAP_TICK_MS = 15000;
+  /* While the map is open its times go on: a background command's seconds, and how long ago the rest started. */
+  const MAP_TICK_MS = 1000;
   const CMD_SHOWN = 120;
   const CMD_HOVER = 500;
   const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec' };
   const ME_STATE = { working: 'running', background: 'work it started is still running', waiting: 'waiting for you', stopped: 'idle' };
   const PILL_TITLE = { waiting: 'This conversation is waiting for you · Click to open the agent map',
-    working: 'Work this conversation started is still running · Click to open the agent map',
-    timer: 'A wake-up is set · Click to open the agent map', idle: 'Click to open the agent map' };
-  const SUBS_NOTE = 'The subagents this conversation runs. Click one to show it in the conversation.';
+    working: 'Background work is running · Click to open the agent map',
+    timer: 'A scheduled prompt is waiting for its time · Click to open the agent map', idle: 'Click to open the agent map' };
+  /* A Codex conversation's subagents section is worded as Codex Plus words it; a Claude Code or OpenCode conversation's
+     as the Claude Code panel's, whose subagent cards open to their details. */
+  const SUBS_LABEL = AGENT === 'Codex' ? 'Sub-agents' : 'Subagents';
+  const SUBS_NOTE = AGENT === 'Codex' ? 'The sub-agents this conversation started. Click one to open it in a tab.'
+    : 'The subagents this conversation runs. Click one for its details.';
+  const UNSEEN_NOTE = 'Has a reply you have not read.';
+  const SUB_STATE = { done: 'Finished', failed: 'Failed', stopped: 'Stopped' };
   const WORK_NOTE = AGENT === 'Codex' ? 'Work this conversation started that is still running after its turn: commands Codex still runs '
     + 'after their turn, commands that left Codex, and codex exec runs. A card\'s hover text is its command line, up to its first 300 characters.'
     : AGENT === 'Claude Code' ? 'Work this conversation started that is still running after its turn: its background commands, Monitors, '
@@ -5429,7 +5542,7 @@
     proc: 'Stopping it needs /proc, to check that the process is this conversation\'s, and this system has none.',
     pid: 'OpenCode did not say which process runs it.',
   };
-  const CODEX_NO_STOP = { subagent: 'A Codex subagent cannot be stopped from here.', pid: 'This Codex cannot stop it from here.' };
+  const CODEX_NO_STOP = { pid: 'This Codex cannot stop it from here.' };
   const CLAUDE_NO_STOP = { subagent: 'This subagent cannot be stopped from here.', pid: 'This cannot be stopped from here.' };
   const WAKE_NOTE = 'Sent when the conversation is idle. Click one to read its prompt.';
   /* The sections a Claude Code conversation's map adds, laid out and worded as Claude Code Plus draws them. */
@@ -5445,7 +5558,6 @@
     + 'due, so a conversation that stays busy pushes it back. Click one to read it.';
   const SUB_REPORT_NOTE = 'Click to read its report.';
   const WORKER_STATE = { busy: 'running', shell: 'running a command', idle: 'idle' };
-  const SUB_ENDED = { done: 'finished', failed: 'failed', stopped: 'stopped' };
   const GOAL_NOTE = 'Codex starts another turn each time the conversation is idle, until the goal is done. Click it to read the goal.';
   const ACT_WORDS = { pause: 'Pause', resume: 'Resume', clear: 'Clear', remove: 'Remove' };
   const ACT_TIPS = {
@@ -5464,6 +5576,10 @@
   const acting = new Set();
   /* The keys of the cards opened to show their whole text, kept across redraws. */
   const unfolded = new Set();
+  /* The key of the subagent whose details the dialog shows in place of its list, or ''; and how far the list was
+     scrolled when they opened. */
+  let mapDetail = '';
+  let listScroll = 0;
   let mapTicker = null;
   const listOf = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
   const cutTo = (text, n) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
@@ -5521,12 +5637,13 @@
     const b = bgItems.find((x) => x.kind === kind && x.id === e.id);
     return (b && b.itemId) || '';
   }
-  function withStop(c, e) {
-    const w = el('div', 'map-item');
-    w.dataset.key = e.key;
-    const b = el('button', 'map-act map-stop', 'Stop');
+  /* The button that stops entry `e`, worded `label`: greyed out, saying why, where it cannot be stopped from here. One
+     worded other than Stop (a subagent's Stop agent) says Stopping… while it stops. */
+  function stopButton(e, label) {
+    const b = el('button', 'map-act map-stop', label);
     b.type = 'button';
     b.dataset.key = e.key;
+    if (label !== 'Stop') b.dataset.busy = 'Stopping…';
     const words = AGENT === 'Codex' ? { ...NO_STOP, ...CODEX_NO_STOP } : AGENT === 'Claude Code' ? { ...NO_STOP, ...CLAUDE_NO_STOP } : NO_STOP;
     const why = e.stop ? '' : e.kind === 'subagent' ? words.subagent : e.pid ? words.proc : words.pid;
     if (why) {
@@ -5536,10 +5653,16 @@
     } else if (stopping.has(e.key)) {
       b.disabled = true;
       b.title = 'Stopping…';
+      if (b.dataset.busy) b.textContent = b.dataset.busy;
     } else b.title = e.stop !== 'engine' ? STOP_TIP : e.kind === 'session' ? 'Runs claude stop on it.' : e.kind === 'worker'
       ? 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.' : e.kind === 'detached' ? STOP_TIP : ENGINE_STOP_TIP;
+    return b;
+  }
+  function withStop(c, e) {
+    const w = el('div', 'map-item');
+    w.dataset.key = e.key;
     const acts = el('div', 'map-acts');
-    acts.append(b);
+    acts.append(stopButton(e, 'Stop'));
     w.append(c, acts);
     return w;
   }
@@ -5551,32 +5674,113 @@
     const notes = [cutTo(cmd, CMD_HOVER)];
     if (e.kind === 'run') notes.push(e.sessionId ? `Session ${e.sessionId}. Once the run is over, open it from the Conversations list.` : 'Its session is not known yet.');
     if (row) notes.push('Click to show it in the conversation.');
-    const c = mapCard(e.kind === 'command' ? 'shell' : e.kind, 'working', title,
-      timedMeta([MAP_WORDS[e.kind] || e.kind, e.pid ? `pid ${e.pid}` : ''].filter(Boolean), e.startMs), notes.filter(Boolean).join('\n'));
+    const lead = [MAP_WORDS[e.kind] || e.kind, e.pid ? `pid ${e.pid}` : ''].filter(Boolean);
+    /* A Claude Code conversation's background command says how long it has run, as Claude Code Plus writes it; the rest
+       say when they started. */
+    const ran = AGENT === 'Claude Code' && e.kind === 'command' && e.startMs > 0;
+    const meta = ran ? tickedMeta(() => [...lead, C.spanText(Math.max(0, hostNow() - e.startMs))]) : timedMeta(lead, e.startMs);
+    const c = mapCard(e.kind === 'command' ? 'shell' : e.kind, 'working', title, meta, notes.filter(Boolean).join('\n'));
     /* A run's card is not a link: the map lists a run only while it runs, and the session is the run's until it ends. */
     if (e.kind === 'run' && !e.sessionId) c.classList.add('bg-unknown');
     if (row) c.dataset.item = row;
     return withStop(c, e);
   }
-  /* A subagent's card. One that ended with a report (Claude Code's background subagents) opens to show the report. A
-     Codex conversation's carry the dot and the time Codex Plus draws: green while it works, a green ring while only
-     work it started runs, red while it waits, none once it has stopped, and "active now" or "active 5m ago". */
+  /* A subagent's card. A Codex conversation's are drawn as Codex Plus draws them: the dot (green while it works, a
+     green ring while only work it started runs, red while it waits, none once it has stopped), "active now" or
+     "active 5m ago", an envelope while it has a reply nobody has read, and no Stop; a click opens it in a tab. A Claude
+     Code or OpenCode conversation's are drawn as the Claude Code panel draws them: a click opens its details, which
+     hold its Stop agent; one that ended with a report (Claude Code's background subagents) shows the report there. */
   function subItem(e) {
     const title = cutTo(e.title || 'Subagent', CMD_SHOWN);
     const ago = (ms) => (KIT ? KIT.age(ms, hostNow()) : '');
-    if (e.ended) {
-      const parts = () => [SUB_ENDED[e.status] || 'finished', e.endMs > 0 ? `${ago(e.endMs) === 'now' ? 'just now' : `${ago(e.endMs)} ago`}` : ''].filter(Boolean);
-      const d = foldCard('subagent', e.status === 'failed' ? 'failed' : 'idle', title, parts, e.key, String(e.summary || ''));
-      const card = d.querySelector('.map-card');
-      card.title = [SUB_REPORT_NOTE, card.title].filter(Boolean).join('\n');
-      return d;
+    if (AGENT !== 'Codex') {
+      /* An ended one says how it ended, how long it ran and its tokens, as Claude Code Plus writes them. */
+      const meta = e.ended ? tickedMeta(() => C.endedSubagentMeta(e)) : timedMeta([], e.startMs);
+      const c = mapCard('subagent', subDot(e), title, meta, e.ended && e.summary ? SUB_REPORT_NOTE : 'Click for its details.');
+      c.dataset.detail = e.key;
+      return c;
     }
-    const row = rowOf(e);
+    const row = e.source ? '' : rowOf(e);
     const meta = e.lastActiveMs > 0 ? tickedMeta(() => [C.activeText(e.lastActiveMs, ago)]) : timedMeta([], e.startMs);
-    const c = mapCard('subagent', e.dot || 'working', title, meta, row ? 'Click to show it in the conversation.' : '');
-    if (row) c.dataset.item = row;
-    /* A Codex sub-agent that has stopped has nothing to stop. */
-    return e.dot === 'stopped' ? c : withStop(c, e);
+    const note = [e.source ? 'Click to open it in a tab.' : row ? 'Click to show it in the conversation.' : '', e.unseen ? UNSEEN_NOTE : ''];
+    const c = mapCard('subagent', e.dot || 'working', title, meta, note.filter(Boolean).join('\n'));
+    if (e.unseen) c.querySelector('.map-line').append(el('span', 'map-env', (agentMap && agentMap.envelope) || '\u{1F4E9}'));
+    if (e.source) {
+      c.dataset.source = e.source;
+      c.dataset.session = e.id;
+    } else if (row) c.dataset.item = row;
+    return c;
+  }
+  const subDot = (e) => (!e.ended ? e.dot || 'working' : e.status === 'failed' ? 'failed' : 'idle');
+  /* How a subagent that ended ended, and how long ago: "finished · 5m ago". */
+  /* The call in the log a subagent was started by, and its steps there (view-model childView): a call's `child`, or the
+     subagent's own row. */
+  function subRow(e) {
+    const row = rowOf(e);
+    const entry = row ? nodes.get(row) : null;
+    const item = entry && entry.item ? entry.item : null;
+    const child = item ? (item.kind === 'subagent' ? item : item.child) : null;
+    return { row: entry ? row : '', item, child: child && typeof child === 'object' ? child : null };
+  }
+  /* Field `name` of the input of the call a subagent was started by (P.inputField). */
+  const inputField = (item, name) => P.inputField(item && item.input, name);
+  /* A subagent's details, which take the list's place: how it is doing and for how long, its kind, its last step while
+     it works, the prompt it was given, its tool calls, its report once it ended with one, and the buttons that show its
+     call in the conversation and stop it. */
+  function subDetail(e) {
+    const { row, item, child } = subRow(e);
+    const out = [];
+    const state = () => [e.ended ? SUB_STATE[e.status] || 'Finished' : 'Working',
+      e.startMs > 0 ? seconds((e.ended && e.endMs > e.startMs ? e.endMs : hostNow()) - e.startMs) : ''].filter(Boolean);
+    out.push(tickedMeta(state));
+    const type = inputField(item, 'subagent_type');
+    const kind = [typeof type === 'string' ? type : '', inputField(item, 'run_in_background') === true ? 'background' : ''].filter(Boolean);
+    if (kind.length) {
+      const meta = el('span', 'map-meta');
+      metaParts(meta, kind);
+      out.push(meta);
+    }
+    if (!e.ended && child && child.last) {
+      const now = el('div', 'map-sub-now');
+      now.append(el('span', 'map-sub-label', 'Now'), el('span', 'map-sub-step', child.last));
+      out.push(now);
+    }
+    const prompt = item && typeof item.prompt === 'string' ? item.prompt : inputField(item, 'prompt');
+    if (typeof prompt === 'string' && prompt) out.push(subFold(`${e.key}:prompt`, 'Prompt', [el('pre', 'map-full', prompt)], true));
+    const tools = child && Array.isArray(child.entries) ? child.entries.filter((x) => x && x.kind === 'tool') : [];
+    if (tools.length) {
+      const list = el('ol', 'map-tools');
+      for (const t of tools) {
+        const li = el('li', `map-tool state-${t.state || 'done'}`);
+        li.append(el('span', 'map-tool-name', String(t.name || 'tool')));
+        if (t.summary) li.append(el('span', 'map-tool-sum', String(t.summary)));
+        list.append(li);
+      }
+      out.push(subFold(`${e.key}:tools`, `Tool calls (${tools.length})`, [list], true));
+    }
+    if (e.ended && e.summary) out.push(el('pre', 'map-full', String(e.summary)));
+    const acts = el('div', 'map-acts');
+    if (row) {
+      const show = el('button', 'map-act map-show', 'Show in conversation');
+      show.type = 'button';
+      show.dataset.item = row;
+      show.title = 'Closes the map and shows the call that started it.';
+      acts.append(show);
+    }
+    if (!e.ended) acts.append(stopButton(e, 'Stop agent'));
+    if (acts.childNodes.length) out.push(acts);
+    const box = el('div', 'map-sub');
+    box.append(...out);
+    return box;
+  }
+  /* A part of a subagent's details that opens to show `body`, kept open or shut across redraws by `key`; `open` is how
+     it starts. */
+  function subFold(key, label, body, open) {
+    const d = el('details', 'map-task map-sub-fold');
+    d.dataset.key = key;
+    d.open = unfolded.has(key) || (!!open && !unfolded.has(`${key}:shut`));
+    d.append(el('summary', '', label), ...body);
+    return d;
   }
   /* A card's second line made by `parts()`, which tickMap() calls again as the times in it grow. */
   function tickedMeta(parts) {
@@ -5682,15 +5886,25 @@
     const card = foldCard('goal', 'idle', cutTo(C.firstLine(g.objective), CMD_SHOWN) || '(no objective)', C.goalMeta(g), g.key, String(g.objective || ''));
     return withActs(card, g.key, Array.isArray(g.actions) ? g.actions : []);
   }
-  /* The conversation's own card shows the model and the context in use, or its state when neither is known. */
+  /* The conversation's own card shows the model and the context in use, or its state when neither is known. A Claude
+     Code or OpenCode conversation's starts with "Main agent" and names the model as the model button does, as the
+     Claude Code panel's card does: "Main agent · Opus 5.5 · 23.6k tokens in context". */
   function meItem(m) {
     const me = m.me && typeof m.me === 'object' ? m.me : {};
     const bits = [];
-    if (head && head.model) bits.push(head.model.short || head.model.name || head.model.id);
+    const model = AGENT !== 'Codex' ? mapModelName() : head && head.model ? head.model.short || head.model.name || head.model.id : '';
+    if (model) bits.push(model);
     if (head && head.contextUsed > 0 && KIT) bits.push(`${KIT.kfmt(head.contextUsed)} tokens in context`);
     const meta = el('span', 'map-meta');
-    metaParts(meta, bits.length ? bits : [ME_STATE[me.dot] || '']);
+    metaParts(meta, [...(AGENT !== 'Codex' ? ['Main agent'] : []), ...(bits.length ? bits : [ME_STATE[me.dot] || ''])]);
     return mapCard('me', me.dot || 'stopped', me.title || 'This conversation', meta, '');
+  }
+  /* The model of the last reply, or the one chosen, by the name the model button gives it (paintModelBtn). */
+  function mapModelName() {
+    const id = (head && head.model && head.model.id) || modelSel.dataset.current || '';
+    if (!id) return '';
+    const known = models.list.find((x) => x.id === id);
+    return (known && known.name) || (AGENT === 'OpenCode' ? id : P.modelLabel(id));
   }
   /* `cmd`, when given, goes before the label in a code font that keeps its case: "claude --bg SESSIONS". */
   function mapSection(cls, label, count, note, items, cmd) {
@@ -5715,12 +5929,26 @@
     shut.setAttribute('aria-label', 'Close');
     shut.append(icon('close'));
     const top = el('div', 'map-top');
-    top.append(el('h3', 'map-title', 'Agent map'), shut);
     const body = el('div', 'map-body');
+    body.dataset.view = mapDetail;
     const subs = listOf(m.subagents);
+    const shown = mapDetail ? subs.find((s) => s.key === mapDetail) : null;
+    if (shown) {
+      /* A subagent's details, as the Claude Code panel draws them: a way back to the list, its dot and its title. */
+      const back = el('button', 'map-back');
+      back.type = 'button';
+      back.title = 'Back to the agent map';
+      back.setAttribute('aria-label', 'Back to the agent map');
+      back.append(icon('chevron-left'));
+      top.append(back, el('span', `map-dot dot-${subDot(shown)}`), el('h3', 'map-title', cutTo(shown.title || 'Subagent', CMD_SHOWN)), shut);
+      body.append(subDetail(shown));
+      dlg.append(top, body);
+      return dlg;
+    }
+    top.append(el('h3', 'map-title', 'Agent map'), shut);
     const wakes = listOf(m.wakeups);
     body.append(mapSection('map-me', 'This conversation', null, '', [meItem(m)]));
-    if (subs.length) body.append(mapSection('map-agents', 'Subagents', subs.length, SUBS_NOTE, subs.map(subItem)));
+    if (subs.length) body.append(mapSection('map-agents', SUBS_LABEL, subs.length, SUBS_NOTE, subs.map(subItem)));
     if (AGENT === 'Claude Code') {
       /* As Claude Code Plus lays it out: the tasks Claude Code runs, the commands that left it, the scheduled prompts,
          the claude -p workers, and the claude --bg sessions, newest first. */
@@ -5765,6 +5993,8 @@
   function drawMap() {
     const m = shownMap(agentMap);
     bgEl.hidden = !m;
+    /* The details of a subagent the map no longer lists give way to the list. */
+    if (mapDetail && !(m && listOf(m.subagents).some((s) => s.key === mapDetail))) mapDetail = '';
     if (!m) {
       bgEl.open = false;
       bgList.replaceChildren();
@@ -5777,10 +6007,16 @@
     bgSum.title = `${bgSum.textContent}\n${PILL_TITLE[dot]}`;
     if (CT) CT.pillTip(bgSum, PILL_TITLE[dot]);
     const was = bgList.querySelector('.map-body');
-    const scrolled = was ? was.scrollTop : 0;
+    /* The list keeps where it was scrolled to while a subagent's details show, and the details start at their top. */
+    const same = !!was && was.dataset.view === mapDetail;
+    if (was && !same && !was.dataset.view) listScroll = was.scrollTop;
+    const scrolled = same ? was.scrollTop : mapDetail ? 0 : listScroll;
     const focused = bgList.contains(document.activeElement);
     for (const d of bgList.querySelectorAll('details.map-fold')) {
       if (d.open) unfolded.add(d.dataset.key); else unfolded.delete(d.dataset.key);
+    }
+    for (const d of bgList.querySelectorAll('details.map-sub-fold')) {
+      if (d.open) { unfolded.add(d.dataset.key); unfolded.delete(`${d.dataset.key}:shut`); } else { unfolded.delete(d.dataset.key); unfolded.add(`${d.dataset.key}:shut`); }
     }
     bgList.replaceChildren(mapDialog(m));
     const body = bgList.querySelector('.map-body');
@@ -5794,20 +6030,35 @@
     bgKey = key;
     if (agentMap) drawMap();
   }
+  /* The times on the map grow every MAP_TICK_MS, and a subagent's running time in its details every second. */
+  function setMapTicker() {
+    if (mapTicker) clearInterval(mapTicker);
+    mapTicker = bgEl.open ? setInterval(tickMap, mapDetail ? 1000 : MAP_TICK_MS) : null;
+  }
+  /* Shows the details of the subagent `key`, or the list again for ''. */
+  function showDetail(key) {
+    mapDetail = key;
+    drawMap();
+    setMapTicker();
+    const dlg = bgList.querySelector('.map-dialog');
+    if (dlg) dlg.focus();
+  }
   bgEl.addEventListener('toggle', () => {
     if (!bgEl.open) {
-      if (mapTicker) clearInterval(mapTicker);
-      mapTicker = null;
+      setMapTicker();
+      /* The map opens again on its list. */
+      if (mapDetail) { mapDetail = ''; drawMap(); }
       return;
     }
     api.postMessage({ type: 'background' });
     tickMap();
-    if (!mapTicker) mapTicker = setInterval(tickMap, MAP_TICK_MS);
+    setMapTicker();
     const dlg = bgList.querySelector('.map-dialog');
     if (dlg) dlg.focus();
   });
   bgList.addEventListener('click', (e) => {
     if (e.target === bgList || e.target.closest('.map-close')) { bgEl.open = false; return; }
+    if (e.target.closest('.map-back')) { showDetail(''); return; }
     const act = e.target.closest('.map-act[data-act]');
     if (act) {
       const key = act.dataset.key || '';
@@ -5830,10 +6081,19 @@
       stopping.add(key);
       stop.disabled = true;
       stop.title = 'Stopping…';
+      if (stop.dataset.busy) stop.textContent = stop.dataset.busy;
       api.postMessage({ type: 'stopWork', key });
       return;
     }
-    const row = e.target.closest('.map-card');
+    const card = e.target.closest('.map-card');
+    if (card && card.dataset.detail) { showDetail(card.dataset.detail); return; }
+    /* A Codex sub-agent opens in a tab of its own, as Codex Plus opens it. */
+    if (card && card.dataset.session) {
+      bgEl.open = false;
+      api.postMessage({ type: 'openConversation', sourceId: card.dataset.source || '', sessionId: card.dataset.session });
+      return;
+    }
+    const row = e.target.closest('.map-card, .map-show');
     const entry = row && row.dataset.item ? nodes.get(row.dataset.item) : null;
     if (!entry) return;
     /* A row the filter hides, or a call whose progress Main folds away, shows again under All. */
@@ -6054,10 +6314,13 @@
   document.addEventListener('click', (e) => {
     if (!infoBox.hidden) closeInfo();
     if (!ctxBox.hidden && !ctxBox.contains(e.target) && !ring.contains(e.target)) closeCtxBox();
-    if (bgEl.open && !bgEl.contains(e.target)) bgEl.open = false;
+    /* By the event's path, which still holds the map when the click redrew it (a subagent's card that opened its
+       details, the back button) and so took the clicked element out of the page. */
+    if (bgEl.open && !bgEl.contains(e.target) && !e.composedPath().includes(bgEl)) bgEl.open = false;
     /* The list of your messages closes on a click anywhere else, as a popup does. */
     if (outlineOpen && !outlineEl.contains(e.target) && !navBtn.contains(e.target)) closeOutline();
   });
+  P.keepTakenLinks(document);
 
   /* The open permission request the number keys answer: the oldest one still waiting, if any. */
   function openPermission() {
@@ -6120,7 +6383,9 @@
     if (e.defaultPrevented || e.isComposing) return;
     if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
       const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle', stops: composerSet.escapeStops !== false });
-      if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); closeCtxBox(); }
+      /* In a subagent's details Esc goes back to the map's list first, as on the Claude Code panel. */
+      if (act === 'closeBox' && bgEl.open && mapDetail) { e.preventDefault(); showDetail(''); }
+      else if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); closeCtxBox(); }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
       else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
       else if (act === 'abort') { e.preventDefault(); stopTurn(); }
@@ -6253,14 +6518,19 @@
     const at = values.find((v) => v.value === value);
     return { values, value, name: (at && (at.name || at.value)) || value, fixed: O.effortFixedNote(o.fixedBy) };
   }
-  /* The pill names the model and, after a dot, the effort, as the Claude Code panel's pill does; the effort is picked in
-     the model list's popup, under the models. */
+  /* The pill names the model and, after a dot, the effort, as the Claude Code panel's pill does, then "· Ultracode" while
+     Ultracode is on; the effort is picked in the model list's popup, under the models. */
+  /* A listed model's name as its row in the list names it: a Claude model the program calls Sonnet with "Sonnet 5.5 ·
+     …" for its line is Sonnet 5.5 (C.modelWords). */
+  const listedName = (m) => (m.description ? C.modelWords(m.name, m.description).name : m.name);
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
-    const known = models.list.find((x) => x.id === current);
-    const name = loading ? 'Loading models…' : current ? (known && known.name) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
+    const known = models.list.find((x) => x.id === current) || models.list.find((x) => x.id === C.listedCurrent(models.list, current));
+    const name = loading ? 'Loading models…' : current ? (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const effort = loading ? null : effortNow();
-    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []));
+    const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
+    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []),
+      ...(ultra ? [el('span', 'model-ultracode', ' · Ultracode')] : []));
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
     if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
     /* A Claude Code page's pill says what it does, and how long the prompt cache stays warm, as the Claude Code panel's
@@ -6315,6 +6585,8 @@
      a message is flagged, each with its words and an on/off switch, flipped without closing the menu. Only those the
      conversation offers, as on/off options. */
   const SWITCH_IDS = Object.freeze(['ultracode', 'thinking', 'switchModelsOnFlag']);
+  /* The switches the command menu lists too, by the name it filters them by. */
+  const SLASH_SWITCHES = Object.freeze({ thinking: { name: 'thinking', icon: 'lightbulb' }, switchModelsOnFlag: { name: 'switch-models', icon: 'arrow-swap' } });
   const switchBox = el('div', 'model-switch-box');
   switchBox.setAttribute('role', 'group');
   switchBox.setAttribute('aria-label', 'Model switches');
@@ -6390,15 +6662,21 @@
   }
 
   function renderModelMenu() {
-    const current = modelSel.dataset.current || '';
+    const given = modelSel.dataset.current || '';
+    /* The listed model the conversation runs, also when Claude Code names it without the context mark its list has. */
+    const current = C.listedCurrent(models.list, given) || given;
     const query = modelFilter.value.trim();
     const actions = [];
     if (caps.connect) actions.push(modelRow('model-action', 'Connect a provider…', '', { action: 'connect' }, false));
-    actions.push(modelRow('model-action', 'Reload the model list', '', { action: 'reload' }, false));
+    /* A Claude Code page's list is told again whenever Claude Code's program lists other models (modelsChanged), so it
+       has nothing to reload, as Claude Code's own menu has not. */
+    if (AGENT !== 'Claude Code') actions.push(modelRow('model-action', 'Reload the model list', '', { action: 'reload' }, false));
     if (CX) actions.push(...CX.speedRows(modelRow));
     modelActions.replaceChildren(...actions);
+    modelActions.hidden = !actions.length;
     const groupOf = (x) => (models.free ? "OpenCode's free models" : x.group || x.vendor || 'Other');
-    const groups = C.filterModelFamilies(C.modelFamilies(models.list, groupOf), query);
+    /* Claude Code's models in the order its program lists them, as its own model menu has them. */
+    const groups = C.filterModelFamilies(C.modelFamilies(models.list, groupOf, { ordered: AGENT === 'Claude Code' }), query);
     const out = [];
     if (models.error) out.push(el('div', 'menu-empty', `Couldn't list models: ${models.error}`));
     const section = (label, families) => {
@@ -6440,7 +6718,7 @@
     closeMenu();
     closeModeMenu(false);
     modelFilter.value = '';
-    const current = modelSel.dataset.current || '';
+    const current = C.listedCurrent(models.list, modelSel.dataset.current || '') || modelSel.dataset.current || '';
     if (current) modelOpen.add(C.modelVariant(current).base);
     modelMenu.hidden = false;
     if (!CH) {
@@ -7006,13 +7284,25 @@
       if (btn && !btn.hidden && !btn.disabled) list.push({ name, description, icon: iconName, run: () => btn.click() });
     };
     button('model', 'Choose the model', 'sparkle', modelSel);
+    /* Claude Code's command menu has the model's switches in its Model section, as its panel's has them: Thinking and
+       Switch models when a message is flagged, each with its switch, when the conversation offers them. */
+    if (AGENT === 'Claude Code') {
+      const model = list.find((c) => c.name === 'model');
+      if (model) model.section = 'Model';
+      for (const o of switchesNow().filter((x) => SLASH_SWITCHES[x.id])) {
+        const on = o.value === 'on';
+        list.push({ name: SLASH_SWITCHES[o.id].name, label: o.name || o.id, description: o.description || '', icon: SLASH_SWITCHES[o.id].icon, toggle: on, section: 'Model',
+          run: () => api.postMessage({ type: 'setOption', id: o.id, value: on ? 'off' : 'on' }) });
+      }
+    }
     button('attach', 'Attach files or images', 'attach', attachBtn);
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     button('focus', view.focus ? 'Show the whole conversation again' : 'Show only your messages and the last reply of each turn', 'eye', focusBtn);
     button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : `Turn plan mode on: ${AGENT} works out a plan with you before it changes anything`, 'checklist', planBtn);
     button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
       : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
-    return list;
+    /* A section's commands come last, so that no command of the page's own list follows its heading. */
+    return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
   const slashCommands = (query) => C.slashItems(commands, pageCommands(), query);
 
@@ -7035,13 +7325,25 @@
     if (CX && CX.owns(menu.kind)) rows.push(...CX.rows(menu));
     else menu.items.forEach((it, i) => {
       if (grouped && (i === 0 || it.page !== menu.items[i - 1].page)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
+      /* A page command of a section of its own (Claude Code's Model) comes under the section's name. */
+      if (menu.kind === 'slash' && it.section && (i === 0 || menu.items[i - 1].section !== it.section)) rows.push(el('div', 'model-group-label', it.section));
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
       row.dataset.index = String(i);
       row.setAttribute('role', 'option');
       if (menu.kind === 'review') row.append(icon(menu.branches ? 'git-branch' : it.next ? 'git-compare' : 'diff'), el('span', 'menu-name', it.label), ...(it.next ? [icon('chevron-right')] : []));
-      else if (menu.kind === 'slash') {
+      else if (menu.kind === 'slash' && typeof it.toggle === 'boolean') {
+        /* A switch: its name, and its switch at the right, as in Claude Code's command menu; its line is its tooltip. */
+        const track = el('span', `switch-track${it.toggle ? ' on' : ''}`);
+        track.append(el('span', 'switch-thumb'));
+        row.classList.add('menu-switch');
+        row.setAttribute('aria-checked', it.toggle ? 'true' : 'false');
+        row.title = it.description || '';
+        row.append(icon(it.icon || 'symbol-event'), matchName('', it.label || it.name, menu.token.query), track);
+      } else if (menu.kind === 'slash') {
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
-        row.append(matchName('/', it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
+        /* A Codex page names the rows Codex's own panel names by their title (IDE context, Branch chat) so. */
+        const title = CH ? CH.slashTitle(it) : '';
+        row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
         if (CH) CH.slashRow(it, row);
       } else row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
@@ -7462,6 +7764,15 @@
     if (peer) {
       e.preventDefault();
       if (peer.dataset.session) api.postMessage({ type: 'openConversation', sourceId: peer.dataset.source || '', sessionId: peer.dataset.session });
+      return;
+    }
+    /* › on another conversation's message opens the rest of it, and closes it again. */
+    const peerToggle = target.closest('button.peer-toggle');
+    const peerEntry = peerToggle && foldOf.get(peerToggle.closest('.bubble'));
+    if (peerEntry) {
+      peerEntry.peerOpen = !peerEntry.peerOpen;
+      paintPeerFold(peerEntry, peerToggle);
+      paintFold(peerEntry);
       return;
     }
     const sup = target.closest('.sup-badge, .sup-open');

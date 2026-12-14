@@ -13,6 +13,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 const ID = (n) => `01a2cccc-0000-7000-8000-00000000000${n}`;
 
@@ -29,7 +30,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const log = path.join(base, 'requests.jsonl');
     const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
       env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log, FAKE_CODEX_CWDS: JSON.stringify(cwds), ...env } }], env: process.env, home: base });
-    const sent = (method, id) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+    const sent = (method, id) => readJsonLines(log)
       .filter((r) => r.method === method && (!id || (r.params && r.params.threadId === id)));
     return { engine, sent };
   };
@@ -216,7 +217,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const env = { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log, FAKE_CODEX_CWDS: JSON.stringify({ [ID(7)]: from, [ID(8)]: from }) };
     const windowOf = () => remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000,
       engines: { codex: { channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], storageDir: base, codexSettings: () => ({}) } } });
-    const sent = (method, id) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+    const sent = (method, id) => readJsonLines(log)
       .filter((r) => r.method === method && (!id || (r.params && r.params.threadId === id)));
     const one = windowOf();
     const two = windowOf();

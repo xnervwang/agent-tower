@@ -78,6 +78,17 @@ function subscribe(conv, fn) {
   return () => {};
 }
 
+/*
+ * A conversation's history() and, from the moment it answers, its events until took() is called: took() gives them
+ * after the history, for a reader that listens to the conversation only later.
+ */
+async function historyFrom(conv) {
+  const events = await conv.history();
+  const since = [];
+  const off = subscribe(conv, (ev) => since.push(ev));
+  return { events: Array.isArray(events) ? events : [], took: () => { off(); return since.splice(0); } };
+}
+
 function stateOfInfo(info) {
   const s = info && info.status;
   if (s === 'working' || s === 'busy') return 'working';
@@ -220,6 +231,8 @@ function createSessionManager(deps) {
        neither run nor keep the conversation's dot green. */
     if (e.ended.size) out.ended = [...e.ended.values()].map((b) => ({ ...b }));
     if (e.scheduled.length) out.scheduled = e.scheduled.map((x) => ({ ...x }));
+    /* The things its engine's latest pending event says it waits for once its turn is over. */
+    if (e.waits) out.waits = e.waits;
     /* `afterTurn`: the turn is over and the conversation waits for the answer to a question its reply left, which needs
        no turn running and no process kept for it. */
     if (e.state === 'waiting') {
@@ -369,7 +382,8 @@ function createSessionManager(deps) {
           const report = text(ev.summary, MAX_TEXT).trim();
           if (report) {
             keepEnded(e, key, { kind: 'subagent', id: String(ev.childId || ''), title: String(ev.title || '') || (was ? was.title : ''), pid: 0,
-              since: was ? was.since : at, status: ['done', 'failed', 'stopped'].includes(ev.status) ? ev.status : 'done', summary: report, endedAt: at });
+              since: was ? was.since : at, status: ['done', 'failed', 'stopped'].includes(ev.status) ? ev.status : 'done', summary: report, endedAt: at,
+              ...(num(ev.tokens) ? { tokens: num(ev.tokens) } : {}) });
             break;
           }
           if (!had) return;
@@ -382,6 +396,8 @@ function createSessionManager(deps) {
       /* The prompts the conversation scheduled, which the agent map lists (Claude Code's CronCreate prompts: each with
          its id and its prompt); a pending event lists all it waits for, each time that changes. */
       case 'pending': {
+        /* How many things of any kind it waits for, which src/host/unwatched.js counts as watching for it. */
+        e.waits = Array.isArray(ev.items) ? ev.items.length : 0;
         const list = scheduledOf(ev.items);
         if (JSON.stringify(list) === JSON.stringify(e.scheduled)) return;
         e.scheduled = list;
@@ -389,6 +405,7 @@ function createSessionManager(deps) {
       }
       case 'options':
       case 'commands':
+      case 'modelsChanged':
         return;
       default:
         e.lastActiveAt = now();
@@ -408,12 +425,18 @@ function createSessionManager(deps) {
       if (!lock.ok) return { ok: false, pid: lock.pid || 0, error: lock.error || '' };
     }
     let conversation = null;
+    let unsub = null;
     try {
       conversation = await deps.makeConversation({ id });
+      /* Its events from here on: those that come while its info is read are taken once its entry is made, in their
+         order, after what conversation.saved holds. */
+      const early = [];
+      let entry = null;
+      unsub = subscribe(conversation, (ev) => { if (entry) onEvent(entry, ev); else early.push(ev); });
       const info = deps.info ? await deps.info(id, conversation) : conversation;
       if (!info) throw new Error('there is no such conversation');
       const e = {
-        id, conversation, cwd: String(info.cwd || ''), panels: new Set(), asking: new Map(), background: new Map(), ended: new Map(), over: new Set(), scheduled: [], detached: 0,
+        id, conversation, cwd: String(info.cwd || ''), panels: new Set(), asking: new Map(), background: new Map(), ended: new Map(), over: new Set(), scheduled: [], waits: 0, detached: 0,
         state: stateOfInfo(info), waitingTool: toolOfInfo(info), waitingKind: kindOfInfo(info), unseen: wasUnseen(id),
         title: typeof info.title === 'string' ? info.title : '',
         lastUserAt: num(info.lastUserAt), lastReplyAt: num(info.lastReplyAt),
@@ -436,11 +459,14 @@ function createSessionManager(deps) {
         const saved = conversation.saved && Array.isArray(conversation.saved.events) ? conversation.saved.events : [];
         for (const ev of Array.isArray(kept) ? kept : saved) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) onEvent(e, ev);
       }
-      e.unsub = subscribe(conversation, (ev) => onEvent(e, ev));
+      e.unsub = unsub;
       entries.set(id, e);
       fire(id);
+      entry = e;
+      for (const ev of early.splice(0)) onEvent(e, ev);
       return { ok: true, entry: e };
     } catch (err) {
+      try { if (unsub) unsub(); } catch (_) { /* gone */ }
       try { if (conversation && typeof conversation.dispose === 'function') conversation.dispose(); } catch (_) { /* gone */ }
       if (locks) locks.release(id);
       log(`opening ${id} failed: ${(err && err.stack) || err}`);
@@ -554,4 +580,4 @@ function createSessionManager(deps) {
   };
 }
 
-module.exports = { createSessionManager, subscribe, validId, emitter, stateOfInfo, SESSION_ID };
+module.exports = { createSessionManager, subscribe, historyFrom, validId, emitter, stateOfInfo, SESSION_ID };
