@@ -57,6 +57,7 @@
  *                                events anew (after it restarted, or reloaded it for another window): its pages draw
  *                                it again from them
  *   usesHost                     whether the engines run in the conversation host
+ *   hostStarts()                 how many conversation hosts this window started (0 without the host)
  *   dispose()                    Promise; with the host, its conversations go on
  *
  * SessionInfo (normInfo): { id, title, cwd, createdAt, lastActiveAt, status: 'working' | 'waiting' | 'idle',
@@ -190,6 +191,8 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     sessionStore: () => Promise.resolve().then(() => { const b = get(); return typeof b.sessionStore === 'function' ? b.sessionStore() : null; }).catch(() => null),
     dataPaths: () => call('dataPaths'),
     info: () => { try { return made && typeof made.info === 'function' ? made.info() || null : null; } catch (_) { return null; } },
+    /* How many conversation hosts this window started (0 without the host). */
+    hostStarts: () => { try { return made && typeof made.hostStarts === 'function' ? Number(made.hostStarts()) || 0 : 0; } catch (_) { return 0; } },
     session: (id, opts) => call(typeof get().session === 'function' ? 'session' : 'openSession', id, opts || {}),
     /* 'opencode', 'claude' or 'codex', or '' for a conversation the backend has not listed or opened yet. */
     engineOf: (id) => { try { return made && typeof made.engineOf === 'function' ? String(made.engineOf(id) || '') : ''; } catch (_) { return ''; } },
