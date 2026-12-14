@@ -485,7 +485,7 @@
     const ownsOther = (item) => !!item && item.kind === 'other' && item.otherKind === NUDGE_KIND;
     function createOther(entry, item) {
       entry.cxOwn = true;
-      entry.el = el('div', 'cx-nudge tl');
+      entry.el = el('div', 'cx-nudge');
       const meta = el('div', 'meta');
       entry.time = el('span', 'time');
       meta.append(entry.time);
@@ -554,9 +554,11 @@
       box.append(rest);
       return box;
     }
+    /* Give feedback shows while the page has /feedback, which may come after the banner. */
+    const paintFeedback = () => { if (stopBox && stopBox.feedback) stopBox.feedback.hidden = typeof deps.hasCommand === 'function' && !deps.hasCommand('feedback'); };
     function showStop(b) {
       const key = b ? `${b.kind}:${b.item.id}` : '';
-      if (stopBox && stopBox.dataset.key === key) return;
+      if (stopBox && stopBox.dataset.key === key) { paintFeedback(); return; }
       if (stopBox) stopBox.remove();
       stopBox = null;
       deps.form.hidden = false;
@@ -571,20 +573,23 @@
       if (how.inline) desc.append(' ', link('Learn more', how.learn));
       text.append(el('div', 'cx-stop-title', b.item.title || ''), desc);
       const acts = el('div', 'cx-stop-acts');
+      let feedback = null;
       for (const k of how.buttons) {
-        if (k === 'feedback' && typeof deps.hasCommand === 'function' && !deps.hasCommand('feedback')) continue;
         const btn = el('button', k === 'new' ? 'primary' : 'secondary', k === 'feedback' ? 'Give feedback' : k === 'new' ? 'Start new chat' : 'Learn more');
         btn.type = 'button';
         btn.addEventListener('click', () => {
           if (k === 'learn') api.postMessage({ type: 'openLink', href: how.learn });
           else api.postMessage({ type: 'pageCommand', name: k });
         });
+        if (k === 'feedback') feedback = btn;
         acts.append(btn);
       }
       box.append(icon(how.icon), text, acts);
       deps.dock.insertBefore(box, deps.form);
       if (how.closes) deps.form.hidden = true;
       stopBox = box;
+      stopBox.feedback = feedback;
+      paintFeedback();
     }
 
     /* ---- automatic review's rows, folded into Worked for ---- */

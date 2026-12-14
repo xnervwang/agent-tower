@@ -307,6 +307,9 @@
   border-radius: 8px;
   background: var(--vscode-editorWidget-background, var(--vscode-input-background));
 }
+.cx-nudge > .meta {
+  display: none;
+}
 .cx-nudge-head {
   display: flex;
   align-items: center;

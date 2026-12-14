@@ -223,6 +223,15 @@ test('the cybersecurity banner has its link, Give feedback and Learn more, and f
     { type: 'openLink', href: CX.STOP_BANNERS.cyberPolicy.learn }]);
   assert.equal(entries[1].el.classList.contains('cx-in-banner'), true, 'its row folds away');
   assert.equal(form.hidden, false, 'the message box stays');
+  let feedback = true;
+  const late = makePart({ entries: () => entries, hasCommand: () => feedback });
+  feedback = false;
+  late.part.paintTimeline();
+  const fb = () => byText(late.dock.find((c) => c.classList.contains('cx-stop')), 'Give feedback');
+  assert.equal(fb().hidden, true, 'no Give feedback while the page has no /feedback');
+  feedback = true;
+  late.part.paintTimeline();
+  assert.equal(fb().hidden, false, 'and it shows once the page has it');
   entries.push(entryOf({ id: 'u2', kind: 'user' }));
   part.paintTimeline();
   assert.equal(dock.find((c) => c.classList.contains('cx-stop')), null, 'gone after the next message');
@@ -235,7 +244,7 @@ test('the precaution banner takes the message box\'s place, with Start new chat'
   part.paintTimeline();
   const box = dock.find((c) => c.classList.contains('cx-stop'));
   assert.equal(byText(box, 'Chat ended as a precaution') != null, true);
-  assert.equal(byText(box, 'Give feedback'), null);
+  assert.equal(byText(box, 'Give feedback'), null, 'a precaution has no Give feedback');
   assert.equal(form.hidden, true, 'no message box');
   byText(box, 'Start new chat').click();
   byText(box, 'Learn more').listeners.click[0]({ preventDefault() {} });
