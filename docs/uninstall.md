@@ -12,9 +12,7 @@ Agent Tower's uninstall script cannot do this. In a remote window, the script ru
 
 ## Uninstall it
 
-Uninstall Claude Code Plus, Codex Plus and OpenCode Agent Plus first.
-
-Then uninstall Agent Tower in the **Extensions** view.
+Uninstall Agent Tower in the **Extensions** view.
 
 ## What stays on disk
 
@@ -25,6 +23,7 @@ Then uninstall Agent Tower in the **Extensions** view.
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
 | `~/.agent-tower-chat/` | The chat pages' files: the OpenCode work plan plugin and its plans, OpenCode's model list and conversation records, and the locks and window records that keep a conversation open in one window |
 | `~/.agent-tower/` | The background conversation process: copies of its scripts and of Node, its log, and while it runs its socket and state. Stop the process first with **Stop Background Conversations** |
+| `~/.agent-tower/marketplace/` | The files Agent Tower stages for its work plan plugins in Claude Code and Codex |
 | `~/.agent-work-plan/supervisors/` | Once Agent Tower keeps the [supervisors](supervisor.md): who manages whom, their requests in flight and what each supervisor was told |
 | `~/.agent-tower/migrate/supervisors/` | The copy of Claude Code Plus's supervisors that Agent Tower keeps until it takes them over |
 | `~/.agent-tower/backup/plans-<time>/codex/` | The plans of Agent Tower's work plan plugin for Codex, copied there when the plugin is removed from Codex as the last copy of Agent Tower on the machine is uninstalled |
@@ -34,7 +33,7 @@ Then uninstall Agent Tower in the **Extensions** view.
 
 VS Code removes Agent Tower's own storage folder, which holds the icons for the conversation lists, with the extension.
 
-Work plans and the work plan plugin files belong to the extensions that use Agent Tower. See those extensions' handbooks for removal instructions.
+An extension that uses Agent Tower keeps its own work plans. See that extension's handbook to remove them.
 
 When you uninstall Agent Tower, any remaining temporary conversations and any archived conversations waiting for deletion stay in their agent's storage. Nothing deletes them after that.
 

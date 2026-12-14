@@ -1,6 +1,6 @@
 # Agent Tower handbook
 
-What Agent Tower adds to Claude Code Plus, Codex Plus and OpenCode Agent Plus, one chapter for each feature.
+What Agent Tower does, one chapter for each feature.
 
 ## Start here
 
@@ -33,14 +33,3 @@ What Agent Tower adds to Claude Code Plus, Codex Plus and OpenCode Agent Plus, o
 ## For extension authors
 
 - [The protocol](protocol.md): how an extension shows its agent's conversations in Agent Tower
-
-## Shared with the other extensions
-
-Claude Code Plus, Codex Plus and OpenCode Agent Plus install Agent Tower and link here for the parts they share:
-
-- [Work plan](work-plan.md), [Plan bar](plan-bar.md) and [Conversations panel](conversations-panel.md)
-- [Conversations sidebar](conversations.md)
-- [Notifications and the status bar](notifications.md)
-- [Messages between conversations](messages.md)
-- [Skill search](skill-search.md)
-- [Token costs](token-costs.md)

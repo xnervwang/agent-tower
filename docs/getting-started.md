@@ -1,18 +1,16 @@
 # Getting started
 
-Agent Tower gives you a work plan, conversation lists and notifications in Claude Code Plus, Codex Plus and OpenCode Agent Plus. You can run OpenCode, Claude Code and Codex conversations in Agent Tower's own [chat pages](chat.md), which open as editor tabs or in the sidebar.
+Agent Tower is a VS Code extension that runs Claude Code, Codex and OpenCode conversations in its own [chat pages](chat.md). You can start a conversation from the Conversations sidebar and open its chat page as an editor tab or in the sidebar. Use the Work plan view to follow the plan of the conversation in front and the Conversations panel to answer questions from the plan.
 
 ## What you need
 
 - VS Code 1.96 or later on Linux, macOS or Windows.
-- At least one of [Claude Code Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.claude-code-plus), [Codex Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.codex-plus) or [OpenCode Agent Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.opencode-agent-plus), with its agent (Claude Code, Codex or OpenCode). To use only the chat pages, you need Agent Tower and the agent's program (OpenCode, `claude` or `codex`), without the matching Plus extension.
+- The program of each agent you use: OpenCode, `claude` or `codex`.
 - If you use Remote-SSH, install Agent Tower on the remote machine, and the extension that uses it if you have one. They run there.
 
 ## Install
 
-Install one of the three extensions above from the Visual Studio Marketplace or Open VSX. VS Code installs Agent Tower with it.
-
-Agent Tower also has its own pages on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) and [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower). If you install Agent Tower on its own, it starts its chat pages in a trusted workspace, and its [views](#what-you-see-after-installing) list conversations from those pages. In Restricted Mode the views show, and the chat pages wait until you trust the workspace.
+Install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower). In a trusted workspace it starts its chat pages, and its [views](#what-you-see-after-installing) list conversations from those pages. In Restricted Mode the views show, and the chat pages wait until you trust the workspace.
 
 If you install from `.vsix` files, start with Agent Tower, then the extension that uses it. To build a `.vsix` file, follow [the build instructions](../CONTRIBUTING.md).
 
@@ -27,7 +25,7 @@ Agent Tower adds two activity bar icons, a tab in the bottom panel and two statu
 | Bottom panel | The **Conversations** tab, with the Conversations and Answer views | [Conversations panel](conversations-panel.md) |
 | Status bar | `Conversations 2` (running conversations), or `1 conversation needs you` | [Notifications and the status bar](notifications.md) |
 | Status bar | The token mode, for example `All` | [Token costs](token-costs.md) |
-| Above each agent's message box | The plan bar, drawn by that agent's extension | [Plan bar](plan-bar.md) |
+| Above the message box of each chat page | The plan bar | [Plan bar](plan-bar.md) |
 
 On first start, you may see two notices. One asks you to [choose a token mode](token-costs.md#the-first-time). The other asks whether to [raise VS Code's request limit](request-limit.md).
 
@@ -54,7 +52,7 @@ Run **Agent Tower: Show Status** to see the report in the **Agent Tower** output
 
 ## Updates
 
-VS Code updates Agent Tower like any other extension. Agent Tower stays at the same version when you update Claude Code Plus, Codex Plus or OpenCode Agent Plus.
+VS Code updates Agent Tower like any other extension.
 
 Your window keeps running the version of Agent Tower it starts with until you reload it. In a trusted workspace, if your window still runs an older version of Agent Tower, you see this notice once for each newer version installed, with a **Reload Window** button: `Agent Tower <new> is installed. Reload the window once to start it; until then this window runs <old>.`
 
