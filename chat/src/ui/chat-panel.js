@@ -620,7 +620,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('codex-messages.css')}">
 <link rel="stylesheet" href="${media('codex-chrome.css')}">
 </head>
-<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}">
+<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
 <div id="middle">
 <main id="log" aria-live="polite"></main>
 <div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>Ask ${agent} about this project, or tell it what to change.</p><div id="recent" hidden></div></div>

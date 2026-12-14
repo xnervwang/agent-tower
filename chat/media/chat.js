@@ -1335,7 +1335,8 @@
   /* A Codex page's header, menus, meter box and toolbar words (codex-chrome.js). */
   const CH = AGENT === 'Codex' && window.CodexChrome ? window.CodexChrome.create({ api, el, icon, form, showNote, head: () => head, caps: () => caps,
     effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
-    markdown: () => P.conversationMarkdown(ordered.map((e) => e.item), AGENT), addImageFile: (f) => addImageFile(f) }) : null;
+    markdown: () => P.conversationMarkdown(ordered.map((e) => e.item), AGENT), addImageFile: (f) => addImageFile(f),
+    repaintModel: () => { paintModelBtn(!lastModels); if (!modelMenu.hidden) renderEffort(); } }) : null;
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
@@ -5990,7 +5991,8 @@
   function effortNow() {
     const o = (lastOptions || []).find((x) => x && x.id === 'effort');
     const values = o && Array.isArray(o.values) ? o.values.filter((v) => v && typeof v.value === 'string') : [];
-    if (!values.length) return null;
+    /* A model Codex does not list: the effort Codex runs the conversation with (media/codex-chrome.js). */
+    if (!values.length) return CH && models.list.length ? CH.givenEffort(models.list.find((x) => x.id === (modelSel.dataset.current || ''))) : null;
     const value = values.some((v) => v.value === o.value) ? o.value : values[0].value;
     const at = values.find((v) => v.value === value);
     return { values, value, name: (at && (at.name || at.value)) || value, fixed: O.effortFixedNote(o.fixedBy) };
@@ -6798,7 +6800,7 @@
     draftTimer = 0;
     paintMarks();
     tellHeld();
-    api.setState({ ...(api.getState() || {}), draft: input.value, heldLine });
+    api.setState({ ...(api.getState() || {}), draft: input.value, heldLine, draftOf: document.body.dataset.conversation || '' });
     /* The page's state goes with its tab; the window keeps the draft for the next page of the conversation. */
     api.postMessage({ type: 'draftKept', text: input.value });
   }
@@ -7607,7 +7609,9 @@
   });
 
   const saved = api.getState();
-  if (saved && typeof saved.draft === 'string') {
+  /* The sidebar's pages share one saved state: a draft saved there for another conversation is not this one's, and the
+     window keeps it for its own (src/host/kept-drafts.js). */
+  if (saved && typeof saved.draft === 'string' && (!saved.draftOf || saved.draftOf === (document.body.dataset.conversation || ''))) {
     input.value = saved.draft;
     if (typeof saved.heldLine === 'string') heldLine = saved.heldLine;
   }

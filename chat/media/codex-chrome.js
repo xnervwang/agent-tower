@@ -15,7 +15,9 @@
  *                  comes from, this conversation's tokens, what the work plan has added, and "Click to compact now."
  *   the box        the placeholder Codex writes, the plan switch only while plan mode is on, the approval mode's menu
  *                  with its question and Learn more, Work locally over the box, the IDE context switch's two-line hover,
- *                  the model named as "5.5 Medium" with the effort on a slider, Ctrl+Shift+M for the model popup
+ *                  the model named as "5.5 Medium" with the effort on a slider, Ctrl+Shift+M for the model popup; a
+ *                  model Codex does not list named "Custom Medium" after the effort Codex runs the conversation with,
+ *                  which the host sends ('cxChromeEffort'), and that effort on the slider
  *   the info box   Thread first, before the title
  *   slash menu     Compact says how full the context is, Branch chat and MCP open their own lists
  *
@@ -50,6 +52,21 @@
   }
   /* The model pill's two words: the model, then the effort's name ('' without one). */
   const modelWords = (id, known, effort) => ({ model: modelShort(id, known), effort: effort ? effortName(effort) : '' });
+
+  /* The efforts Codex's composer offers a model it does not list, and of those the ones its slider shows by default. */
+  const GIVEN_EFFORTS = Object.freeze(['minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
+  const SHOWN_EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh']);
+  /* The effort of a model Codex does not list, as the page's effort option ({ values, value, name, fixed, given }), from
+     the one Codex runs the conversation with: one of GIVEN_EFFORTS as it is, another as Medium, which Codex's composer
+     falls back on; the slider has SHOWN_EFFORTS and that one. Null for a listed model, or with no effort. The
+     conversation's options have no effort to set, so a pick on its slider goes to the host as 'cxChromeEffortPick'. */
+  function givenOption(effort, known) {
+    const e = typeof effort === 'string' ? effort.trim().toLowerCase() : '';
+    if (known || !e) return null;
+    const value = GIVEN_EFFORTS.includes(e) ? e : 'medium';
+    const values = GIVEN_EFFORTS.filter((v) => SHOWN_EFFORTS.includes(v) || v === value).map((v) => ({ value: v, name: effortName(v) }));
+    return { values, value, name: effortName(value), fixed: '', given: true };
+  }
 
   /* What sets the compaction point, in the words of the meter's own box (context-ring.js). */
   const sourceOf = (key) => { const r = ringOf(); return ((r && r.SOURCES) || { limit: 'model_auto_compact_token_limit in config.toml', window: "90% of the model's full window" })[key] || ''; };
@@ -470,12 +487,22 @@
         b.style.left = e.values.length > 1 ? `${(100 * i) / (e.values.length - 1)}%` : '50%';
         track.append(b);
       });
+      const pick = (value) => api.postMessage(e.given ? { type: 'cxChromeEffortPick', value } : { type: 'setOption', id: 'effort', value });
       track.addEventListener('keydown', (k) => {
         if (k.key !== 'ArrowLeft' && k.key !== 'ArrowRight') return;
         k.preventDefault();
         const next = e.values[Math.max(0, Math.min(e.values.length - 1, at + (k.key === 'ArrowRight' ? 1 : -1)))];
-        if (next && next.value !== e.value) api.postMessage({ type: 'setOption', id: 'effort', value: next.value });
+        if (next && next.value !== e.value) pick(next.value);
       });
+      /* A stop of an effort Codex gives is picked here, before the page's own handler, which sets only listed options. */
+      if (e.given) {
+        track.addEventListener('click', (c) => {
+          const b = c.target && c.target.closest ? c.target.closest('.cx-effort-stop') : null;
+          if (!b) return;
+          c.stopPropagation();
+          if (b.dataset.effort !== e.value) pick(b.dataset.effort);
+        });
+      }
       box.classList.add('cx-effort');
       box.replaceChildren(top, track);
       return true;
@@ -488,10 +515,15 @@
       }
     });
 
+    /* ---- the effort Codex gives a model it does not list ---- */
+    let given = '';
+    const givenEffort = (known) => givenOption(given, known);
+
     /* ---- the meter ---- */
     function fillCtxBox(box, plan) {
       const h = deps.head();
-      const m = meterModel(h, { effort: deps.effort(), plan, compact: deps.caps().compact === true });
+      /* The box's head names the effort as Codex runs it, which the pill may name otherwise. */
+      const m = meterModel(h, { effort: deps.effort() || given, plan, compact: deps.caps().compact === true });
       box.classList.toggle('cx-meter', !!m);
       if (!m) return false;
       const out = [];
@@ -566,7 +598,12 @@
 
     /* ---- what the host sends ---- */
     function onMessage(m) {
-      if (m.type === 'cxChromeCopied') deps.showNote('Copied');
+      if (m.type === 'cxChromeEffort') {
+        const e = typeof m.effort === 'string' ? m.effort.slice(0, 40) : '';
+        if (e === given) return;
+        given = e;
+        if (typeof deps.repaintModel === 'function') deps.repaintModel();
+      } else if (m.type === 'cxChromeCopied') deps.showNote('Copied');
       else if (m.type === 'cxChromePicked') {
         const paths = Array.isArray(m.paths) ? m.paths.filter((p) => typeof p === 'string' && p) : [];
         if (paths.length) api.postMessage({ type: 'dropFiles', paths });
@@ -604,7 +641,7 @@
     }
 
     return {
-      paint, paintModel, paintEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick,
+      paint, paintModel, paintEffort, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick,
       placeholder: (o) => placeholderOf(o),
       pickFiles: () => api.postMessage({ type: 'cxChromePick' }),
       handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')),
@@ -613,6 +650,6 @@
     };
   }
 
-  return { EFFORT_NAMES, effortName, modelShort, modelWords, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS,
+  return { EFFORT_NAMES, effortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS,
     placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, compactDescription, SUBMENUS, create };
 }));

@@ -441,7 +441,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       const seq = Number(msg.seq) || 0;
       /* The page has loaded: what the sign-in and the model offer is read, and sent to it. */
       if (msg.type === 'codexReady') {
-        follow(); readOffers(); upgradeOf = undefined; readUpgrade();
+        follow(); readOffers(); upgradeOf = undefined; readUpgrade(); chrome.ready();
         say({ type: 'codexNudge', off: nudgeOff() });
         readDenials();
         return true;
@@ -481,6 +481,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (off) { try { off.dispose(); } catch (_) { /* gone */ } off = null; }
       if (offAccount) { try { offAccount.dispose(); } catch (_) { /* gone */ } offAccount = null; }
       if (offConv) { try { offConv(); } catch (_) { /* gone */ } offConv = null; }
+      chrome.dispose();
     },
   };
 }
