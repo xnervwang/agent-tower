@@ -5668,7 +5668,9 @@
       if (!items.length) { closeMenu(); return; }
       const keep = menu && menu.kind === 'slash' && menu.items[menu.index];
       const index = keep ? Math.max(0, items.findIndex((x) => x.name === keep.name && x.page === keep.page)) : 0;
-      menu = { kind: 'slash', items, index, token: slash };
+      /* A highlight the user moved holds while the words typed stay the same (C.slashEnter). */
+      const moved = !!(keep && menu.moved && menu.token.query === slash.query);
+      menu = { kind: 'slash', items, index, token: slash, moved };
       renderMenu();
       return;
     }
@@ -5913,6 +5915,7 @@
         e.preventDefault();
         const n = menu.items.length;
         menu.index = (menu.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+        menu.moved = true;
         renderMenu();
         return;
       }
@@ -5925,6 +5928,12 @@
     const act = C.enterAction({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, composing, menu: !!(menu && menu.items.length), ctrlEnter: composerSet.ctrlEnter });
     if (act === 'accept') {
       e.preventDefault();
+      if (menu.kind === 'slash' && e.key === 'Enter') {
+        const how = C.slashEnter({ items: menu.items, index: menu.index, query: menu.token.query, moved: menu.moved });
+        if (how.send) { closeMenu(); submit(); return; }
+        accept(how.pick);
+        return;
+      }
       accept(menu.index);
       return;
     }

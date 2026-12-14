@@ -42,6 +42,18 @@
     return [...filterCommands(own, query).map((c) => ({ ...c, page: true })), ...filterCommands(agent, query).map((c) => ({ ...c, page: false }))];
   }
 
+  /* What Enter does with the slash menu open, as in Claude Code's panel: `{ pick }`, the item to take, when the user
+     moved the highlight to it (`moved`) or typed the whole name of one of the page's own commands (`page`), which run
+     here; else `{ send: true }`, the text goes as typed, an agent's command named in full included. So a name the menu
+     only matches by part, or by its description, does not run another command. */
+  function slashEnter({ items, index, query, moved }) {
+    const list = Array.isArray(items) ? items : [];
+    if (moved && list[index]) return { pick: index };
+    const q = String(query || '').toLowerCase();
+    const exact = q ? list.findIndex((c) => c && c.page && typeof c.name === 'string' && c.name.toLowerCase() === q) : -1;
+    return exact >= 0 ? { pick: exact } : { send: true };
+  }
+
   /* A file reference being typed: `@` at the start or after a space, then no space up to the caret. */
   function atToken(text, caret) {
     const t = String(text || '');
@@ -515,6 +527,6 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
+  return { slashToken, filterCommands, slashItems, slashEnter, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
     mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox };
 }));
