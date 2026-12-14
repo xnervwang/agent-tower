@@ -66,6 +66,7 @@ const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
 const { createChoices } = require('./choices');
 const retention = require('./retention');
+const { follow } = require('./follow');
 
 const LIST_MAX = 200;
 const MODELS_FILE = 'claude-models.json';
@@ -102,8 +103,10 @@ function createEngine(ctx = {}) {
      conversation waits for it before it starts (processes.js). */
   const processes = ctx.processes || createProcesses({ dir: ctx.storageDir, log });
   let found = null;
+  /* What each conversation left running outside its program: its end notices and its Detached sessions row (follow.js). */
+  const followers = new Map();
   /* The engine's part of Account & usage (account.js). */
-  const account = createAccount({ channels, env });
+  const account =createAccount({ channels, env, extraRows: (id) => (followers.has(id) ? followers.get(id).rows() : []) });
   if (typeof ctx.onDidChangeChannels === 'function') {
     try { ctx.onDidChangeChannels(() => account.changed()); } catch (_) { /* no change events */ }
   }
@@ -240,6 +243,7 @@ function createEngine(ctx = {}) {
       if (ev.type === 'turnEnd' || ev.type === 'title') changed({ sessionId: c.id });
     });
     account.track(c);
+    follow(c, { followers, ctx, log, onRows: () => account.changed() });
   };
 
   /*

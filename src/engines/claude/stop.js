@@ -31,12 +31,21 @@
  * only once its record (~/.claude/jobs/<id>/state.json) says it has ended, read again for up to STOP_WAIT_MS. The
  * command runs with the conversation's environment, so that it reads the same Claude Code folder (CLAUDE_CONFIG_DIR).
  * `claude stop` waits up to 10 seconds for the daemon to confirm, so it is given RUN_MS.
+ *
+ * A command the conversation left detached and a `claude -p` worker it started (left-running.js) are signalled from
+ * here (stopProcess()), on Linux, once the process is found to be the same one: its start time must still be the one the
+ * scan read, and a worker's session record (sessions/<pid>.json), read again, must still give the worker's session id
+ * and that start time as procStart. A detached command that leads a process group (setsid) is ended with its group,
+ * any other with the processes under it: SIGTERM, then SIGKILL to what is still there GRACE_MS later. A worker gets
+ * SIGTERM, its group when it leads one, as Claude Code Plus stops one. This process, its ancestors and its process group
+ * are never signalled. It counts as stopped once the process is gone, read again for up to STOP_WAIT_MS.
  */
 const childProcess = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { cleanEnv, extensionPrograms } = require('./launch');
 const { startOf, sameStart } = require('./processes');
+const { statNow } = require('./left-running');
 
 const STOP_WAIT_MS = 5000;
 const POLL_MS = 100;
@@ -198,6 +207,71 @@ async function stopSession({ jobId, home, env = process.env, programs = extensio
   return { ok: false, program, said: `claude stop said it stopped the session, but its record still says ${(rec && rec.state) || 'nothing'}.` };
 }
 
+const GRACE_MS = 3000;
+const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/* The pids under `pid` in `proc`, at most MAX_UNDER of them. */
+const MAX_UNDER = 2000;
+function under(pid, proc) {
+  const kids = new Map();
+  let names = [];
+  try { names = fs.readdirSync(proc).filter((n) => /^\d+$/.test(n)); } catch (_) { return []; }
+  for (const n of names) {
+    const st = statNow(n, proc);
+    if (!st) continue;
+    if (!kids.has(st.ppid)) kids.set(st.ppid, []);
+    kids.get(st.ppid).push(Number(n));
+  }
+  const out = [], stack = [pid];
+  while (stack.length && out.length < MAX_UNDER) for (const k of kids.get(stack.pop()) || []) { out.push(k); stack.push(k); }
+  return out;
+}
+
+/*
+ * Stops `what`, a detached command or a worker as background.js stoppable() gives it ({ kind: 'detached', pid, start,
+ * group } or { kind: 'worker', pid, start, sessionId, home }). `kill`, `proc`, `self`, `platform` and the waits are for
+ * the checks. Promise of { ok, said }.
+ */
+async function stopProcess(what, { proc = '/proc', kill = (pid, sig) => process.kill(pid, sig), self = process.pid, platform = process.platform,
+  waitMs = STOP_WAIT_MS, graceMs = GRACE_MS, pollMs = POLL_MS, wait = sleep } = {}) {
+  const w = what && typeof what === 'object' ? what : {};
+  const pid = Number(w.pid) || 0;
+  if (platform !== 'linux') return { ok: false, said: 'This cannot be stopped from here.' };
+  if (!(pid > 1)) return { ok: false, said: 'This is not a process that can be stopped.' };
+  const same = () => { const st = statNow(pid, proc); return !!st && st.state !== 'Z' && String(st.start) === String(w.start); };
+  if (!same()) return { ok: false, said: ENDED };
+  /* This process and its ancestors, and its process group, are never signalled. */
+  const mine = new Set([self]);
+  for (let p = (statNow(self, proc) || {}).ppid, hops = 0; p > 1 && hops < 64 && !mine.has(p); hops++) { mine.add(p); p = (statNow(p, proc) || {}).ppid; }
+  const ownGroup = (statNow(self, proc) || {}).pgrp;
+  if (mine.has(pid)) return { ok: false, said: 'That is this extension\'s own process; it is not stopped.' };
+  const st = statNow(pid, proc);
+  const leads = !!st && st.pgrp === pid && ownGroup !== pid;
+  let targets;
+  if (w.kind === 'worker') {
+    let rec = null;
+    try { rec = JSON.parse(fs.readFileSync(path.join(String(w.home || ''), 'sessions', `${pid}.json`), 'utf8')); } catch (_) { rec = null; }
+    if (!rec || !SESSION.test(String(rec.sessionId || '')) || String(rec.sessionId).toLowerCase() !== String(w.sessionId || '').toLowerCase()) return { ok: false, said: ENDED };
+    if (!rec.procStart || String(rec.procStart) !== String(st.start)) {
+      return { ok: false, said: rec.procStart ? ENDED : 'Its process cannot be told from a later one with the same pid, so it is not stopped.' };
+    }
+    targets = leads ? [-pid] : [pid];
+  } else if (w.kind === 'detached') {
+    targets = leads ? [-pid] : [pid, ...under(pid, proc).filter((p) => !mine.has(p))];
+  } else return { ok: false, said: 'This cannot be stopped from here.' };
+  const send = (sig) => {
+    let sent = 0;
+    for (const t of targets) { try { kill(t, sig); sent++; } catch (_) { /* gone, or not ours */ } }
+    return sent;
+  };
+  if (!send('SIGTERM')) return same() ? { ok: false, said: 'It could not be sent a signal.' } : { ok: true, said: '' };
+  let waited = 0;
+  for (; same() && waited < graceMs; waited += pollMs) await wait(pollMs);
+  if (same() && w.kind === 'detached') send('SIGKILL');
+  for (; same() && waited < graceMs + waitMs; waited += pollMs) await wait(pollMs);
+  return same() ? { ok: false, said: 'It was sent SIGTERM and still runs.' } : { ok: true, said: '' };
+}
+
 /*
  * Stops item `id` of a conversation, an id its `background` or `subagent` events gave. deps:
  *   find(id)       background.js stoppable(): what stopping `id` stops, or null
@@ -217,7 +291,12 @@ async function stopWork(id, deps = {}) {
     const r = await stopSession({ ...deps, jobId: what.jobId });
     return { ok: r.ok, said: r.said };
   }
+  if (what.kind === 'detached' || what.kind === 'worker') {
+    const r = await stopProcess(what, deps);
+    if (r.ok && typeof what.done === 'function') { try { what.done(); } catch (_) { /* heard */ } }
+    return r;
+  }
   return { ok: false, said: 'This cannot be stopped from here.' };
 }
 
-module.exports = { stopWork, stopTask, stopSession, sessionProgram, jobRecord, isNative, runFile, STOP_WAIT_MS, RUN_MS };
+module.exports = { stopWork, stopTask, stopSession, stopProcess, sessionProgram, jobRecord, isNative, runFile, STOP_WAIT_MS, RUN_MS, GRACE_MS };
