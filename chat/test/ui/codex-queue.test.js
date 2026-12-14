@@ -1,0 +1,137 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for Codex's own queue on the chat page, as Codex's page has it: the view model keeps the queue the engine's
+ * `queue` events give and none of its own for a Codex conversation; the page draws a row per queued message with Steer,
+ * Edit message, Delete and Turn off queueing, the line after a stop with Resume, and sends a message with the other
+ * follow-up behaviour on the key that reverses it; the panel takes those buttons to the conversation and asks first
+ * when a message is sent while the queue waits after a stop. The events are made up in the engine's shapes.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('../../src/ui/view-model.js');
+const T = require('../../media/codex-turn.js');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+async function until(ok) { for (let i = 0; i < 100 && !ok(); i++) await settle(); }
+
+test('a Codex conversation shows Codex\'s queue and none of its own', () => {
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+  s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: 1 });
+  s = vm.reduce(s, { type: 'ui.queued', text: 'next' });
+  assert.deepEqual(vm.head(s).queued, [], 'the page\'s own copy would show it twice');
+  s = vm.reduce(s, { type: 'queue', items: [{ id: 'q1', text: 'next', mine: true }, { id: 'q2', text: '', attachments: [{ kind: 'image', name: 'shot.png' }], mine: false }, { text: 'no id' }] });
+  assert.deepEqual(vm.head(s).agentQueue, { items: [{ id: 'q1', text: 'next', mine: true }, { id: 'q2', text: '', mine: false, attachments: [{ kind: 'image', name: 'shot.png' }] }], paused: false });
+  s = vm.reduce(s, { type: 'queue', items: [{ id: 'q1', text: 'next' }], paused: 'interrupted' });
+  assert.equal(vm.head(s).agentQueue.paused, true);
+  s = vm.reduce(s, { type: 'queue', items: [] });
+  assert.equal(vm.head(s).agentQueue, null, 'empty and not paused, nothing to draw');
+  let o = vm.reduce(vm.initialState(), { type: 'turnStart', turnId: 't1', at: 1 });
+  o = vm.reduce(o, { type: 'ui.queued', text: 'next' });
+  assert.equal(vm.head(o).queued.length, 1, 'the other agents keep the page\'s own queue');
+});
+
+test('the key that does the other follow-up behaviour, only while a turn runs in a conversation with Codex\'s queue', () => {
+  const on = { running: true, queue: true };
+  assert.equal(T.reverseKey({ key: 'Enter', ctrlKey: true }, on), true, 'Ctrl+Enter where Enter sends');
+  assert.equal(T.reverseKey({ key: 'Enter', metaKey: true }, on), true);
+  assert.equal(T.reverseKey({ key: 'Enter', ctrlKey: true, shiftKey: true }, { ...on, ctrlEnter: true }), true, 'Ctrl+Shift+Enter where Ctrl+Enter sends');
+  assert.equal(T.reverseKey({ key: 'Enter', ctrlKey: true }, { ...on, ctrlEnter: true }), false, 'that one sends as set');
+  assert.equal(T.reverseKey({ key: 'Enter' }, on), false);
+  assert.equal(T.reverseKey({ key: 'Enter', ctrlKey: true }, { ...on, running: false }), false, 'not while idle');
+  assert.equal(T.reverseKey({ key: 'Enter', ctrlKey: true }, { ...on, queue: false }), false, 'nor for another agent');
+  assert.equal(T.reverseKey({ key: 'Enter', ctrlKey: true, isComposing: true }, on), false);
+  assert.match(PAGE, /T\.reverseKey\(e, \{ ctrlEnter: composerSet\.ctrlEnter, running: !!head && head\.status !== 'idle', queue: caps\.queue \}\)\) \{\n\s*e\.preventDefault\(\);\n\s*submit\(\{ reverse: true \}\);/);
+  assert.match(PAGE, /if \(how && how\.reverse === true\) msg\.reverse = true;/);
+});
+
+test('the page draws Codex\'s queue with its buttons, the paused line with Resume, and steers the first on an empty box', () => {
+  assert.deepEqual([T.QUEUE_WORDS.paused, T.QUEUE_WORDS.resume, T.QUEUE_WORDS.edit, T.QUEUE_WORDS.turnOff, T.QUEUE_WORDS.steer],
+    ['Queue paused because you interrupted', 'Resume', 'Edit message', 'Turn off queueing', 'Submit without interrupting the model']);
+  for (const action of ['steer', 'delete', 'resume', 'turnOff']) assert.ok(PAGE.includes(`action: '${action}'`), action);
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'queueAction', action: 'edit', id: it\.id, text: box\.value \}\)/);
+  assert.match(PAGE, /agentQueueNow = caps\.queue && h\.agentQueue \? h\.agentQueue : null;/);
+  assert.match(PAGE, /if \(caps\.queue && head && head\.status !== 'idle' && agentQueueNow && agentQueueNow\.items\.length && !agentQueueNow\.paused\) api\.postMessage\(\{ type: 'queueAction', action: 'steer' \}\);/);
+  assert.match(CSS, /\.chip-act \{[^}]*border-radius: 6px;/);
+});
+
+function codexConv(extra = {}) {
+  const c = createFakeConversation({ turns: [] });
+  c.engine = 'codex';
+  c.calls = [];
+  c.sent = [];
+  c.send = async (text, x) => { c.sent.push([text, x]); };
+  c.queued = () => ({ items: [] });
+  c.unqueue = async (id) => { c.calls.push(['unqueue', id]); return { text: 'the words back', images: [], files: [] }; };
+  c.editQueued = async (id, text) => { c.calls.push(['editQueued', id, text]); return true; };
+  c.steerQueued = async (id) => { c.calls.push(['steerQueued', id]); return true; };
+  c.resumeQueue = async () => { c.calls.push(['resumeQueue']); return true; };
+  c.clearQueue = async () => { c.calls.push(['clearQueue']); return 1; };
+  return Object.assign(c, extra);
+}
+
+test('the panel takes the queue\'s buttons to the conversation, and Turn off queueing sets the setting', async () => {
+  const vscode = createFakeVscode();
+  const updated = [];
+  vscode.workspace.getConfiguration = (section) => ({ get: (k, d) => d, update: async (k, v) => { updated.push([section, k, v]); } });
+  const panel = createFakePanel();
+  const conv = codexConv();
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond: () => {} });
+  try {
+    panel.fromPage({ type: 'ready' });
+    await settle();
+    assert.equal(panel.posted.filter((m) => m.type === 'caps').pop().queue, true);
+    conv.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    conv.emit({ type: 'queue', items: [{ id: 'q1', text: 'first', mine: true }, { id: 'q2', text: 'second', mine: true }] });
+    panel.fromPage({ type: 'queueAction', action: 'steer' });
+    panel.fromPage({ type: 'queueAction', action: 'steer', id: 'q2' });
+    panel.fromPage({ type: 'queueAction', action: 'edit', id: 'q1', text: 'first, better' });
+    panel.fromPage({ type: 'queueAction', action: 'delete', id: 'q1' });
+    panel.fromPage({ type: 'queueAction', action: 'resume' });
+    panel.fromPage({ type: 'queueAction', action: 'turnOff' });
+    await until(() => conv.calls.length >= 5 && updated.length);
+    assert.deepEqual(conv.calls, [['steerQueued', 'q1'], ['steerQueued', 'q2'], ['editQueued', 'q1', 'first, better'], ['unqueue', 'q1'], ['resumeQueue']]);
+    assert.deepEqual(updated, [['agentTower.chat', 'codex.followUpQueueMode', 'steer']]);
+    await until(() => panel.posted.some((m) => m.type === 'draft'));
+    assert.equal(panel.posted.filter((m) => m.type === 'draft').pop().text, 'the words back', 'a deleted message\'s words come back to the box');
+    panel.fromPage({ type: 'send', text: 'now', reverse: true });
+    await until(() => conv.sent.length);
+    assert.equal(conv.sent[0][1].followUp, 'steer', 'the other one of the setting, queue');
+  } finally { chat.dispose(); }
+});
+
+test('a message sent while the queue waits after a stop asks first: Clear queue, Send message, or keep it', async () => {
+  const vscode = createFakeVscode();
+  const picks = ['Clear queue', 'Send message', undefined];
+  const asked = [];
+  vscode.window.showWarningMessage = async (title, opts, ...buttons) => { asked.push([title, buttons]); return picks.shift(); };
+  const panel = createFakePanel();
+  const conv = codexConv();
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond: () => {} });
+  try {
+    panel.fromPage({ type: 'ready' });
+    conv.emit({ type: 'queue', items: [{ id: 'q1', text: 'waiting' }], paused: 'interrupted' });
+    await settle();
+    panel.fromPage({ type: 'send', text: 'one' });
+    await until(() => conv.sent.length === 1);
+    assert.deepEqual(conv.calls, [['clearQueue']]);
+    panel.fromPage({ type: 'send', text: 'two' });
+    await until(() => conv.sent.length === 2);
+    panel.fromPage({ type: 'send', text: 'three' });
+    await until(() => panel.posted.some((m) => m.type === 'draft'));
+    assert.deepEqual(conv.sent.map((x) => x[0]), ['one', 'two']);
+    assert.equal(panel.posted.filter((m) => m.type === 'draft').pop().text, 'three', 'kept in the box');
+    assert.deepEqual(asked[0], ['Send message?', ['Clear queue', 'Send message']]);
+  } finally { chat.dispose(); }
+});

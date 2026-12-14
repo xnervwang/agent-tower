@@ -2512,6 +2512,56 @@ body.vscode-light .rail-btn {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A message in Codex's own queue (chat.js paintAgentQueue): its words, then Steer, Edit message, Delete and a …. */
+.chip.chip-queue {
+  align-items: center;
+}
+.chip-queue .chip-text {
+  flex: 1 1 auto;
+}
+.chip-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.chip-act:hover, .chip-act:focus-visible {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground, var(--pill));
+}
+.chip-act .codicon {
+  font-size: 14px;
+}
+.chip-edit {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 4px;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-focusBorder);
+  border-radius: 6px;
+}
+.queue-paused {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.queue-paused-text {
+  flex: 1 1 auto;
+}
+.queue-resume {
+  padding: 0 8px;
+  line-height: 20px;
+}
 .chip.chip-sup {
   background: var(--sup-bg);
   box-shadow: inset 3px 0 0 var(--sup);

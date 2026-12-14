@@ -3910,7 +3910,89 @@
   }
 
   let queuedNow = [];
+  /* Codex's own queue (head.agentQueue), as Codex's page draws it: a row per message with Steer, Edit message, Delete and
+     a … with Turn off queueing, and after a stop the line saying the queue waits, with Resume. */
+  let agentQueueNow = null;
+  let queueEditing = '';
+  function queueButton(cls, name, title, run) {
+    const b = el('button', `chip-act ${cls}`);
+    b.type = 'button';
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    b.append(icon(name));
+    b.addEventListener('click', (e) => { e.stopPropagation(); run(b); });
+    return b;
+  }
+  function paintAgentQueue(q) {
+    const W = T.QUEUE_WORDS;
+    const rows = [];
+    if (q.paused) {
+      const line = el('div', 'queue-paused');
+      const resume = el('button', 'secondary queue-resume', W.resume);
+      resume.type = 'button';
+      resume.addEventListener('click', () => api.postMessage({ type: 'queueAction', action: 'resume' }));
+      line.append(icon('debug-pause'), el('span', 'queue-paused-text', W.paused), resume);
+      rows.push(line);
+    }
+    for (const it of q.items) {
+      const row = el('div', 'chip chip-queue');
+      row.dataset.queue = it.id;
+      row.append(el('span', 'chip-label', W.label));
+      if (queueEditing === it.id) {
+        const box = el('input', 'chip-edit');
+        box.type = 'text';
+        box.value = it.text;
+        box.setAttribute('aria-label', W.edit);
+        box.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); queueEditing = ''; if (box.value.trim()) api.postMessage({ type: 'queueAction', action: 'edit', id: it.id, text: box.value }); paintAgentQueue(agentQueueNow || q); }
+          else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); queueEditing = ''; paintAgentQueue(agentQueueNow || q); input.focus(); }
+        });
+        row.append(box);
+        setTimeout(() => { if (box.isConnected) { box.focus(); box.select(); } }, 0);
+      } else {
+        const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
+        const text = el('span', 'chip-text', words);
+        text.title = words;
+        row.append(text);
+      }
+      row.append(
+        queueButton('queue-steer', 'arrow-up', `Steer: ${W.steer}`, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
+        queueButton('queue-edit', 'edit', W.edit, () => { queueEditing = it.id; paintAgentQueue(agentQueueNow || q); }),
+        queueButton('queue-remove', 'trash', W.remove, () => api.postMessage({ type: 'queueAction', action: 'delete', id: it.id })),
+        queueButton('queue-more', 'ellipsis', W.more, (b) => openQueueMenu(b)));
+      rows.push(row);
+    }
+    queuedEl.replaceChildren(...rows);
+  }
+  /* The … of a queued message: Turn off queueing, so that later messages join the turn in progress. */
+  let queueMenu = null;
+  function openQueueMenu(btn) {
+    if (!queueMenu) {
+      queueMenu = el('div', 'copy-menu queue-menu');
+      queueMenu.setAttribute('role', 'menu');
+      const off = el('button', 'menu-item', '');
+      off.type = 'button';
+      off.setAttribute('role', 'menuitem');
+      off.append(icon('debug-step-over'), el('span', 'menu-name', T.QUEUE_WORDS.turnOff));
+      off.title = 'Messages sent while Codex works join the turn in progress (agentTower.chat.codex.followUpQueueMode: steer)';
+      off.addEventListener('click', (e) => { e.stopPropagation(); queueMenu.hidden = true; api.postMessage({ type: 'queueAction', action: 'turnOff' }); });
+      queueMenu.append(off);
+      document.body.append(queueMenu);
+      document.addEventListener('mousedown', (e) => { if (!queueMenu.hidden && !queueMenu.contains(e.target)) queueMenu.hidden = true; }, true);
+      window.addEventListener('keydown', (e) => { if (!queueMenu.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); queueMenu.hidden = true; } }, true);
+    }
+    queueMenu.hidden = false;
+    const at = btn.getBoundingClientRect();
+    queueMenu.style.left = `${Math.max(8, Math.min(at.right - queueMenu.offsetWidth, window.innerWidth - queueMenu.offsetWidth - 8))}px`;
+    queueMenu.style.top = `${Math.max(8, at.top - queueMenu.offsetHeight - 4)}px`;
+  }
   function paintQueued(h) {
+    agentQueueNow = caps.queue && h.agentQueue ? h.agentQueue : null;
+    if (caps.queue) {
+      const key = JSON.stringify([agentQueueNow, queueEditing]);
+      if (key !== paintQueued.key) { paintQueued.key = key; if (agentQueueNow) paintAgentQueue(agentQueueNow); else queuedEl.replaceChildren(); }
+      if (agentQueueNow) return;
+    }
     queuedNow = h.queued || [];
     queuedEl.replaceChildren(...(h.queued || []).map((q) => {
       const row = el('div', q.supervisor ? 'chip chip-sup' : q.sender ? 'chip chip-peer' : 'chip');
@@ -5397,9 +5479,13 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) draftNow(); });
   window.addEventListener('pagehide', draftNow);
 
-  function submit() {
+  function submit(how) {
     const text = input.value;
-    if (!text.trim() && !attached()) return;
+    if (!text.trim() && !attached()) {
+      /* With the box empty, Codex's own page steers the first message of its queue into the turn in progress. */
+      if (caps.queue && head && head.status !== 'idle' && agentQueueNow && agentQueueNow.items.length && !agentQueueNow.paused) api.postMessage({ type: 'queueAction', action: 'steer' });
+      return;
+    }
     /* A page command typed with its words (/goal <objective>) goes to the host, not to the agent. */
     const typedCommand = X.typedPageCommand(text, hostCommands, commands);
     if (typedCommand) {
@@ -5411,6 +5497,7 @@
       return;
     }
     const msg = { type: 'send', text };
+    if (how && how.reverse === true) msg.reverse = true;
     const named = C.filesInText(text, picked);
     const files = named.filter((f) => !f.startLine).map((f) => ({ path: f.path, name: f.name }));
     const ranges = named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine }));
@@ -5443,6 +5530,11 @@
         renderMenu();
         return;
       }
+    }
+    if (!(menu && menu.items.length) && T.reverseKey(e, { ctrlEnter: composerSet.ctrlEnter, running: !!head && head.status !== 'idle', queue: caps.queue })) {
+      e.preventDefault();
+      submit({ reverse: true });
+      return;
     }
     const act = C.enterAction({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, composing, menu: !!(menu && menu.items.length), ctrlEnter: composerSet.ctrlEnter });
     if (act === 'accept') {
@@ -5950,8 +6042,9 @@
       const imagesWere = caps.replyImages;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
-        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true };
+        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
+      if (head) paintQueued(head);
       for (const e of nodes.values()) if (e.plan) paintPlan(e);
       /* agentTower.chat.replyImages changed: the replies drawn so far show their images, or their words and paths. */
       if (imagesWere !== caps.replyImages) for (const e of nodes.values()) if (e.body && typeof e.rendered === 'string') scheduleRender(e);

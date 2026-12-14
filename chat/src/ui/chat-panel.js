@@ -183,6 +183,9 @@ const CHILD_FLUSH_MS = 200;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
+/* Codex's page's words when a message is sent while its queue waits after the user stopped a turn. */
+const PAUSED_ASK = Object.freeze({ title: 'Send message?', detail: 'The queue is paused because you interrupted. Clear the queued messages first, or send this message and keep them queued.',
+  clear: 'Clear queue', send: 'Send message' });
 /* How often the agent map asks an engine in the conversation host for its goal and wake-ups again, besides when they
    change. */
 const MAP_ASK_MS = 5000;
@@ -816,6 +819,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     const figures = items.filter((it) => it.kind === 'figures').pop();
     this.state = {
       ...vm.initialState(), seq: items.length, qseq: this.state.qseq, title: this.state.title, model: this.state.model, engine: this.state.engine,
+      agentQueue: this.state.agentQueue || null,
       items, diffs, diffOrder, children: this.state.children, lastAt: typeof last === 'number' ? last : 0,
       others: Object.fromEntries(Object.entries(this.state.others || {}).filter(([, id]) => Number(String(id).slice(1)) <= items.length)),
       contextUsed: figures && figures.contextUsed > 0 ? figures.contextUsed : 0,
@@ -1024,7 +1028,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
       detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function',
       implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch,
-      cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd });
+      cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd, queue: this.takesQueue() });
     this.postIdeContext();
   }
 
@@ -1325,6 +1329,20 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (this.readOnly) break;
         const text = String(msg.text || '');
         const extra = this.extraOf(msg);
+        /* The key that does the other one of the follow-up behaviour (agentTower.chat.codex.followUpQueueMode) for this
+           message while a turn runs. */
+        if (msg.reverse === true && this.state.status !== 'idle' && this.takesQueue()) extra.followUp = this.followUpMode() === 'steer' ? 'queue' : 'steer';
+        /* Codex's queue paused after a stop: Codex's own page asks first whether the waiting messages go. */
+        const q = this.state.agentQueue;
+        if (q && q.paused && q.items.length && !msg.asked && this.takesQueue()) {
+          this.askPausedSend().then((pick) => {
+            if (pick === 'clear') return Promise.resolve(this.conversation.clearQueue()).then(() => this.onMessage({ ...msg, asked: true }));
+            if (pick === 'send') return this.onMessage({ ...msg, asked: true });
+            this.post({ type: 'draft', text });
+            return undefined;
+          }).catch((err) => this.showError(err));
+          break;
+        }
         const ide = this.ideContextText();
         /* Without text, a message goes when the user attached something to it: images or a selection added with its
            button. The file or selection the editor offers on its own does not count. */
@@ -1340,6 +1358,11 @@ ${hl}<script src="${media('kit.js')}"></script>
           .catch((err) => this.showError(err));
         break;
       }
+      /* A button of a message in Codex's queue: Steer, Delete (its words come back to the message box), Edit message,
+         Resume after a stop, and Turn off queueing, which sets agentTower.chat.codex.followUpQueueMode to steer. */
+      case 'queueAction':
+        this.queueAction(String(msg.action || ''), String(msg.id || '').slice(0, 200), typeof msg.text === 'string' ? msg.text.slice(0, 20000) : '').catch((err) => this.showError(err));
+        break;
       case 'setIdeContext':
         if (this.ideContext && typeof this.ideContext.set === 'function') Promise.resolve().then(() => this.ideContext.set(msg.on === true)).catch(() => {});
         break;
@@ -1589,6 +1612,42 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (fsApi && typeof fsApi.writeFile === 'function') await fsApi.writeFile(uri, Buffer.from(text, 'utf8'));
     else await fs.promises.writeFile(uri.fsPath, text, 'utf8');
     return true;
+  }
+
+  /* Whether the conversation keeps its follow-ups in its agent's own queue (Codex's queued()). */
+  takesQueue() {
+    return !!this.conversation && typeof this.conversation.queued === 'function' && typeof this.conversation.unqueue === 'function';
+  }
+
+  followUpMode() {
+    try { return this.vscode.workspace.getConfiguration('agentTower.chat').get('codex.followUpQueueMode') === 'steer' ? 'steer' : 'queue'; } catch (_) { return 'queue'; }
+  }
+
+  /* Codex's page's question when a message is sent while its queue waits after a stop: 'clear', 'send' or ''. */
+  askPausedSend() {
+    const w = this.vscode.window;
+    if (!w || typeof w.showWarningMessage !== 'function') return Promise.resolve('send');
+    return Promise.resolve(w.showWarningMessage(PAUSED_ASK.title, { modal: true, detail: PAUSED_ASK.detail }, PAUSED_ASK.clear, PAUSED_ASK.send))
+      .then((pick) => (pick === PAUSED_ASK.clear ? 'clear' : pick === PAUSED_ASK.send ? 'send' : ''), () => '');
+  }
+
+  async queueAction(action, id, text) {
+    const c = this.conversation;
+    if (!this.takesQueue()) return;
+    if (action === 'steer' && typeof c.steerQueued === 'function') {
+      const first = this.state.agentQueue && this.state.agentQueue.items[0];
+      const target = id || (first ? first.id : '');
+      if (target) await c.steerQueued(target);
+    } else if (action === 'delete') {
+      const got = await c.unqueue(id);
+      if (got && typeof got.text === 'string' && got.text) this.post({ type: 'draft', text: got.text });
+    } else if (action === 'edit' && typeof c.editQueued === 'function' && text.trim()) {
+      await c.editQueued(id, text);
+    } else if (action === 'resume' && typeof c.resumeQueue === 'function') {
+      await c.resumeQueue();
+    } else if (action === 'turnOff') {
+      await this.vscode.workspace.getConfiguration('agentTower.chat').update('codex.followUpQueueMode', 'steer', this.vscode.ConfigurationTarget ? this.vscode.ConfigurationTarget.Global : true);
+    }
   }
 
   /* The information box's rows with the conversation's title first, as Codex Plus's box has it, unless they name it. */
