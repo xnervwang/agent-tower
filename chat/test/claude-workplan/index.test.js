@@ -118,3 +118,120 @@ test('the token mode unloads the plugin in Interface features and loads it again
   assert.deepEqual(claude.calls(), [`plugin disable ${cw.REF}`, `plugin enable ${cw.REF}`]);
 });
 
+
+/* Conversation ids of the shape Claude Code gives, made up for the checks. */
+const SID = (n) => `${String(n).padStart(8, '0')}-2222-4333-8444-${String(n).padStart(12, '0')}`;
+
+/* A stand-in claude program that also takes the plugin out, as `claude plugin uninstall` and `marketplace remove` do. */
+function fakeRemover(dir, config) {
+  const log = path.join(dir, 'calls.log');
+  const file = nodeProgram(dir, `const fs = require('fs'), path = require('path');
+const args = process.argv.slice(2), config = ${JSON.stringify(config)};
+fs.appendFileSync(${JSON.stringify(log)}, args.join(' ') + '\\n');
+const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return d; } };
+const wr = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v)); };
+const plugins = path.join(config, 'plugins', 'installed_plugins.json'), settings = path.join(config, 'settings.json');
+if (args[1] === 'install' || (args[1] === 'marketplace' && args[2] === 'add')) {
+  if (args[1] === 'install') { const r = rd(plugins, { plugins: {} }); r.plugins[args[2]] = []; wr(plugins, r); }
+  process.exit(0);
+}
+if (args[1] === 'disable' || args[1] === 'enable') {
+  const s = rd(settings, {}); const was = (s.enabledPlugins || {})[args[2]];
+  if ((args[1] === 'enable') === (was !== false)) { console.error('Plugin ' + args[2] + ' is already ' + args[1] + 'd'); process.exit(1); }
+  s.enabledPlugins = Object.assign({}, s.enabledPlugins, { [args[2]]: args[1] === 'enable' }); wr(settings, s); process.exit(0);
+}
+if (args[1] === 'uninstall') {
+  const r = rd(plugins, { plugins: {} }); delete r.plugins[args[2]]; wr(plugins, r);
+  fs.rmSync(path.join(config, 'plugins', 'data', ${JSON.stringify(cw.DATA)}), { recursive: true, force: true });
+  process.exit(0);
+}
+if (args[1] === 'marketplace' && args[2] === 'remove') process.exit(0);
+process.exit(3);
+`);
+  return { file, calls: () => (read(log) || '').split('\n').filter(Boolean) };
+}
+
+test('sideFiles lists what the plans folder keeps for one conversation, and removeSessionFiles deletes those alone', () => {
+  const dir = tmp();
+  const a = SID(1), b = SID(2);
+  for (const n of [`${a}.json`, `${a}.reply.json`, `${a}.title.json`, `${a}.skills-seen`, `${a}.tasks`, path.join('closed', `${a}.json`), path.join('stewards-told', `${a}.json`), `${b}.json`, 'config.json']) {
+    write(path.join(dir, n), '{}');
+  }
+  fs.mkdirSync(path.join(dir, `${a}.json.lock`));
+  const listed = cw.sideFiles(a, dir).map((f) => [path.relative(dir, f.path), f.plan]).sort();
+  assert.deepEqual(listed, [[`${a}.json`, true], [`${a}.reply.json`, false], [`${a}.skills-seen`, false], [`${a}.tasks`, false], [`${a}.title.json`, false],
+    [path.join('closed', `${a}.json`), true], [path.join('stewards-told', `${a}.json`), false]].sort());
+  assert.deepEqual(cw.sideFiles('not-an-id', dir), []);
+  const removed = cw.removeSessionFiles(a, dir).map((p) => path.relative(dir, p)).sort();
+  assert.equal(removed.length, 8);
+  assert.ok(removed.includes(`${a}.json.lock`));
+  assert.deepEqual(fs.readdirSync(dir).sort(), [`${b}.json`, 'closed', 'config.json', 'stewards-told'].sort());
+});
+
+test('sweepOrphans deletes the files of a conversation whose transcript is gone and that nothing wrote for a week, and stale locks', () => {
+  const config = tmp();
+  const dir = cw.planDir(config);
+  const now = Date.parse('2026-12-14T00:00:00Z');
+  const old = now - 8 * 86400000, recent = now - 2 * 86400000;
+  const gone = SID(11), fresh = SID(12), live = SID(13);
+  write(path.join(config, 'projects', '-work-app', `${live}.jsonl`), '{}\n');
+  for (const [id, at] of [[gone, old], [fresh, recent], [live, old]]) {
+    write(path.join(dir, `${id}.json`), '{}', at);
+    write(path.join(dir, `${id}.reply.json`), '{}', at);
+  }
+  write(path.join(dir, 'closed', `${gone}.json`), '{}', old);
+  fs.mkdirSync(path.join(dir, `${live}.json.lock`));
+  fs.utimesSync(path.join(dir, `${live}.json.lock`), old / 1000, old / 1000);
+  write(path.join(dir, `${live}.json.4242.tmp`), '{', old);
+  const r = cw.sweepOrphans({ config, now });
+  assert.equal(r.why, '');
+  assert.deepEqual(fs.readdirSync(dir).filter((n) => n !== 'closed').sort(), [`${fresh}.json`, `${fresh}.reply.json`, `${live}.json`, `${live}.reply.json`].sort());
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'closed')), []);
+  assert.equal(r.deleted, 5);
+  /* A projects folder that cannot be read takes no conversation as gone. */
+  const config2 = tmp();
+  write(path.join(cw.planDir(config2), `${gone}.json`), '{}', old);
+  write(path.join(config2, 'projects'), 'not a folder');
+  const r2 = cw.sweepOrphans({ config: config2, now });
+  assert.match(r2.why, /could not all be read/);
+  assert.ok(fs.existsSync(path.join(cw.planDir(config2), `${gone}.json`)));
+});
+
+test('stopLoading disables the plugin and drops the token mode\'s mark; load enables and registers it again', async () => {
+  const config = tmp(), home = tmp(), bin = tmp();
+  const claude = fakeRemover(bin, config);
+  const python = { launcher: ['python3'], executable: '/usr/bin/python3' };
+  assert.equal((await cw.register({ claude: claude.file, config, home, python })).ok, true);
+  write(path.join(cw.planDir(config), cw.UNLOADED_MARKER), 'x');
+  const stopped = await cw.stopLoading({ claude: claude.file, config });
+  assert.equal(stopped.ok, true);
+  assert.equal(cw.enabledIn(config, cw.REF), false);
+  assert.equal(fs.existsSync(path.join(cw.planDir(config), cw.UNLOADED_MARKER)), false);
+  assert.equal((await cw.stopLoading({ claude: claude.file, config })).ok, true, 'stopping it again is not a failure');
+  const loaded = await cw.load({ claude: claude.file, config, home, python });
+  assert.equal(loaded.ok, true);
+  assert.equal(loaded.enabled, true);
+  assert.equal(cw.enabledIn(config, cw.REF), true);
+  assert.equal((await cw.load({ claude: claude.file, config, home, python })).enabled, false, 'a plugin already loaded is left as it is');
+});
+
+test('unregister copies the plans aside and takes the plugin out of Claude Code; one not registered is left alone', async () => {
+  const config = tmp(), home = tmp(), bin = tmp();
+  const claude = fakeRemover(bin, config);
+  const python = { launcher: ['python3'], executable: '/usr/bin/python3' };
+  await cw.register({ claude: claude.file, config, home, python });
+  const a = SID(21);
+  write(path.join(cw.planDir(config), `${a}.json`), '{"nodes":[]}');
+  write(path.join(cw.planDir(config), 'closed', `${a}.json`), '{"nodes":[]}');
+  const r = await cw.unregister({ claude: claude.file, config, home, stamp: '20261214T010203' });
+  assert.equal(r.ok, true);
+  assert.equal(r.kept, path.join(home, 'backup', 'plans-20261214T010203', 'claude'));
+  assert.equal(read(path.join(r.kept, `${a}.json`)), '{"nodes":[]}');
+  assert.equal(read(path.join(r.kept, 'closed', `${a}.json`)), '{"nodes":[]}');
+  assert.equal(cw.listed(config, cw.REF), false);
+  assert.ok(claude.calls().includes(`plugin uninstall ${cw.REF}`));
+  assert.ok(claude.calls().includes(`plugin marketplace remove ${cw.MARKETPLACE}`));
+  const before = claude.calls().length;
+  assert.equal((await cw.unregister({ claude: claude.file, config, home })).ok, true);
+  assert.equal(claude.calls().length, before, 'nothing is run for a plugin Claude Code does not list');
+});

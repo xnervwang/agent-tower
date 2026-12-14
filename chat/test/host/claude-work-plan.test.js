@@ -123,3 +123,43 @@ test('agentTower.chat.replyImages off goes to config.json as replyImages false',
   assert.equal(json(path.join(cw.planDir(t.config), 'config.json')).replyImages, false);
   t.plan.dispose();
 });
+
+const SID = (n) => `${String(n).padStart(8, '0')}-3333-4444-8555-${String(n).padStart(12, '0')}`;
+
+test('the first pass of each day deletes the plan files of conversations that are gone and were left a week', async () => {
+  let at = Date.parse('2026-12-14T10:00:00');
+  const t = make();
+  const plan2 = createClaudeWorkPlan({ vscode: t.vscode, storage: t.storage, find: PY, claude: path.join(t.home, 'no-claude'), env: { ...process.env, CLAUDE_CONFIG_DIR: t.config }, home: t.home, now: () => at });
+  const dir = cw.planDir(t.config);
+  const old = at - 9 * 86400000;
+  const put = (name) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, name), '{}'); fs.utimesSync(path.join(dir, name), old / 1000, old / 1000); };
+  fs.mkdirSync(path.join(t.config, 'projects'), { recursive: true });
+  put(`${SID(1)}.json`);
+  const first = plan2.sweep();
+  assert.equal(first.deleted, 1);
+  put(`${SID(2)}.json`);
+  assert.equal(plan2.sweep(), null, 'once a day');
+  at += 86400000;
+  assert.equal(plan2.sweep().deleted, 1, 'and again the next day');
+  plan2.dispose();
+  t.plan.dispose();
+});
+
+test('Stop Loading and Install the Work Plan Plugin disable the plugin and enable it again; describe and remove name a conversation\'s files', async () => {
+  const t = make();
+  await t.plan.start();
+  assert.equal((await t.plan.stopLoading()).ok, true);
+  assert.equal(cw.enabledIn(t.config, cw.REF), false);
+  await t.plan.sync();
+  assert.equal(cw.enabledIn(t.config, cw.REF), false, 'a pass does not load a plugin the user stopped');
+  const r = await t.plan.load();
+  assert.equal(r.ok, true);
+  assert.equal(cw.enabledIn(t.config, cw.REF), true);
+  const id = SID(5);
+  fs.writeFileSync(path.join(cw.planDir(t.config), `${id}.json`), '{}');
+  fs.writeFileSync(path.join(cw.planDir(t.config), `${id}.reply.json`), '{}');
+  assert.deepEqual(t.plan.describe(id).map((f) => [path.basename(f.path), f.plan]), [[`${id}.json`, true], [`${id}.reply.json`, false]]);
+  assert.equal(t.plan.remove(id).length, 2);
+  assert.deepEqual(t.plan.describe(id), []);
+  t.plan.dispose();
+});

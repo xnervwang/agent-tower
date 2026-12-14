@@ -38,6 +38,17 @@
  * contextUsage() says what fills the context window, and stopBackground() stops what the conversation left running
  * (stop.js).
  *
+ * Another process can go on with the conversation while this one is idle: a terminal that resumed it. Its turns are in
+ * the transcript and not in what this conversation has shown, nor in the program it runs, which knows the conversation
+ * only as far as it wrote it. catchUp() looks for them once no other process has the conversation open: the program,
+ * if one runs, is stopped, so that the next message resumes the conversation from its transcript, and the turns are
+ * given as the replay gives them (history.js), so that a chat page shows them after the ones it had.
+ *
+ * The model and effort the program first says it applies (get_settings) go to `onApplied(applied)`, so that the engine
+ * can keep the ones the conversation was shown with. A message that is only `/model <name>` is the program's own model
+ * command, which applies to this process; once its turn has ended the program is asked again, and the model it then
+ * applies is the conversation's, told to `onModelCommand(name)`.
+ *
  * The transcript and the processes that have the conversation open are looked for in its channel's Claude Code folder
  * (the extension's environment with the channel's on top), so a channel that sets CLAUDE_CONFIG_DIR has a folder of
  * its own. Once the conversation has a transcript, it cannot move to a channel with another folder.
@@ -171,6 +182,8 @@ function contextOf(u) {
  *                    the conversation waits for a process an earlier window left finishing a turn of it
  *   onChange()       hears a change of status
  *   onModels(models) gets the models from the program's answer to initialize
+ *   onApplied(a)     optional: hears { model, effort } the first time the program says what it applies
+ *   onModelCommand(name)   optional: hears the model a `/model` message the user sent left the conversation on
  *   spawn            optional: starts the program as child_process.spawn does; else ctx.spawn, which the conversation
  *                    host gives so that a runner of its own holds the program's input and output, else
  *                    child_process.spawn
@@ -213,6 +226,13 @@ function createConversation(opts) {
   let stderr = '';
   /* The program the conversation last started, for its information box. */
   let started = '';
+  /* How far the transcript was when this conversation last saw it whole (its replay, the end of a turn of its own), and
+     the turns it has shown; catchUp() gives the turns another process added after that. */
+  let known = -1;
+  const shownTurns = new Set();
+  let appliedTold = false;
+  /* The `/model` message whose turn runs, for the model it leaves. */
+  let modelCommand = false;
   const listeners = new Set();
   const pendingAsks = new Map();
   const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}`, jobs: createJobs({ dir: () => sessions.homeOf(here()), now }) });
@@ -245,6 +265,8 @@ function createConversation(opts) {
 
   const emit = (ev) => {
     if (!ev) return;
+    if (ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
+    if (ev.type === 'turnEnd') { noteKnown(); if (modelCommand) { modelCommand = false; afterModelCommand(); } }
     if (ev.type === 'background' || ev.type === 'pending') watchJobs();
     /* The program's warnings (`notice`, mapper.js) go to the log, not to the chat page. */
     if (ev.type === 'notice') { try { if (ctx.log) ctx.log(`Claude Code: ${ev.text}`); } catch (_) { /* not logged */ } return; }
@@ -313,7 +335,21 @@ function createConversation(opts) {
       const a = r && r.applied && typeof r.applied === 'object' ? r.applied : {};
       applied = { model: typeof a.model === 'string' ? a.model : '', effort: EFFORTS.includes(a.effort) ? a.effort : '' };
       if (!model && applied.model) mapper.state.model = applied.model;
+      if (!appliedTold && (applied.model || applied.effort) && typeof opts.onApplied === 'function') {
+        appliedTold = true;
+        try { opts.onApplied({ ...applied }); } catch (_) { /* the engine's own */ }
+      }
     }, () => {});
+  };
+  /* After the turn of a `/model` message: the program says the model it now applies, which is the conversation's. */
+  const afterModelCommand = () => {
+    readApplied().then(() => {
+      const next = modelName(applied.model);
+      if (!next || next === model) return;
+      model = next;
+      emit({ type: 'options', options: conv.options() });
+      try { if (typeof opts.onModelCommand === 'function') opts.onModelCommand(next); } catch (_) { /* the engine's own */ }
+    });
   };
 
   /* A message the program has taken belongs to the turn in progress, or to one begun for it. */
@@ -581,6 +617,7 @@ function createConversation(opts) {
 
   conv.send = (text, extra) => new Promise((finish) => {
     const { blocks, attachments } = contentOf(text, extra);
+    if (/^\s*\/model\s+\S+\s*$/.test(String(text || '')) && !(extra && ((extra.images && extra.images.length) || (extra.files && extra.files.length)))) modelCommand = true;
     deliver({ uuid: crypto.randomUUID(), blocks, text: userText(blocks), attachments, finish, taken: false, shown: false });
   });
 
@@ -719,7 +756,79 @@ function createConversation(opts) {
   conv.history = (opts) => {
     const file = transcript();
     const end = upTo();
-    return Promise.resolve(file ? sessions.historyOf(file, end ? { ...(opts || {}), upTo: end } : opts) : []);
+    const whole = !opts || opts.before === undefined;
+    const size = whole && file ? sizeOf(file) : -1;
+    return Promise.resolve(file ? sessions.historyOf(file, end ? { ...(opts || {}), upTo: end } : opts) : []).then((events) => {
+      if (whole) {
+        if (size >= 0) known = Math.max(known, size);
+        for (const ev of Array.isArray(events) ? events : []) if (ev && ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
+      }
+      return events;
+    });
+  };
+  /* The transcript's size now, -1 when it is not there. */
+  function sizeOf(file) { try { return fs.statSync(file).size; } catch (_) { return -1; } }
+  /* A turn of this conversation's own program ended: what the transcript holds so far is its own. */
+  function noteKnown() { const file = transcript(); const s = file ? sizeOf(file) : -1; if (s >= 0) known = s; }
+  /* The uuids of the conversation's messages in the bytes of `file` from `from` on: another process wrote them. */
+  function messagesAfter(file, from) {
+    const out = new Set();
+    let fd;
+    try {
+      fd = fs.openSync(file, 'r');
+      const size = fs.fstatSync(fd).size;
+      if (size <= from) return out;
+      const b = Buffer.alloc(Math.min(size - from, 8 << 20));
+      const n = fs.readSync(fd, b, 0, b.length, from);
+      for (const l of b.toString('utf8', 0, n).split('\n')) {
+        if (!l || l[0] !== '{' || (!l.includes('"type":"user"') && !l.includes('"type":"assistant"'))) continue;
+        let r;
+        try { r = JSON.parse(l); } catch (_) { continue; }
+        if (r && (r.type === 'user' || r.type === 'assistant') && r.isSidechain !== true && !r.isMeta) out.add(String(r.uuid || ''));
+      }
+      return out;
+    } catch (_) { return out; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
+  }
+  /*
+   * Gives the turns another process added to the transcript since this conversation last saw it, once none has the
+   * conversation open: while this one runs no turn, and has seen the transcript once. The program, if it runs, is
+   * stopped first, as it does not know them. Resolves to the number of turns given.
+   */
+  let catching = null;
+  conv.catchUp = () => {
+    if (catching) return catching;
+    catching = (async () => {
+      if (known < 0 || current || inbox.size || starting) return 0;
+      const file = transcript();
+      const size = file ? sizeOf(file) : -1;
+      if (size <= known) { if (size >= 0) known = size; return 0; }
+      const added = messagesAfter(file, known);
+      if (!added.size) { known = size; return 0; }
+      if (elsewhere(id)) return 0;
+      if (proc && proc !== ending) conv.stop();
+      /* The next process carries the session's cost on from the transcript as it is now. */
+      mapper.state.costSoFar = null;
+      const events = await sessions.historyOf(file, rewound ? { upTo: rewound.before } : {});
+      if (current) return 0;
+      known = Math.max(known, size);
+      const list = Array.isArray(events) ? events : [];
+      /* The replay names a turn after the record that begins it (history.js): the first turn begun by a record written
+         after `known` is where the other process's turns begin. */
+      const from = list.findIndex((ev) => ev && ev.type === 'turnStart' && !shownTurns.has(String(ev.turnId))
+        && added.has(String(ev.turnId).replace(/^turn-/, '')));
+      if (from < 0) return 0;
+      let turns = 0;
+      for (const ev of list.slice(from)) {
+        if (ev && ev.type === 'turnStart') turns++;
+        if (ev && ev.type === 'userMessage' && !ev.synthetic && ev.at) conv.lastUserAt = Math.max(conv.lastUserAt, ev.at);
+        if (ev && ev.type === 'turnEnd' && ev.at) conv.lastReplyAt = Math.max(conv.lastReplyAt, ev.at);
+        if (ev && ev.type !== 'earlierHistory') emit(ev);
+      }
+      /* A turn the other process did not finish, killed in the middle, ends here as stopped. */
+      if (current && current.sent && !inbox.size) emit({ type: 'turnEnd', turnId: current.turnId, reason: 'aborted', at: now() });
+      return turns;
+    })().finally(() => { catching = null; });
+    return catching;
   };
   conv.userMessages = () => {
     const file = transcript();

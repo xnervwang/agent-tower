@@ -31,7 +31,13 @@
  * Claude Code's own panel) and is not started again here: two processes writing one transcript interleave their
  * records. A live process whose start time is not the one in the file is a later process given the same pid, and the
  * conversation is not open in it. The file's entry point and session kind say what the process is (placeOf), and its
- * status whether a turn runs in it.
+ * status whether a turn runs in it. A terminal is named by what its process's environment says: its tmux or screen
+ * session, VS Code's terminal, else its device; the hover lines also say how long the process has run (its record's
+ * startedAt). watchOpen() hears when the processes that have conversations open change: a record written or removed,
+ * or a process gone without removing its record.
+ *
+ * A row's lastReplyAt is when the conversation last answered: the last assistant record that does not ask for tools, so
+ * that a turn still at work does not count as answered before it ends.
  */
 const fs = require('fs');
 const os = require('os');
@@ -69,6 +75,8 @@ const contentOf = (rec) => rec && rec.message ? rec.message.content : undefined;
 /* A message the user typed; the note an interrupted turn leaves and the notice of a finished background task look like
    one and are not. */
 const isTyped = (rec) => isMessage(rec) && originOf(rec) === 'typed' && !!userText(contentOf(rec)).trim();
+/* A reply in the middle of a turn: the model asked for tools, and the turn goes on with their results. */
+const asksForTools = (rec) => !!(rec && rec.message && rec.message.stop_reason === 'tool_use');
 
 function projectName(cwd) {
   return String(cwd || '').replace(/[^a-zA-Z0-9]/g, '-');
@@ -250,7 +258,7 @@ function summarize(file) {
         if (!isMessage(r)) continue;
         messages = true;
         if (!out.lastActiveAt) { out.lastActiveAt = timeOf(r); if (typeof r.cwd === 'string' && r.cwd) out.cwd = r.cwd; }
-        if (r.type === 'assistant' && !out.lastReplyAt) out.lastReplyAt = timeOf(r);
+        if (r.type === 'assistant' && !out.lastReplyAt && !asksForTools(r)) out.lastReplyAt = timeOf(r);
         if (!out.lastUserAt && isTyped(r)) out.lastUserAt = timeOf(r);
       }
     }
@@ -437,6 +445,43 @@ function appendTitle(file, sessionId, title) {
   }
 }
 
+/* Files and bytes under `p`, links not followed: { files, bytes }, or null when there is nothing. */
+function measure(p) {
+  let st;
+  try { st = fs.lstatSync(p); } catch (_) { return null; }
+  if (!st.isDirectory()) return { files: 1, bytes: st.size };
+  let files = 0, bytes = 0;
+  let names = [];
+  try { names = fs.readdirSync(p); } catch (_) { names = []; }
+  for (const n of names) { const m = measure(path.join(p, n)); if (m) { files += m.files; bytes += m.bytes; } }
+  return { files, bytes };
+}
+
+/*
+ * What Claude Code keeps for conversation `id` besides its transcript, in its folder `config`: [{ path, kind, files,
+ * bytes }], `kind` 'subagent' or 'tool output' (the folder beside the transcript `file`, when given), 'file checkpoint'
+ * (file-history/<id>/, behind rewind), 'session data' (session-env/<id>/, todos/<id>-*.json, what else the folder
+ * beside the transcript holds) or 'debug log' (debug/<id>.txt).
+ */
+function sessionFilesOf(config, id, file = '') {
+  if (!SESSION_ID.test(String(id || '')) || !config) return [];
+  const out = [];
+  const add = (p, kind) => { const m = measure(p); if (m) out.push({ path: p, kind, ...m }); };
+  const beside = file ? file.replace(/\.jsonl$/, '') : '';
+  if (beside && beside !== file && path.basename(beside) === id) {
+    let names = [];
+    try { names = fs.lstatSync(beside).isDirectory() ? fs.readdirSync(beside) : []; } catch (_) { names = []; }
+    for (const n of names) add(path.join(beside, n), n === 'subagents' ? 'subagent' : n === 'tool-results' ? 'tool output' : 'session data');
+  }
+  add(path.join(config, 'file-history', id), 'file checkpoint');
+  add(path.join(config, 'session-env', id), 'session data');
+  add(path.join(config, 'debug', `${id}.txt`), 'debug log');
+  let todos = [];
+  try { todos = fs.readdirSync(path.join(config, 'todos')); } catch (_) { todos = []; }
+  for (const n of todos) if (n.startsWith(`${id}-`) && n.endsWith('.json')) add(path.join(config, 'todos', n), 'session data');
+  return out;
+}
+
 /* Deletes a conversation's transcript and the folder beside it that holds its subagents' and tools' files. */
 function removeTranscript(file) {
   fs.rmSync(file, { force: true });
@@ -472,7 +517,8 @@ function openProcesses({ env = process.env, alive = isAlive, start = startOf, ow
     const kept = rec.procStart;
     if (!away && kept !== undefined && kept !== null && kept !== '' && sameStart(start(pid), kept, platform) === false) continue;
     found.push({ sessionId: rec.sessionId, pid, kind: String(rec.kind || ''), entrypoint: String(rec.entrypoint || ''), status: String(rec.status || ''),
-      cwd: typeof rec.cwd === 'string' ? rec.cwd : '', machine: away });
+      cwd: typeof rec.cwd === 'string' ? rec.cwd : '', machine: away,
+      ...(Number.isFinite(rec.startedAt) && rec.startedAt > 0 ? { startedAt: rec.startedAt } : {}), ...(typeof rec.jobId === 'string' && rec.jobId ? { jobId: rec.jobId } : {}) });
   }
   for (const { sessionId, ...p } of found.sort((a, b) => a.pid - b.pid)) {
     if (!out.has(sessionId)) out.set(sessionId, []);
@@ -496,30 +542,127 @@ function ttyOf(pid, { platform = process.platform, proc = '/proc' } = {}) {
   } catch (_) { return ''; }
 }
 
+/* "40s", "2h 5m", "3d 4h": how long a process has run. */
+function lasted(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+  if (d) return `${d}d ${h}h`;
+  if (h) return `${h}h ${m}m`;
+  if (m) return `${m}m ${s % 60}s`;
+  return `${s}s`;
+}
+
+/* The variables of a process's environment that say which terminal it runs in, or {} where they cannot be read: from
+   /proc on Linux, from ps on macOS. */
+const TERMINAL_VARS = ['TERM_PROGRAM', 'TMUX', 'TMUX_PANE', 'STY'];
+function terminalEnvOf(pid, { platform = process.platform, proc = '/proc', exec = run } = {}) {
+  const out = {};
+  try {
+    if (platform === 'linux') {
+      for (const kv of fs.readFileSync(path.join(proc, String(pid), 'environ'), 'latin1').split('\0')) {
+        const i = kv.indexOf('=');
+        if (i > 0 && TERMINAL_VARS.includes(kv.slice(0, i))) out[kv.slice(0, i)] = kv.slice(i + 1);
+      }
+    } else if (platform === 'darwin') {
+      for (const m of String(exec('ps', ['-wwE', '-o', 'command=', '-p', String(pid)])).matchAll(/(?:^|\s)(TERM_PROGRAM|TMUX|TMUX_PANE|STY)=(\S+)/g)) out[m[1]] = m[2];
+    }
+  } catch (_) { /* gone, or another user's */ }
+  return out;
+}
+function run(cmd, args) {
+  try { return require('child_process').execFileSync(cmd, args, { encoding: 'utf8', timeout: 3000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (_) { return ''; }
+}
+/* The name tmux gives the session of `pane`, asked through the server socket TMUX names; '' when it does not answer. */
+function tmuxSessionOf(tmux, pane, { exec = run } = {}) {
+  const socket = String(tmux || '').split(',')[0];
+  if (!socket || !pane) return '';
+  return String(exec('tmux', ['-S', socket, 'display-message', '-p', '-t', pane, '#S'])).trim().slice(0, 60);
+}
+/* What a terminal process's environment says, kept per process (pid and start) for TERMINAL_KEEP_MS: it does not change
+   while the process runs, and asking tmux starts a process. */
+const TERMINAL_KEEP_MS = 10 * 60 * 1000;
+const terminals = new Map();
+function terminalOf(p, { env = terminalEnvOf, tmuxSession = tmuxSessionOf, now = Date.now } = {}) {
+  const key = `${p.pid}:${p.startedAt || ''}`;
+  const hit = terminals.get(key);
+  if (hit && now() - hit.at < TERMINAL_KEEP_MS) return hit.info;
+  const e = env(p.pid) || {};
+  const info = { program: e.TERM_PROGRAM || '', pane: e.TMUX && e.TMUX_PANE ? e.TMUX_PANE : '',
+    tmux: e.TMUX && e.TMUX_PANE ? tmuxSession(e.TMUX, e.TMUX_PANE) : '', screen: e.STY ? String(e.STY).replace(/^\d+\./, '') : '' };
+  if (!hit && terminals.size >= 256) terminals.delete(terminals.keys().next().value);
+  terminals.set(key, { at: now(), info });
+  return info;
+}
+/* The name of `claude --bg` job `jobId`, from its record in the Claude Code folder `root`, or ''. */
+function jobNameOf(root, jobId) {
+  if (!root || !/^[0-9a-z]{4,32}$/i.test(String(jobId || ''))) return '';
+  try { const d = JSON.parse(fs.readFileSync(path.join(root, 'jobs', jobId, 'state.json'), 'utf8')); return d && typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 60) : ''; } catch (_) { return ''; }
+}
+
 /*
  * Where a process of openProcesses() has the conversation open, as a session list row's `elsewhere` entry: { kind,
  * label, detail, running }, `label` a few words that read after "open in". `kind` is 'vscode' for a process that
  * another window of this extension drives (`drivenElsewhere(pid)`), whose window the session list can bring forward;
  * Claude Code's own panel is 'other', since that window's session list does not show it; then 'desktop' for Claude
- * Desktop, 'exec' for a `claude --bg` session, a daemon, a `claude -p` run or another Agent SDK program, and
- * 'terminal' for claude run in a terminal, named by its terminal where `tty(pid)` reads one.
+ * Desktop, 'exec' for a `claude --bg` session (named by its job's name where `root`, the Claude Code folder, has its
+ * record), a daemon, a `claude -p` run or another Agent SDK program, and 'terminal' for claude run in a terminal:
+ * named by its tmux or screen session, as VS Code's terminal, else by its device where `tty(pid)` reads one
+ * (`terminal(p)` reads what its environment says). `detail` holds the tmux pane, the terminal program, the device,
+ * the pid with how long the process has run (its record's startedAt, against `now()`), and the folder.
  */
-function placeOf(p, { drivenElsewhere = () => false, tty = ttyOf, home = os.homedir() } = {}) {
+function placeOf(p, { drivenElsewhere = () => false, tty = ttyOf, home = os.homedir(), terminal = terminalOf, root = '', now = Date.now } = {}) {
   const e = String(p.entrypoint || ''), k = String(p.kind || '');
-  const at = (kind, label) => {
-    const folder = p.cwd && home && (p.cwd === home || p.cwd.startsWith(home + path.sep)) ? `~${p.cwd.slice(home.length)}` : p.cwd;
-    return { kind, label, detail: [`pid ${p.pid}`, ...(folder ? [`in ${folder}`] : [])], running: p.status === 'busy' };
-  };
+  const folder = p.cwd && home && (p.cwd === home || p.cwd.startsWith(home + path.sep)) ? `~${p.cwd.slice(home.length)}` : p.cwd;
+  const ran = Number.isFinite(p.startedAt) && p.startedAt > 0 ? `, running for ${lasted(now() - p.startedAt)}` : '';
+  const at = (kind, label, before = [], after = []) => ({ kind, label, detail: [...before, `pid ${p.pid}${ran}`, ...(folder ? [`in ${folder}`] : []), ...after],
+    running: p.status === 'busy' });
   if (p.machine) return at('other', 'another machine sharing this home folder');
   if (drivenElsewhere(p.pid)) return at('vscode', 'another VS Code window');
   if (e === 'claude-vscode') return at('other', 'Claude Code\'s panel');
   if (e.startsWith('claude-desktop') || e === 'local-agent') return at('desktop', 'Claude Desktop');
-  if (k === 'bg') return at('exec', 'a claude --bg session');
+  if (k === 'bg') { const name = jobNameOf(root, p.jobId); return at('exec', name ? `claude --bg job "${name}"` : 'a claude --bg session', [], p.jobId ? [`Job ${p.jobId}`] : []); }
   if (k === 'daemon' || k === 'daemon-worker') return at('exec', 'a Claude Code daemon');
   if (e === 'sdk-cli') return at('exec', 'a claude -p run');
   if (SDK.test(e)) return at('exec', 'an Agent SDK program');
-  if (e === 'cli') { const t = tty(p.pid); return at('terminal', t ? `terminal ${t}` : 'a terminal'); }
+  if (e === 'cli') {
+    const t = tty(p.pid);
+    const i = terminal(p) || {};
+    const label = i.program === 'vscode' ? 'a VS Code terminal' : i.tmux ? `tmux session "${i.tmux}"` : i.screen ? `screen session "${i.screen}"` : t ? `terminal ${t}` : 'a terminal';
+    const shown = folder && label !== 'a terminal' && !label.startsWith('terminal ') && `${label} in ${folder}`.length <= 80 ? `${label} in ${folder}` : label;
+    return at('terminal', shown, [...(i.pane ? [`tmux pane ${i.pane}`] : []), ...(i.program && !['vscode', 'tmux'].includes(i.program) ? [`Terminal program: ${i.program}`] : []),
+      ...(t && (i.tmux || i.screen || i.program === 'vscode') ? [`Device: /dev/${t}`] : [])]);
+  }
   return at('other', 'another Claude Code process');
+}
+
+/*
+ * Calls `onChange()` when the processes that have conversations open in the Claude Code folder of `env` change: a
+ * record of the sessions folder is written or removed (fs.watch, where it works), or a process that has a record stops
+ * or starts, which the folder is read for every `everyMs`. Returns { dispose }.
+ */
+function watchOpen({ env = process.env, onChange, everyMs = 3000, alive = isAlive } = {}) {
+  const dir = path.join(claudeDir(env), 'sessions');
+  const look = () => {
+    let names = [];
+    try { names = fs.readdirSync(dir).filter((n) => /^\d+\.json$/.test(n)).sort(); } catch (_) { return ''; }
+    return names.map((n) => {
+      let rec = null;
+      try { rec = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (_) { rec = null; }
+      const pid = Number(n.slice(0, -5));
+      return `${n}:${rec && typeof rec.sessionId === 'string' ? rec.sessionId : ''}:${rec && rec.status ? rec.status : ''}:${alive(pid) ? 1 : 0}`;
+    }).join('|');
+  };
+  let seen = look();
+  let soon = null;
+  const check = () => { const now = look(); if (now !== seen) { seen = now; try { onChange(); } catch (_) { /* the listener's own */ } } };
+  const timer = setInterval(check, everyMs);
+  if (timer.unref) timer.unref();
+  let watcher = null;
+  try {
+    watcher = fs.watch(dir, () => { if (soon) return; soon = setTimeout(() => { soon = null; check(); }, 300); if (soon.unref) soon.unref(); });
+    watcher.on('error', () => { try { watcher.close(); } catch (_) { /* closed */ } watcher = null; });
+  } catch (_) { watcher = null; }
+  return { dispose() { clearInterval(timer); if (soon) clearTimeout(soon); if (watcher) { try { watcher.close(); } catch (_) { /* closed */ } } } };
 }
 
 /* Whether process `pid` runs (EPERM: it runs as another user). */
@@ -527,4 +670,5 @@ const isAlive = processAlive;
 
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf,
   summarize, list, recentTranscripts, kindOf, isBackground, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
-  openProcesses, openElsewhere, placeOf, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS };
+  openProcesses, openElsewhere, placeOf, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
+  jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf };

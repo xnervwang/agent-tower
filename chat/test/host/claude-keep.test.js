@@ -76,3 +76,25 @@ test('the first pass comes a minute after the start, then every half hour, and o
   assert.equal(listeners.size, 0);
   assert.ok(t.list.every((x) => x.done), 'dispose clears its timers');
 });
+
+test('a change of the margin setting is followed by a pass a few seconds later, with the new margin', async () => {
+  const asked = [];
+  let margin = 14;
+  const core = { features: ['sessionList'], sessionDeletionDue: () => ({ [A]: null }), temporaryIds: () => [], onDidChangeSessionDeletionDue: () => ({ dispose() {} }) };
+  const t = timers();
+  const repeats = [];
+  const keep = createClaudeKeep({ core, engine: () => ({ keepFromCleanup: async (ids, opts) => { asked.push(opts.marginDays); return { moved: 0, errors: 0 }; } }),
+    folders: () => [], marginDays: () => margin },
+  { setTimer: t.set, clearTimer: t.clear, setRepeat: (fn, ms) => { const r = { fn, ms, done: false }; repeats.push(r); return r; }, clearRepeat: (r) => { r.done = true; }, now: () => NOW });
+  assert.deepEqual(repeats.map((r) => r.ms), [10000], 'the setting is read every ten seconds');
+  repeats[0].fn();
+  assert.equal(t.list.filter((x) => !x.done && x.ms === 5000).length, 0, 'an unchanged margin asks for nothing');
+  margin = 13;
+  repeats[0].fn();
+  repeats[0].fn();
+  assert.equal(t.list.filter((x) => !x.done && x.ms === 5000).length, 1);
+  await t.fire(5000);
+  assert.deepEqual(asked, [13]);
+  keep.dispose();
+  assert.equal(repeats[0].done, true, 'dispose stops reading it');
+});

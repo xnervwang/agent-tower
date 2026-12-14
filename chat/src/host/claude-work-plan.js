@@ -19,6 +19,12 @@
  * plugin is staged with no hooks and no skills, and once the user has fetched Python (src/host/work-plan.js offers it)
  * the next pass stages it with them.
  *
+ * Once a day, on the first pass of the day, the files of conversations whose transcript is gone and that nothing wrote
+ * for a week are deleted (src/claude-workplan sweepOrphans()).
+ *
+ * stopLoading() and load() are what the Stop Loading the Work Plan Plugin and Install the Work Plan Plugin commands do
+ * for Claude Code; describe(id) and remove(id) say what deleting a conversation takes from the plans folder and take it.
+ *
  * In Restricted Mode nothing runs until the workspace is trusted.
  */
 const plan = require('../claude-workplan');
@@ -41,10 +47,12 @@ const EVERY_MS = 10 * 60 * 1000;
  *   find, claude, env    for tests: python-runtime's findPython, the claude program's path, the environment
  *   home                 for tests: the folder the plugin's marketplace copy is kept under (~/.agent-tower)
  */
-function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => '', find = runtime.findPython, claude, env = process.env, home } = {}) {
+function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => '', find = runtime.findPython, claude, env = process.env, home, now = Date.now } = {}) {
   const subs = [];
   const config = plan.configDir(env);
   let python = null;
+  /* The day of the last sweep of the plans of conversations that are gone, on this machine's clock. */
+  let sweptOn = '';
   let started = false;
   let running = null;
   let timer = null;
@@ -115,9 +123,43 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
       writeSettings();
       writeZone(zone());
       await followMode();
+      sweep();
       return reg;
     })().catch((e) => { log(`Claude Code work plan: ${(e && e.message) || e}`); return null; }).finally(() => { running = null; });
     return running;
+  }
+
+  /* The day's sweep of the files of conversations that are gone; later passes of the same day do nothing. */
+  function sweep() {
+    const d = new Date(now());
+    const day = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    if (day === sweptOn) return null;
+    sweptOn = day;
+    try {
+      const r = plan.sweepOrphans({ config, now: now() });
+      if (r.deleted || r.why) log(`Claude Code work plan: ${r.deleted} file(s) of conversations that are gone deleted${r.why ? `; ${r.why}` : ''}`);
+      return r;
+    } catch (e) { log(`Claude Code work plan: the sweep of conversations that are gone failed: ${(e && e.message) || e}`); return null; }
+  }
+
+  /* Stop Loading the Work Plan Plugin for Claude Code. Resolves to { ok, said }. */
+  async function stopLoading() {
+    const r = await plan.stopLoading({ claude: program(), env, config });
+    log(`Claude Code work plan: stop loading: ${r.said}`);
+    return r;
+  }
+  /* Install the Work Plan Plugin for Claude Code: staged, registered and enabled again. Resolves to register()'s
+     answer; a copy from another marketplace that Claude Code loads is left alone, as a pass leaves it. */
+  async function load() {
+    if (!trusted()) return { ok: false, step: 'registering the plugin', said: 'this workspace is not trusted' };
+    if (!python) await locate();
+    const other = plan.listed(config, plan.REF) ? [] : plan.others({ config });
+    if (other.length) return { ok: false, step: 'registering the plugin', said: `Claude Code loads ${other.join(' and ')}, so this copy is not registered beside it` };
+    const r = await plan.load({ claude: program(), env, config, home, python });
+    said('installing the plugin', r);
+    writeSettings();
+    writeZone(zone());
+    return r;
   }
 
   async function start() {
@@ -141,6 +183,12 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     writeZone,
     values,
     planDir: () => plan.planDir(config),
+    sweep,
+    stopLoading,
+    load,
+    /* What deleting conversation `id` takes from the plans folder: [{ path, bytes, plan }]. */
+    describe: (id) => plan.sideFiles(id, plan.planDir(config)),
+    remove: (id) => plan.removeSessionFiles(id, plan.planDir(config)),
     problem: () => problem,
     get python() { return python; },
     dispose() {
