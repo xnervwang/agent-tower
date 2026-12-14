@@ -380,23 +380,32 @@ body.cx-chrome .cx-mode .codicon, body.cx-chrome #model .cx-model-ico {
   background: var(--vscode-toolbar-hoverBackground);
   color: var(--vscode-foreground);
 }
-/* The dot of a sub-agent (codex-dots.js): a round mark in its colours, with a dark ring on a dark theme; in the head
-   between the arrow and the name. */
+/* The mark of a sub-agent (codex-dots.js), its parts outlined in white, on a dark theme in its family's dark tone. In
+   the head 4px before the name with its middle on the name's, as Codex's; on a line of the timeline in the middle of
+   the 16px icon box, as Codex's. */
 .cx-head-title .cx-dot {
-  margin: 0 5px 0 0;
-  vertical-align: -2px;
+  margin: 0 4px 0 0;
+  vertical-align: -2.5px;
+}
+.cx-row-icon > .cx-dot {
+  margin: 0 1px;
 }
 .cx-dot {
+  --cx-dot-line: #fff;
   display: inline-block;
   flex: none;
   width: var(--cx-dot-size, 14px);
   height: var(--cx-dot-size, 14px);
-  border-radius: 50%;
-  background: linear-gradient(180deg, var(--cx-dot-from), var(--cx-dot-to));
   vertical-align: middle;
 }
+.cx-dot > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  stroke: var(--cx-dot-line);
+}
 body.vscode-dark .cx-dot, body.vscode-high-contrast:not(.vscode-high-contrast-light) .cx-dot {
-  box-shadow: inset 0 0 0 0.5px var(--cx-dot-ring);
+  --cx-dot-line: var(--cx-dot-ring);
 }
 .cx-effort-name {
   font-weight: 600;
