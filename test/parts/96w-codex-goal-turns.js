@@ -7,7 +7,8 @@
  * The turns an active goal makes Codex start, and how a goal ends (src/engines/codex/goals.js, mapper.js, pending.js):
  * each next turn of a goal is a turn of its own that Codex began, live and replayed, though Codex names the turn that
  * began the chain as its root; a goal the model marks complete is cleared, with what it achieved kept for the page; a
- * goal that spent its budget offers no Resume; and the pending list follows the goal as it changes.
+ * goal that spent its budget offers no Resume; a goal the user sets with words of its own is shown as the user's message
+ * marked as a goal; and the pending list follows the goal as it changes.
  */
 const fs = require('fs');
 const path = require('path');
@@ -76,6 +77,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const evs = [];
     conv.on((ev) => evs.push(ev));
     await engine.setGoal(conv.id, { objective: 'Keep the import tests green', status: 'active' });
+    eq(evs.filter((e) => e.type === 'userMessage').map((e) => [e.text, e.goal, e.synthetic === true]), [['Keep the import tests green', true, false]],
+      'a goal the user sets with words of its own is the user\'s message, marked as a goal, before the turn Codex starts toward it');
     eq(conv.achievedGoal(), null, 'a conversation has achieved no goal before the model marks one complete');
     await conv.send('goal chain 2');
     await until(() => evs.filter((e) => e.type === 'turnEnd').length >= 3 && evs.some((e) => e.type === 'goal' && e.goal === null)
@@ -96,6 +99,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const mark = evs.length;
     await engine.setGoal(conv.id, { objective: 'Tidy the categories', status: 'paused' });
     await conv.resumeGoal();
+    eq(evs.slice(mark).filter((e) => e.type === 'userMessage').length, 0, 'a goal set paused, or resumed, is no message of the user\'s');
     const heard = await until(() => evs.slice(mark).some((e) => e.type === 'pending' && e.items.some((i) => i.kind === 'goal')));
     await conv.pauseGoal();
     const emptied = await until(() => { const p = evs.slice(mark).filter((e) => e.type === 'pending'); return p.length > 0 && p[p.length - 1].items.length === 0; });

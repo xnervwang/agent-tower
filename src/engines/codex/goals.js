@@ -33,6 +33,11 @@
  * Achievement: { objective, tokensUsed, tokenBudget, timeUsedSeconds, at (epoch ms, when it was marked), turnId (the
  * turn the model marked it in, '' when Codex did not name one) }.
  *
+ * A goal the user sets here with words of its own (setGoal with an objective, active after it) has Codex start a turn
+ * with no message in it. So the open conversation gets the objective as a userMessage { goal: true } when the change is
+ * made, before that turn, as Codex's panel shows the objective as a message of the user's marked "Sent as goal" and then
+ * the turns toward it. Codex does not record it, so a replay has the turn without it.
+ *
  * Codex keeps a goal that spent its token budget stopped: asked to make it active, it answers with the goal still
  * budgetLimited and starts no turn. So such a goal offers no Resume, and resumeGoal() on one is refused. Codex's panel
  * offers none either. Codex's panel edits a
@@ -264,6 +269,8 @@ function create(api) {
     const r = await change(String(id), 'thread/goal/set', params, done);
     const goal = goalFrom(r && r.goal);
     noteAndTell(String(id), goal);
+    const conv = params.objective !== undefined && params.objective.trim() && goal && goal.status === 'active' ? api.open.get(String(id)) : null;
+    if (conv && typeof conv._emit === 'function') conv._emit({ type: 'userMessage', text: params.objective, at: Date.now(), goal: true });
     if (wish.status === 'active' && goal && goal.status === 'budgetLimited') {
       throw new EngineError('unsupported', `Not ${done === 'changed' ? 'made active' : done}: its goal has spent its token budget, and Codex keeps it stopped. Clear it and set a new goal.`);
     }
