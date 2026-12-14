@@ -19,7 +19,8 @@
  * app-server stops. Such a conversation is kept in the engine's storage folder (src/engines/unsent-ids.js): its tab,
  * restored after a reload, is still this engine's, and session() refuses it with a `notKept` error that says so, for
  * the chat pages to start a new one in its place. It is not looked for in other processes: the
- * window's app-server before the reload may hold it for a moment yet, and nothing can drive it again anyway.
+ * window's app-server before the reload may hold it for a moment yet, and nothing can drive it again anyway. One
+ * started with no folder open has no thread at all and opens again as it was (src/engines/codex/no-folder.js).
  */
 const fs = require('fs');
 const os = require('os');
@@ -38,11 +39,12 @@ const { launchOf, pick: pickChannel } = require('../channels');
 const { createUnsentIds } = require('../unsent-ids');
 const { createMissingCwd, gone: folderGone } = require('./missing-cwd');
 const { realPath } = require('../../folders');
+const noFolder = require('./no-folder');
 const FEATURES = require('./features');
 
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
    the parts' methods) a window may make there. */
-const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued']);
+const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued', 'sendBlocked']);
 const REMOTE_CALLS = Object.freeze(['stopBackground', 'stopAllBackground', 'implementPlan', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage']);
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
    window keeps (Account & usage), told by the host's meta (canTemporary), or used only inside the engine. */
@@ -72,8 +74,6 @@ const NO_RECORD = /no rollout found/i;
 const ARCHIVED = /\bis archived\b/i;
 /* What thread/name/set answers for a thread Codex keeps nothing of on disk. */
 const NO_METADATA = /does not support metadata updates/i;
-/* What Codex's panel says when a message is sent with no folder open. */
-const NO_FOLDER = 'Please open a folder or workspace to continue';
 /* The approval mode picked for a new conversation, kept in the engine's storage folder for the next one. */
 const MODE_FILE = 'codex-mode.json';
 /* The keys of config.toml that set how Codex asks for approval: with any of them, a new conversation takes them. */
@@ -510,6 +510,7 @@ function createEngine(ctx = {}) {
   function wrap(s, channelName, thread, extra = {}) {
     const conv = createConversation({
       server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, policy: extra.policy, log, models: () => models,
+      noFolder: extra.noFolder || '',
       windowSent: windowSentOf(extra.config),
       keepMode,
       forkMade: () => madeForks.has(String(thread.id)),
@@ -671,6 +672,26 @@ function createEngine(ctx = {}) {
     return h && !h.leaving ? h.where : '';
   }
 
+  /*
+   * Conversation `id` with no folder (no-folder.js) on handle `s` of channel `channelName`: no thread is started, and
+   * it takes the model and effort asked for, else config.toml's, else model/list's default, and the approval mode a
+   * new conversation starts with. `opts` are createSession's, or the unsent entry it was kept with.
+   */
+  async function folderless(s, channelName, id, opts = {}) {
+    await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s)]);
+    if (!s._noFolderConfig) s._noFolderConfig = s.request('config/read', {}).then((r) => (r && r.config) || {}, (e) => { log(`config/read: ${e.message}`); return {}; });
+    const config = await s._noFolderConfig;
+    const def = models.find((m) => m && m.isDefault);
+    const model = (opts.model ? String(opts.model).replace(/^codex\//, '') : '') || String(config.model || '') || (def ? String(def.model || def.id || '') : '');
+    const effort = String(opts.effort || config.model_reasoning_effort || '');
+    const approval = await startSettings(s, '');
+    const policy = approval ? { approvalPolicy: approval.approvalPolicy, approvalsReviewer: approval.approvalsReviewer, sandbox: null, profile: approval.permissions }
+      : config.approval_policy ? { approvalPolicy: config.approval_policy, sandbox: null } : null;
+    const conv = wrap(s, channelName, { id, cwd: '', name: null, preview: '', model, reasoningEffort: effort }, { model, effort, policy, noFolder: noFolder.NO_FOLDER });
+    unsent.add(id, { cwd: '', channel: channelName, model: opts.model ? String(opts.model).replace(/^codex\//, '') : '', effort: opts.effort, temporary: opts.temporary === true });
+    return conv;
+  }
+
   const engine = {
     id: ID,
     label: LABEL,
@@ -726,14 +747,18 @@ function createEngine(ctx = {}) {
       return listed.map((info) => ({ ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel }));
     },
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
-    /* With no folder, as when the window has none open, no conversation is started, as Codex's panel starts none
-       ("Please open a folder or workspace to continue"): Codex would run it in the app-server's own working folder,
-       which is the extension host's. The refusal is an EngineError 'unsupported' with `noFolder` true. */
+    /* With no folder, as when the window has none open, the conversation is one whose messages are refused, as Codex's
+       panel refuses them ("Please open a folder or workspace to continue"), and no thread is started for it: Codex
+       would run it in the app-server's own working folder, which is the extension host's (no-folder.js). */
     async createSession(folder, opts = {}) {
       const cwd = String(folder || '');
-      if (!cwd || cwd === '/') throw Object.assign(new EngineError('unsupported', NO_FOLDER), { engine: ID, noFolder: true });
       const channel = pick(opts.channel);
       const s = await server(channel.name);
+      if (!cwd || cwd === '/') {
+        const conv = await folderless(s, channel.name, noFolder.threadId(), opts);
+        fireSessions({ sessionId: conv.id });
+        return conv;
+      }
       const [, , here] = await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), prepareWindow(s, cwd)]);
       const model = opts.model ? String(opts.model).replace(/^codex\//, '') : '';
       /* A temporary conversation is an ordinary thread (src/engines/codex/temporary.js); only the record of the ones
@@ -763,8 +788,11 @@ function createEngine(ctx = {}) {
         await missing.reopened(conv, opts.folders).catch((e) => log(`the folder of ${id}: ${e.message}`));
         return conv;
       }
-      const channel = pick(ownChannelHolding(id) || opts.channel);
+      const keptEntry = unsent.get(id);
+      const channel = pick((noFolder.folderless(keptEntry) && keptEntry.channel) || ownChannelHolding(id) || opts.channel);
       const s = await server(channel.name);
+      /* One started with no folder has no thread to resume: it opens again as it was (no-folder.js). */
+      if (noFolder.folderless(keptEntry)) return folderless(s, channel.name, id, keptEntry);
       const kept = await stillUnsent(id, s);
       const h = kept ? null : holderInfo(id, s);
       if (h && !h.leaving) throw heldError(id, h);

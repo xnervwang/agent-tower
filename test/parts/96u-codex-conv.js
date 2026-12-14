@@ -6,7 +6,7 @@
 /*
  * A Codex conversation's own features, against the stand-in app-server with test/fake-codex/conv.js: follow-up
  * messages queued in Codex's queue or steered into the running turn, a fork's model and the row that says where it goes
- * on from its source, a conversation started with no folder open, editing a sent message, the rows for a changed or
+ * on from its source, a conversation started with no folder open (made, its messages refused), editing a sent message, the rows for a changed or
  * rerouted model, /review and /init, and a goal changed from the conversation.
  */
 const fs = require('fs');
@@ -26,7 +26,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const section = async (name, fn) => { fs.writeFileSync(state, '{}'); fs.writeFileSync(log, ''); try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
   const watch = (conv) => { const evs = []; conv.on((ev) => evs.push(ev)); return evs; };
   const goalsFake = path.join(root, 'test', 'fake-codex', 'goals.js');
-  const engineWith = (opts = {}) => createEngine({ home, codexSettings: opts.settings ? () => opts.settings : undefined,
+  const engineWith = (opts = {}) => createEngine({ home, codexSettings: opts.settings ? () => opts.settings : undefined, storageDir: opts.storageDir,
     channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
       env: { FAKE_CODEX_EXTRA: [extra, ...(opts.extras || [])].join(path.delimiter), FAKE_CODEX_LOG: log, FAKE_CONV_STATE: state, ...(opts.env || {}) } }],
     env: process.env });
@@ -242,17 +242,38 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   });
 
   await section('a conversation with no folder', async () => {
-    const engine = engineWith();
+    const NO_FOLDER = 'Please open a folder or workspace to continue';
+    const store = tmp('codex-conv-no-folder');
+    const engine = engineWith({ storageDir: store });
+    let again = null;
     try {
-      let refused = null;
-      try { await engine.createSession('', { model: 'codex/gpt-test' }); } catch (e) { refused = e; }
-      eq([refused && refused.code, refused && refused.noFolder, refused && refused.message, sent('thread/start').length],
-        ['unsupported', true, 'Please open a folder or workspace to continue', 0],
-        'with no folder open no conversation is started, with the words Codex\'s panel says then');
-      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
-      eq((sent('thread/start').pop() || {}).cwd, '/w', 'with a folder it is started there');
+      const conv = await engine.createSession('', { model: 'codex/gpt-test' });
+      const evs = watch(conv);
+      const id = conv.id;
+      eq([/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id), conv.cwd, conv.getModel(), conv.sendBlocked(), sent('thread/start').length],
+        [true, '', 'codex/gpt-test', NO_FOLDER, 0],
+        'with no folder open a conversation is made, with an id of the shape of Codex\'s, as Codex\'s page opens one; no thread is started, and it says why it sends nothing');
+      const r = await conv.send('hello');
+      eq([r && r.type, r && r.reason, r && r.error && r.error.kind, r && r.error && r.error.message, r && r.error && r.error.noFolder],
+        ['turnEnd', 'error', 'unavailable', NO_FOLDER, true], 'a message sent from it is refused with the words Codex\'s page says then');
+      eq([await conv.sendNotice('[Agent Tower] a note'), await conv.send('/compact').then((x) => x && x.error && x.error.noFolder)], [null, true], 'as are a notice and /compact');
+      eq([evs.filter((e) => e.type === 'userMessage' || e.type === 'turnStart').length, sent('turn/start').length, sent('thread/compact/start').length], [0, 0, 0],
+        'none of them reaches Codex or the page\'s log');
+      eq(requests().filter((q) => q.params && q.params.threadId === id && !/\/(get|list|read)$/.test(q.method)).map((q) => q.method), [],
+        'Codex is asked nothing for it beyond what the engine\'s parts read of any conversation');
+      eq(await engine.owns(id), true, 'the engine owns its id');
       conv.dispose();
-    } finally { await engine.dispose(); }
+      await engine.dispose();
+      again = engineWith({ storageDir: store });
+      const back = await again.session(id, {});
+      eq([back.id, back.cwd, back.sendBlocked(), sent('thread/start').length, sent('thread/resume').length, (await back.send('hello again')).error.noFolder],
+        [id, '', NO_FOLDER, 0, 0, true],
+        'opened again by an engine that restarted, as the tab VS Code restores once the window\'s first folder is added, it is the same conversation, still with no folder and still refusing, as Codex\'s page goes on refusing in that tab');
+      back.dispose();
+      const inFolder = await again.createSession('/w', { model: 'codex/gpt-test' });
+      eq([(sent('thread/start').pop() || {}).cwd, inFolder.sendBlocked()], ['/w', ''], 'with a folder one is started there, and sends');
+      inFolder.dispose();
+    } finally { await engine.dispose(); if (again) await again.dispose(); }
   });
 
   await section('editing a sent message', async () => {
