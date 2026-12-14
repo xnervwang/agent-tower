@@ -115,22 +115,6 @@ function codexLine(vscode) {
       said('detachedEndNotices', engine.detachedEndNotices === true)].join(', ');
 }
 
-/*
- * Show Status's line for the Claude Code conversations of the chat pages, as the Codex one: their work plan plugin's
- * features as its config.json gets them (chat/src/host/claude-work-plan.js KEYS), and the notices the Claude engine
- * sends when work a conversation left running has news (chat/src/host/claude-settings.js).
- */
-function claudeLine(vscode) {
-  const mode = tokenMode.modeNow(vscode);
-  const said = (id, on) => `${tokenMode.featureOf(id).name} ${on ? 'on' : 'off'}`;
-  const keys = require('../chat/src/host/claude-work-plan').KEYS;
-  const notices = require('../chat/src/host/claude-settings').claudeSettings(vscode);
-  const own = (key) => { const i = key.indexOf('.'); try { return vscode.workspace.getConfiguration(key.slice(0, i)).get(key.slice(i + 1), true); } catch (_) { return true; } };
-  const runs = (id) => { const by = tokenMode.onIn(mode, id); return by !== null ? by : own(keys[id]) !== false; };
-  return 'Token mode in Claude Code conversations: their work plan plugin is Agent Tower\'s; '
-    + [...PLUGIN_FEATURES.map((id) => said(id, runs(id))), said('detachedEndNotices', notices.detachedEndNotices === true)].join(', ');
-}
-
 /* The status bar entry's hover. */
 function tipLines(mode, on, off) {
   return [
@@ -275,17 +259,16 @@ function create(host, opts = {}) {
     return mode === now && mode !== tokenMode.CUSTOM ? '' : mode;
   };
 
-  /* While the chat pages run, two more lines say what reaches their Claude Code and Codex conversations, which the
-     first one, the extensions' switches together, does not tell. */
+  /* While the chat pages run, one more line says what reaches their Codex conversations, which the first one, the
+     extensions' switches together, does not tell. Their Claude Code conversations' line is the Claude engine's own
+     (src/engines/claude/index.js statusRows), read from what each Claude Code folder's plugin is given. */
   const statusLines = () => {
     const { mode, on } = describe();
     const first = `Token mode: ${tokenMode.labelOf(mode)} (agentTower.tokenMode); adds to the agent's context: ${on.join(', ') || 'nothing'}`;
     if (!opts.chat) return [first];
-    let claude = '';
-    try { claude = claudeLine(vscode); } catch (e) { claude = `Token mode in Claude Code conversations: not worked out: ${(e && e.message) || e}`; }
     let codex = '';
     try { codex = codexLine(vscode); } catch (e) { codex = `Token mode in Codex conversations: not worked out: ${(e && e.message) || e}`; }
-    return [first, claude, codex];
+    return [first, codex];
   };
 
   return {
@@ -298,4 +281,4 @@ function create(host, opts = {}) {
   };
 }
 
-module.exports = { create, pickItems, settingsQuery, features, tipLines, codexLine, claudeLine, START_KEY, EARLIER_KEYS, COMMAND, TOKEN_COSTS, MORE, CHOOSE, ASK_HEAD, askText, PRIORITY };
+module.exports = { create, pickItems, settingsQuery, features, tipLines, codexLine, START_KEY, EARLIER_KEYS, COMMAND, TOKEN_COSTS, MORE, CHOOSE, ASK_HEAD, askText, PRIORITY };

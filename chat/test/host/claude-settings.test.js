@@ -18,7 +18,6 @@ const path = require('path');
 const { claudeSettings, affects, KEYS } = require('../../src/host/claude-settings');
 const tokenMode = require('../../src/shared/token-mode');
 const { pack, createContexts } = require('../../../src/agent-host/context');
-const { claudeLine } = require('../../../src/token-choice');
 
 const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'package.json'), 'utf8'));
@@ -63,16 +62,6 @@ test('the window gives the Claude engine its settings, and the conversation host
   assert.deepEqual(host.contexts().claude.claudeSettings(), { detachedEndNotices: true }, 'a later configure replaces them');
   const broken = pack({ claude: { channels: () => [], claudeSettings: () => { throw new Error('x'); } } });
   assert.equal(broken.claude.claudeSettings, null, 'a window that cannot say sends none');
-});
-
-test('Show Status names what reaches Claude Code conversations', () => {
-  const head = 'Token mode in Claude Code conversations: their work plan plugin is Agent Tower\'s; ';
-  assert.equal(claudeLine(vscodeWith({ 'agentTower.tokenMode': 'essential' })),
-    `${head}work plan on, time-zone note on, conversation brief off, notices when a detached command stops off`);
-  assert.equal(claudeLine(vscodeWith({ 'agentTower.tokenMode': 'custom', 'agentTower.chat.tellClaudeYourTimeZone': false, [KEYS.detachedEndNotices]: false })),
-    `${head}work plan on, time-zone note off, conversation brief on, notices when a detached command stops off`);
-  assert.equal(claudeLine(vscodeWith({ 'agentTower.tokenMode': 'interface' })),
-    `${head}work plan off, time-zone note off, conversation brief off, notices when a detached command stops off`);
 });
 
 /* A globalState stand-in. */
