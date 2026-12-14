@@ -660,6 +660,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
 <script src="${media('codex-composer.js')}"></script>
+<script src="${media('codex-messages.js')}"></script>
 <script src="${media('page-extras.js')}"></script>
 <script src="${media('goal-bar.js')}"></script>
 ${md}
@@ -669,7 +670,6 @@ ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('plan-bar.js')}"></script>
 <script src="${media('agent-own.js')}"></script>
 <script src="${media('codex-turn.js')}"></script>
-<script src="${media('codex-messages.js')}"></script>
 <script src="${media('asks.js')}"></script>
 <script src="${media('chat.js')}"></script>
 <script src="${rows('session-row.js')}"></script>

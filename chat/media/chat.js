@@ -6346,8 +6346,8 @@
     const mentions = CX ? CX.take(text) : [];
     if (mentions.length) msg.mentions = mentions;
     api.postMessage(msg);
-    if (CM) CM.sent();
     recall.at = -1;
+    if (CM) CM.sent();
     input.value = '';
     images.length = 0;
     selections.length = 0;
