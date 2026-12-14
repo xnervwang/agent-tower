@@ -59,7 +59,11 @@
  * did not finish. A subagent started in the background (run_in_background) goes on after its call's result, which says
  * it was launched: it ends with the notice of its task (<task-notification>), done, failed or stopped as that says, its
  * `subagent` event carrying the report it handed back before, as the running conversation's does (mapper.js); one the
- * transcript does not end is stopped at its end. Records of subagents kept in the main transcript (isSidechain) and
+ * transcript does not end is stopped at its end. Its events other than its steps carry, as a running conversation's do,
+ * its transcript where the file is there, its model and its tokens: the count its end gave (its call's totalTokens, the
+ * <subagent_tokens> of its task's notice), else what its own transcript's last model call used (subagent-data.js); and
+ * each has the time of the record it comes from (`at`), its call's for its start and its end's for its end, and the
+ * time of its call (`startedAt`), from which the agent map tells how long it ran. Records of subagents kept in the main transcript (isSidechain) and
  * the ones Claude Code adds for the model only (isMeta) are not part of the conversation shown.
  */
 const fs = require('fs');
@@ -67,6 +71,7 @@ const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, resultOutcome, planOf, localCommandOf,
   promptBlockedOf, compactionFields, ideContextOf, fetchedOf } = require('./mapper');
 const { patchOf } = require('./edit-patch');
+const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -471,6 +476,21 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
      subagents handed back, by their agent id. */
   const inBackground = new Map();
   const reports = new Map();
+  /* What each subagent's events carry, by the id of its call: { tokens, transcript, model, resolved, asked, startedAt }. */
+  const subData = new Map();
+  const dataOf = (id) => { if (!subData.has(id)) subData.set(id, { tokens: 0, transcript: '', model: '', resolved: '', asked: '', startedAt: 0 }); return subData.get(id); };
+  const isFile = (f) => fs.promises.stat(f).then((s) => s.isFile(), () => false);
+  /* When a subagent's event happened, the time of the record it comes from, which the agent map's times go by. */
+  const when = (t) => (t > 0 ? { at: t } : {});
+  /* What the result of subagent call `id` says of it, `account` the call's toolUseResult. */
+  const fromResult = async (id, account) => {
+    if (!account || typeof account !== 'object') return;
+    const d = dataOf(id);
+    if (num(account.totalTokens) > 0) d.tokens = account.totalTokens;
+    if (typeof account.resolvedModel === 'string' && account.resolvedModel.trim()) d.resolved = account.resolvedModel.trim();
+    const f = d.transcript ? '' : subagentFile(file, account.agentId);
+    if (f && await isFile(f)) d.transcript = f;
+  };
   const tagOf = (text, name) => { const m = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(text); return m ? m[1].trim() : ''; };
   /* The `subagent` event that ends a subagent from the notice of its task, the record `r`; null for another task's. */
   const backgroundEnd = (r) => {
@@ -484,9 +504,11 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     const status = TASK_ENDS[tagOf(text, 'status')] || 'done';
     const result = tagOf(text, 'result');
     const report = reports.get(tagOf(text, 'task-id')) || (result && !REPORT_ELSEWHERE.test(result) ? result : '');
-    const ev = { type: 'subagent', childId: toolId, title: known ? known.title : named[1], status, toolId };
+    const ev = { type: 'subagent', childId: toolId, title: known ? known.title : named[1], status, toolId, ...when(timeOf(r) || lastAt) };
     if (report) ev.summary = report;
     if (status === 'failed' && (report || summary)) ev.error = report || summary;
+    const tokens = Number(tagOf(text, 'subagent_tokens'));
+    if (tokens > 0) dataOf(toolId).tokens = tokens;
     return ev;
   };
 
@@ -500,7 +522,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   /* `at`: the time of the turn's last record, not of the message that begins the next one. */
   const end = (reason = 'endTurn', at = lastAt) => {
     if (!open) return;
-    for (const [id, c] of callsOpen) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id });
+    for (const [id, c] of callsOpen) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id, ...when(at) });
     callsOpen.clear();
     /* Where the turn's usage event goes, which settle() fills or leaves out. */
     const slot = { type: 'usage' };
@@ -663,10 +685,16 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
             if (!agents) agents = await subagentsOf(file);
             const title = String(input.description || input.subagent_type || 'Subagent');
             const id = String(b.id);
-            out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id });
+            out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id, ...when(at) });
             const a = agents.get(id);
             callsOpen.set(id, { title, meta: a ? a.meta : null });
-            if (a) for (const ev of await subagentEvents(a.file, (k, mdl, u) => addCost(`${id}:${k}`, mdl, u))) out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id, event: ev });
+            const d = dataOf(id);
+            d.startedAt = at;
+            if (typeof input.model === 'string') d.asked = input.model.trim();
+            if (a && a.meta && typeof a.meta.model === 'string') d.resolved = a.meta.model.trim();
+            if (a && await isFile(a.file)) d.transcript = a.file;
+            const seen = (m) => { if (tokensOf(m.usage)) d.tokens = tokensOf(m.usage); if (modelOf(m)) d.model = modelOf(m); };
+            if (a) for (const ev of await subagentEvents(a.file, (k, mdl, u) => addCost(`${id}:${k}`, mdl, u), seen)) out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id, event: ev });
           }
         }
       }
@@ -691,9 +719,10 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         const c = callsOpen.get(id);
         if (c) {
           callsOpen.delete(id);
+          if (single) await fromResult(id, r.toolUseResult);
           const launched = single && r.toolUseResult && typeof r.toolUseResult === 'object' && (r.toolUseResult.status === 'async_launched' || r.toolUseResult.isAsync === true);
           if (launched && b.is_error !== true) inBackground.set(id, { title: c.title });
-          else out.push({ type: 'subagent', childId: id, title: c.title, status: b.is_error === true ? 'failed' : c.meta && c.meta.finished === false ? 'stopped' : 'done', toolId: id });
+          else out.push({ type: 'subagent', childId: id, title: c.title, status: b.is_error === true ? 'failed' : c.meta && c.meta.finished === false ? 'stopped' : 'done', toolId: id, ...when(at) });
         }
       }
     }
@@ -701,7 +730,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   flushCompaction();
   end();
   release();
-  for (const [id, c] of inBackground) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id });
+  for (const [id, c] of inBackground) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id, ...when(lastAt) });
+  decorate(out, (id) => fieldsOf(subData.get(id)));
   const recorded = cost && typeof cost.totalCostUSD === 'number' ? cost.totalCostUSD : null;
   const shown = settle(out, ended, { total: carry ? recorded : null, newest: carry, lead: firstAt > 0, from: costFrom, until: carry ? null : recorded, figures, costAt, onNewest });
   if (title) shown.push({ type: 'title', title });
@@ -796,8 +826,8 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
 }
 
 /* A subagent's steps as events: its text, reasoning, tool calls and their results; `priced(key, model, usage)` hears
-   each of its model calls. */
-async function subagentEvents(file, priced) {
+   each of its model calls, and `seen(message)` each of its assistant messages, in order. */
+async function subagentEvents(file, priced, seen = () => {}) {
   const out = [];
   let lastAt = 0;
   /* The tool of each of its calls, by the call's id, for the lines an Edit changed (patchOf()). */
@@ -810,6 +840,7 @@ async function subagentEvents(file, priced) {
     if (r.type === 'assistant') {
       const m = r.message || {};
       if (m.usage) priced(m.id || r.requestId || r.uuid || `${at}`, typeof m.model === 'string' ? m.model : '', m.usage);
+      seen(m);
       for (const b of content) {
         if (!b) continue;
         if (b.type === 'text' && b.text) out.push({ type: 'text', delta: String(b.text), at });

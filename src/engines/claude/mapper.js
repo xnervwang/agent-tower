@@ -15,7 +15,9 @@
  * A subagent's messages carry the id of the tool call that started it in parent_tool_use_id; they become `subagent`
  * events of that call, titled by the call's description. A subagent the program runs in the background answers its
  * call at once; it stays running until its task's notification, whose summary (its report) the `done` event carries.
- * A subagent's messages begin no turn: one in the background goes on after the turn that started it has ended, and as
+ * A subagent's events other than its steps carry its tokens so far, its own transcript and its model where they are
+ * known, when its call was made and when the event happened (subagent-data.js), and a running one has an event of its
+ * own each time its tokens change and once its transcript is known. A subagent's messages begin no turn: one in the background goes on after the turn that started it has ended, and as
  * in Claude Code's own panel that turn is over once its result has come, the subagent showing as work left running.
  * Its steps then come between turns, and what began them does not change: the turn the program begins next starts
  * when the program says it starts (see below).
@@ -74,6 +76,7 @@ const os = require('os');
 const path = require('path');
 const { createWork, durableJobs } = require('./background');
 const { patchOf } = require('./edit-patch');
+const { createSubagentData, decorate } = require('./subagent-data');
 
 const PROVIDER = 'claude';
 const AGENT_TOOLS = new Set(['Task', 'Agent']);
@@ -462,11 +465,34 @@ function requestOf(req) {
  * One mapper per conversation. `now` stamps the events of a message that has no timestamp. `newTurnId()` names a turn
  * the program began. `jobs` follows the `claude --bg` sessions the conversation starts (background.js createJobs()),
  * and `durable(cwd, sessionId)` gives the durable prompts the program takes up again as it starts. `claudeDir` is the
- * Claude Code folder whose sessions/ records name the conversation a peer message came from.
+ * Claude Code folder whose sessions/ records name the conversation a peer message came from. `transcript(sessionId)`
+ * gives the conversation's transcript, '' when there is none yet, beside which its subagents' own are.
  */
-function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toString(36)}`, jobs = null, durable = durableJobs, claudeDir = claudeFolder } = {}) {
+function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toString(36)}`, jobs = null, durable = durableJobs, claudeDir = claudeFolder,
+  transcript = () => '' } = {}) {
   const state = { sessionId: '', model: '', permissionMode: '', tools: [], contextWindow: 0, costSoFar: null, cwd: '' };
   const work = createWork({ now, jobs });
+  /* The tokens, transcript and model of each subagent (subagent-data.js); the conversation's transcript is looked for
+     until it is found. */
+  let own = { sid: '', file: '' };
+  const ownTranscript = () => {
+    if (own.file && own.sid === state.sessionId) return own.file;
+    let file = '';
+    try { file = state.sessionId ? String(transcript(state.sessionId) || '') : ''; } catch (_) { file = ''; }
+    own = { sid: state.sessionId, file };
+    return file;
+  };
+  const subagentData = createSubagentData({ transcript: ownTranscript });
+  /* A running `subagent` event for each subagent in `changed` (whose tokens or transcript a message changed) that has
+     not ended and has none in `out`, and on each in `out` what its events carry and `at`, when they happened. */
+  const noteSubagents = (out, changed = [], at = now()) => {
+    for (const id of changed) {
+      const sub = subagents.get(id);
+      if (!sub || work.endOf(id) || out.some((e) => e && e.type === 'subagent' && !e.event && e.childId === id)) continue;
+      out.push({ type: 'subagent', childId: id, title: sub.title, status: 'running', toolId: id });
+    }
+    decorate(out, subagentData.fields, at);
+  };
   /* The last pending list sent, as JSON; null before the first. */
   let pendingKey = null;
   let seeded = false;
@@ -919,11 +945,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (u) lastContext = usageOf(mergedUsage(`${msg.parent_tool_use_id || ''}:${msg.api_message_id || ''}`, u)).contextUsed;
         return out;
       }
+      const changed = subagentData.see(msg, at);
       if (msg.type === 'assistant') onAssistant(msg, out, at);
       else if (msg.type === 'user') onUser(msg, out, at);
       else if (msg.type === 'result') onResult(msg, out, at);
       else if (msg.type === 'system') onSystem(msg, out, at);
       else if (msg.type === 'command_lifecycle' && msg.state === 'started') onStarted(msg, out, at);
+      noteSubagents(out, changed, at);
       notePending(out);
       return out;
     },
@@ -932,6 +960,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     check() {
       const out = [];
       take(work.check(), out);
+      noteSubagents(out);
       notePending(out);
       return out;
     },
@@ -948,6 +977,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       /* The notices it did not take up were never given to the model. */
       notices = [];
       opening = 0;
+      noteSubagents(out);
       notePending(out);
       return out;
     },
