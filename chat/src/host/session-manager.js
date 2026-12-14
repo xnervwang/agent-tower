@@ -389,6 +389,7 @@ function createSessionManager(deps) {
       }
       case 'options':
       case 'commands':
+      case 'modelsChanged':
         return;
       default:
         e.lastActiveAt = now();

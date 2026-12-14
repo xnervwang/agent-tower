@@ -265,6 +265,25 @@ test('Fork from here passes on the message it was picked at while idle; Connect 
   chat.dispose();
 });
 
+test('a changed model list of the agent is listed again in this tab and told to the others', async () => {
+  const conv = conversation();
+  let lists = 0, told = 0;
+  const { panel, chat } = panelFor(conv, { listModels: async () => { lists++; return lists > 1 ? [{ id: 'claude/claude-opus-5-5', name: 'Opus 5.5' }] : [{ id: 'claude/opus', name: 'opus' }]; },
+    modelsChanged: () => { told++; } });
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.equal(lists, 1);
+  conv.fire({ type: 'modelsChanged' });
+  await settle();
+  assert.deepEqual([lists, told], [2, 1]);
+  assert.deepEqual(posted(panel, 'models').pop().models.map((m) => m.id), ['claude/claude-opus-5-5']);
+  assert.equal(chat.state.items.length, 0, 'it is not a row of the conversation');
+  chat.dispose();
+  const INDEX = require('fs').readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+  assert.match(INDEX, /modelsChanged: \(\) => \{\n\s*for \(const c of chats\) if \(c !== chat && !c\.disposed && c\.conversation && \(c\.conversation\.engine \|\| 'opencode'\) === \(conv\.engine \|\| 'opencode'\)\) c\.reloadModels\(\);/,
+    "the core lists the models again in the agent's other tabs");
+});
+
 test('detached commands are looked for when the page loads, a turn ends and the agent map opens', async () => {
   const conv = conversation();
   let asked = 0;

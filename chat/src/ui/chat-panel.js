@@ -542,6 +542,8 @@ class ChatPanel {
     /* recent() and openRecent(id): the folder's latest other conversations, listed on an empty page. */
     this.recent = typeof opts.recent === 'function' ? opts.recent : null;
     this.openRecent = typeof opts.openRecent === 'function' ? opts.openRecent : null;
+    /* modelsChanged(): the agent's model list changed (its modelsChanged event), for the other tabs to list it again. */
+    this.modelsChanged = typeof opts.modelsChanged === 'function' ? opts.modelsChanged : null;
     this.pageCommands = typeof opts.pageCommands === 'function' ? opts.pageCommands : null;
     this.runPageCommand = typeof opts.runPageCommand === 'function' ? opts.runPageCommand : null;
     this.addFiles = typeof opts.addFiles === 'function' ? opts.addFiles : null;
@@ -906,6 +908,13 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (ev && ev.type === 'options') {
       this.options = Array.isArray(ev.options) ? ev.options : [];
       if (this.ready) this.postOptions();
+      return;
+    }
+    /* The agent's model list is not the one the page was given (Claude Code's, once its program started with its own):
+       this tab and the others of the agent list the models again. */
+    if (ev && ev.type === 'modelsChanged') {
+      this.reloadModels();
+      if (this.modelsChanged) { try { this.modelsChanged(); } catch (_) { /* the other tabs keep theirs */ } }
       return;
     }
     if (ev && ev.type === 'commands') {

@@ -162,6 +162,15 @@ test('the snapshot gives the model the next message goes to before any message, 
   assert.strictEqual('model' in manager.snapshot(A), false, 'no model when reading it throws');
 });
 
+test('a changed model list is not activity of the conversation', async () => {
+  const { manager, made, changes } = setup({ infos: { [A]: { id: A, cwd: '/w', status: 'idle', lastActiveAt: 1234 } } });
+  await manager.open(A);
+  changes.length = 0;
+  made[0].fire({ type: 'modelsChanged' });
+  assert.strictEqual(manager.snapshot(A).lastActiveAt, 1234);
+  assert.deepStrictEqual(changes, []);
+});
+
 test('every turn counts as the user\'s, including one OpenCode begins on its own when background work ends', async () => {
   const { manager, made } = setup();
   await manager.open(A);
