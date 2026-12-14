@@ -105,6 +105,19 @@ async function open({ exe, profile, env = process.env, playwright, log, size = '
     if (WINDOWS) spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { windowsHide: true });
     else { try { process.kill(-proc.pid, signal); } catch (_) { /* gone */ } }
   };
+  /* One more window in this VS Code, opened as `code <folder>` in a terminal opens it: a second process with the same
+     arguments hands them to the running one and exits. On macOS VS Code goes on running with no window once its last
+     window closes, and this is how a window comes back. Resolves with the new window's workbench page. */
+  const another = async (ms = 90000) => {
+    const had = new Set(browser.contexts().flatMap((c) => c.pages()));
+    const two = spawn(exe, args, { env: childEnv, stdio: 'ignore', detached: !WINDOWS });
+    two.on('error', () => {});
+    two.unref();
+    const next = await until(() => browser.contexts().flatMap((c) => c.pages()).find((x) => !had.has(x) && !x.isClosed() && /workbench\.html/.test(x.url())), ms);
+    if (!next) throw new Error(`no new workbench page in ${ms / 1000} s after a second VS Code process was started`);
+    await next.waitForSelector('.monaco-workbench', { timeout: 90000 });
+    return next;
+  };
   const close = async () => {
     try { await browser.close(); } catch (_) { /* gone */ }
     stop('SIGTERM');
@@ -112,7 +125,7 @@ async function open({ exe, profile, env = process.env, playwright, log, size = '
     if (exited === null) stop('SIGKILL');
     out.end();
   };
-  return { browser, page, call, reload, hostUp, close, proc };
+  return { browser, page, call, reload, hostUp, close, another, proc };
 }
 
 /* Finds the webview frame on screen whose page has `selector`. A hidden tab's page stays loaded, so the first frame
