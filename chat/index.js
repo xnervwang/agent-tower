@@ -64,7 +64,7 @@ const { createLocks, windowToken } = require('./src/host/locks');
 const { createSessionManager, historyFrom } = require('./src/host/session-manager');
 const { newFolder } = require('./src/host/new-folder');
 const { createUnsent } = require('./src/host/unsent');
-const { placeChat } = require('./src/host/chat-group');
+const { placeChat, lockChatGroup: lockGroupOf } = require('./src/host/chat-group');
 const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
@@ -1484,13 +1484,10 @@ function start(context, log, gate, channel, core) {
     editor.reopen(id);
     return true;
   }
-  /* Locks the group the new tab of `id` went into, when it is the active one and holds chat tabs alone, so that files
-     open in the others (agentTower.chat.lockEditorGroups). */
+  /* Locks the group the new tab of `id` went into, so that files open in the others (agentTower.chat.lockEditorGroups),
+     also before the window's tabs show the tab (src/host/chat-group.js lockChatGroup). */
   async function lockChatGroup(id) {
-    const g = vscode.window.tabGroups.activeTabGroup;
-    const tabs = (g && g.tabs) || [];
-    if (!tabs.length || !tabs.every((t) => ap.isChatTab(t)) || !chatTabs(id).some((t) => t.group && t.group.viewColumn === g.viewColumn)) return;
-    try { await vscode.commands.executeCommand('workbench.action.lockEditorGroup'); } catch (e) { log(`locking the chat's editor group: ${(e && e.message) || e}`); }
+    await lockGroupOf(vscode, (t) => ap.isChatTab(t), (t) => ap.isChatTab(t) && ap.sessionOfUri(t.input.uri) === id, { log });
   }
 
   /* A chat tab VS Code restored behind another and has not shown since holds conversation `id` without a page, so the

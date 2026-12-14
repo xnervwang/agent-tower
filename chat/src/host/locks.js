@@ -10,8 +10,8 @@
  * may be someone else's now), is taken over.
  *
  * To take over from a live holder, a window writes <id>.takeover; the holder, which watches the folder with fs.watch
- * while it holds any lock, hands the request to onTakeover, releases the lock and answers with <id>.letgo naming the
- * asker. On macOS an event may name the temporary file a request was renamed from, or not come at all when the watch
+ * while it holds any lock (or looks for requests every second when the folder cannot be watched), hands the request to
+ * onTakeover, releases the lock and answers with <id>.letgo naming the asker. On macOS an event may name the temporary file a request was renamed from, or not come at all when the watch
  * has only just started, so the holder looks for requests on any event, and the asker checks for the answer on a timer
  * and writes its request again every second while it waits. Over Remote-SSH a window whose client went away without
  * closing keeps its extension host running for hours, holding its locks; that host still answers.
@@ -32,6 +32,7 @@ const LETGO = '.letgo';
 const REQUEST_TTL_MS = 60000;
 const TAKEOVER_WAIT_MS = 10000;
 const POLL_MS = 250;
+const HOLDER_POLL_MS = 1000;
 
 function processAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -94,17 +95,32 @@ function createLocks({ dir, pid = process.pid, window = '', alive = processAlive
     }
   }
 
+  const answerAll = () => { for (const id of [...held]) answer(id); };
+  /* Without a watch on the folder (fs.watch fails once the user's inotify instances run out, as with many VS Code
+     windows open on Linux, or the watch reports an error), the requests are looked for every HOLDER_POLL_MS instead,
+     well within the time an asker waits. */
+  let poller = null;
+  function startPolling() {
+    if (poller || !held.size) return;
+    poller = setInterval(answerAll, HOLDER_POLL_MS);
+    if (typeof poller.unref === 'function') poller.unref();
+  }
+  function stopPolling() {
+    if (poller) clearInterval(poller);
+    poller = null;
+  }
   function syncWatcher() {
-    if (held.size && !watcher) {
+    if (held.size && !watcher && !poller) {
       try {
-        watcher = watch(dir, () => { for (const id of [...held]) answer(id); });
-        if (watcher && typeof watcher.on === 'function') watcher.on('error', () => { closeWatcher(); });
+        watcher = watch(dir, answerAll);
+        if (watcher && typeof watcher.on === 'function') watcher.on('error', (e) => { note(`watching ${dir} stopped: ${(e && e.message) || e}`); closeWatcher(); startPolling(); });
         if (watcher && typeof watcher.unref === 'function') watcher.unref();
       } catch (e) {
         note(`watching ${dir} failed: ${e.message}`);
         watcher = null;
       }
-    } else if (!held.size && watcher) closeWatcher();
+      if (!watcher) startPolling();
+    } else if (!held.size) { closeWatcher(); stopPolling(); }
   }
   function closeWatcher() {
     const w = watcher;
@@ -228,7 +244,7 @@ function createLocks({ dir, pid = process.pid, window = '', alive = processAlive
     onTakeover(fn) { onTakeover = typeof fn === 'function' ? fn : null; },
     held: () => [...held],
     file,
-    dispose() { closeWatcher(); },
+    dispose() { closeWatcher(); stopPolling(); },
   };
 }
 

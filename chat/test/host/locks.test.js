@@ -124,6 +124,36 @@ test('when its file watch never fires, a takeover request still sees the answer 
   assert.ok(Date.now() - started < 1000, 'found on the next round of checks, not at the timeout');
 });
 
+test('a holder that cannot watch the folder, as when the inotify instances have run out, still answers a request', async (t) => {
+  const dir = tmp();
+  const noWatch = () => { const e = new Error('EMFILE: too many open files, watch'); e.code = 'EMFILE'; throw e; };
+  const holder = createLocks({ dir, pid: 111, alive: () => true, watch: noWatch });
+  t.after(() => holder.dispose());
+  const asked = [];
+  holder.onTakeover((id) => { asked.push(id); });
+  assert.deepStrictEqual(holder.acquire(ID), { ok: true });
+  const asker = createLocks({ dir, pid: 222, alive: (pid) => pid === 111, watch: noWatch });
+  assert.strictEqual(await asker.requestTakeover(ID, { timeoutMs: 8000 }), 'released');
+  assert.deepStrictEqual([asked, holder.held()], [[ID], []]);
+  assert.deepStrictEqual(asker.acquire(ID), { ok: true });
+});
+
+test('a holder whose watch reports an error goes on looking for requests', async (t) => {
+  const dir = tmp();
+  const watches = [];
+  const watch = () => { const w = { handlers: {}, closed: false, on(ev, fn) { w.handlers[ev] = fn; return w; }, close() { w.closed = true; } }; watches.push(w); return w; };
+  const holder = createLocks({ dir, pid: 111, alive: () => true, watch });
+  t.after(() => holder.dispose());
+  const asked = [];
+  holder.onTakeover((id) => { asked.push(id); });
+  holder.acquire(ID);
+  watches[0].handlers.error(Object.assign(new Error('watch failed'), { code: 'EMFILE' }));
+  assert.strictEqual(watches[0].closed, true);
+  const asker = createLocks({ dir, pid: 222, alive: (pid) => pid === 111, watch: () => ({ close() {} }) });
+  assert.strictEqual(await asker.requestTakeover(ID, { timeoutMs: 8000 }), 'released');
+  assert.deepStrictEqual(asked, [ID]);
+});
+
 test('a holder that does not answer times out; force takes the lock anyway', async () => {
   const dir = tmp();
   createLocks({ dir, pid: 111, alive: () => true, watch: () => ({ close() {} }) }).acquire(ID);

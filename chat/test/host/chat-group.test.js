@@ -5,7 +5,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { chatColumn, placeChat } = require('../../src/host/chat-group');
+const { chatColumn, placeChat, lockChatGroup } = require('../../src/host/chat-group');
 
 const chat = { kind: 'chat' };
 const file = { kind: 'file' };
@@ -53,4 +53,37 @@ test('openSessionsInActiveGroup: a conversation picked in a list goes into the a
   assert.deepEqual(placeChat(w, isChat, { lock: false, fromList: true, inActiveGroup: true }), { viewColumn: 2, lock: false });
   assert.deepEqual(placeChat(w, isChat, { lock: true, fromList: false, inActiveGroup: true }), { viewColumn: 1, lock: true });
   assert.deepEqual(placeChat(w, isChat, { lock: true, fromList: true, inActiveGroup: false }), { viewColumn: 1, lock: true });
+});
+
+/* A window that records the commands run. */
+const ranIn = (...groups) => {
+  const w = windowWith(...groups);
+  w.ran = [];
+  w.commands = { executeCommand: async (c) => { w.ran.push(c); } };
+  return w;
+};
+const mine = { kind: 'chat', mine: true };
+const isMine = (t) => t.mine === true;
+const LOCK = 'workbench.action.lockEditorGroup';
+
+test('lockChatGroup locks the active group when the window\'s tabs show the new tab there among chat tabs alone', async () => {
+  const w = ranIn([1, [file]], [2, [chat, mine], true]);
+  assert.equal(await lockChatGroup(w, isChat, isMine), true);
+  assert.deepEqual(w.ran, [LOCK]);
+});
+
+test('lockChatGroup locks before the window\'s tabs show the new tab, whatever group they still have as active', async () => {
+  const w = ranIn([1, [file]], [2, [file], true]);
+  assert.equal(await lockChatGroup(w, isChat, isMine), true, 'the tabs still have the group with the file in front');
+  const next = ranIn([1, [file]], [2, [file]], [3, [chat], true]);
+  assert.equal(await lockChatGroup(next, isChat, isMine), true, 'the tabs have the group of the conversation before it, not yet this one');
+  assert.deepEqual([w.ran, next.ran], [[LOCK], [LOCK]]);
+});
+
+test('once the window\'s tabs show the new tab, a group with other tabs, or one not in front, is not locked', async () => {
+  const among = ranIn([1, [file, mine], true]);
+  assert.equal(await lockChatGroup(among, isChat, isMine), false);
+  const behind = ranIn([1, [chat, mine]], [2, [file], true]);
+  assert.equal(await lockChatGroup(behind, isChat, isMine), false);
+  assert.deepEqual([among.ran, behind.ran], [[], []]);
 });

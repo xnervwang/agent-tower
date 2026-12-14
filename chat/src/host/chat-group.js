@@ -46,4 +46,24 @@ function placeChat(vscode, isChatTab, { lock = true, fromList = false, inActiveG
   return { viewColumn: vscode.ViewColumn.Beside, lock: true };
 }
 
-module.exports = { chatColumn, placeChat };
+/*
+ * lockChatGroup(): run once vscode.openWith has put a new chat tab where placeChat() said, which is a group of chat tabs
+ * alone, an empty group or a new one, and which is then the window's active group; VS Code's Lock Group locks that
+ * group. The window's tabs reach the extension after the tab opened, at times only after vscode.openWith has resolved:
+ * while none of them is the new tab (`isTabOf`), the group placeChat() picked is locked as it is. Once they show the tab,
+ * the group is locked only when it is the active one and holds chat tabs alone. Resolves whether it locked.
+ */
+async function lockChatGroup(vscode, isChatTab, isTabOf, { log } = {}) {
+  const groups = vscode.window.tabGroups.all || [];
+  if (groups.some((g) => (g.tabs || []).some((t) => isTabOf(t)))) {
+    const g = vscode.window.tabGroups.activeTabGroup;
+    const tabs = (g && g.tabs) || [];
+    if (!tabs.some((t) => isTabOf(t)) || !tabs.every((t) => isChatTab(t))) return false;
+  }
+  try { await vscode.commands.executeCommand('workbench.action.lockEditorGroup'); return true; } catch (e) {
+    if (typeof log === 'function') log(`locking the chat's editor group: ${(e && e.message) || e}`);
+    return false;
+  }
+}
+
+module.exports = { chatColumn, placeChat, lockChatGroup };
