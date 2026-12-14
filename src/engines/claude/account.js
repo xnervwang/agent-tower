@@ -21,6 +21,9 @@
  * read in the background (managed.js), so the row says what the files say until it has been read. A forceLoginMethod
  * there is named in the hover. When nothing is found and the channel starts a program of its own (a wrapper), that
  * program decides. The hover says where it was read. Whether the key or the account still works is not checked.
+ * When the program's answer names a provider, the hover also says where the variable that chose it is set: in the
+ * environment of the program's process, where /proc/<pid>/environ can be read, else the place the lookup above finds
+ * it in. For a key or a token the program names the source itself.
  *
  * The figures are those of the conversation in front, while a chat tab of this window has it open: the estimated cost,
  * the time spent in API calls, the time the conversation has run, and the lines added and removed, as Claude Code's own
@@ -188,12 +191,13 @@ const wrapperOf = (channel) => {
 };
 
 /*
- * The Sign-in row of a channel before its program runs: `env` the extension's environment, `channel` the channel
- * ({ name, program, env }), `cwd` the conversation's folder ('' for none), `home` the home folder, `managed` the managed
- * settings file, `documents` the MDM policy and the HKCU value as managed.js read them. `label` names the row.
+ * What the program of a channel reads before it starts, in its order: `layers` of variables as for lookup() (the
+ * extension's environment, the channel's, the `env` of the user, project and local settings, then the managed tier),
+ * `helper` the settings file that sets an apiKeyHelper, `tier` managed.js signInTier()'s answer, and `configDir` the
+ * CLAUDE_CONFIG_DIR it gets ('' for none). The arguments are those of signInFromFiles().
  */
-function signInFromFiles({ env = process.env, channel = { name: '', program: '', env: {} }, cwd = '', home = os.homedir(), platform = process.platform,
-  managed = MANAGED[platform], documents = [], label = 'Sign-in' } = {}) {
+function programLayers({ env = process.env, channel = { name: '', program: '', env: {} }, cwd = '', home = os.homedir(), platform = process.platform,
+  managed = MANAGED[platform], documents = [] } = {}) {
   const base = [{ from: 'the environment VS Code runs in', vars: env || {} }, { from: `the ${channel.name || 'default'} channel`, vars: channel.env || {} }];
   const dirVar = lookup(base, 'CLAUDE_CONFIG_DIR');
   const configDir = dirVar && set(dirVar.value) ? dirVar.value : '';
@@ -211,6 +215,17 @@ function signInFromFiles({ env = process.env, channel = { name: '', program: '',
   const tier = signInTier({ documents: Array.isArray(documents) ? documents : [], files });
   layers.push(...tier.layers);
   if (tier.helper) helper = tier.helper;
+  return { layers, helper, tier, configDir };
+}
+
+/*
+ * The Sign-in row of a channel before its program runs: `env` the extension's environment, `channel` the channel
+ * ({ name, program, env }), `cwd` the conversation's folder ('' for none), `home` the home folder, `managed` the managed
+ * settings file, `documents` the MDM policy and the HKCU value as managed.js read them. `label` names the row.
+ */
+function signInFromFiles({ env = process.env, channel = { name: '', program: '', env: {} }, cwd = '', home = os.homedir(), platform = process.platform,
+  managed = MANAGED[platform], documents = [], label = 'Sign-in' } = {}) {
+  const { layers, helper, tier, configDir } = programLayers({ env, channel, cwd, home, platform, managed, documents });
   const configFile = configDir ? path.join(configDir, '.claude.json') : path.join(home, '.claude.json');
   const m = methodOf({ layers, helper, config: readKept(configFile, CONFIG_KEYS) || {}, configFile });
   const wrapper = wrapperOf(channel);
@@ -225,8 +240,27 @@ function signInFromFiles({ env = process.env, channel = { name: '', program: '',
   return { label, value: m.label, tooltip: parts.join(' '), method: m.method };
 }
 
-/* The Sign-in row from a program's answer to initialize; `running` says whether that process still runs. */
-function signInFromProgram(info, { running = true, label = 'Sign-in' } = {}) {
+/* The variable that chose a sign-in method of methodOfAccount() whose answer names no source: the provider's switch. */
+function variableOfMethod(m) {
+  const provider = PROVIDER_VARS.find(([method]) => method === m.method);
+  return provider ? provider[1] : '';
+}
+
+/* Whether the environment of process `pid` (Linux's /proc/<pid>/environ) has variable `name`: true, false, or null
+   when it cannot be read there. Only the name is looked for; no value is kept. */
+function environHas(pid, name, { proc = '/proc', read = (f) => fs.readFileSync(f, 'latin1') } = {}) {
+  if (!(Number.isInteger(pid) && pid > 0)) return null;
+  let block;
+  try { block = read(path.join(proc, String(pid), 'environ')); } catch (_) { return null; }
+  return String(block).split('\0').some((kv) => kv.startsWith(`${name}=`) && kv.length > name.length + 1);
+}
+
+/*
+ * The Sign-in row from a program's answer to initialize; `running` says whether that process still runs. `where(name)`,
+ * optional, says where variable `name` of the method was set ({ from }, or null), for a process that has stopped or whose
+ * environment cannot be read; `environ(pid, name)` reads that process's environment (environHas).
+ */
+function signInFromProgram(info, { running = true, label = 'Sign-in', where = null, environ = environHas } = {}) {
   const m = methodOfAccount(info && info.account);
   if (!m) return null;
   const pid = Number.isInteger(info.pid) && info.pid > 0 ? info.pid : 0;
@@ -234,6 +268,13 @@ function signInFromProgram(info, { running = true, label = 'Sign-in' } = {}) {
   const what = [pid ? `pid ${pid}` : '', version ? `version ${version}` : ''].filter(Boolean).join(', ');
   const who = running ? 'this conversation\'s Claude Code process' : 'the Claude Code process that last ran this conversation';
   let tooltip = `Reported by ${who}${what ? ` (${what})` : ''}${m.source ? `: ${m.source}` : ''}.`;
+  const name = variableOfMethod(m);
+  if (name) {
+    const inProcess = running && pid ? safe(() => environ(pid, name), null) : null;
+    const at = inProcess === true ? null : typeof where === 'function' ? safe(() => where(name), null) : null;
+    if (inProcess === true) tooltip += ` ${name} is set in the environment of process ${pid}.`;
+    else if (at && at.from) tooltip += ` ${name} is set in ${at.from}.`;
+  }
   if (m.plan) tooltip += ` Plan: ${m.plan}.`;
   return { label, value: m.label, tooltip, method: m.method };
 }
@@ -466,15 +507,22 @@ function createAccount(deps = {}) {
     return k;
   };
 
+  /* Variable `name` as the program of `channel` in `cwd` gets it ({ value, from }), or null. */
+  const variable = (name, { channel = '', cwd = '' } = {}) => {
+    const ch = pick(channelsOf(), channel);
+    return lookup(programLayers({ env, channel: ch, cwd, home, platform, managed, documents: documents() }).layers, name);
+  };
+
   const signIn = (e) => {
     const chans = channelsOf();
     const ch = pick(chans, e ? channelOf(e.conv) : '');
     const label = chans.length > 1 ? `Sign-in (${ch.name})` : 'Sign-in';
+    const cwd = e ? String(e.conv.cwd || '') : String(safe(() => (typeof deps.cwd === 'function' ? deps.cwd() : ''), '') || '');
     if (e && e.info && e.infoChannel === ch.name) {
-      const r = signInFromProgram(e.info, { running: !!safe(() => e.conv.running(), false), label });
+      const where = (name) => variable(name, { channel: ch.name, cwd });
+      const r = signInFromProgram(e.info, { running: !!safe(() => e.conv.running(), false), label, where, ...(deps.environ ? { environ: deps.environ } : {}) });
       if (r) return r;
     }
-    const cwd = e ? String(e.conv.cwd || '') : String(safe(() => (typeof deps.cwd === 'function' ? deps.cwd() : ''), '') || '');
     return signInFromFiles({ env, channel: ch, cwd, home, platform, managed, documents: documents(), label });
   };
 
@@ -499,6 +547,9 @@ function createAccount(deps = {}) {
 
   return {
     track,
+    /* Variable `name` as the program of a conversation gets it before it starts: { value, from }, or null. `o` is
+       { channel, cwd }, the conversation's channel and folder. */
+    variable,
     closed(id) { const e = entries.get(id); if (!e || !e.open) return; e.open = false; e.asked++; fire(); },
     forget(id) { const e = entries.get(id); if (!e) return; try { e.unsub(); } catch (_) { /* gone */ } entries.delete(id); transcripts.delete(id); fire(); },
     changed: fire,
@@ -519,6 +570,6 @@ function createAccount(deps = {}) {
 }
 
 module.exports = {
-  createAccount, methodOf, methodOfAccount, signInFromFiles, signInFromProgram, figuresOfUsage, figuresOfCostState,
+  createAccount, methodOf, methodOfAccount, signInFromFiles, signInFromProgram, programLayers, environHas, figuresOfUsage, figuresOfCostState,
   afterLastReply, rows, cost, duration, lookup, settingsFiles, managedFiles, LABELS, MANAGED, NOT_YET, NO_CONVERSATION,
 };
