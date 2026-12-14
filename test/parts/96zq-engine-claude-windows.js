@@ -122,6 +122,26 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'the settings\' model: the project\'s over the user\'s, a file that names none passed over, ANTHROPIC_MODEL over them all');
   }
 
+  /* ---------- the newest reply kept without its context ---------- */
+  {
+    const dir = tmp('windows-kept');
+    const SID = ID(50);
+    let t0 = Date.parse('2026-12-14T09:00:00.000Z');
+    const line = (o) => JSON.stringify({ isSidechain: false, cwd: '/w', sessionId: SID, timestamp: new Date(t0 += 1000).toISOString(), ...o });
+    const use = { input_tokens: 10, output_tokens: 20, cache_read_input_tokens: 1000, cache_creation_input_tokens: 100 };
+    const file = path.join(dir, `${SID}.jsonl`);
+    fs.writeFileSync(file, [line({ type: 'user', uuid: ID(51), message: { role: 'user', content: [{ type: 'text', text: 'One' }] } }),
+      line({ type: 'assistant', uuid: ID(52), message: { id: 'msg_52', role: 'assistant', model: 'claude-fake-9', content: [{ type: 'text', text: 'ok' }], usage: use, stop_reason: 'end_turn' } }),
+      line({ type: 'cost-state', totalCostUSD: 0.004, modelUsage: { 'claude-fake-9': { inputTokens: 1000, costUSD: 0.002 } } })].join('\n') + '\n');
+    const handed = [];
+    const costOnly = new Map([[ID(52), { contextUsed: null, contextWindow: null, costUsd: 0.004, turnCostUsd: 0.001 }]]);
+    await H.historyOf(file, { figures: costOnly, onNewest: (f) => handed.push(f) });
+    const full = new Map([[ID(52), { contextUsed: 1130, contextWindow: 1000000, costUsd: 0.004, turnCostUsd: 0.001 }]]);
+    await H.historyOf(file, { figures: full, onNewest: (f) => handed.push(f) });
+    eq(handed, [{ id: ID(52), contextUsed: 1130, contextWindow: null, costUsd: 0.004, turnCostUsd: 0.001, model: 'claude-fake-9' }],
+      'the newest reply kept with its cost and no context is handed over again with its context, so that a window known by then completes it; one kept with its context is not');
+  }
+
   /* ---------- a conversation a terminal ran, opened here ---------- */
   const fakeDir = tmp('windows-fake');
   const fake = path.join(fakeDir, 'fake-claude.js');
@@ -171,6 +191,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         'once the program starts, the window its get_usage answer gives for the session\'s model is kept, and the newest reply gets it in a usage event outside any turn');
       const page = VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...shown, ...late], null, () => Date.parse('2026-12-14T12:00:00.000Z'));
       eq([page.model && page.model.contextWindow, page.contextUsed], [1000000, 150130], 'the page takes it for the model\'s window and the context in use');
+      eq(RF.read(path.join(t.storageDir, RF.DIR, `${t.sid}.json`)).map((r) => r.slice(0, 4)), [[ID(4), 150130, 1000000, 0.1]],
+        'and the newest reply, kept at the replay with its cost alone, is kept with its context and that window');
       eq(tails(await c.history()), ['fake-9', 'ctx 15% · cost $0.100 · fake-9'], 'and the replay after it shows the newest reply\'s share of that window');
       const again = await engine.session(t.sid, { cwd: t.cwd });
       eq(again === c, true, 'the same conversation');

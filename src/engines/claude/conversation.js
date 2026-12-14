@@ -495,8 +495,10 @@ function createConversation(opts) {
     return ev;
   };
   const windowOf = (m) => { try { return typeof opts.windowOf === 'function' ? Number(opts.windowOf(m)) || 0 : 0; } catch (_) { return 0; } };
-  /* The newest replayed turn that shows its context with no window: { model, contextUsed }, until a turn begins. */
-  let unwindowed = null;
+  /* The newest replayed turn that shows its context with no window: { model, contextUsed }, until a turn begins; and
+     the figures the replay last handed over for keeping, which that window completes. */
+  let unwindowed = null, newestKept = null;
+  const keepNewest = (f) => { newestKept = f; keepFigure(f); };
   /* Replayed events with their turns' models marked and their usage events given the windows windowOf() knows; with
      `whole`, the replay of the conversation up to now, whose newest context with no window is kept in `unwindowed`. */
   const ownReplay = (events, whole) => {
@@ -597,7 +599,7 @@ function createConversation(opts) {
 
   const emit = (ev) => {
     if (!ev) return;
-    if (ev.type === 'turnStart') { markModel(ev); unwindowed = null; }
+    if (ev.type === 'turnStart') { markModel(ev); unwindowed = null; newestKept = null; }
     if (ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
     if (ev.type === 'turnEnd') { noteKnown(); if (modelCommand) { modelCommand = false; afterModelCommand(); } }
     if (ev.type === 'background' || ev.type === 'pending') watchJobs();
@@ -1382,7 +1384,8 @@ function createConversation(opts) {
     const whole = !opts || opts.before === undefined;
     const size = whole && file ? sizeOf(file) : -1;
     /* The newest reply's figures are kept as shown once its turn is over: not while a turn runs here. */
-    const kept = { figures: keptFigures(), ...(whole && file && !current ? { onNewest: keepFigure } : {}) };
+    const kept = { figures: keptFigures(), ...(whole && file && !current ? { onNewest: keepNewest } : {}) };
+    if (kept.onNewest) newestKept = null;
     return Promise.resolve(file ? sessions.historyOf(file, { ...(opts || {}), ...ends(), ...kept }) : []).then((events) => {
       ownReplay(events, whole && !current);
       if (whole && file) {
@@ -1446,7 +1449,7 @@ function createConversation(opts) {
       if (running && messagesAfter(file, Math.max(known, procKnows), { ownWork: true }).size) conv.stop('another process added to its transcript');
       /* The next process carries the session's cost on from the transcript as it is now. */
       mapper.state.costSoFar = null;
-      const events = await sessions.historyOf(file, { ...ends(), figures: keptFigures(), onNewest: keepFigure });
+      const events = await sessions.historyOf(file, { ...ends(), figures: keptFigures(), onNewest: keepNewest });
       if (current) return 0;
       known = Math.max(known, size);
       const list = Array.isArray(events) ? events : [];
@@ -1582,7 +1585,7 @@ function createConversation(opts) {
   /* The program's answer to initialize (models, account, version), or null before it. */
   conv.programInfo = () => info;
   /* The engine knows more of its models' windows (opts.windowOf): while no turn has begun since, the newest replayed
-     turn that showed its context with no window has it now, in a usage event outside any turn. */
+     turn that showed its context with no window has it now, in a usage event outside any turn, and is kept with it. */
   conv.windowsChanged = () => {
     if (!unwindowed || current) return;
     const w = windowOf(unwindowed.model);
@@ -1590,6 +1593,10 @@ function createConversation(opts) {
     const u = unwindowed;
     unwindowed = null;
     emit({ type: 'usage', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed: u.contextUsed, contextWindow: w });
+    /* What the reply shows now is what is kept for it, as for one whose window was known when it was replayed. */
+    const f = newestKept;
+    newestKept = null;
+    if (f && f.contextUsed === u.contextUsed && !(f.contextWindow > 0)) keepFigure({ ...f, contextWindow: w });
   };
   /* The program's get_usage answer: under `session`, the session's cost (total_cost_usd), time in API calls and in all
      (total_api_duration_ms, total_duration_ms), lines added and removed, and each model's figures (model_usage); null
