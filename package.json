@@ -1,7 +1,7 @@
 {
   "name": "agent-tower",
   "displayName": "Agent Tower",
-  "description": "Work plan sidebar, Conversations panel and Answer view shared by Claude Code Plus, Codex Plus and OpenCode Agent Plus.",
+  "description": "Work plan sidebar, Conversations panel and Answer view for Claude Code, Codex and OpenCode conversations.",
   "version": "1.27.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
@@ -968,7 +968,7 @@
             "Each feature follows its own setting; all are on until you turn one off."
           ],
           "default": "all",
-          "markdownDescription": "Choose which Claude Code Plus, Codex Plus and OpenCode Agent Plus features may add text to the agent's context, which costs tokens. Outside Custom, each feature's own setting has no effect. [Token costs](https://github.com/xnervwang/vscode-agent-tower/blob/main/docs/token-costs.md)"
+          "markdownDescription": "Choose which features may add text to the agent's context, which costs tokens. Outside Custom, each feature's own setting has no effect. [Token costs](https://github.com/xnervwang/vscode-agent-tower/blob/main/docs/token-costs.md)"
         },
         "agentTower.skillSearch": {
           "type": "string",

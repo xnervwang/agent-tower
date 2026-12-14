@@ -18,7 +18,7 @@ With `auto`, skill search turns on only when the agent's list for your conversat
 | --- | --- |
 | [Claude Code Plus](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/token-costs.md#skill-search) | On in a conversation whose list, as Claude Code sent it to the model, gives a skill only its name or cuts a description short. |
 | [Codex Plus](https://github.com/xnervwang/vscode-codex-plus/blob/main/docs/skills.md#skill-search) | With Codex's default settings, the list leaves out every description, so skill search is on. A new conversation's first message usually comes before Codex Plus has written the conversation's skill list, so the note comes with a later message. |
-| [OpenCode Agent Plus](https://github.com/xnervwang/vscode-opencode-agent-plus/blob/main/docs/token-costs.md#skill-search) | OpenCode lists every skill with its full description, so `auto` leaves search off. Set `agentTower.skillSearch` to `on` to use it. OpenCode 1 gives the plugin no skill list, so search does nothing there. |
+| OpenCode in Agent Tower's [chat pages](chat.md) | OpenCode lists every skill with its full description, so `auto` leaves search off. Set `agentTower.skillSearch` to `on` to use it. OpenCode 1 gives the plugin no skill list, so search does nothing there. |
 
 ## What skill search adds to your conversation
 
