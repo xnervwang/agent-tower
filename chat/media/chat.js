@@ -6133,7 +6133,8 @@
       e.startMs > 0 ? seconds((e.ended && e.endMs > e.startMs ? e.endMs : hostNow()) - e.startMs) : '', C.tokenText(e)].filter(Boolean);
     out.push(tickedMeta(state));
     const type = inputField(item, 'subagent_type');
-    const kind = [typeof type === 'string' ? type : '', inputField(item, 'run_in_background') === true ? 'background' : ''].filter(Boolean);
+    /* The model it runs on in front, where the engine names it: "Sonnet 5.5 · background", as the Claude Code panel's. */
+    const kind = [e.model ? P.modelLabel(e.model) : '', typeof type === 'string' ? type : '', inputField(item, 'run_in_background') === true ? 'background' : ''].filter(Boolean);
     if (kind.length) {
       const meta = el('span', 'map-meta');
       metaParts(meta, kind);

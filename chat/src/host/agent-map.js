@@ -38,7 +38,8 @@
  *              armed (whether it will be delivered) }
  *   subagents  also the background subagents that ended with a report: `ended` true, `status`, `summary`, `endMs`, and
  *              `tokens` when the engine counted them; a running one has its `tokens` so far when the engine counts them;
- *              either has `transcript`, the file of its own transcript, when the engine names it
+ *              either has `transcript`, the file of its own transcript, when the engine names it, and `model`, the
+ *              model it runs on, when the engine names that
  *   background a task other than a shell command (a Monitor, a workflow) also has `taskKind`, the engine's kind for it
  *
  * A Codex conversation's subagents come from the conversation (src/engines/codex/subagents.js, `subagents` given to
@@ -115,6 +116,8 @@ function entryOf(kind, x, stops) {
 const objects = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
 /* A subagent's transcript, an absolute path the engine named, which its details open. */
 const transcriptOf = (b) => { const p = str(b.transcript, 1000); return /^(?:\/|[A-Za-z]:[\\/])/.test(p) ? { transcript: p } : {}; };
+/* The model a subagent runs on, as the engine names it (Claude Code's `message.model`), which its details name. */
+const subModelOf = (b) => { const m = str(b.model, 200); return m ? { model: m } : {}; };
 const newestLast = (a, b) => (a.endMs || a.startMs) - (b.endMs || b.startMs);
 const money = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
 
@@ -180,10 +183,10 @@ function mapOf(snapshot, found, { signals = false, engine = false, goal = null, 
      the background subagents that ended with a report. */
   const subagents = Array.isArray(listed) ? objects(listed).filter((x) => str(x.id, MAX_NAME)).map((x) => codexSubOf(x, stops)).sort(order)
     : [...own.filter((b) => b.kind === 'subagent').map((b) => ({ ...entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, stops),
-      ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}), ...transcriptOf(b) })).sort(order),
+      ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}), ...transcriptOf(b), ...subModelOf(b) })).sort(order),
       ...ended.filter((b) => b.kind === 'subagent' && str(b.summary, MAX_REPORT)).map((b) => ({ ...entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, { signals: false, engine: false }),
         ended: true, status: ['done', 'failed', 'stopped'].includes(b.status) ? b.status : 'done', summary: str(b.summary, MAX_REPORT), endMs: num(b.endedAt),
-        ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}), ...transcriptOf(b) })).sort(newestLast)];
+        ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}), ...transcriptOf(b), ...subModelOf(b) })).sort(newestLast)];
   const reported = withPid(own.filter((b) => b.kind === 'detached'))
     .map((b) => ({ ...entryOf('detached', { id: b.id, pid: b.pid, command: b.command, title: b.title, startMs: b.since },
       { signals, engine: engine && typeof engine === 'object' ? REPORTED_STOPS : engine }), byWorker: str(b.byWorker, MAX_NAME) }));
