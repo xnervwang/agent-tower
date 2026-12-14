@@ -37,6 +37,9 @@ const STEP_MS = 30000;
 const PASS_MS = 3000;
 const READY_MS = 60000;
 const ACTION_MS = 60000;
+/* How often, and how far apart, a window tries again to open a conversation the host asks it to show. */
+const OPEN_TRIES = 5;
+const OPEN_RETRY_MS = 1000;
 
 const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(p); } };
 const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
@@ -247,7 +250,16 @@ function create(deps) {
       if (!firstIs(folder)) return notHere('another folder is this window\'s first');
       if (shownHere(sourceId, sessionId)) return { outcome: 'shown', reason: '' };
       const source = host.registry.get(sourceId);
-      const opened = source ? await Promise.resolve(sources.call(source, 'openHere', [sessionId], false)).catch(() => false) : false;
+      if (!source) return notHere('this window could not open it');
+      const openIt = () => Promise.resolve(sources.call(source, 'openHere', [sessionId], false)).catch(() => false);
+      /* A source takes only a conversation it has listed, and one the host has just started is not in its list yet: the
+         list is read again before each further try. */
+      let opened = await openIt();
+      for (let i = 0; opened !== true && i < OPEN_TRIES; i++) {
+        if (i) await sleep(OPEN_RETRY_MS);
+        await Promise.resolve(sources.call(source, 'listSessions', [{ folders: folders(), cursor: null, limit: 200 }], null)).catch(() => null);
+        opened = await openIt();
+      }
       return opened === true ? { outcome: 'opened', reason: '' } : notHere('this window could not open it');
     },
     draft: ({ sourceId, sessionId, row, text, from }) => call('answerDraft', { sourceId, sessionId, row, text, from }, no('this window has no Answer view')),

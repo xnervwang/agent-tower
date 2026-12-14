@@ -183,6 +183,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const mr1 = JSON.parse(fs.readFileSync(path.join(shared, 'messages', `${m1}.result.json`), 'utf8'));
     eq([mr1.outcome, asked.filter((a) => a[1] === 'send').length, delivered.length], ['submitted', 0, 0], 'and a message between conversations as well');
 
+    /* A conversation the host has just started, for a supervisor's --open: the window's source takes it once it has
+       listed it, so the window reads the list again before it tries again. */
+    {
+      b.vscode.workspace.workspaceFolders = [{ uri: { fsPath: base } }];
+      const fresh = 'ses_fresh0001', got = [];
+      let listed = false;
+      b.api.registerSource({ protocol: 1, id: 'later-source', label: 'Later', features: ['sessions', 'openHere'],
+        listConversations: async () => [], listSessions: async () => { listed = true; return { sessions: [], cursor: null }; },
+        openHere: async (sessionId) => { got.push([sessionId, listed]); return listed; } });
+      const r = await h.api.windowAction('openHere', { sourceId: 'later-source', sessionId: fresh, folder: base }, {});
+      const other = await h.api.windowAction('openHere', { sourceId: 'later-source', sessionId: fresh, folder: path.join(base, 'elsewhere') }, {});
+      eq([r.outcome, got, other.outcome], ['opened', [[fresh, false], [fresh, true]], 'noWindow'],
+        'the window opens a conversation its source had not listed yet on the next try, and only when its first folder is the folder asked for');
+      b.vscode.workspace.workspaceFolders = [];
+    }
+
     b.control.state.config['agentTower.chat.runInBackground'] = false;
     await sup.step();
     await until(() => !sup.hostKeeps() && !h.mods.running());
