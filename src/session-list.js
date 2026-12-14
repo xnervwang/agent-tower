@@ -52,6 +52,10 @@ const ACTION_MS = 60000;
 const RELIST_MS = 60000;
 /* How long the conversation in front stays there before it counts as seen. */
 const SEEN_AFTER_MS = 1500;
+/* A refresh still reading its sources after this long shows the rows read so far, and again as each of the others is
+   read: a source whose program has to start first (the conversation host's Claude Code and Codex) does not hold back
+   the others' rows. */
+const PARTIAL_MS = 1000;
 const SWEEP_EVERY_MS = 3600e3;
 const SWEEP_LOCK_STALE_MS = 15 * 60e3;
 const CLOSED_KEY = 'agentTower.sessions.closed';
@@ -1229,12 +1233,25 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (refreshing) { again = true; return refreshing; }
     refreshing = (async () => {
       const t = now();
-      for (const e of entries()) {
-        const st = lists.get(e.id);
-        if (relist || !st || st.dirty || t - st.at >= relistMs) await listOne(e);
-      }
-      for (const id of [...lists.keys()]) if (!entries().some((e) => e.id === id)) lists.delete(id);
       const was = look;
+      let partial = false;
+      const showSoFar = () => {
+        if (closed) return;
+        partial = true;
+        look = lookNow();
+        elsewhereByKey = otherWindows(entries().map((e) => ({ sourceId: e.id, planDir: sources.planDirOf(e.source) })), { now: now() });
+        build();
+        countsValue = rules.counts([...rows.values()].filter((r) => !r.hidden));
+        modelValue = null;
+        fire();
+      };
+      const slow = setTimeout(showSoFar, PARTIAL_MS);
+      try {
+        /* The sources are read at once, each into its own list. */
+        await Promise.all(entries().filter((e) => { const st = lists.get(e.id); return relist || !st || st.dirty || t - st.at >= relistMs; })
+          .map((e) => listOne(e).catch((err) => say(`session list: reading ${e.id}: ${(err && err.message) || err}`)).then(() => { if (partial) showSoFar(); })));
+      } finally { clearTimeout(slow); }
+      for (const id of [...lists.keys()]) if (!entries().some((e) => e.id === id)) lists.delete(id);
       look = lookNow();
       if (look.front) { const [fs0, fid] = JSON.parse(look.front); lastFront.set(fs0, fid); }
       noteClosed(was, look);
