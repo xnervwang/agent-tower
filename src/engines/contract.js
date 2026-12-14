@@ -724,6 +724,10 @@
  *                    characters at most), asked for before the turn starts without waiting for the answer: Codex keeps
  *                    the name (thread/name/set), its rename notice gives the page a `title` event, and the row is
  *                    `named` from then on. A later message, and a conversation that had messages before, name nothing.
+ *                    A conversation that comes into the engine's sight from elsewhere with no name (Codex reports it
+ *                    started with words in it already, or a turn here spawns it as a sub-agent with a call that gives
+ *                    its prompt) is named by the same rule from its preview or that prompt, as Codex's page names one it
+ *                    adds to its list (src/engines/codex/added-title.js); a sub-agent's row keeps its nickname as title.
  *   options          returns [] when the agent offers no settings. Claude Code's has, besides its model, effort, mode
  *                    and channel, three switches of its own model menu, each with `name` and `description` and the
  *                    values 'on' and 'off': `ultracode` (Ultracode, for this conversation only) and `thinking`
@@ -775,9 +779,11 @@
  *                    bypassPermissions mode, Codex's never-ask approval with full access, OpenCode with its permission
  *                    prompts off), false when it asks, null while that is not known. A message from another conversation
  *                    to one that answers true or null goes into its message box unsent, for the user to send. A Codex
- *                    conversation with no message yet (lastUserAt and lastReplyAt 0, no message among its events, title
- *                    '' and not in Codex's list) takes no message from another conversation, as Codex keeps no thread
- *                    of it yet (src/agent-host/codex-deliver.js unstarted).
+ *                    conversation with no message yet takes no message from another conversation, as Codex keeps no
+ *                    thread of it yet (src/agent-host/codex-deliver.js unstarted): in a window, as its hasThread() says;
+ *                    in the conversation host, when lastUserAt and lastReplyAt are 0 and no message is among its events.
+ *   hasThread        optional (Codex): whether Codex keeps a thread of the conversation, one opened from Codex's records
+ *                    or one that has had a turn; false for a new one before its first message starts a turn.
  *   start            optional (Claude Code): Promise, settled once the conversation's program runs, started before any
  *                    message so that it says its mode, slash commands and model; a chat page calls it when it opens.
  *   runInBackground  optional (Claude Code): moves the call a `foreground` event named to the background; resolves to
@@ -853,6 +859,7 @@
  *   checkBackground(): void,
  *   info?(): Promise<Array<{ label: string, value: string }>>,
  *   runsUnasked?(): boolean | null,
+ *   hasThread?(): boolean,
  *   runInBackground?(toolId: string): Promise<'moved' | 'notFound' | 'disabled' | 'failed'>,
  *   contextUsage?(opts?: { estimate?: boolean }): Promise<object | null>,
  *   stopBackground?(id: string): Promise<{ ok: boolean, said: string }>,
