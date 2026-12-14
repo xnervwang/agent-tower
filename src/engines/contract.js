@@ -43,11 +43,14 @@
  *                              also for Codex's panel there), 'terminal', 'desktop', 'exec' (a background run) or
  *                              'other' (such as the agent's own panel), `label` a few words that read after "open in",
  *                              `detail` lines for the hover and `running` true while a turn runs there. Claude Code and
- *                              Codex give `elsewhere`; Codex's `running` is always false, since it cannot see another
- *                              process's turn. `status` 'waiting' with `waitingFor` comes from Claude Code for a
- *                              conversation it runs, and from Codex as Codex lists the conversation (`tool` '') or, for
- *                              one not open in this window, as the work plan plugin's mark says it waits for a
- *                              permission. Codex's rows also have (src/engines/codex/session-list.js and goals.js):
+ *                              Codex give `elsewhere`. Codex's `running` is always true for a `codex exec`, and for any
+ *                              other holder true while the latest turn of the conversation has not ended; the row's
+ *                              `status` is then 'working', or 'waiting' while it waits for an approval. `status`
+ *                              'waiting' with `waitingFor` comes from Claude Code for a conversation it runs, and from
+ *                              Codex as Codex lists the conversation (`tool` '') or, for one not open in this window, as
+ *                              the work plan plugin's mark says it waits for a permission, `tool` then the name Codex's
+ *                              hooks give the tool: Bash, write_stdin, request_permissions or mcp__<server>__<tool>.
+ *                              Codex's rows also have (src/engines/codex/session-list.js and goals.js):
  *                                kind       'user', 'subagent' (its title the nickname Codex gave it) or 'background'
  *                                           (`codex exec`, and the threads Codex starts on its own to review an
  *                                           approval request, compact or review)
@@ -59,12 +62,22 @@
  *                                unseen     true while Codex holds the conversation as marked unread
  *                                goal       its Goal, the objective cut to 240 characters, when it has one; a row listed
  *                                           for the first time waits a little for it
+ *                                hover      lines for the row's hover, at most 6 of at most 200 characters, each saying
+ *                                           what still runs for it: "A sub-agent is still running:", "A background
+ *                                           command is still running:", "A command it detached is still running:" or
+ *                                           "A codex exec it started is still running:", then its name or the first
+ *                                           line of its command
+ *                                leftRunning  { detached, codexExec }, for one not open in this window: how many
+ *                                           commands it detached and `codex exec` runs it started still run
  *                              opts, when given, is { folders }: the folders whose conversations the caller wants,
  *                              which an engine that lists only its newest conversations lists in full
  *   onDidChangeSessions(fn)    { dispose }; fn({ sessionId }) when one changes, fn({}) when the list does. Codex calls
  *                              fn({ sessionId, released: true }) once nothing else holds a conversation that session()
  *                              refused as open elsewhere (src/engines/codex/elsewhere.js), for a tab showing it to open
- *                              it then.
+ *                              it then. Codex's fn({ sessionId }) comes at once (changes within 150 ms go as one) when
+ *                              Codex makes or removes the conversation's lock file, and when what one not open here left
+ *                              running changes; its fn({}) when Codex's records, its goals or session_index.jsonl
+ *                              change, which it looks at every few seconds.
  *   createSession(cwd, opts)   Promise of a new Conversation. opts: { model?, channel?, effort?, temporary? }, `model`
  *                              without the engine's prefix and `channel` a name from ctx.channels(). The program may
  *                              start only when the first message is sent. `temporary` true starts a temporary
@@ -120,6 +133,9 @@
  *                              plugin, then the lines of the engine's other parts. It starts nothing unless opts.start
  *                              is true, which starts the default channel's app-server first. Called as a method of the
  *                              engine.
+ *   protocolCheck()            optional (Codex): { checked, channels: [{ channel, version, checked }] }, `checked` the
+ *                              Codex version its protocol was checked against, and for each app-server started the
+ *                              version it reported ('' when it said none) and whether that is the checked one
  *   contextWindowsKept(contextWindow?)   optional (Codex): Promise of [{ sessionId, title, model, window, next, reported }],
  *                              the open conversations whose context window Codex loaded them with differs from the one
  *                              the settings give now: `window` the model_context_window they were loaded with, `next` the
@@ -321,7 +337,8 @@
  * the program's name for where it is kept (localSettings, projectSettings, userSettings, session), `where` that place in
  * words and `file` the settings file ('' for the session). Without it the program offered nothing a page can name, and
  * a page may leave that choice out.
- * `cwd`, from Codex, is the folder of the command it asks about.
+ * `cwd`, from Codex, is the folder of the command it asks about. Codex's `tool` is the name its hooks give the tool:
+ * Bash or write_stdin for a command, request_permissions for permissions, mcp__<server>__<tool> for an MCP tool.
  * `choices`, from Codex, are the answers it offers, in its order, for a page to draw in place of the three decisions:
  * `id` is what respondPermission() takes in place of a decision, `label` the answer in words, `description` a line more
  * for its hover, such as that Codex keeps the rule in its own settings. A file change has four: accept,

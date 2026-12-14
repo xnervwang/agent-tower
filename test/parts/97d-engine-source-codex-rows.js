@@ -133,6 +133,21 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   eq([codex.sessionActions.own, claude.sessionActions.own], [[{ id: 'goal.pause', title: 'Pause Goal' }, { id: 'goal.resume', title: 'Resume Goal' }, { id: 'goal.clear', title: 'Clear Goal' }], []],
     'the Codex source has Pause, Resume and Clear Goal as its own row actions, the Claude Code source none');
 
+  /* ── what a row says still runs ── */
+  {
+    const { toSession: rowOf } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
+    const long = 'A background command is still running: ' + 'x'.repeat(300);
+    const lines = ['A sub-agent is still running: Mill', long, '', 7, 'A command it detached is still running: sleep 600', 'a', 'b', 'c', 'd'];
+    const left = rowOf(normInfo({ id: HELD, hover: lines, leftRunning: { detached: 1, codexExec: 0 } }), null);
+    eq([left.hover.length, left.hover[0], left.hover[1].length, left.hover[2], left.leftRunning, left.activity, left.running],
+      [6, 'A sub-agent is still running: Mill', 200, 'A command it detached is still running: sleep 600', { detached: 1, codexExec: 0 }, 'background', undefined],
+      'the engine\'s hover lines reach the row, at most 6 of 200 characters, and one not open here that left a command running is drawn with the green ring');
+    const none = rowOf(normInfo({ id: HELD, leftRunning: { detached: 0, codexExec: 0 } }), null);
+    eq(['hover' in none, 'leftRunning' in none, none.activity, none.running], [false, false, 'stopped', false], 'a row that left nothing running is stopped, as before');
+    const exec = rowOf(normInfo({ id: HELD, leftRunning: { codexExec: 2 } }), null);
+    eq([exec.activity, exec.leftRunning], ['background', { detached: 0, codexExec: 2 }], 'so is one whose codex exec still runs');
+  }
+
   /* ── elsewhere, sub-agents, background runs, worktrees, unread ── */
   eq([row(HELD).elsewhere, row(HELD).unseen, row(HELD).lastReplyAt, row(HELD).lastUserAt], [[place], true, 650, 640],
     'a conversation open in a terminal says where, and Codex\'s own unread mark and reply time come with it');
