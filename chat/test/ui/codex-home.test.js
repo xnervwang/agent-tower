@@ -60,10 +60,11 @@ test('the model button names the model as a conversation\'s pill does, and a mod
 });
 
 test('the model box has Reset to default while the choice is explicit, and IDE context and Goal are on the toolbar', () => {
-  assert.match(OWN, /if \(CH\.resetShown\(set, \{ model: H\.model, effort: H\.effort, picked: H\.picked \}\)\) \{/, 'the conversation page\'s rule (codex-chrome.js resetShown)');
+  assert.match(OWN, /const explicit = H\.picked \|\| H\.explicit === true;/);
+  assert.match(OWN, /if \(CH\.resetShown\(set, \{ model: H\.model, effort: H\.effort, picked: explicit \}\)\) \{/, 'the conversation page\'s rule (codex-chrome.js resetShown)');
   assert.match(OWN, /const t = CH\.resetTarget\(set, info\.def\);\n\s+if \(!t\) return;\n\s+H\.model = `codex\/\$\{t\.model\}`;\n\s+H\.effort = t\.effort;\n\s+H\.picked = false;/);
   assert.match(OWN, /api\.postMessage\(\{ type: 'homeIde', on: H\.ide \}\)/, 'IDE context turned here is the switch every chat page shares');
-  assert.match(OWN, /CH\.IDE_HOVER\.forEach/, 'with Codex\'s two-line hover');
+  assert.match(OWN, /hover\(ideBtn, \(\) => CH\.IDE_HOVER\);/, 'with Codex\'s two-line hover');
   assert.match(OWN, /box\.placeholder = H\.goal \? CH\.placeholderOf\(\{ goal: true \}\) : PLACEHOLDER;/, 'Goal gives the box Codex\'s goal placeholder');
   assert.match(OWN, /goalBtn\.addEventListener\('click', \(\) => \{ H\.goal = false; paint\(\); box\.focus\(\); \}\);/, 'Clear goal on the toolbar');
 });

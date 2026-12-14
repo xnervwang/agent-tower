@@ -185,7 +185,8 @@ function enterBehavior(config) {
 /*
  * deps:
  *   vscode, log(line)
- *   sidebar                 the chat sidebar (src/host/chat-sidebar.js): current(), show(), onDidChangeLook
+ *   sidebar                 the chat sidebar (src/host/chat-sidebar.js): current(), show(), onDidChangeLook, and
+ *                           tellHomePage(msg) for its home page
  *   newConversationId(o)    index.js's: starts a conversation ({ engine, where, folder? }, `folder` the folder it
  *                           runs in, else the one New Conversation picks) and resolves with its id or ''
  *   manager                 the session manager: has(id), onDidChange
@@ -324,6 +325,12 @@ function createCodexCmds(deps) {
       try { await deps.ideContext.set(m.on); } catch (err) { log(`codex commands: IDE context: ${(err && err.message) || err}`); }
     }
     return null;
+  }
+  /* The home page follows IDE context turned on another chat page at once, as Codex's does. */
+  const homeSays = (msg) => { try { if (deps.sidebar && typeof deps.sidebar.tellHomePage === 'function') deps.sidebar.tellHomePage(msg); } catch (_) { /* no home page */ } };
+  if (deps.ideContext && typeof deps.ideContext.onDidChange === 'function') {
+    const sub = deps.ideContext.onDidChange((on) => homeSays({ type: 'homeIdeState', on: on === true }));
+    if (sub && typeof sub.dispose === 'function') subs.push(sub);
   }
   /* What the sidebar's home page draws of Codex's composer, while Codex is the agent of new conversations: the approval
      modes and the one a new conversation gets, with the menu's question and Learn more. Null otherwise. */
