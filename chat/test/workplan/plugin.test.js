@@ -441,23 +441,32 @@ test('turning the brief off in config.json removes only set_summary and set_stat
 
 test('after session.compaction.ended, resume-work-plan.py runs and the next prompt carries its text before the plan', async () => {
   const env = makeEnv();
-  const f = fakeCtx();
-  const stop = await plugin.setup(f.ctx);
-  f.events.push({ type: 'session.compaction.ended', data: { sessionID: SID } });
-  await until(() => env.runs().some((r) => r.name === 'resume-work-plan.py'));
-  const run = env.runs().find((r) => r.name === 'resume-work-plan.py');
-  const { transcript_path: record, ...given } = run.payload;
-  assert.deepEqual(given, { hook_event_name: 'SessionStart', source: 'compact', session_id: SID, in_panel: true });
-  assert.ok(path.isAbsolute(record));
-  assert.deepEqual(run.args, [env.plans]);
-  await new Promise((r) => setTimeout(r, 50));
-  const ev = prompt(SID, 'msg_9', 'next');
-  await f.hooks.prompt(ev);
-  assert.equal(ev.metadata.agentWorkPlan, `<system-update>\nRESUME ${SID}\n\nPLAN ${SID} msg_9\n</system-update>`);
-  const later = prompt(SID, 'msg_10', 'again');
-  await f.hooks.prompt(later);
-  assert.equal(later.metadata.agentWorkPlan, `<system-update>\nPLAN ${SID} msg_10\n</system-update>`, 'said once');
-  await stop();
+  /* The plugin's log, whose 'compacted' line comes once the scripts a compaction runs have all answered. */
+  const planLog = path.join(env.root, 'plugin.jsonl');
+  const compacted = () => fs.existsSync(planLog) && fs.readFileSync(planLog, 'utf8').split('\n').filter(Boolean)
+    .some((l) => { const r = JSON.parse(l); return r.kind === 'compacted' && r.sessionID === SID; });
+  const logBefore = process.env.AGENT_TOWER_CHAT_PLAN_LOG;
+  process.env.AGENT_TOWER_CHAT_PLAN_LOG = planLog;
+  try {
+    const f = fakeCtx();
+    const stop = await plugin.setup(f.ctx);
+    f.events.push({ type: 'session.compaction.ended', data: { sessionID: SID } });
+    await until(compacted);
+    const run = env.runs().find((r) => r.name === 'resume-work-plan.py');
+    const { transcript_path: record, ...given } = run.payload;
+    assert.deepEqual(given, { hook_event_name: 'SessionStart', source: 'compact', session_id: SID, in_panel: true });
+    assert.ok(path.isAbsolute(record));
+    assert.deepEqual(run.args, [env.plans]);
+    const ev = prompt(SID, 'msg_9', 'next');
+    await f.hooks.prompt(ev);
+    assert.equal(ev.metadata.agentWorkPlan, `<system-update>\nRESUME ${SID}\n\nPLAN ${SID} msg_9\n</system-update>`);
+    const later = prompt(SID, 'msg_10', 'again');
+    await f.hooks.prompt(later);
+    assert.equal(later.metadata.agentWorkPlan, `<system-update>\nPLAN ${SID} msg_10\n</system-update>`, 'said once');
+    await stop();
+  } finally {
+    if (logBefore === undefined) delete process.env.AGENT_TOWER_CHAT_PLAN_LOG; else process.env.AGENT_TOWER_CHAT_PLAN_LOG = logBefore;
+  }
 });
 
 test('session.usage.updated is recorded and handed on as the context in use and the model\'s window', async () => {

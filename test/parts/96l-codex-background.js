@@ -276,6 +276,23 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq(told, [{}], 'a reading that finds a command of a conversation not open here tells it once');
     await lone.engine.scanLeftRunning();
     eq(told, [{}], 'and the same finding again tells nothing more');
+
+    /* A reading asked for while another is under way, as a stop asks for one, is made after that one ends: the one
+       under way began before a command ended and may still list it. */
+    const job = path.join(quiet, '80');
+    fs.mkdirSync(job);
+    fs.writeFileSync(path.join(job, 'stat'), '80 (bash) S 1 80 80 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 800 0 0\n');
+    fs.writeFileSync(path.join(job, 'cmdline'), '/bin/bash\0job.sh\0');
+    fs.writeFileSync(path.join(job, 'environ'), `PATH=/usr/bin\0CODEX_THREAD_ID=${here}\0`);
+    await lone.engine.scanLeftRunning();
+    const listedBefore = lone.pending(here).length;
+    const underWay = lone.engine.scanLeftRunning();
+    fs.rmSync(job, { recursive: true, force: true });
+    const after = lone.engine.scanLeftRunning();
+    await underWay;
+    await after;
+    eq([listedBefore, lone.pending(here).length], [1, 0],
+      'a reading asked for while one is under way is made once that one ends, so it no longer finds a command that ended before it was asked for');
   } finally {
     lone.dispose();
   }

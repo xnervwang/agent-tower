@@ -425,6 +425,8 @@ function create(api) {
   const children = new Map();
   let last = null;
   let reading = null;
+  /* The reading that starts when the one under way ends, for the callers that need /proc as it is after they asked. */
+  let readingAgain = null;
   let timer = null;
   let disposed = false;
 
@@ -478,8 +480,15 @@ function create(api) {
     for (const id of open) take(id, r.found.get(id) || { detached: [], codexExec: [] });
     sync();
   }
-  /* Reads /proc for every conversation on the machine, one reading at a time, and shares it. */
-  function readNow() {
+  /* Reads /proc for every conversation on the machine, one reading at a time, and shares it. A reading under way began
+     before the call, so a `fresh` caller, which needs the processes as they are now (one just stopped, a command that
+     just ended), gets the next reading instead, started when that one ends and shared by every fresh caller
+     meanwhile. */
+  function readNow({ fresh = false } = {}) {
+    if (reading && fresh) {
+      if (!readingAgain) readingAgain = reading.then(() => { readingAgain = null; return disposed ? null : readNow(); });
+      return readingAgain;
+    }
     if (reading) return reading;
     const before = latest();
     reading = reader.read(null).then((found) => {
@@ -515,7 +524,7 @@ function create(api) {
       const sh = readShared();
       if (sh && now() - sh.at < SHARE_MS) { apply(sh); return Promise.resolve(true); }
     }
-    return readNow().then((r) => !!r);
+    return readNow({ fresh }).then((r) => !!r);
   }
 
   function take(id, found) {

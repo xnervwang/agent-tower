@@ -144,6 +144,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await until(() => conv.queued().paused === 'interrupted');
       eq(await conv.resumeQueue(), true, 'Resume starts the paused queue again');
       const [a, b] = [await one, await two];
+      /* Codex's queue list comes in a notification of its own, which may follow the last turn's end. */
+      await until(() => !conv.queued().items.length);
       eq([sent('thread/queue/start').pop(), users(evs), a && a.reason, b && b.reason, conv.queued()], [{ threadId: conv.id }, ['hold', 'queued one', 'queued two'], 'endTurn', 'endTurn', { items: [] }],
         'Codex runs the queued messages one turn each, and the queue is no longer paused');
       const holding2 = conv.send('hold');
