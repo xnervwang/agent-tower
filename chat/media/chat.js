@@ -4614,6 +4614,54 @@
     queueMenu.style.left = `${Math.max(8, Math.min(at.right - queueMenu.offsetWidth, window.innerWidth - queueMenu.offsetWidth - 8))}px`;
     queueMenu.style.top = `${Math.max(8, at.top - queueMenu.offsetHeight - 4)}px`;
   }
+  /* The messages Claude Code's program keeps queued (head.claudeQueue), as Claude Code's own page draws them: your
+     message's box with Queued at its top right, which gives way on hover to Remove from queue, Edit (for words you
+     typed) and, on the last one, Send now (Send all now for more than one). A button pressed says what it does until
+     the program has answered. */
+  const CLAUDE_BUSY = Object.freeze({ remove: 'Removing…', edit: 'Moving…', send: 'Sending…' });
+  const claudeBusy = new Map();
+  function claudeQueueRows(q, h) {
+    for (const id of [...claudeBusy.keys()]) if (!q.items.some((it) => it.id === id)) claudeBusy.delete(id);
+    const answering = h.status === 'waiting';
+    return q.items.map((it, i) => {
+      const row = el('div', 'msg user queued-msg');
+      row.dataset.queued = it.id;
+      const busy = claudeBusy.get(it.id) || '';
+      if (busy) row.dataset.busy = busy; else row.dataset.canChange = '';
+      const box = el('div', 'user-box');
+      const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
+      box.append(el('div', 'bubble', words));
+      const state = el('span', 'queued-state', busy ? CLAUDE_BUSY[busy] : 'Queued');
+      const acts = el('div', 'queued-actions');
+      acts.setAttribute('role', 'group');
+      acts.setAttribute('aria-label', 'Queued message');
+      const act = (action, name, label, title, disabled = false) => {
+        const b = el('button', 'queued-act');
+        b.type = 'button';
+        b.dataset.action = action;
+        b.setAttribute('aria-label', label);
+        b.title = title;
+        if (disabled) b.setAttribute('aria-disabled', 'true');
+        b.append(icon(name));
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (disabled || claudeBusy.has(it.id)) return;
+          claudeBusy.set(it.id, action);
+          api.postMessage({ type: 'claudeQueue', action, id: it.id });
+          paintQueued(h);
+        });
+        return b;
+      };
+      acts.append(act('remove', 'trash', 'Remove from queue', 'Remove from queue'));
+      if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));
+      if (q.sendNow && i === q.items.length - 1) {
+        const label = q.items.length > 1 ? 'Send all now' : 'Send now';
+        acts.append(act('send', 'arrow-up', label, answering ? 'Answer first, then send.' : `${label}. Claude may stop what it’s doing.`, answering));
+      }
+      row.append(box, state, acts);
+      return row;
+    });
+  }
   function paintQueued(h) {
     agentQueueNow = caps.queue && h.agentQueue ? h.agentQueue : null;
     if (caps.queue) {
@@ -4622,7 +4670,8 @@
       if (agentQueueNow) return;
     }
     queuedNow = h.queued || [];
-    queuedEl.replaceChildren(...(h.queued || []).map((q) => {
+    const held = h.claudeQueue && h.claudeQueue.items.length ? claudeQueueRows(h.claudeQueue, h) : [];
+    queuedEl.replaceChildren(...held, ...(h.queued || []).map((q) => {
       const row = el('div', q.supervisor ? 'chip chip-sup' : q.sender ? 'chip chip-peer' : 'chip');
       const words = C.queuedText(q);
       const text = el('span', 'chip-text', words);
@@ -6958,6 +7007,9 @@
       renderAttachments();
     } else if (m.type === 'note') {
       showNote(typeof m.text === 'string' ? m.text : '');
+    } else if (m.type === 'claudeQueueSettled') {
+      /* The program has answered a queued message's button: the message shows as it is now. */
+      if (claudeBusy.delete(String(m.id || '')) && head) paintQueued(head);
     } else if (m.type === 'readOnly') {
       applyReadOnly(m);
     } else if (m.type === 'parent') {

@@ -466,6 +466,27 @@ function connectHost(options = {}) {
         const r = await c.request('stopBackground', { key: p.key, id: String(id || '') }).catch((e) => ({ ok: false, said: (e && e.message) || 'It could not be stopped.' }));
         return { ok: !!(r && r.ok === true), said: String((r && r.said) || '') };
       } } : {}),
+      /* The messages its program keeps queued, which it can take back or send at once, where its engine's conversation
+         can (the snap's `takesBack`); queueActions() says what the program lets it do as the latest snap has it. */
+      ...(p.snap.takesBack ? {
+        async queued() {
+          await p.live();
+          const r = await c.request('queued', { key: p.key }).catch(() => []);
+          return Array.isArray(r) ? r : [];
+        },
+        queueActions() {
+          const a = p.snap.queueActions && typeof p.snap.queueActions === 'object' ? p.snap.queueActions : {};
+          return { takeBack: a.takeBack === true, sendNow: a.sendNow === true };
+        },
+        async takeBack(messageId) {
+          await p.live();
+          return (await c.request('takeBack', { key: p.key, messageId: String(messageId || '') }).catch(() => false)) === true;
+        },
+        async sendNow(messageId) {
+          await p.live();
+          return (await c.request('sendNow', { key: p.key, messageId: String(messageId || '') }).catch(() => false)) === true;
+        },
+      } : {}),
       respondQuestion(requestId, answer) {
         if (!open.has(requestId)) return false;
         open.delete(requestId);

@@ -243,6 +243,12 @@ const codexMentions = require('../host/codex-composer').mentionsOf;
 const FULL_ACCESS = 'full-access';
 const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
   detail: 'Codex will be able to run commands, use the internet, and create and edit files anywhere on this computer without your permission.' });
+/* What the page is told when Claude Code's program did not do what a queued message's button asked. */
+const CLAUDE_QUEUE_NOTES = Object.freeze({
+  remove: 'Claude Code has already started on that message.',
+  edit: 'Claude Code has already started on that message.',
+  send: 'Claude Code could not send it now.',
+});
 /* The most of a proposed plan saved as PLAN.md: the engine keeps at most 200,000 characters of a plan. */
 const PLAN_MAX = 200000;
 /* The most of the words typed after a page command that reach the host. */
@@ -771,6 +777,8 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* Applies one AgentEvent or ui.* action and schedules a post. */
   dispatch(ev) {
     if (this.disposed) return;
+    /* Claude Code's program says which messages it keeps queued: the page reads them (readClaudeQueue). */
+    if (ev && ev.type === 'queue' && Array.isArray(ev.messageIds)) { this.readClaudeQueue(); return; }
     /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it. A paused one is asked to
        resume (askResumeGoal) only as the goal the page opened on, when it was read after the page was ready; a goal
        paused while the page is open (its bar's Pause, or the model) is not. */
@@ -1581,6 +1589,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postRecent();
         this.postReadOnly();
         this.postParent();
+        this.readClaudeQueue();
         if (typeof this.conversation.setGoal === 'function') Promise.resolve().then(() => (typeof this.conversation.goal === 'function' ? this.conversation.goal() : null)).then((g) => { if (g) this.goalSeen = true; this.askResumeGoal(g); }, () => {});
         break;
       /* What the page's goal mode (or /goal with its words) sends: the conversation's goal, as Codex's own page sets it. */
@@ -1646,6 +1655,11 @@ ${hl}<script src="${media('kit.js')}"></script>
           .catch((err) => this.showError(err));
         break;
       }
+      /* A button of a message Claude Code's program keeps queued: Remove from queue, Edit (its words go back into the
+         message box) and Send now, as Claude Code's own page has them. */
+      case 'claudeQueue':
+        this.claudeQueueAction(String(msg.action || ''), String(msg.id || '').slice(0, 200)).catch((err) => this.showError(err));
+        break;
       /* A button of a message in Codex's queue: Steer, Delete (its words come back to the message box), Edit message,
          Resume after a stop, and Turn off queueing, which sets agentTower.chat.codex.followUpQueueMode to steer. */
       case 'queueAction':
@@ -1986,6 +2000,43 @@ ${hl}<script src="${media('kit.js')}"></script>
   agentName() {
     const e = this.conversation && this.conversation.engine;
     return e === 'codex' ? 'Codex' : e === 'claude' ? 'Claude Code' : 'OpenCode';
+  }
+
+  /* Whether the conversation's program keeps the messages sent while a turn runs in a queue they can be taken back
+     from or sent at once from (Claude Code's queued(), takeBack() and sendNow()). */
+  takesBack() {
+    const c = this.conversation;
+    return !!c && typeof c.queued === 'function' && typeof c.takeBack === 'function';
+  }
+
+  /* Reads the messages Claude Code's program keeps queued into the view (ui.claudeQueue); a later read wins over one
+     still out. */
+  readClaudeQueue() {
+    if (!this.takesBack()) return;
+    const n = (this.claudeQueueRead = (this.claudeQueueRead || 0) + 1);
+    const c = this.conversation;
+    Promise.resolve().then(() => c.queued()).then((list) => {
+      if (this.disposed || n !== this.claudeQueueRead) return;
+      let can = null;
+      try { can = typeof c.queueActions === 'function' ? c.queueActions() : null; } catch (_) { can = null; }
+      const items = (Array.isArray(list) ? list : []).filter((x) => x && x.messageId)
+        .map((x) => ({ id: String(x.messageId), text: String(x.text || ''), attachments: Array.isArray(x.attachments) ? x.attachments : [] }));
+      this.dispatch({ type: 'ui.claudeQueue', items, sendNow: !!(can && can.sendNow) });
+    }, () => {});
+  }
+
+  /* `remove` takes queued message `id` back; `edit` takes it back and puts its words into the message box, after what
+     the box holds; `send` has the program stop what it does and start on it. The page is told when the program would
+     not. */
+  async claudeQueueAction(action, id) {
+    const c = this.conversation;
+    if (!this.takesBack() || !id || !CLAUDE_QUEUE_NOTES[action]) return;
+    const item = this.state.claudeQueue ? this.state.claudeQueue.items.find((x) => x.id === id) : null;
+    let done = false;
+    try { done = action === 'send' ? typeof c.sendNow === 'function' && await c.sendNow(id) : await c.takeBack(id); } finally { this.post({ type: 'claudeQueueSettled', id }); }
+    if (!done) this.post({ type: 'note', text: CLAUDE_QUEUE_NOTES[action] });
+    if (done && action === 'edit' && item && item.text) this.post({ type: 'compose', refs: [], draft: item.text });
+    this.readClaudeQueue();
   }
 
   /* Whether the conversation keeps its follow-ups in its agent's own queue (Codex's queued()). */

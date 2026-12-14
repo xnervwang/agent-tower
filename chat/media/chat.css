@@ -2549,6 +2549,74 @@ body.vscode-light .rail-btn {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A message Claude Code's program keeps queued (chat.js claudeQueueRows), as Claude Code's own page draws one: your
+   message's box with Queued at its top right, which hover or the focus turns into Remove from queue, Edit and Send now;
+   a button pressed puts what it does in Queued's place until the program answers. */
+#queued .msg.user.queued-msg {
+  margin: 0 0 3px;
+}
+.queued-msg .user-box {
+  padding-right: 64px;
+}
+.queued-msg .bubble {
+  max-height: 7.5em;
+  overflow: hidden;
+}
+.queued-state {
+  position: absolute;
+  top: 5px;
+  right: 10px;
+  font-size: var(--small);
+  color: var(--muted);
+  white-space: nowrap;
+  user-select: none;
+}
+.queued-actions {
+  position: absolute;
+  display: flex;
+  top: 2px;
+  right: 4px;
+  border-radius: 6px;
+  background: var(--own-bg);
+  opacity: 0;
+}
+.queued-msg:hover .queued-actions, .queued-actions:focus-within {
+  opacity: 1;
+}
+.queued-msg[data-can-change]:hover .queued-state, .queued-msg[data-can-change]:focus-within .queued-state, .queued-msg[data-busy] .queued-actions {
+  opacity: 0;
+}
+.queued-msg[data-busy] .queued-actions {
+  pointer-events: none;
+}
+.queued-act {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  color: var(--muted);
+  background: none;
+  cursor: pointer;
+}
+.queued-act:hover, .queued-act:focus-visible {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground, var(--pill));
+}
+.queued-act[data-action="remove"]:hover, .queued-act[data-action="remove"]:focus-visible {
+  color: var(--vscode-errorForeground);
+}
+.queued-act[aria-disabled] {
+  cursor: default;
+  opacity: 0.5;
+  background: none;
+}
+.queued-act .codicon {
+  font-size: 14px;
+}
 /* A message in Codex's own queue (chat.js paintAgentQueue): its words, then Steer, Edit message, Delete and a …. */
 .chip.chip-queue {
   align-items: center;

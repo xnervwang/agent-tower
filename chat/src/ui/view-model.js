@@ -23,6 +23,11 @@
  *                     Codex's own queue comes in `queue` events, { items: [{ id, text, attachments?, mine }], paused? },
  *                     which head().agentQueue carries as { items, paused } (paused true after the user interrupted),
  *                     or null while it is empty
+ *   { type: 'ui.claudeQueue', items, sendNow? }   the messages Claude Code's program keeps queued, [{ id, text,
+ *                     attachments? }] as the panel reads them (queued()) at each of its `queue` events; head().claudeQueue
+ *                     carries them as { items: [{ id, text, typed, attachments? }], sendNow }, `typed` false for a
+ *                     supervisor's or another conversation's message, or null while there are none. Each one leaves the
+ *                     page's own queue, which then no longer shows it
  *
  * A subagent's progress is drawn on the tool card of the call that started it (`child` of that item), or on a card
  * of its own (kind 'subagent') when no such call is known. Only its last CHILD_ENTRIES steps are kept. A question
@@ -185,6 +190,7 @@ function initialState() {
     queued: [],
     qseq: 0,
     agentQueue: null,
+    claudeQueue: null,
     retry: null,
     lastAt: 0,
     compaction: null,
@@ -1668,6 +1674,21 @@ function reduce(s, ev, now) {
       return { ...s, agentQueue: items.length || paused ? { items, paused } : null };
     }
 
+    case 'ui.claudeQueue': {
+      const given = (Array.isArray(ev.items) ? ev.items : []).filter((q) => q && typeof q.id === 'string' && q.id).slice(0, 50);
+      let queued = s.queued;
+      const items = given.map((q) => {
+        const text = String(q.text == null ? '' : q.text);
+        const i = queuedIndex(queued, text);
+        if (i >= 0) queued = [...queued.slice(0, i), ...queued.slice(i + 1)];
+        const from = supervisorOf(text);
+        const peer = from ? null : senderOf(text);
+        return { id: q.id.slice(0, 200), text: clip(from ? from.body : peer ? peer.body : text, 4000), typed: !from && !peer,
+          ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) };
+      });
+      return { ...s, queued, claudeQueue: items.length ? { items, sendNow: ev.sendNow === true } : null };
+    }
+
     case 'ui.queued': {
       /* Codex's queue comes from Codex (`queue` events). */
       if (s.engine === 'codex') return s;
@@ -1840,6 +1861,7 @@ function head(s) {
     costText: s.costKnown ? fmtCost(s.costUsd) : '',
     queued: s.queued,
     agentQueue: s.agentQueue || null,
+    claudeQueue: s.claudeQueue || null,
     retry: s.retry,
     turnStartedAt: s.turn ? s.turn.startedAt : null,
     pending: waits.length + asked,

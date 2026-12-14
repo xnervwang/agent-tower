@@ -63,6 +63,11 @@
  *   runInBackground { key, toolId }       moves a call running in the foreground to the background ('moved', 'notFound', ...)
  *   contextUsage { key, estimate }        the context window's use by category, or null
  *   stopBackground { key, id }            { ok, said }: stops one item of what the conversation left running
+ *   queued { key }                        the messages the conversation's program keeps queued, where its engine's
+ *                                         conversation can take them back (the snap's `takesBack`): [{ messageId,
+ *                                         text, attachments }]
+ *   takeBack, sendNow { key, messageId }  true once the program took that queued message back, or stopped what it did
+ *                                         to start on it
  *   accountInfo { engine, sessionId }     the engine's accountInfo(sessionId) (its part of Account & usage), or null
  *   stop                                  { stopped }: closes every conversation, stops the runners and exits
  *   yield { build, loadedAt } or { now }  { yielding }: hands the host over to a newer build once it is quiet, or
@@ -290,6 +295,8 @@ function createHost(deps) {
       ...(typeof c.runsUnasked === 'function' ? { unasked: read(() => { const v = c.runsUnasked(); return v === true || v === false ? v : null; }, null) } : {}),
       /* Whether the engine's conversation can stop what it left running (stopBackground()). */
       ...(typeof c.stopBackground === 'function' ? { stops: true } : {}),
+      /* Whether it can take a queued message back or send it at once, and what its program lets it do now. */
+      ...(typeof c.takeBack === 'function' ? { takesBack: true, queueActions: read(() => (typeof c.queueActions === 'function' ? c.queueActions() : null), null) } : {}),
     };
   }
   /* The snap when it changed since the last one sent, else null. */
@@ -737,6 +744,19 @@ function createHost(deps) {
       const rec = recordOrThrow(p && p.key);
       return typeof rec.conv.respondQuestion === 'function' ? rec.conv.respondQuestion(p.requestId, p.answer) === true : false;
     },
+    async queued(p) {
+      const rec = recordOrThrow(p && p.key);
+      const list = typeof rec.conv.takeBack === 'function' && typeof rec.conv.queued === 'function' ? await rec.conv.queued() : [];
+      return Array.isArray(list) ? list : [];
+    },
+    async takeBack(p) {
+      const rec = recordOrThrow(p && p.key);
+      return typeof rec.conv.takeBack === 'function' ? (await rec.conv.takeBack(String((p && p.messageId) || ''))) === true : false;
+    },
+    async sendNow(p) {
+      const rec = recordOrThrow(p && p.key);
+      return typeof rec.conv.sendNow === 'function' ? (await rec.conv.sendNow(String((p && p.messageId) || ''))) === true : false;
+    },
     checkBackground(p) { const rec = recordOrThrow(p && p.key); if (typeof rec.conv.checkBackground === 'function') rec.conv.checkBackground(); return true; },
     async reload(p, c) {
       const rec = recordOrThrow(p && p.key);
@@ -837,7 +857,8 @@ function createHost(deps) {
     windowResult(p, c) { return actions.answer(c, p || {}); },
     module(p, c) { return parts().call(p || {}, c); },
   };
-  const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground', 'runInBackground', 'stopBackground']);
+  const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground', 'runInBackground', 'stopBackground',
+    'takeBack', 'sendNow']);
 
   function answer(c, id, method, params) {
     if (!leftDone && !UNGATED.has(method)) {
