@@ -14,7 +14,8 @@
  * Python reads to find the windows, and shows the Supervisor panel (src/supervisors/view.js).
  *
  * The conversation host runs the service itself (src/agent-host/modules.js) while agentTower.chat.runInBackground is on
- * and every agent with conversations on this machine runs there (src/agent-host/remote.js HOST_ENGINES): the window
+ * and every conversation on this machine is one of this extension's chat pages, of an agent that runs there
+ * (src/agent-host/remote.js HOST_ENGINES): the window
  * asks it to, and asks it to hand back when that stops holding. While the host holds the record of
  * src/agent-host/owner.js, this window carries nothing out: it keeps the panel, whose changes it hands
  * to the host, and does what only a window can do when the host asks (the window actions of
@@ -31,6 +32,7 @@ const service = require('./service');
 const windowEntries = require('../../chat/src/shared/window-entries');
 const owner = require('../agent-host/owner');
 const { engineOfSource } = require('../agent-host/module-api');
+const { SELF } = require('../dependents');
 
 const CONTEXT = 'agentTower.supervisorsKept';
 const STEP_MS = 30000;
@@ -187,8 +189,11 @@ function create(deps) {
   };
 
   /* Whether the conversation host should carry the requests out: the chat pages run their conversations there, and
-     every conversation on this machine is of an agent that runs there. Null while no conversation is known yet, as when
-     the window has just started and its sources have not listed theirs: that tells nothing either way. */
+     every conversation on this machine is of an agent that runs there, under a source this extension registered. A
+     conversation under another extension's source runs in that extension, where the host can neither confirm its
+     requests nor reach it. Null while no conversation is known yet, as when the window has just started and its
+     sources have not listed theirs: that tells nothing either way. */
+  const ownSource = (sourceId) => { try { return sources.extensionOf(host.registry.get(sourceId)) === SELF; } catch (_) { return false; } };
   const wantHost = () => {
     let on = true;
     try { on = vscode.workspace.getConfiguration('agentTower.chat').get('runInBackground', true) !== false; } catch (_) { on = true; }
@@ -197,7 +202,7 @@ function create(deps) {
     let all = [];
     try { all = (api() && api().allConversations()) || []; } catch (_) { return false; }
     if (!all.length) return null;
-    return all.every((c) => !!c && inHost.includes(engineOfSource(c.sourceId)));
+    return all.every((c) => !!c && inHost.includes(engineOfSource(c.sourceId)) && ownSource(c.sourceId));
   };
   const linkNow = () => {
     if (!link) {
