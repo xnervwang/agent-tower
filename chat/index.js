@@ -1522,7 +1522,12 @@ function start(context, log, gate, channel, core) {
     if (n) log(`loaded ${n} restored chat tab(s) that were behind another tab${all ? '' : ', for the messages queued in them or a reply not yet read'}`);
     return n;
   }
-  const loadTimer = setTimeout(() => { loadRestored().catch((e) => log(`loading the restored chat tabs failed: ${(e && e.message) || e}`)); }, 8000);
+  /* Settles once that loading has run, for the window tests (startTabs below). */
+  let restoredLoaded = null;
+  const loadedAtStart = new Promise((r) => { restoredLoaded = r; });
+  const loadTimer = setTimeout(() => {
+    loadRestored().catch((e) => log(`loading the restored chat tabs failed: ${(e && e.message) || e}`)).finally(restoredLoaded);
+  }, 8000);
   subs.push({ dispose: () => clearTimeout(loadTimer) });
 
   /*
@@ -1781,11 +1786,14 @@ function start(context, log, gate, channel, core) {
     reopen: (uri, viewColumn, focus) => Promise.resolve(vscode.commands.executeCommand('vscode.openWith', uri, ap.VIEW_TYPE,
       { viewColumn: viewColumn || vscode.ViewColumn.Active, preview: false, preserveFocus: !focus })),
     log }));
+  /* Settles once the dropped tabs were opened again, or were not to be, for the window tests (startTabs below). */
+  let droppedReopened = null;
+  const reopenedAtStart = new Promise((r) => { droppedReopened = r; });
   const recordTimer = setTimeout(() => {
-    if (vscode.workspace.isTrusted === false) return;
+    if (vscode.workspace.isTrusted === false) { droppedReopened(); return; }
     tabRecord.restore({ reopen: vscode.workspace.getConfiguration(brand.prefix).get('reopenDroppedTabs') !== false }).then((opened) => {
       if (opened.length && typeof vscode.window.setStatusBarMessage === 'function') vscode.window.setStatusBarMessage(droppedNote(opened.length), 10000);
-    }).catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`));
+    }).catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`)).finally(droppedReopened);
   }, 1000);
   subs.push({ dispose: () => clearTimeout(recordTimer) });
   /* Closes the conversation's chat tabs, and the sidebar's when it shows the conversation. */
@@ -2586,6 +2594,9 @@ function start(context, log, gate, channel, core) {
          times the sign-in ran. */
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),
       loadRestored: () => loadRestored(),
+      /* Resolves true once the two things this window does to its chat tabs a moment after it starts are done: the tabs
+         VS Code did not restore are open again, and the restored tabs that wait for a load were loaded. */
+      startTabs: () => Promise.all([reopenedAtStart, loadedAtStart]).then(() => true),
       engineSources: { dispose: () => stopEngineSources(), start: () => startEngineSources() },
       /* The same for the OpenCode source: Agent Tower's own window tests give its id to a stand-in OpenCode
          source. The plan bar, the links and the rest attached at the first registration stay attached. */
