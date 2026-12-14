@@ -6,8 +6,9 @@
 /*
  * When OpenCode does not end a stopped turn, the turn is ended here after stopWaitMs and OpenCode is started again for
  * the conversation's next message: at once when no other conversation of the window runs a turn, else once those turns
- * have ended. The stand-in for `opencode acp` answers session/prompt only when the test says so, and session/cancel
- * not at all unless asked to.
+ * have ended. A restart() for new settings waits the same way for every running turn, so that none ends with an error.
+ * The stand-in for `opencode acp` answers session/prompt only when the test says so, and session/cancel not at all
+ * unless asked to.
  */
 const nodeTest = require('node:test');
 const test = (name, fn) => nodeTest(name, { timeout: 15000 }, fn);
@@ -84,7 +85,7 @@ function setup(t, opts = {}) {
   const oc = createOpenCode({
     root,
     findOpenCode: () => ({ path: '/fake/bin/opencode', version: V2 }),
-    startAcp: () => { const a = fakeAcp(agents.length, opts); agents.push(a); return { child: a.child, stderrTail: () => '', args: ['acp'] }; },
+    startAcp: (o) => { const a = fakeAcp(agents.length, opts); a.env = (o && o.env) || {}; agents.push(a); return { child: a.child, stderrTail: () => '', args: ['acp'] }; },
     execFile: (file, args, o, cb) => cb(new Error('not expected')),
     idleStopMs: 0,
     stopWaitMs: 200,
@@ -190,4 +191,56 @@ test('a stopped turn that OpenCode ends leaves the process alone', async (t) => 
   assert.equal(agents.length, 1);
   assert.equal(agents[0].child.exitCode, null);
   assert.ok(!logs.some((l) => /did not stop/.test(l)));
+});
+
+test('new settings while a turn runs: the turn ends as usual, then OpenCode starts again with them', async (t) => {
+  const { oc, agents, logs } = setup(t);
+  const a = await oc.createSession('/w');
+  const b = await oc.createSession('/w');
+  const aTurn = a.send('A long job.');
+  const bTurn = b.send('Another.');
+  await until(() => agents[0].prompted(a.id) === 1 && agents[0].prompted(b.id) === 1, 'both prompts');
+  let restarted = false;
+  const restart = oc.restart({ env: { AWS_REGION: 'us-west-2' } }).then(() => { restarted = true; });
+  await sleep(100);
+  assert.equal(agents[0].child.exitCode, null, 'the process goes on while turns run');
+  assert.ok(logs.some((l) => /settings changed while a turn runs/.test(l)));
+  agents[0].finish(a.id);
+  assert.equal((await aTurn).reason, 'endTurn', 'the turn ends as usual, not with an error');
+  await sleep(100);
+  assert.equal(agents[0].child.exitCode, null, 'another conversation still runs a turn');
+  assert.equal(restarted, false);
+  agents[0].finish(b.id);
+  assert.equal((await bTurn).reason, 'endTurn');
+  await restart;
+  assert.notEqual(agents[0].child.exitCode, null, 'the process stops once no turn runs');
+  const next = a.send('Again.');
+  await until(() => agents.length === 2 && agents[1].prompted(a.id) === 1, 'the prompt in the new process');
+  assert.deepEqual(agents[1].env, { AWS_REGION: 'us-west-2' }, 'which starts with the new settings');
+  agents[1].finish(a.id);
+  assert.equal((await next).reason, 'endTurn');
+});
+
+test('new settings with no turn running stop OpenCode at once', async (t) => {
+  const { oc, agents } = setup(t);
+  const s = await oc.createSession('/w');
+  const turn = s.send('Go on.');
+  await until(() => agents[0].prompted(s.id) === 1, 'the prompt');
+  agents[0].finish(s.id);
+  await turn;
+  await oc.restart({ env: { AWS_REGION: 'eu-west-1' } });
+  assert.notEqual(agents[0].child.exitCode, null);
+});
+
+test('closing the conversation whose turn held a restart back lets OpenCode start again', async (t) => {
+  const { oc, agents } = setup(t);
+  const s = await oc.createSession('/w');
+  s.send('A long job.').catch(() => {});
+  await until(() => agents[0].prompted(s.id) === 1, 'the prompt');
+  const restart = oc.restart({ env: { AWS_REGION: 'eu-west-1' } });
+  await sleep(50);
+  assert.equal(agents[0].child.exitCode, null);
+  s.dispose();
+  await restart;
+  assert.notEqual(agents[0].child.exitCode, null);
 });

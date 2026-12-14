@@ -54,7 +54,7 @@ function scriptProgram() {
   process.stdin.on('end', () => process.exit(0));
 }
 
-module.exports = async ({ eq, tmp, wait, root }) => {
+module.exports = async ({ eq, note, tmp, wait, root }) => {
   const C = path.join(root, 'src', 'engines', 'claude');
   const { createConversation } = require(path.join(C, 'conversation.js'));
   const S = require(path.join(C, 'sessions.js'));
@@ -182,7 +182,10 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     }
 
     /* ---------- whether Claude Code trusts a folder ---------- */
-    {
+    /* These need a folder outside any repository: to Claude Code a .git of any kind above the check's folders makes one. */
+    const above = T.repositoryRoot(fs.realpathSync(tmp('trust-above')));
+    if (above) note(`the checks of a folder outside any repository: ${above} has a .git, so to Claude Code every folder of this check is in a repository`);
+    else {
       const home = tmp('trust-home');
       const env = { HOME: home };
       const plain = fs.realpathSync(tmp('trust-plain'));

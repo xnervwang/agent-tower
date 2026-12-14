@@ -280,6 +280,27 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     for (const fn of hostFired) fn();
     eq(fired, 2, 'and when the conversation host\'s conversations change, as when a turn ends in a tab that was closed');
     d.dispose();
+    /* The conversation host runs them with no page here: its state file says what each does. */
+    const asked = [];
+    deps.hosted = async (engine) => {
+      asked.push(engine);
+      return engine === 'claude' ? [{ id: CC, state: 'background', lastReplyAt: 990 }]
+        : [{ id: CX, state: 'waiting', waitingFor: { kind: 'question', tool: '' } }, { id: CX_OTHER, state: 'working' }];
+    };
+    rows[2].status = 'idle';
+    const cxHere = snaps.get(CX);
+    const ccHosted = (await claude.listSessions({ folders: ['/w'] })).sessions.find((s) => s.sessionId === CC);
+    eq([ccHosted.activity, ccHosted.lastReplyAt, ccHosted.running], ['background', 990, undefined],
+      'a Claude Code conversation the host runs only background work for, with no page here, has the ring the host\'s state gives it, and the time of its last reply');
+    snaps.delete(CX);
+    const cxHosted = (await codex.listSessions({ folders: ['/w'] })).sessions.find((s) => s.sessionId === CX);
+    eq([cxHosted.activity, cxHosted.waitingFor], ['waiting', { kind: 'question' }], 'a Codex one waiting in the host for an answer to its question shows that');
+    snaps.set(CX, { sessionId: CX, title: 'Fix the parser', named: false, cwd: '/w/app', activity: 'stopped', running: true });
+    eq((await codex.listSessions({ folders: ['/w'] })).sessions.find((s) => s.sessionId === CX).activity, 'stopped', 'one with a page here has that page\'s state, whatever the host\'s file says');
+    eq(asked.slice(0, 2), ['claude', 'codex'], 'each source asks for its own engine\'s conversations');
+    snaps.set(CX, cxHere);
+    rows[2].status = 'working';
+    delete deps.hosted;
     const data = (agent, name) => path.join(deps.home, agent, 'plugins', 'data', name);
     eq([codex.planPath(CX), claude.planDir()], [path.join(data('.codex', 'agent-work-plan-agent-tower'), `${CX}.json`), data('.claude', 'agent-work-plan-agent-tower')],
       'plans are in Agent Tower\'s plugin folder in each agent\'s home, there or not');

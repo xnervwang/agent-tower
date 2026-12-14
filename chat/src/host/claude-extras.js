@@ -216,7 +216,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (kind === 'plugins') {
       const e = eng();
       if (!e || typeof e.listPlugins !== 'function') { answer({ state: 'ready', data: null, error: 'Claude Code has not started yet.' }); return; }
-      const ask = (available) => e.listPlugins({ cwd: conv.cwd || '', channel: channelNow(), available });
+      const ask = (available) => e.listPlugins({ cwd: conv.cwd || '', channel: channelNow(), available, ...(available ? {} : { conversation: conv.id }) });
       let first;
       try { first = await ask(false); } catch (err) { answer({ state: 'ready', data: null, error: messageOf(err) }); return; }
       answer({ state: 'ready', data: first, more: !(first && first.error) });

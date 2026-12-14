@@ -379,6 +379,78 @@ test("a call still running alone is a group of one headed by its own words, fold
   assert.match(CSS, /body\.cx-tl #log \.tool\.cx-mcp \.tool-name \{\n  display: none;/, 'an MCP call by itself is named by its tool, as in a group');
 });
 
+/* A small stand-in for the elements the page draws: children, classes, attributes and the text in them. */
+function fakeEl(tag = 'div') {
+  const e = {
+    tagName: String(tag).toUpperCase(), children: [], parent: null, className: '', dataset: {}, attrs: {}, listeners: {}, hidden: false, title: '', _text: '',
+    get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); },
+    set textContent(t) { this._text = String(t); this.children = []; },
+    get parentNode() { return this.parent; },
+    get isConnected() { return !!this.parent; },
+    get classList() {
+      const self = this;
+      const list = () => self.className.split(/\s+/).filter(Boolean);
+      return {
+        add: (...c) => { self.className = [...new Set([...list(), ...c])].join(' '); },
+        remove: (...c) => { self.className = list().filter((x) => !c.includes(x)).join(' '); },
+        toggle: (c, on) => { const has = list().includes(c); const want = on === undefined ? !has : !!on; if (want !== has) self.classList[want ? 'add' : 'remove'](c); return want; },
+        contains: (c) => list().includes(c),
+      };
+    },
+    append(...kids) { for (const k of kids) { if (k.parent) k.remove(); k.parent = this; this.children.push(k); } },
+    prepend(k) { if (k.parent) k.remove(); k.parent = this; this.children.unshift(k); },
+    replaceChildren(...kids) { for (const k of this.children) k.parent = null; this.children = []; this.append(...kids); },
+    before(k) { if (!this.parent) return; if (k.parent) k.remove(); k.parent = this.parent; this.parent.children.splice(this.parent.children.indexOf(this), 0, k); },
+    after(k) { if (!this.parent) return; if (k.parent) k.remove(); k.parent = this.parent; this.parent.children.splice(this.parent.children.indexOf(this) + 1, 0, k); },
+    remove() { if (this.parent) { this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; } },
+    get previousElementSibling() { if (!this.parent) return null; const i = this.parent.children.indexOf(this); return i > 0 ? this.parent.children[i - 1] : null; },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
+  };
+  return e;
+}
+
+test("any other tool still running alone is a group of one headed by the words its row says, folded, and once done it stands by itself, as on Codex's page", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const call = { type: 'toolCall', id: 'd1', name: 'lookup_order', input: { order: '1042' }, at: 2 };
+  const running = itemsOf([start, call]);
+  assert.deepEqual(CT.activityGroups(running).map((g) => [g.calls.length, g.single, g.running, g.ownWords]), [[1, true, true, true]],
+    "a call of a tool Codex's page has no words of its own for is a group of one while it runs");
+  assert.deepEqual(CT.activityGroups(itemsOf([start, call, done('d1')])), [], 'once done it stands by itself');
+  const image = { type: 'toolCall', id: 'v1', name: 'read', input: { path: 'chart.png' }, at: 2 };
+  const child = { type: 'toolCall', id: 'a1', name: 'task', input: { description: 'Verify totals', prompt: 'Verify totals' }, at: 2 };
+  assert.deepEqual([image, child].map((ev) => CT.activityGroups(itemsOf([start, ev])).length), [0, 0],
+    "a look at an image and a sub-agent's call stand by themselves while they run, as Codex's page never groups them");
+
+  /* The page: the group's line says what the call's row says, as chat.js drew it, and holds the row folded. */
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const log = el('div', 'log');
+  const row = { el: el('div', 'tool'), head: el('div', 'head'), name: el('span', 'tool-name', 'lookup_order'), summary: el('span', 'tool-summary', '1042'), dir: el('span', 'dir') };
+  row.dir.hidden = true;
+  row.head.append(row.name, row.summary, row.dir);
+  row.el.append(row.head);
+  log.append(row.el);
+  const toolRow = tools(running)[0];
+  row.item = toolRow;
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => [row], head: () => null, now: () => 5000 });
+  page.paintTool(row, toolRow);
+  page.paintTimeline();
+  const line = () => log.children.find((c) => /\bcx-group-line\b/.test(c.className));
+  assert.ok(line(), 'a line heads the call');
+  assert.equal(line().children.find((c) => c.className === 'cx-line-label').textContent, 'lookup_order 1042', "the line says the row's words");
+  assert.equal(line().getAttribute('aria-expanded'), 'false', 'and starts folded');
+  assert.ok(row.el.classList.contains('cx-group-out'), 'the row is folded under it');
+  row.summary.textContent = 'order 1042';
+  page.paintTimeline();
+  assert.equal(line().children.find((c) => c.className === 'cx-line-label').textContent, 'lookup_order order 1042', 'what the row says next, the line says');
+  row.item = tools(itemsOf([start, call, done('d1')]))[0];
+  page.paintTimeline();
+  assert.equal(line(), undefined, 'once the call is done its line goes');
+  assert.ok(!row.el.classList.contains('cx-group-out'), 'and the row stands by itself');
+});
+
 test("calls group as on Codex's page with its default detail: a lone command stands by itself, one change to several files does not", () => {
   const patch = (id, files, at) => ({ type: 'toolCall', id, name: 'apply_patch', at,
     input: { patchText: `*** Begin Patch\n${files.map((f) => `*** Update File: ${f}\n@@\n-a\n+b`).join('\n')}\n*** End Patch` } });

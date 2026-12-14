@@ -77,9 +77,9 @@ test('the host sends the effort once the page has loaded, and again when the con
 });
 
 test('a pick on the slider of an effort Codex gives goes to the host, which sets it while the conversation lists no effort', async () => {
-  assert.match(OWN, /const pick = \(value\) => api\.postMessage\(e\.given \? \{ type: 'cxChromeEffortPick', value \} : \{ type: 'setOption', id: 'effort', value \}\);/,
+  assert.match(OWN, /api\.postMessage\(e\.given \? \{ type: 'cxChromeEffortPick', value: stop\.effort \} : \{ type: 'setOption', id: 'effort', value: stop\.effort \}\);/,
     'the page\'s own setOption sets only an option the conversation lists');
-  assert.match(OWN, /c\.stopPropagation\(\);\n\s+if \(b\.dataset\.effort !== e\.value\) pick\(b\.dataset\.effort\);/);
+  assert.match(OWN, /if \(e\.given \|\| s\.kind === 'default'\) \{\n\s+track\.addEventListener\('click', \(c\) => \{[\s\S]*?c\.stopPropagation\(\);\n\s+pick\(s\.stops\.find\(/);
   const set = [];
   let options = [{ id: 'mode', value: 'ask', values: [{ value: 'ask' }] }];
   const conversation = { id: 'th1', givenEffort: async () => 'ultra', options: () => options, setOption: async (id, v) => { set.push([id, v]); } };

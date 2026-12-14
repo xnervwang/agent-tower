@@ -304,14 +304,15 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const asked = sent('thread/fork').pop() || {};
       eq([asked.threadId, asked.lastTurnId, asked.beforeTurnId, asked.excludeTurns, asked.cwd], [conv.id, a, undefined, true, '/w'],
         'branching from a reply forks the conversation through that reply\'s turn, as Codex\'s panel does');
-      eq([turnsOf(one.id), one.title, one.cwd], [[a], 'Fix the parser (2)', '/w'], 'the new conversation has the turns up to that one, and is named as Codex\'s panel names a fork');
+      /* Its first message named the conversation "count", as Codex's page names one (first-title.js). */
+      eq([turnsOf(one.id), one.title, one.cwd], [[a], 'count (2)', '/w'], 'the new conversation has the turns up to that one, and is named as Codex\'s panel names a fork');
       const two = await conv.forkThrough(b);
-      eq([turnsOf(two.id), two.title], [[a, b], 'Fix the parser (3)'], 'a second fork takes the number after the highest of the family');
-      eq(sent('thread/name/set').map((x) => x.name), ['Fix the parser (2)', 'Fix the parser (3)'], 'Codex keeps the names');
+      eq([turnsOf(two.id), two.title], [[a, b], 'count (3)'], 'a second fork takes the number after the highest of the family');
+      eq(sent('thread/name/set').map((x) => x.name), ['count', 'count (2)', 'count (3)'], 'Codex keeps the names');
 
       const before = await engine.forkBefore(conv.id, `u-${b}`);
       const last = sent('thread/fork').pop() || {};
-      eq([last.beforeTurnId, last.lastTurnId, turnsOf(before.id), before.title], [b, undefined, [a], 'Fix the parser (4)'],
+      eq([last.beforeTurnId, last.lastTurnId, turnsOf(before.id), before.title], [b, undefined, [a], 'count (4)'],
         'forking before a user message leaves out that message\'s turn and the later ones');
       eq(await refusal(engine.forkBefore(conv.id, 'u-none')), 'Codex has no turn that begins with that message.', 'a message Codex has no turn for is refused');
 

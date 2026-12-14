@@ -193,7 +193,7 @@ test('a dialog\'s data comes back under the page\'s number; an error is named, a
   const plugins = got.filter((m) => m.seq === 5);
   assert.deepEqual(plugins.map((m) => [m.state, m.more]), [['ready', true], ['more', undefined]]);
   assert.deepEqual(plugins[1].data, { available: [{ id: 'sp@dir', name: 'superpowers' }] });
-  assert.deepEqual(s.engine.calls.filter((c) => c[0] === 'listPlugins').map((c) => c[1]), [{ cwd: '/w', channel: 'Work', available: false }, { cwd: '/w', channel: 'Work', available: true }]);
+  assert.deepEqual(s.engine.calls.filter((c) => c[0] === 'listPlugins').map((c) => c[1]), [{ cwd: '/w', channel: 'Work', available: false, conversation: s.conversation.id }, { cwd: '/w', channel: 'Work', available: true }]);
   s.extras.dispose();
 });
 

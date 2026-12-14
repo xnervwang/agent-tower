@@ -2,13 +2,59 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The red row of a Codex conversation that did not open (resume-failed.js), as Codex's own page draws it: both lines in
-   one medium weight, and a close button after Retry. The colours are the theme's. */
+/* The red block of a Codex conversation that did not open (resume-failed.js), as Codex's own page draws it: floating
+   over the top of the page and its header, in the middle, as wide as its words; round corners, the theme's error colour
+   at 16% over the editor's background, a line of it at 80% round the edge and a soft shadow; the words a pale tint of
+   it (in a dark theme the error colour at 25% over white, as Codex's pale red), the icon, both lines in one medium
+   weight, a small round-cornered Retry and a round close button after it. The colours are the theme's. */
+.held-bar.held-error {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  z-index: 55;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  margin: 0;
+  transform: translateX(-50%);
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--vscode-inputValidation-errorBackground, var(--pill));
+  background: color-mix(in srgb, var(--vscode-errorForeground) 16%, var(--vscode-editor-background));
+  border-color: color-mix(in srgb, var(--vscode-errorForeground) 80%, var(--vscode-editor-background));
+  color: color-mix(in srgb, var(--vscode-errorForeground) 25%, var(--vscode-foreground));
+  box-shadow: 0 4px 12px var(--vscode-widget-shadow);
+  font-size: 14px;
+  line-height: 21px;
+}
+body.vscode-dark .held-bar.held-error {
+  color: color-mix(in srgb, var(--vscode-errorForeground) 25%, white);
+}
+.held-bar.held-error > .codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
 .held-bar.held-error .held-text {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
   font-weight: 500;
 }
 .held-bar.held-error .held-text::first-line {
   font-weight: inherit;
+}
+.held-bar.held-error .held-retry {
+  height: 24px;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 16px;
 }
 .held-bar[hidden] {
   display: none;
@@ -27,9 +73,23 @@
   background: transparent;
   cursor: pointer;
 }
+.held-bar.held-error .held-close {
+  border-radius: 50%;
+}
 .held-close:hover {
   background: var(--vscode-toolbar-hoverBackground);
 }
 .held-close[hidden] {
+  display: none;
+}
+
+/* Such a page's message box takes words, as on Codex's page (resume-failed.js composer), with no commands button and no
+   meter of a context it does not have. Its send button lights up with words in the box, as there; a message goes
+   nowhere all the same (resume-failed.js refuse). */
+body.read-only.cx-failed #composer {
+  opacity: 1;
+}
+body.cx-failed #slashBtn,
+body.cx-failed #ring {
   display: none;
 }

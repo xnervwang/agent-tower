@@ -1358,8 +1358,9 @@
   /* The supervisors of this conversation, as lower-case `<sourceId>:<sessionId>` keys ('supervisors'). */
   let supKeys = new Set();
   /* The list of the user's messages and the subagent filter, as the user last left them in this page. The filter is
-     'all', 'main' or a subagent's childId (C.savedSubagentView), kept as `hideSubagents` for Main and `subagentView`. */
-  const kept = api.getState() || {};
+     'all', 'main' or a subagent's childId (C.savedSubagentView), kept as `hideSubagents` for Main and `subagentView`.
+     They are this conversation's own, which the sidebar's one saved state keeps apart from the others' (view-state.js). */
+  const kept = window.ViewState ? window.ViewState.own(api.getState(), document.body.dataset.conversation || '') : (api.getState() || {});
   /* The plans Implement this plan? was answered for. */
   const planAnswered = new Set(Array.isArray(kept.planAnswered) ? kept.planAnswered.filter((x) => typeof x === 'string').slice(-50) : []);
   let outlineOpen = kept.outline === true;
@@ -4594,7 +4595,10 @@
 
   /* ---------- the rail, the list of your messages and the subagent filter ---------- */
 
-  function keep(patch) { api.setState({ ...(api.getState() || {}), ...patch }); }
+  function keep(patch) {
+    const st = api.getState() || {};
+    api.setState(window.ViewState ? window.ViewState.put(st, document.body.dataset.conversation || '', patch) : { ...st, ...patch });
+  }
   /* Whether rows carry Focus view's focus-out mark. */
   let focusMarked = false;
   /* Focus view's line of each turn by turn (placeFocusLines), and the turns whose rows a click on it showed. */
@@ -6261,6 +6265,7 @@
     /* A Claude Code page's pill says what it does, and how long the prompt cache stays warm, as the Claude Code panel's
        pill says it. */
     if (CL) { modelSel.dataset.tip = loading ? modelSel.title : 'Switch model or effort'; CL.paintModel(); }
+    if (window.ResumeFailed) window.ResumeFailed.paintModel(modelSel);
   }
   /* The efforts under the model list, one button each, the current one lit. */
   const effortBox = el('div', 'model-effort-box');
@@ -6745,7 +6750,7 @@
     const id = implementBox.dataset.plan || '';
     if (!id) return;
     planAnswered.add(id);
-    api.setState({ ...(api.getState() || {}), planAnswered: [...planAnswered].slice(-50) });
+    keep({ planAnswered: [...planAnswered].slice(-50) });
     if (yes) api.postMessage({ type: 'implementPlan' });
     paintImplement();
   }
@@ -7270,6 +7275,7 @@
     /* A conversation that takes no message, as one started with no folder: a dialog says so, and the box keeps it all
        (send-blocked.js). */
     if (window.SendBlocked && window.SendBlocked.refuse()) return;
+    if (window.ResumeFailed && window.ResumeFailed.refuse()) return;
     /* In goal mode, or as /goal <objective> in a Codex conversation, the words are the conversation's goal. */
     const typedGoal = X.typedPageCommand(text, hostCommands, commands);
     if ((goalMode || (typedGoal && typedGoal.name === 'goal')) && caps.goal) {
@@ -7753,6 +7759,7 @@
     /* A sub-agent's box says why it sends nothing, in its place for the words. */
     childNote = m.child === true ? String(m.text || '') : '';
     placeholder();
+    if (window.ResumeFailed) window.ResumeFailed.composer(form);
   }
 
   /* 'parent' { parent: { id, title, agentName? }, open }: a sub-agent's tab has a line above the log with a back arrow to the

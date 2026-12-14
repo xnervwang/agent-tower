@@ -33,7 +33,7 @@
  * all four hold: its engine reports `pending` (reportsPending), the latest `pending` it sent is empty, the program that
  * runs only this conversation has no process of its own left (conversation processId(), when the engine has one), and
  * no window has attached for idleConversationMs. With no runner and no window for idleHostMs the host exits; stop()
- * closes everything at once.
+ * stops each turn that runs, waits a few seconds for it to end, and then closes everything at once.
  *
  * Requests (params → result), after the handshake:
  *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
@@ -127,6 +127,8 @@ const OPS_KEPT = 100;
 const MAX_ENDED_WORK = 20;
 const CHECK_MS = 30000;
 const HANDOVER_WAIT_MS = 10000;
+/* How long a host stopped by stop() waits for the turns it stopped to end before it closes. */
+const STOP_TURNS_MS = 5000;
 
 /* The backend calls a window may make through `call`. */
 const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear',
@@ -881,7 +883,7 @@ function createHost(deps) {
     },
     stop() {
       const n = records.size;
-      setImmediate(() => { close({ byUser: true }); });
+      setImmediate(() => { stopTurns().then(() => close({ byUser: true })); });
       return { stopped: n };
     },
     yield(p) {
@@ -1110,6 +1112,16 @@ function createHost(deps) {
     lockTaken = false;
     const h = readJson(path.join(d.lock, 'instance.json'));
     if (h && h.instanceId === instanceId) removeAside(d.lock);
+  }
+
+  /* Stops the turns that run and waits for them to end, for at most STOP_TURNS_MS together, before stop() closes the
+     host: an engine stops what a turn runs (OpenCode a shell command) only while its program is there to be told. The
+     host goes on answering meanwhile, so that no window takes it for gone and starts another. */
+  async function stopTurns() {
+    const running = [...records.values()].filter((rec) => !turnOver(rec.conv));
+    for (const rec of running) { try { rec.conv.abort(); } catch (_) { /* stopped already */ } }
+    const until = now() + STOP_TURNS_MS;
+    while (!closing && running.some((rec) => records.get(rec.key) === rec && !turnOver(rec.conv)) && now() < until) await new Promise((r) => setTimeout(r, 50));
   }
 
   /* Closes every conversation (stopping what runs), the runners, the entry and this instance's files, then onExit. */

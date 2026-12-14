@@ -777,6 +777,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <script src="${media('codex-composer.js')}"></script>
 <script src="${media('codex-messages.js')}"></script>
 <script src="${media('codex-cmds.js')}"></script>
+<script src="${media('codex-dots.js')}"></script>
 <script src="${media('codex-chrome.js')}"></script>
 <script src="${media('page-extras.js')}"></script>
 <script src="${media('goal-bar.js')}"></script>
@@ -784,6 +785,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <script src="${media('claude-extras.js')}"></script>
 <script src="${media('send-blocked.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
+<script src="${media('view-state.js')}"></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>

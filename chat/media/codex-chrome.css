@@ -230,6 +230,35 @@ body.cx-child-head #parentBar {
 .cx-mode[hidden], body.cx-chrome .mode-pick:has(> #mode), body.cx-chrome #planToggle.cx-off, body.cx-chrome .reply-branch {
   display: none;
 }
+/* As Codex's composer on a narrow page: the approval mode shows only its icon while the page is no wider than 494px,
+   where Codex's composer footer is 440px wide; the model and IDE context show only theirs too while it is no wider
+   than 302px, where Codex's composer has no room left for their words. */
+body.cx-chrome .cx-mode .codicon, body.cx-chrome #model .cx-model-ico {
+  display: none;
+}
+@media (max-width: 494px) {
+  body.cx-chrome .cx-mode:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    padding: 0;
+  }
+  body.cx-chrome .cx-mode .codicon {
+    display: inline-flex;
+  }
+  body.cx-chrome .cx-mode .cx-mode-words {
+    display: none;
+  }
+}
+@media (max-width: 302px) {
+  body.cx-chrome #model .cx-model-ico {
+    display: inline-flex;
+  }
+  body.cx-chrome #model .model-name, body.cx-chrome #model .model-effort, body.cx-chrome #ideCtx > span:not(.codicon) {
+    display: none;
+  }
+}
 
 /* The meter's box: the model and the share, a bar with the mark where Codex compacts, then the rows. */
 #ctxBox.cx-meter {
@@ -325,12 +354,61 @@ body.cx-child-head #parentBar {
   padding: 8px 12px 10px;
 }
 .cx-effort-head {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
+/* Reset to default in the head's top right corner, as on Codex's slider. */
+.cx-effort-reset {
+  position: absolute;
+  top: -2px;
+  right: -6px;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+}
+.cx-effort-reset:hover, .cx-effort-reset:focus-visible {
+  background: var(--vscode-toolbar-hoverBackground);
+  color: var(--vscode-foreground);
+}
+/* The dot of a sub-agent (codex-dots.js): a round mark in its colours, with a dark ring on a dark theme; in the head
+   between the arrow and the name. */
+.cx-head-title .cx-dot {
+  margin: 0 5px 0 0;
+  vertical-align: -2px;
+}
+.cx-dot {
+  display: inline-block;
+  flex: none;
+  width: var(--cx-dot-size, 14px);
+  height: var(--cx-dot-size, 14px);
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--cx-dot-from), var(--cx-dot-to));
+  vertical-align: middle;
+}
+body.vscode-dark .cx-dot, body.vscode-high-contrast:not(.vscode-high-contrast-light) .cx-dot {
+  box-shadow: inset 0 0 0 0.5px var(--cx-dot-ring);
+}
 .cx-effort-name {
   font-weight: 600;
+}
+/* On Codex's default slider the head is the pair in one line, the model and, dimmer, its effort. */
+.cx-effort-head.cx-effort-pair {
+  flex-direction: row;
+  justify-content: center;
+  min-height: 20px;
+}
+.cx-effort-pair-effort {
+  color: var(--vscode-descriptionForeground);
 }
 .cx-effort-model {
   font-size: 0.9em;

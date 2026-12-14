@@ -14,6 +14,12 @@
  *               else 'ask', as index.js startSettings picks them; `modes` the modes a conversation offers then
  *               (conversation.js MODES, and CUSTOM while it is the mode). A mode set on the conversation before its
  *               first message is kept for the next.
+ *   defaultChoice()   Promise of { model, effort }: the model model/list marks as its default and that model's default
+ *               effort, or null; for the effort box's Reset to default.
+ *   newConversationModel({ cwd?, model? })   Promise of { model, effort, models, def }: the model ('codex/<id>') and
+ *               effort a new conversation in `cwd` runs, `model` when given (the setting's), else config.toml's, else
+ *               model/list's default, its effort config.toml's when the model takes it, else the model's default; the
+ *               models Codex lists ([{ id, name, efforts, defaultEffort }]) and defaultChoice()'s answer as `def`.
  *
  * Conversation methods (features.js):
  *   compact()   Promise, resolved once Codex has been asked to compact the conversation now (thread/compact/start);
@@ -441,8 +447,47 @@ function create(api) {
     return { mode, modes: [...MODES.map((m) => ({ ...m })), ...(mode === 'custom' ? [{ ...CUSTOM }] : [])] };
   }
 
+  /* model/list's entries, the hidden ones left out as Codex's own model popup leaves them out. */
+  async function listedModels() {
+    const s = await api.server();
+    const out = [];
+    let cursor = null;
+    for (let i = 0; i < 10; i++) {
+      const r = await s.request('model/list', { limit: 100, ...(cursor ? { cursor } : {}) });
+      out.push(...((r && Array.isArray(r.data)) ? r.data : []));
+      cursor = r && r.nextCursor;
+      if (!cursor) break;
+    }
+    return out.filter((m) => m && (m.id || m.model) && m.hidden !== true);
+  }
+  const slugOf = (m) => String(m.id || m.model || '');
+  const effortsOf = (m) => (Array.isArray(m.supportedReasoningEfforts) ? m.supportedReasoningEfforts.map((e) => String((e && e.reasoningEffort) || '')).filter(Boolean) : []);
+  async function defaultChoice() {
+    const d = (await listedModels()).find((m) => m.isDefault);
+    return d ? { model: slugOf(d), effort: String(d.defaultReasoningEffort || '') } : null;
+  }
+  /* What a new conversation in `cwd` would run, for a page that starts one, such as the chat sidebar's home page: the
+     model asked for (`model`, the setting's), else config.toml's for the folder, else model/list's default; its effort
+     config.toml's, else the model's default; with the models Codex lists and their efforts, and Codex's default. */
+  async function newConversationModel({ cwd = '', model: asked = '' } = {}) {
+    const list = await listedModels();
+    let config = null;
+    try { const s = await api.server(); config = ((await s.request('config/read', cwd ? { cwd: String(cwd) } : {})) || {}).config || null; } catch (e) { api.log(`config/read for a new conversation's model: ${e.message}`); }
+    const def = list.find((m) => m.isDefault) || null;
+    const model = String(asked || '').replace(/^codex\//, '') || String((config && config.model) || '') || (def ? slugOf(def) : '');
+    const entry = list.find((m) => slugOf(m) === model || m.model === model);
+    const efforts = entry ? effortsOf(entry) : [];
+    const fromConfig = String((config && config.model_reasoning_effort) || '');
+    const effort = fromConfig && (!efforts.length || efforts.includes(fromConfig)) ? fromConfig : String((entry && entry.defaultReasoningEffort) || fromConfig || '');
+    return {
+      model: model ? `codex/${model}` : '', effort,
+      models: list.map((m) => ({ id: `codex/${slugOf(m)}`, name: String(m.displayName || slugOf(m)), efforts: effortsOf(m), defaultEffort: String(m.defaultReasoningEffort || '') })),
+      def: def ? { model: slugOf(def), effort: String(def.defaultReasoningEffort || '') } : null,
+    };
+  }
+
   return {
-    engine: { newConversationMode },
+    engine: { newConversationMode, defaultChoice, newConversationModel },
     /* For the engine (index.js): the window of an open conversation, the window kept for a model opened with a given
        model_context_window, and a conversation Codex loaded again. */
     windows: { now: windowNow, ofModel: (model, sent) => keptWindows().get(windowKey(model, sent)) || 0, reloaded,

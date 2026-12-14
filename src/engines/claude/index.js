@@ -72,7 +72,8 @@
  * session environment, debug log and todo lists) and the work plan's files for it (sessions.js planFilesOf);
  * describeDeletion() says what that is, for the confirmation. A temporary conversation is deleted the same way once
  * Agent Tower asks (deleteTemporary, temporary.js). Whether Claude Code trusts a conversation's folder, and marking it
- * trusted when a page asks, are folderTrust() and trustFolder() (trust.js), of the engine and of each conversation.
+ * trusted when a page asks, are folderTrust() and trustFolder() (trust.js), of the engine and of each conversation; in
+ * a folder it does not trust, a conversation's program reads the user's settings alone (trust.js startOf()).
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
@@ -157,12 +158,13 @@ function createEngine(ctx = {}) {
   /* The Python environments the windows found for their folders (python-env.js). */
   const python = createPythonEnvironments();
   /* Whether Claude Code trusts a conversation's folder, and marking it trusted when a page asks (trust.js). */
-  const folders = trust.create({ env, channels });
+  const folders = trust.create({ env, channels, log });
   /* The effort level CLAUDE_CODE_EFFORT_LEVEL fixes for a conversation's program, or '' (effort-env.js). */
   const fixedEffort = (channel, cwd) => effortEnv.fixedLevel(account.variable(effortEnv.VAR, { channel, cwd }));
   /* Session changes, the prompt cache, the program's dialogs and their writes, and auto mode's cards (extras.js); a
      plugin change is told to the programs of the conversations open here. */
-  const extras = createExtras({ log, storageDir: ctx.storageDir, env, channels, program: () => ownProgram(), homeOf: (c) => sessions.homeOf({ ...env, ...(pick(channels(), c.channel()).env || {}) }), conversations: () => [...open.values()] });
+  const extras = createExtras({ log, storageDir: ctx.storageDir, env, channels, program: () => ownProgram(), homeOf: (c) => sessions.homeOf({ ...env, ...(pick(channels(), c.channel()).env || {}) }), conversations: () => [...open.values()],
+    trusted: (cwd, channel) => folders.trustedNow(cwd, channel) });
   if (typeof ctx.onDidChangeChannels === 'function') {
     try { ctx.onDidChangeChannels(() => account.changed()); } catch (_) { /* no change events */ }
   }
@@ -267,6 +269,8 @@ function createEngine(ctx = {}) {
       rewound: () => { const k = o.sessionId ? choices.get(o.sessionId) : null; return k && k.rewindAt && k.rewindBefore ? { at: k.rewindAt, before: k.rewindBefore } : null; },
       keepRewound: (r) => choices.set(c.id, { rewindAt: r ? r.at : '', rewindBefore: r ? r.before : '' }),
       program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
+      trust: () => folders.startOf(c),
+      projectTrusted: () => folders.trustedNow(c.cwd, c.channel()),
       onApplied: (a) => choices.keepShown(c.id, { model: keptModel(a.model), effort: EFFORTS.includes(a.effort) ? a.effort : '' }),
       onModelCommand: (name, typed) => { choices.set(c.id, { model: keptModel(name) }); userDefault('model', (typed && typed !== 'default' ? typed : keptModel(name)) || undefined); },
       onMode: (m) => { if (choices.get(c.id).mode) choices.set(c.id, { mode: m }); },
@@ -357,6 +361,15 @@ function createEngine(ctx = {}) {
       watchers.set(h.dir, sessions.watchOpen({ env: h.env, onChange: () => { catchUp(); changed({}); } }));
     }
   };
+  /* When the window's settings for Claude Code change, each open conversation says its options again. */
+  let settingsSub = null;
+  if (typeof ctx.onDidChangeSettings === 'function') {
+    try {
+      settingsSub = ctx.onDidChangeSettings(() => {
+        for (const c of open.values()) { try { if (typeof c.settingsChanged === 'function') c.settingsChanged(); } catch (_) { /* the next options change says it */ } }
+      });
+    } catch (_) { settingsSub = null; }
+  }
   /* The conversations open here that run no turn get the turns another process added (conversation.js catchUp), one
      look at a time each. */
   const catching = new Set();
@@ -568,7 +581,10 @@ function createEngine(ctx = {}) {
     statusRows: async () => {
       const f = programAndPlace({ env });
       const own = statusLines(f, f.file ? await versionOf(f.file) : '');
-      try { return [...own, ...require('../../../chat/src/claude-workplan/status').lines(homes().map((h) => h.dir))]; } catch (e) { return [...own, `Claude Code work plan plugin: not read here: ${String((e && e.message) || e).split('\n')[0]}`]; }
+      let settings = {};
+      try { settings = (typeof ctx.claudeSettings === 'function' && ctx.claudeSettings()) || {}; } catch (_) { settings = {}; }
+      const notices = typeof settings.detachedEndNotices === 'boolean' ? { detachedEndNotices: settings.detachedEndNotices } : {};
+      try { return [...own, ...require('../../../chat/src/claude-workplan/status').lines(homes().map((h) => h.dir), notices)]; } catch (e) { return [...own, `Claude Code work plan plugin: not read here: ${String((e && e.message) || e).split('\n')[0]}`]; }
     },
     loginArgs: ['auth', 'login'],
     program,
@@ -834,6 +850,7 @@ function createEngine(ctx = {}) {
     },
     onDidChangeAccountInfo: (fn) => account.onDidChangeAccountInfo(fn),
     dispose: async () => {
+      if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
       for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }
       open.clear();
       listeners.clear();

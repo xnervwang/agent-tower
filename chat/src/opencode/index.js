@@ -428,16 +428,28 @@ function createOpenCode(opts = {}) {
     const tail = proc.stderrTail ? proc.stderrTail().trim().split('\n').slice(-3).join(' ') : '';
     if (proc.stuck) proc.stuck.resolve();
     proc = null;
+    settleRestart(Promise.resolve());
     if (!disposed) log(`OpenCode stopped: ${info.message}${tail ? ` — ${tail}` : ''}`);
     for (const h of handles.values()) h.processGone();
+  }
+
+  /* A restart() for new settings that came while a turn ran: { done, resolve }, settled once the process it waits to
+     stop has stopped, whatever stopped it. The next process starts with the settings restart() was given. */
+  let restartPending = null;
+  function settleRestart(stopped) {
+    const r = restartPending;
+    restartPending = null;
+    if (r) stopped.then(r.resolve, r.resolve);
   }
 
   function stopProcess() {
     const p = proc;
     proc = null;
-    if (!p) return Promise.resolve();
+    if (!p) { settleRestart(Promise.resolve()); return Promise.resolve(); }
     for (const h of handles.values()) h.processGone();
-    return server.stopAcp(p.child);
+    const stopped = server.stopAcp(p.child);
+    settleRestart(stopped);
+    return stopped;
   }
 
   /*
@@ -454,9 +466,20 @@ function createOpenCode(opts = {}) {
     restartIfIdle();
   }
   const othersBusy = (p) => [...handles.values()].some((x) => !p.stuck.ids.has(x.id) && (x.running || x.own));
+  const anyBusy = () => [...handles.values()].some((x) => x.running || x.own);
+  /* Called whenever a conversation's status settles: restarts for new settings (restart()) once no conversation has a
+     turn running, and for a turn OpenCode did not stop once no other conversation has one. */
   function restartIfIdle() {
     const p = proc;
-    if (!p || !p.stuck || p.restarting || othersBusy(p)) return;
+    if (!p || p.restarting) return;
+    if (restartPending && !anyBusy()) {
+      p.restarting = true;
+      log('restarting OpenCode for the settings that changed while a turn ran');
+      const stuck = p.stuck;
+      stopProcess().then(() => { if (stuck) stuck.resolve(); }, () => { if (stuck) stuck.resolve(); });
+      return;
+    }
+    if (!p.stuck || othersBusy(p)) return;
     p.restarting = true;
     log('restarting OpenCode to end a turn it did not stop');
     stopProcess().then(p.stuck.resolve, p.stuck.resolve);
@@ -1452,6 +1475,8 @@ function createOpenCode(opts = {}) {
         if (p && !p.conn.closed && sessionCaps(p).close) p.conn.request('session/close', { sessionId: id }).catch(() => {});
         fireChanged(id);
         armIdle();
+        /* The turn that held back a restart for new settings may have been this conversation's. */
+        restartIfIdle();
       },
     });
     return h;
@@ -1884,7 +1909,9 @@ function createOpenCode(opts = {}) {
       return out;
     },
 
-    /* New settings take effect by starting OpenCode again; turns that are running end with an error. */
+    /* New settings take effect by starting OpenCode again. While a conversation runs a turn, the process stops only once
+       no conversation has one (restartIfIdle()), so that no turn ends with an error; this resolves once it has stopped.
+       Messages sent meanwhile go to the running process as before. */
     async restart(next = {}) {
       settings = {
         binaryPath: next.binaryPath !== undefined ? next.binaryPath : settings.binaryPath,
@@ -1895,7 +1922,13 @@ function createOpenCode(opts = {}) {
         disabledProviders: next.disabledProviders !== undefined ? providerList(next.disabledProviders) : settings.disabledProviders,
       };
       lastAuthError = null;
-      await stopProcess();
+      if (!proc || !anyBusy()) { await stopProcess(); return; }
+      if (!restartPending) {
+        let resolve;
+        restartPending = { done: new Promise((r) => { resolve = r; }), resolve };
+        log('OpenCode settings changed while a turn runs: OpenCode starts again with them once no conversation has a turn running');
+      }
+      await restartPending.done;
     },
 
     /*
@@ -1957,6 +1990,7 @@ function createOpenCode(opts = {}) {
       changed.clear();
       const p = proc;
       proc = null;
+      settleRestart(Promise.resolve());
       if (p && typeof p.child.detach === 'function') p.child.detach();
     },
 
@@ -1974,6 +2008,7 @@ function createOpenCode(opts = {}) {
       changed.clear();
       const p = proc;
       proc = null;
+      settleRestart(Promise.resolve());
       if (p) await server.stopAcp(p.child);
     },
   };
