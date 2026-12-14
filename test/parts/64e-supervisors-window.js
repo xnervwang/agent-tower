@@ -6,7 +6,7 @@
 /*
  * The supervisors in a window (src/supervisors/window.js) and the Supervisor panel (src/supervisors/view.js), with a
  * stand-in switch record: nothing runs while the supervisors part is legacy; once it is not, the window shows the panel,
- * the conversation in front ticks another one there, the core's stewardsOf() and managedBy() answer from Agent Plus's
+ * the conversation in front ticks another one there, the core's stewardsOf() and managedBy() answer from Agent Tower's
  * table, the window writes its entry beside the table, and a request of the supervisor it shows is carried out.
  */
 const crypto = require('crypto');
@@ -22,7 +22,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     withLock: async (fn) => fn({ read: () => state, advance: () => ({ ok: true }) }) });
   const start = (state) => {
     let views = null;
-    const b = boot(root, tmp, { config: { 'agentPlus.notifications.enabled': false, 'agentPlus.takeOverFromPlusExtensions': true },
+    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false, 'agentTower.takeOverFromPlusExtensions': true },
       views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
       viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10, switchRecord: record(state) } });
     return { b, views: () => views };
@@ -33,22 +33,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   {
     const { b, views } = start('legacy');
     await wait(100);
-    eq([typeof views()._parts.supervisors, views()._parts.supervisors().service(), b.control.state.context['agentPlus.supervisorsKept']], ['function', null, undefined],
+    eq([typeof views()._parts.supervisors, views()._parts.supervisors().service(), b.control.state.context['agentTower.supervisorsKept']], ['function', null, undefined],
       'while the supervisors part is legacy, the window runs no supervisors and leaves the panel hidden');
     b.close();
   }
 
-  /* ── With the take-over off: Agent Plus's where Claude Code Plus has no part in the supervisors ── */
+  /* ── With the take-over off: Agent Tower's where Claude Code Plus has no part in the supervisors ── */
   {
     const fs = require('fs');
     const startOff = (state) => {
       let views = null;
-      const b = boot(root, tmp, { config: { 'agentPlus.notifications.enabled': false },
+      const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false },
         views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
         viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10, switchRecord: record(state) } });
       return { b, views: () => views };
     };
-    const free = startOff('agent-plus');
+    const free = startOff('agent-tower');
     await until(() => !!free.views()._parts.supervisors().service());
     eq(!!free.views()._parts.supervisors().service(), true,
       'with the take-over off and no table or extension of Claude Code Plus\'s, the window runs the supervisors as the switch record has them');
@@ -57,16 +57,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const old = claudeData.folder(process.env);
     fs.mkdirSync(old, { recursive: true });
     fs.writeFileSync(path.join(old, 'stewards.json'), '{}');
-    const kept = startOff('agent-plus');
+    const kept = startOff('agent-tower');
     await wait(150);
     eq(kept.views()._parts.supervisors().service(), null, 'while Claude Code Plus\'s table is on disk, the take-over off leaves the supervisors alone');
     kept.b.close();
     fs.unlinkSync(path.join(old, 'stewards.json'));
   }
 
-  /* ── Agent Plus keeps them ── */
+  /* ── Agent Tower keeps them ── */
   {
-    const { b, views } = start('agent-plus');
+    const { b, views } = start('agent-tower');
     const madeRequests = [];
     b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['supervise', 'messages', 'shows'],
       listConversations: async () => [conv(X1, 'Codex supervisor'), conv(X2, 'Port the parser')],
@@ -77,8 +77,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(() => views()._parts.supervisors().service() && views()._parts.supervisors().service().sessions().length === 2);
     const sup = views()._parts.supervisors();
     const svc = sup.service();
-    eq([!!svc, b.control.state.context['agentPlus.supervisorsKept'], svc.dir], [true, true, path.join(b.home, 'supervisors')],
-      'once the part is not legacy, the window runs the supervisors over Agent Plus\'s folder and shows the panel');
+    eq([!!svc, b.control.state.context['agentTower.supervisorsKept'], svc.dir], [true, true, path.join(b.home, 'supervisors')],
+      'once the part is not legacy, the window runs the supervisors over Agent Tower\'s folder and shows the panel');
     const front = { sourceId: 'codex', sessionId: X1 };
     const m0 = viewModule.model(svc, front);
     eq([m0.why, m0.front.title, m0.groups.map((g) => [g.label, g.rows.map((r) => [r.title, r.ticked])])], ['', 'Codex supervisor', [['Codex', [['Port the parser', false]]]]],
@@ -89,7 +89,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const m1 = sup.view().model();
     eq([m1.count, m1.groups[0].rows[0].ticked, m1.groups[0].rows[0].role], [1, true, 'lead'], 'a tick in the panel puts the conversation on its list, and it leads it');
     eq([b.api.stewardsOf('codex', X2).map((s) => [s.sessionId, s.lead, s.title]), b.api.stewardOf('codex', X2)],
-      [[[X1, true, 'Codex supervisor']], { sourceId: 'codex', sessionId: X1 }], 'the core\'s stewardsOf() and stewardOf() answer from Agent Plus\'s table');
+      [[[X1, true, 'Codex supervisor']], { sourceId: 'codex', sessionId: X1 }], 'the core\'s stewardsOf() and stewardOf() answer from Agent Tower\'s table');
     const html = viewModule.body(m1);
     eq([/<h2>Supervisor: Codex supervisor<\/h2>/.test(html), /data-key="codex:Conv0002" checked/.test(html), /<span class="role">Lead<\/span>/.test(html)], [true, true, true],
       'the panel draws the supervisor, the ticked row and its role');

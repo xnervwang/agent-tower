@@ -163,6 +163,6 @@ function findProgram({ env = process.env, platform = process.platform, exists = 
 
 /* What a chat page says when no channel names a program and findProgram() finds none. */
 const NOT_FOUND = 'Claude Code was not found: install it so that `claude` runs in a terminal, or set "program" in a channel of the '
-  + 'agentPlus.chat.claude.channels setting to the path of the claude program.';
+  + 'agentTower.chat.claude.channels setting to the path of the claude program.';
 
 module.exports = { STREAM_ARGS, PARENT_VARS, PANEL_SESSION_VAR, SESSION_ID, EFFORTS, MODES, NOT_FOUND, argsFor, cleanEnv, findProgram, extensionPrograms, installedPrograms, npmPrefix };

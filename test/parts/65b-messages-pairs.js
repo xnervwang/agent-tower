@@ -80,7 +80,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* ── Each direction between the three agents ── */
   {
     const t = agents();
-    const b = boot(root, tmp, { viewOptions, config: { 'agentPlus.messages.maxInARow': 50 } });
+    const b = boot(root, tmp, { viewOptions, config: { 'agentTower.messages.maxInARow': 50 } });
     const old = { protocol: 1, id: 'old', label: 'Old Plus', listConversations: async () => [conv('o-1', 'Old one')], canDeliver: () => true,
       deliverAnswer: async (sid, text) => { t.typed.push([`old:${sid}`, text]); return { outcome: 'submitted' }; } };
     for (const s of t.all.concat(old)) b.api.registerSource(s);
@@ -123,7 +123,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       eq([pick(r1), pick(r2), pick(r3), t.typed.slice(typed), delivered() - handed, t.asked.slice(asked).map((a) => [a[0], a[3], a[4]]), pairOf(b.home, from, to)],
         [['submitted', '', to, TITLE[to], 1, 50], ['drafted', HELD, to, TITLE[to], 2, 50], ['notReceived', BUSY, to, TITLE[to], 2, 50],
           texts.map((x) => [to, first(from, x)]), 3, texts.map(() => [from, to, VIA[split(from).sourceId]]), 2],
-        `${what}: on Agent Plus's channel through deliver()`);
+        `${what}: on Agent Tower's channel through deliver()`);
     }
 
     {
@@ -134,13 +134,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         if (split(from).sourceId === 'claude-code' && sourceId === 'claude-code' && sessionId !== 'cc-quiet') {
           return [k, LABEL[sourceId], NATIVE, `Send it with SendMessage to "name-${sessionId}".`, ''];
         }
-        return [k, LABEL[sourceId], 'agent-plus', '', ''];
+        return [k, LABEL[sourceId], 'agent-tower', '', ''];
       });
       const FROM = ['claude-code:cc-1', 'codex:cx-1', 'opencode-plus:ses_oc1'];
       const got = [];
       for (const f of FROM) got.push(await list(b, f));
       eq(got, FROM.map(want), 'from a conversation of each agent, the list names every other conversation with its agent and how to reach it: SendMessage with its sentence '
-        + 'from Claude Code to a Claude Code conversation that has an address, Agent Plus\'s channel for every other one, and a reason instead for an extension that does not take messages');
+        + 'from Claude Code to a Claude Code conversation that has an address, Agent Tower\'s channel for every other one, and a reason instead for an extension that does not take messages');
     }
 
     {
@@ -179,13 +179,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* ── Three pairs, each with its own count ── */
   {
     const t = agents();
-    const b = boot(root, tmp, { viewOptions, config: { 'agentPlus.messages.maxInARow': 2 } });
+    const b = boot(root, tmp, { viewOptions, config: { 'agentTower.messages.maxInARow': 2 } });
     for (const s of t.all) b.api.registerSource(s);
     await wait(150);
     const A = 'claude-code:cc-1', B = 'codex:cx-1', C = 'opencode-plus:ses_oc1';
     let n = 0;
     const go = async (from, to) => { const r = await send(b, t, from, to, `Message ${++n}.`); return r && [r.outcome, r.count]; };
-    const user = async (key) => { t.wrote(key, Date.now()); await b.control.state.handlers['agentPlus.refreshWorkPlan'](); await wait(150); };
+    const user = async (key) => { t.wrote(key, Date.now()); await b.control.state.handlers['agentTower.refreshWorkPlan'](); await wait(150); };
     const pairs = () => [pairOf(b.home, A, B), pairOf(b.home, A, C), pairOf(b.home, B, C)];
 
     const full = [await go(A, B), await go(B, A), await go(A, B), await go(A, C), await go(B, C), await go(C, B), await go(B, C)];
@@ -232,10 +232,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const r1 = await send(b, t, 'claude-code:cc-1', 'opencode-plus:ses_far', 'Across windows, from Claude Code.');
     const r2 = await send(b, t, 'codex:cx-1', 'opencode-plus:ses_far', 'Across windows, from Codex.');
     eq([row, pick(r1), pick(r2), far],
-      [['opencode-plus:ses_far', 'OpenCode Agent Plus', 'agent-plus', '', ''], ['submitted', '', 'opencode-plus:ses_far', 'OpenCode far away', 1, 5],
+      [['opencode-plus:ses_far', 'OpenCode Agent Plus', 'agent-tower', '', ''], ['submitted', '', 'opencode-plus:ses_far', 'OpenCode far away', 1, 5],
         ['submitted', '', 'opencode-plus:ses_far', 'OpenCode far away', 1, 5],
         [['ses_far', first('claude-code:cc-1', 'Across windows, from Claude Code.')], ['ses_far', first('codex:cx-1', 'Across windows, from Codex.')]]],
-      'a conversation of an agent whose extension is only in another window is listed from that window\'s report, on Agent Plus\'s channel, and from Claude Code and from Codex '
+      'a conversation of an agent whose extension is only in another window is listed from that window\'s report, on Agent Tower\'s channel, and from Claude Code and from Codex '
         + 'the window that has it open takes the message, its first line naming the sender');
     w.dispose();
     w = elsewhere(null);

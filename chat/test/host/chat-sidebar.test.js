@@ -18,9 +18,9 @@ const fake = require('./fake-vscode');
 const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
 fake.install(vscode);
-process.env.AGENT_PLUS_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-sidebar-'));
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-sidebar-'));
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const sidebarMod = require('../../src/host/chat-sidebar');
 const { createTrustGate } = require('../../src/host/trust-gate');
 
@@ -42,7 +42,7 @@ function make({ memo = memento(), tabs = new Map(), version } = {}) {
   const editor = { resolveCustomEditor: async (doc, panel) => { opened.push({ uri: doc.uri, panel }); } };
   const was = vscode.version;
   if (version !== undefined) vscode.version = version;
-  const s = sidebarMod.createChatSidebar({ vscode, editor, uriOf: (id) => vscode.Uri.from({ scheme: 'agentpluschat-session', path: `/${id}` }),
+  const s = sidebarMod.createChatSidebar({ vscode, editor, uriOf: (id) => vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}` }),
     tabOf: (id) => tabs.get(id) || null, memo, start: () => { started.push(true); }, log: () => {} });
   vscode.version = was;
   /* VS Code builds the view when it is first shown. */
@@ -57,8 +57,8 @@ test('secondary side bar: 1.106 and later have one, earlier ones get the view in
   assert.strictEqual(sidebarMod.hasSecondary('2.0.0'), true);
   assert.strictEqual(sidebarMod.hasSecondary('1.105.3'), false);
   assert.strictEqual(sidebarMod.hasSecondary(''), false);
-  assert.strictEqual(make({ version: '1.107.0' }).s.viewId, 'agentPlus.chat.sidebarSecondary');
-  assert.strictEqual(make({ version: '1.96.2' }).s.viewId, 'agentPlus.chat.sidebar');
+  assert.strictEqual(make({ version: '1.107.0' }).s.viewId, 'agentTower.chat.sidebarSecondary');
+  assert.strictEqual(make({ version: '1.96.2' }).s.viewId, 'agentTower.chat.sidebar');
 });
 
 test('opening a conversation builds the view and hands it to the chat editor in a panel-shaped wrapper', async () => {
@@ -171,10 +171,10 @@ test('the conversation is opened again after a reload, and when the view comes b
 test('Restricted Mode: the sidebar view shows the trust page until the real view takes it over', async () => {
   const { vscode: v, control: c } = fake.create();
   v.workspace.isTrusted = false;
-  const gate = createTrustGate({ vscode: v, viewType: 'agentPlus.chat.chat', views: sidebarMod.VIEWS, commands: [], log: () => {} });
+  const gate = createTrustGate({ vscode: v, viewType: 'agentTower.chat.chat', views: sidebarMod.VIEWS, commands: [], log: () => {} });
   assert.deepStrictEqual(Object.keys(c.state.views).sort(), [...sidebarMod.VIEWS].sort());
   const view = c.view();
-  c.state.views['agentPlus.chat.sidebar'].provider.resolveWebviewView(view);
+  c.state.views['agentTower.chat.sidebar'].provider.resolveWebviewView(view);
   assert.match(view.webview.html, /does nothing in Restricted Mode/);
   assert.strictEqual(gate.waitingViews(), 1);
   view.fromPage({ type: 'manageTrust' });
@@ -194,12 +194,12 @@ test('through extension.js: the OpenCode source opens and starts conversations i
     secrets: control.secrets,
     extensionPath: ROOT,
     extensionUri: vscode.Uri.file(ROOT),
-    globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_PLUS_CHAT_HOME, 'storage')),
+    globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_TOWER_CHAT_HOME, 'storage')),
     globalState: memento(),
     workspaceState: memento(),
     extension: { packageJSON: { version: '0.0.1' } },
   };
-  control.state.config['agentPlus.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
   try {
     const api = extension.activate(context);
     await api.test.registered;
@@ -231,8 +231,8 @@ test('through extension.js: the OpenCode source opens and starts conversations i
     assert.ok(view.shown > shownBefore);
 
     /* A second conversation, opened from the list in the sidebar, takes the first one's place. */
-    await control.state.handlers['agentPlus.chat.newConversation']();
-    const b = opened[0].slice('agentpluschat-session:/'.length).split('/')[0];
+    await control.state.handlers['agentTower.chat.newConversation']();
+    const b = opened[0].slice('agenttowerchat-session:/'.length).split('/')[0];
     assert.deepStrictEqual((await source.runSessionAction('open', [b], { where: 'sidebar' })).results, [{ sessionId: b, outcome: 'done' }]);
     await until(() => api.test.sidebar().current === b && !api.test.snapshot(a));
     assert.strictEqual(api.test.snapshot(a), null, 'the first one closed with its place in the sidebar');
@@ -244,9 +244,9 @@ test('through extension.js: the OpenCode source opens and starts conversations i
     assert.ok(view.webview.html.includes(sidebarMod.EMPTY));
 
     /* The view title's commands. */
-    assert.strictEqual(await control.state.handlers['agentPlus.chat.newConversationInSidebar'](), true);
+    assert.strictEqual(await control.state.handlers['agentTower.chat.newConversationInSidebar'](), true);
     await until(() => api.test.sidebar().current);
-    assert.strictEqual(await control.state.handlers['agentPlus.chat.closeSidebarConversation'](), true);
+    assert.strictEqual(await control.state.handlers['agentTower.chat.closeSidebarConversation'](), true);
     assert.strictEqual(api.test.sidebar().current, '');
   } finally {
     await extension.deactivate();

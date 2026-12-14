@@ -150,7 +150,7 @@ function setup(opts = {}) {
   const opened = [];
   const supervisor = {
     badge: () => ({ mode: opts.mode || 'auto' }),
-    open: async (...a) => { opened.push(a); return opts.openResult || 'agentPlus'; },
+    open: async (...a) => { opened.push(a); return opts.openResult || 'agentTower'; },
   };
   const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {}, supervisor });
   return { vscode, panel, conversation, chat, opened };

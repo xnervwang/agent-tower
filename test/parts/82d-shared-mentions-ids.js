@@ -68,7 +68,7 @@ module.exports = async ({ eq, root }) => {
     const make = (r, text) => el('a', [t(text)], { href: `open:${r.sourceId}` });
     const made = kit.linkMentionsTree(tree, kit.mentionIndex(known, SELF), make);
     const flat = (n) => (n.type === 'text' ? n.value : `<${n.tagName}${n.properties.href ? ' ' + n.properties.href : ''}`
-      + `${n.properties.dataAgentPlusMention ? ' ' + n.properties.dataAgentPlusMention : ''}>` + n.children.map(flat).join('') + `</${n.tagName}>`);
+      + `${n.properties.dataAgentTowerMention ? ' ' + n.properties.dataAgentTowerMention : ''}>` + n.children.map(flat).join('') + `</${n.tagName}>`);
     eq([made, tree.children.map(flat)], [2, [
       `<p>See <a open:opencode opencode:${A}>${A}</a> and <code>run <a open:opencode opencode:${B}>${B}</a></code></p>`,
       `<pre><code>${A}</code></pre>`, `<p><a https://x>${A}</a></p>`]],

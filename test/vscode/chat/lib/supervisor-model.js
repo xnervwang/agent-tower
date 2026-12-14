@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * Calls Agent Plus's setModel() the way a Claude Code Plus window does for a supervisor (Agent Plus docs/protocol.md,
+ * Calls Agent Tower's setModel() the way a Claude Code Plus window does for a supervisor (Agent Tower docs/protocol.md,
  * "Changing a conversation's model"). The chat tab's model picker and effort show the new ones, a notice names the
  * supervisor and the new model, and the model file beside the conversation's plan records the change.
  */
 const fs = require('fs');
 
 const SOURCE = 'opencode';
-const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-plus"); const ap = (e.isActive ? e.exports : await e.activate()).agentPlus;';
+const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';
 const TITLE = 'Model set by a supervisor';
 const BY = { key: '0199bbbb-0000-4000-8000-0000000000bb', title: 'Release supervisor' };
 /* Two of the fake backend's models (chat/test/vscode/fake-backend.js MODELS): the conversation is moved to whichever it
@@ -26,13 +26,13 @@ async function run(t) {
   const core = await call(`${CORE} return { features: ap.features };`);
   const own = await ext('return api.test.source.features;');
   check(!!core && core.features.includes('setModel') && Array.isArray(own) && own.includes('setModel'),
-    "Agent Plus lists 'setModel', and so does this extension's source", { core, own });
+    "Agent Tower lists 'setModel', and so does this extension's source", { core, own });
   if (!core || !core.features.includes('setModel')) return;
   const api = (name, arg) => call(`${CORE} return ap.${name}(arg);`, arg, 60000);
   const inFront = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";');
 
   // M1. A conversation in a tab, with a message, on the first model.
-  await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentPlus.chat.newConversation");').catch(() => {});
+  await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
   await sleep(1500);
   const f = await frameWith(page, '#input', 30000);
   const id = f ? await until(async () => (await inFront()) || null, 10000) : '';

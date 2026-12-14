@@ -140,7 +140,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', logo: { light: { fsPath: logo }, dark: { fsPath: logo } },
       listConversations: async () => [{ sessionId: 'x1', title: 'Codex', cwd: ws, state: 'idle', activity: 'background' }] });
     await wait(150);
-    const conv = control.state.views['agentPlus.conversations'].provider;
+    const conv = control.state.views['agentTower.conversations'].provider;
     const rows = conv.getChildren().filter((e) => e.kind === 'conversation').map((e) => conv.getTreeItem(e));
     const claude = rows.find((r) => r.label === 'Claude'), codex = rows.find((r) => r.label === 'Codex');
     const provider = control.state.decorations[0];

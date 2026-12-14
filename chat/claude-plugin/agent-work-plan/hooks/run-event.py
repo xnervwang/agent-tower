@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/claude/run-event.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/claude/run-event.py; sync-shared.js copies it, so edit it there.
 
 """One command per event: runs the scripts TABLE lists for the event on standard input with hook_runner.py, and
 prints one answer for them all.

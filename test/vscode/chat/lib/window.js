@@ -16,11 +16,11 @@ const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 
 const HELPER = path.join(__dirname, '..', 'helper');
-/* For the body of a call(): Agent Plus active, with the chat pages' test handle in `api` (its members in api.test).
-   Agent Plus's exports carry it as `chat` while AGENT_PLUS_CHAT_TEST_CONTROL is set (extension.js). */
-const CHAT = 'const e = vscode.extensions.getExtension("xnervwang.agent-plus"); const ex = e.isActive ? e.exports : await e.activate();'
+/* For the body of a call(): Agent Tower active, with the chat pages' test handle in `api` (its members in api.test).
+   Agent Tower's exports carry it as `chat` while AGENT_TOWER_CHAT_TEST_CONTROL is set (extension.js). */
+const CHAT = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ex = e.isActive ? e.exports : await e.activate();'
   + ' const api = ex && ex.chat;'
-  + ' if (!api) throw new Error("Agent Plus\'s exports have no chat test handle: is AGENT_PLUS_CHAT_TEST_CONTROL set in the window?");';
+  + ' if (!api) throw new Error("Agent Tower\'s exports have no chat test handle: is AGENT_TOWER_CHAT_TEST_CONTROL set in the window?");';
 const FLAGS = ['--no-sandbox', '--disable-gpu-sandbox', '--disable-updates', '--skip-welcome', '--skip-release-notes',
   '--disable-workspace-trust', '--use-inmemory-secretstorage', ...(process.platform === 'linux' ? ['--password-store=basic'] : [])];
 const WINDOWS = process.platform === 'win32';
@@ -49,7 +49,7 @@ async function open({ exe, profile, env, playwright, log, size = '1600x1000', tr
   const [prog, argv] = process.platform === 'linux' && !env.DISPLAY
     ? ['xvfb-run', ['-a', `--server-args=-screen 0 ${screen}x24`, exe, ...args]]
     : [exe, args];
-  const proc = spawn(prog, argv, { env: { ...env, AGENT_PLUS_CHAT_UI_CONTROL: profile.control }, stdio: ['ignore', 'pipe', 'pipe'], detached: !WINDOWS });
+  const proc = spawn(prog, argv, { env: { ...env, AGENT_TOWER_CHAT_UI_CONTROL: profile.control }, stdio: ['ignore', 'pipe', 'pipe'], detached: !WINDOWS });
   const out = fs.createWriteStream(log);
   proc.stdout.pipe(out);
   proc.stderr.pipe(out);

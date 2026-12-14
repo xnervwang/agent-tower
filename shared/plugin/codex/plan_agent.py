@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/codex/plan_agent.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/codex/plan_agent.py; sync-shared.js copies it, so edit it there.
 
 """Codex's side of the work plan hooks: its plugin data directory, how a rollout line is read, its MCP server, and what
 it calls things. plan_common.py imports this module, which imports nothing from the plugin.
@@ -12,7 +12,7 @@ import re
 
 AGENT = "Codex"
 SETTING_PREFIX = "codexPlus"
-# The id its VS Code extension registers its conversations under in Agent Plus (messaging.py names the sender with it).
+# The id its VS Code extension registers its conversations under in Agent Tower (messaging.py names the sender with it).
 SOURCE_ID = "codex"
 
 # Codex gives every plugin a data directory named <plugin>-<marketplace> under $CODEX_HOME/plugins/data, and puts it in

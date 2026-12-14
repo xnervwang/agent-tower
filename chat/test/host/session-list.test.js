@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Through extension.js with the window tests' fake backend: the source registered with Agent Plus carries the session
+ * Through extension.js with the window tests' fake backend: the source registered with Agent Tower carries the session
  * list's members, lists a conversation of the folder with its state, and renames it from the list and from the chat
  * tab's menu. It refuses to delete the conversation while it is open and deletes it with its plan files once closed.
  * It writes seen back and gives its Account & usage part. This extension has no list of its own.
@@ -19,9 +19,9 @@ const fake = require('./fake-vscode');
 const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
 fake.install(vscode);
-process.env.AGENT_PLUS_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext-list-'));
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext-list-'));
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
 test.after(() => extension.deactivate());
@@ -32,7 +32,7 @@ const context = {
   secrets: control.secrets,
   extensionPath: ROOT,
   extensionUri: vscode.Uri.file(ROOT),
-  globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_PLUS_CHAT_HOME, 'storage')),
+  globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_TOWER_CHAT_HOME, 'storage')),
   globalState: memento(new Map()),
   workspaceState: memento(new Map()),
   extension: { packageJSON: { version: '0.0.1' } },
@@ -47,7 +47,7 @@ const until = async (fn, ms = 10000) => {
 };
 
 test('through extension.js: the session list\'s rows and actions for a conversation of this window', async () => {
-  control.state.config['agentPlus.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
   const api = extension.activate(context);
   await api.test.registered;
   const source = api.test.source;
@@ -58,11 +58,11 @@ test('through extension.js: the session list\'s rows and actions for a conversat
 
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
-  await control.state.handlers['agentPlus.chat.newConversation']();
-  const id = opened[0].slice('agentpluschat-session:/'.length).split('/')[0];
-  const provider = control.state.editors['agentPlus.chat.chat'].provider;
+  await control.state.handlers['agentTower.chat.newConversation']();
+  const id = opened[0].slice('agenttowerchat-session:/'.length).split('/')[0];
+  const provider = control.state.editors['agentTower.chat.chat'].provider;
   const panel = control.panel();
-  await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agentpluschat-session', path: `/${id}` })), panel);
+  await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}` })), panel);
   panel.fromPage({ type: 'ready' });
   const folder = api.test.snapshot(id).cwd;
 
@@ -84,13 +84,13 @@ test('through extension.js: the session list\'s rows and actions for a conversat
 
   /* Rename from the chat tab's menu: the box starts with the current title, and the new title goes to OpenCode and the open page. */
   control.state.inputAnswer = (opts) => { assert.strictEqual(opts.value, 'Named by the list'); return '  From the tab menu  '; };
-  const tabUri = vscode.Uri.from({ scheme: 'agentpluschat-session', path: `/${id}/Named by the list` });
-  assert.strictEqual(await control.state.handlers['agentPlus.chat.renameConversation'](tabUri), true);
+  const tabUri = vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}/Named by the list` });
+  assert.strictEqual(await control.state.handlers['agentTower.chat.renameConversation'](tabUri), true);
   assert.strictEqual(control.state.inputs.length, 1);
   assert.strictEqual(api.test.snapshot(id).title, 'From the tab menu');
   assert.strictEqual((await source.listSessions({ folders: [folder] })).sessions.find((s) => s.sessionId === id).title, 'From the tab menu');
   control.state.inputAnswer = () => undefined;
-  assert.strictEqual(await control.state.handlers['agentPlus.chat.renameConversation'](tabUri), false, 'Esc in the box renames nothing');
+  assert.strictEqual(await control.state.handlers['agentTower.chat.renameConversation'](tabUri), false, 'Esc in the box renames nothing');
   assert.strictEqual(api.test.snapshot(id).title, 'From the tab menu');
 
   await source.noteSeen([id], true);
@@ -100,7 +100,7 @@ test('through extension.js: the session list\'s rows and actions for a conversat
   const info = await until(() => { const v = source.accountInfo({ sessionId: id }); return v && v.conversation ? v : null; });
   assert.ok(info && info.conversation, 'the conversation in front gets its figures as soon as they are read');
 
-  for (const cmd of ['agentPlus.chat.findConversation', 'agentPlus.chat.clearRecentlyClosed', 'agentPlus.chat.deleteConversation']) {
+  for (const cmd of ['agentTower.chat.findConversation', 'agentTower.chat.clearRecentlyClosed', 'agentTower.chat.deleteConversation']) {
     assert.ok(!control.state.handlers[cmd], `${cmd} went with this extension's own list`);
   }
 
@@ -108,7 +108,7 @@ test('through extension.js: the session list\'s rows and actions for a conversat
   assert.strictEqual(refused.outcome, 'refused');
   assert.match(refused.reason, /open in this window/);
 
-  const plans = path.join(process.env.AGENT_PLUS_CHAT_HOME, 'plans');
+  const plans = path.join(process.env.AGENT_TOWER_CHAT_HOME, 'plans');
   fs.mkdirSync(plans, { recursive: true });
   fs.writeFileSync(path.join(plans, `${id}.json`), '{}');
   panel.dispose();
@@ -118,7 +118,7 @@ test('through extension.js: the session list\'s rows and actions for a conversat
   assert.ok(!fs.existsSync(path.join(plans, `${id}.json`)), 'and its plan file with it');
 
   const entry = JSON.parse(fs.readFileSync(path.join(plans, 'windows', `${process.pid}.json`), 'utf8'));
-  assert.ok(Array.isArray(entry.sessions) && typeof entry.name === 'string', 'the window entry Agent Plus reads');
+  assert.ok(Array.isArray(entry.sessions) && typeof entry.name === 'string', 'the window entry Agent Tower reads');
   assert.ok(typeof entry.pageAt === 'number' && Date.now() - entry.pageAt < 60000, 'and it says when a chat page last reported in');
   assert.strictEqual(entry.pageAt % 30000, 0, 'to the half minute, so that a page reporting in again does not rewrite the entry each time');
   extension.deactivate();

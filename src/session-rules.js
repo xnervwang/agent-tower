@@ -199,7 +199,7 @@ function dayOf(ms, now) {
  */
 function deletionOf(row, { days, on = true, now = Date.now() } = {}) {
   if (!row || !row.archived) return null;
-  if (!on) return { left: '', soon: false, hover: 'Not deleted automatically: agentPlus.sessions.deleteArchived is off' };
+  if (!on) return { left: '', soon: false, hover: 'Not deleted automatically: agentTower.sessions.deleteArchived is off' };
   if (row.pinned) return { left: '', soon: false, hover: 'Not deleted automatically: it is pinned' };
   const at = deleteDueAt(row, { days, on });
   if (at === null) return null;

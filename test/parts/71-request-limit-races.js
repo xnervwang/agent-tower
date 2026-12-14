@@ -21,7 +21,7 @@ module.exports = async ({ eq, root, tmp }) => {
   const PRODUCT = `${APP}/product.json`;
   const SW = `${APP}/${wl.SW}`;
   const LOCK = SW + wl.LOCK_SUFFIX;
-  const KEY = 'agentPlus.webviewRequestLimit';
+  const KEY = 'agentTower.webviewRequestLimit';
   const text = (n, v = '') => `a();${v}${wl.NAME}=${n},b();`;
   const named = (s) => (typeof s === 'string' ? [...s.matchAll(new RegExp(wl.NAME + '=(\\d+),', 'g'))].length : 0);
   const copies = (files) => Object.keys(files).filter((f) => f.startsWith(SW + wl.BACKUP_SUFFIX) && !f.endsWith('.tmp'));

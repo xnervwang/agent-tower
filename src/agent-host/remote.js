@@ -7,7 +7,7 @@
  * A window's backend with the engines of HOST_ENGINES running in the conversation host (host.js): createBackend()
  * takes the options of src/engines/index.js createBackend and gives its calls, through that same router, with each
  * host engine replaced by a view of the host (engineView()) and the others loaded in the window as before. The chat
- * pages (chat/src/host/backend.js) use it in place of src/engines/index.js while agentPlus.chat.runInBackground is on.
+ * pages (chat/src/host/backend.js) use it in place of src/engines/index.js while agentTower.chat.runInBackground is on.
  * Codex joins HOST_ENGINES once its engine meets src/engines/contract.js's conditions for the host.
  *
  * connectHost() is the host's side of it. The host starts on the first call that needs it. A conversation's events
@@ -156,7 +156,7 @@ function connectHost(options = {}) {
     leaving = false;
     if (!build) return;
     if (h.build === build) {
-      if (askedOver) { askedOver = false; notice('Agent Plus: the background conversations now run on this version.'); }
+      if (askedOver) { askedOver = false; notice('Agent Tower: the background conversations now run on this version.'); }
       return;
     }
     const canYield = Array.isArray(h.capabilities) && h.capabilities.includes('yield');
@@ -169,7 +169,7 @@ function connectHost(options = {}) {
     direct('yield', { build, loadedAt }).then((r) => {
       if (r && r.yielding) log('the conversation host hands over to this window\'s version now');
       else if (r && r.refused) log(`the conversation host did not hand over: ${r.refused}`);
-      else { log('the conversation host hands over to this window\'s version once no conversation is busy'); notice('Agent Plus: background conversations move to this version once none is busy.'); }
+      else { log('the conversation host hands over to this window\'s version once no conversation is busy'); notice('Agent Tower: background conversations move to this version once none is busy.'); }
     }, (e) => log(`asking the conversation host to hand over: ${(e && e.message) || e}`));
   }
 
@@ -185,7 +185,7 @@ function connectHost(options = {}) {
     const hello = client.hello || {};
     if (hello.build === build || (Array.isArray(hello.capabilities) && hello.capabilities.includes('yield'))) return;
     client.request('conversations').then(async (list) => {
-      if (!Array.isArray(list) || list.some((c) => c && c.state !== 'stopped')) { notice('Agent Plus: background conversations move to this version once none is busy.'); again(); return; }
+      if (!Array.isArray(list) || list.some((c) => c && c.state !== 'stopped')) { notice('Agent Tower: background conversations move to this version once none is busy.'); again(); return; }
       handingOver = true;
       log('stopping the older conversation host, which cannot hand over, while no conversation is busy');
       try { await client.request('stop'); } catch (e) { log(`stopping the older conversation host: ${(e && e.message) || e}`); }

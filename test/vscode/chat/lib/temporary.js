@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Agent Plus's temporary conversations with this extension's source (chat/src/host/temporary.js): the New bar's
+ * Agent Tower's temporary conversations with this extension's source (chat/src/host/temporary.js): the New bar's
  * hourglass starts one in a tab whose title begins with an hourglass, and the session list leaves it out though the
  * source lists it.
  */
@@ -13,16 +13,16 @@ const sessionList = require('./session-list');
 
 const HOURGLASS = '\u23F3';
 const TITLE = 'Scratch question';
-const CORE = 'xnervwang.agent-plus';
+const CORE = 'xnervwang.agent-tower';
 
 /* t: { page, call, ext, check, shot, until, sleep } */
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep } = t;
   const h = sessionList.create({ page, call, until, sleep });
-  const coreHas = await call(`const e = vscode.extensions.getExtension(${JSON.stringify(CORE)}); const a = e && e.exports && e.exports.agentPlus;
+  const coreHas = await call(`const e = vscode.extensions.getExtension(${JSON.stringify(CORE)}); const a = e && e.exports && e.exports.agentTower;
     return !!a && Array.isArray(a.features) && a.features.includes("temporary");`).catch(() => false);
-  if (!coreHas) { console.log('  note  this Agent Plus keeps no temporary conversations: nothing to check'); return; }
-  const isTemporary = (id) => call(`return vscode.extensions.getExtension(${JSON.stringify(CORE)}).exports.agentPlus.isTemporary("opencode", arg);`, id);
+  if (!coreHas) { console.log('  note  this Agent Tower keeps no temporary conversations: nothing to check'); return; }
+  const isTemporary = (id) => call(`return vscode.extensions.getExtension(${JSON.stringify(CORE)}).exports.agentTower.isTemporary("opencode", arg);`, id);
   const labelOf = (id) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
     return t ? t.label : null;`, id);
   const toast = (text) => page.locator('.notifications-toasts .notification-toast', { hasText: text }).first();
@@ -30,7 +30,7 @@ async function run(t) {
   let id = '';
   try {
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
-    check(!!await h.show(), "Agent Plus's session list opens");
+    check(!!await h.show(), "Agent Tower's session list opens");
     if (!h.sl) return;
     const features = await until(async () => { const f = await ext('return api.test.source.features;'); return Array.isArray(f) && f.includes('temporary') ? f : null; }, 15000);
     check(!!features, "the source lists the feature 'temporary'", features || await ext('return api.test.source.features;'));
@@ -39,7 +39,7 @@ async function run(t) {
     const temp = h.sl.locator('.sl-new-temp');
     const pressed = () => temp.getAttribute('aria-pressed').catch(() => null);
     const usable = await until(() => temp.evaluate((b) => !b.disabled).catch(() => false), 15000);
-    check(usable, "the New bar's hourglass can be turned on with Agent Plus picked");
+    check(usable, "the New bar's hourglass can be turned on with Agent Tower picked");
     await temp.click();
     check(await until(async () => (await pressed()) === 'true', 5000), 'the hourglass stays pressed until a conversation is started', await pressed());
     const was = await h.frontId();
@@ -48,7 +48,7 @@ async function run(t) {
     check(!!id, 'New in tab opens the temporary conversation in an editor tab', id);
     if (!id) return;
     check(await until(async () => (await pressed()) === 'false', 5000), 'the hourglass button turns off once the conversation has started', await pressed());
-    check(await until(() => isTemporary(id), 10000), 'Agent Plus registers it from the create action\'s answer');
+    check(await until(() => isTemporary(id), 10000), 'Agent Tower registers it from the create action\'s answer');
 
     // T2. After a message.
     await ext('return api.test.send(arg[0], arg[1]);', [id, 'Say: a question for a moment']);
@@ -62,12 +62,12 @@ async function run(t) {
     check(rows.some((r) => r.sessionId === id && r.title === TITLE), 'the source lists it as before, under its title without the hourglass', rows.map((r) => [r.sessionId, r.title]));
     await sleep(2500);
     const shown = await h.rows();
-    check(!shown.some((r) => r.id === id), "Agent Plus's session list leaves it out", shown.map((r) => [r.id, r.title, r.section]));
+    check(!shown.some((r) => r.id === id), "Agent Tower's session list leaves it out", shown.map((r) => [r.id, r.title, r.section]));
     const reply = await ext('return api.test.replyFile(arg);', id);
     check(!!reply && fs.existsSync(reply), 'the latest reply file is written beside its plan', reply);
     await h.away();
     await shot('16-temporary', { features: ['temporary conversation'],
-      expect: `An editor tab titled "${HOURGLASS} ${TITLE}" is in front, its page showing the message "Say: a question for a moment" and the reply. In the side bar Agent Plus's session list has no row titled "${TITLE}" (with no other conversation that has a message, it says "No conversations yet"); the hourglass button at the right end of its New bar, after New in tab and New in sidebar, is not pressed.` });
+      expect: `An editor tab titled "${HOURGLASS} ${TITLE}" is in front, its page showing the message "Say: a question for a moment" and the reply. In the side bar Agent Tower's session list has no row titled "${TITLE}" (with no other conversation that has a message, it says "No conversations yet"); the hourglass button at the right end of its New bar, after New in tab and New in sidebar, is not pressed.` });
 
     // T3. Its tab is closed.
     await h.close(id);
@@ -87,7 +87,7 @@ async function run(t) {
       const gone = await until(async () => !(await opencodeHas(id)), 30000);
       check(gone, 'after Delete Now OpenCode no longer has the conversation');
       check(!!reply && !fs.existsSync(reply), "its latest reply file is deleted", reply);
-      check(await until(async () => !(await isTemporary(id)), 10000), 'Agent Plus no longer has it registered as temporary');
+      check(await until(async () => !(await isTemporary(id)), 10000), 'Agent Tower no longer has it registered as temporary');
       if (gone) id = '';
     }
   } finally {

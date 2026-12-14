@@ -4,13 +4,13 @@
 # All rights reserved.
 
 # .githooks/pre-push runs this before a push. It runs the suite, builds the package with build/pack.sh, and installs
-# that package in a separate VS Code, where the window test's first two steps need Agent Plus started: "alone" waits
+# that package in a separate VS Code, where the window test's first two steps need Agent Tower started: "alone" waits
 # for its notice, "first-start" for a source to register with it. A file the extension loads but the package leaves
 # out stops it there, and the suite cannot see that, as it runs from the repository.
 #
 # Needs what test/vscode/run.js needs: @vscode/test-electron and playwright-core where node finds them (NODE_PATH), and
-# on Linux a display, or xvfb-run. AGENT_PLUS_VSCODE names a VS Code executable to run instead of downloading one; the
-# two steps have Agent Plus raise the request limit in that VS Code's service-worker.js (src/webview-limit.js), and the
+# on Linux a display, or xvfb-run. AGENT_TOWER_VSCODE names a VS Code executable to run instead of downloading one; the
+# two steps have Agent Tower raise the request limit in that VS Code's service-worker.js (src/webview-limit.js), and the
 # file is restored afterwards, since a later run needs the limit VS Code ships.
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -22,10 +22,10 @@ fi
 vsix=$(bash build/pack.sh | tail -n 1)
 run=(node test/vscode/run.js "$vsix" --out "$out/window" --local)
 worker=''
-if [ -n "${AGENT_PLUS_VSCODE:-}" ]; then
-  run+=(--vscode "$AGENT_PLUS_VSCODE")
+if [ -n "${AGENT_TOWER_VSCODE:-}" ]; then
+  run+=(--vscode "$AGENT_TOWER_VSCODE")
   # Beside the executable on Linux and Windows; in Contents/Resources of the app on macOS, one folder up.
-  for base in "$(dirname "$AGENT_PLUS_VSCODE")" "$(dirname "$AGENT_PLUS_VSCODE")/.."; do
+  for base in "$(dirname "$AGENT_TOWER_VSCODE")" "$(dirname "$AGENT_TOWER_VSCODE")/.."; do
     worker=$(find "$base" -maxdepth 12 -path '*/webview/browser/pre/service-worker.js' 2>/dev/null | head -n 1)
     if [ -n "$worker" ]; then break; fi
   done
@@ -35,7 +35,7 @@ if [ "$(uname -s)" = Linux ] && [ -z "${DISPLAY:-}" ]; then
   # A random display number, as another run under xvfb-run -a can take the same one at the same time.
   run=(xvfb-run -n $((200 + RANDOM % 700)) -s '-screen 0 1600x1000x24' "${run[@]}")
 fi
-if AGENT_PLUS_UI_STEPS='^(alone|first-start)$' "${run[@]}" > "$out/window.log" 2>&1; then
+if AGENT_TOWER_UI_STEPS='^(alone|first-start)$' "${run[@]}" > "$out/window.log" 2>&1; then
   echo "$(basename "$vsix") installs and starts: $(tail -n 1 "$out/window.log")"
   if [ -n "$worker" ]; then cp "$out/service-worker.js" "$worker"; trap - EXIT; fi
   rm -rf "$out"

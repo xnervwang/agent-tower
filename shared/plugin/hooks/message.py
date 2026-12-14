@@ -2,16 +2,16 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/message.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/message.py; sync-shared.js copies it, so edit it there.
 
-"""List the other conversations, or send one of them a message, through Agent Plus.
+"""List the other conversations, or send one of them a message, through Agent Tower.
 
   message.py list
   message.py send --to <source id>:<session id> <<'EOF'
   The message
   EOF
 
-The sender is the conversation the agent names in plan_agent.SELF_ENV, and Agent Plus asks that agent's extension
+The sender is the conversation the agent names in plan_agent.SELF_ENV, and Agent Tower asks that agent's extension
 whether this conversation ran the command with that text before it sends anything, so a conversation can send only as
 itself. messaging.request_message() writes the request and waits for the answer; this prints what came of it, and exits
 0 when the list was given or the message was sent or put in the other conversation's input box, 2 when it is used
@@ -29,7 +29,7 @@ from plan_path import AGENT, SELF_ENV  # noqa: E402
 from messaging import describe, request_message  # noqa: E402
 
 USAGE = "usage: message.py list | message.py send --to <source id>:<session id> < message"
-# How a conversation that runs this command sends a message on Agent Plus's channel.
+# How a conversation that runs this command sends a message on Agent Tower's channel.
 HOW = "message.py send --to %s"
 DONE = ("listed", "submitted", "drafted")
 

@@ -4,7 +4,7 @@ description: Keep this conversation's work plan up to date - the tree of what it
 version: 1.0.0
 tags: [work-plan, task-tracking, long-conversation, handoff]
 ---
-<!-- Source: vscode-agent-plus shared/plugin/skills/maintain/SKILL.md; sync-shared.js copies it, so edit it there. -->
+<!-- Source: vscode-agent-tower shared/plugin/skills/maintain/SKILL.md; sync-shared.js copies it, so edit it there. -->
 
 # Maintain this conversation's work plan
 
@@ -23,13 +23,13 @@ Once a plan exists, its full path arrives at the start of every turn, in the sam
 Before one exists nothing is injected at all, so for the first row the path has to be built:
 
 ```bash
-echo "$HOME/.claude/plugins/data/agent-work-plan-agent-plus/$CLAUDE_CODE_SESSION_ID.json"
+echo "$HOME/.claude/plugins/data/agent-work-plan-agent-tower/$CLAUDE_CODE_SESSION_ID.json"
 ```
 
 In PowerShell:
 
 ```powershell
-"$HOME\.claude\plugins\data\agent-work-plan-agent-plus\$env:CLAUDE_CODE_SESSION_ID.json"
+"$HOME\.claude\plugins\data\agent-work-plan-agent-tower\$env:CLAUDE_CODE_SESSION_ID.json"
 ```
 
 One file per conversation, named by its session id, in the directory the platform gives this plugin. That directory's
@@ -321,7 +321,7 @@ does not.
 In `plan-row.py`, both `set` and `add` accept `--awaits KEY|ROW`. Use a conversation's key or the number of a row in
 this plan. The command requires `--waiting-on` to be `session` for a key and `other` for a row number, and sets it to
 the required value if you omit it. `--awaits ""` removes `awaits`. For a key, the command looks for that conversation's
-title first in the Agent Plus VS Code windows open on this machine, then, for a conversation of this agent or of Claude
+title first in the Agent Tower VS Code windows open on this machine, then, for a conversation of this agent or of Claude
 Code, in the title saved beside its plan file. If it finds no title, it refuses the change and asks for
 `--awaits-title TEXT`. If the command refuses a change, it leaves the plan file untouched. Only a `waiting` row can use
 `--awaits`. A key must belong to another conversation. A row number must exist in this plan and cannot refer to the

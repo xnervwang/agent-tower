@@ -262,7 +262,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     .conversation({ sessionId: 'm', title: 'Manager \u{1F6CE}', state: 'prompt', steward: true })] }]).map((it) => [it.title, it.steward]),
   [['Manager \u{1F451}', true]], 'and a window writes the drawn title with steward beside it');
 
-  /* agentPlus.notifications.enabled turned off and on again, with and without a conversation changing in between. */
+  /* agentTower.notifications.enabled turned off and on again, with and without a conversation changing in between. */
   {
     const b = boot(root, tmp, { viewOptions: { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, openWaitMs: 100, attentionMs: 20,
       attentionWarmupMs: 0, attentionBatchMs: 10, debounceMs: 10 } });
@@ -273,11 +273,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       listConversations: async () => listed.map((c) => Object.assign({}, c)) });
     await wait(300);
     const bell = () => {
-      const it = control.state.status.find((s) => s.id === 'agentPlus.conversations');
+      const it = control.state.status.find((s) => s.id === 'agentTower.conversations');
       const m = it && it.shown && /(\d+) conversations? needs? you/.exec(it.text);
       return m ? [Number(m[1]), (it.color || {}).id, it.backgroundColor] : [0, (it && it.color || {}).id, it && it.backgroundColor];
     };
-    const turn = async (on) => { control.state.config['agentPlus.notifications.enabled'] = on; control.changeConfig(['agentPlus.notifications.enabled']); await wait(300); };
+    const turn = async (on) => { control.state.config['agentTower.notifications.enabled'] = on; control.changeConfig(['agentTower.notifications.enabled']); await wait(300); };
     const seen = [bell()];
     await turn(false);
     seen.push(bell());

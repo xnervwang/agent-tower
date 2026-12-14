@@ -98,7 +98,7 @@ function create({ version = '1.145.0', trusted = true } = {}) {
   });
   /* A notification's text is recorded without the time src/notice-time.js puts before it, so that the parts match it as
      it is written; the time is kept as `stamp`. One shown without that time is also listed in `unstamped`, and one whose
-     text starts with "Agent Plus:" in `prefixed`; both are checked by test/parts/99-notice-times.js once every other
+     text starts with "Agent Tower:" in `prefixed`; both are checked by test/parts/99-notice-times.js once every other
      part has run. A modal dialog is not a notification and carries no time. */
   const answer = (kind) => async (raw, ...rest) => {
     const buttons = rest.filter((b) => typeof b === 'string');
@@ -106,7 +106,7 @@ function create({ version = '1.145.0', trusted = true } = {}) {
     const m = typeof raw === 'string' ? STAMP.exec(raw) : null;
     const message = m ? raw.slice(m[0].length) : raw;
     if (!m && !modal) unstamped.push(String(raw));
-    if (!modal && /^Agent Plus:/.test(String(message))) prefixed.push(String(message));
+    if (!modal && /^Agent Tower:/.test(String(message))) prefixed.push(String(message));
     state.said.push({ kind, message, buttons, stamp: m ? m[1] : '' });
     for (const [match, pick] of state.answers) {
       if (String(message).includes(match)) return typeof pick === 'function' ? pick(message, buttons) : pick;

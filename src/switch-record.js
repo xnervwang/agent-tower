@@ -1,27 +1,27 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-plus src/switch-record.js; sync-shared.js copies it, so edit it there.
+// Source: vscode-agent-tower src/switch-record.js; sync-shared.js copies it, so edit it there.
 
 'use strict';
 /*
- * The machine's switch record, <home>/.agent-plus/switch.json: for each part of what the Plus extensions kept on this
+ * The machine's switch record, <home>/.agent-tower/switch.json: for each part of what the Plus extensions kept on this
  * machine, who keeps it now. The parts are claude (Claude Code's work plan plugin and the messages of its conversations),
  * codex, opencode and supervisors (the supervisors' table, relays and the Supervisor panel). A part's state moves only
- * forward through legacy (the Plus extension keeps it), migrating and agent-plus.
+ * forward through legacy (the Plus extension keeps it), migrating and agent-tower.
  *
- *   { "format": 1, "parts": { "claude": { "state": "agent-plus", "since": 1797190000000, "by": "take-over" } } }
+ *   { "format": 1, "parts": { "claude": { "state": "agent-tower", "since": 1797190000000, "by": "take-over" } } }
  *
  * `since` is when the part entered its state, in epoch milliseconds. `by` says who moved it (host, take-over); nothing
  * acts on it, and it is there for looking into a problem.
  *
  * A reader takes a part as legacy when the file is missing, cannot be read, is not JSON, does not name the part, or
  * gives the part the state legacy. Anything else means the Plus extension no longer keeps it. That holds for a state
- * this build does not know and for a format above 1 too: a newer Agent Plus wrote them. The releases of the Plus
- * extensions that yield to Agent Plus, the work plan plugin's Python (shared/plugin/hooks/switch_record.py) and Agent
- * Plus all read it this way.
+ * this build does not know and for a format above 1 too: a newer Agent Tower wrote them. The releases of the Plus
+ * extensions that yield to Agent Tower, the work plan plugin's Python (shared/plugin/hooks/switch_record.py) and Agent
+ * Tower all read it this way.
  *
- * Only Agent Plus writes the record, from the conversation host or the take-over command. It takes the lock first: the
+ * Only Agent Tower writes the record, from the conversation host or the take-over command. It takes the lock first: the
  * folder switch.lock, made with mkdir, with owner.json { pid, host, at } in it.
  * A lock taken more than STALE_MS ago is stale: it is renamed to switch.lock.stale-<random> (of two takers renaming it
  * at once, one succeeds) and removed, and the lock is made again. One part moves at a time, only forward; the file is
@@ -35,7 +35,7 @@ const path = require('path');
 const { writeAtomic } = require('./files');
 
 const PARTS = Object.freeze(['claude', 'codex', 'opencode', 'supervisors']);
-const STATES = Object.freeze(['legacy', 'migrating', 'agent-plus']);
+const STATES = Object.freeze(['legacy', 'migrating', 'agent-tower']);
 const FORMAT = 1;
 const FILE = 'switch.json';
 const LOCK = 'switch.lock';
@@ -46,8 +46,8 @@ const RETRY_MS = 100;
 /* How often a watcher reads the record again when the file system sends no event for it. */
 const POLL_MS = 60 * 1000;
 
-/** <home>/.agent-plus, or `home` when given. */
-const homeDir = (home) => home || path.join(os.homedir(), '.agent-plus');
+/** <home>/.agent-tower, or `home` when given. */
+const homeDir = (home) => home || path.join(os.homedir(), '.agent-tower');
 const fileOf = (home) => path.join(homeDir(home), FILE);
 
 function readRecord(home) {
@@ -161,7 +161,7 @@ function advance(part, to, { by, ...opts } = {}) {
 
 /**
  * Calls `onChange(states)` with every part's state when the record changes: on a file system event for its folder, and
- * every `pollMs` in case none comes. The folder is not made here, since a reader on a machine without Agent Plus has no
+ * every `pollMs` in case none comes. The folder is not made here, since a reader on a machine without Agent Tower has no
  * use for it: while it is missing, the record is read every `pollMs` only, and the folder is watched once it is there.
  * Returns { dispose }.
  */

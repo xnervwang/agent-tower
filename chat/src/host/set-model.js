@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * setModel(sessionId, { model, effort, by, shown }) (Agent Plus's docs/protocol.md, "Changing a conversation's model"):
+ * setModel(sessionId, { model, effort, by, shown }) (Agent Tower's docs/protocol.md, "Changing a conversation's model"):
  * at the user's request, a supervisor changes the model or effort a conversation uses from its next message.
  *
  *   shown      the conversation is open here: it changes as if the user picked in its chat tab, the model through
@@ -37,7 +37,7 @@ function noticeText(lang, { supervisor, conversation, label, effort }) {
   return `Supervisor "${supervisor || 'supervisor'}" changed the model of "${conversation}" to ${label}${effort ? `, effort ${effort}` : ''}, as you asked.`;
 }
 
-/* 'zh' or 'en', chosen as for the badge on a supervisor's message: `mode` is agentPlus.chat.supervisorBadgeLanguage,
+/* 'zh' or 'en', chosen as for the badge on a supervisor's message: `mode` is agentTower.chat.supervisorBadgeLanguage,
    `ui` VS Code's display language. */
 function languageOf(mode, ui) {
   if (mode === 'chinese') return 'zh';

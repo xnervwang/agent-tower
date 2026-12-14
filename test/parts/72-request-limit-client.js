@@ -14,7 +14,7 @@ const { client } = require('../limit-fs');
 
 module.exports = async ({ eq, root, tmp }) => {
   const wl = require(path.join(root, 'src', 'webview-limit.js'));
-  const KEY = 'agentPlus.webviewRequestLimit';
+  const KEY = 'agentTower.webviewRequestLimit';
   const text = (n) => `a();${wl.NAME}=${n},b();`;
   const fast = { wait: async () => {} };
 

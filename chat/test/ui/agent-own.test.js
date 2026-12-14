@@ -76,7 +76,7 @@ test("a whole turn's diff carries the change an edit row draws, file by file", (
   assert.deepEqual(change.rows.filter((r) => r.k === 'f').map((r) => r.t), ['note.txt', 'x.js']);
 });
 
-test("a hook's feedback and an Agent Plus notice are folded asides that leave whose turn it is alone; other synthetic text is dropped", () => {
+test("a hook's feedback and an Agent Tower notice are folded asides that leave whose turn it is alone; other synthetic text is dropped", () => {
   let s = run([
     { type: 'turnStart', turnId: 't1', at: 1 },
     { type: 'userMessage', text: 'do it', at: 1 },
@@ -89,12 +89,12 @@ test("a hook's feedback and an Agent Plus notice are folded asides that leave wh
   assert.equal(s.turnBy, '', 'the turn it starts is not the user\'s');
   assert.equal(ofKind(s, 'notice').length, 0, 'the aside explains the turn, so no line says the agent started it');
   s = run([
-    { type: 'userMessage', text: 'Agent Plus notice, not a message from the user:\nThe command `make` you left running has ended.', synthetic: true, at: 4 },
+    { type: 'userMessage', text: 'Agent Tower notice, not a message from the user:\nThe command `make` you left running has ended.', synthetic: true, at: 4 },
     { type: 'userMessage', text: '<work-plan>row 1</work-plan>', synthetic: true, at: 4 },
   ], s);
   const asides = ofKind(s, 'aside');
   assert.equal(asides.length, 2);
-  assert.equal(asides[1].label, 'Agent Plus notice');
+  assert.equal(asides[1].label, 'Agent Tower notice');
   assert.equal(asides[1].text, 'The command `make` you left running has ended.');
   assert.equal(ofKind(s, 'user').length, 1);
   assert.equal(s.queued.length, 0);

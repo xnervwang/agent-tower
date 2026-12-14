@@ -207,7 +207,7 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     } catch (e) { fail(e); return child; }
     const spec = Buffer.from(JSON.stringify({ id, command: String(command), args: (args || []).map(String), cwd: opts.cwd || '' })).toString('base64');
     const env = { ...(opts.env || process.env), ...nodeEnv };
-    if (nodeEnv.ELECTRON_RUN_AS_NODE) env.AGENT_PLUS_RUNNER_ELECTRON = '1';
+    if (nodeEnv.ELECTRON_RUN_AS_NODE) env.AGENT_TOWER_RUNNER_ELECTRON = '1';
     let proc;
     try {
       proc = spawnProcess(node, [script, rd.dir, spec], { detached: true, stdio: 'ignore', env, cwd: opts.cwd || d.base, windowsHide: true });

@@ -4,20 +4,20 @@
 
 'use strict';
 /*
- * Messages between conversations through Agent Plus, on the fake backend. Two of this extension's conversations are
+ * Messages between conversations through Agent Tower, on the fake backend. Two of this extension's conversations are
  * open, "Parser fix" and "Fix CI", and stand-ins for Claude Code Plus's and Codex Plus's sources are registered as the
- * protocol describes them. The Claude Code one has its SendMessage channel as well as Agent Plus's, and two
- * conversations: "Release work", with a red title colour in Agent Plus's session list, and "Fleet lead", which
- * supervises this extension's conversations. The Codex one has only Agent Plus's channel and a conversation,
+ * protocol describes them. The Claude Code one has its SendMessage channel as well as Agent Tower's, and two
+ * conversations: "Release work", with a red title colour in Agent Tower's session list, and "Fleet lead", which
+ * supervises this extension's conversations. The Codex one has only Agent Tower's channel and a conversation,
  * "Docs pass", with no colour.
  *
  * Parser fix sends Fix CI a message with the plugin's message_conversation tool: the fake backend plays the call and
- * runs the plugin's own message-tool.py, and Agent Plus confirms the call with this extension before it delivers. Then
- * each stand-in sends Fix CI one by writing a request into Agent Plus's request folder, the way the shared messaging.py
+ * runs the plugin's own message-tool.py, and Agent Tower confirms the call with this extension before it delivers. Then
+ * each stand-in sends Fix CI one by writing a request into Agent Tower's request folder, the way the shared messaging.py
  * does. Fix CI's page draws each as a message from its sender, not the user's: a grey row with a bar in the sender's
  * title colour (grey with none, purple for its supervisor) and a label whose title opens the sender's conversation. The
  * pictures are taken in English and Chinese, in the dark and the light theme. The turns these messages start are not
- * the user's, and lastUserAt stays at the user's own last message. With agentPlus.chat.opencode.askPermissions off,
+ * the user's, and lastUserAt stays at the user's own last message. With agentTower.chat.opencode.askPermissions off,
  * tools run without asking, so the next message only goes into the message box. One that comes during a turn waits in
  * the queue under its sender's name, and scrolled past, a message's copy pinned over the log has its sender's bar.
  */
@@ -25,7 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const SCHEME = 'agentpluschat-session:';
+const SCHEME = 'agenttowerchat-session:';
 const EDITOR = '#workbench\\.parts\\.editor';
 const CC = '7a1d0c2e-1111-4a8b-9c41-2a6d8e0f1b01';
 const LEAD = '7a1d0c2e-2222-4a8b-9c41-2a6d8e0f1b02';
@@ -35,9 +35,9 @@ const DARK = 'Default Dark Modern';
 
 /* Registers the two stand-ins in the extension host and keeps their registrations in globalThis. */
 const STAND_INS = `
-  const e = vscode.extensions.getExtension('xnervwang.agent-plus');
-  const core = (e.isActive ? e.exports : await e.activate()).agentPlus;
-  const g = globalThis.__agentPlusChatMessageStandIns = { got: [], regs: [] };
+  const e = vscode.extensions.getExtension('xnervwang.agent-tower');
+  const core = (e.isActive ? e.exports : await e.activate()).agentTower;
+  const g = globalThis.__agentTowerChatMessageStandIns = { got: [], regs: [] };
   const changed = new vscode.EventEmitter();
   const make = (id, label, list, more) => {
     const r = core.registerSource(Object.assign({
@@ -60,7 +60,7 @@ const STAND_INS = `
   const codex = make('codex', 'Codex (stand-in)', [{ sessionId: arg.cx, title: 'Docs pass' }], {});
   changed.fire();
   return { cc, codex, features: core.features };`;
-const DISPOSE = 'const g = globalThis.__agentPlusChatMessageStandIns; if (g) for (const r of g.regs) { try { if (r) r.dispose(); } catch (_) {} } return true;';
+const DISPOSE = 'const g = globalThis.__agentTowerChatMessageStandIns; if (g) for (const r of g.regs) { try { if (r) r.dispose(); } catch (_) {} } return true;';
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, front, folder } */
 async function run(t) {
@@ -71,18 +71,18 @@ async function run(t) {
   const picture = async (name, opts) => { await page.mouse.move(2, 450); await shot(name, { part: EDITOR, ...opts }); };
   const listed = async (id) => ((await ext('return api.test.source.listConversations();')) || []).find((c) => c.sessionId === id) || null;
 
-  const core = await call('const e = vscode.extensions.getExtension("xnervwang.agent-plus"); const ap = (e.isActive ? e.exports : await e.activate()).agentPlus; return { features: ap.features, version: ap.version };');
+  const core = await call('const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower; return { features: ap.features, version: ap.version };');
   const source = await ext('const s = api.test.source; return { features: s.features, messaging: s.messaging, made: typeof s.madeRequest };');
   /* The source id the extension registered (chat/src/host/source-id.js). */
   const OC = (await ext('return api.test.source.id;')) || 'opencode';
-  check(!!core && core.features.includes('messages'), "Agent Plus lists 'messages' among its features", core);
+  check(!!core && core.features.includes('messages'), "Agent Tower lists 'messages' among its features", core);
   check(!!source && source.features.includes('messages') && source.messaging.generic === true && source.messaging.channels.length === 0 && source.made === 'function',
-    "this extension's source uses only Agent Plus's channel and confirms requests with madeRequest", source);
+    "this extension's source uses only Agent Tower's channel and confirms requests with madeRequest", source);
   if (!core || !core.features.includes('messages')) return;
   const home = await call('return process.env.AGENT_WORK_PLAN_HOME || require("path").join(require("os").homedir(), ".agent-work-plan");');
   const mail = path.join(home, 'messages');
 
-  // M1. The stand-ins, and Release work's title colour in Agent Plus's session list.
+  // M1. The stand-ins, and Release work's title colour in Agent Tower's session list.
   const reg = await call(STAND_INS, { dir: path.join(home, 'stand-in-plans'), folder: t.folder, cc: CC, lead: LEAD, cx: CX });
   check(!!reg && reg.cc.accepted && reg.codex.accepted, 'the stand-ins for Claude Code Plus and Codex Plus are registered', reg);
   const store = path.join(home, 'session-list');
@@ -92,7 +92,7 @@ async function run(t) {
 
   // M2. The two conversations, named.
   const fresh = async (title) => {
-    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentPlus.chat.newConversation");').catch(() => {});
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
     await sleep(1500);
     const f = await frameWith(page, '#input', 30000);
     const id = f ? await until(async () => (await inFront()) || null, 10000) : '';
@@ -131,7 +131,7 @@ async function run(t) {
       input: document.getElementById('input').value, line: document.getElementById('log').textContent.includes('not from the user:'),
       light: document.body.classList.contains('vscode-light') };
   });
-  /* Writes a request from a stand-in's conversation the way messaging.py does; resolves to Agent Plus's answer. */
+  /* Writes a request from a stand-in's conversation the way messaging.py does; resolves to Agent Tower's answer. */
   const request = async (fromSource, fromSession, text) => {
     const at = Date.now();
     const key = at.toString(16) + crypto.randomBytes(6).toString('hex');
@@ -159,7 +159,7 @@ async function run(t) {
     return ev ? ev.content : null;
   }, 70000);
   check(!!result && result.startsWith(`Sent: "Fix CI" (${OC}:${Y}) has the message. That is message 1 of the 5 the two conversations may send in a row`),
-    'Parser fix\'s message_conversation call is confirmed with this extension and delivered on Agent Plus\'s channel, and the tool says it was sent', { result, said });
+    'Parser fix\'s message_conversation call is confirmed with this extension and delivered on Agent Tower\'s channel, and the tool says it was sent', { result, said });
   let yf = await frameOf(Y);
   let l = yf ? await rowsSettle(yf, 1) : null;
   const r1 = l && l.rows[0];
@@ -176,11 +176,11 @@ async function run(t) {
   const fromCx = await request('codex', CX, 'The docs build passes with the new flag.');
   const fromLead = await request('claude-code', LEAD, 'Hold the merge until the nightly run is green.');
   check([fromCc, fromCx, fromLead].every((r) => r && r.outcome === 'submitted' && r.count === 1 && r.max === 5),
-    'each stand-in\'s message is delivered on Agent Plus\'s channel, the first of its pair', { fromCc, fromCx, fromLead });
+    'each stand-in\'s message is delivered on Agent Tower\'s channel, the first of its pair', { fromCc, fromCx, fromLead });
   l = await until(async () => { const x = await look(yf); return x.rows.length >= 4 && x.status === 'idle' && x.rows[1].bar === x.red && x.rows[3].sup ? x : null; }, 30000) || await look(yf);
   const [, rc, rx, rl] = l.rows;
   check(!!rc && rc.label === 'Message from Release work' && rc.source === 'claude-code' && rc.session === CC && rc.bar === l.red,
-    "Release work's message has its label and a bar in its red title colour from Agent Plus's session list", rc && { label: rc.label, bar: rc.bar, red: l.red });
+    "Release work's message has its label and a bar in its red title colour from Agent Tower's session list", rc && { label: rc.label, bar: rc.bar, red: l.red });
   check(!!rx && rx.label === 'Message from Docs pass' && rx.source === 'codex' && rx.session === CX && rx.bar === l.grey,
     "Docs pass's message, from Codex, has its label and a grey bar", rx && { label: rx.label, bar: rx.bar });
   check(!!rl && rl.sup && rl.label === 'Message from supervisor Fleet lead · not from you' && rl.bar === 'rgb(192, 132, 252)',
@@ -192,13 +192,13 @@ async function run(t) {
     expect: 'The Fix CI chat tab. Near the top, the user\'s own "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below it come four messages from other conversations, each on a row of its own with a faint grey background and a thin bar on its left, and the reply "Noted; on it." after each. First, with a grey bar, a small grey label "Message from Parser fix" after the time, "Parser fix" in the link colour, and the words "Please rebase onto main before the review."; then, with a red bar, "Message from Release work" and "The release notes are ready for review."; then, with a grey bar, "Message from Docs pass" and "The docs build passes with the new flag."; last, with a purple bar, "Message from supervisor Fleet lead · not from you" and "Hold the merge until the nightly run is green.". No line starting "Message from \\"" with a key in brackets shows anywhere.' });
 
   // M5. The labels in Chinese, then the light theme.
-  await setting('agentPlus.chat.supervisorBadgeLanguage', 'chinese');
+  await setting('agentTower.chat.supervisorBadgeLanguage', 'chinese');
   const zh = await until(async () => { const x = await look(yf); return x.rows.length >= 4 && x.rows.every((r) => r.lang === 'zh-CN') ? x : null; }, 10000);
   check(!!zh && zh.rows[0].label === '来自 Parser fix 的消息' && zh.rows[1].label === '来自 Release work 的消息' && zh.rows[3].label === '主管 Fleet lead 发来的消息 · 不是你的话',
     'with the badge language set to chinese, every label is Chinese and the titles stay as they are', zh && zh.rows.map((r) => r.label));
   await picture('mc2-messages-chinese-dark', { features: ['message from another conversation', 'badge language'],
     expect: 'The same four messages in Fix CI, now labelled "来自 Parser fix 的消息", "来自 Release work 的消息", "来自 Docs pass 的消息" and "主管 Fleet lead 发来的消息 · 不是你的话", the conversation titles in the link colour. The words of the messages are unchanged.' });
-  await setting('agentPlus.chat.supervisorBadgeLanguage', undefined);
+  await setting('agentTower.chat.supervisorBadgeLanguage', undefined);
   await theme(LIGHT);
   const light = await until(async () => { const x = await look(yf); return x.light && x.rows.length >= 4 && x.rows[3].bar === 'rgb(124, 58, 237)' ? x : null; }, 15000);
   check(!!light && light.rows.every((r) => r.fill === 'rgba(0, 0, 0, 0.05)') && light.rows[1].bar === light.red && light.rows[0].bar === light.grey,
@@ -214,7 +214,7 @@ async function run(t) {
   check(!!opened, "a click on Parser fix in the label brings Parser fix's tab to the front", { front: await inFront(), X });
 
   // M7. Tools that run unasked: the message waits in the box.
-  await setting('agentPlus.chat.opencode.askPermissions', false);
+  await setting('agentTower.chat.opencode.askPermissions', false);
   yf = await frameOf(Y);
   const held = await request('claude-code', CC, 'Merge the branch now.');
   const box = await until(async () => { const x = await look(yf); return x.input ? x : null; }, 10000);
@@ -222,9 +222,9 @@ async function run(t) {
   check(!!box && box.input === `Message from "Release work" (claude-code:${CC}), not from the user:\nMerge the branch now.` && box.rows.length === 4 && box.status === 'idle',
     'the box holds the message with its first line, and nothing was sent', box && { input: box.input, rows: box.rows.length, status: box.status });
   const waits = await until(async () => { const x = await listed(Y); return x && x.activity === 'waiting' && x.waitingFor && x.waitingFor.kind === 'heldMessage' ? x : null; }, 10000);
-  check(!!waits && waits.state === 'prompt', 'Agent Plus lists Fix CI as waiting for the user while the message is held in its box', waits || await listed(Y));
-  // Open Agent Plus's session list whatever steps ran before, so the picture shows Fix CI waiting there too.
-  await call('await vscode.commands.executeCommand("workbench.view.extension.agentPlusSessions"); return true;').catch(() => {});
+  check(!!waits && waits.state === 'prompt', 'Agent Tower lists Fix CI as waiting for the user while the message is held in its box', waits || await listed(Y));
+  // Open Agent Tower's session list whatever steps ran before, so the picture shows Fix CI waiting there too.
+  await call('await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;').catch(() => {});
   const heldDot = await until(async () => {
     for (const f of page.frames()) {
       try {
@@ -234,9 +234,9 @@ async function run(t) {
     }
     return null;
   }, 15000);
-  check(heldDot === 'red', "Agent Plus's session list shows a red dot on the Fix CI row", heldDot);
+  check(heldDot === 'red', "Agent Tower's session list shows a red dot on the Fix CI row", heldDot);
   await picture('mc4-message-held-in-box', { features: ['message from another conversation', 'tools run unasked', 'conversation waiting for you'],
-    expect: 'Fix CI as before, scrolled up a little, and the message box at the bottom holding the message from Release work: its first line "Message from \\"Release work\\" (claude-code:7a1d0c2e-1111-4a8b-9c41-2a6d8e0f1b01), not from the user:", which may wrap onto a second line, then "Merge the branch now." on a line of its own. The send button is lit; no turn is running and no new message has been added to the log. In the whole window, the Fix CI tab\'s icon has a small red dot. Agent Plus\'s session list in the side bar shows the Fix CI row with a red dot and counts at least one under Needs you. The status bar says a conversation needs you.' });
+    expect: 'Fix CI as before, scrolled up a little, and the message box at the bottom holding the message from Release work: its first line "Message from \\"Release work\\" (claude-code:7a1d0c2e-1111-4a8b-9c41-2a6d8e0f1b01), not from the user:", which may wrap onto a second line, then "Merge the branch now." on a line of its own. The send button is lit; no turn is running and no new message has been added to the log. In the whole window, the Fix CI tab\'s icon has a small red dot. Agent Tower\'s session list in the side bar shows the Fix CI row with a red dot and counts at least one under Needs you. The status bar says a conversation needs you.' });
   await call('await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"); return true;').catch(() => {});
   const refused = await request('claude-code', CC, 'And tag it.');
   check(!!refused && refused.outcome === 'notReceived' && /message box already has text/.test(refused.reason || '') && refused.count === 2,
@@ -248,7 +248,7 @@ async function run(t) {
     'sent from the box with Enter, the message is shown with Release work as its sender', r5);
   const afterHeld = await until(async () => { const x = await listed(Y); return x && !(x.waitingFor && x.waitingFor.kind === 'heldMessage') ? x : null; }, 10000);
   check(!!afterHeld && afterHeld.lastUserAt === userAt, 'sending the held message ends the wait and leaves lastUserAt as it was', { afterHeld: afterHeld || await listed(Y), userAt });
-  await setting('agentPlus.chat.opencode.askPermissions', undefined);
+  await setting('agentTower.chat.opencode.askPermissions', undefined);
 
   // M8. During a turn, a message from another conversation waits in the queue under its sender's name.
   await yf.fill('#input', 'Wait 10 seconds, then reply with only the word later.');
@@ -273,7 +273,7 @@ async function run(t) {
   check(!!fromQueue && fromQueue.outcome === 'submitted' && fromQueue.count === 1 && !!r6 && r6.label === 'Message from Docs pass' && r6.body === 'Check the docs once this turn is over.',
     "once the turn is over, the queued message is drawn as from Docs pass, counted from one again after the user's own message", { fromQueue, r6 });
 
-  // M9. The counts Agent Plus keeps in pairs.json.
+  // M9. The counts Agent Tower keeps in pairs.json.
   let pairs = {};
   try { pairs = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(mail, 'pairs.json'), 'utf8')).pairs.map((p) => [[p.a, p.b].sort().join(' & '), p.n])); } catch (_) { /* none */ }
   const pair = (a, b) => [a, b].sort().join(' & ');

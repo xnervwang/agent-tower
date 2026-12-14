@@ -138,11 +138,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     listConversations: async () => listed,
     canDeliver: () => true, deliverAnswer: async (id, text, opts) => { got.push([text.split('\n').pop(), !!(opts && opts.deliveryId)]); return { outcome: next, reason: 'busy' }; } });
   await wait(80);
-  const conv = control.state.views['agentPlus.conversations'].provider;
+  const conv = control.state.views['agentTower.conversations'].provider;
   const row = conv.getChildren().find((e) => e.kind === 'conversation');
   const question = conv.getTreeItem(conv.getChildren(row)[0]).command.arguments[0];
-  await control.state.handlers['agentPlus.answerQuestion'](question);
-  const view = control.state.webviews['agentPlus.answer'];
+  await control.state.handlers['agentTower.answerQuestion'](question);
+  const view = control.state.webviews['agentTower.answer'];
   const key = view.current.key;
   view.receive({ type: 'send', key, text: 'Yes, merge.' });
   view.receive({ type: 'send', key, text: 'Yes, merge.' });
@@ -186,13 +186,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   /* A conversation can leave the list while its plan still asks: its plan was last written long ago, its folder is
      closed, or its source no longer lists it. */
-  await control.state.handlers['agentPlus.answerQuestion'](question);
+  await control.state.handlers['agentTower.answerQuestion'](question);
   listed = [];
-  await control.state.handlers['agentPlus.refreshWorkPlan']();
+  await control.state.handlers['agentTower.refreshWorkPlan']();
   await wait(150);
   const offList = { gone: !!view.current.gone, running: view.current.running, question: view.current.question, conversation: view.current.open.title };
   fs.writeFileSync(path.join(plans, 'S.json'), JSON.stringify({ nodes: [{ title: 'row', state: 'done' }] }));
-  await control.state.handlers['agentPlus.refreshWorkPlan']();
+  await control.state.handlers['agentTower.refreshWorkPlan']();
   await wait(150);
   eq([offList, !!view.current.gone], [{ gone: false, running: false, question: 'Merge it?', conversation: 'Task' }, true],
     'a question whose conversation left the list is read from its plan, and takes an answer until its row stops asking it');

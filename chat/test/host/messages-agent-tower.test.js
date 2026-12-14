@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * Messages between conversations through Agent Plus's own core (its src/messages.js), with this extension's source and
- * stand-ins for Claude Code Plus and Codex Plus registered as Agent Plus docs/protocol.md describes them: the Claude
- * Code one has its SendMessage channel as well as Agent Plus's, the Codex one only Agent Plus's. Each pair of agents
+ * Messages between conversations through Agent Tower's own core (its src/messages.js), with this extension's source and
+ * stand-ins for Claude Code Plus and Codex Plus registered as Agent Tower docs/protocol.md describes them: the Claude
+ * Code one has its SendMessage channel as well as Agent Tower's, the Codex one only Agent Tower's. Each pair of agents
  * that includes this one is tried in both directions. A message sent from this extension's side goes through the
  * plugin's real message-tool.py.
  *
- * The core is the Agent Plus these pages are part of (the folder above chat/); the tests that send from here need
+ * The core is the Agent Tower these pages are part of (the folder above chat/); the tests that send from here need
  * Python 3.
  */
 const test = require('node:test');
@@ -24,7 +24,7 @@ const { PYTHONS } = require('../../src/shared/python-runtime');
 
 const { vscode } = fake.create();
 fake.install(vscode);
-const ap = require('../../src/host/agentplus-source');
+const ap = require('../../src/host/agenttower-source');
 const { createMessageChecks } = require('../../src/host/messages');
 const { createSessionManager } = require('../../src/host/session-manager');
 const vm = require('../../src/ui/view-model');
@@ -68,7 +68,7 @@ function conversation() {
   return c;
 }
 
-/* A stand-in for another agent extension's source, receiving on Agent Plus's channel. */
+/* A stand-in for another agent extension's source, receiving on Agent Tower's channel. */
 function standIn(id, label, channels) {
   const got = [];
   return {
@@ -84,7 +84,7 @@ function standIn(id, label, channels) {
 }
 
 /* One machine: this extension's two conversations A ("Fix CI") and B ("Parser fix") open in a window, a Claude Code
-   conversation ("Release work") and a Codex one ("Docs pass"), and Agent Plus's core taking the requests. */
+   conversation ("Release work") and a Codex one ("Docs pass"), and Agent Tower's core taking the requests. */
 async function machine(t, { bypass = false } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-msg-core-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -96,7 +96,7 @@ async function machine(t, { bypass = false } = {}) {
   convs[A].send('Look at the failing job.');
   convs[B].send('Fix the parser.');
   const drafts = [];
-  const oc = ap.createAgentPlusSource({
+  const oc = ap.createAgentTowerSource({
     manager, planDir: () => path.join(home, 'plans'), reveal: async () => true, openHere: async () => true, trusted: () => true,
     messages: {
       madeRequest: (id, kind, text, details) => checks.madeRequest(id, kind, text, details),
@@ -107,7 +107,7 @@ async function machine(t, { bypass = false } = {}) {
   const cc = standIn('claude-code', 'Claude Code Plus', [{ id: SEND, send: true, receive: true, reach: 'machine' }]);
   const codex = standIn('codex', 'Codex Plus', []);
   const sources = { 'opencode-plus': oc.source, 'claude-code': cc.source, codex: codex.source };
-  /* The members of Agent Plus's registry (src/sources.js) that src/messages.js reads. */
+  /* The members of Agent Tower's registry (src/sources.js) that src/messages.js reads. */
   const registry = { get: (id) => sources[id] || null, entry: (id) => (sources[id] ? { id, source: sources[id] } : null) };
   let rows = [];
   const index = async () => {
@@ -119,7 +119,7 @@ async function machine(t, { bypass = false } = {}) {
   let n = 0;
   const mail = M.createMessages({
     home, registry, index: () => rows, showsSender: () => true, max: () => 5, claimLaterMs: 0,
-    /* deliver() hands the text to the receiver's source with a delivery id, as Agent Plus's answers.js does. */
+    /* deliver() hands the text to the receiver's source with a delivery id, as Agent Tower's answers.js does. */
     deliver: (target) => registry.get(target.sourceId).deliverAnswer(target.sessionId, target.text, { deliveryId: `d${++n}` }),
   });
   const timer = setInterval(() => { index().then(() => mail.pump()).catch(() => {}); }, 30);
@@ -156,7 +156,7 @@ const line = (title, key) => `Message from "${title}" (${key}), not from the use
 
 /* ---------- sending from an OpenCode conversation ---------- */
 
-test('OpenCode to Claude Code goes on Agent Plus\'s channel, and the first line names the sender', { skip: NO_PYTHON }, async (t) => {
+test('OpenCode to Claude Code goes on Agent Tower\'s channel, and the first line names the sender', { skip: NO_PYTHON }, async (t) => {
   const m = await machine(t);
   const said = await m.sendFromHere(A, KEYS.cc, 'The CI fix is on the branch.');
   assert.deepEqual(m.cc.got, [{ sessionId: CC, text: `${line('Fix CI', KEYS.a)}\nThe CI fix is on the branch.` }]);
@@ -164,7 +164,7 @@ test('OpenCode to Claude Code goes on Agent Plus\'s channel, and the first line 
   assert.deepEqual(m.pairs(), { [[KEYS.cc, KEYS.a].sort().join(' & ')]: 1 });
 });
 
-test('OpenCode to Codex goes on Agent Plus\'s channel, and the first line names the sender', { skip: NO_PYTHON }, async (t) => {
+test('OpenCode to Codex goes on Agent Tower\'s channel, and the first line names the sender', { skip: NO_PYTHON }, async (t) => {
   const m = await machine(t);
   const said = await m.sendFromHere(A, KEYS.codex, 'Docs need the new flag.');
   assert.deepEqual(m.codex.got, [{ sessionId: CX, text: `${line('Fix CI', KEYS.a)}\nDocs need the new flag.` }]);
@@ -181,7 +181,7 @@ test('OpenCode to OpenCode: typed into the other conversation, which keeps its l
   assert.deepEqual([row.lastUserAt, row.lastTurnByUser], [before, false]);
 });
 
-test('the list from an OpenCode conversation names all three, each reached on Agent Plus\'s channel', { skip: NO_PYTHON }, async (t) => {
+test('the list from an OpenCode conversation names all three, each reached on Agent Tower\'s channel', { skip: NO_PYTHON }, async (t) => {
   const m = await machine(t);
   const said = await runTool({ kind: 'list', session: A }, m.home);
   for (const [title, key] of [['Release work', KEYS.cc], ['Docs pass', KEYS.codex], ['Parser fix', KEYS.b]]) {

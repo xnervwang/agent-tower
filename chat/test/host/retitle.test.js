@@ -271,7 +271,7 @@ test('a Claude Code conversation renames itself with retitle.py from its Bash to
     return [fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).outcome : null, renamed];
   };
   const bash = (command) => (conv) => conv.emit({ type: 'toolCall', id: 'b1', name: 'Bash', input: { command } });
-  const SCRIPT = 'python3 ~/.claude/plugins/marketplaces/agent-plus/agent-work-plan/hooks/retitle.py';
+  const SCRIPT = 'python3 ~/.claude/plugins/marketplaces/agent-tower/agent-work-plan/hooks/retitle.py';
   assert.deepEqual(await run('claude', CC, 'Claude Code', bash(`${SCRIPT} <<'EOF'\n  Parser rewrite\nEOF`)), ['done', [[CC, 'Parser rewrite']]]);
   assert.deepEqual((await run('claude', CC, 'Claude Code', bash(`${SCRIPT} --asked <<'EOF'\nParser rewrite\nEOF`)))[0], 'refused', 'an --asked command does not confirm a request without asked');
   assert.deepEqual((await run('claude', CC, 'Claude Code', (conv) => conv.emit({ type: 'toolCall', id: 't1', name: 'set_title', input: { title: 'Parser rewrite' } })))[0], 'refused',

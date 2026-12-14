@@ -7,7 +7,7 @@
  * The plugin's list_conversations and message_conversation tools. First against a fake OpenCode 2 context with a
  * stand-in message-tool.py written in JavaScript (as test/workplan/plugin.test.js does), then with the real
  * message-tool.py and the shared messaging.py on this machine's Python, the test answering each request as an Agent
- * Plus window would. The second part is skipped where no Python 3 is found.
+ * Tower window would. The second part is skipped where no Python 3 is found.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -45,18 +45,18 @@ function makeEnv({ messages = true, script = true } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-msgtool-'));
   const hooks = path.join(root, 'hooks');
   const home = path.join(root, 'home');
-  const agentPlus = path.join(root, 'agent-plus');
+  const agentTower = path.join(root, 'agent-tower');
   fs.mkdirSync(hooks);
   fs.mkdirSync(path.join(home, 'plans'), { recursive: true });
-  if (messages) fs.mkdirSync(path.join(agentPlus, 'messages'), { recursive: true });
+  if (messages) fs.mkdirSync(path.join(agentTower, 'messages'), { recursive: true });
   if (script) fs.writeFileSync(path.join(hooks, 'message-tool.py'), STAND_IN);
   fs.writeFileSync(path.join(hooks, 'launcher.json'), JSON.stringify({ row: [process.execPath] }));
   const log = path.join(root, 'asked.jsonl');
-  process.env.AGENT_PLUS_CHAT_HOOKS_DIR = hooks;
-  process.env.AGENT_PLUS_CHAT_HOME = home;
-  process.env.AGENT_WORK_PLAN_HOME = agentPlus;
+  process.env.AGENT_TOWER_CHAT_HOOKS_DIR = hooks;
+  process.env.AGENT_TOWER_CHAT_HOME = home;
+  process.env.AGENT_WORK_PLAN_HOME = agentTower;
   process.env.FAKE_LOG = log;
-  return { root, hooks, agentPlus, asked: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []) };
+  return { root, hooks, agentTower, asked: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []) };
 }
 
 function fakeCtx() {
@@ -86,7 +86,7 @@ function fakeCtx() {
   return { ctx, hooks, tool };
 }
 
-test("the two tools are offered while Agent Plus takes messages on this machine, and message_conversation's description is the messages skill", async () => {
+test("the two tools are offered while Agent Tower takes messages on this machine, and message_conversation's description is the messages skill", async () => {
   makeEnv();
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
@@ -96,14 +96,14 @@ test("the two tools are offered while Agent Plus takes messages on this machine,
     assert.deepEqual(f.tool('message_conversation').input.required, ['to', 'text']);
     const skill = fs.readFileSync(path.join(__dirname, '..', '..', 'opencode-plugin', 'skills', 'messages', 'SKILL.md'), 'utf8');
     const said = f.tool('message_conversation').description;
-    assert.match(said, /^Send a message to another conversation on this machine through Agent Plus\./);
+    assert.match(said, /^Send a message to another conversation on this machine through Agent Tower\./);
     assert.ok(said.includes('# Message another conversation') && said.includes('Call `message_conversation` with `to` set to the conversation key'));
     assert.ok(!said.includes('---\nname: messages') && !said.includes('<!-- Source:'), 'without the skill\'s frontmatter and source line');
     assert.ok(skill.includes('## Handle a message you receive') && said.includes('## Handle a message you receive'));
   } finally { await stop(); }
 });
 
-test("without Agent Plus's messages folder, or without the script, the two tools are left out", async () => {
+test("without Agent Tower's messages folder, or without the script, the two tools are left out", async () => {
   for (const env of [{ messages: false }, { script: false }]) {
     makeEnv(env);
     const f = fakeCtx();
@@ -207,7 +207,7 @@ test('what the model is told when the message waits in a box or is refused at th
     const limit = await realTool({ kind: 'send', session: SID, to: key, text: 'x' }, () => ({ outcome: 'refused', reason: 'this conversation and "Release work" have sent each other 5 messages in a row', to: key, title, count: 5, max: 5 }));
     assert.equal(limit.said, 'Not sent: this conversation and "Release work" have sent each other 5 messages in a row.');
     const listed = await realTool({ kind: 'list', session: SID }, () => ({ outcome: 'listed', max: 5,
-      conversations: [{ key, title, agent: 'Claude Code Plus', open: true, running: true, channel: 'agent-plus' }] }));
+      conversations: [{ key, title, agent: 'Claude Code Plus', open: true, running: true, channel: 'agent-tower' }] }));
     assert.equal(listed.said, ['Other conversations on this machine (1):',
       `- "Release work" (${key}), Claude Code Plus, open in a VS Code window: send with message_conversation to ${key}`, '',
       'Two conversations may send each other at most 5 messages in a row; the count starts again when the user writes in either.'].join('\n'));

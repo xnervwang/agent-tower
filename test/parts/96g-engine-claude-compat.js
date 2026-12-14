@@ -92,7 +92,7 @@ async function windowsPart({ eq, ok, bad, tmp, root }) {
   C.put(`${unbuilt}\\claude.cmd`, npmDirect(`${PKG}\\bin\\claude.exe`));
   let unbuiltError = '';
   try { launchOf(`${unbuilt}\\claude.cmd`); } catch (e) { unbuiltError = e.message; }
-  eq([/install script/.test(unbuiltError), /--allow-scripts/.test(unbuiltError), /agentPlus\.chat\.claude\.channels/.test(unbuiltError)], [true, true, true],
+  eq([/install script/.test(unbuiltError), /--allow-scripts/.test(unbuiltError), /agentTower\.chat\.claude\.channels/.test(unbuiltError)], [true, true, true],
     'a claude.exe that is still the text Claude Code\'s package ships is not started, and the error says to install it with its script, or where to name a program');
 
   /* a script run by node: node beside the launcher, else on PATH */
@@ -163,7 +163,7 @@ async function windowsPart({ eq, ok, bad, tmp, root }) {
   eq(launchOf(gone).via, 'cmd', 'a launcher whose program is not there runs through cmd.exe, which says so');
   let threw = '';
   try { launchOf(own, [...args, '--append-system-prompt', 'say "hi" & 100%']); } catch (e) { threw = e.message; }
-  eq([/agentPlus\.chat\.claude\.channels/.test(threw), /"program"/.test(threw), threw.includes('say')], [true, true, false],
+  eq([/agentTower\.chat\.claude\.channels/.test(threw), /"program"/.test(threw), threw.includes('say')], [true, true, false],
     'a script whose arguments hold characters cmd.exe acts on is not started, and the error names the setting to set the program in, not the arguments');
   eq(['a&b', 'x|y', '<in', 'out>', '%PATH%', '!x!', 'a^b', '"q"', 'f(1)', 'line\nbreak'].map((a) => { try { return launchOf(own, [a]).via; } catch (_) { return 'refused'; } }),
     Array(10).fill('refused'), 'each of & | < > % ! ^ " ( ) and a line break keeps an argument from going through cmd.exe');

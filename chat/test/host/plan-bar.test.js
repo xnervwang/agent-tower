@@ -3,7 +3,7 @@
 // All rights reserved.
 
 'use strict';
-/* The plan bar: a page follows Agent Plus's summary of its conversation's plan while open, and the bar's clicks go to Agent Plus. */
+/* The plan bar: a page follows Agent Tower's summary of its conversation's plan while open, and the bar's clicks go to Agent Tower. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
@@ -14,7 +14,7 @@ const { createFakeConversation } = require('../ui/fake-conversation');
 const hostFake = require('./fake-vscode');
 
 hostFake.install(hostFake.create().vscode);
-const { ID } = require('../../src/host/agentplus-source');
+const { ID } = require('../../src/host/agenttower-source');
 
 const ROOT = path.join(__dirname, '..', '..');
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
@@ -44,12 +44,12 @@ test("a page follows its conversation's summary while open, and ignores other co
   const ran = [];
   const bar = createPlanBar({ on: () => on, run: async (c, a) => ran.push([c, a]) });
   const core = fakeCore();
-  assert.equal(bar.summaryOf('ses_a'), null, 'nothing before Agent Plus took the source');
+  assert.equal(bar.summaryOf('ses_a'), null, 'nothing before Agent Tower took the source');
   const got = [];
   const follow = bar.follow('ses_a', (s) => got.push(s));
   assert.equal(core.listeners(), 0);
   bar.attach(core);
-  assert.equal(core.listeners(), 1, 'listens once a page follows and Agent Plus has planSummary');
+  assert.equal(core.listeners(), 1, 'listens once a page follows and Agent Tower has planSummary');
   assert.deepEqual(got, [null], 'told at once, with no plan yet');
   core.summaries.set(`${SOURCE}\nses_a`, SUMMARY);
   core.fire({ sourceId: SOURCE, sessionId: 'ses_a' });
@@ -61,7 +61,7 @@ test("a page follows its conversation's summary while open, and ignores other co
   on = false;
   bar.settingChanged();
   assert.equal(got.at(-1), null, 'switched off, the page draws no bar');
-  assert.equal(core.listeners(), 0, 'and Agent Plus is not listened to');
+  assert.equal(core.listeners(), 0, 'and Agent Tower is not listened to');
   on = true;
   bar.settingChanged();
   assert.deepEqual(got.at(-1), SUMMARY);
@@ -70,15 +70,15 @@ test("a page follows its conversation's summary while open, and ignores other co
   assert.deepEqual(bar.following(), []);
 });
 
-test('clicks go to Agent Plus\'s two commands with this source and conversation; an Agent Plus without planSummary gets none', async () => {
+test('clicks go to Agent Tower\'s two commands with this source and conversation; an Agent Tower without planSummary gets none', async () => {
   const ran = [];
   const bar = createPlanBar({ on: () => true, run: async (c, a) => ran.push([c, a]) });
   bar.attach(fakeCore());
   assert.equal(await bar.open('ses_a', 'plan'), true);
   assert.equal(await bar.open('ses_a', 'answer'), true);
   assert.deepEqual(ran, [
-    ['agentPlus.showWorkPlanOf', { sourceId: SOURCE, sessionId: 'ses_a' }],
-    ['agentPlus.answerQuestionOf', { sourceId: SOURCE, sessionId: 'ses_a' }],
+    ['agentTower.showWorkPlanOf', { sourceId: SOURCE, sessionId: 'ses_a' }],
+    ['agentTower.answerQuestionOf', { sourceId: SOURCE, sessionId: 'ses_a' }],
   ]);
   const old = fakeCore({ features: ['allConversations', 'waitingFor'] });
   bar.attach(old);
@@ -99,11 +99,11 @@ test('a click under a waiting row opens the row it waits for in the plan, or its
   assert.equal(await bar.openConversation({ sourceId: 'claude-code', sessionId: '3f2b6c1e-0000-4000-8000-00000000000a', title: 'Keeps a brief' }), true);
   assert.equal(await bar.openConversation({ sourceId: SOURCE, sessionId: 'ses_b', title: 'x'.repeat(300) }), true);
   assert.deepEqual(ran, [
-    ['agentPlus.showWorkPlanOf', { sourceId: SOURCE, sessionId: 'ses_a', row: '2.1' }],
-    ['agentPlus.showWorkPlanOf', { sourceId: SOURCE, sessionId: 'ses_a' }],
-    ['agentPlus.answerQuestionOf', { sourceId: SOURCE, sessionId: 'ses_a' }],
-    ['agentPlus.openConversation', { sourceId: 'claude-code', sessionId: '3f2b6c1e-0000-4000-8000-00000000000a', title: 'Keeps a brief' }],
-    ['agentPlus.openConversation', { sourceId: SOURCE, sessionId: 'ses_b', title: 'x'.repeat(200) }],
+    ['agentTower.showWorkPlanOf', { sourceId: SOURCE, sessionId: 'ses_a', row: '2.1' }],
+    ['agentTower.showWorkPlanOf', { sourceId: SOURCE, sessionId: 'ses_a' }],
+    ['agentTower.answerQuestionOf', { sourceId: SOURCE, sessionId: 'ses_a' }],
+    ['agentTower.openConversation', { sourceId: 'claude-code', sessionId: '3f2b6c1e-0000-4000-8000-00000000000a', title: 'Keeps a brief' }],
+    ['agentTower.openConversation', { sourceId: SOURCE, sessionId: 'ses_b', title: 'x'.repeat(200) }],
   ]);
   for (const bad of [null, {}, { sourceId: '../x', sessionId: 'ses_b' }, { sourceId: 'codex', sessionId: '' }, { sourceId: 'codex', sessionId: 'y'.repeat(201) }]) {
     assert.equal(await bar.openConversation(bad), false, JSON.stringify(bad));
@@ -154,7 +154,7 @@ test('the chat page gets the summary when it loads and when it changes, and its 
   assert.equal(tell, null, 'the page stops following when it goes');
 });
 
-test('the page script finds Agent Plus\'s fragment under the name it exports', () => {
+test('the page script finds Agent Tower\'s fragment under the name it exports', () => {
   const fragment = require('../../media/plan-bar.js');
   assert.equal(typeof fragment.create, 'function');
   assert.deepEqual(fragment.model(SUMMARY, 600, false).bubbles, [{ state: 'doing', n: 1 }, { state: 'todo', n: 1 }]);
@@ -163,7 +163,7 @@ test('the page script finds Agent Plus\'s fragment under the name it exports', (
 
 test('the fragment names what each waiting row waits for', () => {
   const fragment = require('../../media/plan-bar.js');
-  /* Agent Plus gives a row's state only once that row is done or dropped, and null when the plan has no such row. */
+  /* Agent Tower gives a row's state only once that row is done or dropped, and null when the plan has no such row. */
   const summary = { total: 5, done: 1, counts: { doing: 1, waiting: 3, done: 1 }, current: { number: '1', title: 'Build', state: 'doing', dim: false }, allDone: false, questions: 0,
     open: [
       { number: '1', title: 'Build', state: 'doing', depth: 1 },

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The engines behind Agent Plus's chat pages: OpenCode (src/engines/opencode/, OpenCode's server over ACP), Claude
+ * The engines behind Agent Tower's chat pages: OpenCode (src/engines/opencode/, OpenCode's server over ACP), Claude
  * Code (src/engines/claude/, the claude program over its stream-json input and output) and Codex
  * (src/engines/codex/, codex app-server). Each program runs its own harness, so its instructions files, hooks, skills
  * and plugins load as they do in its own panel. src/engines/index.js puts the engines behind one backend; the chat
@@ -107,7 +107,7 @@
  *                              its work plan and wake-up in `planDir` when the caller gives it, and a word when it or
  *                              a subagent is open elsewhere and so is not deleted now
  *   canTemporary(), deleteTemporary(id)   optional (Codex, src/engines/codex/temporary.js): canTemporary() true says
- *                              deleteTemporary(id) deletes a temporary conversation once Agent Plus asks. It never
+ *                              deleteTemporary(id) deletes a temporary conversation once Agent Tower asks. It never
  *                              rejects: Promise of { sessionId, outcome: 'done' | 'refused' | 'failed', reason, gone,
  *                              children, removed }, refused while it or one of its subagents is open in this window or
  *                              another process; `gone` says Codex had no record of it, `children` lists its subagents'
@@ -144,7 +144,7 @@
  * In the AgentEvents below, a program's own tool names stay as they are (Bash, Edit, Read, shell, apply_patch, ...);
  * the chat page knows how to show the common ones.
  *
- * In the conversation host (src/agent-host/host.js). With agentPlus.chat.runInBackground on, the engines run in a
+ * In the conversation host (src/agent-host/host.js). With agentTower.chat.runInBackground on, the engines run in a
  * process of their own that outlives the windows, and a window sees them through src/agent-host/remote.js. An engine
  * there meets these conditions:
  *
@@ -158,7 +158,7 @@
  *                                opened the conversation it starts for (of the window that configured the host last,
  *                                for anything else), without VS Code's own variables, SSH_AUTH_SOCK pointing at a link
  *                                the host keeps up to date
- *     dataDir                    a folder of the engine's own under ~/.agent-plus/engines/; storageDir is the first
+ *     dataDir                    a folder of the engine's own under ~/.agent-tower/engines/; storageDir is the first
  *                                window's storage folder
  *     log(line)                  the host's log; nothing a conversation says goes into it
  *   There is no vscode module, no window, and no other extension.
@@ -198,7 +198,7 @@
  *   after every event and kept in the window's copy). Arguments and answers cross as JSON.
  *
  *   One process per conversation, still. The host holds a lease on each conversation it opens; runningElsewhere()
- *   still answers for the programs outside Agent Plus (the official panels, a terminal), and the router refuses those
+ *   still answers for the programs outside Agent Tower (the official panels, a terminal), and the router refuses those
  *   as before.
  */
 

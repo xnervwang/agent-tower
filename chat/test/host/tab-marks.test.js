@@ -15,7 +15,7 @@ const { vscode, control } = fake.create();
 fake.install(vscode);
 const { ChatEditorProvider } = require('../../src/host/chat-editor');
 const { createSessionManager } = require('../../src/host/session-manager');
-const { uriOf } = require('../../src/host/agentplus-source');
+const { uriOf } = require('../../src/host/agenttower-source');
 const { tabIcons, DOTS } = require('../../src/host/logo');
 const marks = require('../../src/shared/title-marks');
 const envelope = require('../../src/shared/envelope');
@@ -78,7 +78,7 @@ test('the tab icon follows working, waiting and stopped; an unread reply puts an
 });
 
 test("a question in the plan asked after the user's last message makes the tab's dot red once no turn runs, as on Claude Code Plus's tabs", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-tab-asks-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-tab-asks-'));
   try {
     const convs = [];
     const manager = createSessionManager({
@@ -138,7 +138,7 @@ test('a title that already carries an envelope or a crown shows without them, an
 });
 
 test('a supervisor\'s tab: the crown after the title and before the envelope of an unread reply', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-crown-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-crown-'));
   const table = path.join(dir, 'stewards.json');
   const crowns = createSupervisorMarks({ file: table });
   const write = (stewards) => { fs.writeFileSync(`${table}.tmp`, JSON.stringify({ version: 5, stewards })); fs.renameSync(`${table}.tmp`, table); };
@@ -198,7 +198,7 @@ test('a supervisor\'s tab: the crown after the title and before the envelope of 
 });
 
 test('tab icons: the logo in each theme colour, a green or red dot for working and waiting, a green ring for background work, written once', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-icons-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-icons-'));
   try {
     const files = tabIcons(ROOT, dir);
     assert.deepStrictEqual(Object.keys(files), ['stopped', 'working', 'waiting', 'background']);

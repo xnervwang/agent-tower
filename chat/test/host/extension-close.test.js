@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Through extension.js with the window tests' fake backend: the source's close action, which Agent Plus's
+ * Through extension.js with the window tests' fake backend: the source's close action, which Agent Tower's
  * closeConversation() sends, closes the conversation's chat tab in this window as the tab's close button does. The
  * conversation stays in OpenCode and in the list; a turn it was running stops with its last tab.
  */
@@ -19,9 +19,9 @@ const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
 fake.install(vscode);
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext-close-'));
-process.env.AGENT_PLUS_CHAT_HOME = HOME;
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_HOME = HOME;
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
 test.after(() => extension.deactivate());
@@ -65,16 +65,16 @@ const until = async (fn, ms = 10000) => {
 const fakeDb = () => JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.json'), 'utf8'));
 
 test('the close action closes the chat tab of a conversation shown here', async () => {
-  control.state.config['agentPlus.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
   const api = extension.activate(context, { core });
   await api.test.registered;
-  assert.strictEqual(api.test.agentPlus.accepted, true);
+  assert.strictEqual(api.test.agentTower.accepted, true);
   const source = core.sources[0];
   assert.strictEqual(source.sessionActions.close, true, 'the session list offers close');
 
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
-  const provider = control.state.editors['agentPlus.chat.chat'].provider;
+  const provider = control.state.editors['agentTower.chat.chat'].provider;
   /* Starts a conversation from the list and shows it in a chat tab with its page loaded. */
   const start = async () => {
     const made = await source.runSessionAction('create', [], { where: 'tab' });
@@ -105,7 +105,7 @@ test('the close action closes the chat tab of a conversation shown here', async 
   await api.test.send(busy.id, 'Use the shell tool to run the command "sleep 600" in the foreground.');
   assert.ok(await until(() => { const s = api.test.snapshot(busy.id); return s && s.activity === 'working'; }), 'its turn is running');
   assert.deepStrictEqual(await close(busy.id), [{ sessionId: busy.id, outcome: 'done' }],
-    'a conversation running a turn is closed too: Agent Plus sends close for it only once the caller has confirmed');
+    'a conversation running a turn is closed too: Agent Tower sends close for it only once the caller has confirmed');
   await until(() => !api.test.snapshot(busy.id));
   assert.strictEqual(api.test.snapshot(busy.id), null);
   assert.deepStrictEqual((await source.runSessionAction('open', [busy.id], { where: 'tab' })).results, [{ sessionId: busy.id, outcome: 'done' }], 'opened again from the list');

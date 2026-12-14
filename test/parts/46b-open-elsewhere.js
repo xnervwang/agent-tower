@@ -22,7 +22,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['openHere'], listConversations: async () => [],
       reveal: async (id) => { revealed.push(id); return false; }, openHere: async (id, row) => { here.push([id, row.title]); return true; } });
     await wait(60);
-    await b.control.state.handlers['agentPlus.openConversation']({ sourceId: 'codex', sessionId: S, title: 'Galaxy', cwd: '/w' });
+    await b.control.state.handlers['agentTower.openConversation']({ sourceId: 'codex', sessionId: S, title: 'Galaxy', cwd: '/w' });
     for (let i = 0; i < 100 && !here.length; i++) await wait(20);
     eq([revealed, b.control.state.said.filter((m) => /not open in any/.test(m.message)).map((m) => [m.message, m.buttons]), here],
       [[S], [['"Galaxy" is not open in any VS Code window on this machine.', ['Open it here']]], [[S, 'Galaxy']]],

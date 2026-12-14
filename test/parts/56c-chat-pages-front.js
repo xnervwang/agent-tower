@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Agent Plus's chat pages show a Claude Code conversation in this window while Claude Code Plus keeps the claude-code
+ * Agent Tower's chat pages show a Claude Code conversation in this window while Claude Code Plus keeps the claude-code
  * source, whose own members know nothing of those tabs. The core reads the source together with the part the pages
  * offered under its id (src/chat-pages.js): a chat tab of that conversation is the one in front, its plan is read
  * through the source's planPath, the conversation is open in this window's lists, and bringing it forward, sending it a
@@ -108,13 +108,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     control.fireTabs();
     await wait(30);
     eq(said().slice(-1), ['claude-code C'], 'a chat tab of the conversation is in front, under the source Claude Code Plus registered');
-    await control.state.handlers['agentPlus.refreshWorkPlan']();
+    await control.state.handlers['agentTower.refreshWorkPlan']();
     await wait(20);
-    const view = control.state.views['agentPlus.workPlan'];
+    const view = control.state.views['agentTower.workPlan'];
     const shown = view.provider.shown();
     eq([shown && shown.nodes && shown.nodes[0] && shown.nodes[0].title, view.description], ['Write the tests', 'Claude Code'],
       'the Work plan view shows that conversation\'s plan, read through the source\'s planPath');
-    const conv = control.state.views['agentPlus.conversations'].provider;
+    const conv = control.state.views['agentTower.conversations'].provider;
     const rows = conv.getChildren().filter((e) => e.kind === 'conversation').map((e) => conv.getTreeItem(e));
     eq(rows.map((r) => r.id), ['conversations/claude-code/C'], 'the Conversations view lists it as running in this window');
     const all = await (async () => { for (let i = 0; i < 40; i++) { const l = b.api.allConversations(); if (l.some((c) => c.sessionId === 'C')) return l; await wait(25); } return b.api.allConversations(); })();

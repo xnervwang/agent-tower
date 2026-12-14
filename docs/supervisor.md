@@ -4,13 +4,13 @@ You can use a supervisor conversation to read other conversations' work plans an
 
 ## Find the panel
 
-Look for "Supervisor" in its own container in VS Code's bottom panel, beside "Problems", "Output" and "Terminal". The panel shows the conversation you have in front in Agent Plus's "Work plan" view. This can be a Claude Code, Codex or OpenCode conversation.
+Look for "Supervisor" in its own container in VS Code's bottom panel, beside "Problems", "Output" and "Terminal". The panel shows the conversation you have in front in Agent Tower's "Work plan" view. This can be a Claude Code, Codex or OpenCode conversation.
 
 ## See which extension keeps your supervisors
 
-A machine-wide switch record identifies the extension that keeps your supervisors. While Claude Code Plus keeps them, you use [Claude Code Plus's Supervisor panel](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md); the Agent Plus panel does not appear.
+A machine-wide switch record identifies the extension that keeps your supervisors. While Claude Code Plus keeps them, you use [Claude Code Plus's Supervisor panel](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md); the Agent Tower panel does not appear.
 
-With `agentPlus.takeOverFromPlusExtensions` on, Agent Plus takes over the supervisors once it has taken over Claude Code's work plan plugin from Claude Code Plus; with it off (the default), Agent Plus leaves them with Claude Code Plus. Where Claude Code Plus has no part in them, neither installed nor with its list on disk, there is nothing to take over and Agent Plus keeps the supervisors either way. It moves the list of who manages whom and the supervisor records from Claude Code Plus's plugin data folder into `~/.agent-work-plan/supervisors/`. If the move stops partway through, Agent Plus runs it again with the same result. Until the takeover, and while the setting is on, Agent Plus copies the list and records aside every 10 minutes because Claude Code deletes a plugin's data folder when you uninstall the plugin.
+With `agentTower.takeOverFromPlusExtensions` on, Agent Tower takes over the supervisors once it has taken over Claude Code's work plan plugin from Claude Code Plus; with it off (the default), Agent Tower leaves them with Claude Code Plus. Where Claude Code Plus has no part in them, neither installed nor with its list on disk, there is nothing to take over and Agent Tower keeps the supervisors either way. It moves the list of who manages whom and the supervisor records from Claude Code Plus's plugin data folder into `~/.agent-work-plan/supervisors/`. If the move stops partway through, Agent Tower runs it again with the same result. Until the takeover, and while the setting is on, Agent Tower copies the list and records aside every 10 minutes because Claude Code deletes a plugin's data folder when you uninstall the plugin.
 
 ## Make a conversation a supervisor
 
@@ -50,7 +50,7 @@ For a change to the supervisor's own list, a model change or a rename you asked 
 
 ## Supervisors in the background
 
-`agentPlus.chat.runInBackground` is on by default. Only OpenCode conversations run in the background process. Claude Code and Codex run in the VS Code window. With the setting on and only OpenCode conversations on this machine, the background process handles supervisors' requests, sends notices and passes messages. Even with all windows closed, a supervisor woken by a timer can pass messages to conversations it leads. It gets notices whether or not a window shows it.
+`agentTower.chat.runInBackground` is on by default. Only OpenCode conversations run in the background process. Claude Code and Codex run in the VS Code window. With the setting on and only OpenCode conversations on this machine, the background process handles supervisors' requests, sends notices and passes messages. Even with all windows closed, a supervisor woken by a timer can pass messages to conversations it leads. It gets notices whether or not a window shows it.
 
 A VS Code window asks the background process to take over. It checks when its conversation list changes and every 30 seconds. It asks for control back if you turn the setting off or another agent's conversation appears. Only one side handles requests at a time. If the background process stops, windows take over. Windows keep the Supervisor panel and pass your ticks and switches to the background process.
 
@@ -68,9 +68,9 @@ Your supervisor receives notices only while it is open in a VS Code window unles
 
 ## Limits
 
-To move conversations from one supervisor to another, you must untick them in one supervisor's panel and tick them in the other's, because Agent Plus cannot move them at a supervisor's request. While Agent Plus keeps the supervisors, a supervisor cannot suggest a draft answer or archive conversations.
+To move conversations from one supervisor to another, you must untick them in one supervisor's panel and tick them in the other's, because Agent Tower cannot move them at a supervisor's request. While Agent Tower keeps the supervisors, a supervisor cannot suggest a draft answer or archive conversations.
 
-When VS Code windows carry out requests, a supervisor can open a new conversation only in the VS Code window that shows the supervisor, and only if that window's first folder is the folder requested. In that case Agent Plus carries out requests only while the supervisor is open in a VS Code window; for requests that the background process carries out, see [Supervisors in the background](#supervisors-in-the-background).
+When VS Code windows carry out requests, a supervisor can open a new conversation only in the VS Code window that shows the supervisor, and only if that window's first folder is the folder requested. In that case Agent Tower carries out requests only while the supervisor is open in a VS Code window; for requests that the background process carries out, see [Supervisors in the background](#supervisors-in-the-background).
 
 ## See also
 

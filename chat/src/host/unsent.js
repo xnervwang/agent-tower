@@ -6,7 +6,7 @@
 /*
  * The messages each conversation still held for OpenCode when this window closed: those queued behind a running turn,
  * and the running turn's own message when OpenCode had not started that turn. A supervisor's message, a hand-off or
- * another conversation's message among them was already reported to Agent Plus as submitted, so reloading the window
+ * another conversation's message among them was already reported to Agent Tower as submitted, so reloading the window
  * would otherwise drop it without anyone knowing. A conversation's messages are kept in <store>/<id>.json in this
  * extension's global storage until the conversation opens again and that window sends them. Ones kept longer than
  * KEEP_MS are not sent: a reload reopens a conversation within seconds, and a message from long ago may not fit what

@@ -574,7 +574,7 @@ test("the selection is the last one made in a file editor still shown; the track
   assert.equal(onSel, null, 'let go with the last listener');
 });
 
-test('a conversation waiting on a question says so to the session list and Agent Plus', () => {
+test('a conversation waiting on a question says so to the session list and Agent Tower', () => {
   const listeners = new Set();
   const conv = { id: 'ses_a', on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); }, status: 'idle', dispose() {} };
   const manager = createSessionManager({ makeConversation: () => conv });
@@ -609,7 +609,7 @@ test('while a reply streams, the code block it is still writing stays plain unti
   assert.equal(P.openFence('inline ```code``` here'), false);
   assert.equal(P.openFence('    ```\nindented code'), false, 'four spaces make an indented block, not a fence');
   assert.equal(P.openFence('``` a`b\nnot a fence'), false, 'a backtick fence has no backtick after its mark');
-  /* The page's libraries are in Agent Plus's node_modules, beside chat/. */
+  /* The page's libraries are in Agent Tower's node_modules, beside chat/. */
   const HLJS = path.join(ROOT, '..', 'node_modules', '@highlightjs', 'cdn-assets', 'highlight.min.js');
   if (fs.existsSync(HLJS)) {
     const hljs = require(HLJS);

@@ -30,7 +30,7 @@ test('an OpenCode process\'s role comes from its subcommand, and a flag\'s value
 });
 
 function fakeProc(t, procs) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-proc-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-proc-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.writeFileSync(path.join(root, 'stat'), 'cpu  1 2 3\nbtime 1700000000\n');
   for (const p of procs) {
@@ -94,7 +94,7 @@ test('macOS: lsof is asked only for the folders of OpenCode processes not seen b
 });
 
 test('the stamp of the terminal interface\'s tabs changes when tabs.json is written', async (t) => {
-  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-tabs-'));
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-tabs-'));
   t.after(() => fs.rmSync(state, { recursive: true, force: true }));
   const e = createElsewhere({ platform: 'linux', proc: path.join(state, 'none'), stateDir: async () => state, active: async () => new Set(), memory: { get: () => ({}), set() {} }, ours: () => false });
   assert.equal(await e.tabsStamp(), '', 'no tabs yet');
@@ -115,7 +115,7 @@ test('Windows: Win32_Process gives the command line and start time, and no folde
 });
 
 function stateWithTabs(t, tabs) {
-  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-state-'));
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-state-'));
   t.after(() => fs.rmSync(state, { recursive: true, force: true }));
   fs.mkdirSync(path.join(state, 'latest', 'tui'), { recursive: true });
   /* As 2.4.1 wrote it. */

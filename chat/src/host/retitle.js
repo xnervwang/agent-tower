@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A conversation open in this window asks for a title of its own with the plugin's set_title tool, which writes a
- * request in <plans>/retitle/ and waits for the answer beside it (Agent Plus docs/protocol.md "Retitle requests"):
+ * request in <plans>/retitle/ and waits for the answer beside it (Agent Tower docs/protocol.md "Retitle requests"):
  *
  *   <key>.json          { format: 1, key, agent, sessionId, title, at, via, asked?, suggest? }, written by the plugin
  *   <key>.claimed       the request once a window has taken it, by renaming it

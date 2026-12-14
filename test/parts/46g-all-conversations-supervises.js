@@ -19,7 +19,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   const viewOptions = { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, openWaitMs: 100, attentionMs: 20, attentionWarmupMs: 0, attentionBatchMs: 10 };
   const until = async (fn) => { for (let i = 0; i < 100 && !fn(); i++) await wait(20); };
-  const b = boot(root, tmp, { viewOptions, config: { 'agentPlus.notifications.enabled': false } });
+  const b = boot(root, tmp, { viewOptions, config: { 'agentTower.notifications.enabled': false } });
   eq(['supervise', 'confirmRequest'].map((f) => b.api.features.includes(f)), [true, true], 'and so does the interface');
 
   const X1 = '0199aaaa-1111-7222-8333-444455556666', X2 = '0199bbbb-1111-7222-8333-444455556666';

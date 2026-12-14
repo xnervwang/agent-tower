@@ -4,18 +4,18 @@
 
 'use strict';
 /*
- * Supervisors across agents with an OpenCode conversation on one side (Agent Plus docs/protocol.md, "Supervisors in any
+ * Supervisors across agents with an OpenCode conversation on one side (Agent Tower docs/protocol.md, "Supervisors in any
  * agent"), in four pairings: an OpenCode supervisor of a Codex and of a Claude Code conversation, and a Codex and a
  * Claude Code supervisor of an OpenCode conversation. The OpenCode side is this extension's own code: its source with
  * the supervisor checks (src/host/supervise.js), its session manager, reply file and steward module, and the plugin's
  * supervise-tool.py with the shared Python it carries. Claude Code and Codex are stand-ins, each listing 'supervise'
  * and keeping a record of its conversations' supervise_* calls, which its madeRequest looks up field by field.
- * confirmRequest() is the real one, from Agent Plus's src/confirm-request.js. The test plays the Claude Code Plus
+ * confirmRequest() is the real one, from Agent Tower's src/confirm-request.js. The test plays the Claude Code Plus
  * window, which is not in this repository: it takes each request, asks the supervisor's agent through confirmRequest()
  * when the caller is not a Claude Code conversation (a Claude Code caller's transcript check is taken as passed), and
  * delivers the message with deliver().
  *
- * The core is the Agent Plus these pages are part of (the folder above chat/). The tests are skipped without Python 3.
+ * The core is the Agent Tower these pages are part of (the folder above chat/). The tests are skipped without Python 3.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,7 +29,7 @@ const { claudeFolder } = require('../claude-folder');
 
 const { vscode } = fake.create();
 fake.install(vscode);
-const ap = require('../../src/host/agentplus-source');
+const ap = require('../../src/host/agenttower-source');
 const { createSuperviseChecks, CALL_BEFORE_MS } = require('../../src/host/supervise');
 const { createSessionManager } = require('../../src/host/session-manager');
 const { createReplyFiles } = require('../../src/host/reply-file');
@@ -70,7 +70,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const split = (key) => { const i = key.indexOf(':'); return i < 0 ? ['claude-code', key] : [key.slice(0, i), key.slice(i + 1)]; };
 const settle = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/* A stand-in for Claude Code Plus's or Codex Plus's source, like those in Agent Plus's own cross-agent test. */
+/* A stand-in for Claude Code Plus's or Codex Plus's source, like those in Agent Tower's own cross-agent test. */
 function standIn(id, label, sessions) {
   const calls = [], typed = [];
   const via = id === 'claude-code' ? 'command' : 'tool';
@@ -114,14 +114,14 @@ function conversation(reply) {
 async function machine(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-sup-core-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const home = path.join(root, 'agent-plus');
+  const home = path.join(root, 'agent-tower');
   const plans = path.join(root, 'plans');
   const config = path.join(root, 'claude');
   const data = claudeFolder(config);
   const relayDir = path.join(data, 'relay');
   const codexPlans = path.join(root, 'codex-plans');
   for (const d of [home, plans, codexPlans]) fs.mkdirSync(d, { recursive: true });
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home, AGENT_PLUS_CHAT_HOME: root };
+  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home, AGENT_TOWER_CHAT_HOME: root };
   const planOf = (key) => (split(key)[0] === 'codex' ? path.join(codexPlans, `${split(key)[1]}.json`) : path.join(plans, `${split(key)[1]}.json`));
 
   /* Claude Code Plus's table: each supervisor leads the conversations of its pairings. */
@@ -154,7 +154,7 @@ async function machine(t) {
   const replies = createReplyFiles({ dir: () => plans });
   for (const id of Object.keys(convs)) { await manager.open(id); checks.track(id, convs[id]); replies.track(id, convs[id], []); }
   const state = { bypass: false };
-  const oc = ap.createAgentPlusSource({
+  const oc = ap.createAgentTowerSource({
     manager, planDir: () => plans, reveal: async () => true, openHere: async () => true, trusted: () => true,
     deliver: (id, text) => convs[id].send(text),
     messages: { madeRequest: async () => false, bypasses: () => state.bypass, draft: async () => ({ outcome: 'drafted' }) },
@@ -169,7 +169,7 @@ async function machine(t) {
   let n = 0;
   const deliver = ({ sourceId, sessionId, text }) => registry.get(sourceId).deliverAnswer(sessionId, text, { deliveryId: `d${++n}` });
 
-  /* stewardsOf() as Agent Plus gives it to this extension's steward module, read from Claude Code Plus's table. */
+  /* stewardsOf() as Agent Tower gives it to this extension's steward module, read from Claude Code Plus's table. */
   const stewardsOf = (sourceId, sessionId) => {
     const key = sourceId === 'claude-code' ? sessionId : `${sourceId}:${sessionId}`;
     const lead = (table.leads[key] || {}).lead;
@@ -345,7 +345,7 @@ for (const c of CELLS.filter((x) => x.sup !== OC_KEY)) {
     const result = JSON.parse(fs.readFileSync(path.join(m.plans, `${sid}.handoff-aaaaaaaa1111.result.json`), 'utf8'));
     const typed = (supSource === 'codex' ? m.codex : m.cc).typed;
     assert.deepEqual([result.outcome, typed.length, typed[0][0]], ['submitted', 1, supSession]);
-    assert.ok(typed[0][1].startsWith(`Handoff from "${c.title}" (${c.key}), passed on by Agent Plus. It is not a message from the user`));
+    assert.ok(typed[0][1].startsWith(`Handoff from "${c.title}" (${c.key}), passed on by Agent Tower. It is not a message from the user`));
     assert.ok(typed[0][1].endsWith('\nThis belongs to the release work.'));
   });
 

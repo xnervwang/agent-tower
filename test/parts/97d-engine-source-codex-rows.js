@@ -8,7 +8,7 @@
  * its listed rows, through the backend's normalisation (chat/src/host/backend.js normInfo): a goal as a badge with
  * Pause, Resume and Clear Goal, the places it is open elsewhere, sub-agents and background runs, other worktrees, the
  * agent's own unread mark; and what the source hands the engine back: read marks, the import of Codex's own list, what
- * a deletion removes, with the plan files it then deletes, and the goal commands of the command palette. Against stand-ins for VS Code, Agent Plus, the
+ * a deletion removes, with the plan files it then deletes, and the goal commands of the command palette. Against stand-ins for VS Code, Agent Tower, the
  * engine module and the session manager.
  */
 const fs = require('fs');
@@ -212,10 +212,10 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   fs.mkdirSync(planDir, { recursive: true });
   const sides = ['.json', '.wakeup', '.woke', '.model.json', '.title.json'];
   for (const id of [PAUSED, DONE, ACTIVE]) for (const s of sides) fs.writeFileSync(path.join(planDir, `${id}${s}`), '{}');
-  deleteError = Object.assign(new EngineError('elsewhere', 'Not deleted: it is still held by Agent Plus in another window, which lets go within about a minute. Try again then.'),
+  deleteError = Object.assign(new EngineError('elsewhere', 'Not deleted: it is still held by Agent Tower in another window, which lets go within about a minute. Try again then.'),
     { engine: 'codex', retryable: true });
   eq((await codex.runSessionAction('delete', [PAUSED], {})).results[0],
-    { sessionId: PAUSED, outcome: 'refused', reason: 'Not deleted: it is still held by Agent Plus in another window, which lets go within about a minute. Try again then.' },
+    { sessionId: PAUSED, outcome: 'refused', reason: 'Not deleted: it is still held by Agent Tower in another window, which lets go within about a minute. Try again then.' },
     'a delete the engine refuses because another process holds the conversation is refused, not failed');
   eq(sides.filter((s) => !fs.existsSync(path.join(planDir, `${PAUSED}${s}`))), [], 'and its plan and wake-up stay');
   deleteError = null;
@@ -264,9 +264,9 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     for (const fn of [...usedFns]) fn();
     await new Promise((r) => setImmediate(r));
     const want = {
-      text: 'Codex was not found. Install OpenAI\'s Codex extension, or codex with npm install -g @openai/codex, or set the program to start in agentPlus.chat.codex.channels.',
+      text: 'Codex was not found. Install OpenAI\'s Codex extension, or codex with npm install -g @openai/codex, or set the program to start in agentTower.chat.codex.channels.',
       actions: [{ label: 'Show Codex Extension', command: 'extension.open', arguments: ['openai.chatgpt'] },
-        { label: 'Open Settings', command: 'workbench.action.openSettings', arguments: ['agentPlus.chat.codex.channels'] }],
+        { label: 'Open Settings', command: 'workbench.action.openSettings', arguments: ['agentTower.chat.codex.channels'] }],
     };
     eq([cx.sessionsNotice(), told], [want, 1],
       'once one has been, the list says Codex was not found and how to install it, with buttons for Codex\'s extension and the channels setting');
@@ -288,11 +288,11 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
 
   /* ── the commands in the manifest ── */
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const cmds = ['pause', 'resume', 'clear'].map((a) => pkg.contributes.commands.find((c) => c.command === `agentPlus.chat.${a}Goal`) || {});
-  eq(cmds.map((c) => [c.title, c.category]), [['Pause Goal', 'Agent Plus'], ['Resume Goal', 'Agent Plus'], ['Clear Goal', 'Agent Plus']],
-    'Pause Goal, Resume Goal and Clear Goal are commands of Agent Plus');
-  eq(['pause', 'resume', 'clear'].map((a) => ((pkg.contributes.menus.commandPalette || []).find((m) => m.command === `agentPlus.chat.${a}Goal`) || {}).when),
-    Array(3).fill('activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted'), 'shown in the command palette for a chat tab in front, in a trusted workspace');
+  const cmds = ['pause', 'resume', 'clear'].map((a) => pkg.contributes.commands.find((c) => c.command === `agentTower.chat.${a}Goal`) || {});
+  eq(cmds.map((c) => [c.title, c.category]), [['Pause Goal', 'Agent Tower'], ['Resume Goal', 'Agent Tower'], ['Clear Goal', 'Agent Tower']],
+    'Pause Goal, Resume Goal and Clear Goal are commands of Agent Tower');
+  eq(['pause', 'resume', 'clear'].map((a) => ((pkg.contributes.menus.commandPalette || []).find((m) => m.command === `agentTower.chat.${a}Goal`) || {}).when),
+    Array(3).fill('activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted'), 'shown in the command palette for a chat tab in front, in a trusted workspace');
 
   all.dispose();
   ok('the sources go with the registration');

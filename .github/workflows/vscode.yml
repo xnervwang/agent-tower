@@ -2,7 +2,7 @@
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
 
-# VS Code draws Agent Plus's views, notifications and status bar entries differently on Linux, macOS and Windows,
+# VS Code draws Agent Tower's views, notifications and status bar entries differently on Linux, macOS and Windows,
 # and check.yml runs on Linux only, with no window. This installs the newest VS Code on each of the three and runs
 # test/vscode/run.js there, with a stand-in agent in place of Codex Plus or Claude Code Plus. The chat job runs the
 # chat pages' window test, test/vscode/chat/run.js, on the same .vsix: on the VS Code version set in that script, with
@@ -68,7 +68,7 @@ jobs:
         os: ${{ fromJSON(inputs.os && inputs.os != 'all' && format('["{0}"]', inputs.os) || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     env:
-      AGENT_PLUS_UI_STEPS: ${{ inputs.steps }}
+      AGENT_TOWER_UI_STEPS: ${{ inputs.steps }}
     steps:
       # Some checks compare source text, so no CRLF on Windows.
       - run: git config --global core.autocrlf false
@@ -107,7 +107,7 @@ jobs:
     timeout-minutes: 40
     env:
       # The same pattern as the run job's; a pattern that names none of the chat's steps runs none of them.
-      AGENT_PLUS_CHAT_UI_STEPS: ${{ inputs.steps }}
+      AGENT_TOWER_CHAT_UI_STEPS: ${{ inputs.steps }}
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7

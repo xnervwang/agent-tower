@@ -34,7 +34,7 @@ function setup(start = T0) {
 }
 
 const WIDE = (w) => `the title is ${w} wide, over the limit of 32; shorten it. A CJK or full-width character or an emoji counts 2, any other character 1`;
-/* Agent Plus's own examples for the shared word list (its test/parts/89h-shared-title-rules.js). */
+/* Agent Tower's own examples for the shared word list (its test/parts/89h-shared-title-rules.js). */
 const STALE = ['Release 2026-11-30', '修复构建 2026/1/5', '修复2026-11-30', '11月30日发布', '2026年11月计划', 'Notes for Nov 30', 'Plan 3rd March',
   'Parser rewrite 50%', 'Indexer ９０％', 'WIP parser', 'Parser (done)', '【进行中】修复构建', '修复构建（已完成）', 'Fix the build - done',
   'Done: fix build', 'Fix build — finished', '修复构建：已完成', 'Parser rewrite | in progress', '[completed] Parser', 'Parser (3/5)',

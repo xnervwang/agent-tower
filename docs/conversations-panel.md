@@ -16,7 +16,7 @@ The conversation in front comes first even if it's stopped. The other running co
 
 ### What a row shows
 
-Each conversation has the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. If agents of more than one extension run in this window, the dot sits on the agent's logo. Beside the title come `N questions`, `N open` for its open rows and `N in a state this version does not know` for rows whose state this version of Agent Plus does not know, then the conversation's state. A conversation without a plan shows `no work plan` at the end instead of `N open`. An envelope at the end of the row means you have an unread reply.
+Each conversation has the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. If agents of more than one extension run in this window, the dot sits on the agent's logo. Beside the title come `N questions`, `N open` for its open rows and `N in a state this version does not know` for rows whose state this version of Agent Tower does not know, then the conversation's state. A conversation without a plan shows `no work plan` at the end instead of `N open`. An envelope at the end of the row means you have an unread reply.
 
 Hover over a conversation to see its agent, its folder and what it's doing: `Running a turn`, `Turn over, only background work running`, `Waiting for you` or `Stopped`.
 
@@ -124,7 +124,7 @@ The answer box and **Send** are disabled, and the view refuses suggested answers
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentPlus.conversationsView` | `true` | Shows the Conversations and Answer views. Off hides both, and the status bar entry then [shows only while a conversation needs you](notifications.md#see-which-conversations-need-you) |
+| `agentTower.conversationsView` | `true` | Shows the Conversations and Answer views. Off hides both, and the status bar entry then [shows only while a conversation needs you](notifications.md#see-which-conversations-need-you) |
 
 ## Limits
 

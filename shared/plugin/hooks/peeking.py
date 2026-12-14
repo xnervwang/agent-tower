@@ -1,9 +1,9 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/peeking.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/peeking.py; sync-shared.js copies it, so edit it there.
 
-"""A supervisor's look at one conversation (Agent Plus's docs/protocol.md, "Shared functions"), for a supervisor of any
+"""A supervisor's look at one conversation (Agent Tower's docs/protocol.md, "Shared functions"), for a supervisor of any
 agent: steward-peek.py prints what peek() gives, and the supervise_peek tool of Codex Plus and OpenCode Agent Plus
 returns it.
 
@@ -12,14 +12,14 @@ peek(caller, key) gives the conversation's title and who set it, from the title 
 user, and the text it wrote after the user's last message, without tool calls, tool output or thinking. With `said`, it
 gives the user's latest messages in that conversation instead, oldest first, each with its time: what was typed into it,
 also while a turn ran, and not messages from other sessions or notices, nor a message another conversation sent through
-Agent Plus, whose first line says so (messaging.is_message). A message a supervisor sent there is marked with the
+Agent Tower, whose first line says so (messaging.is_message). A message a supervisor sent there is marked with the
 supervisor's name: one sent for the user, whose first line Claude Code Plus writes (supervisor_line.py), and a lead's
 hand-over note or a new lead's first message (LEAD_LINE). A supervisor checks a handoff against them. Nothing is
 written.
 
 A Claude Code conversation's state comes from Claude Code's session records and the rest from its transcript. For
 another agent's conversation, whose key is "<source id>:<session id>" (steward_table.py), the state comes from Agent
-Plus's attention files (agent_states.py) and the plan from the path the Supervisor panel recorded in stewards.json. The
+Tower's attention files (agent_states.py) and the plan from the path the Supervisor panel recorded in stewards.json. The
 latest reply and the user's messages come from <session id>.reply.json, which its agent writes beside that plan at the
 end of each turn: { format, at, lastUserAt, said: [{ text, at }], reply }, cut to the limits below already. It is read
 there whether or not the plan has been written yet; only the recorded path counts.

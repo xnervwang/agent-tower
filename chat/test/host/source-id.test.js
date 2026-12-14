@@ -19,9 +19,9 @@ const ids = require('../../src/shared/source-ids');
 const { supervisorsIn } = require('../../src/host/supervisor-marks');
 const workplan = require('../../src/workplan');
 
-const declared = (n) => ({ packageJSON: { agentPlus: { protocol: 1, sourceIds: n } } });
+const declared = (n) => ({ packageJSON: { agentTower: { protocol: 1, sourceIds: n } } });
 const extensions = (have) => ({ getExtension: (id) => have[id] || undefined });
-const ALL = { 'xnervwang.agent-plus': declared(2), 'xnervwang.claude-code-plus': declared(2), 'xnervwang.codex-plus': declared(2) };
+const ALL = { 'xnervwang.agent-tower': declared(2), 'xnervwang.claude-code-plus': declared(2), 'xnervwang.codex-plus': declared(2) };
 
 function withHome(fn) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-source-id-'));
@@ -45,24 +45,24 @@ test('with sourceIds 2 everywhere, decide() picks the new id and writes source-i
   assert.deepEqual(got, { id: 'opencode', waitsOn: [] });
   assert.equal(ownId.current(), 'opencode');
   assert.deepEqual(JSON.parse(fs.readFileSync(file(home), 'utf8')), { format: 1, opencode: 'opencode', at: 1234 });
-  assert.deepEqual(workplan.pluginEnv({ hooksDir: '/h', home: '/o' }).AGENT_PLUS_OPENCODE_ID, 'opencode',
+  assert.deepEqual(workplan.pluginEnv({ hooksDir: '/h', home: '/o' }).AGENT_TOWER_OPENCODE_ID, 'opencode',
     'pluginEnv() carries the id picked');
 }));
 
-test('a reader that is not installed does not hold the move back; Agent Plus must be there', () => withHome((home) => {
-  assert.deepEqual(ownId.decide(extensions({ 'xnervwang.agent-plus': declared(2) })), { id: 'opencode', waitsOn: [] });
+test('a reader that is not installed does not hold the move back; Agent Tower must be there', () => withHome((home) => {
+  assert.deepEqual(ownId.decide(extensions({ 'xnervwang.agent-tower': declared(2) })), { id: 'opencode', waitsOn: [] });
   ownId.reset();
   fs.rmSync(file(home));
-  assert.deepEqual(ownId.decide(extensions({})), { id: 'opencode-plus', waitsOn: ['xnervwang.agent-plus'] });
+  assert.deepEqual(ownId.decide(extensions({})), { id: 'opencode-plus', waitsOn: ['xnervwang.agent-tower'] });
   assert.equal(fs.existsSync(file(home)), false);
 }));
 
 test('a reader without the declaration, or with a smaller one, keeps the earlier id and leaves the file alone', () => withHome((home) => {
-  const older = { ...ALL, 'xnervwang.codex-plus': { packageJSON: { agentPlus: { protocol: 1 } } }, 'xnervwang.claude-code-plus': declared(1) };
+  const older = { ...ALL, 'xnervwang.codex-plus': { packageJSON: { agentTower: { protocol: 1 } } }, 'xnervwang.claude-code-plus': declared(1) };
   assert.deepEqual(ownId.decide(extensions(older)), { id: 'opencode-plus', waitsOn: ['xnervwang.claude-code-plus', 'xnervwang.codex-plus'] });
   assert.equal(ownId.current(), 'opencode-plus');
   assert.equal(fs.existsSync(file(home)), false);
-  assert.equal(workplan.pluginEnv({ hooksDir: '/h', home: '/o' }).AGENT_PLUS_OPENCODE_ID, 'opencode-plus');
+  assert.equal(workplan.pluginEnv({ hooksDir: '/h', home: '/o' }).AGENT_TOWER_OPENCODE_ID, 'opencode-plus');
 }));
 
 test('a later window that keeps the earlier id leaves source-ids.json naming the new one', () => withHome((home) => {
@@ -90,7 +90,7 @@ test('each module that exports the id gives the one decide() picked', () => with
   const links = require('../../src/host/conversation-links');
   const model = require('../../src/host/model-file');
   const steward = require('../../src/host/steward');
-  const ap = require('../../src/host/agentplus-source');
+  const ap = require('../../src/host/agenttower-source');
   assert.deepEqual([planBar.SOURCE, links.SOURCE, model.AGENT, steward.SOURCE_ID, ap.ID], Array(5).fill('opencode-plus'));
   ownId.decide(extensions(ALL));
   assert.deepEqual([planBar.SOURCE, links.SOURCE, model.AGENT, steward.SOURCE_ID, ap.ID], Array(5).fill('opencode'));

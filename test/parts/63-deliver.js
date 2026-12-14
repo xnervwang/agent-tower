@@ -44,7 +44,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       deliverAnswer: async (id, text, opts) => { got.push([id, text, opts && opts.deliveryId]); return next; } });
     await wait(60);
     const r = await within(b.api.deliver({ sourceId: 'opencode-plus', sessionId: 'ses_A', text: 'Please rebase on main.' }));
-    const view = b.control.state.webviews['agentPlus.answer'];
+    const view = b.control.state.webviews['agentTower.answer'];
     eq([r, Object.isFrozen(r), got.map((g) => [g[0], g[1]]), /^[0-9a-z]+-[0-9a-f]{8}$/.test(got[0] && got[0][2]), files(b.dir), view.states.size,
       b.control.state.clipboard, b.views()._parts.deliveries()],
       [{ outcome: 'submitted', reason: '' }, true, [['ses_A', 'Please rebase on main.']], true, [], 0, '', 0],
@@ -100,7 +100,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const recall = c.recall.bind(c);
     c.recall = (keep) => { recalls++; return recall(keep); };
     const pending = b.api.deliver({ sourceId: 'opencode-plus', sessionId: 'ses_C', text: 'After the refresh.' });
-    await b.control.state.handlers['agentPlus.refreshWorkPlan']();
+    await b.control.state.handlers['agentTower.refreshWorkPlan']();
     await until(() => recalls > 0);
     const kept = files(b.dir).filter((n) => n.endsWith('.json')).length;
     const late = elsewhere(b.dir, { canDeliver: (id) => id === 'ses_C', deliverAnswer: async () => ({ outcome: 'submitted' }) });
@@ -149,11 +149,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       listConversations: async () => [{ sessionId: 'S', title: 'Task', cwd: ws, state: 'idle' }],
       canDeliver: () => false, deliverAnswer: async () => ({ outcome: 'submitted' }) });
     await wait(80);
-    const conv = b.control.state.views['agentPlus.conversations'].provider;
+    const conv = b.control.state.views['agentTower.conversations'].provider;
     const row = conv.getChildren().find((e) => e.kind === 'conversation');
     const question = conv.getTreeItem(conv.getChildren(row)[0]).command.arguments[0];
-    await b.control.state.handlers['agentPlus.answerQuestion'](question);
-    const view = b.control.state.webviews['agentPlus.answer'];
+    await b.control.state.handlers['agentTower.answerQuestion'](question);
+    const view = b.control.state.webviews['agentTower.answer'];
     const key = view.current.key;
     view.receive({ type: 'send', key, text: 'Yes, merge.' });
     await wait(40);
@@ -173,7 +173,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await wait(60);
     const r = await within(b.api.deliver({ sourceId: 'opencode-plus', sessionId: 'ses_A', text: 'hi' }));
     eq([r, asked, files(b.dir), b.api.planPathOf('opencode-plus', 'ses_A')],
-      [{ outcome: 'notReceived', reason: 'Agent Plus sends nothing in Restricted Mode' }, 0, [], path.join(plans, 'ses_A.json')],
+      [{ outcome: 'notReceived', reason: 'Agent Tower sends nothing in Restricted Mode' }, 0, [], path.join(plans, 'ses_A.json')],
       'in Restricted Mode deliver() sends nothing and says why, and planPathOf() still answers');
     b.close();
   }

@@ -6,7 +6,7 @@
 /*
  * The shared scripts a Claude Code conversation runs from its Bash tool to send a message to another conversation
  * (message.py send) or to act as a supervisor (steward-relay.py), read back from the command it ran. src/host/messages.js
- * and src/host/supervise.js confirm such a conversation's requests (Agent Plus's docs/protocol.md, "Messages between
+ * and src/host/supervise.js confirm such a conversation's requests (Agent Tower's docs/protocol.md, "Messages between
  * conversations" and "Supervisor request kinds") with what this finds: the request's fields as the script would have
  * written them, computed from the command line and its here-document the way the script reads its arguments and
  * standard input.
