@@ -480,6 +480,12 @@ function start(context, log, gate, channel, core) {
     channels: createChannels({ vscode, section: brand.prefix, engine: { id: 'codex', label: 'Codex' }, log }).channels });
   subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }));
   codexPlan.start().catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
+  /* A minute after the start, the plans of Codex conversations that no longer exist go (src/host/plan-sweep.js). */
+  const codexAgent = engineAgents.AGENTS.find((a) => a.engine === 'codex');
+  const planSweep = require('./src/host/plan-sweep').createPlanSweep({ planDir: () => engineAgents.planDirFor(codexAgent),
+    codexHome: () => codexAgent.home(process.env, os.homedir()), trusted: () => vscode.workspace.isTrusted !== false, log });
+  subs.push(planSweep);
+  planSweep.start();
   /* For OpenCode's plugin, for Claude Code's (claudePlan) and for Codex's in its plan folder while these pages keep its
      source and its home folder exists (Codex Plus writes its own otherwise). Codex's plan folder is written only with
      the take-over on (src/take-over.js), as Claude Code's is. */
