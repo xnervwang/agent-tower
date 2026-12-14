@@ -58,6 +58,11 @@
  * them with it. abort() stops the turn and leaves them running, as Codex's panel does; with no turn running it stops
  * them all.
  *
+ * While the turn runs, a `runningInTurn` event counts its unified exec commands (items of source unifiedExecStartup)
+ * started and not completed, each time that number changes, and gives 0 just before its turnEnd: no row is drawn for
+ * it, and the background pill adds it to the terminals it counts. The commands its sub-agents run are `background`
+ * events from their start (subagent-work.js), so they are not in it.
+ *
  * sendNotice(text) starts a turn the user did not ask for, to tell the model something an extension saw, such as a
  * detached command's end (src/engines/codex/background.js): its text is a `synthetic` userMessage that comes before the
  * turnStart, which is `unsolicited`, live and when the conversation is replayed. The page draws a turn that a message
@@ -378,6 +383,14 @@ function createConversation(opts) {
   const commands = new Map();
   const left = new Map();
   const gone = new Set();
+  /* The running turn's unified exec commands as the last runningInTurn event counted them. */
+  let inTurnSaid = 0;
+  function noteInTurn() {
+    const count = [...commands.values()].filter((c) => c.unified).length;
+    if (count === inTurnSaid) return;
+    inTurnSaid = count;
+    emit({ type: 'runningInTurn', count, at: now() });
+  }
   const noteGone = (key) => {
     gone.delete(key);
     gone.add(key);
@@ -542,6 +555,7 @@ function createConversation(opts) {
          stops them all. */
       const still = [...commands.values()];
       commands.clear();
+      noteInTurn();
       if (!server.exited) for (const c of still) { left.set(c.id, c); emit(backgroundEvent(c, 'running')); }
       emit(ev);
       const done = waiters;
@@ -661,9 +675,10 @@ function createConversation(opts) {
   function noteCommand(method, p) {
     const item = p.item || {};
     const key = String(item.id || '');
-    if (method === 'item/completed') { commands.delete(key); noteGone(key); return; }
+    if (method === 'item/completed') { commands.delete(key); noteGone(key); noteInTurn(); return; }
     commands.set(key, { id: key, title: scriptOf(item.command), processId: String(item.processId || ''), cwd: String(item.cwd || ''),
-      startedMs: posMs(p.startedAtMs) || posMs(item.startedAtMs) || now(), pid: 0 });
+      startedMs: posMs(p.startedAtMs) || posMs(item.startedAtMs) || now(), pid: 0, unified: item.source === 'unifiedExecStartup' });
+    noteInTurn();
   }
 
   /* A question Codex answers by itself when nobody does (blocking false) leaves the conversation working. */

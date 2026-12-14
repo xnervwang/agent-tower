@@ -454,6 +454,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   let pendingKey = null;
   let seeded = false;
   let turn = null;
+  /* The model the program was switched to (switchedTo()) since an init last named one, '' for none: the model of the
+     turn it begins next, which a scheduled prompt begins before that turn's init comes. */
+  let switched = '';
   /* When the program said it starts a turn of its own while none ran; 0 when it has not. */
   let opening = 0;
   /* The model call in progress, by its message's id, and whether the program streams its calls: a call begins at its
@@ -521,6 +524,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     lastText.clear();
     callKey = '';
     turn = { id: newTurnId(), interrupted: false };
+    if (switched) { state.model = switched; switched = ''; }
     const from = unsolicited && opening && opening < at ? opening : at;
     opening = 0;
     const own = unsolicited && !origin && notices.some((n) => !n.during);
@@ -819,7 +823,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (!turn && !opening && (s === 'init' || (s === 'status' && msg.status === 'requesting'))) opening = at;
     if (s === 'init') {
       if (typeof msg.session_id === 'string') state.sessionId = msg.session_id;
-      if (typeof msg.model === 'string') state.model = msg.model;
+      if (typeof msg.model === 'string') { state.model = msg.model; switched = ''; }
       if (Array.isArray(msg.tools)) state.tools = msg.tools.slice();
       if (typeof msg.cwd === 'string') state.cwd = msg.cwd;
       if (!seeded && state.cwd && state.sessionId && typeof durable === 'function') {
@@ -867,6 +871,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     startTurn(turnId) { turn = { id: turnId, interrupted: false }; opening = 0; callKey = ''; lastText.clear(); },
     /* Marks the turn as stopped from here, so that its end is reported as aborted whatever the program says. */
     interrupted() { if (turn) turn.interrupted = true; },
+    /* The program runs `model` from its next turn on (a set_model request, a /model message): a turn it begins before
+       that turn's init names it, as a turn on that model; a turn that runs keeps its own. */
+    switchedTo(model) { switched = typeof model === 'string' ? model : ''; },
     get turnId() { return turn ? turn.id : ''; },
     feed(msg) {
       const out = [];

@@ -100,10 +100,30 @@ function keep(dir, id, f, { max = MAX_REPLIES, maxFiles = MAX_FILES } = {}) {
 const figuresOf = (r) => ({ contextUsed: r[1], contextWindow: r[2], costUsd: r[3], turnCostUsd: r[4] });
 
 /*
+ * Gives conversation `to` the replies of conversation `from` that `rows` (a Map of uuid to uuid) maps, under their new
+ * uuids, after the ones it has; whether its file was written.
+ */
+function copy(dir, from, to, rows, { max = MAX_REPLIES, maxFiles = MAX_FILES } = {}) {
+  const file = fileOf(dir, to);
+  if (!file || !(rows instanceof Map)) return false;
+  const lower = new Map([...rows].map(([k, v]) => [String(k).toLowerCase(), String(v).toLowerCase()]));
+  const moved = read(fileOf(dir, from)).filter((r) => lower.has(r[0])).map((r) => [lower.get(r[0]), ...r.slice(1)]).filter((r) => ID.test(r[0]));
+  if (!moved.length) return false;
+  const existed = fs.existsSync(file);
+  const all = new Map(read(file).map((r) => [r[0], r]));
+  for (const r of moved) all.set(r[0], r);
+  fs.mkdirSync(dir, { recursive: true });
+  writeAtomic(file, JSON.stringify({ v: 1, replies: [...all.values()].slice(-Math.max(1, max)) }));
+  if (!existed) prune(dir, maxFiles, file);
+  return true;
+}
+
+/*
  * The engine's store, its files in `dir` ('' keeps nothing):
  *   of(ids)          the replies kept for the conversations `ids`, a Map of uuid to { contextUsed, contextWindow,
  *                    costUsd, turnCostUsd }, each null when not kept
  *   keep(id, f)      keeps reply f, { id: uuid, contextUsed, contextWindow, costUsd, turnCostUsd }, for conversation id
+ *   copy(from, to, rows)   gives a copy `to` the replies of `from` it holds, `rows` mapping their uuids to the copy's
  *   forget(id)       deletes conversation id's file
  *   measure(id)      { path, files: 1, bytes } for its file, null when it has none
  */
@@ -116,6 +136,7 @@ function create({ dir = '', log = () => {} } = {}) {
       return out;
     },
     keep(id, f) { try { return keep(dir, id, f); } catch (e) { say(e); return false; } },
+    copy(from, to, rows) { try { return copy(dir, from, to, rows); } catch (e) { say(e); return false; } },
     forget(id) {
       const file = fileOf(dir, id);
       if (!file) return;
@@ -129,4 +150,4 @@ function create({ dir = '', log = () => {} } = {}) {
   };
 }
 
-module.exports = { create, read, keep, prune, rowOf, fileOf, DIR, MAX_REPLIES, MAX_FILES };
+module.exports = { create, read, keep, copy, prune, rowOf, fileOf, DIR, MAX_REPLIES, MAX_FILES };

@@ -5,9 +5,10 @@
 'use strict';
 /*
  * Copies of a Claude Code conversation (src/engines/claude/ forkSession, forkBefore) made while the original's program
- * runs and goes on: the copy holds the original as it was when it was made, starts a program of its own on its first
- * message, and the original's later turns are neither shown in it nor copied into it. Run against a stand-in program
- * (forkingProgram below) that keeps transcripts as Claude Code 2.1.346 does, with made-up ids.
+ * runs and goes on: the copy has a transcript of its own from the start, holding the original as it was when it was
+ * made, its program resumes it on its first message, and the original's later turns are neither shown in it nor copied
+ * into it. Run against a stand-in program (forkingProgram below) that keeps transcripts as Claude Code 2.1.346 does,
+ * with made-up ids.
  */
 const fs = require('fs');
 const path = require('path');
@@ -43,7 +44,7 @@ function forkingProgram() {
   let chain = resume ? read(resume) : [];
   if (at) { const i = chain.findIndex((r) => r.uuid === at); if (i >= 0) chain = chain.slice(0, i + 1); }
   let copied = !fork;
-  let last = chain.length ? chain[chain.length - 1].uuid : null;
+  let last = (chain.filter((r) => r.type === 'user' || r.type === 'assistant').pop() || {}).uuid || null;
   const write = (r) => fs.appendFileSync(fileOf(sessionId), `${JSON.stringify({ ...r, sessionId })}\n`);
   if (process.env.FAKE_FORK_LOG) fs.appendFileSync(process.env.FAKE_FORK_LOG, `${JSON.stringify({ pid: process.pid, args })}\n`);
   if (process.env.FAKE_STDERR) process.stderr.write(process.env.FAKE_STDERR);
@@ -225,8 +226,11 @@ module.exports = async ({ eq, tmp, root }) => {
     const before = await shown(copy);
     const caught = await copy.catchUp();
     const info = (await copy.info()).filter((r) => r.label === 'Transcripts' || r.label === 'Process').map((r) => r.value);
-    eq([orig.running(), orig.pid() === origPid, before, caught, info, fs.existsSync(fileOf(copy.id))], [true, true, ['ONE'], 0, ['not running', 'none yet'], false],
-      'before its first message a copy shows the original as it was when the copy was made, not the turn the original\'s running program had after it, and has no transcript of its own');
+    const own = lines(copy.id).filter((r) => r.type === 'user' || r.type === 'assistant');
+    const from = lines(orig.id).filter((r) => r.type === 'user' || r.type === 'assistant').slice(0, 2).map((r) => r.uuid);
+    eq([orig.running(), orig.pid() === origPid, before, caught, info, own.map((r) => [r.type, r.forkedFrom.messageUuid]), own.every((r) => !from.includes(r.uuid) && r.sessionId === copy.id)],
+      [true, true, ['ONE'], 0, ['not running', proj], [['user', from[0]], ['assistant', from[1]]], true],
+    'a copy has a transcript of its own as soon as it is made, holding the original as it was then and not the turn the original\'s running program had after it, each record under a new uuid that names the one it was copied from');
 
     const n = starts().length;
     const shownFrom = seen.length;
@@ -234,16 +238,14 @@ module.exports = async ({ eq, tmp, root }) => {
     const s = starts().slice(n);
     const a = s.length ? s[0].args : [];
     const i = a.indexOf('--resume');
-    const at = (lines(orig.id).filter((r) => r.type === 'assistant')[0] || {}).uuid;
-    eq([end.reason, s.length, copy.pid() !== origPid && copy.pid() > 0, a.slice(i, i + 7)], ['endTurn', 1, true, ['--resume', orig.id, '--fork-session', '--session-id', copy.id, '--resume-session-at', at]],
-      'the copy\'s first message starts a program of its own, as a fork of the original under the copy\'s id that goes on from the record the original had last when the copy was made');
+    eq([end.reason, s.length, copy.pid() !== origPid && copy.pid() > 0, a.slice(i, i + 2), a.includes('--fork-session'), a.includes('--resume-session-at')], ['endTurn', 1, true, ['--resume', copy.id], false, false],
+      'the copy\'s first message starts a program of its own that resumes the copy\'s transcript');
     eq([typed(copy.id), typed(orig.id), seen.slice(shownFrom).filter((ev) => ev.type === 'userMessage').map((ev) => ev.text), orig.pid() === origPid, await shown(copy)],
       [['ONE', 'THREE'], ['ONE', 'TWO'], [], true, ['ONE', 'THREE']],
       'the copy\'s message goes to its own transcript and not to the original, whose program goes on; the original\'s later turn is not in the copy');
 
     /* A copy of a conversation rewound to before a message no message has followed yet */
     const twoId = (lines(orig.id).filter((r) => r.type === 'user')[1] || {}).uuid;
-    const twoParent = (lines(orig.id).filter((r) => r.type === 'user')[1] || {}).parentUuid;
     await engine.rewindStage(orig.id, twoId);
     await engine.rewindCommit(orig.id);
     await orig.stopped();
@@ -253,7 +255,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await withTimeout(back.send('FOUR'), 20000, 'the rewound copy\'s first message');
     const b = (starts().slice(m)[0] || { args: [] }).args;
     const j = b.indexOf('--resume');
-    eq([backShown, b.slice(j, j + 7), typed(back.id)], [['ONE'], ['--resume', orig.id, '--fork-session', '--session-id', back.id, '--resume-session-at', twoParent], ['ONE', 'FOUR']],
+    eq([backShown, b.slice(j, j + 2), b.includes('--resume-session-at'), typed(back.id)], [['ONE'], ['--resume', back.id], false, ['ONE', 'FOUR']],
       'a copy of a conversation rewound to before a message holds it as far as the rewind went back');
   } finally {
     await engine.dispose();
