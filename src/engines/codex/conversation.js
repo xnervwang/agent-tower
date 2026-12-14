@@ -72,6 +72,7 @@ const { mcpApprovalOf, urlRequestOf, createNudge } = require('./approvals');
 const review = require('./review-init');
 const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
+const { filesHead, mentionsOf } = require('./mapper');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
@@ -223,6 +224,8 @@ function extraOf(input) {
   const files = [];
   for (const c of Array.isArray(input) ? input : []) {
     if (!c || typeof c !== 'object') continue;
+    const named = c.type === 'text' ? mentionsOf(c.text) : null;
+    if (named) { files.push(...named.files.map((f) => ({ path: f.path, name: f.name, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine } : {}) }))); continue; }
     const m = c.type === 'image' && typeof c.url === 'string' ? /^data:([^;,]+);base64,(.*)$/s.exec(c.url) : null;
     if (m) images.push({ mediaType: m[1], data: m[2] });
     else if ((c.type === 'mention' || c.type === 'skill') && c.path) files.push({ path: String(c.path), ...(c.name ? { name: String(c.name) } : {}) });
@@ -679,19 +682,15 @@ function createConversation(opts) {
     return count;
   }
 
+  /* A message's words, with the files and selections that go with it listed before them as Codex's own panel lists
+     them (mapper.js filesHead): by name, path and lines, for Codex to read itself. A selection's own text does not go,
+     as it does not from Codex's panel, and no mention item goes for a file: Codex gives the model nothing for one. */
   function inputOf(text, extra = {}) {
     const input = [];
-    const parts = [String(text == null ? '' : text)];
+    const words = String(text == null ? '' : text);
     const images = Array.isArray(extra) ? extra : (extra.images || []);
-    const files = Array.isArray(extra) ? [] : (extra.files || []);
-    for (const f of files) {
-      if (!f || !f.path) continue;
-      if (typeof f.text === 'string') {
-        const range = f.startLine ? `:${f.startLine}${f.endLine && f.endLine !== f.startLine ? `-${f.endLine}` : ''}` : '';
-        parts.push(`\n\n${f.path}${range}\n\`\`\`\n${f.text}\n\`\`\``);
-      } else input.push({ type: 'mention', name: f.name || String(f.path).split(/[\\/]/).pop(), path: f.path });
-    }
-    input.unshift({ type: 'text', text: parts.join(''), text_elements: [] });
+    const files = (Array.isArray(extra) ? [] : (extra.files || [])).filter((f) => f && typeof f.path === 'string' && f.path);
+    input.push({ type: 'text', text: files.length ? `${filesHead(files)}${words}\n` : words, text_elements: [] });
     /* A skill or a plugin picked in the message box, as Codex's page sends them: { kind: 'skill', name, path } of a
        skill (settings.js skillList) and { kind: 'plugin', name, path: 'plugin://<id>' } of a plugin (pluginList). */
     for (const m of Array.isArray(extra) ? [] : (extra.mentions || [])) {
@@ -912,7 +911,7 @@ function createConversation(opts) {
     const key = String(queueId || '');
     const input = inputs.get(key);
     if (!input) return false;
-    const next = [{ type: 'text', text: String(text == null ? '' : text), text_elements: [] }, ...input.filter((c) => !c || c.type !== 'text')];
+    const next = editedInput(input, text);
     try {
       await (await live()).request('thread/queue/update', { threadId: id, queuedSubmissionId: key, input: next });
     } catch (e) {
