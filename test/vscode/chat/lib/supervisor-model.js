@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Calls Agent Tower's setModel() the way a Claude Code Plus window does for a supervisor (Agent Tower docs/protocol.md,
+ * Calls Agent Tower's setModel() the way Agent Tower's relay does for a supervisor (Agent Tower docs/protocol.md,
  * "Changing a conversation's model"). The chat tab's model picker and effort show the new ones, a notice names the
  * supervisor and the new model, and the model file beside the conversation's plan records the change.
  */
