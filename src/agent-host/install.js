@@ -36,6 +36,7 @@ const COPIED = Object.freeze([
   'src/sources.js',
   'src/title-marks.js',
   'src/envelope.js',
+  'src/process-lines.js',
   'src/wait-reason.js',
   'src/messages.js',
   'src/message-line.js',
