@@ -282,3 +282,18 @@
 .cx-suggestion.settled .cx-suggestion-reason {
   color: var(--muted);
 }
+/* A suggestion card says what is suggested in its title, as Codex's card does, where an open question keeps its title
+   empty; its buttons are as wide as their words. */
+.question.cx-suggestion .perm-title .perm-label, .question.cx-suggestion .perm-title .perm-summary {
+  display: inline;
+}
+.question.cx-suggestion .perm-title {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.question.cx-suggestion .perm-actions button {
+  width: auto;
+  padding: 3px 14px;
+  font-weight: 400;
+}
