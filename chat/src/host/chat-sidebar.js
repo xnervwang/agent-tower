@@ -68,6 +68,21 @@ const embeddedScripts = () => {
   }
   return embedded;
 };
+/* The part of media/codex-composer.css that draws the Share feedback dialog, which the home page builds as a
+   conversation's page does (codex-composer.js feedbackDialog): the page loads no file of its own, so it is embedded. */
+const DIALOG_START = '/* ---- Share feedback dialog: start ----';
+const DIALOG_END = '/* ---- Share feedback dialog: end ---- */';
+let dialogStyle = null;
+const embeddedStyle = () => {
+  if (dialogStyle === null) {
+    try {
+      const css = fs.readFileSync(path.join(MEDIA, 'codex-composer.css'), 'utf8');
+      const from = css.indexOf(DIALOG_START), to = css.indexOf(DIALOG_END);
+      dialogStyle = from >= 0 && to > from ? css.slice(from, to + DIALOG_END.length).replace(/<\/style/gi, '<\\/style') : '';
+    } catch (_) { dialogStyle = ''; }
+  }
+  return dialogStyle;
+};
 /* The most files the home page holds for its message. */
 const MAX_PICKED = 50;
 /* The home page's asks that go to deps.ask. */
@@ -107,6 +122,7 @@ const ICONS = Object.freeze({
   close: stroke('M4 4l8 8M12 4l-8 8'),
   plus: stroke('M8 4v8M4 8h8'),
   check: stroke('M3.5 8.5l3 3 6-7'),
+  chevron: stroke('M6 4l4 4-4 4'),
 });
 /* `extra`, when given, is the history list's part of the page: { csp, head, tail } (src/host/history-list.js pageParts).
    Without it the page has no list of conversations, and says how to open one in the view instead. */
@@ -224,29 +240,43 @@ p.hint { color: var(--vscode-descriptionForeground); }
 .home-words.home-line { flex-direction: row; gap: 6px; align-items: baseline; min-width: 0; overflow: hidden; white-space: nowrap; }
 .home-line .home-desc { overflow: hidden; text-overflow: ellipsis; }
 .home-hint-row { color: var(--vscode-descriptionForeground); }
-.home-pop.home-model { width: 240px; padding: 10px 12px; }
-.home-effort-head { position: relative; display: flex; flex-direction: column; align-items: center; margin-bottom: 10px; }
-.home-effort-name { font-weight: 400; }
-.home-effort-model { border: none; background: none; padding: 0; font: inherit; font-size: 0.9em; color: var(--vscode-descriptionForeground); cursor: pointer; }
+/* The effort's box as Codex's slider draws it: round, of the input's colour, the effort's name at 14px in the chart blue's
+   tint, the model under it at 11px in the text colour at 65% with its arrow after it (its words centred, as Codex's
+   are, with the arrow's width before them too). */
+.home-pop.home-model { width: 230px; padding: 10px 12px; border: none; border-radius: 16px; background: color-mix(in srgb, var(--vscode-input-background) 90%, transparent); box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--vscode-foreground) 8%, transparent), 0 8px 24px rgb(0 0 0 / 0.12); }
+.home-effort-head { position: relative; display: flex; flex-direction: column; align-items: center; margin-bottom: 12px; }
+.home-effort-name { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--home-effort-tint); }
+.home-effort-model { display: inline-flex; align-items: center; border: none; background: none; padding: 0 0 0 12px; font: inherit; font-size: 11px; line-height: 1.33333; color: color-mix(in srgb, var(--vscode-foreground) 65%, transparent); cursor: pointer; }
+.home-effort-model .home-glyph { width: 12px; padding-top: 0; color: var(--vscode-descriptionForeground); }
+.home-effort-model .home-glyph svg { width: 12px; height: 12px; }
 .home-effort-pair .home-effort-model { font-size: 1em; color: var(--vscode-foreground); min-height: 20px; }
 .home-pair-effort { color: var(--vscode-descriptionForeground); }
-.home-reset { position: absolute; top: -2px; right: -4px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 6px; background: none; color: var(--vscode-descriptionForeground); cursor: pointer; }
+.home-reset { position: absolute; top: -6px; right: -8px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 8px; background: none; color: var(--vscode-descriptionForeground); cursor: pointer; }
+.home-reset .home-glyph svg { width: 16px; height: 16px; }
 .home-reset:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
-.home-effort-track { position: relative; height: 22px; margin: 0 11px; border-radius: 11px; background: var(--vscode-badge-background); }
-.home-effort-fill { position: absolute; left: -11px; top: 0; bottom: 0; padding-right: 22px; box-sizing: content-box; border-radius: 11px; background: var(--vscode-charts-blue); }
-.home-effort-stop { position: absolute; top: 50%; width: 8px; height: 8px; margin: 0; padding: 0; border: 0; border-radius: 50%; transform: translate(-50%, -50%); background: var(--vscode-foreground); opacity: 0.5; cursor: pointer; }
-.home-effort-stop.current { width: 22px; height: 22px; opacity: 1; background: var(--vscode-editor-background); border: 2px solid var(--vscode-charts-blue); box-sizing: border-box; }
+/* Codex's track: 24px, a faint fill of the text colour with a hairline inside and no focus ring; its stops 4px ticks
+   (those under the fill lighter), each taking a click around it, and the effort a white 28px knob. */
+.home-effort-track { position: relative; height: 24px; margin: 0; border-radius: 12px; background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--vscode-foreground) 8%, transparent); }
+.home-effort-track:focus, .home-effort-track:focus-visible { outline: none; }
+.home-effort-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 12px; background: var(--vscode-charts-blue); }
+.home-effort-stop { position: absolute; top: 50%; width: 4px; height: 4px; margin: 0; padding: 0; border: 0; border-radius: 50%; transform: translate(-50%, -50%); background: color-mix(in srgb, var(--vscode-descriptionForeground) 50%, transparent); opacity: 1; cursor: pointer; }
+.home-effort-stop:not(.current)::before { content: ""; position: absolute; inset: -10px -8px; }
+.home-effort-stop.filled { background: rgb(255 255 255 / 0.3); }
+.home-effort-stop.current { width: 28px; height: 28px; background: #fff; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent); box-shadow: 0 0 2px rgb(0 0 0 / 0.1); box-sizing: border-box; }
 .home-model-list { margin-top: 10px; max-height: 40vh; overflow-y: auto; border-top: 1px solid var(--vscode-widget-border, transparent); padding-top: 4px; }
 .home-tip { position: fixed; z-index: 11; max-width: 260px; padding: 4px 8px; border: 1px solid var(--vscode-widget-border, transparent); border-radius: 4px; background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background)); color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground)); }
 .home-tip-sub { color: var(--vscode-descriptionForeground); }
 #home.codex #start { right: 7px; }
-/* The slash menu's arrow on MCP, and MCP's list: each server by name, on or off, and how it signs in, none to pick. */
+/* The slash menu's arrow on MCP, and MCP's list as Codex's home page draws it, none to pick: 8px from the page's sides
+   and 4px over the message box, each server two lines 42px apart, its name and whether it is on at 12px, how it signs
+   in under them at 11px, the whole row dimmed to half. */
 .home-sub { flex: 0 0 auto; margin-left: auto; padding-left: 6px; color: var(--vscode-descriptionForeground); }
-.home-pop.home-mcp { padding: 6px 4px; border-radius: 16px; background: var(--vscode-input-background, var(--vscode-editorWidget-background)); }
-.home-mcp-row { padding: 4px 8px; color: var(--vscode-descriptionForeground); opacity: 0.7; cursor: default; }
-.home-mcp-line { display: flex; gap: 6px; align-items: baseline; min-width: 0; white-space: nowrap; }
-.home-mcp-name { color: var(--vscode-foreground); overflow: hidden; text-overflow: ellipsis; }
-.home-mcp-auth { font-size: 11px; }
+.home-pop.home-mcp { width: calc(100vw - 26px); margin-top: 2px; padding: 4px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent); border-radius: 16px; background: var(--vscode-input-background, var(--vscode-editorWidget-background)); box-shadow: none; font-size: 12px; line-height: 1.42857; }
+.home-mcp-row { padding: 4px 8px; color: var(--vscode-descriptionForeground); opacity: 0.5; cursor: default; }
+.home-mcp-line { display: flex; gap: 8px; align-items: center; min-width: 0; white-space: nowrap; }
+.home-mcp-name { min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+.home-mcp-state { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.home-mcp-auth { padding-top: 2px; font-size: 11px; line-height: 1.33333; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Status's box over the message box, as Codex's /status draws it there: its rows in the editor's font, one under the
    other, its foot on the message box's edge. */
 .home-status { position: absolute; left: 13px; right: 13px; bottom: 100%; box-sizing: border-box; padding: 8px 12px 10px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 5%, transparent); border-bottom: none; border-radius: 12px 12px 0 0; background: var(--vscode-input-background); color: var(--vscode-foreground); }
@@ -257,32 +287,8 @@ p.hint { color: var(--vscode-descriptionForeground); }
 .home-status-label { color: var(--vscode-descriptionForeground); }
 .home-status-value.warn { color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); }
 .home-status-section { font-weight: 600; }
-/* The Share feedback dialog, over the page, as Codex's home page draws it. */
-.home-cover { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgb(0 0 0 / 0.25); }
-.home-dialog { box-sizing: border-box; width: 100%; max-width: 420px; max-height: calc(100vh - 24px); overflow-y: auto; padding: 20px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent); border-radius: 20px; background: color-mix(in srgb, var(--vscode-editorWidget-background, var(--vscode-input-background)) 90%, transparent); color: var(--vscode-foreground); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); }
-.home-dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
-.home-dialog-title { font-size: 15px; font-weight: 600; }
-.home-dialog-x { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 6px; background: none; color: var(--vscode-descriptionForeground); cursor: pointer; padding: 0; }
-.home-dialog-x:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
-.home-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.home-kind { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px 5px 10px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent); border-radius: 9999px; background: none; color: var(--vscode-foreground); font: inherit; cursor: pointer; }
-.home-kind:hover { background: var(--vscode-toolbar-hoverBackground); }
-.home-kind.on { border-color: transparent; background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
-.home-kind .home-glyph { color: inherit; padding-top: 0; }
-.home-details { display: block; box-sizing: border-box; width: 100%; min-height: 104px; resize: vertical; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent); border-radius: 10px; background: transparent; color: var(--vscode-input-foreground, var(--vscode-foreground)); font: inherit; font-size: 12px; outline: none; }
-.home-details:focus { border-color: var(--vscode-focusBorder); box-shadow: 0 0 0 1px var(--vscode-focusBorder); }
-.home-details::placeholder { color: var(--vscode-input-placeholderForeground); }
-.home-logs { display: flex; gap: 8px; align-items: flex-start; margin: 18px 0; color: var(--vscode-descriptionForeground); font-size: 14px; cursor: pointer; }
-.home-logs input { margin: 3px 0 0; accent-color: var(--vscode-button-background); }
-.home-rule { height: 1px; margin-bottom: 14px; background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent); }
-.home-fine { color: var(--vscode-descriptionForeground); font-size: 12px; line-height: 1.45; }
-.home-learn { border: none; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
-.home-dialog-error { color: var(--vscode-errorForeground); font-size: 12px; margin-top: 8px; }
-.home-dialog-error:empty { display: none; }
-.home-dialog-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
-.home-submit { height: 28px; padding: 0 16px; border: none; border-radius: 9999px; background: var(--vscode-button-background); color: var(--vscode-button-foreground); font: inherit; font-size: 12px; cursor: pointer; }
-.home-submit:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
-.home-submit:disabled { opacity: 0.5; cursor: default; }
+/* The Share feedback dialog: the same part of a conversation's page's style (media/codex-composer.css). */
+${embeddedStyle()}
 /* A note at the top of the page, as Codex's home page gives one. */
 .home-toast { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 30; display: flex; gap: 10px; align-items: flex-start; box-sizing: border-box; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent); border-radius: 12px; background: var(--vscode-editorWidget-background, var(--vscode-input-background)); color: var(--vscode-foreground); box-shadow: 0 8px 24px rgb(0 0 0 / 0.3); }
 .home-toast .home-glyph { padding-top: 2px; color: var(--vscode-descriptionForeground); }
@@ -295,8 +301,8 @@ p.hint { color: var(--vscode-descriptionForeground); }
    conversation's page, media/codex-chrome.css). */
 :root { --home-chart-purple: var(--vscode-charts-purple, #b180d7); --home-chart-blue: var(--vscode-charts-blue, #59a4f9);
   --home-purple-deep: color-mix(in srgb, var(--home-chart-purple) 36%, black); --home-persistent: color-mix(in srgb, var(--home-chart-purple) 52%, black);
-  --home-persistent-text: color-mix(in srgb, var(--home-chart-purple) 50%, white); }
-body.vscode-light, body.vscode-high-contrast-light { --home-persistent-text: var(--home-persistent); }
+  --home-persistent-text: color-mix(in srgb, var(--home-chart-purple) 50%, white); --home-effort-tint: color-mix(in srgb, var(--home-chart-blue) 25%, white); }
+body.vscode-light, body.vscode-high-contrast-light { --home-persistent-text: var(--home-persistent); --home-effort-tint: color-mix(in srgb, var(--home-chart-blue) 68%, black); }
 .home-effort-name.home-max { color: var(--home-chart-purple); }
 .home-effort-track.max .home-effort-fill { background: linear-gradient(90deg, color-mix(in srgb, var(--home-chart-blue) 60%, var(--home-chart-purple)), var(--home-chart-purple) 55%, color-mix(in srgb, var(--home-chart-purple) 72%, var(--home-chart-blue))); }
 .home-effort-track.max .home-effort-stop:not(.current) { opacity: 0; transform: translate(-50%, -50%) scale(0.75); }
@@ -304,10 +310,11 @@ body.vscode-light, body.vscode-high-contrast-light { --home-persistent-text: var
 /* The band's lights are laid over it. */
 .home-effort-row { position: relative; }
 .home-effort-row .home-effort-track { flex: 1 1 auto; margin-right: 0; }
-.home-effort-persistent { position: relative; z-index: 1; flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 1px solid rgb(204 204 204 / 0.12); border-radius: 50%; background: #fff; color: rgb(0 0 0 / 0.6); cursor: pointer; box-sizing: border-box; }
+.home-effort-persistent { position: relative; z-index: 1; flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent); border-radius: 50%; background: #fff; color: rgb(0 0 0 / 0.6); cursor: pointer; box-sizing: border-box; }
+body.vscode-light .home-effort-persistent:not(.current), body.vscode-high-contrast-light .home-effort-persistent:not(.current) { color: color-mix(in srgb, var(--vscode-foreground) 60%, transparent); }
 .home-effort-persistent.current { border-color: transparent; color: var(--home-persistent); }
 .home-effort-row.orbit { border-radius: 14px; background: linear-gradient(90deg, var(--home-purple-deep) 0% 20%, var(--home-persistent) 43%, var(--home-purple-deep) 65% 84%, var(--home-persistent) 100%); }
-.home-effort-row.orbit .home-effort-track { background: transparent; }
+.home-effort-row.orbit .home-effort-track { background: transparent; box-shadow: none; }
 .home-effort-row.orbit .home-effort-fill { display: none; }
 .home-effort-row.orbit .home-effort-stop { width: 4px; height: 4px; background: rgb(255 255 255 / 0.3); opacity: 1; }
 .home-effort-sparks { position: absolute; left: 0; top: 50%; width: 100%; height: 24px; transform: translateY(-50%); pointer-events: none; }

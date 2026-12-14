@@ -23,7 +23,10 @@
  * Each conversation gets goal() (its Goal as last known, null before the first read or without one), readGoal(),
  * onGoal(fn) (fn(goal) each time the goal changes; returns a function that stops it), setGoal(wish), pauseGoal(),
  * resumeGoal(), clearGoal() and achievedGoal(), and sends a `goal` event { type: 'goal', goal } (the Goal, or null once
- * it is cleared) each time its goal changes, for a page drawing the goal's bar through the conversation host.
+ * it is cleared) each time its goal changes, for a page drawing the goal's bar through the conversation host. An open
+ * conversation whose first turn has not started is not asked about (src/engines/codex/unstarted.js), as Codex's panel
+ * reads a goal only after it resumes a conversation: its goal() and readGoal() give what the notifications of a change
+ * said, else null, and so does goalOf(); from its first turn on it is read as any other.
  *
  * When the model marks the goal of an open conversation complete, the conversation's `goal` event carries `achieved`,
  * an Achievement, and the goal is then cleared, as Codex's panel does once it hears a goal is complete: it stays in
@@ -61,6 +64,7 @@
 const { EngineError } = require('../contract');
 const { isHeldError } = require('./holders');
 const { secondsToMs } = require('./mapper');
+const { unstarted } = require('./unstarted');
 
 const STATUSES = Object.freeze(['active', 'paused', 'blocked', 'usageLimited', 'budgetLimited', 'complete']);
 /* The states Resume restarts from: the user's own pause, and the ones Codex stops a goal in that it lets go on. */
@@ -287,7 +291,11 @@ function create(api) {
     return goal;
   }
   const engine = {
-    async goalOf(id) { return readAndNote(await serverFor(String(id)), String(id)); },
+    async goalOf(id) {
+      const conv = api.open.get(String(id));
+      if (unstarted(conv)) { const e = known.get(String(id)); return e ? e.goal : null; }
+      return readAndNote(await serverFor(String(id)), String(id));
+    },
     setGoal: (id, wish) => setGoal(id, wish),
     pauseGoal: (id) => setGoal(id, { status: 'paused' }, 'paused'),
     resumeGoal: (id) => setGoal(id, { status: 'active' }, 'resumed'),
@@ -315,11 +323,16 @@ function create(api) {
         const a = goal && goal.status === 'complete' ? achieved.get(id) : null;
         conv._emit({ type: 'goal', goal, ...(a && a.updatedAt === goal.updatedAt ? { achieved: publicOf(a) } : {}) });
       });
-      readAndNote(conv._server, id).catch((e) => { if (e.code !== 'unsupported') log(`thread/goal/get ${id}: ${messageOf(e)}`); });
+      /* As Codex's panel, which reads a goal only after it resumes a conversation: one whose first turn has not started
+         is not asked about (unstarted.js), and its goal comes with the notifications of a change. */
+      const goalNow = () => { const e = known.get(id); return e ? e.goal : null; };
+      if (!unstarted(conv)) {
+        readAndNote(conv._server, id).catch((e) => { if (e.code !== 'unsupported' && !NOT_FOUND.test(messageOf(e))) log(`thread/goal/get ${id}: ${messageOf(e)}`); });
+      }
       return {
         setGoal: (wish) => engine.setGoal(id, wish),
-        goal() { const e = known.get(id); return e ? e.goal : null; },
-        readGoal: () => readAndNote(conv._server, id),
+        goal: goalNow,
+        readGoal: () => (unstarted(conv) ? Promise.resolve(goalNow()) : readAndNote(conv._server, id)),
         onGoal(fn) {
           let l = listeners.get(id);
           if (!l || l.conv !== conv) { l = { conv, fns: new Set() }; listeners.set(id, l); }

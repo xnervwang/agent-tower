@@ -13,6 +13,8 @@
  * giving pending(id), an array of PendingItems.
  */
 
+const { unstarted, notLoaded } = require('./unstarted');
+
 /* How often the list is read again while a conversation is open and idle, to catch a change no event announces. */
 const CHECK_MS = 10000;
 const LABEL_MAX = 80;
@@ -22,15 +24,16 @@ const firstLine = (text) => {
   return line.length > LABEL_MAX ? `${line.slice(0, LABEL_MAX - 1)}…` : line;
 };
 
-/* The commands still running in `conv`'s background terminals, [] when Codex does not say. */
+/* The commands still running in `conv`'s background terminals, [] when Codex does not say. One whose first turn has
+   not started runs none, and Codex is not asked (unstarted.js). */
 async function commandsOf(conv, log) {
   const s = conv._server;
-  if (!s || typeof s.request !== 'function') return [];
+  if (!s || typeof s.request !== 'function' || unstarted(conv)) return [];
   try {
     const r = await s.request('thread/backgroundTerminals/list', { threadId: conv.id });
     return ((r && r.data) || []).map((t) => ({ kind: 'command', label: firstLine(t && t.command) || 'a command' }));
   } catch (e) {
-    log(`thread/backgroundTerminals/list of ${conv.id}: ${e.message}`);
+    if (!notLoaded(e)) log(`thread/backgroundTerminals/list of ${conv.id}: ${e.message}`);
     return [];
   }
 }

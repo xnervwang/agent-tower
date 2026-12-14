@@ -61,7 +61,7 @@ test('what each new row does: Feedback\'s dialog, Status\'s box, MCP\'s list wit
   const html = sidebarMod.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   for (const name of ['feedback', 'doc', 'server', 'status', 'info', 'close', 'plus', 'check']) assert.ok(html.includes(`"${name}":"<svg`), `the ${name} icon`);
   assert.match(html, /\.home-status \{ position: absolute; left: 13px; right: 13px; bottom: 100%;[^}]*border-bottom: none;/, 'Status\'s box over the message box, its foot on the box\'s edge');
-  assert.match(html, /\.home-dialog \{[^}]*border-radius: 20px;/);
+  assert.match(html, /\.cx-fb \{[^}]*border-radius: 20px;/, 'the Share feedback dialog, styled as on a conversation\'s page');
   assert.match(html, /\.home-toast \{ position: fixed; top: 8px; left: 8px; right: 8px;/);
 });
 

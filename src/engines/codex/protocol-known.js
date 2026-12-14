@@ -93,7 +93,7 @@ const NOTIFICATIONS = Object.freeze({
   'item/fileChange/patchUpdated': { in: 'native.js', handled: 'left off the page on purpose: a file change in progress, which comes whole once completed' },
   'item/mcpToolCall/progress': { in: 'native.js', handled: 'left off the page on purpose: progress of an MCP call, whose result comes once completed' },
   'mcpServer/oauthLogin/completed': answersUnused('mcpServer/oauth/login'),
-  'mcpServer/startupStatus/updated': { in: 'native.js', handled: 'an `other` row for an MCP server that did not start' },
+  'mcpServer/startupStatus/updated': { in: 'native.js', handled: 'no row, as on Codex\'s page; the MCP lists read it (settings.js, items.js)' },
   'mcpServer/event/stream/notification': { ignored: 'events of an MCP server stream a client subscribed to, which this engine does not do' },
   'account/updated': { in: 'account.js', handled: 'Account & usage changes its sign-in line and reads the account again' },
   'account/gatewayOAuth/changed': { in: 'account.js', handled: 'Account & usage reads the account again once the sign-in succeeded or failed' },

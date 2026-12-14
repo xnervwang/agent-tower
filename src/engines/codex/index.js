@@ -239,14 +239,19 @@ function createEngine(ctx = {}) {
 
   const fireSessions = (ev) => { for (const fn of [...sessionListeners]) { try { fn(ev); } catch (e) { log(`session listener: ${e.message}`); } } };
 
-  /* On Windows a codex.cmd on PATH stands for the codex.exe it runs; one that runs none is passed over, said once. */
+  /*
+   * The program a channel that names none starts: the codex Codex's VS Code extension ships, which its panel runs (it
+   * runs its chatgpt.cliExecutable setting when that is set, as a channel here runs the program it names, and never one
+   * on PATH), else the first codex on PATH. On Windows a codex.cmd on PATH stands for the codex.exe it runs; one that
+   * runs none is passed over, said once.
+   */
   const skippedSaid = new Set();
   async function program() {
     const platform = ctx.platform || process.platform;
     const arch = ctx.arch || process.arch;
     const skipped = [];
-    const found = onPath(baseEnv, platform, { arch, skipped })
-      || bundledCodex(codexExtension(ctx.home || os.homedir()), { platform, arch }) || '';
+    const bundled = bundledCodex(codexExtension(ctx.home || os.homedir()), { platform, arch });
+    const found = bundled || onPath(baseEnv, platform, { arch, skipped }) || '';
     for (const f of skipped) {
       if (skippedSaid.has(f)) continue;
       skippedSaid.add(f);
