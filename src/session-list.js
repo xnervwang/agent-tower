@@ -982,12 +982,18 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     switch (name) {
       case 'openTab': return list[0] && openRow(list[0], 'tab');
       case 'openSidebar': return list[0] && openRow(list[0], 'sidebar');
-      case 'openChat': return list[0] && Promise.resolve(vscode.commands.executeCommand('agentTower.chat.openConversation', rows.get(list[0]).sessionId))
+      case 'openChat': return list[0] && Promise.resolve(vscode.commands.executeCommand('agentTower.chat.openConversation', { id: rows.get(list[0]).sessionId, fromList: true }))
         .catch((err) => say(`session list: opening in the chat pages: ${(err && err.message) || err}`));
       case 'pin': if (!ro) store.pin(pairs, true); break;
       case 'unpin': if (!ro) store.pin(pairs, false); break;
       case 'color': if (!ro) store.color(pairs, COLORS.includes(pick) ? pick : null); break;
       case 'markUnread': store.markUnread(pairs, true); for (const k of list) if (k === look.front) heldUnread.add(k); tellSeen(list.map((k) => rows.get(k)), false); break;
+      /* One id a line, in the order of the rows picked. */
+      case 'copyId': {
+        const ids = list.map((k) => rows.get(k).sessionId);
+        if (ids.length) await Promise.resolve(vscode.env.clipboard.writeText(ids.join('\n'))).catch((err) => say(`session list: copying session ids: ${(err && err.message) || err}`));
+        return 'done';
+      }
       case 'markRead': for (const k of list) { const r = rows.get(k); store.seen(r.sourceId, r.sessionId, r.lastReplyAt || 0); } tellSeen(list.map((k) => rows.get(k)), true); break;
       case 'archive': if (!ro) store.archive(pairs, true); break;
       case 'makeTemp': if (!ro) return makeTemp(list); break;
@@ -1009,6 +1015,28 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     }
     schedule(0);
     return 'done';
+  }
+
+  /* Add to Group from a chat page's menu (src/host.js addToGroup): the groups but one the conversation is in already,
+     and New Group last, which asks for a name and makes a group of the conversation as New Group from Conversation does. */
+  const NEW_GROUP = '\0new';
+  async function addToGroupFrom(sourceId, sessionId) {
+    const k = keyOf(sourceId, sessionId);
+    const r = rows.get(k);
+    if (!r) return 'gone';
+    if (host.trusted && !host.trusted()) return 'refused';
+    const rec = store.record(sourceId, sessionId);
+    if (rec.archived) return 'archived';
+    const items = [...store.groups().filter((g) => g.id !== rec.group).map((g) => ({ label: g.name, id: g.id })), { label: '$(add) New Group...', id: NEW_GROUP }];
+    const pick = await vscode.window.showQuickPick(items, { title: `Add "${r.title || r.sessionId}" to Group`, placeHolder: 'Pick a group' });
+    if (!pick) return 'cancelled';
+    if (pick.id !== NEW_GROUP) return act('addToGroup', [k], pick.id);
+    const name = await vscode.window.showInputBox({ title: 'New Group', prompt: 'Name of the new group', value: 'New group',
+      validateInput: (v) => (String(v || '').trim() ? null : 'Enter a name.') });
+    if (name === undefined || !String(name).trim()) return 'cancelled';
+    const made = await act('newGroupFrom', [k]);
+    if (made && made.renameGroup && store.renameGroup(made.renameGroup, String(name).trim())) schedule(0);
+    return made && made.renameGroup ? 'done' : 'full';
   }
 
   async function groupAct(name, groupId, pick) {
@@ -1057,6 +1085,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       { name: 'removeFromGroup', title: 'Remove from Group', group: '4_group', when: 'row && grouped', rows: 'grouped', plural: 'Remove {n} Conversations from Group' },
       { name: 'markUnread', title: 'Mark as Unread', group: '5_read', when: 'row && !unread' },
       { name: 'markRead', title: 'Mark as Read', group: '5_read', when: 'row && unread' },
+      { name: 'copyId', title: 'Copy Session ID', group: '6_copy', when: 'row', rows: 'copyable', plural: 'Copy {n} Session IDs' },
       ...own,
       { name: 'makeTemp', title: 'Make Temporary...', group: '8_archive', when: 'row && tempable', rows: 'tempable', plural: 'Make {n} Conversations Temporary...' },
       { name: 'archive', title: 'Archive', group: '8_archive', when: 'row && !archived', rows: 'archivable', plural: 'Archive {n} Conversations' },
@@ -1110,7 +1139,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       ctx: { row: true, here: r.here, archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && !r.archived && src.temp,
         grouped: !!r.group, canTab: caps.open.includes('tab'), canSidebar: caps.open.includes('sidebar'), chatOpen: CHAT_SOURCES.includes(r.sourceId),
         ...Object.fromEntries(r.actions.map((a) => [`own_${a}`, true])) },
-      archivable: !r.archived, pinnable: !r.pinned && !r.archived, groupable: !r.archived, tempable: r.here && !r.archived && src.temp,
+      copyable: true, archivable: !r.archived, pinnable: !r.pinned && !r.archived, groupable: !r.archived, tempable: r.here && !r.archived && src.temp,
       deletable: !why && caps.delete, deleteWhy: why,
     };
   }
@@ -1337,7 +1366,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     /* The model's counts, without building the model. */
     counts: () => countsValue || rules.counts([...rows.values()].filter((r) => !r.hidden)),
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
-    act, groupAct, create, chooseNew, rename, open: openRow, accountLink, noticeAction, sweep,
+    act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, noticeAction, sweep,
     renameGroup: (id, name) => { if (store.renameGroup(id, name)) schedule(0); },
     moveTo: (keys, groupKey) => {
       if (host.trusted && !host.trusted()) return;

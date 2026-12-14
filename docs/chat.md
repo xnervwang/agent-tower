@@ -20,6 +20,10 @@ Start one with **New OpenCode Conversation**, **New Claude Code Conversation** o
 
 In the Conversations sidebar, right-click any Claude Code or Codex row and choose `Open in Agent Tower Chat` to open the conversation in a chat tab. This also works for conversations from Claude Code Plus or Codex Plus.
 
+By default, a new chat tab opens in an editor group that already has chat tabs, or in the first group if none has chat tabs. Agent Tower does not create or lock a group by default. If you turn on `agentTower.chat.lockEditorGroups` (off by default), Agent Tower first looks for a group containing only chat tabs, then for an empty group; if it finds neither, it creates a group beside your active group.
+
+With `agentTower.chat.lockEditorGroups` on, Agent Tower locks the group it uses for the new tab so files you open go to other groups. Turn on `agentTower.chat.openSessionsInActiveGroup` (off by default) to open a conversation you select in the Conversations sidebar or the history list in your active editor group. If the conversation already has a chat tab, Agent Tower brings that tab to the front regardless of either setting.
+
 Your chat tab cannot run a Claude Code or Codex conversation while another process has it open. The conversation may be open in the agent's own panel, a terminal running the agent, `codex exec`, or another VS Code window. For Claude Code, the tab says `This conversation is open in <where>. Close it there to continue it here.`
 
 For Codex, you can read the conversation history. The message box is dimmed and does not accept input. Above the history, a banner says `Open in <where>. This tab opens it here once it is closed there.` The tab opens the conversation automatically when the other process closes it. If Agent Tower cannot tell which process has it open, the banner says only `Open in another Codex process.` In either case, you can click `Retry` in the banner to try again. For either agent, selecting the conversation again from a list or with **Open Conversation** retries it in its tab.
@@ -63,6 +67,7 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - A turn the agent began on its own starts with a line that names what began it: the background task that ended, the subagent that handed back its report, a scheduled prompt, or a message from another conversation.
 - A Claude Code conversation's Agent map has a section for each kind of work it left: **Background tasks**, **Detached commands** (Linux only), **Scheduled prompts**, `claude -p` sessions and `claude --bg` sessions. A `claude --bg` session stays after it ends; click its card for what it waits for, its result, its task, and the `claude attach` and `claude logs` commands. A background subagent that handed back its report stays too; click its card to read the report.
 - When `claude --bg` or `claude -p` stops because Claude Code hasn't trusted the folder, a notification offers **Trust Folder**. Trusting it records the answer in Claude Code's `.claude.json`, as answering Claude Code's own question does, and tells the conversation it can start the command again.
+- Right-click a web link in a reply and choose **Open in Integrated Browser** to open it in VS Code's integrated browser (or its Simple Browser if your version has no integrated browser). For a file link, choose **Reveal in Explorer View** to show the file in the Explorer, or use **Copy Link** on either kind of link to copy it. To quote words from a reply, select them, right-click the selection, and choose **Quote Reply Text** to put them in the message box with `> ` before each line. Right-click elsewhere on the page and choose **Add to Group...** to add an unarchived conversation to a group in the Conversations sidebar: pick an existing group or choose **New Group...** and type a name.
 
 ## Conversations in the background
 
@@ -208,6 +213,10 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.contextMeter` | `true` | Shows the context meter in the message box's toolbar, with its details on hover |
 | `agentTower.chat.detachedCommands` | `true` | Lists the commands a conversation left running detached in its agent map and counts them on the background pill |
 | `agentTower.chat.backgroundSessions` | `true` | Lists the `claude --bg` sessions and `claude -p` workers a Claude Code conversation started in its agent map and counts them on the background pill |
+| `agentTower.chat.lockEditorGroups` | `false` | Opens a new chat tab in an editor group of its own and locks that group: [Open a conversation](#open-a-conversation) |
+| `agentTower.chat.openSessionsInActiveGroup` | `false` | Opens a conversation you pick in a list in the editor group you are in: [Open a conversation](#open-a-conversation) |
+| `agentTower.chat.scrollToBottomOnSend` | `true` | Scrolls the chat page to its end when you send a message. Off, the page stays where you are reading |
+| `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | The words the working line starts with, one for each turn. `append` adds yours to the built-in "Working", `replace` shows only yours. With none listed, a Claude Code conversation uses `spinnerVerbs` from Claude Code's user settings |
 | `agentTower.chat.chime` | `true` | Plays a short sound when a turn finishes or stops for you. A turn that a scheduled prompt or another conversation's message started, or that answered with only a quiet reply (a dash or `[[quiet]]`, which the page hides), finishes without one. The note button in the toolbar sets it |
 | `agentTower.chat.chimeButton` | `true` | Shows the note button in the toolbar that turns the chimes on and off |
 | `agentTower.chat.loadRestoredTabs` | `false` | After a reload, loads the conversations of the chat tabs behind the one in front too, instead of each one when you click its tab. Tabs with a message not yet sent or a reply you have not read are loaded either way, so that the reply keeps its envelope |
@@ -230,6 +239,8 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | Tells OpenCode's model your time zone when it differs from that of the machine OpenCode runs on. Applies only in the Custom token mode |
 | `agentTower.chat.tellClaudeYourTimeZone` | `true` | Tells Claude Code your time zone when it differs from that of the machine Claude Code runs on. Applies only in the Custom token mode |
 
+When you edit Claude Code's own `.claude/settings.json` or `.claude/settings.local.json`, VS Code checks it against [SchemaStore's schema for Claude Code settings](https://www.schemastore.org/claude-code-settings.json) and suggests its keys.
+
 ## Commands
 
 In the Command Palette, you see `Agent Tower: ` before each command title, as in **Agent Tower: New OpenCode Conversation**.
@@ -246,6 +257,11 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Open Conversation** | [Open a conversation](#open-a-conversation) |
 | **Rename Conversation** | Renames the conversation of the active chat tab |
 | **Fork Conversation** | Starts a copy of the conversation of the active chat tab |
+| **Add to Group...** | Puts the conversation into a group of the Conversations sidebar, one you pick or a new one you name |
+| **Copy Link** | Copies the link the chat page's menu was opened on |
+| **Open in Integrated Browser** | Opens that web link in VS Code's integrated browser, or its Simple Browser in a VS Code without one |
+| **Reveal in Explorer View** | Shows the file that link names in the Explorer |
+| **Quote Reply Text** | Puts the words selected in a reply into the message box as a quote, each line after `> ` |
 | **Archive Conversation** | Archives the conversation of the active chat tab, as Archive on its row in the session list does; the tab stays open |
 | **Set Goal...** | Gives the Codex conversation in the active chat tab a goal to work toward on its own |
 | **Pause Goal** | Pauses the goal of the Codex conversation in the active chat tab, or of the row it is chosen on |

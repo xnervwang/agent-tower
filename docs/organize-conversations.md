@@ -78,6 +78,7 @@ Right-click a row to open its menu. In [Restricted Mode](conversations.md#restri
 | `Add to Group` | It is not archived, and there is a group to add it to |
 | `Remove from Group` | It is in a group |
 | `Mark as Unread`, `Mark as Read` | Whichever it is not |
+| `Copy Session ID` | Always, except in Restricted Mode. With several rows selected it copies each one's ID, one per line |
 | Its agent's own items | When its agent's extension adds them |
 | `Make Temporary...` | It is open in this window and not archived, and its agent supports [temporary conversations](temporary-conversations.md) |
 | `Archive`, `Unarchive` | Whichever applies |

@@ -458,6 +458,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([rec('b').group, rec('b').unreadMark, codex.seen.pop()], [null, true, [['b'], false]], 'out of the group; marked unread, which the source is told');
     await list.act('markRead', [k('b')]);
     eq([rec('b').unreadMark, codex.seen.pop()], [false, [['b'], true]], 'marked read again');
+    await list.act('copyId', [k('b'), k('a')]);
+    const copyItem = list.model().menu.find((x) => x.name === 'copyId') || {};
+    eq([t.control.state.clipboard, copyItem.title, copyItem.plural, copyItem.when, list.model().sections.flatMap((x) => x.rows).every((r) => r.copyable)],
+      ['b\na', 'Copy Session ID', 'Copy {n} Session IDs', 'row', true], 'Copy Session ID puts the ids of the rows picked on the clipboard, one a line, on every row');
     await list.act('archive', [k('a')]);
     eq([rec('a').archived, rec('a').pinned, rec('a').group], [true, false, null], 'archiving by hand unpins and takes it out of its group');
     await list.rename(k('a'), 'Renamed while archived');
@@ -493,6 +497,31 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     codex.made = 'new-one';
     await list.groupAct('newInGroup', made.renameGroup, 'codex');
     eq([codex.calls.pop(), rec('new-one').group === made.renameGroup], [['create', [], { where: 'tab' }], true], 'a new conversation started for a group goes into it, found by the id the source returns');
+    /* Add to Group from a chat page's menu: the groups but its own, then New Group..., which is named first. */
+    {
+      const picks = [];
+      let answer = null;
+      let named;
+      t.vscode.window.showQuickPick = async (items, opts) => { picks.push([items.map((x) => x.id), opts.title, items.map((x) => x.label)]); return answer ? answer(items) : undefined; };
+      t.vscode.window.showInputBox = async () => named;
+      await list.refresh();
+      answer = (items) => items.find((x) => x.id === made.renameGroup);
+      eq([await list.addToGroupFrom('codex', 'b'), rec('b').group === made.renameGroup, picks[0][1]], ['done', true, 'Add "B" to Group'],
+        'a group picked takes the conversation, as the row menu\'s Add to Group does');
+      answer = (items) => items[items.length - 1];
+      named = '  Parsers ';
+      await list.addToGroupFrom('codex', 'b');
+      const parsers = list.store().groups().find((g) => g.name === 'Parsers');
+      eq([picks[1][0].includes(made.renameGroup), picks[1][2][picks[1][2].length - 1], !!parsers && rec('b').group === parsers.id], [false, '$(add) New Group...', true],
+        'the group it is in is not offered; New Group... makes one of it, with the name given');
+      named = undefined;
+      const groupsBefore = list.store().groups().length;
+      eq([await list.addToGroupFrom('codex', 'b'), list.store().groups().length], ['cancelled', groupsBefore], 'no name, no group');
+      answer = null;
+      eq([await list.addToGroupFrom('codex', 'b'), await list.addToGroupFrom('codex', 'zz')], ['cancelled', 'gone'], 'nothing picked; one the list does not show');
+      await list.act('archive', [k('b')]);
+      eq(await list.addToGroupFrom('codex', 'b'), 'archived', 'an archived one is not put in a group');
+    }
     list.dispose();
   }
 

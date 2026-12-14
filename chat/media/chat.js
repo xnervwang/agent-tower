@@ -831,6 +831,32 @@
     const what = list.length > 1 ? `${list.length} tools` : String(list[0].name || 'tool');
     return `${what} running for ${dur(Math.max(0, now - from))} (since ${clock(from)})`;
   }
+  /* What the page's right-click menu is opened on, as its data-vscode-context, whose keys pick the menu's items
+     (package.json webview/context): `file` the path a link names, `link` what Copy Link copies, `selected` words
+     selected in a reply, `session` the conversation. */
+  const QUOTE_MAX = 20000;
+  function menuContext({ file = '', link = '', selected = '', session = '' } = {}) {
+    const ctx = { agentTowerChatSession: String(session || '') };
+    if (file) Object.assign(ctx, { agentTowerChatLink: true, agentTowerChatFile: true, link: String(link || file), path: String(file) });
+    else if (/^https?:\/\//i.test(String(link || ''))) Object.assign(ctx, { agentTowerChatLink: true, agentTowerChatPage: true, link: String(link) });
+    const text = String(selected || '').slice(0, QUOTE_MAX);
+    if (text.trim()) Object.assign(ctx, { agentTowerChatReplySelected: true, text });
+    return ctx;
+  }
+  /* Words picked by Quote Reply Text as a quote for the message box: each line after "> ". */
+  function quoteText(text) {
+    const lines = String(text || '').replace(/\r\n?/g, '\n').replace(/\s+$/, '').split('\n');
+    return lines.join('').trim() ? lines.map((l) => (l.trim() ? `> ${l}` : '>')).join('\n') : '';
+  }
+  /* The word the working line starts with in the turn that started at `at`: one of `verbs`
+     (agentTower.chat.spinnerVerbs), the same all through the turn, or "Working" when there are none. */
+  function workingVerb(verbs, at) {
+    const list = (Array.isArray(verbs) ? verbs : []).filter((w) => typeof w === 'string' && w);
+    if (!list.length) return 'Working';
+    let h = 0;
+    for (const c of String(Number(at) || 0)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return list[h % list.length];
+  }
   /* What the working line says in Focus view of the latest call still running, `run` ({ name, summary, at }): its name
      and what it does, then how long it has run and since when, as Claude Code Plus writes a call it cannot show. */
   function focusDoing(run, now, dur, clock) {
@@ -1053,7 +1079,7 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText };
 }));
 
 (function () {
@@ -1272,6 +1298,25 @@
   let sideFrame = 0;
   /* Focus view and the pinned prompt, as the extension's settings have them; `toggle` shows the Focus button. */
   let view = { focus: false, pin: true, toggle: false };
+  /* The words of the working line (verbs). */
+  let verbs = [];
+  /* The conversation the right-click menu acts on (menuOf). */
+  let menuSession = '';
+  /* The right-click menu's items follow what it is opened on: a link, a link to a file, or words selected in a reply. VS
+     Code reads data-vscode-context from the element clicked and those it is in, so it is put on the body first. */
+  document.addEventListener('contextmenu', (e) => {
+    const t = e.target instanceof Element ? e.target : null;
+    const fileEl = t && t.closest('.file-link');
+    const a = !fileEl && t ? t.closest('a[href]') : null;
+    const href = a ? a.getAttribute('href') || '' : '';
+    const to = a && !a.classList.contains('image-link') ? P.linkFile(href) : null;
+    const sel = window.getSelection ? window.getSelection() : null;
+    const node = sel && sel.rangeCount ? sel.getRangeAt(0).commonAncestorContainer : null;
+    const at = node ? (node.nodeType === 1 ? node : node.parentElement) : null;
+    const selected = at && at.closest('.msg.reply') ? String(sel) : '';
+    const file = fileEl && fileEl.dataset.path ? fileEl.dataset.path : to ? to.path : '';
+    document.body.dataset.vscodeContext = JSON.stringify(P.menuContext({ file, link: fileEl ? file : href, selected, session: menuSession }));
+  }, true);
   /* How many lines a folded message shows ('fold' { lines }). */
   let foldAt = P.foldLines(null);
 
@@ -5490,7 +5535,8 @@
       /* The tool in front and the calls still running go in a part of their own, which agentTower.chat.turnFigures hides
          with the turn's figures, as Codex Plus hides them. */
       const tail = `${doing}${clockWords ? ` · ${clockWords}` : ''}`;
-      statusEl.replaceChildren(document.createTextNode(head.turnStartedAt ? `Working · ${seconds(hostNow() - head.turnStartedAt)}` : 'Working'),
+      const word = P.workingVerb(verbs, head.turnStartedAt);
+      statusEl.replaceChildren(document.createTextNode(head.turnStartedAt ? `${word} · ${seconds(hostNow() - head.turnStartedAt)}` : word),
         ...(tail ? [el('span', 'tool-clock', tail)] : []));
     }
   }
@@ -6374,7 +6420,8 @@
     closeMenu();
     saveDraft();
     paintSend();
-    stick = true;
+    /* agentTower.chat.scrollToBottomOnSend off leaves the log where it is. */
+    if (!(document.body.dataset.off || '').split(' ').includes('scrollToBottomOnSend')) stick = true;
   }
 
   input.addEventListener('keydown', (e) => {
@@ -7062,6 +7109,20 @@
       view = { focus: m.focus === true, pin: m.pin !== false, toggle: m.toggle === true };
       paintFocus();
       renderSide();
+      renderStatus();
+    } else if (m.type === 'menuOf') {
+      menuSession = typeof m.id === 'string' ? m.id : '';
+    } else if (m.type === 'quote') {
+      const q = P.quoteText(m.text);
+      if (q) {
+        const v = input.value;
+        input.value = `${v}${v && !v.endsWith('\n') ? '\n\n' : ''}${q}\n\n`;
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+        input.dispatchEvent(new Event('input'));
+      }
+    } else if (m.type === 'verbs') {
+      verbs = (Array.isArray(m.verbs) ? m.verbs : []).filter((w) => typeof w === 'string' && w).slice(0, 100);
       renderStatus();
     } else if (m.type === 'parts') {
       /* chat.css hides each part named here (body[data-off]). */

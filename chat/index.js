@@ -62,7 +62,7 @@ const paths = require('./src/paths');
 const { createLocks, windowToken } = require('./src/host/locks');
 const { createSessionManager } = require('./src/host/session-manager');
 const { createUnsent } = require('./src/host/unsent');
-const { chatColumn } = require('./src/host/chat-group');
+const { placeChat } = require('./src/host/chat-group');
 const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
@@ -168,10 +168,10 @@ const OTHER_CHAT = /claudeVSCodePanel/;
 const SOUND_KEY = `${brand.prefix}.sound`;
 /* The agent New Conversation starts now (newEngine), for the editor title bar's buttons. */
 const NEW_ENGINE = `${brand.prefix}.newEngine`;
-/* Settings of agentTower.chat that each turn a part of the chat page off; the page is told their names (chat-panel.js
-   postView). */
+/* Settings of agentTower.chat that each turn a part of the chat page off, or its scroll to the end on sending; the page is
+   told their names (chat-panel.js postView). */
 const PAGE_PARTS = Object.freeze(['timestamps', 'turnFigures', 'replyDuration', 'conversationNavigation', 'userMessageEdge', 'infoButton',
-  'lowContextOutline', 'chimeButton', 'contextMeter', 'contextShare', 'cost', 'modelName', 'subAgentTags', 'focusViewButton', 'viewFilter', 'detachedCommands', 'backgroundSessions']);
+  'lowContextOutline', 'chimeButton', 'contextMeter', 'contextShare', 'cost', 'modelName', 'subAgentTags', 'focusViewButton', 'viewFilter', 'detachedCommands', 'backgroundSessions', 'scrollToBottomOnSend']);
 /* The window entry's pageAt is rounded down to this. */
 const PAGE_AT_STEP_MS = 30000;
 /* The newest conversations a reply can link to on OpenCode 2, as many as listSessions() gives by default. */
@@ -609,11 +609,17 @@ function start(context, log, gate, channel, core) {
     userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
     /* The parts of the page a setting turns off (PAGE_PARTS), which the page hides. */
     partsOff: () => PAGE_PARTS.filter((k) => vscode.workspace.getConfiguration(brand.prefix).get(k, true) === false),
+    /* The words of the working line for a conversation of `engine` (agentTower.chat.spinnerVerbs). */
+    workingVerbs: (engine) => {
+      const verbs = require('./src/host/working-verbs');
+      return verbs.verbsFor({ setting: vscode.workspace.getConfiguration(brand.prefix).get('spinnerVerbs'), engine,
+        claudeSetting: () => verbs.claudeSetting(require('./src/claude-workplan').configDir(process.env)) });
+    },
   };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     const color = e.affectsConfiguration(`${brand.prefix}.userMessageColor`);
     if (color || e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
-    else if (PAGE_PARTS.some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.postView();
+    else if ([...PAGE_PARTS, 'spinnerVerbs'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.postView();
     const typed = color ? String(view.userColor() || '').trim() : '';
     if (typed && !require('./src/ui/chat-panel').ownColor(typed)) {
       noticeTime.warning(vscode, `"${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); your messages keep their colour.`);
@@ -1237,8 +1243,9 @@ function start(context, log, gate, channel, core) {
 
   /* Brings the conversation's tab or the sidebar showing it in this window to the front, or opens it in a new tab or,
      with `where` 'sidebar', in the sidebar. A tab or sidebar there that shows only why the conversation did not open
-     tries to open it again. Returns false when another window has it open and does not let go. */
-  async function openSession(id, where = 'tab') {
+     tries to open it again. Returns false when another window has it open and does not let go. A new tab goes where
+     placeChat() puts it, `fromList` for a conversation picked in a list. */
+  async function openSession(id, where = 'tab', { fromList = false } = {}) {
     const panel = manager.panelOf(id);
     if (panel) { panel.reveal(panel.viewColumn); return true; }
     if (locks.holder(id) && !(await takeOver(id))) return false;
@@ -1250,10 +1257,22 @@ function start(context, log, gate, channel, core) {
     /* A tab restored after a reload and not shown since has no page yet, and its resource may carry an older title:
        that tab is brought to the front rather than a second one opened beside it. */
     const tab = chatTabs(id)[0];
+    const cfg = vscode.workspace.getConfiguration(brand.prefix);
+    const place = tab ? null : placeChat(vscode, ap.isChatTab, { lock: cfg.get('lockEditorGroups', false) === true, fromList,
+      inActiveGroup: cfg.get('openSessionsInActiveGroup', false) === true });
     await vscode.commands.executeCommand('vscode.openWith', tab ? tab.input.uri : ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
-      { preview: false, viewColumn: tab ? tab.group.viewColumn : chatColumn(vscode, ap.isChatTab) });
+      { preview: false, viewColumn: tab ? tab.group.viewColumn : place.viewColumn });
+    if (place && place.lock) await lockChatGroup(id);
     editor.reopen(id);
     return true;
+  }
+  /* Locks the group the new tab of `id` went into, when it is the active one and holds chat tabs alone, so that files
+     open in the others (agentTower.chat.lockEditorGroups). */
+  async function lockChatGroup(id) {
+    const g = vscode.window.tabGroups.activeTabGroup;
+    const tabs = (g && g.tabs) || [];
+    if (!tabs.length || !tabs.every((t) => ap.isChatTab(t)) || !chatTabs(id).some((t) => t.group && t.group.viewColumn === g.viewColumn)) return;
+    try { await vscode.commands.executeCommand('workbench.action.lockEditorGroup'); } catch (e) { log(`locking the chat's editor group: ${(e && e.message) || e}`); }
   }
 
   /* A chat tab VS Code restored behind another and has not shown since holds conversation `id` without a page, so the
@@ -1562,7 +1581,7 @@ function start(context, log, gate, channel, core) {
   gate.useEditor(editor);
   /* The history list of the chat pages (src/host/history-list.js): the session list's rows; a pick opens the
      conversation as a chat page does, in the sidebar for the sidebar's page. */
-  const history = historyList.createHistoryList({ core, ownId: () => ap.ID, openChat: (id, where) => openSession(id, where), log });
+  const history = historyList.createHistoryList({ core, ownId: () => ap.ID, openChat: (id, where) => openSession(id, where, { fromList: true }), log });
   subs.push(history);
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
@@ -1667,9 +1686,10 @@ function start(context, log, gate, channel, core) {
     }),
     /* The editor title bar's button with agentTower.chat.tabBarButton set to sidebar: the view, with what it holds. */
     vscode.commands.registerCommand(`${brand.prefix}.openSidebar`, () => vscode.commands.executeCommand(`${sidebar.viewId}.focus`)),
+    /* `arg` is the conversation's id, or { id, fromList } from the Conversations list's Open in Agent Tower Chat. */
     vscode.commands.registerCommand(`${brand.prefix}.openConversation`, (arg) => {
       const id = typeof arg === 'string' ? arg : arg && arg.id;
-      return id ? openSession(id) : pickConversation();
+      return id ? openSession(id, 'tab', { fromList: !!(arg && arg.fromList === true) }) : pickConversation();
     }),
     /* From a chat tab's editor title bar and its tab's context menu. */
     vscode.commands.registerCommand(`${brand.prefix}.renameConversation`, async (arg) => {
@@ -1693,6 +1713,46 @@ function start(context, log, gate, channel, core) {
     /* From a chat tab's context menu, which passes that tab (and the selected tabs), and the chat page's, which acts on
        the tab in front: the tab and the conversation's row in the session list show it unread until the user looks at
        it again. */
+    /* The page's right-click menu on a link or on words selected in a reply: `ctx` is the page's data-vscode-context
+       (chat.js menuContext), naming the conversation and what the menu was opened on. */
+    vscode.commands.registerCommand(`${brand.prefix}.copyLink`, async (ctx) => {
+      const link = ctx && typeof ctx.link === 'string' ? ctx.link : '';
+      if (!link) return false;
+      await vscode.env.clipboard.writeText(link);
+      return true;
+    }),
+    vscode.commands.registerCommand(`${brand.prefix}.openLinkInBrowser`, async (ctx) => {
+      const link = ctx && typeof ctx.link === 'string' && /^https?:\/\//i.test(ctx.link) ? ctx.link : '';
+      if (!link) return false;
+      /* VS Code's integrated browser where it has one, else the Simple Browser, else the system's. */
+      for (const [cmd, ...args] of [['workbench.action.browser.open', link], ['simpleBrowser.show', link]]) {
+        try { await vscode.commands.executeCommand(cmd, ...args); return true; } catch (_) { /* not in this VS Code */ }
+      }
+      return vscode.env.openExternal(vscode.Uri.parse(link));
+    }),
+    vscode.commands.registerCommand(`${brand.prefix}.revealLink`, async (ctx) => {
+      const panel = ctx && typeof ctx.agentTowerChatSession === 'string' ? manager.panelOf(ctx.agentTowerChatSession) : null;
+      if (!panel || typeof ctx.path !== 'string' || !ctx.path) return false;
+      try { await panel.revealFile(ctx.path); return true; } catch (e) { tell(e.message); return false; }
+    }),
+    vscode.commands.registerCommand(`${brand.prefix}.quoteSelection`, (ctx) => {
+      const panel = ctx && typeof ctx.agentTowerChatSession === 'string' ? manager.panelOf(ctx.agentTowerChatSession) : null;
+      if (!panel || typeof ctx.text !== 'string') return false;
+      panel.quote(ctx.text);
+      return true;
+    }),
+    /* Add to Group from the page's own menu or the Command Palette: the conversation goes into a group of the
+       Conversations list (src/host.js addToGroup). */
+    vscode.commands.registerCommand(`${brand.prefix}.addToGroup`, async (arg) => {
+      const id = arg && typeof arg.agentTowerChatSession === 'string' && arg.agentTowerChatSession ? arg.agentTowerChatSession : conversationOf(arg);
+      if (!id || !core || typeof core.addToGroup !== 'function') return false;
+      const source = ({ claude: 'claude-code', codex: 'codex' })[engineOfId(id)] || ap.ID;
+      const r = await core.addToGroup(source, id);
+      if (r === 'gone') tell('This conversation is not in the Conversations list.');
+      else if (r === 'archived') tell('An archived conversation cannot go into a group. Unarchive it first.');
+      else if (r === 'refused') tell('Groups change only in a trusted workspace.');
+      return r === 'done';
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.markUnread`, async (arg, selected) => {
       const ids = unreading.chosen(arg, selected, conversationOf);
       if (!ids.length) return false;
@@ -2008,7 +2068,7 @@ function start(context, log, gate, channel, core) {
       instancesDir: require('../src/agent-host/dirs').dirs().instances, readStates: require('../src/agent-host/state').readStates }) : []),
     steward: (id) => crowns.has(id),
     onPoll: () => crowns.check(),
-    open: (id, where) => openSession(id, where),
+    open: (id, where) => openSession(id, where, { fromList: true }),
     /* This source's conversations are OpenCode's, whatever New Conversation would start: Agent Tower records a
        temporary one under this source's id. */
     create: (where, opts) => newConversationId({ ...opts, engine: 'opencode', where }),
@@ -2235,7 +2295,7 @@ function start(context, log, gate, channel, core) {
   const startEngineSources = () => {
     if (!core || engineSources) return !!engineSources;
     try {
-      engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, seenInList, open: (id, where) => openSession(id, where),
+      engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, seenInList, open: (id, where) => openSession(id, where, { fromList: true }),
         /* The editor title bar's New Codex Conversation shows where Codex's program was found. */
         programFound: (engine, found) => { if (engine === 'codex') Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.codexFound', found === true)).catch(() => {}); },
         restored: (id) => restoredTab(id), load: (id) => loadTab(id),
