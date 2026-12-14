@@ -56,6 +56,35 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.close();
   }
 
+  /* A source whose list is slow to come, as the conversation host's Claude Code and Codex are while their programs start,
+     does not hold back the rows of the others. */
+  {
+    let views = null;
+    const b = boot(root, tmp, { views: (h, o) => (views = require(path.join(root, 'src', 'views.js')).create(h, o)) });
+    b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file(tmp('ws-slow')) }];
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    const row = (id) => ({ sessionId: id, title: id, cwd: '/w', running: false, activity: 'stopped', lastActiveAt: Date.now(), createdAt: Date.now() });
+    const plain = (id, label, list) => ({ protocol: 1, id, label, features: ['sessions'], listConversations: async () => [], listSessions: list,
+      sessionActions: { open: ['tab'], create: [], rename: false, delete: false, own: [] }, runSessionAction: async (a, ids) => ({ results: ids.map((x) => ({ sessionId: x, outcome: 'done' })) }) });
+    b.api.registerSource(plain('codex', 'Codex', async () => { await gate; return { sessions: [row('c-slow')], cursor: null }; }));
+    let fast = ['o-fast'];
+    const changed = new b.vscode.EventEmitter();
+    b.api.registerSource(Object.assign(plain('fast-agent', 'Fast agent', async () => ({ sessions: fast.map(row), cursor: null })), { onDidChangeSessions: changed.event }));
+    await wait(2500);
+    eq([views.sessionList.has('fast-agent', 'o-fast'), views.sessionList.has('codex', 'c-slow')], [true, false],
+      'while one source has not answered after a second, the rows of the others are shown');
+    fast = ['o-fast', 'o-new'];
+    changed.fire();
+    await wait(1200);
+    eq([views.sessionList.has('fast-agent', 'o-new'), views.sessionList.has('codex', 'c-slow')], [true, false],
+      'and a source that changes meanwhile is read and shown again without waiting for the slow one');
+    release();
+    await wait(800);
+    eq([views.sessionList.has('fast-agent', 'o-fast'), views.sessionList.has('codex', 'c-slow')], [true, true], 'and the slow one\'s once it answers');
+    b.close();
+  }
+
   /* rename(): another extension's way to the Rename action, with who asked for the title. */
   {
     const b = boot(root, tmp, {});

@@ -52,6 +52,10 @@ const ACTION_MS = 60000;
 const RELIST_MS = 60000;
 /* How long the conversation in front stays there before it counts as seen. */
 const SEEN_AFTER_MS = 1500;
+/* A refresh still reading its sources after this long shows the rows read so far, and again as each of the others is
+   read: a source whose program has to start first (the conversation host's Claude Code and Codex) does not hold back
+   the others' rows. */
+const PARTIAL_MS = 1000;
 const SWEEP_EVERY_MS = 3600e3;
 const SWEEP_LOCK_STALE_MS = 15 * 60e3;
 const CLOSED_KEY = 'agentTower.sessions.closed';
@@ -1029,8 +1033,17 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   /* ── the model ── */
   function menuItems() {
+    /* An action several sources offer, as Fork Conversation, is one item: act() runs it on each row through that row's
+       source. The first source to offer it gives its title. */
     const own = [];
-    for (const e of entries()) for (const o of capsOf(e.source).own) own.push({ name: `own:${o.id}`, title: o.title, group: '7_own', when: `row && own_${o.id}` });
+    const ownIds = new Set();
+    for (const e of entries()) {
+      for (const o of capsOf(e.source).own) {
+        if (ownIds.has(o.id)) continue;
+        ownIds.add(o.id);
+        own.push({ name: `own:${o.id}`, title: o.title, group: '7_own', when: `row && own_${o.id}` });
+      }
+    }
     return [
       { name: 'openTab', title: 'Open in Tab', group: '1_open', when: 'row && !here && canTab' },
       { name: 'openSidebar', title: 'Open in Sidebar', group: '1_open', when: 'row && !here && canSidebar' },
@@ -1224,17 +1237,47 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   /* ── refreshing ── */
   let refreshing = null, again = false;
+  /* Each source's reading in progress, so that one is never read twice at once. */
+  const inFlight = new Map();
+  const readOnce = (e) => {
+    if (!inFlight.has(e.id)) {
+      inFlight.set(e.id, listOne(e).catch((err) => say(`session list: reading ${e.id}: ${(err && err.message) || err}`)).finally(() => inFlight.delete(e.id)));
+    }
+    return inFlight.get(e.id);
+  };
+  /* The rows read so far, shown without the rest of a refresh. */
+  const showSoFar = () => {
+    if (closed) return;
+    look = lookNow();
+    elsewhereByKey = otherWindows(entries().map((e) => ({ sourceId: e.id, planDir: sources.planDirOf(e.source) })), { now: now() });
+    build();
+    countsValue = rules.counts([...rows.values()].filter((r) => !r.hidden));
+    modelValue = null;
+    fire();
+  };
   async function refresh({ relist = false } = {}) {
     if (closed) return;
-    if (refreshing) { again = true; return refreshing; }
-    refreshing = (async () => {
-      const t = now();
+    if (refreshing) {
+      again = true;
+      /* A refresh in progress can be waiting for a slow source: a source that changed meanwhile and is not being read is
+         read now, and its rows shown, rather than after it. */
       for (const e of entries()) {
         const st = lists.get(e.id);
-        if (relist || !st || st.dirty || t - st.at >= relistMs) await listOne(e);
+        if (st && st.dirty && !inFlight.has(e.id)) readOnce(e).then(() => showSoFar());
       }
-      for (const id of [...lists.keys()]) if (!entries().some((e) => e.id === id)) lists.delete(id);
+      return refreshing;
+    }
+    refreshing = (async () => {
+      const t = now();
       const was = look;
+      let partial = false;
+      const slow = setTimeout(() => { partial = true; showSoFar(); }, PARTIAL_MS);
+      try {
+        /* The sources are read at once, each into its own list. */
+        await Promise.all(entries().filter((e) => { const st = lists.get(e.id); return relist || !st || st.dirty || t - st.at >= relistMs; })
+          .map((e) => readOnce(e).then(() => { if (partial) showSoFar(); })));
+      } finally { clearTimeout(slow); }
+      for (const id of [...lists.keys()]) if (!entries().some((e) => e.id === id)) lists.delete(id);
       look = lookNow();
       if (look.front) { const [fs0, fid] = JSON.parse(look.front); lastFront.set(fs0, fid); }
       noteClosed(was, look);

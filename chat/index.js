@@ -172,6 +172,9 @@ const TAKE_OVER = 'Take over here';
 const TAKE_ANYWAY = 'Take over anyway';
 const BUSY_TEXT = 'This conversation is open in another VS Code window, which may have lost its connection. '
   + 'Take it over to continue here. The other window stops any running turn and closes the conversation.';
+/* In the conversation host the other window only closes its tab (locks.onTakeover below), and a turn goes on here. */
+const BUSY_TEXT_HOST = 'This conversation is open in another VS Code window, which may have lost its connection. '
+  + 'Take it over to continue here. The other window closes its tab, and a running turn goes on.';
 const FORCE_TEXT = 'The other window did not release the conversation within 10 seconds. Take it over anyway? '
   + 'If that window is still running, both windows may change the conversation at the same time.';
 let running = null;
@@ -310,6 +313,9 @@ function start(context, log, gate, channel, core) {
       }, (err) => log(`the Codex conversations that keep their context window: ${(err && err.message) || err}`));
     }, 1200);
   }));
+  /* Whether a model and an effort picked for a Claude Code conversation stay with it (src/host/claude-remember.js). */
+  subs.push(require('./src/host/claude-remember').createClaudeRemember({ vscode, section: brand.prefix, engine: () => backend.engine('claude'),
+    onDidChangeSessions: (fn) => backend.onDidChangeSessions(fn), log }));
   /* Show Status asks this backend's engines for their own lines (src/host.js, src/engine-status.js), and has this
      window's lines of the Codex work plan after them. */
   if (core && typeof core.offerStatus === 'function') {
@@ -1096,7 +1102,7 @@ function start(context, log, gate, channel, core) {
 
   async function takeOver(id) {
     if (locks.ownWindow(id)) return takeBack(id);
-    const choice = await ask(BUSY_TEXT, TAKE_OVER);
+    const choice = await ask(backend.usesHost ? BUSY_TEXT_HOST : BUSY_TEXT, TAKE_OVER);
     if (choice !== TAKE_OVER) return false;
     const r = await locks.requestTakeover(id);
     log(`taking over ${id}: ${r}`);
@@ -1827,6 +1833,7 @@ function start(context, log, gate, channel, core) {
   const sessionSource = createSessionSource({
     index: sessionIndex, elsewhere, manager, git: createGitInfo(),
     ours: (id) => manager.has(id),
+    isOpenCode: (id) => { const e = backend.engineOf(id); return !e || e === 'opencode'; },
     holder: (id) => locks.holder(id),
     locked: () => locks.locked(),
     otherWindows: () => windows.readAll(),
@@ -1893,6 +1900,7 @@ function start(context, log, gate, channel, core) {
   let logo;
   link = ap.createAgentTowerSource({
     manager,
+    goesOn: () => backend.usesHost,
     restored: (id) => restoredTab(id),
     load: (id) => loadTab(id),
     sidebarFront: () => sidebar.visibleOne(),
@@ -2066,7 +2074,7 @@ function start(context, log, gate, channel, core) {
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
-        closeTabs: (id) => closeShown(id), shownIn, sidebarFront: () => sidebar.visibleOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
+        closeTabs: (id) => closeShown(id), shownIn, goesOn: () => backend.usesHost, sidebarFront: () => sidebar.visibleOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
         create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this
            window forgets of one it has deleted. */

@@ -11,7 +11,7 @@
  *
  *   { format: 1, instanceId, pid, version, protocol, startedAt, at,
  *     conversations: { "<engine>:<id>": { engine, id, state, waitingFor?, pending?, title, cwd, attached,
- *                                         lastActiveAt } } }
+ *                                         lastActiveAt, lastReplyAt? } } }
  *
  * `state` is 'working', 'waiting' (on a permission request or a question: waitingFor { kind, tool }), 'background'
  * (the turn is over and background work goes on, listed in pending) or 'stopped'.

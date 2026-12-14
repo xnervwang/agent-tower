@@ -13,12 +13,18 @@ const { createSessionSource, startOfDay, SCAN_MS, SLOW_SCAN_MS, RESCAN_MS } = re
 const rec = (id, extra = {}) => ({ id, title: `Title ${id}`, cwd: '/w/p', parentId: '', createdAt: 100, lastActiveAt: 300, lastReplyAt: 300, viewedAt: 0,
   archivedAt: 0, busy: false, cost: 0.25, tokens: { input: 1200, output: 30, reasoning: 0, cacheRead: 5000, cacheWrite: 0 }, model: 'amazon-bedrock/x.grok', outcome: 'succeeded', ...extra });
 
-function setup({ modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null, hosted } = {}) {
+function setup({ modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null, hosted, withIds = false, firstRead = null, isOpenCode } = {}) {
   const calls = [];
   const timers = [];
   let readings = 0;
   const index = {
-    list: async ({ folders }) => { calls.push(['list', folders]); if (listError && listError.current) throw listError.current; return records.filter((r) => folders.some((f) => r.cwd === f || r.cwd.startsWith(`${f}/`))); },
+    list: async ({ folders }) => {
+      calls.push(['list', folders]);
+      if (firstRead && !firstRead.done) { await firstRead.gate; firstRead.done = true; }
+      if (listError && listError.current) throw listError.current;
+      return records.filter((r) => folders.some((f) => r.cwd === f || r.cwd.startsWith(`${f}/`)));
+    },
+    ...(firstRead ? { readStamp: () => (firstRead.done ? 's1' : '') } : {}),
     all: async () => records,
     stamp: async () => (db ? db.stamp : 's1'),
     ...(db ? { holding: async () => db.holding, othersReading: async () => db.theirs || '' } : {}),
@@ -31,11 +37,12 @@ function setup({ modelsState = null, statsError = null, records = [], here = {},
     noteRuns: () => known,
     ...(tabsRef ? { tabsStamp: async () => tabsRef.stamp } : {}),
   };
-  const manager = { has: (id) => id in here, snapshot: (id) => here[id] || null };
+  const manager = { has: (id) => id in here, snapshot: (id) => here[id] || null, ...(withIds ? { ids: () => Object.keys(here) } : {}) };
   const source = createSessionSource({
     index, elsewhere, manager, git, noted, steward, onPoll, platform, ours: () => false, holder: (id) => { calls.push(['holder', id]); return holders[id] || null; }, otherWindows: async () => far,
     ...(locked ? { locked: () => locked.current } : {}),
     ...(hosted ? { hosted } : {}),
+    ...(isOpenCode ? { isOpenCode } : {}),
     /* chatTabs: { ids, stuck }, the conversations with a chat tab here and those whose tab VS Code does not close. */
     ...(chatTabs ? { tabbed: (id) => chatTabs.ids.has(id),
       closeTabs: async (id) => { calls.push(['closeTabs', id]); if (chatTabs.stuck && chatTabs.stuck.has(id)) return false; chatTabs.ids.delete(id); return true; } } : {}),
@@ -220,6 +227,94 @@ test('dots: a conversation no window shows takes its state from the conversation
   assert.equal(by.ses_here.activity, 'stopped', 'this window has it open and knows better');
   assert.equal(by.ses_far.activity, 'stopped', 'so does the window that reports it');
   assert.equal(by.ses_none.activity, 'stopped');
+});
+
+test('a conversation this window had open is listed from what it knew until OpenCode\'s records have it, with the host\'s state', async () => {
+  const records = [rec('ses_old')];
+  const here = { ses_new: { sessionId: 'ses_new', title: 'Sleep test', named: true, cwd: '/w/p/sub', activity: 'working', lastUserAt: 900, lastReplyAt: 0, lastActiveAt: 900 },
+    ses_far: { sessionId: 'ses_far', title: 'Elsewhere', named: true, cwd: '/w/other', activity: 'working', lastUserAt: 800, lastActiveAt: 800 } };
+  let host = [];
+  const clock = { at: 10000 };
+  const { source } = setup({ records, here, withIds: true, hosted: async () => host, clock });
+  const ids = async () => (await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId).sort();
+  assert.deepEqual(await ids(), ['ses_new', 'ses_old'], 'open here and not in the records yet, it is listed');
+  delete here.ses_new;
+  delete here.ses_far;
+  source.touched('ses_new');
+  host = [{ id: 'ses_new', state: 'working' }];
+  let by = Object.fromEntries((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => [x.sessionId, x]));
+  assert.deepEqual([by.ses_new.title, by.ses_new.activity, by.ses_new.running, by.ses_new.kind], ['Sleep test', 'working', true, 'user'],
+    'its tab closed: the row keeps the title it had and the host\'s state');
+  assert.equal(by.ses_far, undefined, 'one outside the folders is not listed');
+  host = [{ id: 'ses_new', state: 'stopped', lastReplyAt: 1500 }];
+  by = Object.fromEntries((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => [x.sessionId, x]));
+  assert.deepEqual([by.ses_new.activity, by.ses_new.lastReplyAt], ['stopped', 1500], 'its turn over, the host\'s reply time comes before the records have it');
+  records.push(rec('ses_new', { cwd: '/w/p/sub', title: 'From OpenCode', lastReplyAt: 1400 }));
+  by = Object.fromEntries((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => [x.sessionId, x]));
+  assert.deepEqual([by.ses_new.title, by.ses_new.lastReplyAt], ['From OpenCode', 1500], 'once the records have it, they give its row, with the newer reply time');
+  records.pop();
+  assert.deepEqual(await ids(), ['ses_old'], 'and the window\'s copy is gone: a record that goes is not brought back');
+});
+
+test('the first reading of the records does not hold back the conversations this window knows; the list reads again once it is done', async () => {
+  let open;
+  const firstRead = { gate: new Promise((r) => { open = r; }), done: false };
+  const here = { ses_mine: { sessionId: 'ses_mine', title: 'Mine', named: true, cwd: '/w/p', activity: 'working', lastUserAt: 5, lastActiveAt: 5 } };
+  const { source } = setup({ records: [rec('ses_other')], here, withIds: true, firstRead });
+  let told = 0;
+  source.onDidChangeSessions(() => told++);
+  const t0 = Date.now();
+  const early = (await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId);
+  assert.deepEqual(early, ['ses_mine'], 'its own conversation, without the records');
+  assert.ok(Date.now() - t0 < 5000);
+  const before = told;
+  open();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.ok(told > before, 'the end of the reading is told');
+  assert.deepEqual((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId).sort(), ['ses_mine', 'ses_other']);
+});
+
+test('with nothing of its own to show, the first reading is waited for', async () => {
+  let open;
+  const firstRead = { gate: new Promise((r) => { open = r; }), done: false };
+  const { source } = setup({ records: [rec('ses_other')], here: {}, withIds: true, firstRead });
+  setTimeout(() => open(), 1800);
+  assert.deepEqual((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId), ['ses_other']);
+});
+
+test('a Claude Code or Codex conversation open here is not listed as OpenCode\'s, open or closed', async () => {
+  const here = { ses_oc: { sessionId: 'ses_oc', title: 'Mine', named: true, cwd: '/w/p', activity: 'working', lastUserAt: 5, lastActiveAt: 5 },
+    '01a20000-0000-7000-8000-00000000c0d1': { sessionId: '01a20000-0000-7000-8000-00000000c0d1', title: 'Codex one', named: true, cwd: '/w/p', activity: 'working', lastUserAt: 5, lastActiveAt: 5 } };
+  const { source } = setup({ records: [], here, withIds: true, isOpenCode: (id) => id.startsWith('ses_') });
+  assert.deepEqual((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId), ['ses_oc']);
+  source.touched('01a20000-0000-7000-8000-00000000c0d1');
+  delete here['01a20000-0000-7000-8000-00000000c0d1'];
+  assert.deepEqual((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId), ['ses_oc']);
+});
+
+test('a conversation this window saw a message in is not taken for an empty one when records read before it say so', async () => {
+  const stale = rec('ses_n', { lastReplyAt: 0, lastActiveAt: 100, busy: false });
+  const here = { ses_n: { sessionId: 'ses_n', title: 'New', named: false, cwd: '/w/p', activity: 'working', lastUserAt: 900, lastActiveAt: 900 } };
+  let host = [];
+  const { source } = setup({ records: [stale, rec('ses_e', { lastReplyAt: 0, lastActiveAt: 100 })], here, withIds: true, hosted: async () => host });
+  await source.listSessions({ folders: ['/w/p'] });
+  delete here.ses_n;
+  const kinds = async () => Object.fromEntries((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => [x.sessionId, x.kind]));
+  assert.deepEqual(await kinds(), { ses_n: 'user', ses_e: 'empty' }, 'its tab closed and the records stale, it is still a conversation with a message');
+  host = [{ id: 'ses_e', state: 'working' }];
+  assert.equal((await kinds()).ses_e, 'user', 'and one the host runs a turn in is not empty either');
+});
+
+test('a closed conversation not in the records is listed for a quarter of an hour at most', async () => {
+  const here = { ses_c: { sessionId: 'ses_c', title: 'Short', named: true, cwd: '/w/p', activity: 'stopped', lastUserAt: 5, lastReplyAt: 6, lastActiveAt: 6 } };
+  const clock = { at: 1000 };
+  const { source } = setup({ records: [], here, withIds: true, clock });
+  source.touched('ses_c');
+  delete here.ses_c;
+  clock.at += 14 * 60e3;
+  assert.deepEqual((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId), ['ses_c']);
+  clock.at += 2 * 60e3;
+  assert.deepEqual((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId), []);
 });
 
 test('a host reading that fails or answers nothing leaves the rows as they are', async () => {
