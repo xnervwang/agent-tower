@@ -19,6 +19,8 @@ const COPIED = Object.freeze([
   'package.json',
   'src/agent-host',
   'src/engines',
+  /* Which of two builds is newer (handoff.js, and the work plan plugin's copy). */
+  'src/build-order.js',
   'src/files.js',
   'src/folders.js',
   'src/notice-time.js',

@@ -87,12 +87,15 @@ function main(argv = process.argv.slice(2)) {
   /* The build this host runs (handoff.js): the hash its copy's folder is named after. */
   const own = folderUnder(d.host, path.resolve(__dirname, '..', '..'));
   const copy = own ? /^[0-9A-Za-z._]+-([0-9a-f]{12})$/.exec(own) : null;
+  /* When VS Code installed that build: the copy's manifest is the extension's, install stamp and all (install.js). */
+  const installed = require('../build-order').buildOrder(path.resolve(__dirname, '..', '..')).installed;
   const runners = createRunners({ d, node: process.execPath, nodeEnv: process.env.ELECTRON_RUN_AS_NODE ? { ELECTRON_RUN_AS_NODE: '1' } : {}, log });
   const contexts = createContexts({ log, spawn: runners.spawn, d });
   const host = createHost({
     d,
     version,
     build: copy ? copy[1] : '',
+    installed,
     log,
     runners,
     makeBackend: () => {
