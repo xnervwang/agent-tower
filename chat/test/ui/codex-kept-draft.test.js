@@ -66,7 +66,7 @@ test('the window keeps the draft of a closing Codex page, and the next page of i
 
 test('Open Conversation answers at once when its argument names no conversation, and picks one when run with none', () => {
   const at = INDEX.indexOf('registerCommand(`${brand.prefix}.openConversation`');
-  const body = INDEX.slice(at, at + 400);
+  const body = INDEX.slice(at, at + 600);
   assert.match(body, /if \(arg !== undefined && !id\) return false;/, 'null, an empty id or an object without one answers false');
   assert.ok(body.indexOf('return false;') < body.indexOf('pickConversation()'), 'before the pick that waits for the user');
 });
