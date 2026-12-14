@@ -2762,20 +2762,42 @@
   /* ---------- images in replies ---------- */
 
   const IMG_DATA = /^data:image\/(?:png|jpeg|gif|webp|svg\+xml)[;,]/i;
-  const IMG_WEB = /^https?:\/\//i;
   /* src -> { state: 'loading' | 'ok' | 'error', url?, reason? }, the newest kept: at most 80, and their data: URLs
      together no longer than a few of the largest images the extension sends. */
   const imageCache = P.boundedCache(80, 64e6, (v) => (v && v.url ? v.url.length : 0));
   const imageWaiting = new Map();
   let imageSeq = 0;
+  /* An image the extension has not answered for in IMAGE_WAIT_MS is given up on, with Claude Code Plus's words. */
+  const IMAGE_WAIT_MS = 15000;
+  const IMAGE_LOADING = 'Loading the image…';
+  const IMAGE_LATE = 'The image did not load. Reopen the conversation to show it.';
+  /* The box in an image's place while it loads or when it cannot be shown, as Claude Code Plus draws it: what is
+     happening, then the image's path in the editor's font. */
+  function imageNote(src, text, cls) {
+    const box = el('span', cls ? `image-missing ${cls}` : 'image-missing');
+    box.title = src;
+    box.append(el('span', 'image-note-text', text), el('span', 'image-note-path', src));
+    return box;
+  }
+  const loadingNote = (img) => (img.previousElementSibling && img.previousElementSibling.classList.contains('image-loading') ? img.previousElementSibling : null);
   function drawImage(img, src) {
     const got = imageCache.get(src);
-    img.classList.toggle('loading', !got || got.state === 'loading');
-    if (got && got.state === 'ok') { img.src = got.url; img.title = src; }
-    if (got && got.state === 'error') {
-      const box = el('span', 'image-missing', `${img.alt ? `${img.alt}: ` : ''}${got.reason} (${src})`);
-      img.replaceWith(box);
+    if (!got || got.state === 'loading') {
+      img.hidden = true;
+      if (!loadingNote(img)) img.before(imageNote(src, IMAGE_LOADING, 'image-loading'));
+      return;
     }
+    const note = loadingNote(img);
+    if (note) note.remove();
+    if (got.state === 'ok') { img.hidden = false; img.src = got.url; img.title = img.alt || src; }
+    else img.replaceWith(imageNote(src, got.reason));
+  }
+  function imageLate(id) {
+    const src = imageWaiting.get(id);
+    if (!src) return;
+    imageWaiting.delete(id);
+    imageCache.set(src, { state: 'error', reason: IMAGE_LATE });
+    for (const img of [...log.querySelectorAll('img.reply-image')]) if (img.dataset.src === src) drawImage(img, src);
   }
   function placeImages(target) {
     for (const img of [...target.querySelectorAll('img')]) {
@@ -2788,7 +2810,7 @@
       if (kind === 'link') {
         const a = el('a', 'image-link', img.alt || raw);
         a.setAttribute('href', raw);
-        a.title = IMG_WEB.test(raw) ? 'Web images are not loaded here. Click to open in the browser.' : raw;
+        a.title = raw;
         img.replaceWith(a);
         continue;
       }
@@ -2800,6 +2822,7 @@
         imageCache.set(src, { state: 'loading' });
         imageWaiting.set(id, src);
         api.postMessage({ type: 'image', id, src });
+        setTimeout(() => imageLate(id), IMAGE_WAIT_MS);
       }
       drawImage(img, src);
     }

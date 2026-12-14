@@ -1945,10 +1945,9 @@ button.rewind .codicon {
   margin: 6px 0;
   border-radius: 8px;
 }
-.md img.reply-image.loading {
-  min-width: 120px;
-  min-height: 60px;
-  background: var(--vscode-textCodeBlock-background);
+/* Until it loads, its box (.image-loading) stands in its place. */
+.md img.reply-image[hidden] {
+  display: none;
 }
 /* An image drawn smaller than it is opens larger on a click (chat.js openImage): over the whole page, dimmed in the
    editor's background, as large as the panel allows, with a close button at the top right. */
@@ -1989,15 +1988,26 @@ button.rewind .codicon {
 .image-view-close:hover {
   background: var(--pill-hover);
 }
+/* An image that loads or cannot be shown: what is happening, then its path in the editor's font, dimmed. */
 .image-missing {
   display: block;
   margin: 6px 0;
-  padding: 6px 10px;
+  padding: 8px 12px;
   font-size: 0.92em;
-  border: 1px dashed var(--rule);
+  line-height: 1.5;
+  border: 1px dashed var(--vscode-input-border, var(--rule));
   border-radius: 8px;
-  color: var(--muted);
+  background: var(--vscode-textCodeBlock-background);
   overflow-wrap: anywhere;
+}
+.image-note-text {
+  display: block;
+}
+.image-note-path {
+  display: block;
+  color: var(--muted);
+  font-family: var(--vscode-editor-font-family, monospace);
+  word-break: break-all;
 }
 
 .flash, .msg.user.flash .user-box {
