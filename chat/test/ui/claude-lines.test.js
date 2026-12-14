@@ -37,6 +37,17 @@ test('a local command is a line and a blocked message a warning, each in its own
   assert.match(CSS, /\.notice\.level-warning \.blocked-source \{/);
 });
 
+test("what a command of the program's own said is a line with its time, its inline code drawn as code", () => {
+  const P = require('../../media/chat.js');
+  assert.deepEqual(P.codeSpans('Set model to `Haiku 4.5` and saved as your default for new sessions'),
+    [{ text: 'Set model to ', code: false }, { text: 'Haiku 4.5', code: true }, { text: ' and saved as your default for new sessions', code: false }]);
+  assert.deepEqual(P.codeSpans('a `b'), [{ text: 'a `b', code: false }], 'a backtick with no closing one stays');
+  assert.deepEqual(P.codeSpans(''), [{ text: '', code: false }]);
+  assert.match(PAGE, /entry\.lineTime = el\('span', 'time'\);\n\s*entry\.lineBody = el\('span', 'notice-text'\);\n\s*entry\.el\.append\(entry\.lineTime, entry\.lineBody\);/);
+  assert.match(PAGE, /stampIn\(entry\.lineTime, item\);[\s\S]{0,200}P\.codeSpans\(words\)\.map\(\(p\) => \(p\.code \? el\('code', '', p\.text\) : document\.createTextNode\(p\.text\)\)\)/);
+  assert.match(CSS, /\.notice\.level-local code \{\n\s*font-family: var\(--mono\);/);
+});
+
 test('a model the model box switched to between turns is a line across the log naming it; a /model typed in a turn stays a line', () => {
   const vm = require('../../src/ui/view-model');
   const set = (id) => ({ type: 'other', kind: 'localCommand', id: `local:${id}`, title: 'Set model to us.anthropic.claude-sonnet-4-6',

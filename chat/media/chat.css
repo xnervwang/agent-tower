@@ -1859,6 +1859,15 @@ body.vscode-high-contrast .exit-code {
 .notice.level-local.failed {
   color: var(--vscode-errorForeground);
 }
+/* Its inline code (chat.js codeSpans), as a reply's. */
+.notice.level-local code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  color: var(--vscode-textPreformat-foreground);
+  background: var(--vscode-textPreformat-background, var(--vscode-textCodeBlock-background));
+  border-radius: 3px;
+  padding: 1px 4px;
+}
 /* A message a hook blocked: a warning line, and under it the hook's event and script. */
 .notice.level-warning .blocked-head {
   display: flex;

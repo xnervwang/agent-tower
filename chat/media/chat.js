@@ -1056,6 +1056,22 @@
     return time;
   }
 
+  /* A line's words as its inline code and the text around it, [{ text, code }], as the Claude Code panel draws what a
+     command of the program's own said ("Set model to `Haiku 4.5`"): a backtick with no closing one stays text. */
+  function codeSpans(text) {
+    const s = String(text == null ? '' : text);
+    const out = [];
+    const re = /`([^`\n]+)`/g;
+    let at = 0;
+    for (let m = re.exec(s); m; m = re.exec(s)) {
+      if (m.index > at) out.push({ text: s.slice(at, m.index), code: false });
+      out.push({ text: m[1], code: true });
+      at = m.index + m[0].length;
+    }
+    if (at < s.length || !out.length) out.push({ text: s.slice(at), code: false });
+    return out;
+  }
+
   /* The head of the box of a Claude Code scheduled prompt in `meta`, as the Claude Code panel draws it: a clock in front
      of the row's `time` and `words`, what fired the prompt, after it. With `words` '' both go. Returns whether they are
      there. */
@@ -1133,7 +1149,7 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans };
 }));
 
 (function () {
@@ -2293,6 +2309,11 @@
         entry.lineHead = el('div', 'blocked-head');
         entry.lineSource = el('div', 'blocked-source');
         entry.el.append(entry.lineHead, entry.lineSource);
+      } else {
+        /* Its time in front, and its words with their inline code, as Claude Code Plus draws the line. */
+        entry.lineTime = el('span', 'time');
+        entry.lineBody = el('span', 'notice-text');
+        entry.el.append(entry.lineTime, entry.lineBody);
       }
       return;
     }
@@ -2346,7 +2367,12 @@
       return;
     }
     if (entry.line === 'line') {
-      put(entry.el, String(item.text || item.title || ''));
+      stampIn(entry.lineTime, item);
+      const words = String(item.text || item.title || '');
+      if (entry.lineWords !== words) {
+        entry.lineWords = words;
+        entry.lineBody.replaceChildren(...P.codeSpans(words).map((p) => (p.code ? el('code', '', p.text) : document.createTextNode(p.text))));
+      }
       entry.el.classList.toggle('failed', item.state === 'error');
       return;
     }
