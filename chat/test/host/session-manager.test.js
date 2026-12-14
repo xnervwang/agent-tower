@@ -723,6 +723,11 @@ test('the prompts a conversation scheduled are kept from its pending events; oth
   changes.length = 0;
   c.fire({ type: 'pending', items: [{ kind: 'command', label: 'npm test' }, { kind: 'wakeUp', until: 9000, label: 'Wake-up' }] });
   assert.deepStrictEqual([changes, 'scheduled' in manager.snapshot(A)], [[], false], 'no scheduled prompt: nothing to keep, nothing announced');
+  c.fire({ type: 'pending', items: [{ kind: 'wakeUp', until: 9000, label: 'Check the build', prompt: 'Is the build done?' }] });
+  assert.deepStrictEqual(manager.snapshot(A).scheduled, [{ id: 'wakeUp', prompt: 'Is the build done?', label: 'Check the build', cron: '', recurring: false,
+    durable: false, until: 9000, firedAt: 0, armed: false }], 'the wake-up the conversation set is one of its scheduled prompts, under one id while it has none of its own');
+  c.fire({ type: 'pending', items: [] });
+  changes.length = 0;
   const timer = { kind: 'timer', until: 7000, label: 'Say DURABLE-PING', id: '401c2133', prompt: 'Say DURABLE-PING\nand stop', cron: '42 4 14 12 *', recurring: false,
     durable: true, firedAt: 0, armed: true };
   c.fire({ type: 'pending', items: [{ kind: 'command', label: 'npm test' }, timer, { kind: 'loop', label: 'no id', prompt: 'x' }] });
