@@ -130,11 +130,12 @@ const CHILD_TEXT = 4000;
 const ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
 /* Shown on a turn the agent starts by itself (an `unsolicited` turnStart). OpenCode starts one after a background task
    finishes, or when a background subagent asks for permission; Claude Code after a background task it waited for has
-   finished, or for a scheduled prompt. Codex starts one to keep working on the conversation's goal. */
+   finished, or for a scheduled prompt. Codex starts one to keep working on the conversation's goal, which its panel
+   draws with no line of its own. */
 const OWN_TURN_NOTES = Object.freeze({
   opencode: 'OpenCode started this turn on its own, for a background subagent or command.',
   claude: 'Claude Code started this turn on its own, for a background task or a scheduled prompt.',
-  codex: 'Codex started this turn on its own, to keep working on its goal.',
+  codex: '',
 });
 /* How a notice Agent Tower sends a Codex conversation begins (src/engines/codex/conversation.js NOTICE_HEAD). */
 const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
@@ -152,7 +153,7 @@ const ORIGIN_NOTES = Object.freeze({
   scheduled: (agent) => `${agent} started this turn on its own, for a scheduled prompt.`,
 });
 const ownTurnNote = (engine, origin) => (ORIGIN_NOTES[origin] ? ORIGIN_NOTES[origin](AGENT_NAMES[engine] || AGENT_NAMES.opencode)
-  : OWN_TURN_NOTES[engine] || OWN_TURN_NOTES.opencode);
+  : Object.prototype.hasOwnProperty.call(OWN_TURN_NOTES, engine) ? OWN_TURN_NOTES[engine] : OWN_TURN_NOTES.opencode);
 /* What fired a scheduled prompt, by its `wakeup`, in the Claude Code panel's words: the wake-up a ScheduleWakeup call
    set ('loop_wakeup'), or a task a CronCreate call scheduled ('schedule_wakeup', and 'cron' in a replay that names the
    task but not what fired it). */
@@ -1336,10 +1337,9 @@ function reduce(s, ev, now) {
         s = takeLoose({ ...startTurn(s, ev.turnId, at, ev.effort), turnBy: '' }, loose);
         /* A turn the agent began itself has no user message to explain the reply that follows, unless one came just
            before it. The line is the turn's own (`own`) until what began the turn takes its place (originMessage). */
-        if (ev.unsolicited === true && !loose) {
-          const origin = typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin] ? ev.origin : '';
-          s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: ownTurnNote(s.engine, origin), unsolicited: true, own: true, ...(origin ? { origin } : {}) }).s;
-        }
+        const origin = ev.unsolicited === true && typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin] ? ev.origin : '';
+        const note = ev.unsolicited === true && !loose ? ownTurnNote(s.engine, origin) : '';
+        if (note) s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: note, unsolicited: true, own: true, ...(origin ? { origin } : {}) }).s;
       }
       return s;
 

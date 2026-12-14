@@ -167,9 +167,9 @@ test("Codex's plan update shows its explanation under the list; another agent's 
   assert.equal(ofKind(opencode, 'tool')[0].explanation, undefined);
 });
 
-test('a turn Codex starts by itself says it keeps working on its goal', () => {
+test('a turn Codex starts by itself for its goal has no line of its own, as on Codex\'s panel', () => {
   const s = run([{ type: 'turnStart', turnId: 't1', at: 1, unsolicited: true }]);
-  assert.equal(ofKind(s, 'notice')[0].text, 'Codex started this turn on its own, to keep working on its goal.');
+  assert.deepEqual(ofKind(s, 'notice'), []);
 });
 
 /* ---------- the page: media/agent-own.js and how media/chat.js uses it ---------- */

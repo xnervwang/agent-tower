@@ -6,9 +6,9 @@
 /*
  * Tests for how a Codex conversation's goal is set from the chat page and the questions Codex's own page asks about it:
  * goal mode in the box (/goal), the objective set as the goal with no message of its own (the engine gives the
- * objective as the user's message marked as a goal), Replace current goal? when it works toward another, Resume paused
- * goal? on opening one whose goal is paused, a complete goal cleared, and Sent as goal under the message marked as a
- * goal. The goals are made up in Codex's shape.
+ * objective as the user's message marked as a goal), Replace current goal? when it works toward another, no question
+ * about a paused goal (Codex's panel leaves it paused), a complete goal cleared, and Sent as goal under the message
+ * marked as a goal. The goals are made up in Codex's shape.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -85,48 +85,28 @@ test('a conversation that works toward another goal asks Replace current goal? f
   } finally { same.chat.dispose(); }
 });
 
-test('opening a conversation whose goal is paused asks Resume paused goal? once; a complete goal is cleared', async () => {
+test('a paused goal is not asked about, opening with it or when it is paused later; a complete goal is cleared', async () => {
   const { panel, conv, chat, asked } = setup(goal('paused'), { info: 'Resume goal' });
   try {
     panel.fromPage({ type: 'ready' });
-    await until(() => conv.calls.length);
-    assert.deepEqual(asked, [['Resume paused goal?', ['Resume goal']]]);
-    assert.deepEqual(conv.calls, [['resumeGoal']]);
+    await settle(60);
+    conv.emit({ type: 'goal', goal: goal('active') });
     conv.emit({ type: 'goal', goal: goal('paused') });
-    await settle();
-    assert.equal(asked.length, 1, 'once');
+    await settle(60);
+    assert.deepEqual(asked, [], 'no Resume paused goal?');
+    assert.deepEqual(conv.calls, [], 'and nothing resumed');
     conv.emit({ type: 'goal', goal: goal('complete') });
-    await until(() => conv.calls.length >= 2);
-    assert.deepEqual(conv.calls[1], ['clearGoal']);
+    await until(() => conv.calls.length >= 1);
+    assert.deepEqual(conv.calls[0], ['clearGoal']);
   } finally { chat.dispose(); }
-});
-
-test('a goal read only after the page opened is asked about when it is paused; one paused while the page is open is not', async () => {
-  const late = setup(null, { info: undefined });
+  const late = setup(null, { info: 'Resume goal' });
   try {
     late.panel.fromPage({ type: 'ready' });
     await settle();
     late.conv.emit({ type: 'goal', goal: goal('paused') });
-    await until(() => late.asked.length);
-    assert.deepEqual(late.asked, [['Resume paused goal?', ['Resume goal']]], 'the goal the page opened on, read late');
+    await settle(60);
+    assert.deepEqual(late.asked, [], 'a paused goal read after the page opened');
   } finally { late.chat.dispose(); }
-  const open = setup(goal('active'));
-  try {
-    open.panel.fromPage({ type: 'ready' });
-    await settle();
-    open.conv.emit({ type: 'goal', goal: goal('paused') });
-    await settle(60);
-    assert.deepEqual(open.asked, [], 'paused with the page open, by its bar or by the model');
-  } finally { open.chat.dispose(); }
-  const later = setup(null);
-  try {
-    later.panel.fromPage({ type: 'ready' });
-    await settle();
-    later.conv.emit({ type: 'goal', goal: goal('active') });
-    later.conv.emit({ type: 'goal', goal: goal('paused') });
-    await settle(60);
-    assert.deepEqual(later.asked, [], 'a goal first heard active, then paused');
-  } finally { later.chat.dispose(); }
 });
 
 test('the page has goal mode with Codex\'s words, sends its words as the goal, and marks a message that set one', () => {
