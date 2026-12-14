@@ -556,6 +556,27 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (touched.size) schedule(0);
     return out;
   }
+  /* Conversation `toId` of `sourceId` goes on in the place of `fromId`, as a rewind's copy does: in the record of this
+     window's project, and of every project whose list in an open window on this machine shows `fromId`, it takes that
+     one's group, pin and title colour (session-store.js takePlace). Nothing in Restricted Mode. Returns whether it
+     wrote any. */
+  function takePlaceFor(sourceId, fromId, toId) {
+    const src = localId(String(sourceId || ''));
+    const from = String(fromId || ''), to = String(toId || '');
+    if ((host.trusted && !host.trusted()) || !src || !from || !to || from === to) return false;
+    const k = keyOf(src, from);
+    const stores = new Map([[project.key, store]]);
+    for (const [pk, keys] of shownElsewhere()) {
+      if (keys.has(k) && !stores.has(pk)) stores.set(pk, createStore({ dir: shared('session-list'), key: pk, now, log: say }));
+    }
+    for (const [pk, st] of stores) {
+      st.takePlace([src, from], [src, to]);
+      st.flush();
+      if (pk !== project.key) st.dispose();
+    }
+    schedule(0);
+    return true;
+  }
 
   /* ── automatic archiving and deleting ── */
   let sweeping = null;
@@ -1393,7 +1414,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   subs.push(store.onDidChange(() => schedule(30)));
   if (vscode.window.tabGroups && typeof vscode.window.tabGroups.onDidChangeTabs === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabs(() => schedule(50)));
 
-  return {
+  const sessionList = {
     refresh: (o) => { attach(); return refresh(o); },
     /* `ms`, when it is a finite number, is how long to wait before the refresh; otherwise the usual debounce. */
     schedule: (ms) => { attach(); schedule(Number.isFinite(ms) ? ms : undefined); },
@@ -1481,6 +1502,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     store: () => store,
     project: () => project,
     archiveFor,
+    takePlaceFor,
     renameFor,
     closeFor,
     markUnreadFor,
@@ -1495,9 +1517,22 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       try { fs.unlinkSync(shownFile()); } catch (_) { /* never written */ }
       for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
       store.dispose();
+      live.delete(sessionList);
     },
   };
+  live.add(sessionList);
+  return sessionList;
 }
 
-module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, SWEEP_EVERY_MS, CLOSED_KEY, LAST_NEW_KEY,
+/* The session lists of this process. */
+const live = new Set();
+/*
+ * Agent Tower's own chat pages say that conversation `toId` of `sourceId` goes on in the place of `fromId` (a rewind
+ * that makes a copy): every session list of this process gives it that one's place (takePlaceFor).
+ */
+function takePlace(sourceId, fromId, toId) {
+  for (const l of [...live]) { try { l.takePlaceFor(sourceId, fromId, toId); } catch (_) { /* the others still do */ } }
+}
+
+module.exports = { createSessionList, takePlace, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, SWEEP_EVERY_MS, CLOSED_KEY, LAST_NEW_KEY,
   NEW_ORDER, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS };
