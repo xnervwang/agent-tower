@@ -65,6 +65,13 @@ function reviewShown(text) {
   return { text: at >= 0 ? t.slice(at + REQUEST_HEAD.length).trim() : t, review: true };
 }
 
+/* The title of a thread Codex has no name for, from its first message (`preview`): a review's is its request, as
+   Codex's panel names a conversation begun with /review; any other is the message as it is. */
+function previewTitle(preview) {
+  const r = reviewShown(preview);
+  return r ? r.text : String(preview || '');
+}
+
 /* A replay with each review message shown as Codex's panel shows it. */
 function markReviews(events) {
   return events.map((ev) => {
@@ -115,4 +122,4 @@ const initOffered = (cwd, home = '') => {
 /* Whether `cwd` already has an AGENTS.md, which /init then leaves alone. */
 const hasAgentsFile = (cwd) => { try { return fs.existsSync(path.join(String(cwd), 'AGENTS.md')); } catch (_) { return false; } };
 
-module.exports = { reviewOf, reviewShown, markReviews, inRepository, initOffered, hasAgentsFile, INIT_PROMPT, INIT_EXISTS, REVIEW_HEAD, REQUEST_HEAD, UNCOMMITTED_ASK };
+module.exports = { reviewOf, reviewShown, previewTitle, markReviews, inRepository, initOffered, hasAgentsFile, INIT_PROMPT, INIT_EXISTS, REVIEW_HEAD, REQUEST_HEAD, UNCOMMITTED_ASK };
