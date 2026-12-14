@@ -4,11 +4,13 @@
 
 'use strict';
 /*
- * Through extension.js with the window tests' fake backend: a new conversation's tab in front, once its first turn ends
- * and it has a title, and again once it is renamed. From VS Code 1.106 a tab shows the title its panel gives and VS Code
- * keeps it for the next window, so the tab stays: its page's HTML is set once, the panel takes the title, and the page
- * hears of it in a message. Before 1.106 a tab is named after its resource alone, so the tab is opened again under the
- * title and the old one closes.
+ * Through extension.js with the window tests' fake backend: a conversation's tab in front, opened before the
+ * conversation had a title, once it has one. From VS Code 1.106 a tab shows the title its panel gives, so a page that a
+ * message or a reply reached since it was built stays, as when a new conversation's first turn ends or it is renamed
+ * after: its HTML is set once, the panel takes the title, and the page hears of it in a message. A page built after the
+ * conversation's last message and reply, as a tab restored after a reload has once it is shown, is opened again under
+ * the title, which its resource then carries for the next reload. Before 1.106 a tab is named after its resource
+ * alone, so the tab is opened again under the title when the first turn ends.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -65,60 +67,96 @@ function countedPanel() {
 /* The titles the page heard in its update messages. */
 const heardTitles = (panel) => panel.webview.posted.filter((m) => m && m.type === 'update' && m.head).map((m) => m.head.title);
 
-test('the first turn and a rename leave the tab and its page in place where VS Code shows the panel title, and open it again under the title where it does not', async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
-  const api = extension.activate(context, { core });
-  await api.test.registered;
-  const source = core.sources[0];
-  const opened = [];
-  control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
-  const provider = control.state.editors['agentTower.chat.chat'].provider;
-  assert.strictEqual(api.test.retitleTabs(true), true, 'opening a tab again under its title is on');
+let started = null;
+/* Activates the extension once for the tests of this file, with tabs opened again under their titles. */
+function setUp() {
+  if (started) return started;
+  started = (async () => {
+    control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+    const api = extension.activate(context, { core });
+    await api.test.registered;
+    const opened = [];
+    control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
+    assert.strictEqual(api.test.retitleTabs(true), true, 'opening a tab again under its title is on');
+    return { api, source: core.sources[0], opened, provider: control.state.editors['agentTower.chat.chat'].provider };
+  })();
+  return started;
+}
+/* Shows conversation `id` (or a new one) in a tab of `uri` in front, with its page loaded. */
+async function show(t, { id = '', uri = null } = {}) {
+  if (!id) {
+    const made = await t.source.runSessionAction('create', [], { where: 'tab' });
+    id = made.results[0].sessionId;
+    uri = t.opened[t.opened.length - 1];
+  }
+  const panel = countedPanel();
+  await t.provider.resolveCustomEditor(t.provider.openCustomDocument(uri), panel);
+  panel.fromPage({ type: 'ready' });
+  control.setTabs([{ label: panel.title, input: new vscode.TabInputCustom(uri, 'agentTower.chat.chat') }]);
+  return { id, uri, panel, openedAt: t.opened.length };
+}
+async function firstTurn(t, id) {
+  await t.api.test.send(id, 'Reply with only the word alpha.');
+  return until(() => { const s = t.api.test.snapshot(id); return s && s.activity === 'stopped' && s.lastReplyAt && s.named ? s.title : null; });
+}
+const nameOf = (uri) => uri.path.split('/').slice(2).join('/');
+const reopenedUnder = (t, since, title) => t.opened.slice(since).find((u) => nameOf(u) === title);
+/* The tab is opened again 300 ms after a change, once the page has given its draft or 1.5 s went by. */
+const RETITLE_MS = 2500;
 
-  /* Starts a conversation and shows it in the tab in front, with its page loaded. */
-  const start = async () => {
-    const made = await source.runSessionAction('create', [], { where: 'tab' });
-    const id = made.results[0].sessionId;
-    const uri = opened[opened.length - 1];
-    const panel = countedPanel();
-    await provider.resolveCustomEditor(provider.openCustomDocument(uri), panel);
-    panel.fromPage({ type: 'ready' });
-    control.setTabs([{ label: panel.title, input: new vscode.TabInputCustom(uri, 'agentTower.chat.chat') }]);
-    return { id, uri, panel, openedAt: opened.length };
-  };
-  const firstTurn = async (id) => {
-    await api.test.send(id, 'Reply with only the word alpha.');
-    return until(() => { const s = api.test.snapshot(id); return s && s.activity === 'stopped' && s.lastReplyAt && s.named ? s.title : null; });
-  };
-  const reopenedUnder = (since, title) => opened.slice(since).find((u) => u.path.split('/').slice(2).join('/') === title);
-
+test('from VS Code 1.106 the first turn and a rename leave the tab and its page in place', async () => {
+  const t = await setUp();
   vscode.version = '1.150.0';
-  const kept = await start();
+  control.state.closedTabs.length = 0;
+  const kept = await show(t);
   assert.strictEqual(kept.panel.htmlSets, 1, 'the page is built once when the tab opens');
-  assert.strictEqual(kept.uri.path.split('/').slice(2).join('/'), 'New conversation', 'the tab opened before the conversation had a title');
-  const title = await firstTurn(kept.id);
+  assert.strictEqual(nameOf(kept.uri), 'New conversation', 'the tab opened before the conversation had a title');
+  const title = await firstTurn(t, kept.id);
   assert.ok(title, 'the first turn ends with a title');
-  /* The tab is opened again 300 ms after a change, once the page has given its draft or 1.5 s went by. */
-  await sleep(2500);
-  assert.strictEqual(reopenedUnder(kept.openedAt, title), undefined, 'the tab is not opened again under its title');
+  await sleep(RETITLE_MS);
+  assert.strictEqual(reopenedUnder(t, kept.openedAt, title), undefined, 'the tab is not opened again under its title');
   assert.deepStrictEqual(control.state.closedTabs, [], 'and is not closed');
   assert.strictEqual(kept.panel.htmlSets, 1, "its page's HTML was not set again");
   assert.ok(kept.panel.title.includes(title), `the tab shows the title: ${kept.panel.title}`);
   assert.ok(heardTitles(kept.panel).includes(title), 'the page heard the title in an update message');
-  await api.test.rename(kept.id, 'Renamed in place');
+  await t.api.test.rename(kept.id, 'Renamed in place');
   await until(() => kept.panel.title.includes('Renamed in place'));
-  await sleep(2500);
+  await sleep(RETITLE_MS);
   assert.ok(kept.panel.title.includes('Renamed in place'), 'a rename reaches the tab');
   assert.ok(heardTitles(kept.panel).includes('Renamed in place'), 'and the page, in an update message');
-  assert.strictEqual(reopenedUnder(kept.openedAt, 'Renamed in place'), undefined, 'the renamed tab is not opened again either');
+  assert.strictEqual(reopenedUnder(t, kept.openedAt, 'Renamed in place'), undefined, 'the renamed tab is not opened again either');
   assert.strictEqual(kept.panel.htmlSets, 1, "its page's HTML is still the one it was built with");
+  assert.deepStrictEqual(control.state.closedTabs, []);
+});
 
+test('from VS Code 1.106 a page built after the last message and reply is opened again under the title, as a restored tab once shown', async () => {
+  const t = await setUp();
+  vscode.version = '1.150.0';
+  control.state.closedTabs.length = 0;
+  t.api.test.retitleTabs(false);
+  const first = await show(t);
+  const title = await firstTurn(t, first.id);
+  assert.ok(title, 'the first turn ends with a title');
+  /* As after a reload: the tab's page goes, and a tab of the same resource gets a new one. */
+  first.panel.dispose();
+  await sleep(200);
+  const restored = await show(t, { id: first.id, uri: first.uri });
+  assert.ok(await until(() => t.api.test.snapshot(first.id)), 'the conversation is open in the new page');
+  t.api.test.retitleTabs(true);
+  const again = await until(() => reopenedUnder(t, restored.openedAt, title), 5000);
+  assert.ok(again, 'the tab is opened again under its title, which its resource then carries');
+  assert.strictEqual(again.path.split('/')[1], first.id);
+  assert.ok(await until(() => control.state.closedTabs.length === 1, 5000), 'and the tab with the older name closes');
+});
+
+test('before VS Code 1.106 the tab is opened again under its title when the first turn ends', async () => {
+  const t = await setUp();
   vscode.version = '1.105.0';
-  const older = await start();
-  const olderTitle = await firstTurn(older.id);
-  const again = await until(() => reopenedUnder(older.openedAt, olderTitle), 5000);
-  assert.ok(again, 'before 1.106 the tab is opened again under its title, which its resource then carries');
+  control.state.closedTabs.length = 0;
+  const older = await show(t);
+  const title = await firstTurn(t, older.id);
+  const again = await until(() => reopenedUnder(t, older.openedAt, title), 5000);
+  assert.ok(again, 'the tab is opened again under its title, which its resource then carries');
   assert.strictEqual(again.path.split('/')[1], older.id);
   assert.ok(await until(() => control.state.closedTabs.length === 1, 5000), 'and the old tab closes');
-  extension.deactivate();
 });

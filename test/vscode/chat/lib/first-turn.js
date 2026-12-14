@@ -7,9 +7,9 @@
  * A new conversation's first turn, for test/vscode/chat/run.js on the fake backend. When the turn ends and the
  * conversation has its title, the tab in front shows that title on the page it already had (chat/index.js
  * retitleTab): the page's performance.timeOrigin is the one it had before the turn, and words typed in its box while
- * the turn ran are still there. The tab's resource keeps the name it was opened under, and after a reload the tab, now
- * behind another, is still named after the conversation before it is shown: VS Code keeps the title the page's panel
- * gave it.
+ * the turn ran are still there. The tab's resource keeps the name it was opened under, which names the tab after a
+ * reload while it is behind another and not shown; once shown, its page is new, and the tab is opened again under the
+ * conversation's title, which its resource then carries.
  */
 const WORDS = 'Words typed while the first turn runs.';
 const ASK = 'Reply with only the word delta.';
@@ -72,7 +72,7 @@ async function run(t) {
       expect: `A chat tab named "${ASK}" in front; its page shows that message and the fake reply under it, and the message box at the bottom holds "${WORDS}".` });
     await g.fill('#input', '').catch(() => {});
 
-    // F2. Behind another tab, it keeps that title across a reload, before its page is built again.
+    // F2. Behind another tab across a reload, then shown: opened again under its title.
     other = await open();
     check(!!other, 'another new conversation opens in front of it');
     const behind = await tabOf(id);
@@ -85,11 +85,14 @@ async function run(t) {
     await until(() => ext('return !!(api && api.test);'), 60000);
     /* Read before the tab is shown: VS Code does not build the page of a tab behind another until it is shown. */
     const restored = await until(async () => { const x = await tabOf(id); return x && !x.active ? x : null; }, 30000);
-    check(!!restored && restored.label === behind.label && restored.label.includes(title) && restored.name === behind.name,
-      "after a reload the tab behind another is still named after its conversation before it is shown, its resource unchanged", { before: behind, after: restored });
+    console.log(`  note  after the reload, before it is shown, the tab behind is named ${JSON.stringify(restored && restored.label)} (its resource: ${JSON.stringify(restored && restored.name)})`);
+    check(!!restored && restored.name === behind.name, 'after a reload the tab is back behind the other one, under the resource it was opened with', { before: behind, after: restored });
+    await ext('return api.test.retitleTabs(true);');
     await call('const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg); await vscode.commands.executeCommand("vscode.openWith", x.input.uri, "agentTower.chat.chat", { viewColumn: x.group.viewColumn, preview: false }); return true;', id);
-    const back = await until(async () => { const h = await pageOf(id); return h && await h.evaluate((w) => document.getElementById('log').textContent.includes(w), ASK).catch(() => false) ? h : null; }, 30000);
-    check(!!back, 'shown, it loads the conversation so far');
+    const renamed = await until(async () => { const x = await tabOf(id); return x && x.active && x.name === title && x.label.includes(title) ? x : null; }, 30000);
+    const back = renamed ? await until(async () => { const h = await pageOf(id); return h && await h.evaluate((w) => document.getElementById('log').textContent.includes(w), ASK).catch(() => false) ? h : null; }, 30000) : null;
+    check(!!renamed && !!back, "shown, its new page has the conversation so far, and the tab is opened again under the conversation's title, which its resource now carries",
+      { renamed, now: await tabOf(id), page: !!back });
   } finally {
     await ext('return api.test.retitleTabs(false);').catch(() => {});
     await close([id, other].filter(Boolean));
