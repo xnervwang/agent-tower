@@ -182,6 +182,7 @@ const FLUSH_MS = 16;
 const CHILD_FLUSH_MS = 200;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
+const { imageBytes } = require('../host/reply-images');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
 const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
@@ -1304,6 +1305,9 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'savePlan':
         this.savePlan(typeof msg.text === 'string' ? msg.text.slice(0, PLAN_MAX) : '').catch((err) => this.showError(err));
         break;
+      case 'saveImage':
+        this.saveImage(msg.dataUrl, msg.name).catch((err) => this.showError(err));
+        break;
       case 'branch': {
         const item = this.branch && this.state.items.find((it) => it.id === String(msg.itemId || ''));
         if (!item || !item.turn) break;
@@ -1534,6 +1538,23 @@ ${hl}<script src="${media('kit.js')}"></script>
     const fsApi = this.vscode.workspace && this.vscode.workspace.fs;
     if (fsApi && typeof fsApi.writeFile === 'function') await fsApi.writeFile(uri, Buffer.from(text, 'utf8'));
     else await fs.promises.writeFile(uri.fsPath, text, 'utf8');
+    return true;
+  }
+
+  /* Download image in the page's larger view of a reply's image: saves the image it shows (a data: URL, checked to be
+     the image it says) where the user picks, under `name` in the conversation's folder to start with. */
+  async saveImage(dataUrl, name) {
+    const w = this.vscode.window;
+    const got = imageBytes(dataUrl);
+    if (!got || !w || typeof w.showSaveDialog !== 'function') return false;
+    let file = typeof name === 'string' ? path.basename(name.replace(/\\/g, '/')).slice(0, 200) : '';
+    if (!/^[^\0<>:"|?*]+\.(?:png|jpe?g|gif|webp|svg)$/i.test(file)) file = `image.${got.ext}`;
+    const cwd = (this.conversation && this.conversation.cwd) || '';
+    const uri = await w.showSaveDialog({ ...(cwd ? { defaultUri: this.vscode.Uri.file(path.join(cwd, file)) } : {}), filters: { Images: [got.ext] }, saveLabel: 'Save Image' });
+    if (!uri) return false;
+    const fsApi = this.vscode.workspace && this.vscode.workspace.fs;
+    if (fsApi && typeof fsApi.writeFile === 'function') await fsApi.writeFile(uri, got.bytes);
+    else await fs.promises.writeFile(uri.fsPath, got.bytes);
     return true;
   }
 

@@ -56,4 +56,15 @@ async function loadImage(src, { platform = process.platform } = {}) {
   return { ok: true, dataUrl: `data:${type};base64,${buf.toString('base64')}` };
 }
 
-module.exports = { loadImage, sniff, fileOf, MAX_BYTES };
+/* The bytes of an image the page has as a data: URL, and the extension of a file it is saved to; null for anything
+   else, over the size the page is sent images at, or whose contents are not the image type the URL names. */
+const EXT_OF = Object.freeze({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' });
+function imageBytes(dataUrl) {
+  const m = /^data:(image\/(?:png|jpeg|gif|webp|svg\+xml));base64,([A-Za-z0-9+/=]+)$/i.exec(typeof dataUrl === 'string' ? dataUrl : '');
+  if (!m || m[2].length > Math.ceil(MAX_BYTES * 4 / 3) + 4) return null;
+  const bytes = Buffer.from(m[2], 'base64');
+  const type = sniff(bytes);
+  return type && type === m[1].toLowerCase() ? { bytes, ext: EXT_OF[type] } : null;
+}
+
+module.exports = { loadImage, sniff, fileOf, imageBytes, MAX_BYTES };

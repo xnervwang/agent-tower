@@ -2069,8 +2069,9 @@ button.rewind .codicon {
 .md img.reply-image[hidden] {
   display: none;
 }
-/* An image drawn smaller than it is opens larger on a click (chat.js openImage): over the whole page, dimmed in the
-   editor's background, as large as the panel allows, with a close button at the top right. */
+/* An image drawn smaller than it is opens larger on a click (chat.js openImage), as does one drawn at its own size:
+   over the whole page, dimmed in the editor's background, as large as the panel allows, with Download image at the top
+   right, Previous and Next image at the sides, and its alt text and the zoom at the bottom. */
 .md img.zoomable {
   cursor: zoom-in;
 }
@@ -2079,15 +2080,21 @@ button.rewind .codicon {
   inset: 0;
   z-index: 60;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
   box-sizing: border-box;
   padding: 24px;
   background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 85%, transparent);
   cursor: zoom-out;
 }
+.iv-stage {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
 .image-view-img {
   display: block;
+  margin: auto;
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
@@ -2095,6 +2102,86 @@ button.rewind .codicon {
   border-radius: 8px;
   background: var(--vscode-editor-background);
   box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+}
+/* Zoomed, it has the size its scale gives, and the stage scrolls. */
+.image-view-img.zoomed {
+  max-width: none;
+  max-height: none;
+  flex: 0 0 auto;
+}
+.iv-ctl {
+  cursor: default;
+}
+button.iv-ctl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--vscode-widget-border, var(--rule));
+  border-radius: 6px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  color: var(--vscode-foreground);
+  cursor: pointer;
+}
+button.iv-ctl:hover:not(:disabled) {
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-editorWidget-background));
+}
+button.iv-ctl[hidden] {
+  display: none;
+}
+.iv-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+}
+/* With Previous and Next image at its sides, the image keeps clear of them. */
+#imageView.paged .iv-stage {
+  margin: 0 24px;
+}
+.iv-prev, .iv-next {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.iv-prev {
+  left: 8px;
+}
+.iv-next {
+  right: 8px;
+}
+.iv-foot {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+}
+.iv-caption {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+  font-size: var(--small);
+  color: var(--vscode-foreground);
+  overflow-wrap: anywhere;
+}
+.iv-count {
+  color: var(--muted);
+}
+.iv-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.iv-pct {
+  min-width: 48px;
+  text-align: center;
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
 }
 #imageView:focus {
   outline: none;

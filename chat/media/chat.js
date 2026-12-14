@@ -27,7 +27,8 @@
  *               { requestId, decision, message? }, question { requestId, action, values }, viewDiff, setModel,
  *               setOption, reloadModels, connectProvider, copy,
  *               openLink, findFiles { query, seq }, addSelection, planBarOpen { part: 'plan' | 'answer', row? }, rewind
- *               { itemId }, forkFrom { itemId }, info, setSound { on }, image { id, src }, background, stopWork { key },
+ *               { itemId }, forkFrom { itemId }, info, setSound { on }, image { id, src }, saveImage { dataUrl, name },
+ *               background, stopWork { key },
  *               mapAction { key, action },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, messageDrafted { id, ok, busy },
@@ -747,6 +748,28 @@
     return img.naturalWidth > img.clientWidth + 1 || img.naturalHeight > img.clientHeight + 1;
   }
 
+  /* The zoom of an image's larger view one step in (dir > 0) or out from `scale`, 1 being the image's own size, among
+     ZOOMS, as Codex's own page steps it with its - and + buttons. */
+  const ZOOMS = Object.freeze([0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5]);
+  function zoomStep(scale, dir) {
+    const s = Number(scale) > 0 ? Number(scale) : 1;
+    if (dir > 0) return ZOOMS.find((z) => z > s + 1e-3) || ZOOMS[ZOOMS.length - 1];
+    return [...ZOOMS].reverse().find((z) => z < s - 1e-3) || ZOOMS[0];
+  }
+  /* The name a downloaded image is saved under: its file's name from the path or file: URL the reply gave, else
+     image.<type> from its data: URL. */
+  const IMAGE_TYPES = Object.freeze({ png: 'png', jpeg: 'jpg', gif: 'gif', webp: 'webp', 'svg+xml': 'svg' });
+  function imageFileName(src, dataUrl) {
+    let p = String(src || '');
+    if (!/^data:/i.test(p)) {
+      try { p = decodeURIComponent(p.replace(/^file:\/\//i, '')); } catch (_) { /* as written */ }
+      const name = p.replace(/[?#][\s\S]*$/, '').split(/[\\/]/).pop() || '';
+      if (/^[^\0<>:"|?*]{1,200}\.(?:png|jpe?g|gif|webp|svg)$/i.test(name)) return name;
+    }
+    const m = /^data:image\/([\w.+-]+)[;,]/i.exec(String(dataUrl || '') || String(src || ''));
+    return `image.${(m && IMAGE_TYPES[m[1].toLowerCase()]) || 'png'}`;
+  }
+
   /* The colour of your own messages ('userColor' { color }) when it is one, else '': a plain CSS colour or a theme colour
      var(--vscode-…), checked as src/ui/chat-panel.js ownColor checks the setting, so nothing else reaches the page's
      styles. */
@@ -810,7 +833,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -2963,38 +2986,118 @@
       drawImage(img, src);
     }
   }
-  /* A click on an image of a reply that is drawn smaller than it is shows it over the page, as large as the panel
-     allows, as Claude Code Plus does; it keeps the data: URL the image has, so the page's policy is unchanged. Esc or a
-     click anywhere on it closes it, as in Claude Code Plus, and the focus goes back to where it was. While it is open
-     the page's own keys do nothing, and its Esc does not stop the turn. */
+  /* A click on an image of a reply shows it over the page, as large as the panel allows, as Claude Code Plus does; it
+     keeps the data: URL the image has, so the page's policy is unchanged. Esc or a click anywhere but on its buttons
+     closes it, as in Claude Code Plus, and the focus goes back to where it was. As on Codex's own page it also has, each
+     a button that takes the click for itself: Download image (to a file the user picks), - and + with the zoom between
+     them (the view opens fitted to the panel, and 0 fits it again), the image's alt text under it, and Previous and Next
+     image when its reply has more than one (also the arrow keys). While it is open the page's own keys do nothing, and
+     its Esc does not stop the turn. */
   let imageView = null;
   let imageBack = null;
+  function ivButton(cls, name, label, run) {
+    const b = el('button', `iv-ctl ${cls}`);
+    b.type = 'button';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.append(icon(name));
+    b.addEventListener('click', (e) => { e.stopPropagation(); run(); });
+    return b;
+  }
+  function buildImageView() {
+    const box = el('div');
+    box.id = 'imageView';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.hidden = true;
+    box.tabIndex = -1;
+    box.title = 'Click or press Esc to close';
+    const stage = el('div', 'iv-stage');
+    const shown = el('img', 'image-view-img');
+    stage.append(shown);
+    const tools = el('div', 'iv-tools');
+    const download = ivButton('iv-download', 'desktop-download', 'Download image', () => saveShownImage());
+    tools.append(download);
+    const prev = ivButton('iv-prev', 'chevron-left', 'Previous image', () => showImageAt(imageView.at - 1));
+    const next = ivButton('iv-next', 'chevron-right', 'Next image', () => showImageAt(imageView.at + 1));
+    const foot = el('div', 'iv-foot');
+    const caption = el('div', 'iv-caption');
+    const alt = el('span', 'iv-alt');
+    const count = el('span', 'iv-count');
+    caption.append(alt, count);
+    const zoom = el('div', 'iv-zoom iv-ctl');
+    const out = ivButton('iv-out', 'zoom-out', 'Zoom out', () => zoomImage(-1));
+    const pct = el('span', 'iv-pct');
+    pct.title = 'Zoom (0 fits the image to the panel)';
+    const inn = ivButton('iv-in', 'zoom-in', 'Zoom in', () => zoomImage(1));
+    zoom.append(out, pct, inn);
+    zoom.addEventListener('click', (e) => e.stopPropagation());
+    foot.append(caption, zoom);
+    box.append(stage, tools, prev, next, foot);
+    box.addEventListener('click', (e) => { e.stopPropagation(); closeImage(); });
+    shown.addEventListener('load', () => paintZoom());
+    document.body.append(box);
+    imageView = { box, stage, shown, alt, count, pct, prev, next, download, list: [], at: 0, scale: 0 };
+  }
   function openImage(img) {
-    if (!imageView) {
-      const box = el('div');
-      box.id = 'imageView';
-      box.setAttribute('role', 'dialog');
-      box.setAttribute('aria-modal', 'true');
-      box.hidden = true;
-      box.tabIndex = -1;
-      box.title = 'Click or press Esc to close';
-      const shown = el('img', 'image-view-img');
-      box.append(shown);
-      box.addEventListener('click', (e) => { e.stopPropagation(); closeImage(); });
-      document.body.append(box);
-      imageView = { box, shown };
-    }
+    if (!imageView) buildImageView();
     imageBack = document.activeElement;
+    const md = img.closest('.md');
+    const list = md ? [...md.querySelectorAll('img')].filter((x) => x.getAttribute('src') && !x.hidden) : [];
+    imageView.list = list.length ? list : [img];
+    imageView.box.hidden = false;
+    showImageAt(Math.max(0, imageView.list.indexOf(img)));
+    imageView.box.focus({ preventScroll: true });
+  }
+  function showImageAt(i) {
+    const list = imageView.list;
+    if (!(i >= 0 && i < list.length)) return;
+    const img = list[i];
+    imageView.at = i;
+    imageView.scale = 0;
     imageView.shown.src = img.currentSrc || img.src;
     imageView.shown.alt = img.alt || '';
     imageView.box.setAttribute('aria-label', img.alt || 'Image');
-    imageView.box.hidden = false;
-    imageView.box.focus({ preventScroll: true });
+    put(imageView.alt, img.alt || '');
+    put(imageView.count, list.length > 1 ? `${i + 1} of ${list.length}` : '');
+    imageView.box.classList.toggle('paged', list.length > 1);
+    imageView.prev.hidden = list.length < 2;
+    imageView.next.hidden = list.length < 2;
+    imageView.prev.disabled = i === 0;
+    imageView.next.disabled = i === list.length - 1;
+    paintZoom();
+  }
+  /* 0 is fitted to the panel; any other scale draws the image at that many times its own size, scrolling past the
+     panel's edges. */
+  function paintZoom() {
+    if (!imageView) return;
+    const img = imageView.shown;
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    const s = imageView.scale;
+    img.classList.toggle('zoomed', s > 0);
+    img.style.width = s > 0 && w ? `${Math.round(w * s)}px` : '';
+    img.style.height = s > 0 && h ? `${Math.round(h * s)}px` : '';
+    const now = s > 0 ? s : (w ? img.clientWidth / w : 0);
+    put(imageView.pct, now > 0 ? `${Math.round(now * 100)}%` : '');
+  }
+  function zoomImage(dir) {
+    if (!imageView || !imageView.shown.naturalWidth) return;
+    if (dir === 0) imageView.scale = 0;
+    else imageView.scale = P.zoomStep(imageView.scale > 0 ? imageView.scale : imageView.shown.clientWidth / imageView.shown.naturalWidth, dir);
+    paintZoom();
+  }
+  function saveShownImage() {
+    const img = imageView && imageView.list[imageView.at];
+    const dataUrl = imageView ? imageView.shown.getAttribute('src') || '' : '';
+    if (!img || !/^data:image\//i.test(dataUrl)) return;
+    api.postMessage({ type: 'saveImage', dataUrl, name: P.imageFileName(img.dataset.src || img.getAttribute('src'), dataUrl) });
   }
   function closeImage() {
     if (!imageView || imageView.box.hidden) return;
     imageView.box.hidden = true;
     imageView.shown.removeAttribute('src');
+    imageView.list = [];
     const back = imageBack;
     imageBack = null;
     if (back && back !== document.body && back.isConnected && typeof back.focus === 'function') back.focus({ preventScroll: true });
@@ -3003,16 +3106,18 @@
     if (!imageView || imageView.box.hidden) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeImage(); }
     else if (e.key === 'Tab') { e.preventDefault(); imageView.box.focus({ preventScroll: true }); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); showImageAt(imageView.at + (e.key === 'ArrowLeft' ? -1 : 1)); }
+    else if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') { e.preventDefault(); zoomImage(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); }
     else if (/^[,.123]$/.test(e.key)) e.preventDefault();
   }, true);
   log.addEventListener('mouseover', (e) => {
     const img = e.target && e.target.closest ? e.target.closest('.md img') : null;
-    if (img) img.classList.toggle('zoomable', P.imageShrunk(img));
+    if (img) img.classList.toggle('zoomable', !!img.getAttribute('src'));
   });
   /* A press on such an image leaves the focus where it is, so that closing the view gives it back there. */
   log.addEventListener('mousedown', (e) => {
     const img = e.target && e.target.closest ? e.target.closest('.md img') : null;
-    if (img && e.button === 0 && P.imageShrunk(img)) e.preventDefault();
+    if (img && e.button === 0 && img.getAttribute('src')) e.preventDefault();
   });
 
   function upsert(item) {
@@ -5159,10 +5264,11 @@
 
   log.addEventListener('click', (e) => {
     const target = e.target;
-    const shrunk = target.closest('.md img');
-    if (shrunk && shrunk.getAttribute('src') && P.imageShrunk(shrunk)) {
+    /* Any image of a reply opens larger, also one drawn at its own size, as on Codex's own page. */
+    const shown = target.closest('.md img');
+    if (shown && shown.getAttribute('src') && !shown.hidden) {
       e.preventDefault();
-      openImage(shrunk);
+      openImage(shown);
       return;
     }
     const conv = target.closest('a.conv-link');
