@@ -1226,12 +1226,22 @@ async function main() {
           if (step('modes')) {
             // 3e. Mode and effort, as OpenCode offers them: picked in the page, they take effect from the next turn. What
             // OpenCode itself recorded for the session says so (its /api session.list, with a private server).
-            const pickers = () => chat.evaluate(() => ['mode', 'effort'].map((id) => {
-              const s = document.getElementById(id);
-              return { id, hidden: !s || s.hidden, value: s ? s.value : '', values: s ? [...s.options].map((o) => o.value) : [] };
-            }));
+            // The mode is picked in its pill; the effort under the models in the model popup, and the model pill names it.
+            const pickers = () => chat.evaluate(() => {
+              const s = document.getElementById('mode');
+              const steps = [...document.querySelectorAll('#modelMenu .model-effort-box .effort-step')];
+              const now = steps.find((b) => b.classList.contains('current'));
+              const pill = document.querySelector('#model .model-effort');
+              return [{ id: 'mode', hidden: !s || s.hidden, value: s ? s.value : '', values: s ? [...s.options].map((o) => o.value) : [] },
+                { id: 'effort', hidden: !pill, value: now ? now.dataset.effort : '', values: steps.map((b) => b.dataset.effort), named: pill ? pill.textContent : '' }];
+            });
+            const modelsOpen = (open) => chat.evaluate(() => !document.getElementById('modelMenu').hidden)
+              .then((shown) => (shown !== open ? chat.click('#model') : null));
+            await modelsOpen(true);
             const shownPickers = await until(async () => { const o = await pickers(); return o.every((x) => !x.hidden && x.values.length > 1) ? o : null; }, 20000);
-            check(!!shownPickers && shownPickers[0].values.includes('plan') && shownPickers[1].values.includes('low'), 'the mode and effort pickers show beside the model', shownPickers || await pickers());
+            await modelsOpen(false);
+            check(!!shownPickers && shownPickers[0].values.includes('plan') && shownPickers[1].values.includes('low') && / · default$/i.test(shownPickers[1].named),
+              'the mode picker shows beside the model, and the model popup offers the efforts, the pill naming the one in use', shownPickers || await pickers());
             await chat.selectOption('#mode', 'plan');
             const planShown = await until(async () => (await pickers())[0].value === 'plan', 10000);
             await shot('04d-mode-plan', { features: ['mode picker', 'effort picker'],
@@ -1244,8 +1254,10 @@ async function main() {
               { planShown, file: fs.existsSync(planFile), agent: inPlan && inPlan.agent });
             await chat.selectOption('#mode', 'build');
             await until(async () => (await pickers())[0].value === 'build', 10000);
-            await chat.selectOption('#effort', 'low');
-            const lowShown = await until(async () => (await pickers())[1].value === 'low', 10000);
+            await modelsOpen(true);
+            await chat.click('#modelMenu .effort-step[data-effort="low"]');
+            const lowShown = await until(async () => { const e = (await pickers())[1]; return e.value === 'low' && / · low$/i.test(e.named) ? e : null; }, 10000);
+            await modelsOpen(false);
             await turn('Reply with only the word four.', '04e');
             const fig = await chat.evaluate(() => { const f = [...document.querySelectorAll('#log .figures')].pop(); return f ? f.textContent : ''; });
             const inLow = recorded();
