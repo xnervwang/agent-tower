@@ -10,8 +10,10 @@
  * Trust folder calls the conversation's trustFolder(), which records it where Claude Code keeps it. Don't trust, or
  * closing the box, is kept for the window: a conversation in that folder starts nothing, and is not asked again until
  * review() asks once more (the page's Review trust) or the window is reloaded. One box at a time for each folder, as
- * conversations in the same folder wait for the same answer. What a conversation's commands meet later in a folder
- * Claude Code keeps no answer for, as the home folder, is src/host/claude-trust.js's.
+ * conversations in the same folder wait for the same answer. Claude Code keeps no answer for the home folder, so its
+ * panel asks about it in each new window: here too only this window's answer counts for it, whatever the engine kept
+ * from another window's (its `accepted`). What a conversation's commands meet later in a folder Claude Code keeps no
+ * answer for is src/host/claude-trust.js's.
  *
  *   gate(conv)      resolves to 'trusted' or 'declined'; 'trusted' for a conversation without folderTrust() (another
  *                   agent's, or an engine that does not tell), and when what Claude Code keeps cannot be read
@@ -42,12 +44,19 @@ function createTrustGate({ vscode, log = () => {} } = {}) {
     }
   }
   const keyOf = (t) => String(t.key || t.root || t.directory || '');
+  /* The box's text when the engine gives none: the folder, and the repository it is part of (Claude Code keeps the
+     answer for the repository's root, `key`). */
+  const detailOf = (t) => {
+    const root = String(t.root || (t.key && t.key !== t.directory ? t.key : '') || '');
+    const where = String(t.directory || t.key || '');
+    return root && root !== where ? `${where}\n\nThis folder is part of the repository at ${root}. Trusting it trusts the whole repository.` : where;
+  };
 
   function ask(conv, t) {
     const key = keyOf(t);
     if (asking.has(key)) return asking.get(key);
     const d = t.dialog && typeof t.dialog === 'object' ? t.dialog : {};
-    const dialog = { title: String(d.title || 'Trust this folder in Claude Code?'), detail: String(d.detail || t.directory || ''),
+    const dialog = { title: String(d.title || 'Trust this folder in Claude Code?'), detail: String(d.detail || detailOf(t)),
       trust: String(d.trust || 'Trust folder'), dontTrust: String(d.dontTrust || 'Don’t trust') };
     const p = Promise.resolve()
       .then(() => vscode.window.showWarningMessage(dialog.title, { modal: true, detail: dialog.detail }, dialog.dontTrust, dialog.trust))
@@ -70,7 +79,8 @@ function createTrustGate({ vscode, log = () => {} } = {}) {
 
   async function gate(conv) {
     const t = await read(conv);
-    if (!t || t.trusted === true) return 'trusted';
+    if (!t) return 'trusted';
+    if (t.trusted === true && t.home !== true) return 'trusted';
     const had = answers.get(keyOf(t));
     if (had) return had;
     return ask(conv, t);
@@ -78,7 +88,8 @@ function createTrustGate({ vscode, log = () => {} } = {}) {
 
   async function review(conv) {
     const t = await read(conv);
-    if (!t || t.trusted === true) return 'trusted';
+    if (!t) return 'trusted';
+    if (t.trusted === true && t.home !== true) return 'trusted';
     if (answers.get(keyOf(t)) === 'declined') answers.delete(keyOf(t));
     return answers.get(keyOf(t)) || ask(conv, t);
   }
