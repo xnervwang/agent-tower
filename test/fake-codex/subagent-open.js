@@ -13,6 +13,8 @@
 const PARENT = '01a2aaaa-0000-7000-8000-000000000001';
 const CHILD = '01a2aaaa-0000-7000-8000-000000000002';
 const EARLIER = '01a2aaaa-0000-7000-8000-000000000003';
+/* The first message of the conversation that started the sub-agents, longer than the title Codex's page makes of it. */
+const FIRST = 'Spawn a sub-agent to verify the October totals, then wait for it to say whether they add up.';
 const UNLOADED = 'cannot resume an unloaded multi-agent v2 sub-agent through its parent; resume the parent first, or use thread/read to inspect it';
 const ASKING = Object.freeze({ approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
 
@@ -22,7 +24,7 @@ const loaded = new Set();
 const spawn = (agentPath) => ({ subAgent: { thread_spawn: { parent_thread_id: PARENT, depth: 1, agent_path: agentPath, agent_nickname: 'Laplace', agent_role: null } } });
 const status = (id) => ({ type: loaded.has(id) ? 'idle' : 'notLoaded' });
 function threadOf(fake, id) {
-  if (id === PARENT) return { ...fake.thread(PARENT, '/w'), name: 'Parent with a sub-agent', source: 'vscode', status: status(id) };
+  if (id === PARENT) return { ...fake.thread(PARENT, '/w'), name: 'Parent with a sub-agent', preview: FIRST, source: 'vscode', status: status(id) };
   const path = id === CHILD ? '/root/verify_totals' : null;
   return { ...fake.thread(id, '/w'), name: null, preview: '', forkedFromId: PARENT, parentThreadId: PARENT, source: spawn(path), canAcceptDirectInput: null,
     threadSource: 'subagent', agentNickname: 'Laplace', status: status(id) };
@@ -76,4 +78,4 @@ function handle(method, params, fake) {
   return false;
 }
 
-module.exports = { handle, PARENT, CHILD, EARLIER, UNLOADED };
+module.exports = { handle, PARENT, CHILD, EARLIER, UNLOADED, FIRST };

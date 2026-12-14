@@ -104,7 +104,7 @@ test('the home page\'s information and chime buttons, after the approval mode, a
 test('the two buttons stay in the toolbar\'s row only while it has room for them, else they go to a line of their own', () => {
   const html = sidebarMod.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   assert.match(html, /<div id="homeToolsLine" hidden><\/div><button id="start" /, 'the line under the row');
-  assert.match(html, /#home\.codex\.home-two-lines #start \{ bottom: 36px; \}/, 'the send button staying on the row');
+  assert.match(html, /#home\.codex\.home-two-lines #start \{ bottom: 35px; \}/, 'the send button staying on the row');
   assert.deepEqual([HOME.ROW_KEEP, HOME.ROW_AGAIN], [8, 16], 'the room Codex\'s composer keeps for them, and the more it wants to bring them back');
   const own = read('media', 'codex-home.js');
   assert.match(own, /if \(toolsAt === 'row'\) \{\n\s+intoRow\(\);\n\s+const left = room\(\);\n\s+if \(left >= ROW_KEEP\) return;/, 'in the row while ROW_KEEP is left before the model');

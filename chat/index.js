@@ -1095,6 +1095,7 @@ function start(context, log, gate, channel, core) {
     const r = await chat.draftMessage(text, Math.max(0, deadline - Date.now()));
     if (r === 'drafted') return { outcome: 'drafted' };
     if (r === 'busy') return { outcome: 'notReceived', reason: 'its message box already has text in it' };
+    if (r === 'noBox') return { outcome: 'notReceived', reason: 'its chat page shows no message box for it' };
     if (r === null) return { outcome: 'uncertain', reason: 'the chat page did not answer within the deadline' };
     return { outcome: 'notReceived', reason: 'the chat page did not take the text' };
   }

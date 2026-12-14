@@ -7,37 +7,101 @@
    message box, the approval mode's button, the meter's box and the effort slider. The page's body carries cx-chrome
    while these are on. */
 
-/* The header: the title at the left, its four buttons at the right. */
+/* The header: the title at the left, its four buttons at the right; a sub-agent's page has a back button before the
+   title. The title is Codex's 12px, its first letter 13px from the page's edge, as on Codex's page. */
 .cx-head {
   flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 3px 8px 3px 14px;
+  padding: 4px 8px 2px 12px;
+}
+.cx-head-back {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: -4px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+  cursor: pointer;
+}
+.cx-head-back[hidden] {
+  display: none;
+}
+.cx-head-back .codicon {
+  font-size: 12px;
+}
+.cx-head-back:hover:not(:disabled), .cx-head-back:focus-visible {
+  background: var(--vscode-toolbar-hoverBackground, var(--pill));
+  color: var(--vscode-foreground);
+  outline: none;
+}
+.cx-head-back:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .cx-head-title {
   flex: 0 1 auto;
   min-width: 0;
-  padding: 2px 4px;
-  margin-left: -4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 4px 0 1px;
+  margin: 0;
   border: 0;
   border-radius: 4px;
   background: transparent;
   color: var(--vscode-foreground);
-  font-size: var(--vscode-font-size);
+  font-size: 12px;
+  line-height: 18px;
   text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
 }
-/* A sub-agent's page headed by its agent path's name: the back arrow and the name in the header, one line, as Codex's. */
-.cx-head-title .codicon {
-  vertical-align: text-bottom;
-  margin-right: 6px;
+/* A sub-agent's title, as Codex's: its dot and name in Codex's medium weight; or its own title, cut short to fit, then
+   its dot and nickname. */
+.cx-head-words {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cx-head-named, .cx-head-nick {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.cx-head-named {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+.cx-head-name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 body.cx-child-head #parentBar {
+  display: none !important;
+}
+/* A sub-agent that takes no message of its own has no message box on Codex's page, nor a line saying why. */
+body[data-agent="Codex"].cx-child-ro #heldBar,
+body[data-agent="Codex"].cx-child-ro #composer,
+body[data-agent="Codex"].cx-child-ro .cx-where,
+body[data-agent="Codex"].cx-child-ro .cx-upgrade-wrap,
+body[data-agent="Codex"].cx-child-ro #queued,
+body[data-agent="Codex"].cx-child-ro #implementAsk {
   display: none !important;
 }
 .cx-head-title:hover, .cx-head-title:focus-visible {
@@ -391,8 +455,7 @@ body.cx-chrome .cx-mode .codicon, body.cx-chrome #model .cx-model-ico {
    the head 4px before the name with its middle on the name's, as Codex's; on a line of the timeline in the middle of
    the 16px icon box, as Codex's. */
 .cx-head-title .cx-dot {
-  margin: 0 4px 0 0;
-  vertical-align: -2.5px;
+  margin: 0;
 }
 .cx-row-icon > .cx-dot {
   margin: 0 1px;
@@ -415,7 +478,7 @@ body.vscode-dark .cx-dot, body.vscode-high-contrast:not(.vscode-high-contrast-li
   --cx-dot-line: var(--cx-dot-ring);
 }
 .cx-effort-name {
-  font-weight: 600;
+  font-weight: 400;
 }
 /* On Codex's default slider the head is the pair in one line, the model and, dimmer, its effort. */
 .cx-effort-head.cx-effort-pair {
@@ -472,18 +535,47 @@ body.vscode-dark .cx-dot, body.vscode-high-contrast:not(.vscode-high-contrast-li
   border: 2px solid var(--vscode-charts-blue);
   box-sizing: border-box;
 }
+/* Codex's colours for Ultra and Persistent, from the theme's chart purple and blue as Codex derives them: Persistent's
+   deep and solid purples, its title's tint (the solid purple on a light theme), and Ultra's blue to purple fill. */
+body[data-agent="Codex"] {
+  --cx-chart-purple: var(--vscode-charts-purple, #b180d7);
+  --cx-chart-blue: var(--vscode-charts-blue, #59a4f9);
+  --cx-purple-deep: color-mix(in srgb, var(--cx-chart-purple) 36%, black);
+  --cx-persistent: color-mix(in srgb, var(--cx-chart-purple) 52%, black);
+  --cx-persistent-text: color-mix(in srgb, var(--cx-chart-purple) 50%, white);
+  --cx-max-fill: linear-gradient(90deg, color-mix(in srgb, var(--cx-chart-blue) 60%, var(--cx-chart-purple)), var(--cx-chart-purple) 55%,
+    color-mix(in srgb, var(--cx-chart-purple) 72%, var(--cx-chart-blue)));
+  --cx-orbit-fill: linear-gradient(90deg, var(--cx-purple-deep) 0% 20%, var(--cx-persistent) 43%, var(--cx-purple-deep) 65% 84%, var(--cx-persistent) 100%);
+}
+body.vscode-light[data-agent="Codex"], body.vscode-high-contrast-light[data-agent="Codex"] {
+  --cx-persistent-text: var(--cx-persistent);
+}
+/* Ultra, Codex's highlighted effort: the title in chart purple, the track filled blue to purple, its stops faded out. */
+.cx-effort-name.cx-max, .cx-effort-pair-effort.cx-max {
+  color: var(--cx-chart-purple);
+}
+.cx-effort-track.max .cx-effort-fill {
+  background: var(--cx-max-fill);
+}
+.model-effort-box.cx-effort .cx-effort-track.max .cx-effort-stop:not(.current) {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.75);
+}
 /* Persistent apart from the track, as on Codex's slider: a round button 8px after it, with Codex's infinity mark; while
-   it is the effort, the track and the button are one band in Persistent's colours, each stop a faint dot, and the
-   effort's name in its colour. */
+   it is the effort, the track and the button are one band in Persistent's purples with lights orbiting along it
+   (codex-chrome.js orbitSparks), each stop a faint dot, and the effort's name in Persistent's tint. */
 .cx-effort-row {
   display: flex;
   align-items: center;
   gap: 8px;
+  position: relative;
 }
 .cx-effort-row .cx-effort-track {
   flex: 1 1 auto;
 }
 .cx-effort-persistent {
+  position: relative;
+  z-index: 1;
   flex: none;
   display: flex;
   align-items: center;
@@ -505,7 +597,7 @@ body.vscode-dark .cx-dot, body.vscode-high-contrast:not(.vscode-high-contrast-li
 }
 .cx-effort-row.orbit {
   border-radius: 14px;
-  background: linear-gradient(90deg, rgb(64 46 77), rgb(89 65 109) 50%, rgb(64 46 77) 85%);
+  background: var(--cx-orbit-fill);
 }
 .cx-effort-row.orbit .cx-effort-track {
   background: transparent;
@@ -519,15 +611,21 @@ body.vscode-dark .cx-dot, body.vscode-high-contrast:not(.vscode-high-contrast-li
   background: rgb(255 255 255 / 0.3);
   opacity: 1;
 }
+.cx-effort-sparks {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  height: 24px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
 .cx-effort-persistent.current {
   border-color: transparent;
-  color: rgb(92 67 112);
+  color: var(--cx-persistent);
 }
 .cx-effort-name.cx-orbit {
-  color: rgb(216 192 235);
-}
-body.vscode-light .cx-effort-name.cx-orbit {
-  color: rgb(122 74 160);
+  color: var(--cx-persistent-text);
 }
 /* A Codex page takes the background of where it is, as Codex's own page does: the editor's in a tab, the side bar's in
    the sidebar (data-cx-place, which the host says once the page has loaded); the body itself shows what VS Code draws

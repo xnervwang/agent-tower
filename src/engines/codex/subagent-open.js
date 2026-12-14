@@ -27,7 +27,11 @@
  *               conversation's as this window last knew it, '' when it never did. With `agentName` for a sub-agent
  *               Codex gave an agent path: the name Codex's page heads the sub-agent's own page with, made from that
  *               path ('Verify totals' for /root/verify_totals). Codex's lists and agent map name it by its nickname,
- *               which stays the conversation's title.
+ *               which stays the conversation's title. With `nickname`, that nickname (Codex's page heads a sub-agent
+ *               with no agent path by it, and puts it after `ownTitle` once the conversation that started it no longer
+ *               lists the sub-agent); with `ownTitle`, the title Codex's page gives the sub-agent's own: Codex keeps
+ *               no name and no first message for a sub-agent, so its page takes the first message of the conversation
+ *               that started it, cut to TITLE_MAX characters with an ellipsis (ownTitleOf).
  *   readOnly()  '' when the conversation takes messages; else the sentence saying why its message box sends nothing.
  *               send() then resolves at once with a turnEnd whose error carries that sentence, and sendNotice() with
  *               null, and neither reaches Codex.
@@ -41,9 +45,9 @@ const { agentNameOf } = require('./mapper');
 const UNLOADED = /cannot resume an unloaded multi-agent v2 sub-agent/i;
 const READ_ONLY = 'Codex takes messages for this sub-agent only through the conversation that started it, so this tab shows its work and sends nothing.';
 
-/* The conversation that started thread `t`, whether `t` takes messages of its own, and its name from its agent path:
-   { parentId, direct, agentName }, or null for a thread no conversation started. Codex fills parentThreadId in some
-   answers; a spawned sub-agent also names its parent inside its source. */
+/* The conversation that started thread `t`, whether `t` takes messages of its own, its name from its agent path and
+   its nickname: { parentId, direct, agentName, nickname }, or null for a thread no conversation started. Codex fills
+   parentThreadId in some answers; a spawned sub-agent also names its parent inside its source. */
 function originOf(t) {
   if (!t || typeof t !== 'object') return null;
   const src = t.source && typeof t.source === 'object' ? t.source : null;
@@ -52,26 +56,39 @@ function originOf(t) {
   const parentId = String(t.parentThreadId || (spawn && spawn.parent_thread_id) || '');
   if (!parentId) return null;
   const agentPath = spawn && spawn.agent_path ? String(spawn.agent_path) : '';
-  return { parentId, direct: typeof t.canAcceptDirectInput === 'boolean' ? t.canAcceptDirectInput : !agentPath, agentName: agentNameOf(agentPath) };
+  const nickname = String(t.agentNickname || (spawn && spawn.agent_nickname) || '').replace(/\s+/g, ' ').trim().replace(/^@/, '');
+  return { parentId, direct: typeof t.canAcceptDirectInput === 'boolean' ? t.canAcceptDirectInput : !agentPath, agentName: agentNameOf(agentPath), nickname };
 }
 
 const titleOf = (t) => String((t && (t.name || t.preview)) || '').split('\n')[0];
+/* How long a title Codex's page makes of a conversation's first message, its ellipsis included. */
+const TITLE_MAX = 60;
+/* A sub-agent's own title from the first message of the conversation that started it: its words in one line, cut to
+   TITLE_MAX characters with an ellipsis. */
+function ownTitleOf(first) {
+  const words = String(first || '').replace(/\s+/g, ' ').trim();
+  return words.length > TITLE_MAX ? `${words.slice(0, TITLE_MAX - 1)}…` : words;
+}
 
 function create(api) {
-  /* By thread id: { parentId, direct } of each sub-agent opened, and the last title seen of each parent. */
+  /* By thread id: { parentId, direct, agentName, nickname } of each sub-agent opened, the last title seen of each
+     parent, and each parent's first message. */
   const origins = new Map();
   const titles = new Map();
+  const firsts = new Map();
 
-  async function parentTitle(s, parentId) {
+  /* The parent's title and first message: { title, first }, its title the open conversation's when it is open. */
+  async function parentInfo(s, parentId) {
     const open = api.open.get(parentId);
-    if (open && open.title) return String(open.title);
-    if (titles.has(parentId)) return titles.get(parentId);
+    const known = open && open.title ? String(open.title) : titles.get(parentId);
+    if (known && firsts.has(parentId)) return { title: known, first: firsts.get(parentId) };
     try {
       const r = await s.request('thread/read', { threadId: parentId, includeTurns: false });
-      return titleOf(r && r.thread);
+      const t = r && r.thread;
+      return { title: known || titleOf(t), first: String((t && t.preview) || '') };
     } catch (e) {
       api.log(`thread/read of ${parentId}, which started a sub-agent being opened: ${e.message}`);
-      return '';
+      return { title: known || '', first: firsts.get(parentId) || '' };
     }
   }
 
@@ -88,8 +105,9 @@ function create(api) {
       const o = originOf(thread);
       if (!o) return;
       origins.set(String(thread.id), o);
-      const title = await parentTitle(s, o.parentId);
+      const { title, first } = await parentInfo(s, o.parentId);
       if (title) titles.set(o.parentId, title);
+      if (first) firsts.set(o.parentId, first);
     },
     sessionInfo(info) {
       if (info && info.id && info.title) titles.set(String(info.id), String(info.title));
@@ -106,13 +124,15 @@ function create(api) {
         parent: () => {
           if (!o) return null;
           const open = api.open.get(o.parentId);
-          return { id: o.parentId, title: String((open && open.title) || titles.get(o.parentId) || ''), ...(o.agentName ? { agentName: o.agentName } : {}) };
+          const title = String((open && open.title) || titles.get(o.parentId) || '');
+          const own = ownTitleOf(firsts.get(o.parentId) || title);
+          return { id: o.parentId, title, ...(o.agentName ? { agentName: o.agentName } : {}), ...(o.nickname ? { nickname: o.nickname } : {}), ...(own ? { ownTitle: own } : {}) };
         },
         readOnly: () => (o && !o.direct ? READ_ONLY : ''),
       };
     },
-    dispose() { origins.clear(); titles.clear(); },
+    dispose() { origins.clear(); titles.clear(); firsts.clear(); },
   };
 }
 
-module.exports = { create, originOf, READ_ONLY };
+module.exports = { create, originOf, ownTitleOf, TITLE_MAX, READ_ONLY };

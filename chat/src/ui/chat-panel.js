@@ -1287,14 +1287,15 @@ ${hl}<script src="${media('kit.js')}"></script>
     });
   }
 
-  /* Resolves to 'drafted', 'busy' when the box already holds text, false when the page did not take it, or null when
-     it does not answer within `ms`. */
+  /* Resolves to 'drafted', 'busy' when the box already holds text, 'noBox' when the page has no message box (a Codex
+     sub-agent's that takes no message of its own), false when the page did not take it, or null when it does not
+     answer within `ms`. */
   draftMessage(text, ms) {
     if (this.disposed || typeof text !== 'string' || !text) return Promise.resolve(false);
     const id = `m${++this.prefillSeq}`;
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.prefills.delete(id); resolve(null); }, Math.max(0, ms));
-      this.prefills.set(id, (r) => { clearTimeout(timer); this.prefills.delete(id); resolve(r === 'drafted' || r === 'busy' ? r : false); });
+      this.prefills.set(id, (r) => { clearTimeout(timer); this.prefills.delete(id); resolve(r === 'drafted' || r === 'busy' || r === 'noBox' ? r : false); });
       const msg = { type: 'draftMessage', id, text };
       if (this.ready) this.post(msg); else this.waiting.push(msg);
     });
@@ -1717,7 +1718,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       }
       case 'messageDrafted': {
         const done = typeof msg.id === 'string' ? this.prefills.get(msg.id) : null;
-        if (done) done(msg.ok === true ? 'drafted' : msg.busy === true ? 'busy' : false);
+        if (done) done(msg.ok === true ? 'drafted' : msg.busy === true ? 'busy' : msg.noBox === true ? 'noBox' : false);
         break;
       }
       case 'draftKept':
@@ -2353,13 +2354,16 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.ready && this.readOnly) this.post({ type: 'readOnly', ...this.readOnly });
   }
 
-  /* The conversation that started this one, { id, title, agentName? }, when it is a sub-agent's (the conversation's
-     parent()); `agentName` is the sub-agent's own name, which heads its page. */
+  /* The conversation that started this one, { id, title, agentName?, nickname?, ownTitle? }, when it is a sub-agent's
+     (the conversation's parent()); `agentName` and `nickname` are the sub-agent's own names and `ownTitle` its own
+     title, which head its page. */
   parentOf() {
     const p = this.read('parent', null);
-    const own = p && typeof p.agentName === 'string' ? p.agentName.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+    const word = (k) => (p && typeof p[k] === 'string' ? p[k].replace(/\s+/g, ' ').trim().slice(0, 200) : '');
+    const own = word('agentName'), nickname = word('nickname'), ownTitle = word('ownTitle');
     return p && typeof p === 'object' && typeof p.id === 'string' && p.id && p.id.length <= 200 && !/[\0\n]/.test(p.id)
-      ? { id: p.id, title: String(p.title || '').replace(/\s+/g, ' ').trim().slice(0, 200), ...(own ? { agentName: own } : {}) } : null;
+      ? { id: p.id, title: String(p.title || '').replace(/\s+/g, ' ').trim().slice(0, 200), ...(nickname ? { nickname } : {}), ...(ownTitle ? { ownTitle } : {}),
+        ...(own ? { agentName: own } : {}) } : null;
   }
 
   postParent() {

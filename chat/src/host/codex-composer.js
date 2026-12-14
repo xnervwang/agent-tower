@@ -11,9 +11,9 @@
  *                with the message as its `mention`
  *   "+" menu     the Plugins group: the plugins that load (pluginList), whose mention goes with the message
  *   /status      Codex's /status box: the conversation, its context and the account's rate limits (statusInfo)
- *   /feedback    Codex's Share feedback dialog. Sending puts the report, the conversation and maybe Codex's logs on
- *                OpenAI's servers, so the host asks the user once more before sendFeedback; Save locally… keeps the same
- *                report in a ZIP file (saveFeedback)
+ *   /feedback    Codex's Share feedback dialog, as Codex's own has it in VS Code: no copy of the report kept on this
+ *                machine. Sending puts the report, the conversation and maybe Codex's logs on OpenAI's servers, so the
+ *                host asks the user once more before sendFeedback
  *   speeds       with a ChatGPT or Amazon Bedrock sign-in, a slash command for each speed the model offers (/fast,
  *                /ultrafast: serviceTiers), which turns it on, or off again when it is on, and the Speed rows of the
  *                model popup
@@ -35,7 +35,6 @@
  * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexNudge', 'codexDenials' and
  * 'codexStopAllDone'.
  */
-const path = require('path');
 const brand = require('../brand');
 const { createCodexChrome } = require('./codex-chrome');
 
@@ -162,12 +161,6 @@ function feedbackOf(msg, kinds = FEEDBACK_KINDS) {
   return { classification, reason, includeLogs: !!(msg && msg.includeLogs === true) };
 }
 
-/* The file name Save locally… suggests: codex-feedback-<local date and time>.zip. */
-function feedbackFileName(now = Date.now()) {
-  const d = new Date(now);
-  const two = (n) => String(n).padStart(2, '0');
-  return `codex-feedback-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.zip`;
-}
 
 /*
  * The part for one chat page. `conversation` is the page's Codex conversation; `engine()` the Codex engine (or null
@@ -376,7 +369,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   }
 
   async function openFeedback() {
-    say({ type: 'codexFeedbackOpen', kinds: await kindsOf(), canSave: has('saveFeedback') });
+    say({ type: 'codexFeedbackOpen', kinds: await kindsOf() });
   }
 
   /* Sends the report after the user says yes to sending it to OpenAI; nothing goes without that yes. */
@@ -392,23 +385,13 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     return { ok: true, said: id ? `Feedback sent to OpenAI. Its ID is ${id}.` : 'Feedback sent to OpenAI.' };
   }
 
-  async function saveFeedback(fields) {
-    const e = codex();
-    if (!e || typeof e.saveFeedback !== 'function') return { ok: false, error: 'This Codex cannot save feedback.' };
-    const folder = cwd() && path.isAbsolute(cwd()) ? cwd() : require('os').homedir();
-    const uri = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(folder, feedbackFileName(now()))),
-      filters: { 'ZIP files': ['zip'] }, saveLabel: 'Save Feedback', title: 'Save the feedback report locally' });
-    if (!uri) return { ok: false, cancelled: true };
-    const r = await e.saveFeedback({ sessionId: sid(), ...fields, savePath: uri.fsPath });
-    return { ok: true, said: `Feedback saved to ${str(r && r.savedPath, 4096) || uri.fsPath}. Nothing was sent.` };
-  }
-
   async function feedback(msg) {
+    /* The dialog only sends; a page asking anything else is answered as if the user had said no. */
+    if (msg.action !== undefined && msg.action !== 'send') { say({ type: 'codexFeedbackDone', ok: false, cancelled: true }); return; }
     const fields = feedbackOf(msg, await kindsOf());
     if (fields.error) { say({ type: 'codexFeedbackDone', ok: false, error: fields.error }); return; }
     try {
-      const r = msg.action === 'save' ? await saveFeedback(fields) : await sendFeedback(fields);
-      say({ type: 'codexFeedbackDone', ...r });
+      say({ type: 'codexFeedbackDone', ...(await sendFeedback(fields)) });
     } catch (err) {
       log(`feedback of ${sid()}: ${messageOf(err)}`);
       say({ type: 'codexFeedbackDone', ok: false, error: messageOf(err).slice(0, MAX_TEXT) });
@@ -501,5 +484,5 @@ function mentionsOf(list) {
   return out;
 }
 
-module.exports = { createCodexComposer, skillsForPage, pluginsForPage, statusForPage, feedbackOf, feedbackFileName, skillTitle, mentionsOf, speedCommands,
+module.exports = { createCodexComposer, skillsForPage, pluginsForPage, statusForPage, feedbackOf, skillTitle, mentionsOf, speedCommands,
   speedsForPage, upgradeForPage, denialsForPage, FEEDBACK_KINDS, SEND, PERSISTENT, APPROVE, NUDGE_OFF_KEY };

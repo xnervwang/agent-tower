@@ -264,10 +264,11 @@
  *                              source: { kind: 'builtIn' | 'plugin' | 'project' | 'admin' | 'local', label }, mention }],
  *                              errors: [{ path, message }] }: the skills Codex has on, for `$` in the message box;
  *                              `mention` is { kind: 'skill', name, path }. o.forceReload makes Codex look again.
- *     mcpServers(o)            { servers: [{ name, enabled, configured, pluginId, transport, command, args, url,
+ *     mcpServers(o)            { servers: [{ name, enabled, configured, listed, pluginId, transport, command, args, url,
  *                              authStatus, status, startup, tools: [{ name, title, description }], toolsError,
  *                              serverInfo }] }: config.toml's servers with those plugins bring, `status` the state the
- *                              named conversation runs them in. No server's env or headers.
+ *                              named conversation runs them in, `listed` whether Codex's status list has it (Codex's
+ *                              MCP list shows only those). No server's env or headers.
  *     setMcpServerEnabled({ name, enabled, ...o })   { filePath, status }
  *     hookList(o)              { hooks: [{ key, eventName, handlerType, command, server, tool, matcher, source,
  *                              sourcePath, pluginId, enabled, trustStatus: 'managed' | 'untrusted' | 'trusted' |
@@ -823,7 +824,12 @@
  *   parent, readOnly optional (Codex, among its remoteFields): parent() is { id, title } of the conversation that started
  *                    this one when it is a subagent (`title` '' when not known), else null; with `agentName`, the
  *                    subagent's own name from its agent path ('Verify totals' for /root/verify_totals), which heads its
- *                    page as Codex's page heads it, while lists keep the nickname and its tab is titled Codex, as there.
+ *                    page as Codex's page heads it, while lists keep the nickname and its tab is titled Codex, as there;
+ *                    with `nickname`, the subagent's nickname, and with `ownTitle`, its own title as Codex's page gives
+ *                    it (the first message of the conversation that started it, cut to 60 characters): Codex's page
+ *                    heads a subagent its parent no longer lists (its last turn stopped or failed) with `ownTitle`, then
+ *                    its dot and `nickname` (src/engines/codex/subagent-open.js). A page with no message box for a
+ *                    subagent whose readOnly() is not '' takes no message drafted from elsewhere either.
  *                    readOnly() is '' when the
  *                    conversation takes messages, else a sentence saying why it does not; send() then resolves with a
  *                    turnEnd whose reason is 'error' ('unavailable', that sentence) and nothing reaches the agent.

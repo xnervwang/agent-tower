@@ -54,7 +54,7 @@ test('a conversation\'s page draws the pair in one line on the default slider, a
   const own = read('media', 'codex-chrome.js');
   assert.match(own, /: sliderOf\(\{ set: defaults\.set, names: defaults\.names, model: current, effort: e\.value, picked: picked === true, efforts: e\.values\.map\(\(v\) => v\.value\) \}\);/);
   assert.match(own, /const top = el\('div', `cx-effort-head\$\{s\.kind === 'default' \? ' cx-effort-pair' : ''\}`\);/);
-  assert.match(own, /pair\.append\(el\('span', 'cx-effort-pair-model', shortName\(defaults\.names\[current\] \|\| current\)\), el\('span', 'cx-effort-pair-effort', ` \$\{effortName\(e\.value\)\}`\)\);/);
+  assert.match(own, /pair\.append\(el\('span', 'cx-effort-pair-model', shortName\(defaults\.names\[current\] \|\| current\)\), el\('span', `cx-effort-pair-effort\$\{max \? ' cx-max' : ''\}`, ` \$\{effortName\(e\.value\)\}`\)\);/);
   assert.match(own, /const said = s\.kind === 'default' \? s\.stops\[at\]\.name : /);
   assert.match(own, /const place = apart\.on \? all : at \+ 1;/);
   assert.match(own, /track\.setAttribute\('aria-label', `\$\{said\}, \$\{place\} of \$\{all\}\. Use Left and Right arrow keys to adjust power`\);/);

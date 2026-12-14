@@ -127,12 +127,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const q = asked.pop();
       eq([/diagnostic logs/.test(q.detail), sent('feedback/upload').pop(), lastOf('codexFeedbackDone').ok],
         [true, { classification: 'bug', reason: 'It broke', threadId: conv.id, includeLogs: true }, true], 'a yes sends it with the conversation\'s thread, the question naming the logs');
-      const zip = path.join(tmp('codex-ui-zip'), 'report.zip');
-      answers.save = zip;
+      const saves = sent('feedback/save').length;
+      const questions = asked.length;
       composer.onMessage({ type: 'codexFeedback', action: 'save', classification: 'other', reason: 'Keep it' });
-      await until(() => page.filter((m) => m.type === 'codexFeedbackDone').length === 4, 'the saving');
-      eq([/^codex-feedback-\d{8}-\d{6}\.zip$/.test(path.basename(asked.pop().save)), fs.existsSync(zip), sent('feedback/save').pop().includeLogs, /Nothing was sent/.test(lastOf('codexFeedbackDone').said)],
-        [true, true, false, true], 'Save locally… asks where and keeps the report there');
+      await until(() => page.filter((m) => m.type === 'codexFeedbackDone').length === 4, 'the answer to a save');
+      eq([sent('feedback/save').length - saves, asked.length - questions, lastOf('codexFeedbackDone').cancelled, page.filter((m) => m.type === 'codexFeedbackOpen').every((m) => !('canSave' in m))],
+        [0, 0, true, true], 'the dialog only sends, as Codex\'s own: no copy saved on this machine, no question asked');
       composer.dispose();
     });
 

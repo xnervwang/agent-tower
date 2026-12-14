@@ -1334,6 +1334,7 @@
     entries: () => ordered, now: () => hostNow(), secs: seconds, repaint: () => placeholder() }) : null;
   /* A Codex page's header, menus, meter box and toolbar words (codex-chrome.js). */
   const CH = AGENT === 'Codex' && window.CodexChrome ? window.CodexChrome.create({ api, el, icon, form, showNote, head: () => (window.ResumeFailed ? window.ResumeFailed.head(head) : head), caps: () => caps,
+    items: () => ordered.map((e) => e.item),
     effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
     markdown: () => P.conversationMarkdown(ordered.map((e) => e.item), AGENT), addImageFile: (f) => addImageFile(f),
     repaintModel: () => { paintModelBtn(!lastModels); if (!modelMenu.hidden) renderEffort(); } }) : null;

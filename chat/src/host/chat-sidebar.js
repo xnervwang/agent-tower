@@ -161,11 +161,14 @@ p.hint { color: var(--vscode-descriptionForeground); }
 .home-item .home-words { flex: 1 1 auto; display: flex; flex-direction: column; }
 .home-item .home-desc { color: var(--vscode-descriptionForeground); font-size: 0.92em; }
 .home-item .home-check { flex: 0 0 auto; width: 14px; }
-#home.codex #homeInput { padding-bottom: 4px; }
+/* Codex's message box from top to bottom as Codex's composer: 14px over the first line, two lines of 20px, 8px to the
+   toolbar, 8px under it, the 1px border inside those; 16px from the foot of the page. */
+#home.codex #homeInput { padding: 13px 44px 8px 11px; line-height: 20px; min-height: 61px; height: 61px; }
 /* Codex's message box keeps 8px from the sides of the sidebar, where the conversations over it keep 12px: the room its
    toolbar has for the words of the model and IDE context is then Codex's. */
-#home.codex { margin: 0 -4px; }
-#home.codex #homeTools { position: static; flex-wrap: wrap; padding: 0 43px 8px 7px; }
+#home.codex { margin: 0 -4px 4px; }
+#home.codex #homeTools { position: static; flex-wrap: wrap; padding: 0 43px 7px 7px; }
+#home.codex #start { bottom: 7px; }
 .home-tools-gap { flex: 1 1 auto; }
 #homeGoal[hidden], #homeModel[hidden], #homeIde[hidden], #homeInfo[hidden], #homeSound[hidden], #homeInfoBox[hidden], .home-fit[hidden] { display: none; }
 /* The information and chime buttons, as a conversation's page draws them, and the information box over the message box. */
@@ -175,10 +178,10 @@ p.hint { color: var(--vscode-descriptionForeground); }
 #homeSound.muted { opacity: 0.45; text-decoration: line-through; }
 /* Where the toolbar's row has no room for them, the two buttons are on a line of their own under it, as Codex's composer
    puts the controls added to it, and the send button stays on the row. */
-#homeToolsLine { display: flex; gap: 5px; align-items: center; padding: 0 7px 8px; }
+#homeToolsLine { display: flex; gap: 5px; align-items: center; padding: 0 7px 7px; }
 #homeToolsLine[hidden] { display: none; }
 #home.codex.home-two-lines #homeTools { padding-bottom: 0; }
-#home.codex.home-two-lines #start { bottom: 36px; }
+#home.codex.home-two-lines #start { bottom: 35px; }
 #homeInfoBox { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 10; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; padding: 8px; border: 1px solid var(--vscode-widget-border, transparent); border-radius: 6px; background: var(--vscode-editorWidget-background); color: var(--vscode-editorWidget-foreground, var(--vscode-foreground)); box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0,0,0,.35)); }
 .home-info-row { display: flex; gap: 8px; text-align: left; border: 1px solid transparent; border-radius: 3px; padding: 2px 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .home-info-row:hover { background: var(--vscode-list-hoverBackground); }
@@ -223,7 +226,7 @@ p.hint { color: var(--vscode-descriptionForeground); }
 .home-hint-row { color: var(--vscode-descriptionForeground); }
 .home-pop.home-model { width: 240px; padding: 10px 12px; }
 .home-effort-head { position: relative; display: flex; flex-direction: column; align-items: center; margin-bottom: 10px; }
-.home-effort-name { font-weight: 600; }
+.home-effort-name { font-weight: 400; }
 .home-effort-model { border: none; background: none; padding: 0; font: inherit; font-size: 0.9em; color: var(--vscode-descriptionForeground); cursor: pointer; }
 .home-effort-pair .home-effort-model { font-size: 1em; color: var(--vscode-foreground); min-height: 20px; }
 .home-pair-effort { color: var(--vscode-descriptionForeground); }
@@ -288,16 +291,27 @@ p.hint { color: var(--vscode-descriptionForeground); }
 /* Persistent apart from the track, as on Codex's slider: a round button 8px after it, with Codex's infinity mark; while
    it is the effort, the track and the button are one band in Persistent's colours, each stop a faint dot, and the
    effort's name in its colour. */
+/* Codex's colours for Ultra and Persistent, from the theme's chart purple and blue as Codex derives them (the same as a
+   conversation's page, media/codex-chrome.css). */
+:root { --home-chart-purple: var(--vscode-charts-purple, #b180d7); --home-chart-blue: var(--vscode-charts-blue, #59a4f9);
+  --home-purple-deep: color-mix(in srgb, var(--home-chart-purple) 36%, black); --home-persistent: color-mix(in srgb, var(--home-chart-purple) 52%, black);
+  --home-persistent-text: color-mix(in srgb, var(--home-chart-purple) 50%, white); }
+body.vscode-light, body.vscode-high-contrast-light { --home-persistent-text: var(--home-persistent); }
+.home-effort-name.home-max { color: var(--home-chart-purple); }
+.home-effort-track.max .home-effort-fill { background: linear-gradient(90deg, color-mix(in srgb, var(--home-chart-blue) 60%, var(--home-chart-purple)), var(--home-chart-purple) 55%, color-mix(in srgb, var(--home-chart-purple) 72%, var(--home-chart-blue))); }
+.home-effort-track.max .home-effort-stop:not(.current) { opacity: 0; transform: translate(-50%, -50%) scale(0.75); }
 .home-effort-row { display: flex; align-items: center; gap: 8px; }
+/* The band's lights are laid over it. */
+.home-effort-row { position: relative; }
 .home-effort-row .home-effort-track { flex: 1 1 auto; margin-right: 0; }
-.home-effort-persistent { flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 1px solid rgb(204 204 204 / 0.12); border-radius: 50%; background: #fff; color: rgb(0 0 0 / 0.6); cursor: pointer; box-sizing: border-box; }
-.home-effort-persistent.current { border-color: transparent; color: rgb(92 67 112); }
-.home-effort-row.orbit { border-radius: 14px; background: linear-gradient(90deg, rgb(64 46 77), rgb(89 65 109) 50%, rgb(64 46 77) 85%); }
+.home-effort-persistent { position: relative; z-index: 1; flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 1px solid rgb(204 204 204 / 0.12); border-radius: 50%; background: #fff; color: rgb(0 0 0 / 0.6); cursor: pointer; box-sizing: border-box; }
+.home-effort-persistent.current { border-color: transparent; color: var(--home-persistent); }
+.home-effort-row.orbit { border-radius: 14px; background: linear-gradient(90deg, var(--home-purple-deep) 0% 20%, var(--home-persistent) 43%, var(--home-purple-deep) 65% 84%, var(--home-persistent) 100%); }
 .home-effort-row.orbit .home-effort-track { background: transparent; }
 .home-effort-row.orbit .home-effort-fill { display: none; }
 .home-effort-row.orbit .home-effort-stop { width: 4px; height: 4px; background: rgb(255 255 255 / 0.3); opacity: 1; }
-.home-effort-name.home-orbit { color: rgb(216 192 235); }
-body.vscode-light .home-effort-name.home-orbit { color: rgb(122 74 160); }
+.home-effort-sparks { position: absolute; left: 0; top: 50%; width: 100%; height: 24px; transform: translateY(-50%); pointer-events: none; }
+.home-effort-name.home-orbit { color: var(--home-persistent-text); }
 </style>${extra && extra.head ? extra.head : ''}</head>
 <body><button id="homeSettings" class="home-icon" type="button" hidden title="${esc(SETTINGS)}" aria-label="${esc(SETTINGS)}" aria-haspopup="menu">${GEAR}</button>
 <div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button></div>

@@ -237,6 +237,121 @@
   cursor: pointer;
 }
 
+/* The Share feedback dialog drawn as Codex's is on a conversation's page and on its home page (the sidebar's home has
+   the same, chat/src/host/chat-sidebar.js): a translucent card with round corners, round kinds, the details, the logs
+   box, the line, the fine print with Learn more, and a round Submit. */
+.cx-dialog.cx-feedback {
+  display: block;
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--vscode-editorWidget-background, var(--vscode-input-background)) 90%, transparent);
+  color: var(--vscode-foreground);
+  box-shadow: 0 12px 32px var(--vscode-widget-shadow, transparent);
+}
+.cx-feedback .cx-dialog-head {
+  margin-bottom: 20px;
+}
+.cx-feedback .cx-dialog-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.cx-feedback .cx-icon-btn {
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--vscode-descriptionForeground);
+}
+.cx-feedback .cx-chips {
+  margin-bottom: 14px;
+}
+.cx-feedback .cx-chip {
+  padding: 5px 12px 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+  border-radius: 9999px;
+}
+.cx-feedback .cx-chip:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.cx-feedback .cx-chip.on {
+  border-color: transparent;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+.cx-feedback .cx-details {
+  display: block;
+  min-height: 104px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--vscode-input-foreground, var(--vscode-foreground));
+  font-size: 12px;
+  outline: none;
+}
+.cx-feedback .cx-details:focus {
+  border-color: var(--vscode-focusBorder);
+  box-shadow: 0 0 0 1px var(--vscode-focusBorder);
+}
+.cx-feedback .cx-details::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+.cx-feedback .cx-check {
+  align-items: flex-start;
+  margin: 18px 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: 14px;
+}
+.cx-feedback .cx-check input {
+  margin: 3px 0 0;
+  accent-color: var(--vscode-button-background);
+}
+.cx-feedback .cx-rule {
+  height: 1px;
+  margin-bottom: 14px;
+  border: 0;
+  background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+}
+.cx-feedback .cx-fine {
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.cx-learn {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.cx-feedback .cx-dialog-error {
+  font-size: 12px;
+  margin-top: 8px;
+}
+.cx-feedback .cx-dialog-foot {
+  margin-top: 14px;
+}
+.cx-feedback .cx-dialog-foot button {
+  height: 28px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 9999px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  font-size: 12px;
+}
+.cx-feedback .cx-dialog-foot button:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+.cx-feedback .cx-dialog-foot button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* A retiring model's banner over the message box, as Codex's composer draws it: what is retiring, what the
    conversation will switch to, Switch now and dismiss. In a row while the banner is 434 pixels wide or more; in a
    narrower one, as in the sidebar, the icon over the words, Switch now across the whole width under them, and dismiss

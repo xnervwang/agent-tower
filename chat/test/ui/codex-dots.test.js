@@ -125,6 +125,6 @@ test('outlined in white, on a dark theme in its family\'s dark tone; 4px before 
   assert.doesNotMatch(rule('.cx-dot'), /border-radius|background/, 'no round backdrop under the shape');
   assert.match(rule('.cx-dot > svg'), /stroke: var\(--cx-dot-line\);/);
   assert.match(rule('body.vscode-dark .cx-dot, body.vscode-high-contrast:not(.vscode-high-contrast-light) .cx-dot'), /--cx-dot-line: var\(--cx-dot-ring\);/);
-  assert.match(rule('.cx-head-title .cx-dot'), /margin: 0 4px 0 0;\s*vertical-align: -2\.5px;/, 'Codex\'s head: 4px to the name, the middles level');
+  assert.match(rule('.cx-head-title .cx-dot'), /margin: 0;/, 'Codex\'s head: the title\'s 4px gap to the name, the middles level in its row');
   assert.match(rule('.cx-row-icon > .cx-dot'), /margin: 0 1px;/, 'Codex\'s line: the 14px mark in the middle of the 16px icon box');
 });

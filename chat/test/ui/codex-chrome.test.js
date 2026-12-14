@@ -83,17 +83,20 @@ test('a reply\'s … menu holds Branch in new chat and Hook stats; the copies ar
   assert.match(CSS, /body\.cx-chrome \.reply-branch \{\n\s*display: none;/, 'the branch button is in the menu instead');
 });
 
-test('a sub-agent\'s page named by its agent path is headed in one line, a back arrow, its dot and that name, as Codex\'s', () => {
-  assert.deepEqual(CH.childHead({ parent: { id: 'p1', title: 'Import bank statements', agentName: ' Verify  totals ' }, open: true }),
-    { name: 'Verify totals', open: true, tip: 'Open the conversation that started this sub-agent: Import bank statements' });
-  assert.equal(CH.childHead({ parent: { id: 'p1', title: 'Import bank statements' }, open: true }), null, 'without the agent path\'s name the page keeps its title and the line over the log');
+test('a sub-agent\'s page is headed as Codex\'s: a back button, then its dot and name, or its own title, dot and nickname', () => {
+  assert.deepEqual(CH.childHead({ parent: { id: 'p1', title: 'Import bank statements', agentName: ' Verify  totals ', nickname: 'Mill', ownTitle: 'Spawn a sub-agent…' }, open: true }),
+    { name: 'Verify totals', nickname: 'Mill', ownTitle: 'Spawn a sub-agent…', open: true, tip: 'Open the conversation that started this sub-agent: Import bank statements' });
+  assert.equal(CH.childHead({ parent: { id: 'p1', title: 'Import bank statements', nickname: 'Mill' }, open: true }).name, 'Mill', 'with no agent path, its nickname');
+  assert.equal(CH.childHead({ parent: { id: 'p1', title: 'Import bank statements' } }).ownTitle, 'Import bank statements', 'its own title falls back on the parent\'s');
   assert.equal(CH.childHead({ parent: null }), null);
-  assert.equal(CH.childHead({ parent: { id: 'p1', agentName: 'Mill' } }).open, false, 'the arrow opens nothing while the page cannot open conversations');
-  assert.match(OWN, /if \(!m \|\| m\.type !== 'parent'\) return;\n\s+child = childHead\(m\);\n\s+document\.body\.classList\.toggle\('cx-child-head', !!child\);/,
+  assert.equal(CH.childHead({ parent: { id: 'p1', agentName: 'Mill' } }).open, false, 'the back button opens nothing while the page cannot open conversations');
+  assert.match(OWN, /if \(m\.type !== 'parent'\) return;\n\s+child = childHead\(m\);\n\s+document\.body\.classList\.toggle\('cx-child-head', !!child\);/,
     'the page\'s own parent message heads it');
-  assert.match(OWN, /const own = document\.body\.dataset\.conversation \|\| '';\n\s+const dot = own && window\.CodexDots \? \[window\.CodexDots\.dotEl\(document, own, 14\)\] : \[\];\n\s+titleBtn\.replaceChildren\(icon\('arrow-left'\), \.\.\.dot, el\('span', 'cx-head-name', child\.name\)\);/,
-    'the dot of the page\'s own conversation, the sub-agent\'s thread, before the name');
-  assert.match(OWN, /if \(child\.open\) api\.postMessage\(\{ type: 'openParent' \}\);/, 'a click opens the conversation that started it, as the line over the log does');
+  assert.match(OWN, /const own = document\.body\.dataset\.conversation \|\| '';\n\s+return own && window\.CodexDots \? \[window\.CodexDots\.dotEl\(document, own, 14\)\] : \[\];/,
+    'the dot of the page\'s own conversation, the sub-agent\'s thread');
+  assert.match(OWN, /backBtn\.addEventListener\('click', \(\) => \{\n\s+closePop\(false\);\n\s+if \(child && child\.open\) api\.postMessage\(\{ type: 'openParent' \}\);/,
+    'the back button opens the conversation that started it');
+  assert.match(OWN, /titleBtn\.addEventListener\('click', openRecent\);/, 'the title opens Recent chats, on a sub-agent\'s page too');
   assert.match(CSS, /body\.cx-child-head #parentBar \{\n\s+display: none !important;/, 'the line chat.js draws over the log stays hidden, so there is one line');
 });
 

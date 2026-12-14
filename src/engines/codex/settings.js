@@ -129,6 +129,9 @@ function serverOf(name, conf, st, startup) {
     name,
     enabled,
     configured: !!c,
+    /* Whether mcpServerStatus/list lists it: a server only the project's own config.toml names is not listed for the
+       window's folder outside a conversation. */
+    listed: !!st,
     pluginId: str(s.pluginId) || null,
     transport: url ? 'http' : str(c && c.command) ? 'stdio' : '',
     command: str(c && c.command),

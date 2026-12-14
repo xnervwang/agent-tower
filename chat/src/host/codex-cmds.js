@@ -55,6 +55,15 @@ const path = require('path');
 const brand = require('../brand');
 const { pluginsForPage, mentionsOf, statusForPage, feedbackOf, FEEDBACK_KINDS, SEND } = require('./codex-composer');
 const { serverForPage } = require('./codex-chrome');
+
+/* The home page's MCP rows, as Codex's home page lists them: only the servers Codex's status list has (`listed`), by
+   name, a server whose sign-in Codex does not know said to support none, as Codex's list says it. */
+function homeServers(list) {
+  return (Array.isArray(list) ? list : []).filter((s) => s && s.listed !== false).map((s) => {
+    const row = serverForPage(s);
+    return row && !row.how && s.authStatus === 'unknown' ? { ...row, how: 'Auth unsupported' } : row;
+  }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name)).slice(0, MAX_SERVERS);
+}
 const { initOffered, hasAgentsFile, INIT_PROMPT, INIT_EXISTS } = require('../../../src/engines/codex/review-init');
 /* The approval mode menu's question and Learn more, as a Codex page's own menu has them. */
 const CHROME = require('../../media/codex-chrome.js');
@@ -390,7 +399,7 @@ function createCodexCmds(deps) {
     if (!e || typeof e.mcpServers !== 'function') return { servers: [], error: 'Codex has not started in this window' };
     try {
       const r = await e.mcpServers({ cwd: homeFolder() });
-      const servers = (r && Array.isArray(r.servers) ? r.servers : []).map(serverForPage).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name)).slice(0, MAX_SERVERS);
+      const servers = homeServers(r && r.servers);
       return { servers };
     } catch (err) {
       log(`codex commands: the home page's MCP servers: ${(err && err.message) || err}`);
@@ -662,4 +671,4 @@ function createCodexCmds(deps) {
   };
 }
 
-module.exports = { createCodexCmds, todoComments, todoPrompt, enterBehavior, droppedNote, COMMANDS, TAB_IN_FRONT, COMPOSER_FOCUS, SIDEBAR_CODEX, LENS_TITLE, ENTER_BEHAVIORS, MAX_LENS_TEXT };
+module.exports = { createCodexCmds, homeServers, todoComments, todoPrompt, enterBehavior, droppedNote, COMMANDS, TAB_IN_FRONT, COMPOSER_FOCUS, SIDEBAR_CODEX, LENS_TITLE, ENTER_BEHAVIORS, MAX_LENS_TEXT };

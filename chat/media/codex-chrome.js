@@ -282,15 +282,131 @@
     ];
   }
   const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings', icon: 'settings-gear' }, { id: 'shortcuts', label: 'Keyboard shortcuts', icon: 'keyboard' }]);
+  /* What a sub-agent's page with no message box turns away (create's noBox): text for its box and the focus. */
+  const NO_BOX_TAKES = Object.freeze(['draftMessage', 'prefill', 'compose', 'focus']);
 
-  /* The header of a sub-agent's page, from the page's 'parent' message ({ parent: { id, title, agentName? }, open }):
-     { name, tip, open } when the parent names the sub-agent's agent path, else null, when the page keeps its title. */
+  /*
+   * The lights that orbit Persistent's band while it is the effort, drawn as Codex's slider draws them: 29 lights, each
+   * on an ellipse across the band at its own speed (53 degrees a second give or take 18), and one more on each stop of
+   * the track; picked just now, the lights gather onto their ellipses within a few tenths of a second while a glow runs
+   * along the stops from right to left, and their speed eases from 0.82 to 0.53 of a second's turn over the next second.
+   * None are drawn while the system asks for less motion. orbitSparks(canvas, { joined, stops }) draws them on a canvas
+   * laid over the band until the canvas leaves the page; `stops()` gives the stops' places as fractions of the band's
+   * width, `joined` is true when Persistent was picked as the box was drawn. Returns a function that stops them.
+   */
+  const DEG = Math.PI / 180;
+  const seeded = (i, k) => { const v = 43758.5453 * Math.sin((i + 1) * 12.9898 + 78.233 * k); return v - Math.floor(v); };
+  const SPARKS = Object.freeze(Array.from({ length: 29 }, (_, i) => Object.freeze({ x: seeded(i, 1), y: seeded(i, 2), phase: 360 * seeded(i, 3),
+    speed: 53 + 18 * Math.sin(75 * i * DEG), radius: 0.6 + seeded(i, 4) })));
+  const SPARK_BAND = 24;
+  const lessMotion = (win) => !!(win && typeof win.matchMedia === 'function' && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /* Where each light is at `spin` (seconds of turning) with the band `width` wide: [{ x, y, r, alpha }]. `gather` goes
+     from 0 to 1 as the lights take to their ellipses, `glowAt` is how far the glow has run in milliseconds. */
+  function sparksAt({ width, stops = [], spin = 0, gather = 1, glowAt = Infinity }) {
+    const out = [];
+    const all = SPARKS.length + stops.length;
+    for (let k = 0; k < all; k++) {
+      const s = SPARKS[k % SPARKS.length];
+      const tick = k >= SPARKS.length ? stops[k - SPARKS.length] : null;
+      const home = tick == null ? s.x : tick;
+      const turn = tick == null ? spin * s.speed : 180 + spin * (49 + 3 * (k - SPARKS.length));
+      const a = (s.phase + turn) * DEG;
+      const g = gather ** (0.7 + 0.6 * s.x);
+      const across = 0.5 + Math.cos(a) * (0.3 + 0.18 * s.x);
+      const lift = Math.sin(a) * (5 + 5 * s.y);
+      const glow = Math.max(0, 1 - Math.abs(glowAt - (1 - home) * 300 - 50) / 80);
+      out.push({ x: width * (home + (across - home) * g), y: SPARK_BAND / 2 + (tick == null ? (s.y - 0.5) * 16 * (1 - g) : 0) + lift * g,
+        r: (tick == null ? s.radius : 1.8) * (1 + glow), alpha: Math.min(1, 3 * gather) * (0.4 + 0.4 * s.y + 0.2 * glow) });
+    }
+    return out;
+  }
+  function orbitSparks(canvas, { joined = false, stops = () => [] } = {}) {
+    const win = canvas && canvas.ownerDocument && canvas.ownerDocument.defaultView;
+    const g = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+    if (!win || !g || typeof win.requestAnimationFrame !== 'function' || lessMotion(win)) return () => {};
+    let frame = 0;
+    let last = 0;
+    let since = joined ? null : -Infinity;
+    let gather = joined ? 0 : 1;
+    let spin = 0;
+    let width = 0;
+    let at = [];
+    const tick = (now) => {
+      frame = 0;
+      if (!canvas.isConnected) return;
+      const box = canvas.getBoundingClientRect();
+      if (box.width !== width || !at.length) {
+        width = box.width;
+        const ratio = Math.min(2, win.devicePixelRatio || 1);
+        canvas.width = Math.ceil(width * ratio);
+        canvas.height = SPARK_BAND * ratio;
+        g.setTransform(ratio, 0, 0, ratio, 0, 0);
+        at = stops();
+      }
+      const step = last ? Math.max(0, Math.min(50, now - last)) : 0;
+      last = now;
+      if (since === null) since = now;
+      const joinedFor = now - since;
+      gather = 1 + (gather - 1) * Math.exp(-step / 90);
+      const settle = Math.max(0, Math.min(1, (0.82 * joinedFor - 620) / 440));
+      spin += 0.82 * (step / 1000) * (1 - 0.35 * settle);
+      g.clearRect(0, 0, width, SPARK_BAND);
+      g.fillStyle = '#fff';
+      for (const p of sparksAt({ width, stops: at, spin, gather, glowAt: 0.82 * joinedFor })) {
+        g.globalAlpha = p.alpha;
+        g.beginPath();
+        g.arc(p.x, p.y, p.r, 0, 2 * Math.PI);
+        g.fill();
+      }
+      frame = win.requestAnimationFrame(tick);
+    };
+    frame = win.requestAnimationFrame(tick);
+    return () => { if (frame) win.cancelAnimationFrame(frame); frame = 0; };
+  }
+  /* The places of a slider's stops across its row, as fractions of the row's width, for the lights on them. */
+  function stopPlaces(row) {
+    const r = row.getBoundingClientRect();
+    if (!r.width) return [];
+    return [...row.querySelectorAll('.cx-effort-stop, .home-effort-stop')].map((b) => { const s = b.getBoundingClientRect(); return (s.left + s.width / 2 - r.left) / r.width; });
+  }
+  /* Whether an effort stop is Codex's Ultra, which its slider highlights: the title in the theme's chart purple, the
+     track filled with Codex's blue to purple, its stops faded out. */
+  const isMax = (effort) => String(effort || '').toLowerCase() === 'ultra';
+
+  /*
+   * The header of a sub-agent's page, from the page's 'parent' message ({ parent: { id, title, agentName?, nickname?,
+   * ownTitle? }, open }), as Codex's page heads it: a back button to the conversation that started it, then, while the
+   * conversation that started it lists the sub-agent, the sub-agent's dot and name (its agent path's, else its
+   * nickname); once it does not (listed() false: its last turn was stopped or failed and it is not running), its own
+   * title and after it the dot and its nickname. Codex keeps no title for such a sub-agent, so its own title is the
+   * first message of the conversation that started it (`ownTitle`, cut as Codex cuts it). Null for a page that is no
+   * sub-agent's, which keeps its title.
+   */
+  const clip = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   function childHead(m) {
     const p = m && m.parent && typeof m.parent === 'object' ? m.parent : null;
-    const name = p && typeof p.agentName === 'string' ? p.agentName.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
-    if (!name) return null;
-    const title = typeof p.title === 'string' ? p.title.trim() : '';
-    return { name, open: m.open === true, tip: `Open the conversation that started this sub-agent${title ? `: ${title}` : ''}` };
+    if (!p || typeof p.id !== 'string' || !p.id) return null;
+    const title = clip(p.title);
+    return { name: clip(p.agentName) || clip(p.nickname), nickname: clip(p.nickname), ownTitle: clip(p.ownTitle) || title, open: m.open === true,
+      tip: `Open the conversation that started this sub-agent${title ? `: ${title}` : ''}` };
+  }
+  /* What the header shows for `child` (childHead): { dotName } while the parent lists it, else { words, nick } with the
+     nickname after its own title, or { words } alone without a nickname. */
+  function childTitle(child, listed) {
+    if (listed && child.name) return { dotName: child.name };
+    return child.nickname ? { words: child.ownTitle, nick: child.nickname } : { words: child.ownTitle };
+  }
+  /* Whether the conversation that started a sub-agent still lists it, as Codex's agent list decides: not once the
+     sub-agent's last turn was stopped or ended in an error while it runs nothing. `items` are the page's rows in order;
+     a turn's figures row says how it ended. */
+  function childListed(items, running) {
+    if (running) return true;
+    const list = Array.isArray(items) ? items : [];
+    for (let i = list.length - 1; i >= 0; i--) {
+      const it = list[i];
+      if (it && it.kind === 'figures') return it.reason !== 'aborted' && it.reason !== 'error';
+    }
+    return true;
   }
 
   /* The message box's placeholder, as Codex's composer has it. */
@@ -480,6 +596,12 @@
     /* ---- the header ---- */
     const bar = el('div', 'cx-head');
     bar.id = 'cxHead';
+    /* A sub-agent's page has a back button before the title, to the conversation that started it. */
+    const backBtn = el('button', 'cx-head-back');
+    backBtn.type = 'button';
+    backBtn.hidden = true;
+    backBtn.setAttribute('aria-label', 'Back');
+    backBtn.append(icon('arrow-left'));
     const titleBtn = el('button', 'cx-head-title');
     titleBtn.type = 'button';
     titleBtn.setAttribute('aria-haspopup', 'dialog');
@@ -501,34 +623,56 @@
     gearBtn.setAttribute('aria-haspopup', 'menu');
     const newBtn = headBtn('edit', 'New chat', 'new');
     acts.append(moreBtn, recentBtn, gearBtn, newBtn);
-    bar.append(titleBtn, acts);
+    bar.append(backBtn, titleBtn, acts);
     const middle = $('middle');
     if (middle && middle.parentNode) middle.parentNode.insertBefore(bar, middle);
-    /* A sub-agent's page headed by its agent path's name (childHead), else null. */
+    /* A sub-agent's page (childHead), else null. */
     let child = null;
-    tip(titleBtn, () => [child ? child.tip : 'Recent chats']);
+    tip(backBtn, () => [child ? child.tip : 'Back']);
+    tip(titleBtn, () => ['Recent chats']);
+    const dotOf = () => {
+      /* The sub-agent's dot, picked by this page's conversation, the sub-agent's thread. */
+      const own = document.body.dataset.conversation || '';
+      return own && window.CodexDots ? [window.CodexDots.dotEl(document, own, 14)] : [];
+    };
     function paintTitle() {
+      backBtn.hidden = !child;
       if (child) {
-        if (titleBtn.dataset.child !== child.name) {
-          /* The sub-agent's dot before its name, picked by this page's conversation, the sub-agent's thread. */
-          const own = document.body.dataset.conversation || '';
-          const dot = own && window.CodexDots ? [window.CodexDots.dotEl(document, own, 14)] : [];
-          titleBtn.replaceChildren(icon('arrow-left'), ...dot, el('span', 'cx-head-name', child.name));
-          titleBtn.dataset.child = child.name;
+        const h = deps.head();
+        const items = typeof deps.items === 'function' ? deps.items() : [];
+        const t = childTitle(child, childListed(items, !!h && h.status && h.status !== 'idle'));
+        const key = JSON.stringify(t);
+        if (titleBtn.dataset.child !== key) {
+          if (t.dotName) titleBtn.replaceChildren(el('span', 'cx-head-named', ''));
+          else titleBtn.replaceChildren(el('span', 'cx-head-words', t.words || ''));
+          const named = titleBtn.firstChild;
+          if (t.dotName) named.append(...dotOf(), el('span', 'cx-head-name', t.dotName));
+          if (t.nick) {
+            const nick = el('span', 'cx-head-nick');
+            nick.append(...dotOf(), el('span', 'cx-head-name', t.nick));
+            titleBtn.append(nick);
+          }
+          titleBtn.dataset.child = key;
         }
-        titleBtn.setAttribute('aria-label', child.tip);
-        titleBtn.removeAttribute('aria-haspopup');
+        backBtn.disabled = !child.open;
         return;
       }
       const h = deps.head();
       const title = (h && h.title) || '';
       if (titleBtn.dataset.child || titleBtn.textContent !== title) { delete titleBtn.dataset.child; titleBtn.textContent = title; }
-      titleBtn.removeAttribute('aria-label');
-      titleBtn.setAttribute('aria-haspopup', 'dialog');
     }
+    /* A sub-agent that takes no message of its own ('readOnly' with `child`) has no message box on Codex's page, and no
+       line saying why; a message another conversation or the user's pen puts in its box is not taken. */
+    let noBox = false;
     window.addEventListener('message', (ev) => {
       const m = ev && ev.data;
-      if (!m || m.type !== 'parent') return;
+      if (!m) return;
+      if (m.type === 'readOnly') {
+        noBox = m.child === true;
+        document.body.classList.toggle('cx-child-ro', noBox);
+        return;
+      }
+      if (m.type !== 'parent') return;
       child = childHead(m);
       document.body.classList.toggle('cx-child-head', !!child);
       paintTitle();
@@ -552,10 +696,10 @@
       if (was) { if (listOpen()) H.close(); return; }
       H.open('top', { recent: true, top: Math.round(bar.getBoundingClientRect().bottom + 2) });
     }
-    titleBtn.addEventListener('click', (e) => {
-      if (!child) { openRecent(e); return; }
+    titleBtn.addEventListener('click', openRecent);
+    backBtn.addEventListener('click', () => {
       closePop(false);
-      if (child.open) api.postMessage({ type: 'openParent' });
+      if (child && child.open) api.postMessage({ type: 'openParent' });
     });
     recentBtn.addEventListener('click', openRecent);
     moreBtn.addEventListener('click', () => {
@@ -715,8 +859,9 @@
     }
     /* A reset under way: once the model is the one reset to, its effort is set too. */
     let pendingReset = null;
-    /* The effort Persistent was picked from, where its button goes back to. */
+    /* The effort Persistent was picked from, where its button goes back to; whether the box last drawn had Persistent. */
     let persistentFrom = '';
+    let orbitWas = false;
     function followReset(e) {
       const r = pendingReset;
       if (!r) return;
@@ -741,15 +886,16 @@
       const n = stops.length;
       const at = apart.at;
       const all = n + (apart.persistent ? 1 : 0);
+      const max = !apart.on && !!stops[at] && isMax(stops[at].effort);
       const top = el('div', `cx-effort-head${s.kind === 'default' ? ' cx-effort-pair' : ''}`);
       if (s.kind === 'default') {
         const pair = el('span', 'cx-effort-pair-words');
-        pair.append(el('span', 'cx-effort-pair-model', shortName(defaults.names[current] || current)), el('span', 'cx-effort-pair-effort', ` ${effortName(e.value)}`));
+        pair.append(el('span', 'cx-effort-pair-model', shortName(defaults.names[current] || current)), el('span', `cx-effort-pair-effort${max ? ' cx-max' : ''}`, ` ${effortName(e.value)}`));
         top.append(pair);
-      } else top.append(el('span', `cx-effort-name${apart.on ? ' cx-orbit' : ''}`, effortName(e.value)), el('span', 'cx-effort-model', modelName || ''));
+      } else top.append(el('span', `cx-effort-name${apart.on ? ' cx-orbit' : max ? ' cx-max' : ''}`, effortName(e.value)), el('span', 'cx-effort-model', modelName || ''));
       const reset = resetButton(e);
       if (reset) top.append(reset);
-      const track = el('div', 'cx-effort-track');
+      const track = el('div', `cx-effort-track${max ? ' max' : ''}`);
       track.setAttribute('role', 'slider');
       track.setAttribute('aria-valuemin', '1');
       track.setAttribute('aria-valuemax', String(all));
@@ -812,7 +958,15 @@
           pick(apart.persistent);
         });
         row.append(track, b);
+        if (apart.on) {
+          const sparks = el('canvas', 'cx-effort-sparks');
+          sparks.setAttribute('aria-hidden', 'true');
+          row.append(sparks);
+          const joined = !orbitWas;
+          setTimeout(() => orbitSparks(sparks, { joined, stops: () => stopPlaces(row) }), 0);
+        }
       }
+      orbitWas = apart.on;
       box.classList.add('cx-effort');
       /* The slider keeps the focus as the box is drawn again after a step, so that the arrow keys go on stepping, as on
          Codex's slider. */
@@ -917,6 +1071,10 @@
 
     /* ---- what the host sends ---- */
     function onMessage(m) {
+      /* A page with no message box takes no text for it: the host says why to whoever sent it. */
+      if (m.type === 'draftMessage') { api.postMessage({ type: 'messageDrafted', id: m.id, ok: false, noBox: true }); return; }
+      if (m.type === 'prefill') { api.postMessage({ type: 'prefilled', id: m.id, ok: false, noBox: true }); return; }
+      if (m.type === 'compose' || m.type === 'focus') return;
       if (m.type === 'cxChromeEffort') {
         const e = typeof m.effort === 'string' ? m.effort.slice(0, 40) : '';
         if (e === given) return;
@@ -969,12 +1127,12 @@
       paint, paintModel, paintEffort, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick,
       placeholder: (o) => placeholderOf(o),
       pickFiles: () => api.postMessage({ type: 'cxChromePick' }),
-      handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')),
+      handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')) || (noBox && NO_BOX_TAKES.includes(type)),
       onMessage,
       closePopups: () => closePop(false),
     };
   }
 
-  return { EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead,
+  return { EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax,
     placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_OFF, ideSlashWords, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, create };
 }));

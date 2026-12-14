@@ -85,6 +85,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const srv = settings.serverOf('x', { command: 'run', args: ['-v'], env: { K: 'v' }, enabled: false }, null, null);
     eq([srv.enabled, srv.transport, srv.status, 'env' in srv, srv.args], [false, 'stdio', 'disabled', false, ['-v']],
       'a configured server is described without its environment, and one turned off says so before Codex reports it');
+    eq([srv.listed, settings.serverOf('x', { command: 'run' }, { name: 'x', authStatus: 'unsupported' }, null).listed, settings.serverOf('y', null, { name: 'y' }, null).listed], [false, true, true],
+      'a server says whether Codex\'s status list has it: one only a config.toml names, which Codex did not report, is not listed');
   });
 
   await section('what /status shows', async () => {
