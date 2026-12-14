@@ -223,7 +223,7 @@ function createEngine(ctx = {}) {
       keepRewound: (r) => choices.set(c.id, { rewindAt: r ? r.at : '', rewindBefore: r ? r.before : '' }),
       program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
       onApplied: (a) => choices.keepShown(c.id, { model: keptModel(a.model), effort: EFFORTS.includes(a.effort) ? a.effort : '' }),
-      onModelCommand: (name) => { choices.set(c.id, { model: keptModel(name) }); userDefault('model', keptModel(name) || undefined); },
+      onModelCommand: (name, typed) => { choices.set(c.id, { model: keptModel(name) }); userDefault('model', (typed && typed !== 'default' ? typed : keptModel(name)) || undefined); },
       onMode: (m) => { if (choices.get(c.id).mode) choices.set(c.id, { mode: m }); },
     });
     open.set(c.id, c);

@@ -242,7 +242,8 @@ function contextOf(u) {
  *   onChange()       hears a change of status
  *   onModels(models) gets the models from the program's answer to initialize
  *   onApplied(a)     optional: hears { model, effort } the first time the program says what it applies
- *   onModelCommand(name)   optional: hears the model a `/model` message the user sent left the conversation on
+ *   onModelCommand(name, typed)   optional: hears the model a `/model` message the user sent left the conversation on,
+ *                    and the name the user gave it there ('' when the program did not say)
  *   onMode(mode)     optional: hears a permission mode the program switched to by itself (a plan accepted, plan mode
  *                    entered)
  *   planCategory(file)   optional: Promise of the part of the context the work plan plugin's notes take in transcript
@@ -296,8 +297,10 @@ function createConversation(opts) {
   let appliedTold = false;
   /* The applied model as the settings name it, with its context window (readApplied). */
   let appliedName = '';
-  /* The `/model` message whose turn runs, for the model it leaves. */
+  /* The `/model` message whose turn runs, for the model it leaves, and the name it was given, as the program's line on
+     it says. */
   let modelCommand = false;
+  let modelTyped = '';
   const listeners = new Set();
   const pendingAsks = new Map();
   const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}`, jobs: createJobs({ dir: () => sessions.homeOf(here()), now }) });
@@ -447,7 +450,9 @@ function createConversation(opts) {
       const next = modelName(appliedName);
       if (!next) return;
       if (next !== model) { model = next; emit({ type: 'options', options: conv.options() }); }
-      try { if (typeof opts.onModelCommand === 'function') opts.onModelCommand(next); } catch (_) { /* the engine's own */ }
+      const typed = modelTyped;
+      modelTyped = '';
+      try { if (typeof opts.onModelCommand === 'function') opts.onModelCommand(next, typed); } catch (_) { /* the engine's own */ }
     });
   };
 
@@ -492,6 +497,7 @@ function createConversation(opts) {
   const savedModel = (ev) => {
     const d = ev && ev.type === 'other' && ev.kind === 'localCommand' && ev.detail ? ev.detail : null;
     if (!d || d.command !== 'model' || !String(d.args || '').trim() || typeof opts.onModelCommand !== 'function' || !SESSION_ONLY.test(ev.title)) return ev;
+    modelTyped = String(d.args).trim();
     return { ...ev, title: ev.title.replace(SESSION_ONLY, SAVED), text: String(ev.text || '').replace(SESSION_ONLY, SAVED) };
   };
 

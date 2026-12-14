@@ -309,7 +309,7 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
       }
     });
     const told = [];
-    const c = conversation(fake, { onModelCommand: (n) => told.push(n) });
+    const c = conversation(fake, { onModelCommand: (n, typed) => told.push([n, typed]) });
     const evs = listen(c);
     await withTimeout(c.send('/rename Tidy the tests'), 10000, '/rename');
     await withTimeout(c.send('/model haiku'), 10000, '/model');
@@ -318,7 +318,7 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
     eq(shape, ['user:/rename Tidy the tests', 'line:Session renamed to: Tidy the tests', 'title:Tidy the tests', 'user:/model haiku',
       'line:Set model to Haiku 4.5 and saved as your default for new sessions'],
     'a slash command shows as it starts, once, before what it said; /rename names the conversation, and /model\'s line says the model is kept for new sessions');
-    eq([told.length > 0, c.title], [true, 'Tidy the tests'], 'the engine hears the model /model left, and the conversation has the title /rename gave it');
+    eq([told.length > 0, told[told.length - 1][1], c.title], [true, 'haiku', 'Tidy the tests'], 'the engine hears the model /model left with the name the user gave it, and the conversation has the title /rename gave it');
     const items = page(evs);
     eq(items.filter((it) => it.kind === 'user').map((it) => it.text), ['/rename Tidy the tests', '/model haiku'], 'the page draws each command once, as the user typed it');
     c.dispose();
