@@ -320,7 +320,7 @@ function createTracker() {
       }
       case 'warning':
       case 'guardianWarning':
-        if (method === 'warning' && rerouted && String(p.message || '').includes(`routed to ${rerouted}`)) return [];
+        if (method === 'warning' && rerouted && (String(p.message || '').includes(`routed to ${rerouted}`) || REROUTED_CODEX_WARNING.test(String(p.message || '')))) return [];
         /* Automatic review's own warnings repeat what its rows say (src/engines/codex/approvals.js). */
         if (method === 'guardianWarning' && /^Automatic approval review\b/.test(String(p.message || ''))) return [];
         return p.message ? onceFor(`${method}:${p.message}`, other(method, p.message, at, { id: `${method}:${warned.size}`, status: 'done', text: clip(p.message) })) : [];
@@ -569,6 +569,9 @@ function modelLabel(name) {
   const rest = parts.slice(2).filter(Boolean).map((x) => x.charAt(0).toUpperCase() + x.slice(1));
   return `GPT${parts[1] ? `-${parts[1]}` : ''}${rest.length ? ` ${rest.join(' ')}` : ''}`;
 }
+/* The warning Codex sends with a request it routed away from cyber-abuse risk, in its own words: it names Codex's own
+   fallback model, not always the one the request went to. */
+const REROUTED_CODEX_WARNING = /^Your account was flagged for potentially high-risk cyber activity\b/;
 const REROUTED_WARNING = 'Heads up, your request was re-routed to reduce cyber-abuse risk.\nThink this is a mistake? Request a review at chatgpt.com/cyber or report via /feedback';
 
 module.exports = { modelLabel, create, createTracker, commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords,

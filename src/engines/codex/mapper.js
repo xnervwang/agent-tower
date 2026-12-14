@@ -242,6 +242,14 @@ const ACTIVITY_STATUS = Object.freeze({ started: 'running', interacted: 'running
  * state, and a subAgentActivity says one started, was given input, was interrupted or finished. The spawning call is the
  * sub-agent's toolId, so the page puts the sub-agent under it.
  */
+/* A sub-agent's name from its agent path, as Codex's panel names it: the last part that is not the root, dashes and
+   underscores as spaces, the first letter capital ('/root/verify_totals' is 'Verify totals'); '' for none. */
+function agentNameOf(agentPath) {
+  const last = String(agentPath || '').split('/').map((s) => s.trim()).filter((s) => s && s !== 'root').pop();
+  const words = String(last || '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  return words ? words[0].toUpperCase() + words.slice(1) : '';
+}
+
 function subagentEventsOf(item) {
   if (!item || typeof item !== 'object') return [];
   if (item.type === 'collabAgentToolCall') {
@@ -262,7 +270,7 @@ function subagentEventsOf(item) {
   if (item.type === 'subAgentActivity') {
     const status = ACTIVITY_STATUS[item.kind];
     if (!status || !item.agentThreadId) return [];
-    return [{ type: 'subagent', childId: String(item.agentThreadId), title: String(item.agentPath || '').split('/').filter(Boolean).pop() || '', status }];
+    return [{ type: 'subagent', childId: String(item.agentThreadId), title: agentNameOf(item.agentPath), status }];
   }
   return [];
 }
