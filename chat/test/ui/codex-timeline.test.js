@@ -71,8 +71,8 @@ test('reading, listing and searching commands, web searches and file changes are
     shell('s1', 'rg total src', [{ type: 'search', command: 'rg total src', query: 'total', path: 'src' }]),
     { type: 'toolCall', id: 'w1', name: 'websearch', input: { query: 'python decimal quantize' }, at: 4 }, done('w1', 5),
     { type: 'toolCall', id: 'w2', name: 'websearch', input: { query: 'rounding' }, at: 6 },
-    { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: budget.py\n+def over_budget():\n*** End Patch', path: 'budget.py' }, at: 7 },
-    { type: 'toolCall', id: 'p2', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Update File: report.py\n@@\n-a\n+b\n*** End Patch', path: 'report.py' }, at: 8 },
+    { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: budget.py\n+def over_budget():\n*** End Patch', path: 'budget.py' }, at: 7 }, done('p1', 7),
+    { type: 'toolCall', id: 'p2', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Update File: report.py\n@@\n-a\n+b\n*** End Patch', path: 'report.py' }, at: 8 }, done('p2', 8),
   ]);
   const words = tools(items).map((it) => { const w = CT.callWords(it); return `${w.name}|${w.summary}`; });
   assert.deepEqual(words, ['Read|report.py', 'Listed|files in no-such-folder-here', 'Searched|for total in src',
@@ -116,9 +116,10 @@ test('an ended turn folds its work under Worked for, its reply and what it propo
   const folds = CT.workFolds(items);
   assert.equal(folds.size, 1);
   const f = folds.get(items.find((it) => it.kind === 'figures').turn);
-  const kinds = f.ids.map((id) => items.find((it) => it.id === id).kind);
-  assert.deepEqual(kinds, ['reasoning', 'tool', 'tool', 'tool', 'tool'], 'the reasoning and the calls; not your message, the reply or the figures');
-  assert.equal(f.before, items.find((it) => it.kind === 'reasoning').id);
+  const names = f.ids.map((id) => items.find((it) => it.id === id).name);
+  assert.deepEqual(names, ['websearch', 'shell', 'apply_patch'],
+    "the calls; not your message, the reply or the figures, nor the reasoning summary and the plan update Codex's page does not draw");
+  assert.equal(f.before, items.find((it) => it.name === 'websearch').id, 'the line stands over the first row it holds that is drawn');
   assert.equal(CT.workedWords(f).label, 'Worked for 2m 6s');
   const running = itemsOf(TURN.slice(0, -1));
   assert.equal(CT.workFolds(running).size, 0, 'a turn still running shows its rows');
@@ -328,4 +329,64 @@ test("the rows a Codex page draws in Codex's words have their tips drawn over th
   assert.match(SRC, /document\.addEventListener\('mouseover', \(e\) => \{/);
   assert.match(CSS, /\.cx-tip \{\n  position: fixed;/);
   assert.match(PAGE, /parentBar\.querySelector\('\.parent-title'\)\.textContent = p\.title \|\| '';\n {4}if \(CT\) CT\.paintParent\(parentBar\);/, "a sub-agent's tab heads its log with its own name, as Codex's page");
+});
+
+test("Codex's page draws no plan update and no reasoning summary, but the one a running turn is on", () => {
+  const ended = itemsOf(TURN);
+  const reasoning = ended.find((it) => it.kind === 'reasoning');
+  const plan = ended.find((it) => it.name === 'todowrite');
+  assert.equal(CT.liveReasoning(ended), '', 'an ended turn is on no summary');
+  assert.deepEqual([CT.unshown(reasoning), CT.unshown(plan)], [true, true], 'neither is drawn');
+  assert.equal(CT.unshown(ended.find((it) => it.name === 'websearch')), false, 'a call is');
+  const thinking = itemsOf(TURN.slice(0, 5));
+  const live = CT.liveReasoning(thinking);
+  assert.equal(live, thinking.find((it) => it.kind === 'reasoning').id, "the summary a running turn is on, a plan update after it not counted");
+  assert.equal(CT.unshown(thinking.find((it) => it.kind === 'reasoning'), live), false, "which stays, its heading the working line's words");
+  assert.equal(CT.liveReasoning(itemsOf(TURN.slice(0, 6))), '', 'once a call comes after it, it is done');
+  const quiet = itemsOf([{ type: 'userMessage', text: 'Hi', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'reasoning', delta: '**Greeting**', at: 2 },
+    { type: 'toolCall', id: 'u1', name: 'todowrite', input: { todos: [{ content: 'Say hello', status: 'completed' }] }, at: 3 }, done('u1', 3),
+    { type: 'text', delta: 'Hello.', at: 4 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 5 }]);
+  assert.equal(CT.workFolds(quiet).size, 0, "a turn whose only work Codex's page does not draw has no Worked for line");
+  assert.match(CSS, /body\.cx-tl #log \.cx-unshown \{\n  display: none !important;/);
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /e\.el\.classList\.toggle\('cx-unshown', unshown\(e\.item, live\)\);/, 'the page hides them');
+});
+
+test("calls group as on Codex's page with its default detail: a lone command stands by itself, one change to several files does not", () => {
+  const patch = (id, files, at) => ({ type: 'toolCall', id, name: 'apply_patch', at,
+    input: { patchText: `*** Begin Patch\n${files.map((f) => `*** Update File: ${f}\n@@\n-a\n+b`).join('\n')}\n*** End Patch` } });
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  assert.deepEqual(CT.activityGroups(itemsOf([start, shell('c1', 'sleep 5')])), [], 'a lone command still running is its own row');
+  assert.deepEqual(CT.activityGroups(itemsOf([start, shell('c1', 'sleep 5'), done('c1')])), [], 'and so it stays once done');
+  assert.deepEqual(CT.activityGroups(itemsOf([start, patch('p1', ['a.py'], 2), done('p1', 3)])), [], 'a change to one file stands by itself');
+  const both = CT.activityGroups(itemsOf([start, patch('p1', ['a.py', 'b.py'], 2), done('p1', 3)]));
+  assert.deepEqual(both.map((g) => [g.label, g.calls.length]), [['Edited files', 1]], 'a change to two files is a group of one, which says it edited files');
+  const twice = CT.activityGroups(itemsOf([start, patch('p1', ['a.py'], 2), done('p1', 3), patch('p2', ['a.py'], 4), done('p2', 5)]));
+  assert.equal(twice[0].label, 'Edited a file', "two changes to one file edited a file: Codex's page counts files, not changes");
+  assert.deepEqual([...CT.patchFiles({ input: { patchText: '*** Add File: n.py\n+x\n*** Delete File: o.py\n*** Update File: n.py' } })], ['n.py', 'o.py']);
+  const applying = itemsOf([start, patch('p1', ['a.py'], 2)]);
+  assert.deepEqual(CT.callWords(tools(applying)[0]), { name: 'Editing files', summary: '', icon: 'edit' }, 'while a change applies, Editing files');
+});
+
+test("an MCP server's form is laid out as Codex's page lays it out: its words with a ×, then Cancel, Deny and Accept", () => {
+  const schema = { type: 'object', properties: { currency: { type: 'string', enum: ['USD', 'EUR'] } }, required: ['currency'] };
+  const ask = (ev) => itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, { type: 'question', requestId: 'q1', schema, ...ev }]).find((it) => it.kind === 'question');
+  const q = ask({ message: 'ledger: Which currency?', server: 'ledger' });
+  assert.equal(q.server, 'ledger', 'the view model keeps the server the engine names');
+  assert.deepEqual(CT.mcpForm(q), { server: 'ledger', message: 'Which currency?', cancel: false }, "the server's words head it, without its name in front");
+  assert.deepEqual(CT.mcpForm(ask({ message: 'ledger: ', server: 'ledger' })), { server: 'ledger', message: '', cancel: true }, 'without words, Cancel is among its buttons');
+  assert.equal(CT.mcpForm(ask({ message: 'Pick one' })), null, "Codex's own question is no MCP form");
+  assert.equal(CT.mcpForm(ask({ message: 'ledger: Allow?', server: 'ledger', approval: {} })), null, "nor is Codex asking to approve an MCP tool's call");
+  const f = CT.mcpForm(q);
+  assert.deepEqual(CT.formWords(f), { title: 'Which currency?', result: '' });
+  assert.equal(CT.formWords(CT.mcpForm(ask({ message: 'ledger:', server: 'ledger' }))).title, 'ledger requests information');
+  assert.deepEqual(['answered', 'dismissed', 'dismissed', 'dismissed'].map((decision, i) => CT.formWords(f, { decision, action: ['accept', 'decline', 'cancel', ''][i] })),
+    [['Accepted'], ['Declined'], ['Cancelled'], ['Completed']].map(([result]) => ({ title: 'ledger requested information', result })),
+    "once answered it names the server that asked and how, Completed when the page does not know");
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /entry\.actions\.replaceChildren\(entry\.cancel, entry\.cxFormDeny, entry\.submit\);/, 'Cancel, Deny, Accept, in that order');
+  assert.match(SRC, /entry\.submit\.replaceChildren\(el\('span', 'cx-req-label', 'Accept'\), key\('⏎'\)\);/, "Accept is chat.js's own Submit, which sends the answers");
+  assert.match(SRC, /deps\.api\.postMessage\(\{ type: 'question', requestId: entry\.item\.requestId, action, values: \{\} \}\);/, 'Deny and the × send nothing in it');
+  assert.match(SRC, /answerForm\(entry, e\.key === 'Escape' \? 'cancel' : 'accept'\);/, 'Esc cancels and Enter accepts');
+  assert.match(SRC, /if \(form\) \{ paintForm\(entry, item, form, open\); return; \}/, 'and it has no Skip');
 });
