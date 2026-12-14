@@ -140,7 +140,8 @@ function cmdsWith({ engine = 'codex', given = null, conv = null } = {}) {
 
 test('home() is what Codex\'s home page draws: the engine\'s modes and the mode, with the menu\'s question and Learn more; null for another agent', async () => {
   const { c } = cmdsWith({ given: { mode: 'full-access', modes: MODES } });
-  assert.deepEqual(await c.home(), { modes: MODES, mode: 'full-access', title: 'How should Codex actions be approved?', learn: 'https://developers.openai.com/codex/concepts/sandboxing#how-you-control-it' });
+  assert.deepEqual(await c.home(), { modes: MODES, mode: 'full-access', title: 'How should Codex actions be approved?', learn: 'https://developers.openai.com/codex/concepts/sandboxing#how-you-control-it',
+    tools: { info: true, sound: { shown: false, on: true } } }, 'with the information and chime buttons, the chime one left out with no chimes to switch');
   c.dispose();
   const other = cmdsWith({ engine: 'claude', given: { mode: 'ask', modes: MODES } });
   assert.equal(await other.c.home(), null);

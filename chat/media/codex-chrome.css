@@ -227,8 +227,15 @@ body.cx-child-head #parentBar {
 .cx-mode.warn {
   color: var(--vscode-editorWarning-foreground);
 }
-.cx-mode[hidden], body.cx-chrome .mode-pick:has(> #mode), body.cx-chrome #planToggle.cx-off, body.cx-chrome .reply-branch {
+.cx-mode[hidden], body.cx-chrome .mode-pick:has(> #mode), body.cx-chrome #planToggle.cx-off, body.cx-chrome #ideCtx.cx-off, body.cx-chrome .reply-branch {
   display: none;
+}
+/* IDE context shows only while it is on, as on Codex's composer, so it is drawn as a plain control there rather than as a
+   lit switch. */
+body.cx-chrome #tools #ideCtx.on {
+  background: var(--pill);
+  color: var(--vscode-descriptionForeground);
+  box-shadow: none;
 }
 /* As Codex's composer on a narrow page: the approval mode shows only its icon while the page is no wider than 494px,
    where Codex's composer footer is 440px wide; the model and IDE context show only theirs too while it is no wider

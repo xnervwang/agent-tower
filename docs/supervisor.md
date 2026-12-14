@@ -66,6 +66,8 @@ To move conversations from one supervisor to another, you must untick them in on
 
 When VS Code windows carry out requests, a supervisor can open a new conversation only in the VS Code window that shows the supervisor, and only if that window's first folder is the folder requested. In that case Agent Tower carries out requests only while the supervisor is open in a VS Code window; for requests that the background process carries out, see [Supervisors in the background](#supervisors-in-the-background).
 
+With every VS Code window closed, a supervisor sees each Codex or OpenCode conversation it manages as `idle, or not open in any window`, even if the conversation is working in the background process. If a conversation asks to rename itself, its name stays the same and it receives a notice that no VS Code window handled its request. A supervisor can still rename a conversation. Open a VS Code window to see what the conversations are doing and let a conversation retry its rename request.
+
 ## See also
 
 - [Work plan](work-plan.md)

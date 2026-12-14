@@ -752,9 +752,13 @@ function endTurn(s, ev, at) {
   const turn = s.turn;
   for (const toolItemId of Object.values(turn.tools)) {
     const item = s.items[indexOf(toolItemId)];
-    /* A command the agent left running past the turn's end keeps running until its result comes. */
+    /* A command the agent left running past the turn's end keeps running until its result comes, and so does a call
+       of a subagent that has not ended (OpenCode runs subagents in the background, past the turn that started them). */
     const left = item && item.toolId && s.background[item.toolId];
-    if (item && item.state === 'running' && !(left && left.status === 'running')) s = replace(s, toolItemId, { state: 'aborted', doneAt: at });
+    const sub = item && item.subagent ? s.children[item.subagent.childId] : null;
+    if (item && item.state === 'running' && !(left && left.status === 'running') && !(item.subagent && (!sub || sub.status === 'running'))) {
+      s = replace(s, toolItemId, { state: 'aborted', doneAt: at });
+    }
   }
   const stopped = ev.reason === 'aborted' || ev.reason === 'error';
   for (const otherId of turn.others || []) {
@@ -934,6 +938,11 @@ function onSubagent(s, ev, at) {
     s = replace(s, host, item && item.kind === 'tool' ? { child: childView(c) } : childView(c));
   }
   c.host = host;
+  /* Its calls drawn in the conversation (OpenCode's, for a permission it asked) that still run end with it. */
+  if (c.status !== 'running' && before.status === 'running') {
+    const open = s.items.filter((it) => it.kind === 'tool' && it.state === 'running' && it.subagent && it.subagent.childId === childId).map((it) => it.id);
+    for (const id of open) s = replace(s, id, { state: c.status === 'done' ? 'done' : 'aborted', doneAt: at });
+  }
   return { ...s, children: { ...s.children, [childId]: c }, lastAt: at };
 }
 

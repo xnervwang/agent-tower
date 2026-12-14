@@ -233,6 +233,27 @@ test('a missing opencode fails createSession and listSessions with the notFound 
   assert.equal(s.code, 'notFound');
 });
 
+test('an OpenCode too old to start fails with the error that names its version and the one needed; the cause is logged', async (t) => {
+  const { EventEmitter } = require('events');
+  const { PassThrough } = require('stream');
+  /* What OpenCode 1.10.0 does when started with `acp`: it prints that it has no such command and exits. */
+  const start = () => {
+    const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), pid: 424243, exitCode: null, signalCode: null, kill: () => true });
+    setImmediate(() => { child.exitCode = 1; child.stdout.end(); child.emit('exit', 1, null); });
+    return { child, stderrTail: () => 'opencode 1.10.0: unknown command acp', args: ['acp'] };
+  };
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-oc-old-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const logs = [];
+  let version = { major: 1, minor: 10, patch: 0, text: '1.10.0' };
+  const oc = createOpenCode({ root, findOpenCode: () => ({ path: '/fake/bin/opencode', version }), startAcp: start, idleStopMs: 0, log: (m) => logs.push(m) });
+  t.after(() => oc.dispose());
+  await assert.rejects(oc.createSession(CWD), (e) => e.code === 'tooOld' && /OpenCode 1\.10\.0 is too old: Agent Tower needs 1\.19\.6 or later/.test(e.message));
+  assert.ok(logs.some((m) => /OpenCode did not start: .*unknown command acp/.test(m)), 'the cause is in the log');
+  version = V1;
+  await assert.rejects(oc.createSession(CWD), (e) => e.code === 'startFailed' && /unknown command acp/.test(e.message), 'one new enough says why it did not start');
+});
+
 test('1.x: plugin text in the history is marked synthetic, not drawn as the user\'s words', async (t) => {
   const { oc } = setup(t, 'v1-synthetic.jsonl', V1);
   const s = await oc.openSession('ses_df3b0117dffebyB1zyNbkfzFv5', { cwd: CWD });
