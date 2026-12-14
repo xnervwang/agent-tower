@@ -73,12 +73,13 @@ test('each is carried over once: a setting put back to its default afterwards st
 test('the older prefixes in their order, the two only they had, and a value Agent Tower\'s setting does not take', async () => {
   const f = fake({ 'claudeCodeExtras.show.chime': true, 'claudeCodeWorkPlan.show.chime': false, 'claudeCodeExtras.conversations': false,
     'claudeCodeWorkPlan.webviewRequestLimit': 'leave', 'claudeCodePlus.conversations': true, 'claudeCodePlus.foldedMessageLines': 60,
-    'claudeCodePlus.workPlanOfferMinToolCalls': 2.5, 'claudeCodePlus.supervisorBadgeLanguage': 'chinese' });
+    'claudeCodePlus.workPlanOfferMinToolCalls': 2.5, 'claudeCodePlus.supervisorBadgeLanguage': 'chinese', 'claudeCodePlus.rememberEffortPerConversation': false });
   const lines = [];
   const done = await takePlusSettings({ ...f, log: (l) => lines.push(l) });
   assert.deepEqual(done.map(([from, to, v]) => [from, to, v]), [
     ['claudeCodePlus.supervisorBadgeLanguage', 'agentTower.chat.supervisorBadgeLanguage', 'chinese'],
     ['claudeCodeWorkPlan.show.chime', 'agentTower.chat.chime', false],
+    ['claudeCodePlus.rememberEffortPerConversation', 'agentTower.chat.rememberEffortPerConversation', false],
     ['claudeCodeExtras.conversations', 'agentTower.conversationsView', false],
     ['claudeCodeWorkPlan.webviewRequestLimit', 'agentTower.webviewRequestLimit', 'leave'],
   ], 'claudeCodeWorkPlan before claudeCodeExtras; claudeCodePlus.conversations is not one of them');
