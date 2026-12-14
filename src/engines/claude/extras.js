@@ -99,7 +99,7 @@ const errorOf = (e) => ({ error: String((e && e.message) || e || 'Claude Code di
  *   conversations()    the conversations open in the engine, whose programs a plugin change is told to
  *   run                runs a command line (plugin-ops.js runCommand, the default), for the plugins' and the dialogs' writes
  */
-function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', channels = () => [], env = process.env, program = async () => '', conversations = () => [], run = ops.runCommand } = {}) {
+function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', channels = () => [], env = process.env, program = async () => '', conversations = () => [], run = ops.runCommand, trusted = () => true } = {}) {
   const states = new WeakMap();
   /* The dialog kinds the pages draw. */
   let userDialogs = [];
@@ -142,11 +142,16 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     return s.proto;
   };
   const ask = async (c, subtype, fields = {}) => (await asker(c)).request(subtype, fields, { timeout: dialogs.ASK_MS });
-  /* How a command line of channel `name`'s program is started: launch(args) of launchOf(). */
-  const launcher = async (name) => {
+  /* How a command line of channel `name`'s program is started in folder `cwd`: launch(args) of launchOf(). In a folder
+     Claude Code does not trust it ignores the recorded trust (trust.js IGNORE_VAR), as Claude Code's panel starts such
+     a command there, so that it reads none of the folder's settings. */
+  const launcher = async (name, cwd = '') => {
     const ch = pick(channels(), name);
     const own = ch.program ? '' : await program().catch(() => '');
-    return (args) => launchOf(ch, { program: own, args, baseEnv: cleanEnv(env) });
+    let ok = true;
+    try { ok = !cwd || trusted(cwd, name) !== false; } catch (_) { ok = true; }
+    const base = ok ? cleanEnv(env) : { ...cleanEnv(env), [require('./trust').IGNORE_VAR]: 'on' };
+    return (args) => launchOf(ch, { program: own, args, baseEnv: base });
   };
   /* One settings edit of `c` at a time, as the panel queues them. */
   const queued = (c, fn) => {
@@ -166,7 +171,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     return { told: done.length, failed: done.filter((x) => !x).length };
   };
   const listOf = async ({ cwd = '', channel = '', available = false, dataSizeOf = '' } = {}) => {
-    const r = await dialogs.listPlugins({ cwd: cwd || process.cwd(), available: available === true, dataSizeOf: typeof dataSizeOf === 'string' ? dataSizeOf : '', launch: await launcher(channel) });
+    const r = await dialogs.listPlugins({ cwd: cwd || process.cwd(), available: available === true, dataSizeOf: typeof dataSizeOf === 'string' ? dataSizeOf : '', launch: await launcher(channel, cwd || process.cwd()) });
     for (const p of r.installed) if (p.id === ops.WORK_PLAN) p.workPlan = true;
     return r;
   };
@@ -175,7 +180,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     const opts = o && typeof o === 'object' ? o : {};
     const cwd = typeof opts.cwd === 'string' && opts.cwd ? opts.cwd : process.cwd();
     const channel = typeof opts.channel === 'string' ? opts.channel : '';
-    await fn(await launcher(channel), cwd, opts);
+    await fn(await launcher(channel, cwd), cwd, opts);
     const reload = opts.reload === false ? null : await reloadAll();
     return { ...(await listOf({ cwd, channel })), reload };
   };
@@ -249,7 +254,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         if (why) throw ops.refused(why, 'locked');
         const sources = before && typeof before.setting_sources === 'string' ? before.setting_sources : undefined;
         if (sources !== undefined && !dialogs.SOURCES.test(sources)) throw ops.refused("Claude Code reported setting sources this extension doesn't know, so the change wasn't saved.");
-        const done = await dialogs.runEdit({ launch: await launcher(c.channel()), run, cwd: c.cwd, rootArgs: sources !== undefined ? [`--setting-sources=${sources}`] : [],
+        const done = await dialogs.runEdit({ launch: await launcher(c.channel(), c.cwd), run, cwd: c.cwd, rootArgs: sources !== undefined ? [`--setting-sources=${sources}`] : [],
           subcommand: 'edit-sandbox-settings', input: e, what: 'the sandbox setting' });
         const read = await dialogs.readUntil(() => ask(c, 'get_sandbox_dialog'), (d) => dialogs.sandboxShows(d, e));
         return dialogs.settled(dialogs.sandboxDialogOf(read.value), { shown: read.shown, unconfirmed: done.unconfirmed }, 'value');
@@ -264,7 +269,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         if (lock) throw ops.refused(lock, 'locked');
         const handles = dialogs.skillHandlesOf(row.handles);
         if (handles === null) throw ops.refused('Not a skill state edit.', 'invalid');
-        const done = await dialogs.runEdit({ launch: await launcher(c.channel()), run, cwd: c.cwd, subcommand: 'edit-skill-overrides',
+        const done = await dialogs.runEdit({ launch: await launcher(c.channel(), c.cwd), run, cwd: c.cwd, subcommand: 'edit-skill-overrides',
           input: { name: n, state, ...(handles ? { handles } : {}) }, what: 'the skill state' });
         const read = await dialogs.readUntil(() => ask(c, 'get_skills_dialog'), (d) => !!d && Array.isArray(d.skills) && d.skills.some((x) => x && x.name === n && x.state === state));
         return dialogs.settled({ skills: dialogs.skillsOf(read.value) }, { shown: read.shown, unconfirmed: done.unconfirmed }, 'state');

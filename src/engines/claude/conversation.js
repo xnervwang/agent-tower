@@ -1055,7 +1055,10 @@ function createConversation(opts) {
       out.push({ id: 'effort', name: 'Effort', value, values: value ? values : [{ value: '', name: EFFORT_UNSET }, ...values] });
     }
     /* Before the program has said, the mode its settings start it in. */
-    const shown = mode || initMode || settingsMode(cwd, sessions.homeOf(here())) || 'default';
+    /* A folder Claude Code does not trust has its own settings left unread, as its program will not read them. */
+    let projectOk = true;
+    try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
+    const shown = mode || initMode || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
     const offered = MODES.filter((m) => m !== 'bypassPermissions' || shown === m || allowBypass());
     out.push({ id: 'mode', name: 'Permission mode', value: shown, values: offered.map((m) => ({ value: m, name: MODE_NAMES[m] })) });
     const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });

@@ -163,7 +163,8 @@ function createEngine(ctx = {}) {
   const fixedEffort = (channel, cwd) => effortEnv.fixedLevel(account.variable(effortEnv.VAR, { channel, cwd }));
   /* Session changes, the prompt cache, the program's dialogs and their writes, and auto mode's cards (extras.js); a
      plugin change is told to the programs of the conversations open here. */
-  const extras = createExtras({ log, storageDir: ctx.storageDir, env, channels, program: () => ownProgram(), homeOf: (c) => sessions.homeOf({ ...env, ...(pick(channels(), c.channel()).env || {}) }), conversations: () => [...open.values()] });
+  const extras = createExtras({ log, storageDir: ctx.storageDir, env, channels, program: () => ownProgram(), homeOf: (c) => sessions.homeOf({ ...env, ...(pick(channels(), c.channel()).env || {}) }), conversations: () => [...open.values()],
+    trusted: (cwd, channel) => folders.trustedNow(cwd, channel) });
   if (typeof ctx.onDidChangeChannels === 'function') {
     try { ctx.onDidChangeChannels(() => account.changed()); } catch (_) { /* no change events */ }
   }
@@ -269,6 +270,7 @@ function createEngine(ctx = {}) {
       keepRewound: (r) => choices.set(c.id, { rewindAt: r ? r.at : '', rewindBefore: r ? r.before : '' }),
       program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
       trust: () => folders.startOf(c),
+      projectTrusted: () => folders.trustedNow(c.cwd, c.channel()),
       onApplied: (a) => choices.keepShown(c.id, { model: keptModel(a.model), effort: EFFORTS.includes(a.effort) ? a.effort : '' }),
       onModelCommand: (name, typed) => { choices.set(c.id, { model: keptModel(name) }); userDefault('model', (typed && typed !== 'default' ? typed : keptModel(name)) || undefined); },
       onMode: (m) => { if (choices.get(c.id).mode) choices.set(c.id, { mode: m }); },

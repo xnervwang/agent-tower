@@ -185,7 +185,17 @@ function create({ env = process.env, channels = () => [], log = () => {} } = {})
   const now = (cwd, channel) => treated(folderTrust(cwd, { env: envOf(channel) }));
   /* The conversations whose program was last started with the user's settings alone. */
   const without = new Set();
-  /* Each of those whose folder is trusted now has its program stopped, at once when no turn runs, else when it ends. */
+  /* How many pieces of work each of those last said it leaves running (its `pending` events): background subagents and
+     commands that a stop of its program would end with it. */
+  const leftRunning = new Map();
+  const watch = (c) => {
+    if (leftRunning.has(c) || typeof c.on !== 'function') return;
+    leftRunning.set(c, 0);
+    c.on((ev) => { if (ev && ev.type === 'pending') leftRunning.set(c, Array.isArray(ev.items) ? ev.items.length : 0); });
+  };
+  const free = (c) => c.status === 'idle' && !(leftRunning.get(c) > 0);
+  /* Each of those whose folder is trusted now has its program stopped, at once when no turn runs and nothing it
+     started still runs, else as soon as that is so. */
   const startAgain = () => {
     for (const c of [...without]) {
       if (typeof c.running !== 'function' || !c.running()) { without.delete(c); continue; }
@@ -194,12 +204,18 @@ function create({ env = process.env, channels = () => [], log = () => {} } = {})
       if (!t || !t.trusted) continue;
       without.delete(c);
       const stop = () => { log(`${c.id}: its folder is trusted now, so its program, started with the user's settings alone, stops to start again with the folder's`); c.stop('its folder was trusted'); };
-      if (c.status === 'idle') { stop(); continue; }
-      const off = c.on((ev) => { if (ev.type !== 'turnEnd') return; off(); if (c.running() && !without.has(c)) stop(); });
+      if (free(c)) { stop(); continue; }
+      const off = c.on((ev) => {
+        if (!ev || (ev.type !== 'turnEnd' && ev.type !== 'pending')) return;
+        setImmediate(() => { if (!free(c)) return; off(); if (c.running() && !without.has(c)) stop(); });
+      });
     }
   };
   return {
     callNames: ['folderTrust', 'trustFolder'],
+    /* Whether Claude Code trusts folder `cwd` on channel `channel` now, a page's acceptance of a home folder included;
+       it starts nothing and registers no conversation. */
+    trustedNow: (cwd, channel) => { try { return now(cwd, channel).trusted === true; } catch (_) { return false; } },
     engine: {
       folderTrust: async (cwd, channel) => now(cwd, channel),
       trustFolder: async (cwd, channel) => {
@@ -213,7 +229,7 @@ function create({ env = process.env, channels = () => [], log = () => {} } = {})
       let t = null;
       try { t = now(c.cwd, c.channel()); } catch (_) { t = null; }
       const trusted = !!t && t.trusted;
-      if (trusted) without.delete(c); else without.add(c);
+      if (trusted) without.delete(c); else { without.add(c); watch(c); }
       if (!trusted) return { sources: SOURCES.untrusted, env: { [IGNORE_VAR]: 'on' } };
       /* Only the home folder is accepted without a record: the directory initialize names is the home folder. */
       const home = () => real((envOf(c.channel()).HOME) || os.homedir());

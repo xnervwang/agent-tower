@@ -227,5 +227,50 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     eq([hh.engine.remoteCalls.includes('trustFolder'), hh.engine.remoteCalls.includes('setTrustGate'), c3.remoteCalls.includes('trustFolder')], [true, false, true],
       'the engine and each conversation have folderTrust() and trustFolder(), and no switch');
     c3.dispose(); await hh.engine.dispose();
+
+    /* Trusted while work it started still runs: the program is stopped only once that work has ended too. */
+    const b = make('busy');
+    const cwd4 = fs.realpathSync(tmp('trust-gate-cwd4'));
+    const c4 = await b.engine.createSession(cwd4, {});
+    await c4.send('starts work');
+    c4.emitOwn({ type: 'pending', items: [{ id: 'task:1', kind: 'subagent', title: 'A subagent' }] });
+    await c4.trustFolder();
+    await wait(100);
+    const whileWork = c4.running();
+    c4.emitOwn({ type: 'pending', items: [] });
+    eq([c4.status, whileWork, await until(() => !c4.running())], ['idle', true, true],
+      'a program trusted while a subagent or command it started runs goes on until that work has ended, and is stopped then');
+    c4.dispose(); await b.engine.dispose();
+
+    /* The mode before the program starts: an untrusted folder's own settings are not read for it. */
+    const m = make('mode');
+    const cwd5 = fs.realpathSync(tmp('trust-gate-cwd5'));
+    fs.mkdirSync(path.join(cwd5, '.claude'), { recursive: true });
+    fs.writeFileSync(path.join(cwd5, '.claude', 'settings.json'), JSON.stringify({ permissions: { defaultMode: 'plan' } }));
+    const c5 = await m.engine.createSession(cwd5, {});
+    const modeOf = (cc) => cc.options().find((o) => o.id === 'mode').value;
+    const untrustedMode = modeOf(c5);
+    await c5.trustFolder();
+    eq([untrustedMode, modeOf(c5)], ['default', 'plan'], 'before the program starts, the mode shown leaves an untrusted folder\'s settings unread, and reads them once it is trusted');
+    c5.dispose(); await m.engine.dispose();
+
+    /* The program's command lines of a folder (plugins, settings edits) ignore the recorded trust while it is untrusted. */
+    const dir = tmp('trust-gate-cli');
+    const cli = path.join(dir, 'cli.js');
+    const seen = path.join(dir, 'seen.txt');
+    fs.writeFileSync(cli, "'use strict';\nconst fs = require('fs');\nfs.appendFileSync(process.env.SEEN_FILE, (process.env.CLAUDE_CODE_IGNORE_PERSISTED_TRUST || '-') + '\\n');\nprocess.stdout.write(JSON.stringify({ installed: [], available: [] }));\n");
+    const config6 = tmp('trust-gate-config-cli');
+    const e6 = createEngine({ env: { PATH: process.env.PATH, HOME: tmp('trust-gate-home-cli'), CLAUDE_CONFIG_DIR: config6 }, storageDir: tmp('trust-gate-store-cli'), log: () => {},
+      channels: () => [{ name: 'Claude Code', program: process.execPath, args: [cli], env: { SEEN_FILE: seen } }] });
+    const cwd6 = fs.realpathSync(tmp('trust-gate-cwd6'));
+    const lines = () => (fs.existsSync(seen) ? fs.readFileSync(seen, 'utf8').trim().split('\n').filter(Boolean) : []);
+    await e6.listPlugins({ cwd: cwd6 });
+    const untrustedRuns = lines();
+    await e6.trustFolder(cwd6);
+    await e6.listPlugins({ cwd: cwd6 });
+    const trustedRuns = lines().slice(untrustedRuns.length);
+    eq([untrustedRuns.length > 0 && untrustedRuns.every((x) => x === 'on'), trustedRuns.length > 0 && trustedRuns.every((x) => x === '-')], [true, true],
+      'the command lines of a plugin list in an untrusted folder ignore the recorded trust, and those in a trusted folder do not');
+    await e6.dispose();
   }
 };
