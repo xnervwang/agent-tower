@@ -179,7 +179,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const got = await engine.importSessions({ folders: [proj] });
       eq(got, { archived: [{ sessionId: AR, at: 0 }], groups: [{ name: 'Parser work', sessionIds: [GR] }], pinned: [PN], colors: {} },
         'the import has the folder\'s conversations Codex archived, its sections as groups and its Pinned section as pins, and nothing from outside the folders');
-      eq(logged.filter((l) => /session list: import:/.test(l)), ['codex: session list: import: 1 archived, 1 group(s), 1 pinned'],
+      eq(logged.filter((l) => /session list: import:/.test(l)), ['session list: import: 1 archived, 1 group(s), 1 pinned'],
         'the log says once what the import brought: how many archived, groups and pinned');
       const d = load();
       d.failList = true;
