@@ -6242,6 +6242,7 @@
     if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
     /* A Claude Code page adds how long the prompt cache stays warm, as the Claude Code panel's pill says it. */
     if (CL) { modelSel.dataset.tip = modelSel.title; CL.paintModel(); }
+    if (window.ResumeFailed) window.ResumeFailed.paintModel(modelSel);
   }
   /* The efforts under the model list, one button each, the current one lit. */
   const effortBox = el('div', 'model-effort-box');
@@ -7099,6 +7100,7 @@
     /* A conversation that takes no message, as one started with no folder: a dialog says so, and the box keeps it all
        (send-blocked.js). */
     if (window.SendBlocked && window.SendBlocked.refuse()) return;
+    if (window.ResumeFailed && window.ResumeFailed.refuse()) return;
     /* In goal mode, or as /goal <objective> in a Codex conversation, the words are the conversation's goal. */
     const typedGoal = X.typedPageCommand(text, hostCommands, commands);
     if ((goalMode || (typedGoal && typedGoal.name === 'goal')) && caps.goal) {
@@ -7582,6 +7584,7 @@
     /* A sub-agent's box says why it sends nothing, in its place for the words. */
     childNote = m.child === true ? String(m.text || '') : '';
     placeholder();
+    if (window.ResumeFailed) window.ResumeFailed.composer(form);
   }
 
   /* 'parent' { parent: { id, title, agentName? }, open }: a sub-agent's tab has a line above the log with a back arrow to the

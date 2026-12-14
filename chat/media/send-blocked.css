@@ -2,9 +2,10 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The dialog of send-blocked.js, as Codex's own page draws it: centred over the dimmed page, wide, with round corners,
-   a semibold title, the reason in the description colour, a wide OK in the button colour and a close button at its
-   top right corner. The colours are the theme's. */
+/* The dialog of send-blocked.js, as Codex's own page draws it: centred over the page, which shows through the editor's
+   background at 80% as through Codex's own dialogs' cover (the page faded, its background as it was), wide, with round
+   corners, a semibold title, the reason in the description colour, a wide OK in the button colour and a close button
+   at its top right corner. The colours are the theme's; a webview without color-mix() covers the page whole. */
 .sb-cover {
   position: fixed;
   inset: 0;
@@ -12,7 +13,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--vscode-widget-shadow);
+  background: var(--vscode-editor-background);
+  background: color-mix(in oklab, var(--vscode-editor-background) 80%, transparent);
 }
 .sb-cover[hidden] {
   display: none;

@@ -302,9 +302,10 @@ test('a Codex message goes without the token of a selection that goes with it as
 test('a long Codex paste goes as a file of its own, with a card and Show in text field', async () => {
   assert.equal(M.pasteAttaches('x'.repeat(M.PASTE_ATTACH_CHARS - 1)), false);
   assert.equal(M.pasteAttaches('x'.repeat(M.PASTE_ATTACH_CHARS)), true);
-  assert.equal(M.pastePreview('\n\n# totals\nrow 2'), 'totals');
+  assert.equal(M.pastePreview('\n\n# totals\nrow 2'), '# totals row 2', 'the paste in one line, as Codex\'s panel titles its card');
+  assert.equal(M.pastePreview('a\n\n\t b'), 'a b', 'every run of white space as one space');
   assert.equal(M.pastePreview('   \n'), 'Pasted text');
-  assert.equal(M.pastePreview('y'.repeat(200)).length, 80);
+  assert.equal(M.pastePreview('y'.repeat(200)), `${'y'.repeat(79)}…`, 'cut to 80 characters, the last of them an ellipsis');
   const posted = [];
   let drawn = 0;
   const input = { value: 'before ', selectionStart: 7, selectionEnd: 7, dispatchEvent() {}, focus() {} };
@@ -322,7 +323,7 @@ test('a long Codex paste goes as a file of its own, with a card and Show in text
   assert.deepEqual(cm.pasteFiles(), [{ path: '/c/attachments/x/Pasted text.txt', name: 'Pasted text.txt' }]);
   const card = cm.pasteChips()[0];
   assert.equal(card.className, 'att-card att-paste');
-  assert.match(card.textContent, /^row 1: totalsShow in text field/);
+  assert.match(card.textContent, /^row 1: totals row 2: 12\.00 row 2: 12\.00 [^…]*…Show in text field/);
   const show = card.all().find((e) => e.className === 'cx-paste-show');
   show.click();
   assert.equal(cm.hasPastes(), false, 'Show in text field takes it back');

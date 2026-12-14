@@ -4,9 +4,11 @@
 
 'use strict';
 /*
- * The page of a Codex conversation that did not open, as Codex's own page has it (media/resume-failed.js): a close
- * button after the red row's Retry that only puts the row away, the header's "New chat" and the placeholder of a
- * conversation under way, "Ask for follow-up changes"; a banner of another kind has neither.
+ * The page of a Codex conversation that did not open, as Codex's own page has it (media/resume-failed.js): a red block
+ * floating at the top in the middle, as wide as its words, with a close button after Retry that only puts it away, the
+ * header's "New chat" and the placeholder of a conversation under way, "Ask for follow-up changes"; a message box that
+ * takes words, a message from it that goes nowhere and stays in the box, and the model pill "Model unavailable", out
+ * of use. A banner of another kind has none of this.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -48,4 +50,59 @@ test('its close button puts the row away and does nothing else; the row is drawn
   assert.doesNotMatch(OWN, /postMessage/, 'nothing goes to the extension');
   assert.doesNotMatch(CSS, /#[0-9a-f]{3,8}\b|rgba?\(/i);
   assert.match(CSS, /\.held-bar\[hidden\] \{\s*display: none;/);
+});
+
+/* A stand-in for an element: its attributes, the children querySelector finds by class, and what was removed. */
+function stub(children = {}) {
+  const attrs = { 'aria-disabled': 'true', title: 'This conversation is open elsewhere.' };
+  return { inert: true, disabled: false, textContent: '', title: '', attrs, removed: [], children,
+    removeAttribute(k) { delete attrs[k]; this.removed.push(k); }, setAttribute(k, v) { attrs[k] = String(v); },
+    querySelector(sel) { return children[sel] || null; }, querySelectorAll(sel) { return children[sel] ? [children[sel]] : []; } };
+}
+
+test('such a page\'s box takes words, a message from it stays there, and the model pill says the model is unavailable', () => {
+  RF.decorate(null, true);
+  const form = stub();
+  RF.composer(form);
+  assert.equal(form.inert, false, 'the box takes words again');
+  assert.deepEqual(form.removed.sort(), ['aria-disabled', 'title']);
+  assert.equal(RF.refuse(), true, 'a message sent goes nowhere and stays in the box');
+  const effort = { removed: false, remove() { this.removed = true; } };
+  const name = { textContent: 'Default model' };
+  const btn = stub({ '.model-name': name, '.model-effort': effort });
+  RF.paintModel(btn);
+  assert.deepEqual([name.textContent, effort.removed, btn.disabled, btn.attrs['aria-label']], ['Model unavailable', true, true, 'Model unavailable'],
+    'the pill says "Model unavailable", without an effort, and is out of use');
+  RF.decorate(null, false);
+  const held = stub();
+  RF.composer(held);
+  assert.equal(held.inert, true, 'a banner of another kind leaves the box out of use');
+  assert.equal(RF.refuse(), false);
+  const other = stub({ '.model-name': { textContent: '5.5 High' } });
+  RF.paintModel(other);
+  assert.equal(other.children['.model-name'].textContent, '5.5 High');
+});
+
+test('chat.js asks it before sending, once the box is put out of use, and each time it names the model', () => {
+  const submit = PAGE.slice(PAGE.indexOf('if (window.SendBlocked && window.SendBlocked.refuse()) return;'));
+  assert.match(submit, /^if \(window\.SendBlocked && window\.SendBlocked\.refuse\(\)\) return;\n\s*if \(window\.ResumeFailed && window\.ResumeFailed\.refuse\(\)\) return;/);
+  const ro = PAGE.slice(PAGE.indexOf('function applyReadOnly(m)'), PAGE.indexOf('function applyParent(m)'));
+  assert.ok(ro.indexOf('form.inert = true;') < ro.indexOf('window.ResumeFailed.composer(form)'), 'after the box is put out of use');
+  const pill = PAGE.slice(PAGE.indexOf('function paintModelBtn(loading)'), PAGE.indexOf('const effortBox ='));
+  assert.match(pill, /if \(window\.ResumeFailed\) window\.ResumeFailed\.paintModel\(modelSel\);\n  \}/, 'last, after the pill is named');
+});
+
+test('the red block floats at the top in the middle, as wide as its words, as Codex\'s page draws it', () => {
+  const block = (CSS.match(/\.held-bar\.held-error \{([^}]*)\}/) || [])[1] || '';
+  for (const want of ['position: fixed;', 'top: 8px;', 'left: 50%;', 'transform: translateX(-50%);', 'width: max-content;', 'max-width: calc(100% - 16px);',
+    'border-radius: 12px;', 'padding: 8px 12px;', 'font-size: 14px;', 'background: color-mix(in srgb, var(--vscode-errorForeground) 16%, var(--vscode-editor-background));']) {
+    assert.ok(block.includes(want), want);
+  }
+  assert.match(CSS, /\.held-bar\.held-error \.held-retry \{[^}]*height: 24px;[^}]*border-radius: 10px;[^}]*font-size: 11px;/s, 'a small Retry');
+  assert.match(CSS, /\.held-bar\.held-error \.held-close \{\s*border-radius: 50%;/, 'a round close button');
+  assert.match(CSS, /body\.read-only\.cx-failed #composer \{\s*opacity: 1;/, 'the box not greyed');
+  assert.match(CSS, /body\.cx-failed #slashBtn,\s*body\.cx-failed #ring \{\s*display: none;/, 'no commands button and no meter');
+  assert.ok(block.includes('border-color: color-mix(in srgb, var(--vscode-errorForeground) 80%, var(--vscode-editor-background));'), 'its edge the error colour at 80%');
+  assert.match(CSS, /body\.vscode-dark \.held-bar\.held-error \{\s*color: color-mix\(in srgb, var\(--vscode-errorForeground\) 25%, white\);/, 'its words pale red in a dark theme');
+  assert.doesNotMatch(CSS, /#send/, 'its send button lights up with words, as Codex\'s does');
 });

@@ -90,4 +90,7 @@ test('the dialog: Codex\'s words, OK and the close button, Escape and a click be
   assert.doesNotMatch(OWN, /innerHTML/, 'its words are set as text');
   assert.doesNotMatch(CSS, /#[0-9a-f]{3,8}\b|rgba?\(/i, 'no colour of its own');
   assert.match(CSS, /\.sb-ok \{[^}]*width: 100%;[^}]*background: var\(--vscode-button-background\);/s, 'a wide OK in the button colour');
+  assert.match(CSS, /\.sb-cover \{[^}]*background: color-mix\(in oklab, var\(--vscode-editor-background\) 80%, transparent\);/s,
+    "the page shows through the editor's background at 80%, as through the cover of Codex's own dialogs");
+  assert.doesNotMatch(CSS, /\.sb-cover \{[^}]*widget-shadow/s, 'not through the darker shadow colour');
 });

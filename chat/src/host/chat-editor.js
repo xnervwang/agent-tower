@@ -251,7 +251,7 @@ class ChatEditorProvider {
     } else {
       if (!this.deps.heldPage) return false;
       let view = null;
-      try { view = this.deps.heldPage(tab.panel, { sessionId: id, engine, banner, retry: () => this.retry(id, tab), history: false }) || null; } catch (e) {
+      try { view = this.deps.heldPage(tab.panel, { sessionId: id, engine, banner, retry: () => this.retry(id, tab), history: false, surface: resumeFailed.surfaceOf(engine) }) || null; } catch (e) {
         this.log(`showing why ${id} did not open failed: ${(e && e.stack) || e}`);
         view = null;
       }
@@ -259,6 +259,7 @@ class ChatEditorProvider {
       tab.view = view;
     }
     this.titleHeld(id, tab);
+    resumeFailed.dressTab(tab.panel, engine, { known: this.known(id), icon: () => this.deps.iconFor && this.deps.iconFor('stopped', { sessionId: id }) });
     return true;
   }
 
