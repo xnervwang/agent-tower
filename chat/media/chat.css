@@ -3483,6 +3483,165 @@ body.vscode-high-contrast .effort-step.current {
 .mode-pick select {
   max-width: 110px;
 }
+.mode-pick .mode-icon, .mode-pick .codicon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+/* The mode pill's menu (chat.js openModeMenu), over the message box at its right end: "Mode" with the keys that move
+   through the modes, then a row for each mode, its icon, name and line, the one in use checked. */
+.mode-menu {
+  position: absolute;
+  right: 0;
+  z-index: 25;
+  box-sizing: border-box;
+  width: min(376px, 100%);
+  padding: 4px 0 6px;
+  border: 1px solid var(--at-float-border);
+  border-radius: 8px;
+  background: var(--at-raised);
+  color: var(--at-ink-read);
+  box-shadow: var(--at-float-shadow);
+}
+.mode-menu[hidden] {
+  display: none;
+}
+.mode-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px 4px;
+  font-size: var(--small);
+  color: var(--at-ink-quiet);
+}
+.mode-menu-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.mode-menu-keys kbd {
+  padding: 0 4px;
+  font: inherit;
+  line-height: 16px;
+  border: 1px solid var(--at-hairline-strong);
+  border-radius: 3px;
+}
+.mode-menu .mode-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: calc(100% - 8px);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+.mode-menu .mode-row:hover, .mode-menu .mode-row:focus-visible {
+  background: var(--at-fill-hover);
+  outline: none;
+}
+.mode-row .mode-icon, .mode-row > .codicon:first-child {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  color: var(--at-ink-read);
+}
+.mode-row-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.mode-row-words .menu-name {
+  color: var(--at-ink-strong);
+}
+.mode-row-words .menu-desc {
+  font-size: var(--small);
+  color: var(--at-ink-quiet);
+  white-space: normal;
+}
+.mode-row > .codicon-check {
+  margin-top: 1px;
+  color: var(--at-ink-strong);
+}
+.mode-menu .mode-row.current .menu-name {
+  font-weight: normal;
+}
+
+/* The model list as the Claude Code panel's new look has it, on a Claude Code or OpenCode page: a narrow box over the
+   model pill (chat.js openModels places it), "Model" over the list, and the effort as a slider whose levels up to the
+   one in use are filled. */
+.model-menu-title {
+  padding: 6px 12px 2px;
+  font-size: var(--small);
+  color: var(--at-ink-quiet);
+}
+body:not([data-agent="Codex"]) #modelMenu {
+  box-sizing: border-box;
+  width: min(100%, 376px);
+  max-width: none;
+  border-radius: 8px;
+}
+body:not([data-agent="Codex"]) .model-effort-box {
+  justify-content: space-between;
+  border-top-color: var(--at-hairline);
+}
+body:not([data-agent="Codex"]) .model-effort-steps {
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--at-fill-control);
+}
+body:not([data-agent="Codex"]) .model-effort-steps .effort-step {
+  position: relative;
+  width: 15px;
+  height: 14px;
+  padding: 0;
+  font-size: 0;
+  border-radius: 0;
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .model-effort-steps .effort-step::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px 0 0 -1.5px;
+  border-radius: 50%;
+  background: var(--at-ink-quiet);
+}
+body:not([data-agent="Codex"]) .model-effort-steps .effort-step.filled {
+  background: var(--at-slider-fill);
+}
+body:not([data-agent="Codex"]) .model-effort-steps .effort-step.filled::after {
+  background: var(--vscode-button-foreground, white);
+  opacity: 0.6;
+}
+body:not([data-agent="Codex"]) .model-effort-steps .effort-step:first-child {
+  border-radius: 999px 0 0 999px;
+}
+body:not([data-agent="Codex"]) .model-effort-steps .effort-step.current {
+  border-radius: 0 999px 999px 0;
+}
+body:not([data-agent="Codex"]) .model-effort-steps .effort-step.current:first-child {
+  border-radius: 999px;
+}
+body:not([data-agent="Codex"]) .model-effort-steps .effort-step.current::after {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  background: var(--vscode-button-foreground, white);
+  opacity: 1;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .effort-step.current {
+  outline: none;
+}
 .send-btn {
   flex: none;
   width: 26px;
