@@ -5,8 +5,9 @@
 'use strict';
 /*
  * Codex's part of the chat sidebar's home page (chat/src/host/chat-sidebar.js draws the page, which embeds this file
- * with codex-composer.js and codex-chrome.js, whose menus and words it shares with a conversation's page). While Codex
- * is the agent of new conversations (homeCodex) the page has what Codex's own sidebar has around its message box:
+ * with codex-composer.js, codex-chrome.js and slash-match.js, whose menus, words and matching it shares with a
+ * conversation's page). While Codex is the agent of new conversations (homeCodex) the page has what Codex's own
+ * sidebar has around its message box:
  *
  *   the settings button   at the top: Codex settings, Keyboard shortcuts
  *   "+" and "@"            one menu, as on a conversation's page: Add (Files and folders, Goal, Plan mode), Plugins
@@ -53,10 +54,11 @@
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const api = factory(node ? () => require('./codex-composer.js') : () => root.CodexComposer, node ? () => require('./codex-chrome.js') : () => root.CodexChrome);
+  const api = factory(node ? () => require('./codex-composer.js') : () => root.CodexComposer, node ? () => require('./codex-chrome.js') : () => root.CodexChrome,
+    node ? () => require('./slash-match.js') : () => root.SlashMatch);
   if (node) module.exports = api;
   else root.CodexHome = api;
-}(typeof self !== 'undefined' ? self : this, (composerOf, chromeOf) => {
+}(typeof self !== 'undefined' ? self : this, (composerOf, chromeOf, matchOf) => {
   const MAX_PICKED = 50;
   const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings' }, { id: 'shortcuts', label: 'Keyboard shortcuts' }]);
   const PLACEHOLDER = 'Do anything';
@@ -93,199 +95,12 @@
     const was = list.find((x) => x && x.id === from) || null;
     return { model: m.id, effort: chromeOf().pickEffort({ from: was, effort, to: m }) };
   }
-  /*
-   * How well a name answers the words typed after the "/", as Codex's slash menu scores its commands: the words are a
-   * pattern that may start anywhere in the name, each later letter of it either going on from the one before or
-   * starting a later word of the name ("pm" is Plan mode, "ic" IDE context), a run started inside a word only when it
-   * is three letters long or ends the pattern; a space or * in the words matches any run of letters. score(name) is 0
-   * for a name that does not answer; else at least 1, the more for a match at the name's start, at a word's start, in
-   * the same case and with fewer runs and skipped words, the less the longer the name.
-   */
-  const SEPARATORS = ' _-:+./\\';
-  const isAlnum = (c) => /[a-z0-9]/i.test(c || '');
-  const isUpper = (c) => !!c && c.toUpperCase() === c && c.toLowerCase() !== c;
-  const isLower = (c) => !!c && c.toLowerCase() === c && c.toUpperCase() !== c;
-  const isDigit = (c) => !!c && c >= '0' && c <= '9';
-  const isAny = (c) => c === ' ' || c === '*';
-  /* Whether name[i] starts a word: a letter or digit after one that is not, a capital after a small letter (or the last
-     capital of a run before a small letter), or a digit after a letter. */
-  function wordStart(name, i) {
-    if (i < 0 || i >= name.length || !isAlnum(name[i])) return false;
-    if (i === 0) return true;
-    const before = name[i - 1];
-    if (!isAlnum(before)) return true;
-    return isUpper(name[i]) ? !isUpper(before) || (i + 1 < name.length && isLower(name[i + 1])) : isDigit(name[i]);
-  }
-  /* Where the degree counts a word as starting: wordStart, the name's start, or after a digit. */
-  const startsHere = (name, i) => i === 0 || isDigit(name[i - 1]) || wordStart(name, i);
-
-  function slashMatcher(words) {
-    const pat = `*${String(words || '').trim()}`.split('');
-    const n = pat.length;
-    const upper = pat.map(isUpper);
-    const lower = pat.map(isLower);
-    const separator = pat.map((c) => SEPARATORS.includes(c));
-    const key = [];
-    let anyLetter = false;
-    let capitalAfter = false;
-    let smallLetter = false;
-    pat.forEach((c, i) => {
-      if (lower[i]) smallLetter = true;
-      if (anyLetter && upper[i]) capitalAfter = true;
-      if (!isAny(c)) { anyLetter = true; key.push(c.toLowerCase(), c.toUpperCase()); }
-    });
-    const mixed = smallLetter && capitalAfter;
-    const hasDot = pat.includes('.');
-    const any = (i) => i >= 0 && i < n && isAny(pat[i]);
-    const is = (i, c) => i >= 0 && i < n && pat[i] === c;
-    const same = (i, c) => pat[i] === c || pat[i].toLowerCase() === c || pat[i].toUpperCase() === c;
-    const indexOf = (name, from, i) => {
-      for (let k = from; k < name.length; k++) if (name[k] === pat[i].toUpperCase() || name[k] === pat[i].toLowerCase()) return k;
-      return -1;
-    };
-    function wordStartOf(name, i, from) {
-      if (from >= name.length || (mixed && lower[i] && !(i > 0 && separator[i - 1]))) return -1;
-      const plain = !isAlnum(pat[i]);
-      for (let k = from; ;) {
-        k = indexOf(name, k, i);
-        if (k < 0) return -1;
-        if (plain || wordStart(name, k)) return k;
-        k += 1;
-      }
-    }
-    const nextOf = (name, from, i) => (is(i - 1, '*') || separator[i] ? indexOf(name, from, i) : wordStartOf(name, i, from));
-    const noDotBetween = (name, from, to, i) => {
-      if (to < 0) return -1;
-      if (hasDot && !is(i - 1, '.')) for (let k = from; k < to; k++) if (name[k] === '.') return -1;
-      return to;
-    };
-    const longest = (name, i, at) => {
-      if (at >= name.length || !same(i, name[at])) return 0;
-      let len = 1;
-      while (at + len < name.length && i + len < n) {
-        const c = name[at + len];
-        if (!same(i + len, c)) { if (isDigit(pat[i + len]) && isDigit(pat[i + len - 1]) && isDigit(c)) return 0; break; }
-        len += 1;
-      }
-      return len;
-    };
-    const inWord = (name, i, at) => is(i - 1, '*') && !any(i + 1) && isAlnum(name[at]) && !wordStart(name, at);
-    /* The runs are kept last first; a run that ends where the next begins becomes one with it. */
-    const prepend = (runs, at, len) => {
-      if (!runs.length) return [{ start: at, end: at + len }];
-      const last = runs[runs.length - 1];
-      if (last.start === at + len) runs[runs.length - 1] = { start: at, end: last.end };
-      else runs.push({ start: at, end: at + len });
-      return runs;
-    };
-    let failed = null;
-    function wildcards(name, i, at) {
-      if (at < 0) return null;
-      if (!any(i)) return i === n ? [] : fragment(name, i, at);
-      let k = i;
-      do k += 1; while (any(k));
-      return k === n ? [] : skipping(name, k, nextOf(name, at, k), true);
-    }
-    function skipping(name, i, at, loose) {
-      if (at < 0) return null;
-      const memo = (i * (name.length + 1) + at) * 2 + (loose ? 1 : 0);
-      if (failed && failed.has(memo)) return null;
-      let best = 0;
-      for (let k = at; k >= 0;) {
-        const len = !upper[i] || isUpper(name[k]) || wordStart(name, k) || !mixed ? longest(name, i, k) : 0;
-        if (len > best) {
-          if (!inWord(name, i, k)) best = len;
-          const found = inside(name, i, k, len);
-          if (found) return found;
-        }
-        const next = nextOf(name, k + 1, i);
-        k = loose ? next : noDotBetween(name, k + 1, next, i);
-      }
-      (failed || (failed = new Set())).add(memo);
-      return null;
-    }
-    function fragment(name, i, at) {
-      const len = longest(name, i, at);
-      return len ? inside(name, i, at, len) : null;
-    }
-    function inside(name, i, at, len) {
-      const least = inWord(name, i, at) ? 3 : 1;
-      for (let k = least; k < len; k++) {
-        if (upper[i + k] && pat[i + k] !== name[at + k]) {
-          const found = wildcards(name, i + k, wordStartOf(name, i + k, at + k));
-          if (found) return prepend(found, at, k);
-        }
-      }
-      if (i + len >= n) return [{ start: at, end: at + len }];
-      for (let k = len; k >= least || (k > 0 && any(i + k)); k--) {
-        let found = null;
-        if (any(i + k)) found = wildcards(name, i + k, at + k);
-        else {
-          const next = noDotBetween(name, at + k, nextOf(name, at + k + 1, i + k), i + k);
-          if (next >= 0) found = skipping(name, i + k, next, false);
-        }
-        if (found) return prepend(found, at, k);
-      }
-      return null;
-    }
-    function runs(name) {
-      if (name.length < key.length / 2) return null;
-      const lastPair = key.length - 2;
-      if (lastPair >= 0 && !name.includes(key[lastPair]) && !name.includes(key[lastPair + 1])) return null;
-      let got = 0;
-      for (let k = 0; k < name.length && got < key.length; k++) {
-        if (name[k] !== key[got] && name[k] !== key[got + 1]) continue;
-        const before = n - 2;
-        if (got === lastPair && before >= 0 && isAlnum(pat[before + 1]) && !any(before) && (k === 0 || !same(before, name[k - 1])) && !wordStart(name, k)) continue;
-        got += 2;
-      }
-      if (got < key.length) return null;
-      failed = null;
-      return wildcards(name, 0, 0);
-    }
-    function caseScore(i, sawCapital, runStart, atWord, c) {
-      if (runStart && atWord && lower[i]) return -10;
-      if (c === pat[i]) return upper[i] ? 50 : atWord ? 1 : 0;
-      return atWord || (lower[i] && sawCapital) ? -1 : 0;
-    }
-    function degree(name) {
-      const found = runs(name);
-      if (!found) return null;
-      if (!found.length) return 0;
-      const first = found[found.length - 1];
-      let cases = 0;
-      let at = -1;
-      let skipped = 0;
-      let pos = first.start;
-      let sawCapital = false;
-      for (let r = found.length - 1; r >= 0; r--) {
-        const run = found[r];
-        for (let k = pos; k < run.start; k++) skipped += startsHere(name, k) ? 1 : 0;
-        for (let k = run.start; k < run.end; k++) {
-          pos = k + 1;
-          const c = name[k];
-          at = pat.findIndex((p, j) => j > at && (p === c.toLowerCase() || p === c.toUpperCase()));
-          if (at < 0) break;
-          const word = startsHere(name, k);
-          if (word) sawCapital = c === pat[at] && upper[at];
-          cases += caseScore(at, sawCapital, k === run.start && run !== first, word, c);
-        }
-      }
-      const s = first.start;
-      const pathBefore = /[/\\]/.test(name.slice(0, s));
-      const atWordStart = s === 0 || (wordStart(name, s) && !wordStart(name, s - 1));
-      return (atWordStart ? 1000 : 0) + cases - found.length - 10 * skipped + (pathBefore ? 0 : 2) + (s === 0 ? 10001 : 0) + (found[0].end === name.length ? 1 : 0);
-    }
-    return (name) => {
-      if (!String(words || '').trim()) return 0;
-      const d = degree(String(name || ''));
-      return d == null ? 0 : Math.max(1, 10 * d - String(name || '').length);
-    };
-  }
-  /* A command's score: the best of its title's and its id's (Codex's ids, which `match` keeps for the rows here). */
+  /* How well a name answers the words typed after the "/", and a row's score, the best of its title's and its id's
+     (Codex's ids, which `match` keeps for the rows here): as Codex's slash menu scores its commands (slash-match.js
+     codexMatcher). */
+  const slashMatcher = (words) => matchOf().codexMatcher(words);
   function slashScore(words, row) {
-    const score = slashMatcher(words);
-    return Math.max(score(row.name), score(row.match || row.id));
+    return matchOf().codexScore(words, [row.name, row.match || row.id]);
   }
 
   /*

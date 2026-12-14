@@ -7304,7 +7304,7 @@
     /* A section's commands come last, so that no command of the page's own list follows its heading. */
     return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
-  const slashCommands = (query) => C.slashItems(commands, pageCommands(), query);
+  const slashCommands = (query) => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null });
 
   /* A row's name with the letters typed so far in bold, as the Claude Code panel shows its matches. */
   function matchName(lead, name, query) {

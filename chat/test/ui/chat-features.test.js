@@ -541,12 +541,12 @@ test('the page finds the word typed after / or @, and replaces it with the item 
   assert.equal(composer.slashToken('/compact now', 12), null, 'past the command name');
   assert.equal(composer.slashToken('say /compact', 12), null, 'only at the start');
   const cmds = [{ name: 'init', description: 'guided AGENTS.md setup' }, { name: 'review', description: 'review changes' }, { name: 'compact', description: 'Compact the session' }];
-  assert.deepEqual(composer.filterCommands(cmds, '').map((c) => c.name), ['init', 'review', 'compact']);
+  assert.deepEqual(composer.filterCommands(cmds, '').map((c) => c.name), ['compact', 'init', 'review'], 'by name, as Claude Code\'s panel lists them');
   assert.deepEqual(composer.filterCommands(cmds, 'c').map((c) => c.name), ['compact', 'review'], 'review by its description');
   assert.deepEqual(composer.filterCommands(cmds, 'session').map((c) => c.name), ['compact']);
   const pageCmds = [{ name: 'new', description: 'Start a new conversation' }, { name: 'Compact', description: 'shadowed' }, { name: 'model', description: 'Choose the model' }];
   assert.deepEqual(composer.slashItems(cmds, pageCmds, '').map((c) => `${c.page ? 'page' : 'agent'}:${c.name}`),
-    ['page:new', 'page:model', 'agent:init', 'agent:review', 'agent:compact'], 'page commands first, minus any the agent also has');
+    ['page:new', 'page:model', 'agent:compact', 'agent:init', 'agent:review'], 'page commands first, minus any the agent also has');
   assert.deepEqual(composer.slashItems(cmds, pageCmds, 'mo').map((c) => c.name), ['model'], 'both groups filtered');
   assert.deepEqual(composer.slashItems(undefined, pageCmds, '').map((c) => c.name), ['new', 'Compact', 'model'], 'with no agent commands, every page command is listed');
   assert.deepEqual(composer.slashItems(cmds, null, 'rev').map((c) => [c.name, c.page]), [['review', false]]);

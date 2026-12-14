@@ -791,6 +791,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <script src="${media('view-state.js')}"></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
+<script src="${media('slash-match.js')}"></script>
 <script src="${media('composer.js')}"></script>
 <script src="${media('context-ring.js')}"></script>
 <script src="${media('plan-bar.js')}"></script>
