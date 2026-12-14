@@ -98,3 +98,14 @@ test("a Claude Code question is Claude Code's card: above the message box while 
   assert.match(CSS, /\.question\.cc-ask\.docked \{/);
   assert.match(CSS, /\.question\.cc-ask\.q-folded > :not\(\.q-card-head\) \{\n\s*display: none;/);
 });
+
+test('a message a hook blocked shows as the user\'s message before the warning, once', () => {
+  const vm = require('../../src/ui/view-model');
+  const blocked = { type: 'other', kind: 'promptBlocked', id: 'blocked:u1', title: 'A UserPromptSubmit hook blocked this message: The message names a key', text: BLOCKED,
+    detail: { reason: 'The message names a key', prompt: 'deploy with key AKIA' }, status: 'failed', at: 3 };
+  let s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 2 }, blocked, blocked], vm.initialState(), 3);
+  assert.deepEqual(s.items.filter((it) => it.kind === 'user' || it.kind === 'other').map((it) => [it.kind, it.kind === 'user' ? it.text : it.otherKind]),
+    [['user', 'deploy with key AKIA'], ['other', 'promptBlocked']]);
+  s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 2 }, { type: 'userMessage', text: 'deploy with key AKIA', at: 2 }, blocked], vm.initialState(), 3);
+  assert.equal(s.items.filter((it) => it.kind === 'user').length, 1, 'one the program showed already is not drawn twice');
+});

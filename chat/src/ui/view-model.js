@@ -1214,6 +1214,16 @@ function onOther(s, ev, at) {
   if (otherKind === 'hook/completed') return s;
   const title = oneLine(ev.title || otherKind || 'Event', 300);
   if (!title) return s;
+  /* A message a hook blocked before the model saw it (Claude Code's 'promptBlocked') shows as the user's message, as
+     Claude Code's panel draws it, with the warning after it; it leaves the queue. */
+  const blocked = otherKind === 'promptBlocked' && ev.detail && typeof ev.detail.prompt === 'string' ? ev.detail.prompt : '';
+  if (blocked.trim() && !(typeof ev.id === 'string' && s.others[ev.id])) {
+    const turn = s.turn ? s.turn.id : null;
+    const last = lastItem(s, (it) => it.kind === 'user');
+    const qi = queuedIndex(s.queued, blocked);
+    if (qi >= 0) s = { ...s, queued: [...s.queued.slice(0, qi), ...s.queued.slice(qi + 1)] };
+    if (!last || last.turn !== turn || String(last.text).trim() !== blocked.trim()) s = append(s, { kind: 'user', turn, at, text: blocked }).s;
+  }
   const state = OTHER_STATES[ev.status] || 'done';
   const text = typeof ev.text === 'string' ? clip(ev.text) : '';
   const patch = { otherKind, title, text, detail: ev.detail === undefined || ev.detail === null ? '' : inputText(ev.detail), state, doneAt: state === 'running' ? null : at };
