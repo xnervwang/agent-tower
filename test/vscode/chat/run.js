@@ -2673,18 +2673,24 @@ async function main() {
         await until(async () => (await call(`const g = vscode.window.tabGroups.all.find((x) => x.viewColumn === 1); const t = g && g.activeTab;
           return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : null;`)) === sessionId || null, 10000, 300);
         page7 = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
-        /* The page's messages and replies after the first of these, in order, once the conversation is idle again. */
+        /* The page's messages and replies after the first of these, in order, once the conversation is idle again: a
+           message as "> <which>", and a hand-off, folded to a line that names who sent it, as "~ <which> handoff". */
         const answered = !!page7 && await until(() => page7.evaluate((asks) => {
           if (document.body.dataset.status !== 'idle') return null;
-          const rows = [...document.querySelectorAll('#log .msg.user, #log .msg.reply')].map((e) => ({ user: e.classList.contains('user'), text: e.textContent }));
-          const from = rows.findIndex((r) => r.user && r.text.includes(asks[0]));
+          const rows = [...document.querySelectorAll('#log .msg.user, #log details.aside, #log .msg.reply')]
+            .map((e) => ({ sent: !e.classList.contains('reply'), aside: e.classList.contains('aside'), text: e.textContent }));
+          const from = rows.findIndex((r) => r.sent && r.text.includes(asks[0]));
           const after = from < 0 ? [] : rows.slice(from);
-          return after.length >= asks.length * 2 ? after.map((r) => (r.user ? `> ${asks.findIndex((a) => r.text.includes(a))}` : r.text.trim())) : null;
+          const sent = (r) => {
+            const which = asks.findIndex((a) => r.text.includes(a));
+            return r.aside ? `~ ${which}${/Handoff from "Window test peer"/.test(r.text) ? ' handoff' : ''}` : `> ${which}`;
+          };
+          return after.length >= asks.length * 2 ? after.map((r) => (r.sent ? sent(r) : r.text.trim())) : null;
         }, kinds.map((k) => k.asks)), 60000, 500);
-        const want = kinds.flatMap((k, i) => [`> ${i}`, k.reply]);
+        const want = kinds.flatMap((k, i) => [i === 2 ? `~ ${i} handoff` : `> ${i}`, k.reply]);
         check(!!running && queued.length === kinds.length && queued.every((q) => q && q.outcome === 'submitted')
-          && Array.isArray(answered) && answered.length === want.length && want.every((x, i) => answered[i] === x || (!x.startsWith('>') && answered[i].includes(x))),
-        'messages delivered while a turn runs (a supervisor\'s, another conversation\'s, a hand-off) are each sent once after a reload stops that turn, in their order, and each gets its answer', { running, queued, answered, want });
+          && Array.isArray(answered) && answered.length === want.length && want.every((x, i) => answered[i] === x || (!/^[>~] /.test(x) && answered[i].includes(x))),
+        'messages delivered while a turn runs (a supervisor\'s, another conversation\'s, a hand-off) are each sent once after a reload stops that turn, in their order, the hand-off folded to a line naming who sent it, and each gets its answer', { running, queued, answered, want });
         if (behind7) {
           const bp = behindLoaded ? await gapCi.pageOf(reloadCtx, { id: behind7, text: behindAsks }) : null;
           const behindAnswered = !!bp && await until(() => bp.evaluate((q) => {
