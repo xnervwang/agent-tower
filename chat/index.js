@@ -1577,6 +1577,8 @@ function start(context, log, gate, channel, core) {
       const chat = [...chats].find((c) => c.conversation && c.conversation.id === id);
       const draft = chat ? await chat.draftText(1500) : '';
       if (draft) drafts.set(id, draft);
+      /* So do its bookmarks, which the new page takes by the records they follow (src/ui/fork-marks.js). */
+      if (chat && typeof chat.marksToCarry === 'function') require('./src/ui/fork-marks').hold(id, chat.marksToCarry());
       await vscode.commands.executeCommand('vscode.openWith', ap.uriOf(id, title), ap.VIEW_TYPE, { viewColumn: tab.group.viewColumn, preview: false });
       await vscode.window.tabGroups.close(tab, true);
       log(`reopened the tab of ${id} under its title`);

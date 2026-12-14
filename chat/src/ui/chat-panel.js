@@ -616,6 +616,8 @@ class ChatPanel {
        takes from the conversation it was made of, until its view shows their replies (src/ui/fork-marks.js). */
     this.pageMarks = [];
     this.heldMarks = forkMarks.take(this.conversation && this.conversation.id);
+    /* The ids of those given to the page that it has not reported back yet. */
+    this.sentMarks = [];
 
     let state = Array.isArray(opts.history) ? vm.fromRecords(opts.history, { modelInfo: opts.modelInfo }) : vm.initialState();
     state = vm.reduce(state, { type: 'ui.agent', engine: this.conversation.engine || 'opencode' });
@@ -1065,12 +1067,21 @@ ${hl}<script src="${media('kit.js')}"></script>
     return forkMarks.named(this.state.items, this.pageMarks);
   }
 
+  /* What another page of this conversation takes over from this one (a tab opened again under its title): the page's
+     bookmarks, with those given to it that it has not reported yet, and those taken over that its view does not show
+     yet, named by their records. */
+  marksToCarry() {
+    return [...forkMarks.named(this.state.items, [...new Set([...this.pageMarks, ...this.sentMarks])]), ...(this.heldMarks || [])];
+  }
+
   /* Gives the page of a copy the bookmarks it took over (fork-marks.js) whose replies its view now shows. */
   postHeldMarks() {
     if (!this.heldMarks || !this.ready || this.disposed) return;
     const { ids, left } = forkMarks.placed(this.state.items, this.heldMarks);
     this.heldMarks = left.length ? left : null;
-    if (ids.length) this.post({ type: 'marks', add: ids });
+    if (!ids.length) return;
+    this.sentMarks = [...this.sentMarks, ...ids];
+    this.post({ type: 'marks', add: ids });
   }
 
   /* A grey line in the conversation, as Claude Code's panel says something of the conversation itself (its meta
@@ -1779,6 +1790,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       case 'bookmarks':
         this.pageMarks = pageMarksOf(msg.ids);
+        this.sentMarks = [];
         break;
       case 'held':
         this.held = msg.on === true;
