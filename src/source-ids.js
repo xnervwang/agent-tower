@@ -5,14 +5,11 @@
 
 'use strict';
 /*
- * OpenCode's two source ids, and the rules for them in Agent Tower's docs/protocol.md, section "Source ids". OpenCode
- * Agent Tower registered conversations under 'opencode-plus', the extension's earlier name. 'opencode' is the agent's
- * name, like 'claude-code' and 'codex'.
+ * OpenCode's two source ids, and the rules for them in docs/protocol.md, section "Source ids". 'opencode' is the agent's
+ * name, like 'claude-code' and 'codex'; 'opencode-plus' is OpenCode's earlier id.
  *
- * OpenCode Agent Plus registers as 'opencode' when Agent Tower declares agentTower.sourceIds of at least READS_BOTH (2)
- * in its package.json and each of Claude Code Plus and Codex Plus installed in OpenCode Agent Plus's extension host
- * does the same. It then writes source-ids.json in the shared folder. OpenCode Agent Plus ships a copy of this module
- * and builds the file's contents with record().
+ * The chat pages register OpenCode's conversations as 'opencode' and write source-ids.json in the shared folder, built
+ * with record(), so that readers in other processes take that id too (chat/src/host/source-id.js).
  *
  * Older plans, title records and transcripts still name 'opencode-plus', so all readers treat the two ids as one
  * source. canonical() maps either id to the id in use (opencodeId()), so Agent Tower's session list finds and writes a
@@ -30,7 +27,6 @@ const OPENCODE_EARLIER = 'opencode-plus';
 const OPENCODE_IDS = [OPENCODE, OPENCODE_EARLIER];
 const FILE = 'source-ids.json';
 const FORMAT = 1;
-const READS_BOTH = 2;
 
 let read = { sig: null, id: OPENCODE_EARLIER, file: '' };
 
@@ -54,9 +50,7 @@ const isOpencode = (id) => OPENCODE_IDS.includes(id);
 const canonical = (id) => (isOpencode(id) ? opencodeId() : id);
 const same = (a, b) => a === b || (isOpencode(a) && isOpencode(b));
 
-/** The record written when OpenCode Agent Plus moves to the new id; `at` is the time in epoch milliseconds. */
+/** The record source-ids.json holds once OpenCode's conversations use the new id; `at` is the time in epoch milliseconds. */
 const record = (at) => ({ format: FORMAT, opencode: OPENCODE, at });
 
-const readsBoth = (agentTower) => !!agentTower && typeof agentTower === 'object' && Number.isInteger(agentTower.sourceIds) && agentTower.sourceIds >= READS_BOTH;
-
-module.exports = { OPENCODE, OPENCODE_EARLIER, OPENCODE_IDS, FILE, FORMAT, READS_BOTH, opencodeId, isOpencode, canonical, same, record, readsBoth };
+module.exports = { OPENCODE, OPENCODE_EARLIER, OPENCODE_IDS, FILE, FORMAT, opencodeId, isOpencode, canonical, same, record };

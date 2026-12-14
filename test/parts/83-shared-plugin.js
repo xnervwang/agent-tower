@@ -160,7 +160,7 @@ print(json.dumps(out))
       "Claude Code's in_panel() takes the conversation a chat page names, and only that one, as well as the VS Code panel's");
   }
 
-  /* OpenCode's folder: <OPENCODE_AGENT_PLUS_HOME, else ~/.opencode-agent-plus>/scratch/<session id>, and none for an id of another
+  /* OpenCode's folder: <AGENT_TOWER_CHAT_HOME, else ~/.agent-tower-chat>/scratch/<session id>, and none for an id of another
      shape, such as one with ../ in it. */
   {
     const probe = `
@@ -175,12 +175,12 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
       const r = run(['-c', probe, hooksOf.opencode, JSON.stringify(ids)], '', env);
       try { return JSON.parse(r.stdout); } catch (_) { return r.stderr || r.stdout; }
     };
-    const home = tmp('opencode-agent-plus-home');
-    eq(where({ OPENCODE_AGENT_PLUS_HOME: home }), [path.join(home, 'scratch', SES), null, null, null, null, null],
-      "opencode's scratch_dir is OPENCODE_AGENT_PLUS_HOME/scratch/<session id>, and none for an id not of OpenCode's shape");
+    const home = tmp('agent-tower-chat-home');
+    eq(where({ AGENT_TOWER_CHAT_HOME: home }), [path.join(home, 'scratch', SES), null, null, null, null, null],
+      "opencode's scratch_dir is AGENT_TOWER_CHAT_HOME/scratch/<session id>, and none for an id not of OpenCode's shape");
     const user = tmp('opencode-user');
-    eq(where({ OPENCODE_AGENT_PLUS_HOME: '', HOME: user, USERPROFILE: user })[0], path.join(user, '.opencode-agent-plus', 'scratch', SES),
-      'and ~/.opencode-agent-plus/scratch/<session id> without OPENCODE_AGENT_PLUS_HOME');
+    eq(where({ AGENT_TOWER_CHAT_HOME: '', HOME: user, USERPROFILE: user })[0], path.join(user, '.agent-tower-chat', 'scratch', SES),
+      'and ~/.agent-tower-chat/scratch/<session id> without AGENT_TOWER_CHAT_HOME');
   }
 
   for (const agent of AGENTS) {

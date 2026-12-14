@@ -24,7 +24,7 @@ const extension = require('../../index');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
 test.after(() => extension.deactivate());
 
-const SOURCE = 'opencode-plus';
+const SOURCE = 'opencode';
 const HOURGLASS = '⏳';
 const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); }, keys: () => [...m.keys()] });
 

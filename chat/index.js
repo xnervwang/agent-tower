@@ -143,7 +143,6 @@ const PROVIDER_NAMES = Object.freeze({ 'amazon-bedrock': 'Amazon Bedrock', anthr
   openrouter: 'OpenRouter', 'github-copilot': 'GitHub Copilot', xai: 'xAI', mistral: 'Mistral', deepseek: 'DeepSeek' });
 /* The chat pages' commands: the trust gate stands in for them until the workspace is trusted. */
 const COMMANDS = require('../package.json').contributes.commands.map((c) => c.command).filter((c) => c.startsWith(`${brand.prefix}.`));
-const OPENCODE_EXTENSION = 'xnervwang.opencode-agent-plus';
 
 const CONTEXT_AGENT_TOWER = `${brand.prefix}.agentTower`;
 /* package.json shows the Rename entries when this is true: the OpenCode found can rename conversations (2.x). */
@@ -199,9 +198,8 @@ function activate(context, { core = null } = {}) {
 function start(context, log, gate, channel, core) {
   const subs = context.subscriptions;
 
-  /* The source id is picked first: the source registers under it, and OpenCode gets it in its environment. */
-  const picked = ownId.decide(vscode.extensions, { log });
-  log(picked.waitsOn.length ? `source id ${picked.id}: waits for ${picked.waitsOn.join(', ')} to read the new id` : `source id ${picked.id}`);
+  /* Before the source registers and OpenCode starts: readers in other processes learn the source id from the file. */
+  log(`source id ${ownId.decide({ log })}`);
 
   /* Edited files are saved before a message goes and before a request is allowed (agentTower.chat.autosave):
      OpenCode reads and writes the files on disk, not what the editor holds. */
@@ -1945,10 +1943,7 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.window.tabGroups.onDidChangeTabs(() => link.tabsChanged(activeTab())));
   subs.push(vscode.window.tabGroups.onDidChangeTabs(() => noteRename()));
   const agentTower = { accepted: false, code: 'pending', reason: '' };
-  const ownsOpenCode = !vscode.extensions.getExtension(OPENCODE_EXTENSION);
-  if (!ownsOpenCode) log('OpenCode Agent Plus is installed, so it stays Agent Tower\'s OpenCode source');
-  const registered = (ownsOpenCode ? ap.register(link.source, { log, core })
-    : Promise.resolve({ accepted: false, code: 'other', reason: 'OpenCode Agent Plus is the OpenCode source', registration: null })).then((r) => {
+  const registered = ap.register(link.source, { log, core }).then((r) => {
     Object.assign(agentTower, { accepted: r.accepted, code: r.code, reason: r.reason });
     if (r.registration) {
       if (running) running.registration = r.registration; else r.registration.dispose();
@@ -2051,8 +2046,8 @@ function start(context, log, gate, channel, core) {
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),
       loadRestored: () => loadRestored(),
       engineSources: { dispose: () => stopEngineSources(), start: () => startEngineSources() },
-      /* The same for the OpenCode source: Agent Tower's own window tests give its id to a stand-in of OpenCode Agent
-         Plus. The plan bar, the links and the rest attached at the first registration stay attached. */
+      /* The same for the OpenCode source: Agent Tower's own window tests give its id to a stand-in OpenCode
+         source. The plan bar, the links and the rest attached at the first registration stay attached. */
       openCodeSource: {
         dispose: () => {
           const r = running && running.registration;
@@ -2061,7 +2056,7 @@ function start(context, log, gate, channel, core) {
           return true;
         },
         start: () => {
-          if (!running || running.registration || !ownsOpenCode || !core) return !!(running && running.registration);
+          if (!running || running.registration || !core) return !!(running && running.registration);
           let r = null;
           try { r = core.registerSource(link.source); } catch (e) { log(`registering again failed: ${(e && e.message) || e}`); }
           if (r && r.accepted && r.registration) running.registration = r.registration;

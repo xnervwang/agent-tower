@@ -272,8 +272,8 @@ function activate(context) {
     messaging,
     madeRequest: async (sid) => messengers.confirms.includes(`${id}:${sid}`),
   });
-  /* An agent whose conversations can supervise (docs/protocol.md, Supervisors in any agent), registered as OpenCode Agent
-     Plus's extension registers: it lists 'supervise', keeps each supervise_* tool call its conversations make, and its
+  /* An agent whose conversations can supervise (docs/protocol.md, Supervisors in any agent), registered as the chat pages
+     register OpenCode: it lists 'supervise', keeps each supervise_* tool call its conversations make, and its
      madeRequest finds the call a request names, made by a tool in the 5 minutes before the request,
      with the same text and every other parameter the same, defaults filled in. While it is registered it listens for
      every conversation, which keeps allConversations() current. */
@@ -408,7 +408,7 @@ function activate(context) {
           channels: [{ id: SEND_MESSAGE, send: true, receive: true, reach: 'machine' }],
           addressOf: (c, sid) => (c === SEND_MESSAGE && !messengers.quiet.includes(sid) ? `name-${sid}` : ''),
           instructionFor: (c, a) => `Send it with SendMessage to "${a}".` })),
-        core.registerSource(messenger('opencode-plus', 'OpenCode Agent Plus', 'xnervwang.opencode-agent-plus', 'logo-opencode.svg', { generic: true, channels: [] })),
+        core.registerSource(messenger('opencode-plus', 'OpenCode', 'xnervwang.opencode-stand-in', 'logo-opencode.svg', { generic: true, channels: [] })),
       ];
       for (const r of results) if (r.registration) messengers.regs.push(r.registration);
       return results.every((r) => r.accepted === true) || results.map((r) => r.reason);
@@ -423,7 +423,7 @@ function activate(context) {
       supervisor.list = conversations.map((c) => Object.assign({}, c));
       supervisor.calls = [];
       supervisor.answers = [];
-      const r = core.registerSource({ protocol: 1, id: 'opencode-plus', label: 'OpenCode Agent Plus', extensionId: 'xnervwang.opencode-agent-plus',
+      const r = core.registerSource({ protocol: 1, id: 'opencode-plus', label: 'OpenCode', extensionId: 'xnervwang.opencode-stand-in',
         features: ['messages', 'supervise'],
         logo: { light: vscode.Uri.file(path.join(__dirname, 'logo-opencode.svg')), dark: vscode.Uri.file(path.join(__dirname, 'logo-opencode.svg')) },
         planDir: () => plans,

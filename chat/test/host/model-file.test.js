@@ -48,7 +48,7 @@ test('the file holds the model, its label and effort, and the picker\'s models, 
   const s = setup(t);
   const conv = conversation(A.id, 'low', ['low', 'high', 'default']);
   assert.equal(s.files.write(ID, conv), true);
-  assert.deepEqual(s.read(), { format: 1, agent: 'opencode-plus', writtenAt: 1765555200000, model: A.id, label: 'Model A', effort: 'low',
+  assert.deepEqual(s.read(), { format: 1, agent: 'opencode', writtenAt: 1765555200000, model: A.id, label: 'Model A', effort: 'low',
     choices: [{ model: A.id, label: 'Model A', efforts: ['low', 'high', 'default'] }, { model: B.id, label: 'Model B', efforts: [] }] });
   assert.deepEqual(fs.readdirSync(s.dir), [`${ID}.model.json`], 'no temporary file is left');
 });
@@ -167,7 +167,7 @@ test('a Codex conversation\'s file names the Codex source and its models as Code
   assert.deepEqual([read(TH).model, read(TH).label, read(TH).choices.map((c) => c.model)], ['gpt-5.1', 'GPT-5.1', ['gpt-5.1-codex', 'gpt-5.1']],
     'a choice kept for when it opens is written the same way, with the choices it had');
   assert.equal(files.write(ID, conversation(A.id, '', [])), true);
-  assert.deepEqual([read(ID).agent, read(ID).model, read(ID).choices.map((c) => c.model)], ['opencode-plus', A.id, [A.id, CL.id, CX.id, CY.id]],
+  assert.deepEqual([read(ID).agent, read(ID).model, read(ID).choices.map((c) => c.model)], ['opencode', A.id, [A.id, CL.id, CX.id, CY.id]],
     'an OpenCode conversation\'s file is as before');
 });
 
@@ -179,5 +179,5 @@ test('the shared plan_common.read_model() reads the file back', { skip: !PYTHONS
   const r = cp.spawnSync(python[0], [...python.slice(1), '-B', '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); import plan_common as C; print(json.dumps(C.read_model(sys.argv[2])))',
     HOOKS, path.join(s.dir, `${ID}.json`)], { encoding: 'utf8' });
   const got = JSON.parse(r.stdout);
-  assert.deepEqual([got.agent, got.model, got.label, got.effort, got.choices.length, got.change.byTitle], ['opencode-plus', A.id, 'Model A', 'low', 2, 'Codex lead']);
+  assert.deepEqual([got.agent, got.model, got.label, got.effort, got.choices.length, got.change.byTitle], ['opencode', A.id, 'Model A', 'low', 2, 'Codex lead']);
 });

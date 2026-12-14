@@ -138,11 +138,10 @@ def selftest():
 
     tmp = tempfile.mkdtemp()
     saved = {k: os.environ.get(k) for k in ("CLAUDE_CODE_ENTRYPOINT", "CODEX_HOME", "CLAUDE_CONFIG_DIR",
-                                            "OPENCODE_AGENT_PLUS_HOME", "AGENT_TOWER_CHAT_HOME")}
+                                            "AGENT_TOWER_CHAT_HOME")}
     try:
         os.environ["CODEX_HOME"] = os.path.join(tmp, "codex-home")
         os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(tmp, "claude-home")
-        os.environ["OPENCODE_AGENT_PLUS_HOME"] = os.path.join(tmp, "opencode-agent-plus-home")
         os.environ["AGENT_TOWER_CHAT_HOME"] = os.path.join(tmp, "agent-tower-chat-home")
         project = os.path.join(tmp, "projects", "-work-repo")
         os.makedirs(project)

@@ -131,7 +131,7 @@ module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
   const b = boot(root, tmp, { viewOptions: { listWaitMs: 40, slowMs: 1e9, refreshMs: 1e9, answerPollMs: 25 } });
   const sessionsOf = (id) => [...new Set([CX, OC, CC, ...CELLS.map((c) => c.key)].filter((k) => split(k)[0] === id).map((k) => split(k)[1]))];
   const agents = { 'claude-code': agent('claude-code', 'Claude Code', sessionsOf('claude-code')), codex: agent('codex', 'Codex', sessionsOf('codex')),
-    'opencode-plus': agent('opencode-plus', 'OpenCode Agent Plus', sessionsOf('opencode-plus')) };
+    'opencode-plus': agent('opencode-plus', 'OpenCode', sessionsOf('opencode-plus')) };
   for (const a of Object.values(agents)) b.api.registerSource(a.source);
   await wait(150);
   const typedCount = () => Object.fromEntries(Object.entries(agents).map(([id, a]) => [id, a.typed.length]));

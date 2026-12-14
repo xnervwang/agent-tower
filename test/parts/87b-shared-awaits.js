@@ -32,7 +32,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
     const home = tmp(`awaits-home-${agent}`), claudeHome = tmp(`awaits-claude-${agent}`);
     const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', AGENT_WORK_PLAN_HOME: home, CLAUDE_CONFIG_DIR: claudeHome,
-      OPENCODE_AGENT_PLUS_PLAN_TOOLS: 'shell' };
+      AGENT_TOWER_CHAT_PLAN_TOOLS: 'shell' };
     const fresh = (name) => {
       const data = tmp(`awaits-${agent}-${name}`);
       const file = path.join(data, SID + '.json');

@@ -169,7 +169,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   const SRC = 'const ext = vscode.extensions.getExtension("xnervwang.codex-plus"); if (!ext.isActive) await ext.activate(); const src = ext.exports;';
   const src = (body, arg) => call(`${SRC} ${body}`, arg);
   /* Agent Tower's own chat pages register their OpenCode conversations as 'opencode', the same source as the stand-in
-     of OpenCode Agent Plus's 'opencode-plus', and their Claude Code and Codex conversations as 'claude-code' and
+     OpenCode source's 'opencode-plus', and their Claude Code and Codex conversations as 'claude-code' and
      'codex' while Claude Code Plus and Codex Plus are not installed. With the chat pages' test handle (run.js sets
      AGENT_TOWER_CHAT_TEST_CONTROL) they give those sources up ('dispose') or take them back ('start'); with no handle
      nothing changes. */
@@ -468,7 +468,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await open('main', [SOURCE]);
   appRoot = await call('return vscode.env.appRoot;');
   /* The steps of this run show the stand-ins' conversations only: the chat pages' own sources would add theirs, and take
-     the ids of the stand-ins of Claude Code Plus, Codex Plus and OpenCode Agent Plus. */
+     the ids of the stand-ins of Claude Code, Codex and OpenCode. */
   quietChat = true;
   await chatSources('dispose');
 
@@ -4436,7 +4436,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const ways = [way(fromCc, 'claude-code:msg-cc-2'), way(fromCc, 'claude-code:msg-cc-quiet'), way(fromCc, 'codex:msg-cx'), way(fromCc, 'opencode-plus:ses_msgOpen2'),
       way(fromOc, 'claude-code:msg-cc-2'), way(fromOc, 'codex:msg-cx'), way(fromOc, 'opencode-plus:ses_msgOpen2')];
     check(JSON.stringify(ways) === JSON.stringify([['Claude Code', 'claude-code-send-message', 'Send it with SendMessage to "name-msg-cc-2".'], ['Claude Code', 'agent-tower', ''],
-      ['Codex', 'agent-tower', ''], ['OpenCode Agent Plus', 'agent-tower', ''], ['Claude Code', 'agent-tower', ''], ['Codex', 'agent-tower', ''], ['OpenCode Agent Plus', 'agent-tower', '']]),
+      ['Codex', 'agent-tower', ''], ['OpenCode', 'agent-tower', ''], ['Claude Code', 'agent-tower', ''], ['Codex', 'agent-tower', ''], ['OpenCode', 'agent-tower', '']]),
     'the list from Claude Code gives SendMessage, with its sentence, for the Claude Code conversation it reaches and Agent Tower\'s channel for the others; from OpenCode, Agent Tower\'s channel for all', ways);
     const typedThen = (await answers()).length + (await src('return src.messengerAnswers();')).length;
     const nat = await ask({ kind: 'send', from: keyed(NATIVE[0]), to: NATIVE[1], text: `From ${NATIVE[0]} to ${NATIVE[1]}.`, via: via(NATIVE[0]) });
@@ -4470,7 +4470,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
   });
 
-  /* Supervisors in any agent (docs/protocol.md): a stand-in for OpenCode Agent Plus whose conversations can supervise,
+  /* Supervisors in any agent (docs/protocol.md): a stand-in OpenCode source whose conversations can supervise,
      beside the Codex stand-in, which cannot; confirmRequest() asked about a supervisor's recorded tool call; a notice
      to the supervisor through deliver(); and the request the shared Python writes into Claude Code Plus's relay folder,
      taken and checked here the way a Claude Code Plus window would, since that extension is not installed in this
@@ -4484,7 +4484,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await conversations([conv('sup-cx', 'Codex conversation looked after', 'idle', 'stopped')]);
     await src('return src.configure({ canDeliver: true, outcome: { outcome: "submitted" } });');
     const added = await src('return src.addSupervisor(arg);', [conv(SUP, 'OpenCode supervisor', 'working', 'working')]);
-    check(added === true, 'a stand-in for OpenCode Agent Plus that lists supervise registers beside the Codex stand-in, which does not', added);
+    check(added === true, 'a stand-in OpenCode source that lists supervise registers beside the Codex stand-in, which does not', added);
     const everyone = await until(async () => {
       const l = await src('return src.everyone();');
       return l && l.some((c) => c.sessionId === SUP) && l.some((c) => c.sessionId === 'sup-cx') && l;
@@ -4509,7 +4509,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!told && told.outcome === 'submitted' && heard.length === 1 && heard[0].sessionId === SUP && heard[0].text === notice && (await answers()).length === typedBefore,
       'a notice to the supervisor through deliver() reaches the OpenCode stand-in word for word, and nothing is typed into the Codex stand-in', { told, heard });
 
-    /* The shared Python as OpenCode Agent Plus's plugin carries it, writing into a Claude Code data folder of this run. */
+    /* The shared Python as the OpenCode plugin carries it, writing into a Claude Code data folder of this run. */
     const cp = require('child_process');
     const python = ['python3', 'python'].find((p) => { try { return cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)'], { env }).status === 0; } catch (_) { return false; } });
     if (!python) note('no Python 3.7 or later here: no request from the shared Python was written');
@@ -4589,7 +4589,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       + 'then "confirm request relay from opencode-plus:ses_supOther: not confirmed", "confirm request: no, relay from codex:sup-cx: its extension does not list \'supervise\'", '
       + '"message for opencode-plus: submitted", "confirm request relay from opencode-plus:ses_supLead1: confirmed", "message for codex: submitted" and last '
       + '"confirm request relay from opencode-plus:ses_supLead1: not confirmed". The first of them may be partly scrolled above the picture, and the line above '
-      + 'them, which ends "conversation source registered: OpenCode Agent Plus (opencode-plus)", may be partly or wholly out of view. '
+      + 'them, which ends "conversation source registered: OpenCode (opencode-plus)", may be partly or wholly out of view. '
       + 'No line in view says failed or error.' }, page.locator('#workbench\\.parts\\.panel'));
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
     await src('return src.removeSupervisor();');

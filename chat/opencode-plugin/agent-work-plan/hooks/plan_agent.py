@@ -34,7 +34,7 @@ SETTING_PREFIX = "agentTower.chat"
 SOURCE_ID = source_ids.opencode_id()
 
 
-def opencode_agent_plus_home():
+def chat_home():
     """The extension's folder (paths.root() there): AGENT_TOWER_CHAT_HOME, else ~/.agent-tower-chat. The plugin
     runs these scripts with the extension's AGENT_TOWER_CHAT_HOME in their environment."""
     return os.environ.get("AGENT_TOWER_CHAT_HOME") or os.path.join(os.path.expanduser("~"), ".agent-tower-chat")
@@ -43,7 +43,7 @@ def opencode_agent_plus_home():
 # The folder for a caller started without one as its first argument: the extension's own plans folder
 # (paths.plansDir() there).
 DATA_ENV = ()
-FALLBACK = os.path.join(opencode_agent_plus_home(), "plans")
+FALLBACK = os.path.join(chat_home(), "plans")
 
 EXTRA_DEFAULTS = {}
 
@@ -282,7 +282,7 @@ def scratch_dir(payload):
     session = str(payload.get("session_id") or "").strip()
     if not re.match(r"^%s$" % SESSION_ID, session):
         return None
-    return os.path.join(opencode_agent_plus_home(), "scratch", session)
+    return os.path.join(chat_home(), "scratch", session)
 
 
 def fixture_scratch_suffix(session_id):

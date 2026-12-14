@@ -26,6 +26,7 @@ const path = require('path');
 const fake = require('./fake-vscode');
 const { PYTHONS } = require('../../src/shared/python-runtime');
 const { supervisorsFolder } = require('../supervisors-folder');
+const ids = require('../../src/shared/source-ids');
 
 const { vscode } = fake.create();
 fake.install(vscode);
@@ -46,7 +47,7 @@ const HOOKS = path.join(ROOT, 'opencode-plugin', 'agent-work-plan', 'hooks');
 
 /* The supervisors, and the conversations they look after. */
 const OC_SUP = 'ses_0000000000SUPERVISOR001';
-const OC_KEY = `opencode-plus:${OC_SUP}`;
+const OC_KEY = `opencode:${OC_SUP}`;
 const CX_SUP = 'codex:0199d000-1111-7222-8333-444455556666';
 const CC_SUP = '11111111-0000-4000-8000-111111111111';
 const CX1 = 'codex:0199e000-1111-7222-8333-444455556666';
@@ -57,8 +58,8 @@ const TITLES = { [OC_KEY]: 'OpenCode supervisor', [CX_SUP]: 'Codex supervisor', 
 const CELLS = [
   { name: 'OpenCode supervisor of a Codex conversation', sup: OC_KEY, key: CX1, title: 'Port the parser', other: CC1 },
   { name: 'OpenCode supervisor of a Claude Code conversation', sup: OC_KEY, key: CC1, title: 'Review the tests', other: CX1 },
-  { name: 'Codex supervisor of an OpenCode conversation', sup: CX_SUP, key: `opencode-plus:${OC1}`, title: 'Docs pass', other: '' },
-  { name: 'Claude Code supervisor of an OpenCode conversation', sup: CC_SUP, key: `opencode-plus:${OC2}`, title: 'Fix CI', other: '' },
+  { name: 'Codex supervisor of an OpenCode conversation', sup: CX_SUP, key: `opencode:${OC1}`, title: 'Docs pass', other: '' },
+  { name: 'Claude Code supervisor of an OpenCode conversation', sup: CC_SUP, key: `opencode:${OC2}`, title: 'Fix CI', other: '' },
 ];
 const REPLIES = { [CX1]: 'The parser is ported.', [CC1]: 'Two tests were flaky; both are fixed.' };
 const TOOLS = { relay: 'supervise_relay', manage: 'supervise_manage', 'take-lead': 'supervise_take_lead', 'hand-over': 'supervise_hand_over' };
@@ -121,6 +122,8 @@ async function machine(t) {
   const relayDir = path.join(data, 'relay');
   const codexPlans = path.join(root, 'codex-plans');
   for (const d of [home, plans, codexPlans]) fs.mkdirSync(d, { recursive: true });
+  /* As at activation (src/host/source-id.js): the shared folder names the id the chat pages register OpenCode under. */
+  fs.writeFileSync(path.join(home, ids.FILE), JSON.stringify(ids.record(1)) + '\n');
   const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home, AGENT_TOWER_CHAT_HOME: root };
   const planOf = (key) => (split(key)[0] === 'codex' ? path.join(codexPlans, `${split(key)[1]}.json`) : path.join(plans, `${split(key)[1]}.json`));
 
@@ -163,7 +166,7 @@ async function machine(t) {
   const sessionsOf = (id) => [...new Set([CX_SUP, CC_SUP, ...CELLS.map((c) => c.key)].filter((k) => split(k)[0] === id).map((k) => split(k)[1]))];
   const cc = standIn('claude-code', 'Claude Code Plus', sessionsOf('claude-code'));
   const codex = standIn('codex', 'Codex Plus', sessionsOf('codex'));
-  const sources = { 'opencode-plus': oc.source, 'claude-code': cc.source, codex: codex.source };
+  const sources = { 'opencode': oc.source, 'claude-code': cc.source, codex: codex.source };
   const registry = { get: (id) => sources[id] || null };
   const confirmRequest = confirm.create({ registry, trusted: () => true, closing: () => false, verifyMs: 5000 });
   let n = 0;
@@ -273,7 +276,7 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
     await m.convs[OC_SUP].send('Keep an eye on them.');
     const before = m.manager.snapshot(OC_SUP).lastUserAt;
     const text = `Supervisor notice from Claude Code Plus, not a message from the user: "${c.title}" is waiting for you.`;
-    const got = await m.deliver({ sourceId: 'opencode-plus', sessionId: OC_SUP, text });
+    const got = await m.deliver({ sourceId: 'opencode', sessionId: OC_SUP, text });
     const s = m.manager.snapshot(OC_SUP);
     assert.deepEqual([got.outcome, m.convs[OC_SUP].sent.slice(-1), s.lastUserAt, s.lastTurnByUser, vm.head(vm.reduceAll(m.convs[OC_SUP].events)).byMessage],
       ['submitted', [text], before, false, true]);
@@ -295,8 +298,8 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
       : "Sent: it was typed into the conversation's message input and sent as the user's message.", `Not sent: ${NO_RECORD}`, `Not sent: ${NO_RECORD}`]);
     assert.deepEqual(m.taker.checked.map((x) => [x.how, x.yes]), [['confirmRequest', false], ['confirmRequest', true], ['confirmRequest', false], ['confirmRequest', false]]);
     assert.deepEqual(typed, [[split(c.key)[1], `Sent by the supervisor "OpenCode supervisor" (${OC_KEY}) for the user:\n${said}`]],
-      'passed on once, its first line naming the supervisor by its opencode-plus key');
-    assert.deepEqual(supervisorLine.senderOf(typed[0][1]), { key: OC_KEY, title: 'OpenCode supervisor', sourceId: 'opencode-plus', sessionId: OC_SUP });
+      'passed on once, its first line naming the supervisor by its opencode key');
+    assert.deepEqual(supervisorLine.senderOf(typed[0][1]), { key: OC_KEY, title: 'OpenCode supervisor', sourceId: 'opencode', sessionId: OC_SUP });
   });
 
   test(`${c.name}: a call more than 5 minutes old confirms nothing`, { skip: SKIP }, async (t) => {
@@ -336,7 +339,7 @@ for (const c of CELLS.filter((x) => x.sup !== OC_KEY)) {
   const [supSource, supSession] = split(c.sup);
   const via = supSource === 'claude-code' ? 'command' : 'tool';
 
-  test(`${c.name}: its hand-off reaches the ${supSource === 'codex' ? 'Codex' : 'Claude Code'} supervisor through deliver(), named by its opencode-plus key`, { skip: SKIP }, async (t) => {
+  test(`${c.name}: its hand-off reaches the ${supSource === 'codex' ? 'Codex' : 'Claude Code'} supervisor through deliver(), named by its opencode key`, { skip: SKIP }, async (t) => {
     const m = await machine(t);
     m.stewards.refresh();
     assert.deepEqual(readLead(m.plans, sid), { sourceId: supSource, sessionId: supSession, title: TITLES[c.sup], open: true }, 'the lead beside its plan');
@@ -379,7 +382,7 @@ for (const c of CELLS.filter((x) => x.sup !== OC_KEY)) {
   test(`${c.name}: the supervisor's supervise_manage take is carried out, and this extension then names that supervisor as the lead`, { skip: SKIP }, async (t) => {
     const m = await machine(t);
     const other = Object.keys(m.convs).find((k) => k !== sid && k !== OC_SUP);
-    const otherKey = `opencode-plus:${other}`;
+    const otherKey = `opencode:${other}`;
     m.table.stewards[c.sup].names[otherKey] = 'The other one';
     const stand = supSource === 'codex' ? m.codex : m.cc;
     stand.called(supSession, 'supervise_manage', { op: 'take', key: 'The other one' });

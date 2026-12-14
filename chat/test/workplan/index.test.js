@@ -104,7 +104,7 @@ test('configFor gives OpenCode 1 a file URL of the plugin and nothing else', () 
 
 test('pluginEnv names the scripts folder, the home folder and the extension\'s source id', () => {
   assert.deepEqual(workplan.pluginEnv({ hooksDir: '/h/hooks', home: '/h' }),
-    { AGENT_TOWER_CHAT_HOOKS_DIR: '/h/hooks', AGENT_TOWER_CHAT_HOME: '/h', AGENT_TOWER_OPENCODE_ID: 'opencode-plus' });
+    { AGENT_TOWER_CHAT_HOOKS_DIR: '/h/hooks', AGENT_TOWER_CHAT_HOME: '/h', AGENT_TOWER_OPENCODE_ID: 'opencode' });
   const env = workplan.pluginEnv();
   assert.equal(env.AGENT_TOWER_CHAT_HOOKS_DIR, workplan.scriptsDir());
   assert.equal(env.AGENT_TOWER_CHAT_HOME, require('../../src/paths').root());

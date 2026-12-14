@@ -3,7 +3,7 @@
 # All rights reserved.
 # Source: vscode-agent-tower shared/plugin/opencode/plan_agent.py; sync-shared.js copies it, so edit it there.
 
-"""The OpenCode side of the work plan hooks, run by the OpenCode Agent Plus extension's plugin: where the plans are, how
+"""The OpenCode side of the work plan hooks, run by the Agent Tower extension's plugin: where the plans are, how
 the plugin's turn record is read, and what the model is told to change rows with. plan_common.py imports this module,
 which imports nothing from the plugin.
 
@@ -18,7 +18,7 @@ it is about, one JSON object per line, in the shape fixture_* below write.
   {"type": "usage", "timestamp": TIME, "tokens": N, "window": N}
 
 The model changes rows with the plugin's set_row, add_row, set_summary and set_status tools on OpenCode 2, and with the
-row command from a shell where the plugin cannot add tools. The plugin says which in OPENCODE_AGENT_PLUS_PLAN_TOOLS
+row command from a shell where the plugin cannot add tools. The plugin says which in AGENT_TOWER_CHAT_PLAN_TOOLS
 ("tools" or "shell").
 """
 import json
@@ -28,22 +28,22 @@ import re
 import source_ids
 
 AGENT = "OpenCode"
-SETTING_PREFIX = "opencodeAgentPlus"
+SETTING_PREFIX = "agentTower.chat"
 # The id its VS Code extension registers its conversations under in Agent Tower (messaging.py names the sender with it):
 # "opencode" or the earlier "opencode-plus".
 SOURCE_ID = source_ids.opencode_id()
 
 
-def opencode_agent_plus_home():
-    """The extension's folder (paths.root() there): OPENCODE_AGENT_PLUS_HOME, else ~/.opencode-agent-plus. The plugin
-    runs these scripts with the extension's OPENCODE_AGENT_PLUS_HOME in their environment."""
-    return os.environ.get("OPENCODE_AGENT_PLUS_HOME") or os.path.join(os.path.expanduser("~"), ".opencode-agent-plus")
+def chat_home():
+    """The extension's folder (paths.root() there): AGENT_TOWER_CHAT_HOME, else ~/.agent-tower-chat. The plugin
+    runs these scripts with the extension's AGENT_TOWER_CHAT_HOME in their environment."""
+    return os.environ.get("AGENT_TOWER_CHAT_HOME") or os.path.join(os.path.expanduser("~"), ".agent-tower-chat")
 
 
 # The folder for a caller started without one as its first argument: the extension's own plans folder
 # (paths.plansDir() there).
 DATA_ENV = ()
-FALLBACK = os.path.join(opencode_agent_plus_home(), "plans")
+FALLBACK = os.path.join(chat_home(), "plans")
 
 EXTRA_DEFAULTS = {}
 
@@ -61,7 +61,7 @@ TURN_FIELD = "turn_id"
 SELF_ENV = ""
 NO_GROUPING = "OpenCode keeps its sessions in a database, so there is no transcript path to group by"
 
-TOOLS = os.environ.get("OPENCODE_AGENT_PLUS_PLAN_TOOLS", "tools") != "shell"
+TOOLS = os.environ.get("AGENT_TOWER_CHAT_PLAN_TOOLS", "tools") != "shell"
 PLAN_TOOLS = ("set_row", "add_row", "set_summary", "set_status")
 
 
@@ -275,14 +275,14 @@ def in_panel(payload):
 
 
 def scratch_dir(payload):
-    """The conversation's own folder: <OPENCODE_AGENT_PLUS_HOME, else ~/.opencode-agent-plus>/scratch/<session id>/,
+    """The conversation's own folder: <AGENT_TOWER_CHAT_HOME, else ~/.agent-tower-chat>/scratch/<session id>/,
     outside the user's workspace and on the machine OpenCode runs on, which is where the extension reads a reply's
     images. None unless the session id has OpenCode's shape, which keeps a name such as ../x from pointing outside the
     folder."""
     session = str(payload.get("session_id") or "").strip()
     if not re.match(r"^%s$" % SESSION_ID, session):
         return None
-    return os.path.join(opencode_agent_plus_home(), "scratch", session)
+    return os.path.join(chat_home(), "scratch", session)
 
 
 def fixture_scratch_suffix(session_id):

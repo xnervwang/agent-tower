@@ -3,8 +3,8 @@
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
 
-"""Lists the conversations this one can message, or sends one a message, through Agent Tower, for the OpenCode Agent
-Plus plugin's list_conversations and message_conversation tools.
+"""Lists the conversations this one can message, or sends one a message, through Agent Tower, for the OpenCode
+plugin's list_conversations and message_conversation tools.
 
     message-tool.py < {"kind": "list" | "send", "session": "<session id>", "to": "<key>", "text": "<message>"}
 

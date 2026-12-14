@@ -91,8 +91,8 @@ TITLE_HINT = ("Rename this conversation with the retitle skill when its title is
 
 def managed(path, payload):
     """Whether a lead supervisor manages this conversation: by the supervisors' table where the plugin has
-    steward_table.py, otherwise by the <session id>.steward.json an extension keeps beside the plan (OpenCode Agent Plus
-    writes one naming the lead). For Claude Code the table is in the plan's folder; another agent's plugin, which has
+    steward_table.py, otherwise by the <session id>.steward.json an extension keeps beside the plan (the chat pages
+    write one for an OpenCode conversation, naming the lead). For Claude Code the table is in the plan's folder; another agent's plugin, which has
     steward_table.py for its supervisor tools, reads Claude Code Plus's table under its own key and then the
     .steward.json. False when neither names a lead or neither can be read."""
     import plan_agent

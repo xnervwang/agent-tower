@@ -44,7 +44,7 @@ function make(manager, more = {}) {
 test('identity members', () => {
   const { source } = make(fakeManager());
   assert.strictEqual(source.protocol, 1);
-  assert.strictEqual(source.id, 'opencode-plus');
+  assert.strictEqual(source.id, 'opencode');
   assert.strictEqual(source.label, 'OpenCode');
   assert.strictEqual(source.extensionId, 'xnervwang.agent-tower');
   assert.deepStrictEqual(source.features, ['shows', 'shownIn', 'openHere']);

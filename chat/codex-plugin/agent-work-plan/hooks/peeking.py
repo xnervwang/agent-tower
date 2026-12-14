@@ -4,7 +4,7 @@
 # Source: vscode-agent-tower shared/plugin/hooks/peeking.py; sync-shared.js copies it, so edit it there.
 
 """A supervisor's look at one conversation (Agent Tower's docs/protocol.md, "Shared functions"), for a supervisor of any
-agent: steward-peek.py prints what peek() gives, and the supervise_peek tool of Codex Plus and OpenCode Agent Plus
+agent: steward-peek.py prints what peek() gives, and the supervise_peek tool of the Codex and OpenCode plugins
 returns it.
 
 peek(caller, key) gives the conversation's title and who set it, from the title record beside its plan

@@ -4,48 +4,26 @@
 
 'use strict';
 /*
- * This extension registers its conversations under one of two source ids in Agent Tower (Agent Tower's docs/protocol.md,
- * "Source ids"). The id 'opencode-plus' comes from this extension's earlier name.
+ * The chat pages register their OpenCode conversations under the source id 'opencode' (docs/protocol.md, "Source ids").
+ * Conversations recorded earlier carry 'opencode-plus', OpenCode's earlier id; the readers in src/shared/source-ids.js
+ * treat the two as one source.
  *
- * decide() runs once at activation, before this extension registers under the chosen id and before OpenCode starts with
- * that id in its environment. It picks 'opencode' if Agent Tower is installed and enabled in this extension host and
- * declares agentTower.sourceIds of at least 2 in its package.json. Claude Code Plus and Codex Plus must each make the
- * same declaration if installed. Otherwise the id stays 'opencode-plus'.
+ * decide() runs once at activation, before the source registers and before OpenCode starts. It writes 'opencode' to
+ * source-ids.json in the shared folder unless the file already names it: readers in other processes take the id in use
+ * from that file, and use the earlier id while it is missing.
  *
- * With 'opencode', decide() also writes it to source-ids.json in the shared folder, unless the file already names
- * 'opencode'. Readers outside this window read the id in use from that file.
- *
- * current() returns the chosen id. Processes started by this extension get the id in AGENT_TOWER_OPENCODE_ID through
- * pluginEnv() in src/workplan/index.js. They use it in preference to source-ids.json.
+ * current() returns the id. Processes started by this extension get it in AGENT_TOWER_OPENCODE_ID through pluginEnv()
+ * in src/workplan/index.js. They use it in preference to source-ids.json.
  */
 const fs = require('fs');
 const path = require('path');
 const ids = require('../shared/source-ids');
 const { writeAtomic, sharedHome } = require('../shared/files');
 
-const CORE = 'xnervwang.agent-tower';
-const READERS = [CORE, 'xnervwang.claude-code-plus', 'xnervwang.codex-plus'];
 const ENV = 'AGENT_TOWER_OPENCODE_ID';
 
-let picked = '';
-
-function holdingBack(extensions) {
-  const out = [];
-  for (const id of READERS) {
-    let ext = null;
-    try { ext = extensions.getExtension(id); } catch (_) { ext = null; }
-    if (!ext) { if (id === CORE) out.push(id); continue; }
-    let pkg = null;
-    try { pkg = ext.packageJSON; } catch (_) { pkg = null; }
-    if (!ids.readsBoth(pkg && pkg.agentTower)) out.push(id);
-  }
-  return out;
-}
-
-function decide(extensions, { log = () => {}, now = Date.now } = {}) {
-  const waitsOn = holdingBack(extensions);
-  picked = waitsOn.length ? ids.OPENCODE_EARLIER : ids.OPENCODE;
-  if (!waitsOn.length && ids.opencodeId() !== ids.OPENCODE) {
+function decide({ log = () => {}, now = Date.now } = {}) {
+  if (ids.opencodeId() !== ids.OPENCODE) {
     try {
       fs.mkdirSync(sharedHome(), { recursive: true });
       writeAtomic(path.join(sharedHome(), ids.FILE), JSON.stringify(ids.record(now())) + '\n');
@@ -53,10 +31,10 @@ function decide(extensions, { log = () => {}, now = Date.now } = {}) {
       log(`source id: writing ${ids.FILE}: ${(e && e.message) || e}`);
     }
   }
-  return { id: picked, waitsOn };
+  return ids.OPENCODE;
 }
 
-const current = () => picked || ids.OPENCODE_EARLIER;
+const current = () => ids.OPENCODE;
 /** Whether `key` is "<one of OpenCode's ids>:<session id>"; gives the session id, or ''. */
 const sessionOfKey = (key) => {
   if (typeof key !== 'string') return '';
@@ -64,4 +42,4 @@ const sessionOfKey = (key) => {
   return i > 0 && ids.isOpencode(key.slice(0, i)) && i < key.length - 1 ? key.slice(i + 1) : '';
 };
 
-module.exports = { decide, current, sessionOfKey, holdingBack, READERS, ENV, reset: () => { picked = ''; } };
+module.exports = { decide, current, sessionOfKey, ENV };

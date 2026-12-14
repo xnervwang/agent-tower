@@ -39,7 +39,7 @@ const NO_PROXY_TO = 'http://127.0.0.1:9';
    VS Code, ELECTRON_RUN_AS_NODE would start the test VS Code as plain Node and VSCODE_IPC_HOOK_CLI would send its
    installs to the outer one, so both go, and so does LD_LIBRARY_PATH: VS Code brings its own libraries.
    AGENT_TOWER_CHAT_TEST_CONTROL has the chat pages hand ui.js their test handle (exports.chat), through which they give
-   up their OpenCode source for the stand-in of OpenCode Agent Plus. Claude Code's and Codex's folders follow HOME too:
+   up their OpenCode source for the stand-in one. Claude Code's and Codex's folders follow HOME too:
    CLAUDE_CONFIG_DIR goes and CODEX_HOME is set, so that a window that registers a plugin, or a codex on PATH, writes
    into the temporary root and not into the folders of the user running this. */
 function cleanEnv(root, extra = {}) {

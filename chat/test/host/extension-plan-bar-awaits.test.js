@@ -43,7 +43,7 @@ const core = {
   features: ['planSummary'],
   sources: [],
   registerSource(s) { core.sources.push(s); return { accepted: true, code: '', reason: '', registration: { dispose() {} } }; },
-  planSummary: (sourceId, sessionId) => (sourceId === 'opencode-plus' && sessionId ? summaryFor() : null),
+  planSummary: (sourceId, sessionId) => (sourceId === 'opencode' && sessionId ? summaryFor() : null),
   onDidChangePlanSummary(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
 };
 
@@ -91,9 +91,9 @@ test('the page is sent what each waiting row waits for, and clicking it runs Age
   assert.ok(await until(() => ran().length >= 3), `three commands ran: ${JSON.stringify(ran())}`);
   await new Promise((r) => setTimeout(r, 100));
   assert.deepStrictEqual(ran(), [
-    ['agentTower.showWorkPlanOf', { sourceId: 'opencode-plus', sessionId: id, row: '1' }],
+    ['agentTower.showWorkPlanOf', { sourceId: 'opencode', sessionId: id, row: '1' }],
     ['agentTower.openConversation', { sourceId: 'claude-code', sessionId: CLAUDE_ID, title: 'Keeps a brief' }],
-    ['agentTower.showWorkPlanOf', { sourceId: 'opencode-plus', sessionId: id }],
+    ['agentTower.showWorkPlanOf', { sourceId: 'opencode', sessionId: id }],
   ], 'three commands, in order; the conversation with a malformed source id runs none');
 
   panel.dispose();

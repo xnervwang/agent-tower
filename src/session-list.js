@@ -59,8 +59,8 @@ const CLOSED_KEEP = 50;
 /* { where }: the half of the New bar picked last, 'tab' or 'sidebar'. */
 const LAST_NEW_KEY = 'agentTower.sessions.lastNew';
 /* The agent the New bar starts with when none is picked in its menu: the first of these that is registered and can
-   start conversations, then any other source that can, in the registry's order. The ids are those Claude Code Plus,
-   Codex Plus and OpenCode Agent Plus register. */
+   start conversations, then any other source that can, in the registry's order. The ids are the agents'
+   source ids. */
 const NEW_ORDER = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];
 /* Sources whose conversations the chat pages can also open. */
 const CHAT_SOURCES = ['claude-code', 'codex'];
@@ -262,8 +262,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const gone = [...was.here].filter((k) => !next.here.has(k) && !tellsClosings(JSON.parse(k)[0]));
     remember(gone, (k) => was.where.get(k));
   }
-  /* An entry kept before OpenCode Agent Plus moved to its new id carries the other id; it is read with the one this
-     window's source registered. */
+  /* An entry kept before OpenCode's conversations moved to the new source id carries the earlier one; it is read with the
+     one this window's source registered. */
   const rekey = (k) => { try { const [s, id] = JSON.parse(k); return keyOf(localId(s), id); } catch (_) { return k; } };
   const closedList = () => ((host.memento && host.memento.get(CLOSED_KEY)) || []).filter((c) => c && typeof c.k === 'string')
     .map((c) => Object.assign({}, c, { k: rekey(c.k) }));

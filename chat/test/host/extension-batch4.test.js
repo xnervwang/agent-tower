@@ -56,19 +56,19 @@ test('through extension.js: a chat page\'s links to other conversations, and del
   await settle(80);
   const sent = panel.webview.posted.filter((m) => m.type === 'conversations').pop();
   assert.ok(sent, 'a conversations message');
-  assert.deepStrictEqual(sent.self, { sourceId: 'opencode-plus', sessionId: a });
+  assert.deepStrictEqual(sent.self, { sourceId: 'opencode', sessionId: a });
   assert.deepStrictEqual(sent.list.map((c) => c.sessionId).sort(), [a, b].sort());
-  assert.ok(sent.list.every((c) => c.sourceId === 'opencode-plus' && c.label === 'OpenCode'));
+  assert.ok(sent.list.every((c) => c.sourceId === 'opencode' && c.label === 'OpenCode'));
   assert.deepStrictEqual(api.test.links().map((c) => c.sessionId).sort(), [a, b].sort());
 
   /* A click on a conversation no other window holds opens it in this window. */
   const before = opened.length;
-  panel.fromPage({ type: 'openConversation', sourceId: 'opencode-plus', sessionId: b });
+  panel.fromPage({ type: 'openConversation', sourceId: 'opencode', sessionId: b });
   await settle();
   assert.deepStrictEqual(opened.slice(before).map(idOf), [b]);
   /* One open here comes to the front. */
   const shown = panel.revealed;
-  panel.fromPage({ type: 'openConversation', sourceId: 'opencode-plus', sessionId: a });
+  panel.fromPage({ type: 'openConversation', sourceId: 'opencode', sessionId: a });
   await settle();
   assert.strictEqual(panel.revealed, shown + 1);
 

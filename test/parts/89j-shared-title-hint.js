@@ -108,7 +108,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     }
   }
 
-  /* OpenCode Agent Plus has no supervisors' table beside its hooks; it keeps <session id>.steward.json beside the plan,
+  /* The OpenCode plugin has no supervisors' table beside its hooks; the chat pages keep <session id>.steward.json beside the plan,
      naming the lead, or a null lead while only observers watch. */
   const hooks = path.join(tmp('hint-hooks-opencode'), 'hooks');
   fs.mkdirSync(hooks, { recursive: true });

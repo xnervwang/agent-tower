@@ -9,7 +9,7 @@ const { boot } = require('../boot');
 
 const NATIVE = 'claude-code-send-message';
 const VIA = { 'claude-code': 'command', codex: 'tool', 'opencode-plus': 'tool' };
-const LABEL = { 'claude-code': 'Claude Code', codex: 'Codex', 'opencode-plus': 'OpenCode Agent Plus', old: 'Old Plus' };
+const LABEL = { 'claude-code': 'Claude Code', codex: 'Codex', 'opencode-plus': 'OpenCode', old: 'Old Plus' };
 const TITLE = { 'claude-code:cc-1': 'Claude one', 'claude-code:cc-2': "Claude 'two'", 'claude-code:cc-quiet': 'Claude quiet',
   'codex:cx-1': 'Codex one', 'codex:cx-2': 'Codex two', 'opencode-plus:ses_oc1': 'OpenCode one', 'opencode-plus:ses_oc2': 'OpenCode two' };
 const BUSY = 'it is waiting for approval of bash in its window';
@@ -215,11 +215,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const dir = path.join(b.home, attention.ATTENTION_DIR);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'elsewhere-0a1b2c3d.json'), JSON.stringify({ format: 1, at: Date.now(), front: [], settled: [],
-      items: [{ sourceId: 'opencode-plus', sessionId: 'ses_far', source: 'OpenCode Agent Plus', title: 'OpenCode far away', activity: 'working', here: true,
+      items: [{ sourceId: 'opencode-plus', sessionId: 'ses_far', source: 'OpenCode', title: 'OpenCode far away', activity: 'working', here: true,
         lastActiveAt: Date.now(), lastUserAt: EARLY }] }));
     const far = [];
     const elsewhere = (features) => {
-      const s = Object.assign({ protocol: 1, id: 'opencode-plus', label: 'OpenCode Agent Plus', canDeliver: (sid) => sid === 'ses_far',
+      const s = Object.assign({ protocol: 1, id: 'opencode-plus', label: 'OpenCode', canDeliver: (sid) => sid === 'ses_far',
         deliverAnswer: async (sid, text) => { far.push([sid, text]); return { outcome: 'submitted' }; } }, features ? { features } : {});
       const via = answers.throughSources((id) => (id === 'opencode-plus' ? s : null));
       const courier = new answers.Courier({ dir: path.join(b.home, 'answers'), canShow: via.canShow, hand: via.hand, finish: () => {} });
@@ -232,7 +232,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const r1 = await send(b, t, 'claude-code:cc-1', 'opencode-plus:ses_far', 'Across windows, from Claude Code.');
     const r2 = await send(b, t, 'codex:cx-1', 'opencode-plus:ses_far', 'Across windows, from Codex.');
     eq([row, pick(r1), pick(r2), far],
-      [['opencode-plus:ses_far', 'OpenCode Agent Plus', 'agent-tower', '', ''], ['submitted', '', 'opencode-plus:ses_far', 'OpenCode far away', 1, 5],
+      [['opencode-plus:ses_far', 'OpenCode', 'agent-tower', '', ''], ['submitted', '', 'opencode-plus:ses_far', 'OpenCode far away', 1, 5],
         ['submitted', '', 'opencode-plus:ses_far', 'OpenCode far away', 1, 5],
         [['ses_far', first('claude-code:cc-1', 'Across windows, from Claude Code.')], ['ses_far', first('codex:cx-1', 'Across windows, from Codex.')]]],
       'a conversation of an agent whose extension is only in another window is listed from that window\'s report, on Agent Tower\'s channel, and from Claude Code and from Codex '
@@ -240,7 +240,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     w.dispose();
     w = elsewhere(null);
     const r3 = await send(b, t, 'claude-code:cc-1', 'opencode-plus:ses_far', 'To an older extension there.');
-    eq([r3 && r3.outcome, !!r3 && /^OpenCode Agent Plus in the window that has it open does not take messages from other conversations/.test(r3.reason), r3 && r3.count,
+    eq([r3 && r3.outcome, !!r3 && /^OpenCode in the window that has it open does not take messages from other conversations/.test(r3.reason), r3 && r3.count,
       pairOf(b.home, 'claude-code:cc-1', 'opencode-plus:ses_far'), far.length],
     ['notReceived', true, 1, 1, 2], 'when the window that has it open runs an extension that does not list \'messages\', nothing is typed, the answer says why and the count is given back');
     w.dispose();

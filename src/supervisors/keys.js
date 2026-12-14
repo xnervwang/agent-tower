@@ -21,8 +21,8 @@
  * messages to.
  *
  * OpenCode has two source ids (src/source-ids.js). Every key built or read here carries the one in use, so a
- * conversation keyed with the other compares equal to it, and what is written follows the id OpenCode Agent Plus
- * registers. A file named after a key may still have the other id's name (fileNamesOf).
+ * conversation keyed with the other compares equal to it, and what is written follows the id the chat pages
+ * register. A file named after a key may still have the other id's name (fileNamesOf).
  */
 const path = require('path');
 const sourceIds = require('../source-ids');
@@ -31,13 +31,13 @@ const sourceIds = require('../source-ids');
 const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CLAUDE = 'claude-code';
-/* The session id may be anything OpenCode Agent Plus accepts in a conversation's URI (sessionOfUri in its
-   src/host/agenttower-source.js); Agent Tower's docs/protocol.md, "Conversation keys and the supervisors' table", has the
+/* The session id may be anything the chat pages accept in a conversation's URI (sessionOfUri in
+   chat/src/host/agenttower-source.js); Agent Tower's docs/protocol.md, "Conversation keys and the supervisors' table", has the
    same pattern. */
 const KEY = /^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$/;
 const OTHER_SOURCES = ['codex', ...sourceIds.OPENCODE_IDS];
 /* Source names for a conversation that Agent Tower lists without a label. */
-const LABELS = Object.assign({ codex: 'Codex' }, ...sourceIds.OPENCODE_IDS.map((id) => ({ [id]: 'OpenCode Agent Plus' })));
+const LABELS = Object.assign({ codex: 'Codex' }, ...sourceIds.OPENCODE_IDS.map((id) => ({ [id]: 'OpenCode' })));
 
 function keyOf(sourceId, sessionId) {
   const id = String(sessionId || '');

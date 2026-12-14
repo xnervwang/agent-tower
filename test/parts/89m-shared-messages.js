@@ -168,7 +168,7 @@ cases = [
   {'outcome': 'listed', 'max': 5, 'conversations': [
      {'key': 'codex:a', 'title': 'Alpha', 'agent': 'Codex', 'open': True, 'channel': 'agent-tower'},
      {'key': 'claude-code:b', 'title': 'Beta', 'agent': 'Claude Code', 'open': True, 'channel': 'claude-code-send-message', 'instruction': 'Send it with SendMessage to "Beta".'},
-     {'key': 'opencode-plus:c', 'title': 'Gamma', 'agent': 'OpenCode Agent Plus', 'open': False, 'channel': 'agent-tower'},
+     {'key': 'opencode-plus:c', 'title': 'Gamma', 'agent': 'OpenCode', 'open': False, 'channel': 'agent-tower'},
      {'key': 'old:d', 'title': 'Delta', 'agent': 'Old Plus', 'channel': '', 'reason': "Old Plus's extension does not take messages"}]},
   {'outcome': 'listed', 'conversations': []},
   {'outcome': 'submitted', 'to': 'codex:a', 'title': 'Alpha', 'count': 2, 'max': 5},
@@ -185,7 +185,7 @@ print(json.dumps([M.describe(c, how) for c in cases]))`);
       'Other conversations on this machine (4):\n'
         + '- "Alpha" (codex:a), Codex, open in a VS Code window: send with message.py send --to codex:a\n'
         + '- "Beta" (claude-code:b), Claude Code: Send it with SendMessage to "Beta".\n'
-        + '- "Gamma" (opencode-plus:c), OpenCode Agent Plus, not seen open in a VS Code window, so a message may not reach it: send with message.py send --to opencode-plus:c\n'
+        + '- "Gamma" (opencode-plus:c), OpenCode, not seen open in a VS Code window, so a message may not reach it: send with message.py send --to opencode-plus:c\n'
         + '- "Delta" (old:d), Old Plus: cannot be messaged (Old Plus\'s extension does not take messages)\n'
         + '\nTwo conversations may send each other at most 5 messages in a row; the count starts again when the user writes in either.',
       'No other conversation on this machine can be messaged now.',
@@ -314,7 +314,7 @@ print(json.dumps([M.read_pairs(sys.argv[1])['max'], [p['n'] for p in M.read_pair
     const cc = [working(CC, 'Claude sender'), working(PEER, 'Claude peer')], cx = [working(CX, 'Codex thread')], oc = [working(OC, 'OpenCode session')];
     b.api.registerSource(agentOf('claude-code', 'Claude Code', () => cc, claudeChannel, typed, asked));
     b.api.registerSource(agentOf('codex', 'Codex', () => cx, { generic: true, channels: [] }, typed, asked));
-    b.api.registerSource(agentOf('opencode-plus', 'OpenCode Agent Plus', () => oc, { generic: true, channels: [] }, typed, asked));
+    b.api.registerSource(agentOf('opencode-plus', 'OpenCode', () => oc, { generic: true, channels: [] }, typed, asked));
     await wait(150);
     const SEND = `
 import json

@@ -24,9 +24,9 @@ const HEAD = 'Supervisor notice from Agent Tower, not a message from the user. C
 const TAIL = '\nFor each of these: if a command can tell when the wait is over, ask the conversation to start one background command that exits then. If none can, ask it to check once now. If the row waits for a person to act, leave it.'
   + '\nRead one with the supervisor skill\'s steward-peek.py only if you need its latest reply. If none of it needs the user, reply with exactly [[quiet]] or a single dash.';
 
-const FIRST_A = `- "Two" (opencode-plus:${A}) has been idle for 31 minutes, since 09:00 UTC, and row 2 of its plan, "Wait for the nightly build", `
+const FIRST_A = `- "Two" (opencode:${A}) has been idle for 31 minutes, since 09:00 UTC, and row 2 of its plan, "Wait for the nightly build", `
   + 'waits on the build: "CI run on main". No background command, subagent, opencode run or detached command of its own is running to wake it.';
-const again = (h, since = '09:00', last = false) => `- "Two" (opencode-plus:${A}) is still idle, since ${since} UTC, and row 2 "Wait for the nightly build" still waits `
+const again = (h, since = '09:00', last = false) => `- "Two" (opencode:${A}) is still idle, since ${since} UTC, and row 2 "Wait for the nightly build" still waits `
   + `on the build, with nothing of its own running to wake it. You were told ${h} ago.${last ? ' This is the last notice about this row.' : ''}`;
 
 function harness({ platform = 'linux', sees = true, outcome = 'submitted' } = {}) {
@@ -247,7 +247,7 @@ test('another lead starts from the first notice; rows of several conversations o
     const lines = h.sent[0].text.slice(HEAD.length, -TAIL.length).split('\n');
     assert.strictEqual(lines.length, 3);
     assert.strictEqual(lines[0], FIRST_A);
-    const three = `- "Three" (opencode-plus:${B}) has been idle for 31 minutes, since 09:00 UTC, and `;
+    const three = `- "Three" (opencode:${B}) has been idle for 31 minutes, since 09:00 UTC, and `;
     assert.ok(lines[1].startsWith(three + 'row 1 of its plan, "Wait for the nightly build", waits on someone else. No background'), lines[1]);
     assert.ok(lines[2].startsWith(three + 'row 2 of its plan, "Ask", waits on something outside the conversation. No background'), lines[2]);
     h.lead(A, OTHER_LEAD);
@@ -266,7 +266,7 @@ test('only conversations shown here are checked, and one without a title is name
     const u = h.make({ ids: () => [A] });
     await u.check(T0 + 31 * MIN);
     assert.strictEqual(h.sent.length, 1);
-    assert.ok(h.sent[0].text.includes(`- a conversation (opencode-plus:${A}) has been idle`));
+    assert.ok(h.sent[0].text.includes(`- a conversation (opencode:${A}) has been idle`));
     assert.ok(!h.sent[0].text.includes(B));
     assert.strictEqual(h.record(B), null);
     assert.strictEqual(u.forget(A), true, 'a deleted conversation\'s record goes');

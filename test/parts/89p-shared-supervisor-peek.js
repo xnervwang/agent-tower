@@ -243,7 +243,7 @@ print(json.dumps([both, calls, [messaging.last_user_at(k, home) for k in keys]])
         + 'From here you pass on messages and renames only; closing, opening and resuming a conversation are left to supervisors in Claude Code. While one of these '
         + 'conversations outside Claude Code waits at a prompt for tool approval or an answer to a question, no message reaches it. Ask the user to answer that prompt '
         + 'in that window; nobody else can.', true],
-    'an OpenCode supervisor gets its list in full, and a changed skill is noticed where OpenCode Agent Plus keeps it, one folder above the hooks');
+    'an OpenCode supervisor gets its list in full, and a changed skill is noticed where the OpenCode plugin keeps it, one folder above the hooks');
 
     const keyed = run('claude', 'steward.py', ['--key', LEAD]);
     fs.unlinkSync(path.join(data, `${LEAD}.steward-seen`));

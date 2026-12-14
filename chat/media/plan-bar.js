@@ -4,8 +4,7 @@
 // Source: vscode-agent-tower shared/page/plan-bar.js; sync-shared.js copies it, so edit it there.
 
 /*
- * The plan bar: one line above an agent's input box. Claude Code Plus draws it in Claude Code's panel, Codex Plus in the
- * Codex page and OpenCode Agent Plus in its chat page, each from the summary Agent Tower gives for the conversation
+ * The plan bar: one line above an agent's input box, drawn from the summary Agent Tower gives for the conversation
  * (planSummary in docs/protocol.md). Exported as one global, agentTowerPlanBar; under Node it is also a module, for the
  * tests. The source is ASCII and ES5, like the page scripts.
  *

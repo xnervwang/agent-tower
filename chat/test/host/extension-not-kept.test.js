@@ -26,7 +26,7 @@ const extension = require('../../index');
 const temporary = require('../../src/host/temporary');
 test.after(() => extension.deactivate());
 
-const SOURCE = 'opencode-plus';
+const SOURCE = 'opencode';
 const STILL = 'ses_neverkeptstilltemp01';
 const KEPT = 'ses_neverkeptkeptbefore1';
 const PLAIN = 'ses_neverkeptplainone001';

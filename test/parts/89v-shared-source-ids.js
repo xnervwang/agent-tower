@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * OpenCode's two source ids in the shared Python (shared/plugin/hooks/source_ids.py): "opencode-plus", the extension's
- * earlier name, and "opencode". Every reader treats them as one source and maps both to the id in use: the one
- * source-ids.json in the shared folder names, or AGENT_TOWER_OPENCODE_ID in a process OpenCode Agent Plus started.
+ * OpenCode's two source ids in the shared Python (shared/plugin/hooks/source_ids.py): "opencode-plus", OpenCode's
+ * earlier id, and "opencode". Every reader treats them as one source and maps both to the id in use: the one
+ * source-ids.json in the shared folder names, or AGENT_TOWER_OPENCODE_ID in a process the chat pages started.
  */
 const cp = require('child_process');
 const fs = require('fs');

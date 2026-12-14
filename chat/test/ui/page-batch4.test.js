@@ -76,8 +76,8 @@ test('the rail, the outline and Focus view are worked out again for a new row, a
   assert.match(PAGE, /if \(view\.focus \|\| focusMarked\) \{/);
 });
 
-const SELF = { sourceId: 'opencode-plus', sessionId: 'ses_selfselfselfselfselfself' };
-const opencodeRow = (sessionId, title = '', lastActiveAt = 1) => ({ sourceId: 'opencode-plus', label: 'Agent Tower', sessionId, title, lastActiveAt });
+const SELF = { sourceId: 'opencode', sessionId: 'ses_selfselfselfselfselfself' };
+const opencodeRow = (sessionId, title = '', lastActiveAt = 1) => ({ sourceId: 'opencode', label: 'Agent Tower', sessionId, title, lastActiveAt });
 
 test("Agent Tower's kit finds an OpenCode session id in a reply whole and as written, not inside a path or a file name", () => {
   const ix = kit.mentionIndex([opencodeRow('ses_df2751c45ffeo343ehNzaBtgRH'), opencodeRow('ses_other00000000000000000')], SELF);
@@ -136,14 +136,14 @@ test('a change to the list of conversations redraws only the replies that name o
   const drawn = (change, linked = {}) => Object.keys(replies).filter((k) => P.touchedBy(replies[k], linked[k], change));
 
   const added = P.conversationChanges(before, [...before, opencodeRow('ses_cccccccccccccccccccccccc', 'Look at the logs', 11)], titleOf);
-  assert.deepEqual([...added.keys], ['opencode-plus:ses_cccccccccccccccccccccccc']);
+  assert.deepEqual([...added.keys], ['opencode:ses_cccccccccccccccccccccccc']);
   assert.deepEqual(drawn(added), [], 'a conversation started elsewhere touches no reply that does not name it');
 
   const renamed = P.conversationChanges(before, [{ ...a, title: '👑 Rewrite the parser' }, b], titleOf);
   assert.deepEqual(renamed.words.sort(), ['refactor the parser', 'rewrite the parser', 'ses_aaaa']);
   assert.deepEqual(drawn(renamed), ['parser'], 'a rename redraws the reply that names the conversation by its old title');
   assert.deepEqual(drawn(P.conversationChanges(before, [a, { ...b, lastActiveAt: 20 }], titleOf)), ['notes'], 'and new activity redraws the reply that names it by id, to update the hover text');
-  assert.deepEqual(drawn(P.conversationChanges(before, [b], titleOf), { none: new Set(['opencode-plus:ses_aaaaaaaaaaaaaaaaaaaaaaaa']) }), ['parser', 'none'],
+  assert.deepEqual(drawn(P.conversationChanges(before, [b], titleOf), { none: new Set(['opencode:ses_aaaaaaaaaaaaaaaaaaaaaaaa']) }), ['parser', 'none'],
     'a conversation gone draws again the replies that link to it');
   assert.deepEqual(drawn(P.conversationChanges(before, before.map((c) => ({ ...c })), titleOf)), [], 'nothing changed, nothing drawn');
   assert.deepEqual(P.conversationChanges([], [opencodeRow('ses_dddddddddddddddddddddddd', 'x', 1)], titleOf).words, ['ses_dddd'], 'a title of one character is never linked');
@@ -184,7 +184,7 @@ function fakeLinks() {
   const fns = new Set();
   const opened = [];
   const links = {
-    now: { rev: 1, list: [{ sourceId: 'opencode-plus', sessionId: 'ses_a', title: 'A', cwd: '/w', lastActiveAt: 1 }] },
+    now: { rev: 1, list: [{ sourceId: 'opencode', sessionId: 'ses_a', title: 'A', cwd: '/w', lastActiveAt: 1 }] },
     current: () => links.now,
     onDidChange: (fn) => { fns.add(fn); return { dispose: () => fns.delete(fn) }; },
     open: async (sourceId, sessionId) => { opened.push([sourceId, sessionId]); },
@@ -209,7 +209,7 @@ test('the page gets the conversations it may link to when it loads and when they
   await settle();
   let sent = panel.posted.filter((m) => m.type === 'conversations');
   assert.equal(sent.length, 1);
-  assert.deepEqual(sent[0].self, { sourceId: 'opencode-plus', sessionId: 'ses_selfselfselfselfselfself' });
+  assert.deepEqual(sent[0].self, { sourceId: 'opencode', sessionId: 'ses_selfselfselfselfselfself' });
   assert.equal(sent[0].rev, 1);
   assert.deepEqual(sent[0].list.map((c) => c.sessionId), ['ses_a']);
   links.now = { rev: 2, list: [] };
@@ -228,7 +228,7 @@ test('a link clicked in the page opens that conversation through the extension; 
   panel.fromPage({ type: 'ready' });
   panel.fromPage({ type: 'openConversation', sourceId: 'claude-code', sessionId: '0f9e8d7c-1111-4222-8333-444455556666' });
   panel.fromPage({ type: 'openConversation', sourceId: '', sessionId: 'ses_a' });
-  panel.fromPage({ type: 'openConversation', sourceId: 'opencode-plus' });
+  panel.fromPage({ type: 'openConversation', sourceId: 'opencode' });
   await settle();
   assert.deepEqual(links.opened, [['claude-code', '0f9e8d7c-1111-4222-8333-444455556666']]);
   chat.dispose();
@@ -237,7 +237,7 @@ test('a link clicked in the page opens that conversation through the extension; 
 test('without links the page is sent no conversations and a click goes nowhere', async () => {
   const { panel, chat } = setup();
   panel.fromPage({ type: 'ready' });
-  panel.fromPage({ type: 'openConversation', sourceId: 'opencode-plus', sessionId: 'ses_a' });
+  panel.fromPage({ type: 'openConversation', sourceId: 'opencode', sessionId: 'ses_a' });
   await settle();
   assert.equal(panel.posted.filter((m) => m.type === 'conversations').length, 0);
   chat.dispose();

@@ -138,7 +138,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     listConversations: async () => [conv('ses-a', 'Sender \u{1F4E9}', { lastUserAt: 1000 }), conv('liar', 'Liar'), conv('slow', 'Slow')],
     canDeliver: () => true, deliverAnswer: async () => ({ outcome: 'submitted' }) }, over);
   let answer = { outcome: 'submitted' };
-  const sourceB = { protocol: 1, id: 'opencode-plus', label: 'OpenCode Agent Plus', features: ['messages'], messaging: { generic: true, channels: [] },
+  const sourceB = { protocol: 1, id: 'opencode-plus', label: 'OpenCode', features: ['messages'], messaging: { generic: true, channels: [] },
     listConversations: async () => [conv('ses_B1', 'Receiver "B"', { lastUserAt: 500 })],
     canDeliver: (id) => id === 'ses_B1', deliverAnswer: async (id, text) => { typed.push([id, text]); return answer; } };
   const sourceOld = { protocol: 1, id: 'old', label: 'Old Plus', listConversations: async () => [conv('o1', 'Old one')],
@@ -220,7 +220,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     byKey.get('claude-code:c2') && byKey.get('claude-code:c2').instruction, byKey.get('opencode-plus:ses_B1') && byKey.get('opencode-plus:ses_B1').channel,
     byKey.get('opencode-plus:ses_B1') && byKey.get('opencode-plus:ses_B1').agent, byKey.get('codex:ses-a') && byKey.get('codex:ses-a').open,
     byKey.get('old:o1') && byKey.get('old:o1').channel, list && list.max],
-  ['listed', false, CHANNEL, 'Send it with SendMessage to "name-c2".', 'agent-tower', 'OpenCode Agent Plus', true, '', 2],
+  ['listed', false, CHANNEL, 'Send it with SendMessage to "name-c2".', 'agent-tower', 'OpenCode', true, '', 2],
   'the list leaves out the sender and says for each conversation which agent it is, whether a window shows it, and how a message would go');
 
   /* Who takes a request. */

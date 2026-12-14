@@ -79,7 +79,7 @@ test("the badge's supervisor is found through stewardsOf() for the conversation 
   c.stewards = [{ sourceId: 'claude-code', sessionId: SUP, title: 'Fleet lead', open: true, lead: true }];
   const { l, opened } = makeLinks(c);
   assert.equal(await l.openSession(SUP.toUpperCase(), { from: A }), 'agentTower');
-  assert.deepEqual(c.asked, [['opencode-plus', A]]);
+  assert.deepEqual(c.asked, [['opencode', A]]);
   assert.deepEqual(opened.core, [{ sourceId: 'claude-code', sessionId: SUP, title: 'Fleet lead', cwd: '' }]);
 });
 
@@ -99,10 +99,10 @@ test("a supervisor the conversation no longer has is found in Agent Tower's list
 test("the badge opens the conversation of the agent the first line names, even when another agent has a conversation with the same id", async () => {
   const c = core();
   const id = 'ses_SupervisorOpen1';
-  c.stewards = [{ sourceId: 'codex', sessionId: id, title: 'Not it', open: true, lead: false }, { sourceId: 'opencode-plus', sessionId: id, title: 'OpenCode lead', open: true, lead: true }];
+  c.stewards = [{ sourceId: 'codex', sessionId: id, title: 'Not it', open: true, lead: false }, { sourceId: 'opencode', sessionId: id, title: 'OpenCode lead', open: true, lead: true }];
   const own = [{ id, title: 'OpenCode lead', cwd: '/w', lastActiveAt: 1 }];
   const { l, opened } = makeLinks(c, own);
-  assert.equal(await l.openSession(id, { from: A, sourceId: 'opencode-plus' }), 'here');
+  assert.equal(await l.openSession(id, { from: A, sourceId: 'opencode' }), 'here');
   assert.deepEqual(opened.own, [id]);
   assert.equal(await l.openSession(id, { from: A, sourceId: 'codex' }), 'agentTower');
   assert.deepEqual(opened.core, [{ sourceId: 'codex', sessionId: id, title: 'Not it', cwd: '' }]);

@@ -38,7 +38,7 @@ test("the list joins Agent Tower's conversations with this extension's own, each
   let fired = 0;
   l.onDidChange(() => fired++);
   const c = core([
-    { sourceId: 'opencode-plus', label: 'OpenCode', sessionId: 'ses_own1', title: 'Own one (open)', cwd: '/w', lastActiveAt: 9 },
+    { sourceId: 'opencode', label: 'OpenCode', sessionId: 'ses_own1', title: 'Own one (open)', cwd: '/w', lastActiveAt: 9 },
     { sourceId: 'claude-code', label: 'Claude Code', sessionId: '0f9e8d7c-1111-4222-8333-444455556666', title: 'Other agent', cwd: '/x', lastActiveAt: '2026-11-24T06:00:00Z' },
     { sourceId: 'codex', sessionId: '' },
   ]);
@@ -47,7 +47,7 @@ test("the list joins Agent Tower's conversations with this extension's own, each
   await settle();
   const got = l.current();
   assert.deepEqual(got.list.map((e) => [e.sourceId, e.sessionId, e.title]), [
-    ['opencode-plus', 'ses_own1', 'Own one (open)'],
+    ['opencode', 'ses_own1', 'Own one (open)'],
     ['claude-code', '0f9e8d7c-1111-4222-8333-444455556666', 'Other agent'],
   ]);
   assert.equal(got.list[1].lastActiveAt, Date.parse('2026-11-24T06:00:00Z'));
@@ -64,7 +64,7 @@ test("the list joins Agent Tower's conversations with this extension's own, each
   state.own = state.own.concat([{ id: 'ses_own2', title: 'Second own' }]);
   l.refresh();
   await settle();
-  assert.ok(l.current().list.some((e) => e.sessionId === 'ses_own2' && e.sourceId === 'opencode-plus' && e.label === 'OpenCode'));
+  assert.ok(l.current().list.some((e) => e.sessionId === 'ses_own2' && e.sourceId === 'opencode' && e.label === 'OpenCode'));
   l.dispose();
   assert.equal(c.listening(), 0);
 });

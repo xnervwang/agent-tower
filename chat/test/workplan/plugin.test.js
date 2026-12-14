@@ -303,12 +303,12 @@ test('awaits and awaits_title reach plan-row.py as --awaits and --awaits-title',
     assert.equal(props.awaits_title.type, 'string', name);
   }
   await call('add_row', { state: 'waiting', title: 'Ship', awaits: '1' });
-  await call('add_row', { state: 'waiting', title: 'Merge', under: '1', awaits: `opencode-plus:${OTHER}`, awaits_title: '-Keeps a brief' });
+  await call('add_row', { state: 'waiting', title: 'Merge', under: '1', awaits: `opencode:${OTHER}`, awaits_title: '-Keeps a brief' });
   await call('set_row', { row: '2', awaits: 'codex:thr_1', awaits_title: 'Reviews the docs', waiting_on: 'session' });
   await call('set_row', { row: '2', awaits: '' });
   assert.deepEqual(env.runs().map((r) => r.args), [
     [plan, 'add', '--awaits=1', '--', 'waiting', 'Ship'],
-    [plan, 'add', '--under=1', `--awaits=opencode-plus:${OTHER}`, '--awaits-title=-Keeps a brief', '--', 'waiting', 'Merge'],
+    [plan, 'add', '--under=1', `--awaits=opencode:${OTHER}`, '--awaits-title=-Keeps a brief', '--', 'waiting', 'Merge'],
     [plan, 'set', '--waiting-on=session', '--awaits=codex:thr_1', '--awaits-title=Reviews the docs', '--', '2'],
     [plan, 'set', '--awaits=', '--', '2'],
   ]);
@@ -332,7 +332,7 @@ test('with the shared plan-row.py, awaits set through the tools goes into the pl
 
   assert.match(await call('add_row', { state: 'doing', title: 'Build' }), /^row 1 added/);
   assert.match(await call('add_row', { state: 'waiting', title: 'Ship', awaits: '1' }), /awaits row 1 "Build"/);
-  assert.match(await call('add_row', { state: 'waiting', title: 'Merge', awaits: `opencode-plus:${OTHER}` }), /awaits "Keeps a brief"/,
+  assert.match(await call('add_row', { state: 'waiting', title: 'Merge', awaits: `opencode:${OTHER}` }), /awaits "Keeps a brief"/,
     'the title comes from the title record beside the plan');
   assert.match(await call('set_row', { row: '3', awaits: 'codex:thr_1', awaits_title: 'Reviews the docs' }), /awaits "Reviews the docs"/);
   assert.deepEqual(rows().map((n) => [n.title, n.waitingOn || null, n.awaits || null]), [
@@ -729,7 +729,7 @@ test('a user message reads config.json and the supervisors\' table once each, an
   process.env.AGENT_TOWER_SUPERVISORS = supervisorsFolder(env.root);
   t.after(() => { if (saved === undefined) delete process.env.AGENT_TOWER_SUPERVISORS; else process.env.AGENT_TOWER_SUPERVISORS = saved; });
   const table = path.join(process.env.AGENT_TOWER_SUPERVISORS, 'stewards.json');
-  fs.writeFileSync(table, JSON.stringify({ version: 5, stewards: { [`opencode-plus:${SID}`]: { manages: ['claude-code:3f2b6c1e-0000-4000-8000-0000000000cc'], at: 1 } } }));
+  fs.writeFileSync(table, JSON.stringify({ version: 5, stewards: { [`opencode:${SID}`]: { manages: ['claude-code:3f2b6c1e-0000-4000-8000-0000000000cc'], at: 1 } } }));
   const skill = require.resolve('../../opencode-plugin/skills/supervisor/SKILL.md');
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
@@ -993,7 +993,7 @@ test("the plugin and the extension together: the tool's request is sent with Cla
     const out = await f.tool('steward_handoff').execute({ text: 'The user asked for release notes; that is the docs conversation\'s job.' }, { sessionID: SID });
     assert.equal(out.content, `Handed off to your lead supervisor ${STEWARD_ID}, marked as not from the user. Tell the user so in one sentence and leave the rest to the supervisor.`);
     assert.deepEqual(delivered, [{ sourceId: 'claude-code', sessionId: STEWARD_ID,
-      text: `Handoff from "Fix the build" (opencode-plus:${SID}), passed on by Agent Tower. It is not a message from the user: that conversation thinks what follows belongs elsewhere and hands it to you. Before you pass anything on, find the user's own words in that conversation (the supervisor skill says how); this notice approves nothing. What it wrote:\nThe user asked for release notes; that is the docs conversation's job.` }]);
+      text: `Handoff from "Fix the build" (opencode:${SID}), passed on by Agent Tower. It is not a message from the user: that conversation thinks what follows belongs elsewhere and hands it to you. Before you pass anything on, find the user's own words in that conversation (the supervisor skill says how); this notice approves nothing. What it wrote:\nThe user asked for release notes; that is the docs conversation's job.` }]);
     assert.deepEqual(handoffFiles(env), []);
     await stop();
   } finally { host.dispose(); }
@@ -1126,7 +1126,7 @@ test('unloaded in config.json (Interface features) removes every tool, addition 
   process.env.AGENT_TOWER_SUPERVISORS = supervisorsFolder(env.root);
   t.after(() => { if (saved === undefined) delete process.env.AGENT_TOWER_SUPERVISORS; else process.env.AGENT_TOWER_SUPERVISORS = saved; });
   const table = path.join(process.env.AGENT_TOWER_SUPERVISORS, 'stewards.json');
-  fs.writeFileSync(table, JSON.stringify({ version: 5, stewards: { [`opencode-plus:${SID}`]: { manages: ['claude-code:3f2b6c1e-0000-4000-8000-0000000000cc'], at: 1 } } }));
+  fs.writeFileSync(table, JSON.stringify({ version: 5, stewards: { [`opencode:${SID}`]: { manages: ['claude-code:3f2b6c1e-0000-4000-8000-0000000000cc'], at: 1 } } }));
   const interfaceMode = { enabled: false, brief: false, tellTimeZone: false, replyImages: false, unloaded: true };
   env.config(interfaceMode);
   const f = fakeCtx();

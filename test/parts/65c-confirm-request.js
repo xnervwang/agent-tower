@@ -184,7 +184,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   {
     const b = boot(root, tmp, { views: false });
     const got = [];
-    b.api.registerSource({ protocol: 1, id: 'opencode-plus', label: 'OpenCode Agent Plus', features: ['messages', 'supervise'],
+    b.api.registerSource({ protocol: 1, id: 'opencode-plus', label: 'OpenCode', features: ['messages', 'supervise'],
       madeRequest: async (...args) => { got.push(args); return args[0] === 'ses_SUP' && args[1] === 'take-lead'; } });
     const p = b.api.confirmRequest('opencode-plus', 'ses_SUP', 'take-lead', '', { key: 'codex:0199cccc', ask: false, at: AT, via: 'tool', extra: { no: 1 } });
     const yes = await p;

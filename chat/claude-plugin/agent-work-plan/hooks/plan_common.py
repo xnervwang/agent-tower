@@ -836,12 +836,11 @@ def turn_began(plan, payload, mark=UNREAD_MARK):
     return float(began) if isinstance(began, (int, float)) and not isinstance(began, bool) else None
 
 
-# How a notice or a hand-off to a supervisor conversation starts. Older builds of Claude Code Plus began a notice
-# "Steward notice" (a transcript can hold both). Agent Tower's chat pages send OpenCode Agent Plus's notices under
-# their own name. Claude Code puts one of its lines for a message from another session before it, with or without a
-# cross-session-message tag.
-STEWARD_NOTICES = ("Supervisor notice from Claude Code Plus", "Steward notice from Claude Code Plus",
-                   "Supervisor notice from OpenCode Agent Plus", "Supervisor notice from Agent Tower", "Handoff from ")
+# How a notice or a hand-off to a supervisor conversation starts. A notice goes on with the name of the extension that
+# sent it; older builds began it "Steward notice" (a transcript can hold both). The chat pages read notices the same
+# way (chat/src/notices.js). Claude Code puts one of its lines for a message from another session before it, with or
+# without a cross-session-message tag.
+STEWARD_NOTICES = ("Supervisor notice from ", "Steward notice from ", "Handoff from ")
 PEER_LEAD = (r"(?:Another Claude session sent a message(?: while you were working)?"
              r"|A peer session sent a message while you were working):")
 PEER_TAG = r"<cross-session-message\b[^>]*>"
@@ -899,8 +898,8 @@ TITLE_EVERY = 24 * 3600
 TITLE_SOON = 30 * 60
 MAX_SUGGESTED = 50
 
-# What goes stale in a title, kept narrow: a title is refused only for what cannot be part of the work's name. OpenCode
-# Agent Tower keeps the same list for its set_title (src/host/title-record.js).
+# What goes stale in a title, kept narrow: a title is refused only for what cannot be part of the work's name. The chat
+# pages keep the same list for OpenCode's set_title (chat/src/host/title-record.js).
 #   a date: 2026-11-30 or 2026/11/30; a year and month, or a month and day, written with the Chinese characters for year,
 #     month and day; or a month's name, capitalised, with a day (Nov 30, 3 March); not a year and month in digits alone,
 #     a weekday, or "today";

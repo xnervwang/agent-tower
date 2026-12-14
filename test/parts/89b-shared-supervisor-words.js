@@ -61,7 +61,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       row(0, 'Fix the build.'),
       row(1, 'Supervisor notice from Claude Code Plus, not a message from the user. Conversations you manage changed.'),
       row(2, 'Steward notice from Claude Code Plus, not a message from the user. Conversations you manage changed.'),
-      row(2, 'Supervisor notice from OpenCode Agent Plus, not a message from the user. Conversations you manage changed:'),
+      row(2, 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:'),
       row(3, `Sent by the supervisor "Lead" (${LEAD}) for the user:\nRun the tests.`),
       row(4, `Sent by the steward "Lead" (${LEAD}) for the user:\nShip it.`),
     ].join('\n') + '\n');
@@ -69,9 +69,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
       { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config } });
     const out = r.stdout || '';
     const by = ` (sent by the supervisor "Lead" (${LEAD}), not typed by the user there):`;
-    eq([out.includes('Fix the build.'), /notice from (Claude Code Plus|OpenCode Agent Plus)/.test(out), out.split(by).length - 1, out.includes('(sent by the steward')],
+    eq([out.includes('Fix the build.'), /notice from (Claude Code Plus|Agent Tower)/.test(out), out.split(by).length - 1, out.includes('(sent by the steward')],
       [true, false, 2, false],
-      '--said leaves out notices from Claude Code Plus, beginning "Supervisor notice" or "Steward notice", and from OpenCode Agent Plus, and marks a message signed "supervisor" or "steward" as sent by the supervisor');
+      '--said leaves out notices from Claude Code Plus, beginning "Supervisor notice" or "Steward notice", and from Agent Tower, and marks a message signed "supervisor" or "steward" as sent by the supervisor');
   }
 
   {

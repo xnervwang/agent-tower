@@ -31,9 +31,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([ids.opencodeId(), ids.canonical('opencode-plus'), JSON.parse(fs.readFileSync(file, 'utf8'))], ['opencode', 'opencode', { format: 1, opencode: 'opencode', at: 1 }],
       'a file holding what record() gives names the new id, which canonical() then gives for either');
 
-    eq([pkg.agentTower.sourceIds, ids.readsBoth(pkg.agentTower), ids.readsBoth({ protocol: 1 }), ids.readsBoth({ sourceIds: 1 }), ids.readsBoth({ sourceIds: '2' }), ids.readsBoth(null)],
-      [ids.READS_BOTH, true, false, false, false, false],
-      'package.json declares that this build reads both ids as one source, and readsBoth() accepts only a sourceIds that is a whole number of at least READS_BOTH');
+    eq(pkg.agentTower.sourceIds, 2, 'package.json declares that this build reads both ids as one source');
 
     /* The registry */
     {

@@ -801,10 +801,11 @@ function withoutFrom(text) {
 /* A text's hash, which ignores whitespace, for the record of the calls already carried out. */
 const textHash = (text) => crypto.createHash('sha256').update(String(text || '').replace(/[\s\u200b]+/g, ''), 'utf8').digest('hex');
 
-/* Every notice begins this way (docs/protocol.md, "Notices and hand-offs"). Claude Code Plus and OpenCode Agent Plus
-   name themselves where this says Agent Tower. */
+/* Every notice begins this way (docs/protocol.md, "Notices and hand-offs"). One in an older transcript can name another
+   extension where this says Agent Tower, or begin "Steward notice"; isNotice() takes them all, as the chat pages do
+   (chat/src/notices.js). */
 const NOTICE_HEAD = 'Supervisor notice from Agent Tower';
-const NOTICE = /^(?:Supervisor|Steward) notice from (Agent Tower|Claude Code Plus|OpenCode Agent Plus)/i;
+const NOTICE = /^(?:Supervisor|Steward) notice from /i;
 const isNotice = (text) => NOTICE.test(String(text || ''));
 
 /*
