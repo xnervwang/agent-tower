@@ -1,0 +1,26 @@
+# Temporary: the Codex checks of group 96s on macOS and Windows, for the codex-macwin-ci branch only.
+name: tmp-macwin
+on:
+  push:
+    branches: [codex-macwin-ci]
+permissions:
+  contents: read
+jobs:
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install the page libraries
+        run: npm ci --ignore-scripts
+      - name: node test/check.js 96s
+        run: node test/check.js 96s
