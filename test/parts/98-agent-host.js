@@ -297,6 +297,15 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     let allStopped = 0;
     if (rec8) rec8.conv.stopBackground = async (id) => { leftStopped.push(id); return { ok: true, said: '' }; };
     if (rec7) rec7.conv.stopAllBackground = async () => { allStopped++; return { ok: true, said: '' }; };
+    /* One whose engine stops what left the agent too (Codex's stopAllLeftRunning) is asked for that in its place. */
+    const c9 = await w2.createSession(base, {});
+    await c9.history();
+    const rec9 = host.records.get(`opencode:${c9.id}`);
+    const nine = [];
+    if (rec9) {
+      rec9.conv.stopAllLeftRunning = async () => { nine.push('stopAllLeftRunning'); return { ok: true, said: '' }; };
+      rec9.conv.stopAllBackground = async () => { nine.push('stopAllBackground'); return { ok: true, said: '' }; };
+    }
     const list = await remote.askHost('conversations', { d });
     eq(Array.isArray(list) && list.length >= 2 && list.every((x) => x.key && x.state), true, 'the host lists its conversations to any window');
     /* Stop Background Conversations, as the command runs it. */
@@ -310,6 +319,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq(atDispose, ['idle'], 'a turn running when the host stops is stopped, and its conversation let go of once the turn has ended');
     eq([leftStopped, allStopped], [['detached:901:1'], 1],
       'the command a conversation left running is stopped through its engine before the host goes, and all of them at once where the engine can; its claude --bg session is not');
+    eq(nine, ['stopAllLeftRunning'], 'where the engine stops what left the agent too, the host asks for that, once, and not for the background commands alone');
     eq([exited, fs.existsSync(instanceDirs(d, host.instanceId).dir), fs.existsSync(d.lock), fs.readdirSync(d.leases).length], [1, false, false, 0],
       'the host exits and removes its instance folder, its lock and its leases');
     eq(await remote.askHost('conversations', { d }), null, 'after that nothing answers, and asking starts no host');
@@ -370,6 +380,24 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq(await host.listen(), { listening: true }, "a lock whose host does not answer and whose process is gone is taken over");
     ok(`it waited ${Math.round((Date.now() - t0) / 1000)} s for the old host to answer first`);
     await host.close();
+  }
+
+  /* ── How a window starts the host (launch.js) ── */
+  {
+    const seen = [];
+    let unrefed = false;
+    const fakeSpawn = (command, args, options) => { seen.push({ command, args, options }); return { pid: 4242, on() {}, unref() { unrefed = true; } }; };
+    const ld = dirs(tmp('launch'));
+    const mainJs = path.join(ld.base, 'host', 'main.js');
+    const pid = H('launch.js').launch({ main: mainJs, d: ld, env: { PATH: 'the-path', VSCODE_PID: '7', ELECTRON_RUN_AS_NODE: '1' }, spawn: fakeSpawn,
+      node: { command: 'the-node', env: { ELECTRON_RUN_AS_NODE: '1' } } });
+    const s0 = seen[0] || {};
+    const o = s0.options || {};
+    eq([pid, seen.length, s0.command, s0.args], [4242, 1, 'the-node', [mainJs, '--home', ld.base]], 'the host starts with the Node node.js picks, on its main.js and its folder');
+    eq([o.detached, o.windowsHide, o.stdio && o.stdio[0], o.cwd, unrefed], [true, true, 'ignore', ld.base, true],
+      "apart from the window: detached, which on Windows keeps it out of the job that ends the extension host's own children with it, with no window and no input, and not waited for");
+    eq([o.env && o.env.PATH, o.env && o.env.VSCODE_PID, o.env && o.env.ELECTRON_RUN_AS_NODE], ['the-path', undefined, '1'],
+      "with the window's environment less the extension host's own variables, and what its Node needs");
   }
 
   /* ── The runner ── */

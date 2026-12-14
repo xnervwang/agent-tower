@@ -77,6 +77,7 @@ const { refusal: folderRefusal } = require('./no-folder');
 const { mcpServerTitleOf } = require('./items');
 const pasted = require('./pasted');
 const firstTitle = require('./first-title');
+const { stopChild } = require('./subagent-stop');
 const { effortAfterPick } = require('./effort-pick');
 
 /* The approval modes of Codex's own panel, with its words. */
@@ -1196,8 +1197,9 @@ function createConversation(opts) {
   /*
    * The turns this conversation's sub-agents still run, at any depth, as Codex's panel stops them after a stop: each
    * sub-agent it knows of (`children`, from its turns' events) and each Codex lists as spawned under it (thread/list with
-   * ancestorThreadId, which gives descendants at any depth) whose status is active, gets turn/interrupt when its latest
-   * turn is in progress. A sub-agent listed and not active is left alone; one known and not listed is asked.
+   * ancestorThreadId, which gives descendants at any depth) whose status is active is stopped as that panel stops it:
+   * the commands it left running, then its turn when in progress (subagent-stop.js stopChild). A sub-agent listed and
+   * not active is left alone; one known and not listed is asked.
    */
   async function stopSubagents() {
     if (server.exited) return;
@@ -1216,15 +1218,7 @@ function createConversation(opts) {
       log(`codex thread/list of ${id}'s sub-agents: ${e.message}`);
     }
     const ids = new Set([...children.keys(), ...listed.keys()]);
-    await Promise.all([...ids].filter((c) => { const t = listed.get(c); return !t || !t.status || t.status.type === 'active'; }).map(async (child) => {
-      try {
-        const r = await s.request('thread/turns/list', { threadId: child, limit: 1, itemsView: 'notLoaded' });
-        const last = r && Array.isArray(r.data) ? r.data[0] : null;
-        if (last && last.id && last.status === 'inProgress') await s.request('turn/interrupt', { threadId: child, turnId: String(last.id) });
-      } catch (e) {
-        log(`codex stop of sub-agent ${child}: ${e.message}`);
-      }
-    }));
+    await Promise.all([...ids].filter((c) => { const t = listed.get(c); return !t || !t.status || t.status.type === 'active'; }).map((child) => stopChild(s, child, log)));
   }
 
   /* A request this conversation does not know, such as a dynamic tool's call, is answered with JSON-RPC's

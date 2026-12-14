@@ -38,7 +38,9 @@
  *                  box unsent when the conversation runs tools without asking, or when that is not known yet
  *                  (runsUnasked() of the engine's conversation). For a Claude Code conversation, Claude Code's own
  *                  crossSessionInbound setting decides first, as for SendMessage (src/host/peer-inbound.js): 'refuse'
- *                  refuses the message, 'hold' puts it in the box, 'accept' sends it
+ *                  refuses the message, 'hold' puts it in the box, 'accept' sends it. Whatever is delivered to a Claude
+ *                  Code conversation goes into the box unsent while its chat page is up in a folder Claude Code does
+ *                  not trust (deps.trustHeld), so that nothing starts before the user answers the page
  *   supervise      'supervise', when deps.supervise is given: the supervisor request kinds, confirmed from the
  *                  conversation's steward-relay.py commands or supervise_* calls (src/host/supervise.js)
  *   prefill        'prefill', when deps.prefill is given: a supervisor's suggested answer put in the message box
@@ -83,6 +85,9 @@
  *   folders()               the window's folders as paths
  *   mark(engine)            optional: { light, dark } Uris of the mark Agent Tower draws for the agent (src/host/logo.js)
  *   messages                optional: { madeRequest(sessionId, kind, text, details), draft(sessionId, text, deadline) }
+ *   trustHeld(sessionId)    optional: Promise<boolean>, whether the Claude Code conversation's chat page keeps what is
+ *                           delivered to it in its message box because its folder is not trusted (ChatPanel
+ *                           holdsForTrust)
  *   supervise               optional: { madeRequest(sessionId, kind, text, details) }
  *   prefill(sessionId, text, deadline)   optional: Promise<{ outcome, reason? }>, putting text in the chat tab's box
  *   steward(sessionId)      optional: whether the conversation is a supervisor, for `steward: true` in its listing
@@ -115,6 +120,8 @@ const codexDeliver = require('../../../src/agent-host/codex-deliver');
 const PROTOCOL = 1;
 /* Why a Claude Code conversation takes no message from another conversation (crossSessionInbound 'refuse'). */
 const REFUSED = 'its user set Claude Code\'s "crossSessionInbound" to "refuse", so it takes no messages from other conversations';
+/* Why a message to a Claude Code conversation waits in its message box (trustHeld). */
+const UNTRUSTED = 'Claude Code does not trust its folder yet, so no session starts until the user answers in its chat page';
 const EXTENSION_ID = 'xnervwang.agent-tower';
 /* The agents these pages run besides OpenCode. */
 const AGENTS = Object.freeze([
@@ -438,6 +445,12 @@ function createEngineSource(agent, deps) {
 
   /* A conversation in a restored chat tab that has not been shown yet (deps.restored), and loading it (deps.load). */
   const restored = (sessionId) => { try { return typeof deps.restored === 'function' && deps.restored(sessionId) === true; } catch (_) { return false; } };
+  /* Whether the conversation's chat page keeps what is delivered in its message box (deps.trustHeld); false when it
+     cannot tell. */
+  const trustHeld = async (sessionId) => {
+    if (typeof deps.trustHeld !== 'function') return false;
+    try { return (await deps.trustHeld(sessionId)) === true; } catch (_) { return false; }
+  };
   async function loaded(sessionId) {
     if (deps.manager.has(sessionId)) return true;
     if (!restored(sessionId) || typeof deps.load !== 'function') return false;
@@ -490,6 +503,13 @@ function createEngineSource(agent, deps) {
     const own = answer && agent.engine === 'claude' && !isMessage(String(text)) && !supervisorLine.senderOf(String(text)) && !isNotice(String(text));
     const busy = own ? '' : busyReason(snapshotOf(sessionId), agent.engine);
     if (busy) return { outcome: 'notReceived', reason: busy, waiting: true };
+    /* A Claude Code conversation shown in a folder Claude Code does not trust starts nothing until the user answers its
+       page: what comes meanwhile waits in the message box. */
+    if (agent.engine === 'claude' && await trustHeld(sessionId)) {
+      if (!messages || typeof messages.draft !== 'function') return { outcome: 'notReceived', reason: UNTRUSTED };
+      return settled(() => Promise.resolve(messages.draft(sessionId, String(text), Date.now() + DRAFT_MS))
+        .then((r) => (r && r.outcome === 'drafted' ? { outcome: 'drafted', reason: UNTRUSTED } : r)), DRAFT_MS);
+    }
     /* Another conversation's message is not the user's: where tools run unasked nothing would stop what it asks for,
        so it waits in the message box for the user to send it, as Claude Code holds such a message. */
     if (message && (inbound === 'hold' || (inbound !== 'accept' && runsUnasked(sessionId)))) {
