@@ -47,6 +47,10 @@ const COPIED = Object.freeze([
   'chat/src/host/shell-calls.js',
   'chat/src/host/claude-data.js',
   'chat/src/host/engine-source.js',
+  /* What engine-source.js requires for a Codex account's links. */
+  'chat/src/host/codex-commands.js',
+  'chat/src/host/codex-settings-panel.js',
+  'chat/media/codex-settings.js',
 ]);
 const MANIFEST = 'MANIFEST.json';
 
