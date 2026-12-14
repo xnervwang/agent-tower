@@ -124,15 +124,15 @@ test("a Claude Code conversation's modes are Claude Code's four, each with its l
   assert.match(PAGE, /id === 'mode' && AGENT === 'Claude Code' && o \? C\.claudeModes\(o\.values, o\.value\)/);
 });
 
-test("a Claude Code reply's figures are Claude Code Plus's: cost to three places below a dollar, the model without claude- or its geography", () => {
+test("a Claude Code reply's figures are Claude Code Plus's: cost to three places below a dollar, the model without claude- or its geography, the effort by its name", () => {
   const vm = require('../../src/ui/view-model');
   const run = (engine, modelId) => {
     const s = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 't1', at: 1000, modelId, effort: 'medium' }, { type: 'text', delta: 'hi', at: 1000 },
       { type: 'usage', input: 10, output: 5, contextUsed: 15, contextWindow: 1000, costUsd: 0.1 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 14000 }], vm.initialState(), 14000);
     return s.items.find((it) => it.kind === 'figures').text;
   };
-  assert.equal(run('claude', 'claude/claude-opus-5-5'), '13s · ctx 2% · cost $0.100 · opus-5-5 medium');
-  assert.equal(run('claude', 'claude/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.100 · sonnet-5-5 medium');
+  assert.equal(run('claude', 'claude/claude-opus-5-5'), '13s · ctx 2% · cost $0.100 · opus-5-5 Medium');
+  assert.equal(run('claude', 'claude/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.100 · sonnet-5-5 Medium');
   assert.equal(run('opencode', 'amazon-bedrock/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.10 · claude-sonnet-5-5 (Global) medium', 'other agents keep theirs');
 });
 
@@ -171,4 +171,11 @@ test("once a Claude Code conversation's program runs, the model it applies names
   assert.equal(fams[0].families[0].variants[0].description, 'Fastest for quick answers');
   assert.match(PAGE, /modelRow\(`model-row\$\{v\.description \? ' described' : ''\}`, f\.name, v\.description \|\| \(v\.geo \? v\.label : ''\)/);
   assert.match(CSS, /\.menu-item\.model-row\.described \.menu-desc \{[^}]*flex-basis: 100%;/);
+});
+
+test("the effort on a Claude Code reply's figures is named as Claude Code names it, Extra high for xhigh", () => {
+  const vm = require('../../src/ui/view-model');
+  const s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-opus-5-5', effort: 'xhigh' },
+    { type: 'text', delta: 'hi', at: 1000 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3000 }], vm.initialState(), 3000);
+  assert.equal(s.items.find((it) => it.kind === 'figures').text, '2s · opus-5-5 Extra high');
 });
