@@ -36,16 +36,13 @@ jobs:
       # The chat pages' libraries (markdown-it, highlight.js, the codicons), which the package and its checks read.
       - name: Install the page libraries
         run: npm ci --ignore-scripts
-      # The suite's output is kept as well. When it fails, the lines it marks FAIL become error annotations of the job,
-      # the first ten of them (as many as a step shows), which anyone can read without signing in where the log cannot
-      # be read. The step ends with the suite's own exit code.
+      # The output is kept in check.txt as well, for the annotations below.
       - name: node test/check.js
         run: |
           set -o pipefail
-          status=0
-          node test/check.js | tee "$RUNNER_TEMP/check.txt" || status=$?
-          if [ "$status" -ne 0 ]; then
-            grep -a '^  FAIL  ' "$RUNNER_TEMP/check.txt" | head -n 10 \
-              | sed -e 's/^  FAIL  //' -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/^/::error title=check failed::/' || true
-          fi
-          exit "$status"
+          node test/check.js | tee "$RUNNER_TEMP/check.txt"
+      # Anyone can read a job's annotations without signing in, but not its log: the first ten FAIL lines under the part
+      # they came in, and the part the suite was in when it stopped short of its summary, as when it crashed.
+      - name: Annotate the failures
+        if: always()
+        run: node test/annotate.js "$RUNNER_TEMP/check.txt"
