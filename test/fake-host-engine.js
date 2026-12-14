@@ -10,6 +10,8 @@
  *   "ask"          asks for a permission and ends the turn once it is answered
  *   "stream <n>"   sends n text deltas 20 ms apart
  *   "pend"         ends with a `pending` event of one timer; "unpend" with an empty one
+ *   "leave"        leaves a detached command running, and a background command that ends in the same turn; "unleave"
+ *                  ends the detached command
  *   "askreply"     ends with an empty `pending` event, its reply leaving a question: the turn ends with waitingFor
  *                  'question', and the conversation waits for the answer with turnRunning false
  *   "call <json>"  a toolCall event of { name, input } as the JSON gives them, as an agent reports a call it makes
@@ -68,6 +70,12 @@ function createFakeEngine({ reportsPending = true } = {}) {
             emit({ type: 'pending', items: [{ kind: 'timer', until: Date.now() + 3600000, label: 'wake up' }] });
           } else if (cmd === 'unpend') {
             emit({ type: 'pending', items: [] });
+          } else if (cmd === 'leave') {
+            emit({ type: 'background', id: 'detached:901:1', kind: 'detached', title: 'sleep 900', command: 'sleep 900', pid: 901, startedAt: 1, status: 'running', at: Date.now() });
+            emit({ type: 'background', id: 'call_9', kind: 'shell', title: 'npm test', status: 'running', at: Date.now() });
+            emit({ type: 'background', id: 'call_9', kind: 'shell', title: 'npm test', status: 'done', at: Date.now() });
+          } else if (cmd === 'unleave') {
+            emit({ type: 'background', id: 'detached:901:1', kind: 'detached', title: 'sleep 900', pid: 901, status: 'done', outcome: 'ended', at: Date.now() });
           } else if (cmd === 'askreply') {
             emit({ type: 'text', delta: 'Which database?' });
             emit({ type: 'pending', items: [] });

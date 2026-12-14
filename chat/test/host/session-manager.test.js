@@ -751,3 +751,18 @@ test('a Claude Code conversation opened again takes the work it left running fro
   await codex.open(A);
   assert.deepStrictEqual([codex.snapshot(A).activity, codex.snapshot(A).background], ['stopped', []], 'a Codex conversation is left as it was');
 });
+
+test("the host's own account of the work left running, where it gives one, is taken over the events it gave", async () => {
+  const saved = { events: [{ type: 'background', id: 'call_old', kind: 'shell', title: 'gone since', status: 'running', at: 11 }] };
+  const work = [{ type: 'background', id: 'detached:901:1', kind: 'detached', title: 'sleep 900', command: 'sleep 900', pid: 901, startedAt: 7, status: 'running', at: 12 },
+    { type: 'pending', items: [{ kind: 'timer', id: 'aa', prompt: 'p', cron: '1 2 3 4 *', armed: false }] }];
+  const manager = createSessionManager({
+    info: async (id) => ({ id, cwd: '/w', status: 'idle' }),
+    makeConversation: async ({ id }) => { const c = fakeConversation(); c.id = id; c.engine = 'claude'; c.saved = saved; c.workLeft = () => work; return c; },
+    now: () => 5000,
+  });
+  await manager.open(A);
+  const s = manager.snapshot(A);
+  assert.deepStrictEqual([s.background.map((b) => b.id), s.scheduled.map((x) => x.id)], [['detached:901:1'], ['aa']],
+    'what the host keeps, not a command whose end the reloaded events lost');
+});

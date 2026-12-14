@@ -126,7 +126,7 @@ function withModelChoice(inner, deps) {
      its buttons, Edit message, setting, pausing, resuming and clearing the goal, a sub-agent's parent and why it takes no
      messages, and Persistent mode. Absent when the engine's conversation has none. */
   for (const name of ['info', 'compact', 'stopBackground', 'policy', 'implementPlan', 'forkThrough', 'goal', 'onGoal', 'detached',
-    'stopDetached', 'removeWakeup', 'subagents', 'queued', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
+    'stopDetached', 'removeWakeup', 'subagents', 'workLeft', 'queued', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
     'setGoal', 'pauseGoal', 'resumeGoal', 'clearGoal', 'parent', 'readOnly', 'usePersistent']) {
     if (typeof inner[name] === 'function') facade[name] = (...a) => inner[name](...a);
   }

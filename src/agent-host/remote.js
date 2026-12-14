@@ -313,8 +313,10 @@ function connectHost(options = {}) {
       p.gone = false;
       p.epoch = r.epoch;
       p.snap = r.snap || p.snap;
-      /* The requests the host still has open, whatever this window saw of them. */
+      /* The requests the host still has open, whatever this window saw of them, and the work the conversation left
+         running as the host keeps it (workLeft()). */
       for (const ev of Array.isArray(r.pending) ? r.pending : []) if (ev && ev.requestId) open.add(ev.requestId);
+      if (Array.isArray(r.work)) p.work = r.work.filter((ev) => ev && typeof ev === 'object');
       if (r.full) {
         p.seq = r.seq;
         const events = Array.isArray(r.events) ? r.events : [];
@@ -478,6 +480,9 @@ function connectHost(options = {}) {
       checkBackground() { if (p.attached && !p.gone) c.notify('checkBackground', { key: p.key }); },
       /* Messages the host has are its engine's to send; a window keeps none. */
       unsent() { return []; },
+      /* The latest event of each piece of work the conversation left running, and its latest pending event, as the
+         host had them when this window last attached; null before it attached to a host that keeps them. */
+      workLeft() { return Array.isArray(p.work) ? p.work.slice() : null; },
       /* Lets go of the conversation in this window; the host keeps it, and a turn that runs goes on. */
       dispose() {
         if (p.disposed) return;

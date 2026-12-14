@@ -361,11 +361,14 @@ function createSessionManager(deps) {
       };
       /* Opened while it waits for the answer to a question its reply left (turnRunning false). */
       if (e.state === 'waiting' && (info.turnRunning === false || conversation.turnRunning === false)) e.afterTurn = true;
-      /* A Claude Code conversation opened again, as after a reload, while the conversation host kept it: the work it
-         left running is in the events the host gave so far (conversation.saved), which no later event repeats. */
+      /* A Claude Code conversation opened again, as after a reload, while the conversation host kept it: no later event
+         repeats the work it left running. The host's own account of it (workLeft()) is taken where there is one,
+         else the events it gave so far (conversation.saved). */
       if (conversation.engine === 'claude') {
+        let kept = null;
+        try { kept = typeof conversation.workLeft === 'function' ? conversation.workLeft() : null; } catch (_) { kept = null; }
         const saved = conversation.saved && Array.isArray(conversation.saved.events) ? conversation.saved.events : [];
-        for (const ev of saved) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) onEvent(e, ev);
+        for (const ev of Array.isArray(kept) ? kept : saved) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) onEvent(e, ev);
       }
       e.unsub = subscribe(conversation, (ev) => onEvent(e, ev));
       entries.set(id, e);
