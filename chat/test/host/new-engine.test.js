@@ -1,0 +1,66 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Through extension.js with the window tests' fake backend: the agent New Conversation starts. A Claude Code or Codex
+ * model in agentTower.chat.model picks its agent and goes with it; any other model leaves the choice to
+ * agentTower.chat.engine; a command that names its agent starts that one.
+ */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const fake = require('./fake-vscode');
+
+const ROOT = path.join(__dirname, '..', '..');
+const { vscode, control } = fake.create();
+fake.install(vscode);
+process.env.AGENT_TOWER_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-engine-'));
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
+const extension = require('../../index');
+test.after(() => extension.deactivate());
+
+const memo = new Map();
+const context = {
+  subscriptions: [],
+  secrets: control.secrets,
+  extensionPath: ROOT,
+  extensionUri: vscode.Uri.file(ROOT),
+  globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_TOWER_CHAT_HOME, 'storage')),
+  globalState: { get: (k, d) => (memo.has(k) ? memo.get(k) : d), update: async (k, v) => { memo.set(k, v); } },
+  extension: { packageJSON: { version: '0.0.1' } },
+};
+const records = () => { try { return JSON.parse(fs.readFileSync(path.join(process.env.AGENT_TOWER_CHAT_HOME, 'fake-backend.json'), 'utf8')).sessions; } catch (_) { return {}; } };
+
+/* No agent program is found: PATH is an empty folder, so no real program runs. The agent a new conversation goes to is
+   the one the status bar names while it starts; OpenCode's is the fake backend, which records the model it was given. */
+process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'na-engine-path-'));
+
+test("New Conversation starts the agent of a Claude Code or Codex model in the model setting, and the engine setting's agent otherwise", async () => {
+  extension.activate(context);
+  const AGENT = { 'Claude Code': 'claude', Codex: 'codex', OpenCode: 'opencode' };
+  const started = async (command) => {
+    const before = new Set(Object.keys(records()));
+    const from = control.state.progress.length;
+    await control.state.handlers[command]();
+    const title = control.state.progress.slice(from).map((o) => String(o.title || '')).find((t) => /^Starting a new /.test(t)) || '';
+    const m = /^Starting a new (.+) conversation$/.exec(title);
+    const id = Object.keys(records()).find((k) => !before.has(k));
+    return [m ? AGENT[m[1]] || m[1] : `none: ${title}`, id ? records()[id].model : ''];
+  };
+  control.state.config['agentTower.chat.engine'] = 'opencode';
+  control.state.config['agentTower.chat.model'] = 'codex/gpt-test';
+  assert.deepStrictEqual((await started('agentTower.chat.newConversation'))[0], 'codex', 'a Codex model');
+  control.state.config['agentTower.chat.model'] = 'claude/sonnet';
+  assert.deepStrictEqual((await started('agentTower.chat.newConversation'))[0], 'claude', 'a Claude Code model');
+  control.state.config['agentTower.chat.model'] = 'fake/fake-large';
+  assert.deepStrictEqual(await started('agentTower.chat.newConversation'), ['opencode', 'fake/fake-large'], 'an OpenCode model with the engine setting at OpenCode');
+  control.state.config['agentTower.chat.engine'] = 'codex';
+  assert.deepStrictEqual((await started('agentTower.chat.newConversation'))[0], 'codex', 'an OpenCode model leaves the agent to the engine setting');
+  control.state.config['agentTower.chat.model'] = 'codex/gpt-test';
+  assert.deepStrictEqual((await started('agentTower.chat.newClaudeConversation'))[0], 'claude', 'a command that names its agent starts that one');
+});

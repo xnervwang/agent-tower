@@ -1003,7 +1003,7 @@
         "agentTower.chat.model": {
           "type": "string",
           "default": "",
-          "description": "Model for new conversations of its agent, as provider/model: amazon-bedrock/us.xai.grok-4.7 for OpenCode, claude/sonnet for Claude Code, codex/<model> for Codex. It does not choose the agent: agentTower.chat.engine, or the agent picked in the session list, does. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, OpenCode asks for a model at a conversation's first message, and Claude Code and Codex use their default."
+          "description": "Model for new conversations of its agent, as provider/model: amazon-bedrock/us.xai.grok-4.7 for OpenCode, claude/sonnet for Claude Code, codex/<model> for Codex. A Claude Code or Codex model also picks the agent of New Conversation; otherwise agentTower.chat.engine does, and the agent picked in the session list starts its own. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, OpenCode asks for a model at a conversation's first message, and Claude Code and Codex use their default."
         },
         "agentTower.chat.openCodeModels": {
           "type": "string",

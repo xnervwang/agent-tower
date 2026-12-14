@@ -1178,8 +1178,9 @@ function start(context, log, gate, channel, core) {
     const model = named();
     const setting = String(vscode.workspace.getConfiguration(brand.prefix).get('engine') || 'opencode');
     const ofModel = model ? engineOfModel(model) : '';
-    /* The model setting names a model for new conversations of its own agent; it does not choose the agent. */
-    const engine = asked || setting;
+    /* A Claude Code or Codex model in the model setting picks its agent; otherwise the engine setting does. A command
+       that names its agent starts that one. */
+    const engine = asked || (ofModel === 'claude' || ofModel === 'codex' ? ofModel : setting);
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
     /* Codex records which conversations it started as temporary (src/engines/codex/temporary.js); the other engines
