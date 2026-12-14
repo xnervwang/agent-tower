@@ -125,6 +125,8 @@ const LOCK_STALE_MS = 30000;
 const OPS_KEPT = 100;
 /* How many ended claude --bg sessions and subagents with a report a record keeps for the windows that attach. */
 const MAX_ENDED_WORK = 20;
+/* How many subagents that ended a record remembers, so that a late step of one does not count it as running again. */
+const MAX_OVER = 200;
 const CHECK_MS = 30000;
 const HANDOVER_WAIT_MS = 10000;
 /* How long a host stopped by stop() waits for the turns it stopped to end before it closes. */
@@ -403,9 +405,16 @@ function createHost(deps) {
     } else if (ev.type === 'subagent') {
       const k = `subagent:${ev.childId}`;
       if (ev.status === 'running') {
+        /* A step of its own (`event`) does not start a subagent that has ended again: Claude Code sends the last steps
+           of a subagent it stopped after its end. */
+        if (ev.event && rec.over.has(k)) return;
+        rec.over.delete(k);
         if (!rec.background.has(k) || ev.title) rec.background.set(k, { kind: 'subagent', label: String(ev.title || (rec.background.get(k) || {}).label || '') });
         rec.work.set(k, ev);
       } else {
+        rec.over.delete(k);
+        rec.over.add(k);
+        if (rec.over.size > MAX_OVER) rec.over.delete(rec.over.values().next().value);
         rec.background.delete(k);
         /* An end without a report leaves the report an earlier end gave. */
         if (typeof ev.summary === 'string' && ev.summary.trim()) keepEnded(rec, k, ev);
@@ -458,7 +467,7 @@ function createHost(deps) {
       ring = createRing({ maxBytes: ringBytes, base });
       writer = journal.start(key, { engine, id, cwd: conv.cwd, epoch, base });
     }
-    const rec = { key, id, engine, conv, epoch, ring, journal: writer, clients: new Set(), background: new Map(), work: new Map(),
+    const rec = { key, id, engine, conv, epoch, ring, journal: writer, clients: new Set(), background: new Map(), work: new Map(), over: new Set(),
       pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {} };
     /* What the history says still runs counts as background work until an event says otherwise. */
     for (const ev of base) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) track(rec, ev);
