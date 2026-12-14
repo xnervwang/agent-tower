@@ -274,3 +274,18 @@ test('an extension installed or uninstalled in this window runs a pass a few sec
   assert.equal(cw.enabledIn(t.config, stray), false);
   t.plan.dispose();
 });
+
+test('another extension registering its copy beside this one has this one disabled a few seconds later, without waiting for the next pass', async () => {
+  const t = withCopies({}, () => true, { opts: { soonMs: 50, watchMs: 100 } });
+  await t.plan.start();
+  assert.equal(cw.enabledIn(t.config, cw.REF), true);
+  const other = 'agent-work-plan@kept-market';
+  await new Promise((res) => setTimeout(res, 300));
+  const r = JSON.parse(fs.readFileSync(path.join(t.config, 'plugins', 'installed_plugins.json'), 'utf8'));
+  r.plugins[other] = [{ scope: 'user' }];
+  fs.writeFileSync(path.join(t.config, 'plugins', 'installed_plugins.json'), JSON.stringify(r, null, 2));
+  fs.writeFileSync(path.join(t.config, 'plugins', 'known_marketplaces.json'), JSON.stringify({ 'kept-market': { source: { source: 'directory', path: storageOf('pub.beside') } } }));
+  assert.ok(await until(() => !cw.enabledIn(t.config, cw.REF)), 'disabled once the record of installed plugins changed');
+  assert.ok(t.calls().includes(`plugin disable ${cw.REF}`));
+  t.plan.dispose();
+});
