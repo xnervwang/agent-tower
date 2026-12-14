@@ -94,6 +94,8 @@ async function run(t) {
   await chat.evaluate(() => { const x = document.querySelector('#heldBar .held-close'); if (x) x.click(); });
   const gone = await until(() => chat.evaluate(() => { const b = document.getElementById('heldBar'); return b && b.hidden ? true : null; }), 5000);
   check(gone === true, 'its close button puts the row away', gone);
+  /* The same page as one that takes messages again, so that what holds a message back below is the red block's page. */
+  await chat.evaluate(() => window.postMessage({ type: 'caps', images: true, sendBlock: null, now: Date.now() }, '*'));
   await chat.evaluate((text) => window.postMessage({ type: 'readOnly', text, retry: true, error: true, now: Date.now() }, '*'), FAILED);
   const at = await until(() => chat.evaluate(readFailed).then((f) => (f.bar ? f : null)), 5000);
   check(!!at && at.bar.position === 'fixed' && at.bar.top === 8 && Math.abs(at.bar.left + at.bar.width / 2 - at.width / 2) <= 2 && at.bar.width < at.width - 16,
@@ -103,8 +105,8 @@ async function run(t) {
   await chat.fill('#input', 'FAILED-PAGE: hello.');
   await chat.press('#input', 'Enter');
   await sleep(600);
-  const after = await chat.evaluate(readFailed);
-  check(after.input === 'FAILED-PAGE: hello.' && after.users === at.users, 'Enter leaves the words in the box and sends nothing', after);
+  const after = { ...(await chat.evaluate(readFailed)), dialog: (await chat.evaluate(readDialog)).open };
+  check(after.input === 'FAILED-PAGE: hello.' && after.users === at.users && after.dialog === false, 'Enter leaves the words in the box and sends nothing, with no dialog', after);
   await shot('cx3-codex-failed', { features: ['codex resume failed'], part: '#workbench\\.parts\\.editor',
     expect: 'A red block with round corners floats at the top of the page in the middle, no wider than its two lines "Failed to resume chat" and "no rollout found for thread id …", with a small blue Retry and a round close button; the message box below takes "FAILED-PAGE: hello." and its model pill reads "Model unavailable".' });
   await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
