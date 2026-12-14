@@ -982,6 +982,40 @@ function todosOf(name, input) {
   return list.length ? list : null;
 }
 
+/* Claude Code's task tools: TaskCreate adds a task, whose number its result gives ("Task #3 created successfully"),
+   TaskUpdate sets one's status (or deletes it) and words. The conversation's tasks are kept in `s.tasks`
+   ({ order: [id], byId: { id: { content, status } } }), and a TaskUpdate's row shows the whole list after it, as a
+   todowrite's does; a TaskCreate's row names the task it adds. */
+const TASK_STATES = new Set(['pending', 'in_progress', 'completed']);
+const tasksOf = (s) => (s.tasks && Array.isArray(s.tasks.order) ? s.tasks : { order: [], byId: {} });
+const taskList = (t) => t.order.map((id) => t.byId[id]).filter(Boolean).slice(0, 100).map((x) => ({ content: x.content, status: x.status }));
+function taskCall(s, name, input) {
+  const n = String(name || '');
+  const i = input && typeof input === 'object' ? input : {};
+  if (n === 'TaskCreate' && typeof i.subject === 'string' && i.subject.trim()) return { s, summary: oneLine(i.subject, 300) };
+  if (n !== 'TaskUpdate' || i.taskId == null) return null;
+  const t = tasksOf(s);
+  const id = String(i.taskId);
+  const byId = { ...t.byId };
+  let order = t.order;
+  const had = byId[id] || { content: `Task ${id}`, status: 'pending' };
+  if (i.status === 'deleted') { delete byId[id]; order = order.filter((x) => x !== id); } else {
+    byId[id] = { content: typeof i.subject === 'string' && i.subject.trim() ? oneLine(i.subject, 300) : had.content, status: TASK_STATES.has(i.status) ? i.status : had.status };
+    if (!order.includes(id)) order = [...order, id];
+  }
+  const tasks = { order, byId };
+  const todos = taskList(tasks);
+  return { s: { ...s, tasks }, todos: todos.length ? todos : null, summary: todos.length ? todoSummary(todos) : 'No tasks' };
+}
+/* A TaskCreate's result: the task it added, by the number the result gives. */
+function taskCreated(s, call, content) {
+  const m = /\bTask #(\w+) created\b/.exec(String(content || ''));
+  if (!call || call.name !== 'TaskCreate' || !m) return s;
+  const t = tasksOf(s);
+  const id = m[1];
+  return { ...s, tasks: { order: t.order.includes(id) ? t.order : [...t.order, id], byId: { ...t.byId, [id]: { content: call.summary || `Task ${id}`, status: 'pending' } } } };
+}
+
 function todoSummary(todos) {
   const done = todos.filter((t) => t.status === 'completed').length;
   return `${todos.length} item${todos.length === 1 ? '' : 's'}${done ? ` · ${done} done` : ''}`;
@@ -1277,7 +1311,9 @@ function reduce(s, ev, now) {
     case 'toolCall': {
       s = ensureTurn(s, at);
       const change = changeOf(ev.name, ev.input);
-      const todos = todosOf(ev.name, ev.input);
+      const task = s.engine === 'claude' ? taskCall(s, ev.name, ev.input) : null;
+      if (task) s = task.s;
+      const todos = todosOf(ev.name, ev.input) || (task && task.todos) || null;
       const actions = actionsOf(ev.name, ev.input);
       const mcp = mcpOf(ev.mcp);
       const file = fileOf(ev.input, change) || actionFile(actions);
@@ -1286,7 +1322,7 @@ function reduce(s, ev, now) {
       const r = append(s, {
         kind: 'tool', turn: s.turn.id, at, toolId: ev.id, name: ev.name || 'tool',
         /* A patch names its files only inside its text, whose first line says nothing. */
-        summary: todos ? todoSummary(todos) : change && change.kind === 'patch' && change.path ? oneLine(change.path) : summarizeInput(ev.name, ev.input), input: inputText(ev.input),
+        summary: task ? task.summary : todos ? todoSummary(todos) : change && change.kind === 'patch' && change.path ? oneLine(change.path) : summarizeInput(ev.name, ev.input), input: inputText(ev.input),
         state: 'running', result: '', doneAt: null,
         ...(change ? { change } : {}), ...(todos ? { todos } : {}), ...(file ? { file } : {}), ...(prompt != null ? { prompt } : {}),
         ...(described ? { description: described.slice(0, 2000) } : {}),
@@ -1311,6 +1347,7 @@ function reduce(s, ev, now) {
         /* Codex's plan update gives its explanation as the call's result. */
         const found = s.items[indexOf(itemId)];
         if (s.engine === 'codex' && found && found.todos && typeof ev.content === 'string' && ev.content.trim()) patch.explanation = clip(ev.content.trim(), 4000);
+        if (s.engine === 'claude' && !ev.isError) s = taskCreated(s, found, ev.content);
         s = replace(s, itemId, patch);
         const asked = s.items[indexOf(itemId)].questionItem;
         if (asked) s = replace(s, asked, { doneAt: at });
