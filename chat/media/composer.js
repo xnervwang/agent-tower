@@ -364,33 +364,50 @@
    * as Codex Plus does: "2 agents". A Claude Code conversation's work is counted as Claude Code Plus counts it, the
    * subagents that run first: "1 agent · 2 detached · 1 timer · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
    * claude --bg sessions are named only when nothing else is: "2 bg done". With nothing running and only subagents that
-   * ended, finished or stopped, the pill says "Agents", as Claude Code's own does.
+   * ended, finished or stopped, the pill says "Agents", as Claude Code's own does. `inTurn` is how many commands the
+   * running turn runs now (inTurnOf): they count with the map's background commands, the terminals of a Codex
+   * conversation being every command it still runs, in its turn or after it.
    */
-  function mapSummary(map, agent = '') {
+  function mapSummary(map, agent = '', inTurn = 0) {
     if (!map || map.shown !== true) return '';
     const n = (k) => listOf(map, k).length;
     const part = (count, one, many) => (count ? `${count} ${count === 1 ? one : many}` : '');
     const goal = map.goal && typeof map.goal === 'object' ? GOAL_SHORT[map.goal.status] || 'goal' : '';
+    const commands = n('background') + (inTurn > 0 ? Math.floor(inTurn) : 0);
     if (agent === 'Claude Code') {
       const subs = listOf(map, 'subagents'), sessions = listOf(map, 'sessions');
       const live = sessions.filter(runsNow), waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
       const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled'), 'timer', 'timers'),
-        part(n('background'), 'task', 'tasks'), part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
+        part(commands, 'task', 'tasks'), part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
       if (parts.length) return parts.join(' · ');
       return sessions.length ? part(sessions.length, 'bg done', 'bg done') : subs.length ? 'Agents' : '';
     }
     return [agent === 'Codex' ? part(n('subagents'), 'agent', 'agents') : part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
-      agent === 'Codex' ? part(n('background'), 'terminal', 'terminals') : part(n('background'), 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
+      agent === 'Codex' ? part(commands, 'terminal', 'terminals') : part(commands, 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
       part(n('wakeups'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
   }
 
+  /* How many commands the running turn runs now, from the page's head (head().runningInTurn): 0 when it gives none. */
+  const inTurnOf = (head) => {
+    const n = Number(head && head.runningInTurn);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  };
+  /* The map the pill is drawn from: the host's, or, while the turn runs commands (`inTurn`) and the host has none
+     because nothing else runs or is set, one with only the conversation's own row (its dot `dot`), so that the pill
+     shows them. The map lists no row for them. */
+  function pillMap(map, inTurn = 0, dot = 'working') {
+    if ((map && map.shown === true) || !(inTurn > 0)) return map;
+    return { type: 'agentMap', shown: true, me: { title: '', dot: dot === 'waiting' ? 'waiting' : 'working' }, background: [], detached: [], runs: [], subagents: [] };
+  }
+
   /* The pill's dot for an agent map: 'waiting' (red) while the conversation waits for the user, 'working' (green) while
-     any work it started runs, 'timer' (orange) while all that is left is a wake-up or a scheduled prompt that will be
-     sent, and 'idle' (grey) for a paused wake-up, a goal or ended work alone. */
-  function mapDot(map) {
+     any work it started runs, the commands its turn runs (`inTurn`) too, 'timer' (orange) while all that is left is a
+     wake-up or a scheduled prompt that will be sent, and 'idle' (grey) for a paused wake-up, a goal or ended work
+     alone. */
+  function mapDot(map, inTurn = 0) {
     if (!map || map.shown !== true) return '';
     if (map.me && map.me.dot === 'waiting') return 'waiting';
-    if (['subagents', 'detached', 'background', 'runs', 'codexExec', 'workers', 'sessions'].some((k) => listOf(map, k).some(runsNow))) return 'working';
+    if (inTurn > 0 || ['subagents', 'detached', 'background', 'runs', 'codexExec', 'workers', 'sessions'].some((k) => listOf(map, k).some(runsNow))) return 'working';
     if (listOf(map, 'wakeups').some((w) => w.paused !== true) || listOf(map, 'scheduled').some((x) => x.armed === true)) return 'timer';
     return 'idle';
   }
@@ -750,5 +767,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta, listedCurrent };
+  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta, listedCurrent };
 }));

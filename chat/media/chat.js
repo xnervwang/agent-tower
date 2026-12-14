@@ -5451,6 +5451,7 @@
     showReplyForks();
     paintEarlier();
     paintImplement();
+    if (C.inTurnOf(h) !== inTurn) { inTurn = C.inTurnOf(h); drawMap(); }
     renderBackground(h.background);
     chimeFor(h);
     renderStatus();
@@ -5566,6 +5567,8 @@
     remove: 'Removes the wake-up: no more messages are sent for it.',
   };
   let agentMap = null;
+  /* The commands the running turn runs now, which the pill counts with its terminals (composer.js inTurnOf). */
+  let inTurn = 0;
   /* head().background, which knows the row in the log that each background command and subagent is drawn on. */
   let bgItems = [];
   let bgKey = '';
@@ -5990,7 +5993,7 @@
     return rest || v.goal ? v : null;
   }
   function drawMap() {
-    const m = shownMap(agentMap);
+    const m = C.pillMap(shownMap(agentMap), inTurn, head && head.status);
     bgEl.hidden = !m;
     /* The details of a subagent the map no longer lists give way to the list. */
     if (mapDetail && !(m && listOf(m.subagents).some((s) => s.key === mapDetail))) mapDetail = '';
@@ -5999,9 +6002,9 @@
       bgList.replaceChildren();
       return;
     }
-    const dot = C.mapDot(m) || 'working';
+    const dot = C.mapDot(m, inTurn) || 'working';
     bgEl.dataset.dot = dot;
-    bgSum.textContent = C.mapSummary(m, AGENT);
+    bgSum.textContent = C.mapSummary(m, AGENT, inTurn);
     /* The whole line too, which a narrow pill cuts short. */
     bgSum.title = `${bgSum.textContent}\n${PILL_TITLE[dot]}`;
     if (CT) CT.pillTip(bgSum, PILL_TITLE[dot]);

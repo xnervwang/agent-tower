@@ -91,7 +91,7 @@ test('the page draws Claude Code\'s sections in Claude Code Plus\'s order, and C
   assert.match(PAGE, /bgs\.slice\(\)\.reverse\(\)\.map\(sessionItem\), 'claude --bg'\)\);/, 'the sessions newest first');
   assert.match(PAGE, /\} else \{\n[\s\S]{0,600}?const work = \[\.\.\.listOf\(m\.detached\), \.\.\.listOf\(m\.background\)(?:\.filter\(\(e\) => !terminals\.includes\(e\)\))?, \.\.\.listOf\(m\.runs\), \.\.\.listOf\(m\.codexExec\)\];/,
     'the other agents keep Work left running, a Codex page with its Background processes apart');
-  assert.match(PAGE, /bgSum\.textContent = C\.mapSummary\(m, AGENT\);/);
+  assert.match(PAGE, /bgSum\.textContent = C\.mapSummary\(m, AGENT, inTurn\);/);
   assert.match(PAGE, /copyButton\(`claude attach \$\{s\.id\}`\), copyButton\(`claude logs \$\{s\.id\}`\)/, 'a session\'s card gives the commands that reach it');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: copy\.dataset\.copy \|\| '' \}\);/);
   assert.match(PAGE, /if \(e\.ended && e\.summary\) out\.push\(el\('pre', 'map-full', String\(e\.summary\)\)\);/, "a subagent that ended shows its report in its details");
@@ -105,7 +105,7 @@ test('the page draws Claude Code\'s sections in Claude Code Plus\'s order, and C
 
 test('with agentTower.chat.detachedCommands or backgroundSessions off the page leaves those out, and draws the map again when a setting changes', () => {
   assert.match(PAGE, /off\.includes\('detachedCommands'\) \? \['detached'\] : \[\]\), \.\.\.\(off\.includes\('backgroundSessions'\) \? \['sessions', 'workers'\] : \[\]\)/);
-  assert.match(PAGE, /const m = shownMap\(agentMap\);/);
+  assert.match(PAGE, /const m = C\.pillMap\(shownMap\(agentMap\), inTurn, head && head\.status\);/);
   assert.match(PAGE, /document\.body\.dataset\.off = [^\n]+\n[^\n]*\n\s+if \(agentMap\) drawMap\(\);/);
 });
 
