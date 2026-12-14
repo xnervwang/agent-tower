@@ -613,6 +613,26 @@ a.peer-name:focus-visible {
 @keyframes pulse {
   50% { opacity: 0.35; }
 }
+/* In a Claude Code conversation, a call that waits for your answer has the blue ringed dot of Claude Code's panel. */
+body[data-agent="Claude Code"] .tl.state-running.waiting::before, body[data-agent="Claude Code"] .tool.asking::before {
+  background: var(--vscode-focusBorder);
+  box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--vscode-focusBorder);
+}
+/* Its calls' names are in the text's weight, and a shell call opens as Claude Code's panel shows one: "$ " and the
+   command, the output under it, in one box without the IN and OUT labels. */
+body[data-agent="Claude Code"] .tool-head .tool-name {
+  font-weight: 400;
+}
+.tool.cc-shell .tool-row-label {
+  display: none;
+}
+.tool.cc-shell .tool-in pre::before {
+  content: '$ ';
+  color: var(--muted);
+}
+.tool.cc-shell .tool-row + .tool-row {
+  border-top: none;
+}
 .msg.reply.tl {
   padding-top: 21px;
 }

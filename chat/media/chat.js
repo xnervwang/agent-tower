@@ -2062,7 +2062,8 @@
     if (change.more) box.appendChild(el('div', 'diff-more', `${change.more} more line${change.more === 1 ? '' : 's'} not shown`));
   }
   function changeLabel(target, change) {
-    if (change.kind === 'write') { target.textContent = `${change.added} line${change.added === 1 ? '' : 's'}`; return; }
+    /* A new file's lines, in Claude Code's panel as the lines added. */
+    if (change.kind === 'write' && AGENT !== 'Claude Code') { target.textContent = `${change.added} line${change.added === 1 ? '' : 's'}`; return; }
     const parts = [];
     if (change.added || !change.removed) parts.push(el('span', 'n-add', `+${change.added}`));
     if (change.removed) parts.push(el('span', 'n-del', `-${change.removed}`));
@@ -3605,7 +3606,9 @@
         const asking = P.questionAsking(item, asked && asked.item);
         /* A call waiting on a permission request has a grey dot and no state word, as in Claude Code. */
         const waiting = item.state === 'running' && !!item.permissionItem;
-        entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}`;
+        /* A Claude Code shell call opens as Claude Code's panel shows one: "$ " and the command, the output under it. */
+        const ccShell = AGENT === 'Claude Code' && P.isShell(item.name) && prompt == null;
+        entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}`;
         entry.el.hidden = !!item.questionItem && !asking;
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
         /* A command Codex read as reading or searching files, an MCP call and a look at an image are named in Codex's
