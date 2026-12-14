@@ -10,7 +10,9 @@
  *
  * The marketplace folder, ~/.agent-tower/marketplace/claude/, is the same for every editor on the machine, so the Stable,
  * Insiders and remote windows register the same one. Agent Tower updates the files in it in place and never unregisters
- * the plugin to update it: unregistering makes Claude Code delete the plugin's data folder, where the plans are.
+ * the plugin to update it: unregistering makes Claude Code delete the plugin's data folder, where the plans are. The
+ * build that staged the copy is noted beside it (STAGED_BY), and a window of an older build leaves a newer build's copy
+ * as it is, so that windows of two builds do not take turns replacing it.
  *
  * Beside each conversation's plan, <id>.json, the plugin's hooks and the extension keep files of their own named
  * <id><suffix> (SIDE_SUFFIXES), the rows closed a day ago in closed/<id>.json, the last note about its lead supervisor in
@@ -22,6 +24,14 @@
  * stopLoading() disables the plugin in Claude Code, as the user asked, and load() enables and registers it again;
  * unregister() takes it out of Claude Code when no editor holds a copy of Agent Tower any more, the plans copied to
  * ~/.agent-tower/backup/plans-<time>/claude/ first, since unregistering deletes the folder they are in.
+ *
+ * Claude Code may load agent-work-plan from another marketplace as well. A copy that an installed extension keeps up to
+ * date (others()) is one this copy does not run beside: two copies would put two plans and every note twice in each
+ * conversation. A copy no installed extension keeps (strays()) is what an extension's uninstall can leave registered:
+ * Claude Code goes on loading it from its cache, and nothing updates it or shows its plans, so it is disabled
+ * (dropStrays()) and this copy loaded instead. Which extension keeps a copy is read from the folder Claude Code has its
+ * marketplace at: VS Code keeps an extension's files in globalStorage/<extension id>/, and an extension stages its copy
+ * there.
  */
 const cp = require('child_process');
 const crypto = require('crypto');
@@ -29,6 +39,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { windowsLaunch } = require('../../../src/engines/claude/shim');
+const copies = require('../shared/installed-copies');
+/* The file in the marketplace folder that says which build staged the copy: { version, installed }. Not part of the
+   copy's digest. */
+const STAGED_BY = '.staged-by.json';
 const { PLAN_DATA, PLAN_SUFFIXES, planFilesOf, removePlanFiles } = require('../../../src/engines/claude/sessions');
 
 const PLUGIN = 'agent-work-plan';
@@ -37,6 +51,8 @@ const REF = `${PLUGIN}@${MARKETPLACE}`;
 const DATA = PLAN_DATA;
 /* The token mode's mark that it, not the user, stopped Claude Code loading the plugin. */
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
+/* The mark that this copy was disabled because Claude Code loads another copy an extension keeps (follow()). */
+const YIELDED_MARKER = 'yielded-to-another-copy';
 /* What the plugin's hooks (plan_common.py, record-background.py, steward.py) and the extension (reply, steward, title and
    model files) keep for one conversation beside its plan, <session id><suffix>: the engine's list (sessions.js), which
    deletes them with the conversation. */
@@ -99,11 +115,12 @@ function filesUnder(dir, keep) {
   return out;
 }
 
-/* A digest of every file under `dir` and its bytes, leaving out Python's bytecode; '' when it cannot be read. */
+/* A digest of every file under `dir` and its bytes, leaving out Python's bytecode and STAGED_BY; '' when it cannot be
+   read. */
 function digest(dir) {
   const h = crypto.createHash('sha256');
   try {
-    for (const rel of filesUnder(dir, (r, isDir) => (isDir ? path.basename(r) !== '__pycache__' : !r.endsWith('.pyc'))).sort()) {
+    for (const rel of filesUnder(dir, (r, isDir) => (isDir ? path.basename(r) !== '__pycache__' : !r.endsWith('.pyc') && r !== STAGED_BY)).sort()) {
       h.update(rel).update('\0').update(fs.readFileSync(path.join(dir, rel)));
     }
   } catch (_) { return ''; }
@@ -147,12 +164,38 @@ function fitHooks(dir, python) {
   try { fs.writeFileSync(skillFile, fs.readFileSync(skillFile, 'utf8').replace(SKILL_RUN, () => 'run with `' + shown + '`' + amp + '.')); } catch (_) { /* no skill */ }
 }
 
+/** This build of Agent Tower: its version, and when VS Code installed it (0 when it was not installed by VS Code). */
+function buildOf(root = path.join(__dirname, '..', '..', '..')) {
+  const pkg = readJson(path.join(root, 'package.json'));
+  return { version: pkg && typeof pkg.version === 'string' ? pkg.version : '', installed: copies.installStamp(root) };
+}
+
+/* -1, 0 or 1 as version `a` is lower than, the same as or higher than `b`, by their dotted numbers. */
+function compareVersions(a, b) {
+  const p = (v) => String(v || '').split(/[-+]/)[0].split('.').map((x) => Number.parseInt(x, 10) || 0);
+  const x = p(a), y = p(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; }
+  return 0;
+}
+
 /**
- * Puts the plugin, fitted to `python`, in the marketplace folder, replacing the copy there whole when it differs.
- * Several windows stage at once, so the copy is built in a folder of its own and renamed into place; a rename another
- * window won with the same copy is not a failure. Returns { changed }.
+ * Whether build `a` is newer than build `b`: installed later when VS Code stamped both, else of a higher version. A
+ * build installed again is the user's choice, so the later install counts even when its version is lower.
  */
-function stage({ from = sourceDir(), home, python }) {
+function newerBuild(a, b) {
+  if (!a || typeof a !== 'object') return false;
+  const at = (x) => (x && Number.isFinite(x.installed) && x.installed > 0 ? x.installed : 0);
+  if (at(a) && at(b)) return at(a) > at(b);
+  return compareVersions(a.version, b && b.version) > 0;
+}
+
+/**
+ * Puts the plugin, fitted to `python`, in the marketplace folder, replacing the copy there whole when it differs,
+ * unless a newer build than `build` staged that copy (newerBuild()). Several windows stage at once, so the copy is
+ * built in a folder of its own and renamed into place; a rename another window won with the same copy is not a
+ * failure. Returns { changed, newer }, `newer` the build whose copy was left in place.
+ */
+function stage({ from = sourceDir(), home, python, build = buildOf() }) {
   const to = marketDir(home);
   const tag = `${to}.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
   const next = `${tag}.new`, old = `${tag}.old`;
@@ -163,6 +206,9 @@ function stage({ from = sourceDir(), home, python }) {
     fitHooks(next, python);
     const want = digest(next);
     if (want && digest(to) === want) return { changed: false };
+    const staged = readJson(path.join(to, STAGED_BY));
+    if (newerBuild(staged, build)) return { changed: false, newer: staged };
+    fs.writeFileSync(path.join(next, STAGED_BY), JSON.stringify(build) + '\n');
     try { fs.renameSync(to, old); aside = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
     try { fs.renameSync(next, to); } catch (e) {
       if (aside && !fs.existsSync(to)) { try { fs.renameSync(old, to); aside = false; } catch (_) { /* left beside it */ } }
@@ -195,27 +241,26 @@ function run(claude, args, env = process.env, platform = process.platform) {
 /**
  * Stages the plugin and registers it, unless Claude Code lists it already: a plugin registered once is updated in
  * place and not registered again.
- * `claude` is the program's path. Resolves to { ok, step?, said, changed }.
+ * `claude` is the program's path. Resolves to { ok, step?, said, changed, newer? }, `newer` the newer build whose copy
+ * was left staged (stage()).
  */
-async function register({ claude, env = process.env, config = configDir(env), home, python, from }) {
+async function register({ claude, env = process.env, config = configDir(env), home, python, from, build }) {
   let staged;
-  try { staged = stage({ from, home, python }); } catch (e) { return { ok: false, step: 'copying the plugin', said: (e && e.message) || String(e), changed: false }; }
-  if (listed(config, REF)) return { ok: true, said: 'registered already', changed: staged.changed };
+  try { staged = stage({ from, home, python, ...(build ? { build } : {}) }); } catch (e) { return { ok: false, step: 'copying the plugin', said: (e && e.message) || String(e), changed: false }; }
+  const more = staged.newer ? { newer: staged.newer } : {};
+  if (listed(config, REF)) return { ok: true, said: 'registered already', changed: staged.changed, ...more };
   if (!claude) return { ok: false, step: 'finding the claude program', said: 'no claude program was found', changed: staged.changed };
   const added = await run(claude, ['plugin', 'marketplace', 'add', marketDir(home)], env);
   if (!added.ok) return { ok: false, step: 'claude plugin marketplace add', said: added.said, changed: staged.changed };
   const installed = await run(claude, ['plugin', 'install', REF], env);
   if (!installed.ok) return { ok: false, step: `claude plugin install ${REF}`, said: installed.said, changed: staged.changed };
   if (!listed(config, REF)) return { ok: false, step: `claude plugin install ${REF}`, said: 'Claude Code does not list it afterwards', changed: staged.changed };
-  return { ok: true, said: installed.said, changed: staged.changed };
+  return { ok: true, said: installed.said, changed: staged.changed, ...more };
 }
 
-/**
- * The other copies of this plugin Claude Code loads: agent-work-plan registered under another marketplace, listed in
- * installed_plugins.json or named in settings.json, and not disabled there. While one is loaded, registering this one
- * would run both plugins' hooks in every conversation.
- */
-function others({ config = configDir() } = {}) {
+/** agent-work-plan registered under another marketplace, listed in installed_plugins.json or named in settings.json,
+    and not disabled there. */
+function copiesLoaded(config = configDir()) {
   const r = record(config, 'installed_plugins.json');
   const listedRefs = r && typeof r === 'object' && r.plugins && typeof r.plugins === 'object' ? Object.keys(r.plugins) : [];
   const d = readJson(path.join(config, 'settings.json'));
@@ -223,28 +268,102 @@ function others({ config = configDir() } = {}) {
   return [...new Set([...listedRefs, ...set])].filter((ref) => ref !== REF && ref.split('@')[0] === PLUGIN && enabledIn(config, ref)).sort();
 }
 
-/**
- * In Interface features the plugin is disabled in Claude Code and the next mode enables it again; the mark in the plan
- * folder says the mode disabled it, so a plugin the user disabled is left alone. Resolves to 'unloaded', 'loaded',
- * 'left' or 'failed'.
+/** The folders Claude Code's records name for the marketplace `market`: known_marketplaces.json and settings.json. */
+function marketFolders(config, market) {
+  const out = [];
+  const known = record(config, 'known_marketplaces.json');
+  const m = known && typeof known === 'object' ? known[market] : null;
+  const s = readJson(path.join(config, 'settings.json'));
+  const extra = s && typeof s === 'object' && s.extraKnownMarketplaces && typeof s.extraKnownMarketplaces === 'object' ? s.extraKnownMarketplaces[market] : null;
+  for (const e of [m, extra]) {
+    if (!e || typeof e !== 'object') continue;
+    if (typeof e.installLocation === 'string') out.push(e.installLocation);
+    if (e.source && typeof e.source === 'object' && typeof e.source.path === 'string') out.push(e.source.path);
+  }
+  return [...new Set(out.filter(Boolean))];
+}
+
+/** The id of the extension whose global storage `dir` is in, lower case, or '' when it is in none. */
+function ownerOf(dir) {
+  const parts = path.resolve(String(dir || '')).split(/[\\/]+/);
+  const i = parts.map((p) => p.toLowerCase()).lastIndexOf('globalstorage');
+  const id = i >= 0 ? parts[i + 1] || '' : '';
+  return /^[\w-]+\.[\w.-]+$/.test(id) ? id.toLowerCase() : '';
+}
+
+/** Whether an editor on this machine holds a copy of extension `id` it has not marked for deletion. */
+const installedHere = (id, home = os.homedir()) => copies.roots(undefined, home).some((d) => copies.liveCopies(d, id).length > 0);
+
+/*
+ * Whether an installed extension keeps the copy `ref` up to date. Its marketplace's folder in an extension's global
+ * storage: that extension is installed (`installed(id)`). In a folder of no extension: the folder is there. With no
+ * folder on record, nothing tells it apart from a kept one, so it counts as kept.
  */
-async function followTokenMode({ unload, claude, env = process.env, config = configDir(env) }) {
-  const marker = path.join(planDir(config), UNLOADED_MARKER);
-  if (unload) {
-    if (!listed(config, REF) || !enabledIn(config, REF)) return fs.existsSync(marker) ? 'unloaded' : 'left';
+function kept(config, ref, installed = installedHere) {
+  const dirs = marketFolders(config, ref.slice(ref.indexOf('@') + 1));
+  const owners = [...new Set(dirs.map(ownerOf).filter(Boolean))];
+  if (owners.length) return owners.some((id) => { try { return !!installed(id); } catch (_) { return true; } });
+  return !dirs.length || dirs.some((d) => fs.existsSync(d));
+}
+
+/**
+ * The other copies of this plugin Claude Code loads that an installed extension keeps (kept()). While one is loaded,
+ * this one is not registered beside it, and is disabled when it is registered already (follow()).
+ * `installed(id)` says whether extension `id` is installed: installedHere() by default.
+ */
+function others({ config = configDir(), installed } = {}) {
+  return copiesLoaded(config).filter((ref) => kept(config, ref, installed));
+}
+
+/** The other copies of this plugin Claude Code loads that no installed extension keeps. */
+function strays({ config = configDir(), installed } = {}) {
+  return copiesLoaded(config).filter((ref) => !kept(config, ref, installed));
+}
+
+/**
+ * Disables in Claude Code each copy strays() lists, leaving its plans where they are. Resolves to { dropped, left }:
+ * the copies disabled, and those still loaded because disabling them failed (with what claude said).
+ */
+async function dropStrays({ claude, env = process.env, config = configDir(env), installed } = {}) {
+  const dropped = [], left = [];
+  for (const ref of strays({ config, installed })) {
+    const r = claude ? await run(claude, ['plugin', 'disable', ref], env) : { ok: false, said: 'no claude program was found' };
+    if (r.ok || ALREADY.test(r.said)) dropped.push(ref); else left.push({ ref, said: r.said });
+  }
+  return { dropped, left };
+}
+
+/**
+ * Has Claude Code load this copy, registered already, when nothing keeps it off, and not load it while something
+ * does: `unload`, the token mode's Interface features, or `others`, the other copies an extension keeps (others()).
+ * Each mark in the plan folder says which of the two disabled it, so a plugin the user disabled is left alone. Resolves
+ * to 'unloaded', 'yielded', 'loaded', 'left' or 'failed'.
+ */
+async function follow({ unload, others: other = [], claude, env = process.env, config = configDir(env) }) {
+  const marks = { unload: path.join(planDir(config), UNLOADED_MARKER), other: path.join(planDir(config), YIELDED_MARKER) };
+  const marked = () => fs.existsSync(marks.unload) || fs.existsSync(marks.other);
+  const drop = () => { for (const f of Object.values(marks)) { try { fs.unlinkSync(f); } catch (e) { if (!e || e.code !== 'ENOENT') throw e; } } };
+  const why = unload ? 'unload' : other.length ? 'other' : '';
+  const on = listed(config, REF) && enabledIn(config, REF);
+  if (why) {
+    if (!on) return marked() ? (unload ? 'unloaded' : 'yielded') : 'left';
     if (!claude) return 'failed';
     fs.mkdirSync(planDir(config), { recursive: true });
-    fs.writeFileSync(marker, new Date().toISOString() + '\n');
+    fs.writeFileSync(marks[why], new Date().toISOString() + '\n');
     const r = await run(claude, ['plugin', 'disable', REF], env);
-    return r.ok || ALREADY.test(r.said) ? 'unloaded' : 'failed';
+    return r.ok || ALREADY.test(r.said) ? (why === 'unload' ? 'unloaded' : 'yielded') : 'failed';
   }
-  if (!fs.existsSync(marker)) return 'left';
+  if (!marked()) return 'left';
+  if (on || !listed(config, REF)) { drop(); return 'left'; }
   if (!claude) return 'failed';
   const r = await run(claude, ['plugin', 'enable', REF], env);
   if (!r.ok && !ALREADY.test(r.said)) return 'failed';
-  try { fs.unlinkSync(marker); } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
+  drop();
   return 'loaded';
 }
+
+/** follow() for the token mode alone. */
+const followTokenMode = (opts) => follow({ ...opts, others: [] });
 
 /** The files the plans folder `dir` keeps for conversation `id`: [{ path, bytes, plan }], `plan` true for the plan
     itself and the rows closed from it (sessions.js planFilesOf). */
@@ -318,7 +437,7 @@ async function stopLoading({ claude, env = process.env, config = configDir(env) 
   if (!claude) return { ok: false, said: 'no claude program was found' };
   const r = await run(claude, ['plugin', 'disable', REF], env);
   if (!r.ok && !ALREADY.test(r.said)) return { ok: false, said: r.said };
-  try { fs.unlinkSync(path.join(planDir(config), UNLOADED_MARKER)); } catch (_) { /* none */ }
+  for (const m of [UNLOADED_MARKER, YIELDED_MARKER]) { try { fs.unlinkSync(path.join(planDir(config), m)); } catch (_) { /* none */ } }
   return { ok: true, said: r.ok ? `Claude Code stops loading ${REF} in the conversations it starts from now on` : `${REF} was not being loaded` };
 }
 
@@ -335,7 +454,7 @@ async function load(opts = {}) {
   if (!opts.claude) return { ok: false, step: 'finding the claude program', said: 'no claude program was found', changed: reg.changed };
   const r = await run(opts.claude, ['plugin', 'enable', REF], env);
   if (!r.ok && !ALREADY.test(r.said)) return { ok: false, step: `claude plugin enable ${REF}`, said: r.said, changed: reg.changed };
-  try { fs.unlinkSync(path.join(planDir(config), UNLOADED_MARKER)); } catch (_) { /* none */ }
+  for (const m of [UNLOADED_MARKER, YIELDED_MARKER]) { try { fs.unlinkSync(path.join(planDir(config), m)); } catch (_) { /* none */ } }
   return { ...reg, said: `Claude Code loads ${REF} again`, enabled: true };
 }
 
@@ -374,7 +493,8 @@ async function unregister({ claude, env = process.env, config = configDir(env), 
 }
 
 module.exports = {
-  PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, marketDir, sourceDir,
-  listed, enabledIn, others, digest, fitHooks, stage, run, register, followTokenMode,
+  PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, YIELDED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, marketDir, sourceDir,
+  STAGED_BY, buildOf, compareVersions, newerBuild, listed, enabledIn, copiesLoaded, marketFolders, ownerOf, installedHere, kept, others, strays, dropStrays, digest, fitHooks, stage, run, register,
+  follow, followTokenMode,
   sideFiles, removeSessionFiles, liveSessions, sweepOrphans, stopLoading, load, unregister,
 };

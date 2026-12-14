@@ -7,13 +7,21 @@
  * The work plan of Claude Code conversations in this window: src/claude-workplan, run at activation and every ten
  * minutes until the conversation host does it. Each pass keeps the plugin's staged copy up to date and registered,
  * writes config.json and the reader's time zone for the hooks, and follows the token mode: Interface features has
- * Claude Code stop loading the plugin, and the next mode load it again. While Claude Code loads another copy of the
- * plugin, from another marketplace, this one is not registered beside it (others()), so that a conversation does not
- * run both copies' hooks.
+ * Claude Code stop loading the plugin, and the next mode load it again.
+ *
+ * Claude Code may load the plugin from another marketplace too. A copy no installed extension keeps, which an
+ * extension's uninstall can leave behind, is disabled first (dropStrays()), and this one loaded in its place. While
+ * Claude Code loads one an installed extension keeps (others()), this one is not registered beside it, or is disabled
+ * when it is registered already, and enabled again once the other is gone: a conversation does not run both copies'
+ * hooks. Either is told once in a notice. A pass also runs a few seconds after an extension is installed or
+ * uninstalled in this window, and after Claude Code's record of installed plugins changes (read every WATCH_MS), as it
+ * does when another extension starting beside this one registers its copy.
  *
  *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch } from Agent Tower's token mode, as for OpenCode
  *                 (src/host/work-plan.js); in Custom, agentTower.chat.workPlan, agentTower.chat.conversationBrief and
- *                 agentTower.chat.tellClaudeYourTimeZone decide.
+ *                 agentTower.chat.tellClaudeYourTimeZone decide. replyImages follows agentTower.chat.replyImages alone:
+ *                 in Interface features the plugin is not loaded, and a conversation that still runs it is not told
+ *                 that images stopped showing.
  *
  * Python is looked for at activation, and again on each pass while none has been found: on a machine without one the
  * plugin is staged with no hooks and no skills, and once the user has fetched Python (src/host/work-plan.js offers it)
@@ -29,6 +37,8 @@
  *
  * In Restricted Mode nothing runs until the workspace is trusted.
  */
+const fs = require('fs');
+const path = require('path');
 const plan = require('../claude-workplan');
 const tokenMode = require('../shared/token-mode');
 const hookSettings = require('../shared/hook-settings');
@@ -41,6 +51,10 @@ const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationB
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells Claude it can show one. */
 const REPLY_IMAGES = 'agentTower.chat.replyImages';
 const EVERY_MS = 10 * 60 * 1000;
+/* How long after an extension is installed or uninstalled, or the record of installed plugins changes, a pass runs. */
+const SOON_MS = 3000;
+/* How often the record of installed plugins is looked at. */
+const WATCH_MS = 5000;
 const COMMANDS = Object.freeze({ install: 'agentTower.chat.installClaudeWorkPlanPlugin', stop: 'agentTower.chat.stopLoadingClaudeWorkPlanPlugin' });
 const STOP_ASK = 'Stop Claude Code loading the work plan plugin? This edits Claude Code\'s own settings, and saves the skill descriptions it loads in every conversation. Your plans are left as they are.';
 const STOP_YES = 'Stop loading it';
@@ -52,8 +66,12 @@ const STOP_YES = 'Stop loading it';
  *   zone()               optional: the reader's time zone, written for the hooks
  *   find, claude, env    for tests: python-runtime's findPython, the claude program's path, the environment
  *   home                 for tests: the folder the plugin's marketplace copy is kept under (~/.agent-tower)
+ *   installed(id)        for tests: whether extension `id` is installed; by default in this window or in any editor's
+ *                        extensions folder on this machine
+ *   soonMs, watchMs      for tests: SOON_MS and WATCH_MS
  */
-function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => '', find = runtime.findPython, claude, env = process.env, home, now = Date.now } = {}) {
+function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => '', find = runtime.findPython, claude, env = process.env, home, now = Date.now,
+  installed, soonMs = SOON_MS, watchMs = WATCH_MS } = {}) {
   const subs = [];
   const config = plan.configDir(env);
   let python = null;
@@ -65,6 +83,13 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   let problem = null;
   const trusted = () => vscode.workspace.isTrusted !== false;
   const program = () => (claude !== undefined ? claude : findProgram({ env }));
+  const isInstalled = installed || ((id) => {
+    try { if (vscode.extensions && vscode.extensions.getExtension(id)) return true; } catch (_) { /* asked below */ }
+    return plan.installedHere(id);
+  });
+  /* What a notice has said in this window, so that each is said once. */
+  const told = new Set();
+  const tellOnce = (key, text) => { if (told.has(key)) return; told.add(key); noticeTime.info(vscode, text); };
 
   function runs(id) {
     const key = KEYS[id];
@@ -74,12 +99,9 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     const [section, name] = [key.slice(0, key.indexOf('.')), key.slice(key.indexOf('.') + 1)];
     return vscode.workspace.getConfiguration(section).get(name, true) !== false;
   }
-  const values = () => {
-    const unloaded = tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
-    return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
-      replyImages: !unloaded && vscode.workspace.getConfiguration('agentTower.chat').get('replyImages', true) !== false,
-      skillSearch: tokenMode.skillSearchValue(vscode) };
-  };
+  const values = () => ({ enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
+    replyImages: vscode.workspace.getConfiguration('agentTower.chat').get('replyImages', true) !== false,
+    skillSearch: tokenMode.skillSearchValue(vscode) });
 
   function writeSettings() {
     if (!trusted()) return false;
@@ -106,11 +128,19 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     log(python ? `Claude Code work plan Python: ${python.executable} (${python.version})` : 'Claude Code work plan Python: none found');
   }
 
+  /* The token mode, and the other copies Claude Code loads: any still loaded keeps this one off. */
   async function followMode() {
-    const r = await plan.followTokenMode({ unload: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)), claude: program(), env, config });
-    if (r !== 'left') log(`Claude Code work plan: the token mode is ${tokenMode.labelOf(tokenMode.modeNow(vscode))}: ${r}`);
+    const other = plan.copiesLoaded(config);
+    const r = await plan.follow({ unload: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)), others: other, claude: program(), env, config });
+    const mode = tokenMode.labelOf(tokenMode.modeNow(vscode));
+    if (r === 'yielded') log(`Claude Code work plan: Claude Code loads ${other.join(' and ')}, so this copy is disabled beside it`);
+    else if (r === 'loaded') log(`Claude Code work plan: loaded again, as neither the token mode (${mode}) nor another copy keeps it off`);
+    else if (r !== 'left') log(`Claude Code work plan: the token mode is ${mode}: ${r}`);
     return r;
   }
+
+  const notBeside = (other) => `Claude Code loads ${other.join(' and ')}, so this copy is not registered beside it`;
+  const tellBeside = (other) => tellOnce(`beside:${other.join(',')}`, `Claude Code loads ${other.join(' and ')}, the work plan plugin of another extension, so Agent Tower's is not loaded beside it, and Agent Tower shows no work plans of Claude Code conversations while it does.`);
 
   /* One pass; a pass already running is waited for rather than run twice. Resolves to the registration's answer, or
      null when nothing was registered. */
@@ -119,16 +149,31 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     if (running) return running;
     running = (async () => {
       if (!python) await locate();
-      const other = plan.listed(config, plan.REF) ? [] : plan.others({ config });
-      if (other.length) {
-        said('the plugin', { ok: false, step: 'registering the plugin', said: `Claude Code loads ${other.join(' and ')}, so this copy is not registered beside it` });
+      const strays = await plan.dropStrays({ claude: program(), env, config, installed: isInstalled });
+      if (strays.dropped.length) {
+        log(`Claude Code work plan: ${strays.dropped.join(' and ')}, which no installed extension keeps, disabled in Claude Code`);
+        tellOnce(`strays:${strays.dropped.join(',')}`, `Claude Code was loading ${strays.dropped.join(' and ')}, a work plan plugin no installed extension keeps up to date. It is disabled, and Agent Tower's work plan plugin is loaded instead in the Claude Code conversations started from now on.`);
+      }
+      for (const l of strays.left) log(`Claude Code work plan: disabling ${l.ref} failed: ${l.said}`);
+      const other = plan.copiesLoaded(config);
+      if (other.length && !plan.listed(config, plan.REF)) {
+        said('the plugin', { ok: false, step: 'registering the plugin', said: notBeside(other) });
+        tellBeside(other);
         return null;
       }
       const reg = await plan.register({ claude: program(), env, config, home, python });
       if (!reg.ok || reg.changed) said('the plugin', reg);
+      if (reg.newer && !told.has('newer')) {
+        told.add('newer');
+        log(`Claude Code work plan: the copy a newer build of Agent Tower staged (${reg.newer.version || 'no version'}${reg.newer.installed ? `, installed ${new Date(reg.newer.installed).toISOString()}` : ''}) is left in place`);
+      }
       writeSettings();
       writeZone(zone());
-      await followMode();
+      const followed = await followMode();
+      if (followed === 'yielded') {
+        said('the plugin', { ok: false, step: 'loading the plugin', said: `Claude Code loads ${other.join(' and ')}, so this copy is disabled beside it` });
+        tellBeside(other);
+      }
       sweep();
       return reg;
     })().catch((e) => { log(`Claude Code work plan: ${(e && e.message) || e}`); return null; }).finally(() => { running = null; });
@@ -159,8 +204,8 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   async function load() {
     if (!trusted()) return { ok: false, step: 'registering the plugin', said: 'this workspace is not trusted' };
     if (!python) await locate();
-    const other = plan.listed(config, plan.REF) ? [] : plan.others({ config });
-    if (other.length) return { ok: false, step: 'registering the plugin', said: `Claude Code loads ${other.join(' and ')}, so this copy is not registered beside it` };
+    const other = plan.copiesLoaded(config);
+    if (other.length) return { ok: false, step: 'registering the plugin', said: notBeside(other) };
     const r = await plan.load({ claude: program(), env, config, home, python });
     said('installing the plugin', r);
     writeSettings();
@@ -168,12 +213,26 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     return r;
   }
 
+  /* A pass soonMs from now, after the one running, if any, since that one may have read the records before they
+     changed; one waiting already is enough. */
+  let soon = null;
+  const passSoon = () => {
+    if (!started || soon) return;
+    soon = setTimeout(async () => { soon = null; if (running) await running; sync(); }, soonMs);
+    if (soon.unref) soon.unref();
+  };
+  const records = path.join(config, 'plugins', 'installed_plugins.json');
+  const onRecords = (cur, prev) => { if (cur.mtimeMs !== prev.mtimeMs || cur.size !== prev.size) passSoon(); };
+  let watching = false;
+
   async function start() {
     if (started || !trusted()) return;
     started = true;
     await sync();
     timer = setInterval(() => { sync(); }, EVERY_MS);
     if (timer.unref) timer.unref();
+    fs.watchFile(records, { interval: watchMs, persistent: false }, onRecords);
+    watching = true;
   }
 
   subs.push(vscode.commands.registerCommand(COMMANDS.stop, async () => {
@@ -194,6 +253,8 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (trusted()) followMode().catch(() => {}); }
   }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));
+  /* An extension that keeps another copy installed or uninstalled here: the next pass need not wait ten minutes. */
+  if (vscode.extensions && typeof vscode.extensions.onDidChange === 'function') subs.push(vscode.extensions.onDidChange(passSoon));
 
   return {
     start,
@@ -212,9 +273,11 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     get python() { return python; },
     dispose() {
       if (timer) clearInterval(timer);
+      if (soon) clearTimeout(soon);
+      if (watching) fs.unwatchFile(records, onRecords);
       for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
     },
   };
 }
 
-module.exports = { createClaudeWorkPlan, KEYS, EVERY_MS, COMMANDS };
+module.exports = { createClaudeWorkPlan, KEYS, EVERY_MS, SOON_MS, WATCH_MS, COMMANDS };
