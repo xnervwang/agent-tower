@@ -164,6 +164,11 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
       }
       const reg = await plan.register({ claude: program(), env, config, home, python });
       if (!reg.ok || reg.changed) said('the plugin', reg);
+      /* The plans taken from the copies Claude Code Plus's uninstall left (chat/src/claude-workplan/index.js takeCopies). */
+      if (reg.took) {
+        const t = reg.took;
+        log(`Claude Code work plan: ${t.files} file(s) taken from Claude Code Plus's plan copies${t.copies.length ? ` ${t.copies.join(', ')}` : ''}${t.error ? `: ${t.error}` : ''}`);
+      }
       if (reg.newer && !told.has('newer')) {
         told.add('newer');
         log(`Claude Code work plan: the copy a newer build of Agent Tower staged (${reg.newer.version || 'no version'}${reg.newer.installed ? `, installed ${new Date(reg.newer.installed).toISOString()}` : ''}) is left in place`);

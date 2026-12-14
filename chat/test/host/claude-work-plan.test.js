@@ -40,20 +40,37 @@ if (a[1] === 'disable' || a[1] === 'enable') { const s = rd(path.join(c, 'settin
   return file;
 }
 
-/* `other` registers a copy of the plugin from another marketplace first. */
-function make({ config: cfg = {}, other = '', find = PY } = {}) {
+/* `other` registers a copy of the plugin from another marketplace first; `before(config)` runs before the plugin is made,
+   and `logs` gets what it logs. */
+function make({ config: cfg = {}, other = '', find = PY, before, logs } = {}) {
   const home = tmp(), config = tmp(), bin = tmp(), storage = tmp();
+  if (before) before(config);
   if (other) {
     fs.mkdirSync(path.join(config, 'plugins'), { recursive: true });
     fs.writeFileSync(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { [other]: [] } }));
   }
   const { vscode, control } = fake.create();
   Object.assign(control.state.config, cfg);
-  const plan = createClaudeWorkPlan({ vscode, storage, find, log: process.env.CW_LOG ? (l) => console.error(l) : undefined, claude: fakeClaude(bin, config), env: { ...process.env, CLAUDE_CONFIG_DIR: config },
+  const log = logs ? (l) => logs.push(l) : process.env.CW_LOG ? (l) => console.error(l) : undefined;
+  const plan = createClaudeWorkPlan({ vscode, storage, find, log, claude: fakeClaude(bin, config), env: { ...process.env, CLAUDE_CONFIG_DIR: config },
     home, zone: () => 'America/Los_Angeles' });
   const calls = () => (fs.existsSync(path.join(bin, 'calls')) ? fs.readFileSync(path.join(bin, 'calls'), 'utf8').trim().split('\n') : []);
   return { home, config, storage, vscode, control, plan, calls };
 }
+
+test('a pass that takes the plans Claude Code Plus\'s uninstall copied out says so in the log', async () => {
+  const logs = [];
+  const id = '00000000-3333-4333-8333-000000000001';
+  const t = make({ logs, before: (config) => {
+    const copy = path.join(config, `${cw.COPY_PREFIX}20261201-120000`);
+    fs.mkdirSync(copy, { recursive: true });
+    fs.writeFileSync(path.join(copy, `${id}.json`), JSON.stringify({ title: 'From the copy', nodes: [] }));
+  } });
+  await t.plan.start();
+  assert.ok(fs.existsSync(path.join(cw.planDir(t.config), `${id}.json`)), 'the plan is taken into the plans folder');
+  assert.ok(logs.includes(`Claude Code work plan: 1 file(s) taken from Claude Code Plus's plan copies ${cw.COPY_PREFIX}20261201-120000`), logs.join('\n'));
+  t.plan.dispose();
+});
 
 test('while Claude Code loads another copy of the plugin, a pass registers nothing and writes nothing for the hooks', async () => {
   const t = make({ other: 'agent-work-plan@another-market' });
