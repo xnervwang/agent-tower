@@ -789,10 +789,6 @@
   const A = window.ChatAsks;
   const R = window.ChatRing;
   const X = window.ChatExtras;
-  /* The parts of the page the user turned off ('show', media/page-parts.js). */
-  const PARTS = window.ChatParts;
-  let shownParts = {};
-  const figuresWords = (item) => (PARTS ? PARTS.figuresText(item, shownParts) : String(item.text || ''));
   const T = window.ChatTurn;
   const HL = window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
   /* The coloured HTML of the latest code blocks, since a reply that is still streaming is drawn again as it grows; the
@@ -2728,7 +2724,7 @@
         break;
       }
       case 'figures': {
-        entry.el.textContent = figuresWords(item);
+        entry.el.textContent = item.text || '';
         const parts = [];
         if (item.turnCostUsd != null) parts.push(`This turn: $${item.turnCostUsd.toFixed(item.turnCostUsd < 0.01 ? 3 : 2)}`);
         if (item.costUsd != null) parts.push(`Conversation so far: $${item.costUsd.toFixed(item.costUsd < 0.01 ? 3 : 2)}`);
@@ -5522,10 +5518,6 @@
       paintFocus();
       renderSide();
       renderStatus();
-    } else if (m.type === 'show') {
-      shownParts = m.parts && typeof m.parts === 'object' ? m.parts : {};
-      if (PARTS) for (const [cls, on] of PARTS.bodyClasses(shownParts)) document.body.classList.toggle(cls, on);
-      for (const entry of nodes.values()) if (entry.item && entry.item.kind === 'figures' && entry.el) entry.el.textContent = figuresWords(entry.item);
     } else if (m.type === 'userColor') {
       /* chat.css colours your messages' words with it; without it they keep the theme's text colour. */
       const color = P.ownColor(m.color);

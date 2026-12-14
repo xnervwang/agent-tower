@@ -134,20 +134,7 @@ For example, this entry in `agentTower.chat.claude.channels` runs Claude Code on
 | `agentTower.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply |
 | `agentTower.chat.focusView` | `false` | Shows only your messages, the last reply of each turn and one line for each turn's hidden tool calls. The **Focus** button under the message box and Ctrl+Alt+F turn it on and off |
 | `agentTower.chat.userMessageColor` | empty | Colours the words of your own messages: a CSS colour such as `#4fc1ff`, or a theme colour such as `var(--vscode-textLink-foreground)`. Empty keeps the theme's text colour |
-| `agentTower.chat.timestamps` | `true` | Shows the time before your messages and each row of a reply |
-| `agentTower.chat.replyDuration` | `true` | Shows how long a turn took, at the start of its figures |
-| `agentTower.chat.turnFigures` | `true` | Shows the rest of a turn's figures: the context share, the cost, the model and the effort |
-| `agentTower.chat.conversationNavigation` | `true` | Shows the rail on the right edge, which moves between your messages and opens the list of them |
-| `agentTower.chat.userMessageEdge` | `true` | Marks your own messages with a bar down the left edge and a fill; off, they keep only their outline |
-| `agentTower.chat.infoButton` | `true` | Shows the information button under the message box |
-| `agentTower.chat.chime` | `true` | Chimes when a turn finishes or the agent waits for you; off, no page chimes and the mute button is not shown |
-| `agentTower.chat.chimeButton` | `true` | Shows the note button under the message box that mutes the chimes |
-| `agentTower.chat.contextMeter` | `true` | Shows the context ring under the message box |
-| `agentTower.chat.lowContextOutline` | `true` | Outlines the context ring when the context runs low |
 | `agentTower.chat.tabBarButton` | `tab` | What the button with the OpenCode mark in an editor's title bar opens: `tab`, a new conversation in a tab; `sidebar`, the chat sidebar with the conversation it holds; `off`, no button |
-| `agentTower.chat.workPlanOfferMinTurns` | `3` | How many messages you must have sent before a conversation without a [work plan](work-plan.md) is offered one |
-| `agentTower.chat.workPlanOfferMinToolCalls` | `25` | How many tool calls one turn must make before that offer |
-| `agentTower.chat.workPlanQuietWhenReplyMatches` | empty | A regular expression (Python syntax) for the latest reply; a match silences the work plan's reminders around a compaction |
 | `agentTower.chat.loadRestoredTabs` | `false` | After a reload, loads the conversations of the chat tabs behind the one in front too, instead of each one when you click its tab |
 | `agentTower.chat.runInBackground` | `true` | Runs OpenCode and Claude Code conversations in a background process, so that they go on when the window reloads or closes: [Conversations in the background](#conversations-in-the-background) |
 | `agentTower.chat.planBar` | `true` | Shows the [plan bar](plan-bar.md) above the message box |

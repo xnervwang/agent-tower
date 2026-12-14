@@ -15,8 +15,7 @@
  *               and the reader's time zone are written for the hooks, and the token mode is followed: Interface
  *               features has Claude Code stop loading the plugin, and the next mode load it again.
  *
- *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch } from Agent Tower's token mode, and the plan
- *                 offer's limits (src/host/plan-offer.js), as for OpenCode
+ *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch } from Agent Tower's token mode, as for OpenCode
  *                 (src/host/work-plan.js); in Custom, agentTower.chat.workPlan, agentTower.chat.conversationBrief and
  *                 agentTower.chat.tellClaudeYourTimeZone decide.
  *
@@ -31,7 +30,6 @@ const switchRecord = require('../shared/switch-record');
 const takeOver = require('../../../src/take-over');
 const tokenMode = require('../shared/token-mode');
 const hookSettings = require('../shared/hook-settings');
-const planOffer = require('./plan-offer');
 const runtime = require('../shared/python-runtime');
 const { findProgram } = require('../../../src/engines/claude/launch');
 
@@ -77,7 +75,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     const unloaded = tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
     return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
       replyImages: !unloaded && vscode.workspace.getConfiguration('agentTower.chat').get('replyImages', true) !== false,
-      skillSearch: tokenMode.skillSearchValue(vscode), ...planOffer.values(vscode) };
+      skillSearch: tokenMode.skillSearchValue(vscode) };
   };
 
   function writeSettings() {
@@ -148,7 +146,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   }
 
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if ([...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e) || planOffer.affects(e)) writeSettings();
+    if ([...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e)) writeSettings();
     if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (allowed() && state() === 'agent-tower') followMode().catch(() => {}); }
     if (takeOver.affects(e) && allowed()) { if (started) sync(); else start(); }
   }));

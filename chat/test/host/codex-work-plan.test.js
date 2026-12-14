@@ -424,10 +424,3 @@ test('Show Status lines: who looks after the plugin, what to fix first, the Pyth
     + 'agentTower.takeOverFromPlusExtensions is off, so nothing Codex Plus left in Codex is changed');
   off.plan.dispose();
 });
-
-test('the plan offer\'s limits are among the settings config.json is written from', () => {
-  const t = make({ record: 'agent-tower', config: { [TAKE_OVER]: true, 'agentTower.chat.workPlanOfferMinTurns': 5, 'agentTower.chat.workPlanQuietWhenReplyMatches': 'QUIET' } });
-  const s = t.plan.settings();
-  assert.deepEqual([s.offerMinTurns, s.offerMinToolCalls, s.quietWhenReplyMatches], [5, 25, 'QUIET']);
-  t.plan.dispose();
-});

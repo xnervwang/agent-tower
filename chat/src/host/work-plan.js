@@ -7,8 +7,7 @@
  * The work plan in this window. The plugin and the shared scripts are copied to where OpenCode finds them
  * (src/workplan).
  *
- *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch, unloaded } from Agent Tower's token mode, and
- *                 the plan offer's limits (src/host/plan-offer.js)
+ *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch, unloaded } from Agent Tower's token mode
  *                 (src/shared/token-mode.js): Interface turns them off and sets unloaded, which the plugin treats as
  *                 being unloaded (opencode-plugin/agent-work-plan/index.js). skillSearch is Agent Tower's
  *                 agentTower.skillSearch, off in Interface (skillSearchValue).
@@ -29,7 +28,6 @@
 const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
-const planOffer = require('./plan-offer');
 const workplan = require('../workplan');
 const tokenMode = require('../shared/token-mode');
 const hookSettings = require('../shared/hook-settings');
@@ -82,7 +80,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     const unloaded = tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
     return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
       replyImages: !unloaded && vscode.workspace.getConfiguration(brand.prefix).get('replyImages', true) !== false,
-      skillSearch: tokenMode.skillSearchValue(vscode), unloaded, ...planOffer.values(vscode) };
+      skillSearch: tokenMode.skillSearchValue(vscode), unloaded };
   };
 
   function writeSettings() {
@@ -157,7 +155,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
 
   subs.push(
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (tokenMode.affectsSkillSearch(e) || planOffer.affects(e) || [...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k))) writeSettings();
+      if (tokenMode.affectsSkillSearch(e) || [...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k))) writeSettings();
     }),
     tokenMode.warnOutsideCustom(vscode, Object.values(KEYS), { who: brand.displayName, log }),
     vscode.commands.registerCommand(DOWNLOAD, async () => {

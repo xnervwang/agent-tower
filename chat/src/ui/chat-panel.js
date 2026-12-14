@@ -556,7 +556,6 @@ ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('context-ring.js')}"></script>
 <script src="${media('plan-bar.js')}"></script>
 <script src="${media('agent-own.js')}"></script>
-<script src="${media('page-parts.js')}"></script>
 <script src="${media('codex-turn.js')}"></script>
 <script src="${media('asks.js')}"></script>
 <script src="${media('chat.js')}"></script>
@@ -1045,10 +1044,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   postSound() {
     let on = false;
     try { on = this.sound ? this.sound.on() === true : false; } catch (_) { on = false; }
-    /* The sound's optional shown() says whether the page has the button that mutes it (agentTower.chat.chimeButton). */
-    let shown = !!this.sound;
-    try { if (shown && typeof this.sound.shown === 'function') shown = this.sound.shown() !== false; } catch (_) { shown = true; }
-    this.post({ type: 'sound', shown, on });
+    this.post({ type: 'sound', shown: !!this.sound, on });
   }
 
   /* Finds the user message `itemId` and its 0-based position among the user's messages, or returns null. */
@@ -1093,10 +1089,6 @@ ${hl}<script src="${media('kit.js')}"></script>
     let color = '';
     try { color = this.view && typeof this.view.userColor === 'function' ? ownColor(this.view.userColor()) : ''; } catch (_) { color = ''; }
     this.post({ type: 'userColor', color });
-    /* The view's optional parts() says which parts of the page the user turned off (src/host/page-parts.js). */
-    let parts = {};
-    try { parts = this.view && typeof this.view.parts === 'function' ? this.view.parts() || {} : {}; } catch (_) { parts = {}; }
-    this.post({ type: 'show', parts: Object.fromEntries(Object.entries(parts).filter(([, v]) => typeof v === 'boolean')) });
   }
 
   /* Folders a relative path in a reply is resolved against: the workspace folders and the conversation's own folder. */
