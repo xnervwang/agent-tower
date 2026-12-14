@@ -1686,7 +1686,7 @@
         "agentTower.chat.codex.conversationDetailMode": {
           "type": "string",
           "enum": ["STEPS_PROSE", "STEPS_COMMANDS", "STEPS_EXECUTION"],
-          "enumDescriptions": ["Everyday: each command is named only as a command (\"Ran command\"), with no card to open, nor a diff under a file change, nor a turn's change card.", "Each command is named by what it ran, its card and a file change's diff open, and a turn's change card shows.", "The same as STEPS_COMMANDS, as Codex's own page draws this value."],
+          "enumDescriptions": ["Everyday: each command is named only as a command (\"Ran command\") with no card to open, each file a change touches by its name with no diff under it, no turn's change card, and a reply's code blocks breaking their long lines.","Each command is named by what it ran, its card and a file change's diff open, and a turn's change card shows.", "The same as STEPS_COMMANDS, as Codex's own page draws this value."],
           "default": "STEPS_COMMANDS",
           "scope": "application",
           "markdownDescription": "How much turn detail Codex shows in a Codex conversation's log."

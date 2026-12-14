@@ -142,9 +142,16 @@
    * The rows Codex's page draws for one call: a command Codex read as doing several things (several commandActions) is
    * a row for each, as Codex's page makes each of them an item of its own (`<id>:<n>`), each with its own words and
    * icon; any other call is itself. A part is the call with that one action: `cxOf` the call's id, `cxPart` its place.
-   * A declined command is one row, named by its line.
+   * A declined command is one row, named by its line. In the everyday detail mode (`prose`) a file change that touches
+   * several files is a row for each file too, as Codex's page draws each file of a change as a line of its own once its
+   * diff does not show: the part has the file (`cxFile`, { path, kind }).
    */
-  function callParts(it) {
+  function callParts(it, { prose = false } = {}) {
+    if (prose && it && it.kind === 'tool' && it.name === 'apply_patch') {
+      const files = patchChanges(it);
+      if (files.length < 2) return null;
+      return files.map((f, n) => ({ ...it, id: `${it.id}:${n}`, cxOf: it.id, cxPart: n, cxFile: f }));
+    }
     if (!it || it.kind !== 'tool' || !isShell(it.name) || declinedCommand(it)) return null;
     const input = inputOf(it.input);
     const acts = (Array.isArray(input.commandActions) ? input.commandActions : []).filter((a) => a && typeof a === 'object');
@@ -156,7 +163,36 @@
     });
   }
   /* The log's items with each call as the rows Codex's page draws for it (callParts). */
-  const expandCalls = (items) => (Array.isArray(items) ? items : []).flatMap((it) => callParts(it) || [it]);
+  const expandCalls = (items, o = {}) => (Array.isArray(items) ? items : []).flatMap((it) => callParts(it, o) || [it]);
+  /* The files a file change's patch touches, in its order, each once: [{ path, kind: 'add' | 'update' | 'delete' }]. */
+  function patchChanges(it) {
+    const patch = String(inputOf(it && it.input).patchText || '');
+    const out = [];
+    const seen = new Set();
+    for (const m of patch.matchAll(/^\*\*\* (Add|Update|Delete) File: (.+)$/gm)) {
+      const p = m[2].trim();
+      if (seen.has(p)) continue;
+      seen.add(p);
+      out.push({ path: p, kind: m[1] === 'Add' ? 'add' : m[1] === 'Delete' ? 'delete' : 'update' });
+    }
+    if (!out.length && it && it.file) out.push({ path: String(it.file), kind: 'update' });
+    return out;
+  }
+  /* A file change's row in the everyday detail mode, as Codex's page writes a file of it with its diff not shown: what
+     was done to the file, then its name: Created notes.txt, Edited report.py, Deleted old.txt; Creating … while it
+     applies, Rejected … once refused, Stopped creating … once stopped part way. */
+  const FILE_WORDS = Object.freeze({
+    add: { running: 'Creating', done: 'Created', error: 'Rejected', aborted: 'Stopped creating' },
+    update: { running: 'Editing', done: 'Edited', error: 'Rejected', aborted: 'Stopped editing' },
+    delete: { running: 'Deleting', done: 'Deleted', error: 'Rejected', aborted: 'Stopped deleting' },
+  });
+  function fileWords(it) {
+    const f = (it && it.cxFile) || patchChanges(it)[0];
+    if (!f) return null;
+    const words = FILE_WORDS[f.kind] || FILE_WORDS.update;
+    const name = String(f.path).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || f.path;
+    return { name: words[it.state] || words.done, summary: name, icon: ICONS.edit };
+  }
 
   /* What Codex read a command as reading, searching or listing ({ name, summary } in Codex's words), or null for one it
      ran as a command. */
@@ -352,7 +388,9 @@
     }
     if (name === 'apply_patch') {
       /* The patch Codex applied names each file it adds, updates or deletes (src/engines/codex/mapper.js patchTextOf).
-         While it applies, Codex's page says Editing files, whatever the patch does. */
+         While it applies, Codex's page says Editing files, whatever the patch does. In the everyday detail mode each
+         file is named as its diff does not show (fileWords). */
+      if (prose) { const fw = fileWords(it); if (fw) return fw; }
       if (it.state === 'running') return { name: 'Editing files', summary: '', icon: ICONS.edit };
       const patch = String(inputOf(it.input).patchText || '');
       const created = /^\*\*\* Add File:/m.test(patch) && !/^\*\*\* (?:Update|Delete) File:/m.test(patch);
@@ -585,6 +623,7 @@
   const conjunction = (list) => (list.length <= 1 ? list.join('') : list.length === 2 ? `${list[0]} and ${list[1]}` : `${list.slice(0, -1).join(', ')}, and ${list[list.length - 1]}`);
   /* The files a file change's patch adds, updates or deletes, each once. */
   function patchFiles(it) {
+    if (it && it.cxFile) return new Set([it.cxFile.path]);
     const patch = String(inputOf(it && it.input).patchText || '');
     const out = new Set();
     for (const m of patch.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)) out.add(m[1].trim());
@@ -1068,7 +1107,7 @@
        first that runs a command, whose card the row keeps, else the first; the others are rows of this page's
        (partRow). { parts, host }, or null for a call drawn as one row. */
     function partsOf(item) {
-      const parts = callParts(item);
+      const parts = callParts(item, { prose: prose() });
       if (!parts) return null;
       const n = parts.findIndex((p) => !p.actions);
       return { parts, host: n >= 0 ? n : 0 };

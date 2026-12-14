@@ -1572,7 +1572,26 @@ test("in the everyday detail mode a command is named only as one, however it end
   assert.deepEqual(both({ ...ok, state: 'aborted' }), ['Stopped|echo one', 'Stopped command|']);
   assert.deepEqual(both(running, { stopped: true }), [`${CT.UNKNOWN_END}|`, `${CT.UNKNOWN_END}|`], 'a command whose turn was stopped while it ran says the same in both');
   assert.equal(CT.callWords(ok, { prose: true }).icon, 'terminal', 'with the same icon');
-  for (const it of [read, web, patch]) assert.deepEqual(CT.callWords(it, { prose: true }), CT.callWords(it), 'a read, a web search and a file change say the same in both');
+  for (const it of [read, web]) assert.deepEqual(CT.callWords(it, { prose: true }), CT.callWords(it), 'a read and a web search say the same in both');
+  assert.deepEqual(both(patch), ['Created file|', 'Created|notes.txt'], "a file change names its file, as Codex's page does where the diff does not show");
+});
+
+test("in the everyday detail mode a file change is a row for each file it touches, each saying what was done to it, as Codex's page draws a change whose diff does not show", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const patch = (id, body, at) => ({ type: 'toolCall', id, name: 'apply_patch', input: { patchText: `*** Begin Patch\n${body}\n*** End Patch` }, at });
+  const items = itemsOf([start, patch('p1', '*** Add File: a.txt\n+alpha\n*** Add File: docs/b.txt\n+beta', 2), done('p1', 2),
+    patch('p2', '*** Update File: report.py\n@@\n-a\n+b\n*** Delete File: old.txt', 3), done('p2', 3)]);
+  const [two, mixed] = tools(items);
+  assert.equal(CT.callParts(two), null, 'in the default a change is one row');
+  const parts = CT.callParts(two, { prose: true });
+  assert.deepEqual(parts.map((p) => [p.id, p.cxOf, p.cxFile.path, p.cxFile.kind]), [[`${two.id}:0`, two.id, 'a.txt', 'add'], [`${two.id}:1`, two.id, 'docs/b.txt', 'add']]);
+  assert.deepEqual(parts.map((p) => CT.callWords(p, { prose: true })).map((w) => `${w.name} ${w.summary} ${w.icon}`), ['Created a.txt edit', 'Created b.txt edit'], 'each by its name');
+  assert.deepEqual(CT.callParts(mixed, { prose: true }).map((p) => `${CT.callWords(p, { prose: true }).name} ${CT.callWords(p, { prose: true }).summary}`), ['Edited report.py', 'Deleted old.txt']);
+  const file = CT.callParts(two, { prose: true })[0];
+  assert.deepEqual(['running', 'error', 'aborted'].map((state) => CT.callWords({ ...file, state }, { prose: true }).name), ['Creating', 'Rejected', 'Stopped creating']);
+  const groups = CT.activityGroups(CT.expandCalls(items, { prose: true }), { prose: true });
+  assert.deepEqual(groups.map((g) => [g.label, g.calls.length]), [['Edited files', 4]], "the files' rows are one group, Edited files, as before");
+  assert.deepEqual(CT.activityGroups(items).map((g) => g.label), ['Edited files'], 'and in the default');
 });
 
 test("in the everyday detail mode a running line speaks of a command only as one, and of a search with its words in quotes, as Codex's page writes them there", () => {
@@ -1641,6 +1660,7 @@ test("a change of the detail mode draws the log again, rows drawn so far as well
   assert.deepEqual([row('c1').name.textContent, row('c1').summary.textContent], ['Ran command', ''], 'a row drawn before says it anew');
   assert.ok(row('c1').el.classList.contains('cx-noopen') && !row('c1').el.classList.contains('open') && row('c1').open === false, 'and its open card closes, not to open');
   assert.ok(row('p1').el.classList.contains('cx-noopen'), "nor does a file change's row");
+  assert.deepEqual([row('p1').name.textContent, row('p1').summary.textContent], ['Created', 'notes.txt'], 'which names its file');
   assert.ok(card.el.classList.contains('cx-prose-out'), "the turn's change card is not drawn");
   assert.equal(fold.label.textContent, 'Optimized the conversation');
   /* chat.js opens a row on a click on its head, which reaches the log; in the everyday mode the click stops at the head. */
@@ -1649,6 +1669,7 @@ test("a change of the detail mode draws the log again, rows drawn so far as well
   assert.equal(click(row('c1'), 'keydown', 'Enter'), true, 'nor Enter on it');
   page.setDetail('STEPS_COMMANDS');
   assert.deepEqual([row('c1').name.textContent, row('c1').summary.textContent], ['Ran', 'echo one'], 'back in the default, the words it had');
+  assert.deepEqual([row('p1').name.textContent, row('p1').summary.textContent], ['Created file', '']);
   assert.ok(!row('c1').el.classList.contains('cx-noopen') && !card.el.classList.contains('cx-prose-out'));
   assert.equal(click(row('c1')), false, 'and its clicks reach chat.js again');
   assert.equal(fold.label.textContent, 'Context automatically compacted');
@@ -1675,4 +1696,8 @@ test("the page takes the detail mode the host sends it ('cxTimelineDetail'), and
   void el;
   assert.match(CSS, /body\.cx-tl #log \.tool\.cx-noopen > \.tool-head \.chev,\nbody\.cx-tl #log \.tool\.cx-noopen > \.tool-body \{\n  display: none;\n\}/);
   assert.match(CSS, /body\.cx-tl #log \.cx-prose-out \{\n  display: none !important;\n\}/);
+  assert.match(CSS, /body\.cx-tl\.cx-prose #log \.code > \.wrap-code \{\n  display: none;\n\}/, "a reply's code block has no Wrap button there");
+  assert.match(CSS, /body\.cx-tl\.cx-prose #log \.code pre \{\n  white-space: pre-wrap;/, 'and breaks its long lines');
+  assert.match(CSS, /body\.cx-tl\.cx-prose \.cx-where \{\n  display: none !important;\n\}/, 'nor is Work locally over the message box');
+  assert.match(PAGE, /addWrapButton\(wrap, wrappedBlocks\.has\(block\+\+\)\);/, "chat.js's Wrap button the stylesheet puts away");
 });
