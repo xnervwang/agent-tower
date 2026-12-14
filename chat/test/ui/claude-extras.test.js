@@ -170,6 +170,16 @@ test('the clock shows once the cache is cold, with the words on hover; while war
   assert.equal(clock.hidden, true);
 });
 
+test('before chat.js has written the model pill\'s tooltip, the cache\'s line is still added once', () => {
+  const p = page({ now: () => 60000 });
+  delete p.modelBtn.dataset.tip;
+  p.modelBtn.title = 'Model';
+  const record = { anchorAt: 0, ttl: '5m', ttlMs: 300000 };
+  p.cl.onMessage({ type: 'claudeCache', record });
+  p.cl.onMessage({ type: 'claudeCache', record });
+  assert.equal(p.modelBtn.title, 'Model\nPrompt cache expires in about 4 min.');
+});
+
 test('a conversation opened idle with a large cache to write again says so once', () => {
   const p = page({ now: () => 9 * 60000 });
   const record = { anchorAt: 0, ttl: '5m', ttlMs: 300000, recacheTokens: 150000 };

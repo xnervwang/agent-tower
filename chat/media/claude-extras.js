@@ -314,7 +314,8 @@
     function paintModel() {
       const b = deps.modelBtn;
       if (!b) return;
-      const base = b.dataset.tip != null ? b.dataset.tip : b.title;
+      if (b.dataset.tip == null) b.dataset.tip = b.title;
+      const base = b.dataset.tip;
       const line = modelTip();
       b.title = line ? `${base}\n${line}` : base;
     }
