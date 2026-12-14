@@ -74,6 +74,7 @@ const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
 const { filesHead, mentionsOf, requestOf } = require('./mapper');
 const { refusal: folderRefusal } = require('./no-folder');
+const { mcpServerTitleOf } = require('./items');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
@@ -1337,7 +1338,7 @@ function createConversation(opts) {
         add({ kind: 'question', tool: (wait.approval && wait.approval.tool) || String(p.serverName || 'mcp'), ...waitOf(wait), ...(wait.timeout ? { timeout: wait.timeout } : {}),
           answerFor: (action, content) => ({ action, content: action === 'accept' && form ? (content || {}) : null, _meta: null }) },
         { type: 'question', requestId: key, message, schema, ...questionFields(wait), ...(suggestionOf(p._meta) ? { suggestion: suggestionOf(p._meta) } : {}),
-          ...(form && p.serverName ? { server: String(p.serverName) } : {}) });
+          ...(form && p.serverName ? { server: String(p.serverName), ...(mcpServerTitleOf(p.serverName) ? { serverTitle: mcpServerTitleOf(p.serverName) } : {}) } : {}) });
         return;
       }
       reject({ code: METHOD_NOT_FOUND, message: `Method not found: ${method}` });

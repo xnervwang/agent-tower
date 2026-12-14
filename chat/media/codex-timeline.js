@@ -326,14 +326,35 @@
     if (count('web')) parts.push(['Searched the web', 'searched the web']);
     return parts.map((p, i) => p[i === 0 ? 0 : 1]).join(', ');
   }
+  /* What a call still running says on the line of the group it is alone in, as Codex's page heads that group with
+     the call itself: Searching the web for <query>, Editing files, the MCP tool's words (what it says it is doing, else
+     its title or name, as the call's row says them), and a command that reads, searches or lists files in the present
+     tense (Reading report.py, Searching for total, Listing files in src folder), named by the last thing it does. ''
+     for a call whose row heads its group itself (a command). */
+  function runningLabel(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    const role = groupRole(it);
+    if (role === 'mcp') return String(it.mcp.invoking || it.mcp.toolTitle || it.mcp.tool || it.summary || it.name || 'tool');
+    if (role === 'web' || role === 'edit') {
+      const w = callWords({ ...it, state: 'running' });
+      return w ? [w.name, w.summary].filter(Boolean).join(' ') : '';
+    }
+    if (role !== 'explore') return '';
+    const a = it.actions.filter((x) => x && VERBS[x.type]).pop();
+    if (a.type === 'read') return `Reading ${skillOf(a.path) || a.path || a.name || 'a file'}`;
+    if (a.type === 'search') return a.query ? `Searching for ${a.query}` : a.path ? `Searching files in ${a.path} folder` : 'Searching files';
+    return a.path ? `Listing files in ${a.path} folder` : 'Listing files';
+  }
   /*
    * The groups of calls next to each other, as Codex's page draws them: [{ key, turn, before, ids, calls, label,
-   * running }], `before` the id of the group's first row, `ids` every row it holds, `calls` the ids of the calls it
-   * counts. A group of one call is left out, its row standing by itself, as Codex's page draws one with its default
-   * detail (Steps with commands): a lone command is its own row there, running or done. Two kinds stay a group of one:
-   * a call to an MCP server, which that page names by the server ("Used Work Plan integration"), and a file change
-   * that touches more than one file ("Edited files").
+   * running, single }], `before` the id of the group's first row, `ids` every row it holds, `calls` the ids of the
+   * calls it counts. A group of one call that has ended is left out, its row standing by itself, as Codex's page draws
+   * it once its line is no longer live, live or reopened alike, a call to an MCP server too; only a file change that
+   * touches more than one file stays a group ("Edited files"). A call still running is a group of one (`single`), its
+   * line the call's own words (runningLabel), except a command, whose own row heads its group there and so stands as
+   * it is.
    */
+  const RUNNING_ALONE = new Set(['mcp', 'web', 'edit', 'explore']);
   function activityGroups(items) {
     const out = [];
     let cur = null;
@@ -342,10 +363,11 @@
       while (cur.rows.length && groupRole(cur.rows[cur.rows.length - 1]) === 'skip') cur.rows.pop();
       const calls = cur.rows.filter((r) => groupRole(r) !== 'skip');
       const role = calls.length === 1 ? groupRole(calls[0]) : '';
-      const alone = calls.length === 1 && role !== 'mcp' && !(role === 'edit' && patchFiles(calls[0]).size > 1);
+      const single = calls.length === 1 && calls[0].state === 'running' && RUNNING_ALONE.has(role);
+      const alone = calls.length === 1 && !single && !(role === 'edit' && patchFiles(calls[0]).size > 1);
       if (calls.length && !alone) {
         out.push({ key: `g:${calls[0].id}`, turn: cur.turn, before: cur.rows[0].id, ids: cur.rows.map((r) => r.id), calls: calls.map((c) => c.id),
-          label: groupLabel(calls), running: calls.some((c) => c.state === 'running') });
+          label: single ? runningLabel(calls[0]) : groupLabel(calls), running: calls.some((c) => c.state === 'running'), single });
       }
       cur = null;
     };
@@ -439,27 +461,32 @@
 
   /*
    * A form an MCP server asks the user to fill in (a question whose `server` names the server), as Codex's page lays it
-   * out: { server, message, cancel }, or null for any other question. `message` is the server's words without its name
-   * in front; they head the form, with a × that cancels it. A form without words has Cancel in its row of buttons
-   * instead (`cancel`). The buttons are Cancel, Deny and Accept: Accept, which Enter presses, sends the form's answers,
-   * Deny declines the form, and Cancel, the × or Esc cancel it; none of them stops the turn. All of a form's fields are
-   * on one page: Codex's page pages through a form only for OpenAI's own forms, whose groups come in their metadata.
+   * out: { server, name, message, cancel }, or null for any other question. `name` is the server's own title
+   * (`serverTitle`, which Codex lists as its serverInfo), else its name, as Codex's page names it. `message` is the
+   * server's words without its name in front; they head the form, with a × that cancels it. A form without words has
+   * Cancel in its row of buttons instead (`cancel`). The buttons are Cancel, Deny and Accept: Accept, which Enter
+   * presses, sends the form's answers, Deny declines the form, and Cancel, the × or Esc cancel it; none of them stops
+   * the turn. All of a form's fields are on one page: Codex's page pages through a form only for OpenAI's own forms,
+   * whose groups come in their metadata.
    */
   function mcpForm(item) {
     if (!item || item.kind !== 'question' || item.approval || item.suggestion || typeof item.server !== 'string' || !item.server.trim()) return null;
     const server = item.server.trim();
+    const name = typeof item.serverTitle === 'string' && item.serverTitle.trim() ? item.serverTitle.trim() : server;
     const raw = String(item.message || '').trim();
     const message = raw.startsWith(`${server}:`) ? raw.slice(server.length + 1).trim() : raw === server ? '' : raw;
-    return { server, message, cancel: !message };
+    return { server, name, message, cancel: !message };
   }
-  /* What a form's row says, as Codex's page words it: while it waits and has no words of its own, "<server> requests
-     information"; once answered, "<server> requested information" and how: Accepted, Declined or Cancelled, or
-     Completed when the page does not know which (`action` is what this page sent, `decision` the view model's). */
+  /* What a form says, as Codex's page words it: `title`, the words heading it while it waits (its own words, else
+     "<name> requests information"); `line`, its row in the log, "<name> requests information" while it waits and
+     "<name> requested information" once answered; and `result`, how it was answered: Accepted, Declined or Cancelled
+     by the answer's action (`action`, the view model's, else what this page sent), Accepted for one answered with no
+     action known, or Completed. `decision` is the view model's. */
   const FORM_ANSWERS = Object.freeze({ accept: 'Accepted', decline: 'Declined', cancel: 'Cancelled' });
   function formWords(form, { decision = null, action = '' } = {}) {
-    if (!decision) return { title: form.message || `${form.server} requests information`, result: '' };
-    const result = decision === 'answered' ? FORM_ANSWERS.accept : FORM_ANSWERS[action] && action !== 'accept' ? FORM_ANSWERS[action] : 'Completed';
-    return { title: `${form.server} requested information`, result };
+    if (!decision) return { title: form.message || `${form.name} requests information`, line: `${form.name} requests information`, result: '' };
+    const result = FORM_ANSWERS[action] || (decision === 'answered' ? FORM_ANSWERS.accept : 'Completed');
+    return { title: form.message, line: `${form.name} requested information`, result };
   }
 
   /* ---------- a file change's card ---------- */
@@ -758,12 +785,14 @@
       deps.api.postMessage({ type: 'question', requestId: entry.item.requestId, action: 'decline', values: {} });
     }
     /* Draws an MCP server's form as Codex's page draws it in the message box's place (mcpForm): the server's words with
-       a × that cancels it, the fields, and Cancel (when there are no words), Deny and Accept ⏎. Accept and Cancel are
-       chat.js's own Submit and Cancel, which send the answers and cancel; Deny declines. Once answered, the row says
-       which server asked and how it was answered. */
+       a × that cancels it, the fields, and Cancel (when there are no words), Deny and Accept ⏎, under a row in the log
+       that says the server requests information. Accept and Cancel are chat.js's own Submit and Cancel, which send the
+       answers and cancel; Deny declines. Once answered, the form is that row alone: the server requested information,
+       and opened, the server's words and the answer (paintFormLine). */
     function paintForm(entry, item, form, open) {
       entry.cxForm = form;
       entry.el.classList.add('cx-form');
+      paintFormLine(entry, item, form);
       if (!entry.cxFormHead) {
         entry.cxFormHead = el('div', 'cx-form-head');
         entry.cxFormTitle = el('span', 'cx-form-title');
@@ -786,12 +815,61 @@
         entry.actions.replaceChildren(entry.cancel, entry.cxFormDeny, entry.submit);
         if (entry.hint) entry.hint.hidden = true;
       }
-      const words = formWords(form, { decision: item.decision, action: entry.cxAction || '' });
+      const words = formWords(form, { decision: item.decision, action: item.action || entry.cxAction || '' });
       put(entry.cxFormTitle, words.title);
       entry.cxFormClose.hidden = !open || form.cancel;
       entry.cancel.hidden = !form.cancel;
       entry.cxFormDeny.disabled = !open;
-      if (item.decision && entry.result) entry.result.textContent = words.result;
+    }
+    /*
+     * A form's row in the log, as Codex's page draws it. While the form waits, a line above it, "<name> requests
+     * information" (entry.cxFormWait, the form's own neighbour, as the form takes the message box's place). Once
+     * answered, the form is one row of its own, "<name> requested information" with the form's icon, folded; opened, the
+     * server's words and under them the answer (formWords).
+     */
+    const formWaits = new Set();
+    function paintFormLine(entry, item, form) {
+      const words = formWords(form, { decision: item.decision, action: item.action || entry.cxAction || '' });
+      const done = !!item.decision;
+      if (!entry.cxFormRow) {
+        entry.cxFormRow = el('div', 'cx-form-row');
+        entry.cxFormRow.setAttribute('role', 'button');
+        entry.cxFormRow.tabIndex = 0;
+        entry.cxFormRowIcon = el('span', 'cx-row-icon');
+        entry.cxFormRowIcon.append(icon('question'));
+        entry.cxFormRowLabel = el('span', 'cx-line-label');
+        entry.cxFormRow.append(entry.cxFormRowIcon, entry.cxFormRowLabel, el('span', 'chev'));
+        entry.cxFormQa = el('div', 'cx-form-qa');
+        entry.cxFormAsked = el('span', 'cx-form-asked');
+        entry.cxFormAnswer = el('span', 'cx-form-answer');
+        entry.cxFormQa.append(entry.cxFormAsked, entry.cxFormAnswer);
+        const toggle = () => { entry.cxFormOpen = !entry.cxFormOpen; paintFormLine(entry, entry.item || item, entry.cxForm || form); };
+        entry.cxFormRow.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
+        entry.cxFormRow.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggle(); } });
+        entry.el.prepend(entry.cxFormRow, entry.cxFormQa);
+      }
+      entry.el.classList.toggle('cx-form-done', done);
+      entry.cxFormRow.hidden = !done;
+      put(entry.cxFormRowLabel, words.line);
+      entry.cxFormRow.classList.toggle('open', !!entry.cxFormOpen);
+      entry.cxFormRow.setAttribute('aria-expanded', entry.cxFormOpen ? 'true' : 'false');
+      entry.cxFormQa.hidden = !done || !entry.cxFormOpen;
+      put(entry.cxFormAsked, form.message);
+      entry.cxFormAsked.hidden = !form.message;
+      put(entry.cxFormAnswer, words.result);
+      if (!entry.cxFormWait) { entry.cxFormWait = el('div', 'cx-form-wait'); entry.cxFormWait.append(el('span', 'cx-line-label')); }
+      put(entry.cxFormWait.firstChild, words.line);
+      formWaits.add(entry);
+      placeFormWait(entry);
+    }
+    /* Keeps a waiting form's line right above it, and takes it away once the form is answered; while the form is not
+       in the log, nor is its line. */
+    function placeFormWait(entry) {
+      const w = entry.cxFormWait;
+      if (!w) return;
+      if (entry.el.classList.contains('cx-form-done') || (entry.item && entry.item.decision)) { w.remove(); formWaits.delete(entry); return; }
+      if (!entry.el.isConnected || entry.el.hidden) { w.remove(); return; }
+      if (entry.el.previousElementSibling !== w) entry.el.before(w);
     }
     /* Answers form `entry` with `action`: 'accept' through chat.js's Submit, which sends its answers; 'decline' and
        'cancel' with nothing. */
@@ -973,8 +1051,8 @@
 
     /* ---- a turn's change card ---- */
 
-    /* View changes opens the turn's files in the editor's diff of several files, titled Codex Diff, as Codex's page
-       opens its own, rather than the diff under the card. */
+    /* View changes opens the turn's files in the editor's diff of several files, titled as Codex's page heads its own,
+       rather than the diff under the card. */
     function paintChanges(entry) {
       if (!entry.viewBtn || entry.cxView) return;
       entry.cxView = true;
@@ -983,7 +1061,7 @@
         e.stopPropagation();
         if (deps.api && entry.item) deps.api.postMessage({ type: 'openChanges', itemId: entry.item.id });
       }, true);
-      tip(entry.viewBtn, 'Open the changes in a Codex Diff tab');
+      tip(entry.viewBtn, 'Open the changes in a diff tab');
     }
 
     /* ---- a code review's prompt and a hook's feedback ---- */
@@ -1126,7 +1204,8 @@
         const first = byId.get(g.calls[0]);
         const iconName = first && first.cxIconName ? first.cxIconName : ICONS.tool;
         if (r.markName !== iconName) { r.markName = iconName; r.mark.replaceChildren(icon(iconName)); }
-        r.open = groupOpen.has(g.key) ? groupOpen.get(g.key) : g.running;
+        /* A call running alone starts folded, its line saying what it does, as on Codex's page. */
+        r.open = groupOpen.has(g.key) ? groupOpen.get(g.key) : g.running && !g.single;
         r.el.className = `cx-group-line${r.open ? ' open' : ''}`;
         put(r.label, g.label);
         r.el.setAttribute('aria-expanded', r.open ? 'true' : 'false');
@@ -1194,6 +1273,12 @@
         else if (e.changes) paintChanges(e);
       }
 
+      const shown = new Set(entries);
+      for (const e of [...formWaits]) {
+        if (shown.has(e)) { placeFormWait(e); continue; }
+        if (e.cxFormWait) e.cxFormWait.remove();
+        formWaits.delete(e);
+      }
       paintParent(null);
       /* While a request waits in its place, the message box is put away, as on Codex's page. */
       if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('cx-request-open', !!openRequest());
@@ -1217,6 +1302,6 @@
   }
 
   return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, exploreWords, callWords, clockName, reasoningTitle,
-    liveReasoning, unshown, workFolds, workedWords, groupRole, patchFiles, groupLabel, activityGroups, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP,
+    liveReasoning, unshown, workFolds, workedWords, groupRole, patchFiles, groupLabel, runningLabel, activityGroups, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP,
     requestButtons, headedRequest, mcpForm, formWords, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
 }));

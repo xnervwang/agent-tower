@@ -7,8 +7,9 @@
  * The host's side of a Codex page's log drawn as Codex's own page draws it (chat/media/codex-timeline.js): Open on a
  * plan Codex proposed, which shows the plan's Markdown in an editor tab of its own, as Codex's page opens a plan beside
  * the conversation; and View changes on a turn's change card, which opens the turn's files in the editor's diff of
- * several files, titled Codex Diff, as Codex's page opens its own: each file side by side, the lines it left alone
- * folded, the editor's own buttons switching to one column.
+ * several files, as Codex's page opens its own: titled as that page heads it ("2 files changed +5 -1", diffTitle), each
+ * file side by side, the lines it left alone folded, the editor's own buttons switching to one column. The editor puts
+ * the count of files after the title itself.
  *
  * A turn's diff (the change card's text, git's unified diff of each file) gives the lines around each change, not the
  * whole files. A file the turn changed is shown as it is on disk against what it was before the turn, which the diff
@@ -58,6 +59,16 @@ function parseDiff(text) {
     else if (hunk && line === '') hunk.lines.push(' ');
   }
   return out;
+}
+
+/* The words Codex's page heads a turn's diff with: "1 file changed" or "N files changed", then the lines added and
+   removed in all when there are any ("+5 -1"), counted from the turn's diff, the one its change card counts. */
+function diffTitle(diff) {
+  const files = parseDiff(diff);
+  let added = 0;
+  let removed = 0;
+  for (const f of files) for (const h of f.hunks) for (const l of h.lines) { if (l[0] === '+') added += 1; else if (l[0] === '-') removed += 1; }
+  return `${files.length} file${files.length === 1 ? '' : 's'} changed${added || removed ? ` +${added} -${removed}` : ''}`;
 }
 
 /* The file before the turn, from `after` (its lines now) and the turn's hunks, or null when the hunks do not fit it. */
@@ -127,7 +138,7 @@ function sideUri(vscode, label, text) {
   return vscode.Uri.from({ scheme: SCHEME, path: String(label), query: id });
 }
 
-/* Opens a turn's change card's files in the diff of several files, titled Codex Diff; false when there is nothing to
+/* Opens a turn's change card's files in the diff of several files, titled by diffTitle; false when there is nothing to
    show or the editor cannot. `subscriptions`, when given, takes the provider of the diff's sides. */
 async function openChanges(vscode, { diff, cwd, subscriptions } = {}) {
   const ws = vscode && vscode.workspace;
@@ -145,8 +156,8 @@ async function openChanges(vscode, { diff, cwd, subscriptions } = {}) {
     const right = c.after === undefined ? undefined : c.after === null ? file : sideUri(vscode, c.label, c.after);
     return [file, left, right];
   });
-  await vscode.commands.executeCommand('vscode.changes', 'Codex Diff', resources);
+  await vscode.commands.executeCommand('vscode.changes', diffTitle(diff), resources);
   return true;
 }
 
-module.exports = { openPlan, PLAN_MAX, parseDiff, undo, changesOf, openChanges, SCHEME };
+module.exports = { openPlan, PLAN_MAX, parseDiff, diffTitle, undo, changesOf, openChanges, SCHEME };
