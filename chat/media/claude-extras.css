@@ -901,7 +901,23 @@ button.cl-skill-state:hover:not(:disabled) {
   width: min(640px, calc(100vw - 32px));
 }
 .cl-dialog-box.cl-settings-box .cl-dialog-content, .cl-dialog-box.cl-hooks-box .cl-dialog-content {
+  overflow-x: hidden;
   overflow-y: auto;
+}
+/* What a page puts in the title bar, before the close button. */
+.cl-dialog-head-slot {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+}
+.cl-dialog-head-slot:empty {
+  display: none;
+}
+.cl-dialog-head-slot .cl-text-btn, .cl-rule-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
 }
 /* A page inside a dialog: its back button and title. */
 .cl-step-head {
@@ -955,15 +971,17 @@ button.cl-skill-state:hover:not(:disabled) {
   color: var(--at-ink-strong);
 }
 .cl-hook-event-summary {
-  font-size: var(--small);
   color: var(--at-ink-quiet);
 }
 .cl-rule-item {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 3px 0;
+  padding: 4px 0;
+}
+.cl-action.cl-rule-remove {
+  padding: 1px 8px;
 }
 .cl-rule-item.source {
   padding-top: 6px;
@@ -981,8 +999,12 @@ button.cl-skill-state:hover:not(:disabled) {
   font-family: var(--mono);
   overflow-wrap: anywhere;
 }
-.cl-rule-desc, .cl-rule-source, .cl-rule-readonly, .cl-memory-meta, .cl-memory-desc {
+.cl-rule-source, .cl-rule-readonly {
   font-size: var(--small);
+  color: var(--at-ink-quiet);
+  overflow-wrap: anywhere;
+}
+.cl-rule-desc, .cl-memory-meta, .cl-memory-desc {
   color: var(--at-ink-quiet);
   overflow-wrap: anywhere;
 }
@@ -1052,8 +1074,9 @@ button.cl-skill-state:hover:not(:disabled) {
 }
 .cl-memory-row {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
   width: 100%;
   padding: 6px 8px;
   border: 1px solid transparent;
@@ -1072,25 +1095,40 @@ button.cl-skill-state:hover:not(:disabled) {
   border-color: var(--vscode-focusBorder);
 }
 .cl-memory-row.toggle {
-  flex-direction: row;
-  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 .cl-memory-row.inert {
   cursor: default;
 }
+.cl-memory-row > .codicon, .cl-hook-row > .codicon {
+  flex: none;
+  color: var(--at-ink-quiet);
+}
 .cl-memory-words {
   display: flex;
   flex: 1;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
+/* A row's name and, beside it, where it leads or how old it is; what does not fit beside it goes under it, from the
+   left. */
 .cl-memory-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  column-gap: 12px;
+}
+.cl-memory-sep {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--at-hairline);
+}
+.cl-memory-empty {
+  margin: 10px 0;
+  text-align: center;
 }
 .cl-memory-label {
   color: var(--at-ink-strong);
@@ -1118,10 +1156,11 @@ textarea.cl-memory-text {
 /* The Hooks dialog's rows and its form. */
 .cl-hook-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
+  box-sizing: border-box;
   width: 100%;
-  padding: 4px 8px;
+  padding: 5px 8px;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
@@ -1137,21 +1176,28 @@ textarea.cl-memory-text {
 .cl-hook-row:focus-visible {
   border-color: var(--vscode-focusBorder);
 }
-.cl-hook-text {
+/* A hook's command, prompt or address in full, and under it where it comes from and what it matches. */
+.cl-hook-words {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
-  overflow: hidden;
+}
+.cl-hook-text {
   font-family: var(--mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+.cl-hook-under {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .cl-hook-disabled {
-  flex: none;
   font-size: var(--small);
   color: var(--vscode-editorWarning-foreground);
 }
 .cl-hook-badge {
-  flex: none;
   font-size: var(--small);
   color: var(--at-ink-quiet);
 }

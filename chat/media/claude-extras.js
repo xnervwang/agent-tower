@@ -978,7 +978,8 @@
     const locked = policy.disabledByPolicy || policy.managedOnly || policy.pluginOnly;
     return { notices: (Array.isArray(d.notices) ? d.notices : []).filter((n) => typeof n === 'string' && n).map(bidiSafe), groups, canEdit,
       empty: !hooks.length && !locked && !policy.allDisabled,
-      hint: canEdit ? 'Click a hook to view, edit, or remove it. Managed, plugin, session, and built-in hooks are read-only.' : '' };
+      /* The panel's new look says how to change hooks only where they cannot be changed here. */
+      hint: !canEdit && !locked && (hooks.length > 0 || policy.allDisabled === true) ? 'To add or modify hooks, edit settings.json directly or ask Claude.' : '' };
   }
 
   const TITLES = Object.freeze({ status: 'Status', sandbox: 'Sandbox', skills: 'Skills', plugins: 'Plugins', rewind: 'Rewind to before\u2026',
@@ -1208,9 +1209,11 @@
       closeDialog();
       const cover = el('div', 'cl-cover');
       const box = el('div', `cl-dialog-box${kind === 'hooks' ? ' cl-hooks-box' : kind === 'permissions' || kind === 'memory' ? ' cl-settings-box' : ''}`);
+      /* The Memory dialog opened at its Instructions page is the panel's Instructions dialog. */
+      const title = kind === 'memory' && page === 'instructions' ? 'Instructions' : TITLES[kind];
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-modal', 'true');
-      box.setAttribute('aria-label', TITLES[kind]);
+      box.setAttribute('aria-label', title);
       box.tabIndex = -1;
       const head = el('div', 'cl-dialog-head');
       const x = el('button', 'cl-icon-btn');
@@ -1219,7 +1222,9 @@
       x.setAttribute('aria-label', 'Close');
       x.append(icon('close'));
       x.addEventListener('click', closeDialog);
-      head.append(el('h2', 'cl-dialog-title', TITLES[kind]), x);
+      /* Beside the close button, what the page shown puts in the title bar (the Hooks list's Add hook). */
+      const slot = el('span', 'cl-dialog-head-slot');
+      head.append(el('h2', 'cl-dialog-title', title), slot, x);
       const content = el('div', 'cl-dialog-content');
       content.append(el('p', 'cl-dialog-message', LOADING[kind]));
       box.append(head, content);
@@ -1227,7 +1232,7 @@
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) closeDialog(); });
       document.addEventListener('keydown', onKey, true);
       document.body.append(cover);
-      dialog = { kind, seq: ++seq, cover, box, content, data: null, query: '', tab: 'plugins', ...(kind === 'memory' ? { memory: { view: page === 'instructions' ? 'instructions' : 'list' } } : {}) };
+      dialog = { kind, seq: ++seq, cover, box, content, slot, data: null, query: '', tab: 'plugins', ...(kind === 'memory' ? { memory: { view: page === 'instructions' ? 'instructions' : 'list' } } : {}) };
       box.focus();
       if (kind === 'rewind') { box.classList.add('cl-rewind-box'); drawRewind(); return; }
       post({ type: 'claudeDialog', kind, seq: dialog.seq });
@@ -1673,7 +1678,8 @@
         h.setAttribute('aria-level', '4');
         head.append(h);
         if (v.canEdit) {
-          const add = button('cl-text-btn cl-rule-add', 'Add rule', () => { Object.assign(r, { view: 'add', behavior: s.behavior, text: '', error: '', problem: '', notes: [], said: '' }); paintDialog(); });
+          const add = button('cl-text-btn cl-rule-add', null, () => { Object.assign(r, { view: 'add', behavior: s.behavior, text: '', error: '', problem: '', notes: [], said: '' }); paintDialog(); });
+          add.append(icon('add'), document.createTextNode('Add rule'));
           add.setAttribute('aria-label', `Add rule to ${RULE_TITLES[s.behavior]}`);
           head.append(add);
         }
@@ -1690,7 +1696,7 @@
           item.append(ruleWords(line, line.offIn ? [el('span', 'cl-rule-desc', `Off in ${line.offIn} mode`)] : []));
           if (line.notInEffect) item.append(el('span', 'cl-rule-source', 'Not in effect'));
           if (line.removable) {
-            const rm = button('cl-text-btn cl-rule-remove', 'Remove', () => { Object.assign(r, { view: 'remove', entry: line.rule, error: '', notes: [], said: '' }); paintDialog(); });
+            const rm = button('cl-action cl-rule-remove', 'Remove', () => { Object.assign(r, { view: 'remove', entry: line.rule, error: '', notes: [], said: '' }); paintDialog(); });
             rm.setAttribute('aria-label', `Remove ${s.behavior} rule ${line.text}`);
             rm.setAttribute('aria-description', line.origin);
             item.append(rm);
@@ -1708,7 +1714,9 @@
       ws.append(wh);
       for (const row of v.workspace.rows) {
         const item = el('div', 'cl-rule-item');
-        item.append(el('span', 'cl-rule-text', row.text), el('span', 'cl-rule-source', row.from));
+        const main = el('span', 'cl-rule-main');
+        main.append(el('span', 'cl-rule-text', row.text), el('span', 'cl-rule-desc', row.from));
+        item.append(main);
         ws.append(item);
       }
       out.push(ws);
@@ -1921,7 +1929,17 @@
         b.setAttribute('role', 'option');
         return b;
       };
+      /* As the panel lays them out: a line under the switches, and one between the memories and the folders and links;
+         where there is no memory, the words that say so stand there instead. */
+      let before = '';
+      const emptyLine = () => el('p', 'cl-help cl-memory-empty', v.empty);
+      let emptyShown = !(m.page === 'memory' && v.empty);
+      const memories = v.rows.some((r) => r.kind === 'memory');
       for (const item of v.rows) {
+        const group = item.kind === 'toggle' ? 'toggle' : item.kind === 'folder' || item.kind === 'link' ? 'other' : 'main';
+        if (group === 'other' && !emptyShown) { list.append(emptyLine()); emptyShown = true; }
+        if ((before === 'toggle' && group !== 'toggle') || (memories && group === 'other' && before && before !== 'other')) list.append(el('div', 'cl-memory-sep'));
+        before = group;
         if (item.kind === 'toggle') {
           /* The row picks as its switch does; a click on the switch is the switch's own. */
           const b = el('div', `cl-memory-row toggle${item.toggleable ? '' : ' inert'}`);
@@ -1941,15 +1959,22 @@
           continue;
         }
         const b = option(item.kind, item);
+        const words = el('span', 'cl-memory-words');
         const head = el('span', 'cl-memory-head');
         head.append(el('span', 'cl-memory-label', item.label));
+        /* The way to Instructions and an instruction file say where they lead beside their name; a memory says its
+           type and age there, and what it is about under it. */
+        const beside = item.kind === 'instructions' || item.kind === 'file';
         if (item.meta) head.append(el('span', 'cl-memory-meta', item.meta));
-        b.append(head);
-        if (item.description) b.append(el('span', 'cl-memory-desc', item.description));
+        if (beside && item.description) head.append(el('span', 'cl-memory-meta cl-memory-path', item.description));
+        words.append(head);
+        if (!beside && item.description) words.append(el('span', 'cl-memory-desc', item.description));
+        b.append(words);
+        if (m.page === 'memory') b.append(icon('chevron-right'));
         list.append(b);
       }
+      if (!emptyShown) list.append(emptyLine());
       out.push(list);
-      if (m.page === 'memory' && v.empty) out.push(el('p', 'cl-help', v.empty));
       if (m.error) { const e = el('div', 'cl-dialog-message warn', m.error); e.setAttribute('role', 'alert'); out.push(e); }
       if (m.notice) out.push(statusLine(m.notice, 'cl-done warn'));
       else if (m.said) out.push(statusLine(m.said, 'cl-done quiet'));
@@ -2163,17 +2188,32 @@
                 paintDialog();
               });
               b.dataset.type = x.row.type || '';
-              b.append(el('span', 'cl-hook-text', x.text));
-              if (x.disabled) b.append(el('span', 'cl-hook-disabled', 'Disabled'));
-              b.append(el('span', 'cl-hook-badge', x.badge));
+              const words = el('span', 'cl-hook-words');
+              const under = el('span', 'cl-hook-under');
+              if (x.disabled) under.append(el('span', 'cl-hook-disabled', 'Disabled'));
+              under.append(el('span', 'cl-hook-badge', x.badge));
+              words.append(el('span', 'cl-hook-text', x.text), under);
+              b.append(words, icon('chevron-right'));
               sec.append(b);
             }
           }
           out.push(sec);
         }
-        if (v.canEdit) out.push(button('cl-action cl-hook-add', 'Add hook', () => { Object.assign(h, { view: 'add', row: null, form: null, error: '', problem: '', notice: '', said: '' }); paintDialog(); }));
+        /* Add hook in the title bar beside the list, as the panel has it, and under the words that say there is none. */
+        if (v.canEdit) {
+          const add = () => { Object.assign(h, { view: 'add', row: null, form: null, error: '', problem: '', notice: '', said: '' }); paintDialog(); };
+          if (v.groups.length && dialog.slot) {
+            const b = button('cl-text-btn cl-hook-add', null, add);
+            b.append(icon('add'), document.createTextNode('Add hook'));
+            dialog.slot.append(b);
+          } else out.push(button('cl-action cl-hook-add', 'Add hook', add));
+        }
         const foot = el('div', 'cl-hook-foot');
-        if (v.hint && v.groups.length) foot.append(el('p', 'cl-help', v.hint));
+        if (v.hint) {
+          const p = el('p', 'cl-help', 'To add or modify hooks, edit ');
+          p.append(el('code', null, 'settings.json'), document.createTextNode(' directly or ask Claude.'));
+          foot.append(p);
+        }
         foot.append(webLink(el('a', 'cl-link', 'Learn more about hooks'), HOOKS_DOCS));
         out.push(foot);
       }
@@ -2697,6 +2737,7 @@
     function paintDialog() {
       if (!dialog) return;
       const { kind, data, error } = dialog;
+      if (dialog.slot) dialog.slot.replaceChildren();
       let parts;
       /* As each panel's dialog says it: Hooks its sentence alone, Memory the reason alone, the others both. */
       if (error) parts = [el('p', 'cl-dialog-message warn', kind === 'hooks' ? FAILED.hooks : [FAILED[kind], String(error).replace(/^(Error: )+/, '')].filter(Boolean).join(' '))];

@@ -1132,6 +1132,22 @@ test('a memory is read on its own page, edited and saved with its line breaks, a
   p.cl.closeDialog();
 });
 
+test('Memory is laid out as the panel lays it out: a line under the switch, one over the folder after the memories, or the words that say there is none; /instructions is the Instructions dialog', () => {
+  const order = (p) => byClass(p.box(), 'cl-memory-list').childNodes.map((n) => (n.classList.contains('cl-memory-sep') ? '—' : n.classList.contains('cl-memory-empty') ? `(${n.textContent})` : n.querySelector('.cl-memory-label').textContent));
+  const p = openWith('memory', MEMORY);
+  assert.deepEqual(order(p), ['Auto-memory', '—', 'Instructions', 'style', 'MEMORY', '—', 'Open auto-memory folder']);
+  assert.deepEqual(p.box().querySelectorAll('.cl-memory-row').map((r) => !!r.querySelector('.codicon-chevron-right')), [false, true, true, true, true]);
+  assert.deepEqual(texts(p.box().querySelectorAll('.cl-memory-row')[1], 'cl-memory-path'), ['Edit CLAUDE.md files'], 'where Instructions leads, beside its name');
+  const q = openWith('memory', { ...MEMORY, memories: [] });
+  assert.deepEqual(order(q), ['Auto-memory', '—', 'Instructions', '(No memories saved for this project yet)', 'Open auto-memory folder']);
+  const i = page();
+  i.cl.onMessage({ type: 'claudeOpenDialog', kind: 'memory', page: 'instructions' });
+  i.cl.onMessage({ type: 'claudeDialog', kind: 'memory', seq: 1, state: 'ready', data: MEMORY });
+  const box = byClass(i.doc.body, 'cl-dialog-box');
+  assert.deepEqual([byClass(box, 'cl-dialog-title').textContent, box.getAttribute('aria-label'), byClass(box, 'cl-step-head')], ['Instructions', 'Instructions', null]);
+  assert.deepEqual(box.querySelectorAll('.cl-memory-row').map((r) => [r.querySelector('.cl-memory-label').textContent, !!r.querySelector('.codicon-chevron-right')]), [['CLAUDE.md', false], ['CLAUDE.local.md', false]]);
+});
+
 /* ---------- the Hooks dialog ---------- */
 
 const HOOKS = { canEdit: true, notices: [], policy: {}, errors: [],
@@ -1176,7 +1192,15 @@ test('a hook is added with Save to, its event and type, edited, removed after th
   const p = openWith('hooks', HOOKS);
   assert.ok(p.box().className.includes('cl-hooks-box'));
   assert.deepEqual(texts(p.box(), 'cl-hook-text'), ['echo hi', 'https://h', 'Check']);
-  assert.equal(byClass(p.box(), 'cl-hook-foot').textContent, 'Click a hook to view, edit, or remove it. Managed, plugin, session, and built-in hooks are read-only.Learn more about hooks');
+  assert.equal(byClass(p.box(), 'cl-hook-foot').textContent, 'Learn more about hooks', 'where hooks can be changed here the new look says nothing more');
+  assert.equal(byClass(byClass(p.box(), 'cl-dialog-head'), 'cl-hook-add').textContent, 'Add hook', 'Add hook in the title bar beside the list');
+  const readOnly = openWith('hooks', { ...HOOKS, canEdit: false });
+  assert.equal(byClass(readOnly.box(), 'cl-hook-foot').textContent, 'To add or modify hooks, edit settings.json directly or ask Claude.Learn more about hooks');
+  assert.equal(byClass(readOnly.box(), 'cl-hook-add'), null);
+  readOnly.cl.closeDialog();
+  const none = openWith('hooks', { ...HOOKS, hooks: [] });
+  assert.ok(byClass(none.box(), 'cl-dialog-content').querySelectorAll('.cl-hook-add').length === 1, 'with none, Add hook under the words that say so');
+  none.cl.closeDialog();
   /* A plugin's hook: its page, read-only. */
   p.box().querySelectorAll('.cl-hook-row')[1].fire('click');
   assert.equal(byClass(p.box(), 'cl-step-title').textContent, 'PreToolUse hook');
