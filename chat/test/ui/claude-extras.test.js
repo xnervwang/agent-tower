@@ -1210,7 +1210,16 @@ test('a hook is added with Save to, its event and type, edited, removed after th
   /* Add: Save to, the event, a type and its fields. */
   byClass(p.box(), 'cl-hook-add').fire('click');
   assert.equal(byClass(p.box(), 'cl-step-title').textContent, 'Add hook');
-  p.box().querySelectorAll('.cl-option').find((b) => b.textContent.startsWith('User')).fire('click');
+  assert.equal(byClass(byClass(p.box(), 'cl-dialog-head'), 'cl-dialog-title').hidden, true, 'the page\'s name stands in the title bar in place of the dialog\'s');
+  assert.equal(byClass(p.box(), 'cl-step-back').getAttribute('aria-label'), 'Back to list');
+  const saveTo = p.box().querySelectorAll('select').find((s) => s.id === 'cl-hook-choice-save-to');
+  assert.deepEqual([saveTo.querySelectorAll('option').map((o) => o.textContent), texts(p.box(), 'cl-hook-note')[0]],
+    [['Local', 'User', 'Project'], 'Private to you in this project (.claude/settings.local.json)'], 'a list of the choices, and what the one picked is under it');
+  saveTo.value = 'userSettings';
+  saveTo.fire('change');
+  assert.equal(texts(p.box(), 'cl-hook-note')[0], 'Available in all your projects (~/.claude/settings.json)');
+  assert.equal(p.box().querySelectorAll('input').find((i) => i.id === 'cl-hook-field-matcher').placeholder, 'For example Bash');
+  assert.deepEqual(texts(p.box(), 'cl-hook-label-more').slice(0, 2), [' (leave empty to match everything)', ' (JSON array, optional; no shell when set)']);
   const event = p.box().querySelectorAll('select').find((s) => s.id === 'cl-hook-event');
   event.value = 'Stop';
   event.fire('change');

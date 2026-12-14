@@ -1222,9 +1222,12 @@
       x.setAttribute('aria-label', 'Close');
       x.append(icon('close'));
       x.addEventListener('click', closeDialog);
-      /* Beside the close button, what the page shown puts in the title bar (the Hooks list's Add hook). */
+      /* In place of the title, a page's back button and name (stepHead); beside the close button, what the page shown
+         puts in the title bar (the Hooks list's Add hook). */
+      const step = el('span', 'cl-dialog-step');
+      const titleEl = el('h2', 'cl-dialog-title', title);
       const slot = el('span', 'cl-dialog-head-slot');
-      head.append(el('h2', 'cl-dialog-title', title), slot, x);
+      head.append(step, titleEl, slot, x);
       const content = el('div', 'cl-dialog-content');
       content.append(el('p', 'cl-dialog-message', LOADING[kind]));
       box.append(head, content);
@@ -1232,7 +1235,7 @@
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) closeDialog(); });
       document.addEventListener('keydown', onKey, true);
       document.body.append(cover);
-      dialog = { kind, seq: ++seq, cover, box, content, slot, data: null, query: '', tab: 'plugins', ...(kind === 'memory' ? { memory: { view: page === 'instructions' ? 'instructions' : 'list' } } : {}) };
+      dialog = { kind, seq: ++seq, cover, box, content, slot, step, titleEl, data: null, query: '', tab: 'plugins', ...(kind === 'memory' ? { memory: { view: page === 'instructions' ? 'instructions' : 'list' } } : {}) };
       box.focus();
       if (kind === 'rewind') { box.classList.add('cl-rewind-box'); drawRewind(); return; }
       post({ type: 'claudeDialog', kind, seq: dialog.seq });
@@ -1836,16 +1839,20 @@
         paintDialog();
       }, (err) => { if (dialog && dialog.memory === m) { m.busy = ''; m.error = messageLine(err); paintDialog(); } });
     }
-    /* The step head of a page inside the dialog: a back button and the page's title. */
+    /* The step head of a page inside the dialog, in the title bar in place of the dialog's title as the panel's new look
+       puts it: a back button and the page's name. What it gives back stands where it was, hidden. */
     function stepHead(title, onBack, disabled) {
-      const head = el('div', 'cl-step-head');
+      const head = el('span', 'cl-step-head');
       const back = button('cl-icon-btn cl-step-back', null, onBack);
-      back.title = 'Back';
-      back.setAttribute('aria-label', 'Back');
+      back.setAttribute('aria-label', 'Back to list');
       back.disabled = !!disabled;
       back.append(icon('chevron-left'));
       const h = el('h3', 'cl-step-title', title);
+      h.title = title;
       head.append(back, h);
+      const mark = el('span', 'cl-step-mark');
+      mark.hidden = true;
+      if (dialog && dialog.step) { dialog.step.append(head); dialog.titleEl.hidden = true; return mark; }
       return head;
     }
     function drawMemoryDetail(m) {
@@ -2043,24 +2050,17 @@
         row.append(box, document.createTextNode(spec.label));
         return row;
       }
+      if (spec.choices) return hookChoice(h, spec.label, spec.choices, value, (v) => { onChange(v); paintDialog(); }, id);
       const field = el('div', 'cl-hook-field');
-      const label = el('label', 'cl-hook-label', spec.label);
-      label.htmlFor = id;
-      field.append(label);
-      let input;
-      if (spec.choices) {
-        input = el('select', 'cl-rule-select');
-        for (const c of spec.choices) { const o = el('option', null, c.label); o.value = c.value; if (c.description) o.title = c.description; if (c.value === value) o.selected = true; input.append(o); }
-        input.addEventListener('change', () => onChange(input.value));
-      } else {
-        const multi = ['textarea', 'lines', 'headerLines', 'json'].includes(spec.kind);
-        input = el(multi ? 'textarea' : 'input', `cl-input cl-hook-input${multi ? ' multi' : ''}`);
-        if (!multi) input.type = spec.kind === 'number' ? 'text' : 'text';
-        if (multi) input.rows = spec.kind === 'textarea' ? 3 : 2;
-        if (spec.placeholder) input.placeholder = spec.placeholder;
-        input.spellcheck = false;
-        input.addEventListener('input', () => onChange(input.value));
-      }
+      field.append(hookLabel(spec.label, id));
+      const multi = ['textarea', 'lines', 'headerLines', 'json'].includes(spec.kind);
+      const input = el(multi ? 'textarea' : 'input', `cl-input cl-hook-input${multi ? ' multi' : ''}`);
+      if (!multi) { input.type = 'text'; if (spec.kind === 'number') input.inputMode = 'numeric'; }
+      if (multi) input.rows = spec.kind === 'textarea' ? 3 : 2;
+      /* A field one can leave empty gives its example as one, as the panel's new look does. */
+      if (spec.placeholder) input.placeholder = spec.required ? spec.placeholder : `For example ${spec.placeholder}`;
+      input.spellcheck = false;
+      input.addEventListener('input', () => onChange(input.value));
       input.id = id;
       input.value = value;
       input.disabled = h.busy;
@@ -2069,23 +2069,36 @@
       if (h.problem === spec.key && h.error) { const p = statusLine(bidiSafe(h.error), 'cl-done warn'); p.id = `${id}-problem`; field.append(p); }
       return field;
     }
-    /* A group of choices with a line each, as the panel's Save to and Type are drawn. */
-    function hookChoice(h, label, options, value, onChange) {
-      const group = el('div', 'cl-hook-field');
-      group.setAttribute('role', 'radiogroup');
-      group.setAttribute('aria-label', label);
-      group.append(el('span', 'cl-hook-label', label));
-      for (const o of options) {
-        const b = button(`cl-option${o.value === value ? ' current' : ''}`, null, () => { if (!h.busy) onChange(o.value); });
-        b.setAttribute('role', 'radio');
-        b.setAttribute('aria-checked', o.value === value ? 'true' : 'false');
-        b.disabled = h.busy;
-        const words = el('div', 'cl-option-words');
-        words.append(el('span', 'cl-option-label', o.label), el('span', 'cl-option-desc', o.description));
-        b.append(words);
-        group.append(b);
+    /* A choice as the panel's new look draws Save to, Event, Type and Shell: a list to pick from, and under it what the
+       one picked is. */
+    function hookChoice(h, label, options, value, onChange, id) {
+      const field = el('div', 'cl-hook-field');
+      const at = id || `cl-hook-choice-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+      const l = el('label', 'cl-hook-label', label);
+      l.htmlFor = at;
+      const select = el('select', 'cl-rule-select cl-hook-select');
+      select.id = at;
+      for (const o of options) { const opt = el('option', null, o.label); opt.value = o.value; if (o.value === value) opt.selected = true; select.append(opt); }
+      select.value = value;
+      select.disabled = h.busy;
+      select.addEventListener('change', () => { if (!h.busy && options.some((o) => o.value === select.value)) onChange(select.value); });
+      field.append(l, select);
+      const picked = options.find((o) => o.value === value);
+      if (picked && picked.description) {
+        const note = el('div', 'cl-hook-note', picked.description);
+        note.id = `${at}-note`;
+        select.setAttribute('aria-describedby', note.id);
+        field.append(note);
       }
-      return group;
+      return field;
+    }
+    /* A field's name, its part in brackets quieter, as the panel's new look writes it. */
+    function hookLabel(text, id) {
+      const [, main, more] = /^(.*?)( \(.*\))?$/.exec(text) || [null, text, ''];
+      const l = el('label', 'cl-hook-label', main);
+      if (more) l.append(el('span', 'cl-hook-label-more', more));
+      l.htmlFor = id;
+      return l;
     }
     function drawHookForm(h) {
       const d = dialog.data || {};
@@ -2098,24 +2111,14 @@
       if (h.error && !h.problem) { const e = el('div', 'cl-dialog-message warn', bidiSafe(h.error)); e.setAttribute('role', 'alert'); out.push(e); }
       if (editing && editing.disabled) out.push(el('div', 'cl-rule-banner', 'Disabled: this hook will not run this session.'));
       if (!editing) out.push(hookChoice(h, 'Save to', HOOK_SAVE_TO, f.source, (v) => set('source', v)));
-      const evField = el('div', 'cl-hook-field');
-      const evLabel = el('label', 'cl-hook-label', 'Event');
-      evLabel.htmlFor = 'cl-hook-event';
-      const evSelect = el('select', 'cl-rule-select');
-      evSelect.id = 'cl-hook-event';
-      for (const e of catalog) { const o = el('option', null, `${bidiSafe(e.name)} (${bidiSafe(e.summary || '')})`); o.value = e.name; if (e.name === f.event) o.selected = true; evSelect.append(o); }
-      evSelect.value = f.event;
-      evSelect.disabled = h.busy;
-      evSelect.addEventListener('change', () => set('event', evSelect.value));
-      evField.append(evLabel, evSelect);
-      out.push(evField);
+      out.push(hookChoice(h, 'Event', catalog.map((e) => ({ value: e.name, label: bidiSafe(e.name), description: bidiSafe(e.summary || '') })), f.event, (v) => set('event', v), 'cl-hook-event'));
       const ev = catalog.find((e) => e.name === f.event);
       if ((ev && ev.supportsMatcher === true) || (editing && editing.editable.matcher)) {
         out.push(hookField(h, { key: 'matcher', label: 'Matcher (leave empty to match everything)', kind: 'text', placeholder: 'Bash' }, f.matcher, (v) => { f.matcher = v; }));
       }
       out.push(hookChoice(h, 'Type', HOOK_TYPES, f.type, (v) => set('type', v)));
       for (const spec of [...HOOK_FIELDS[f.type], ...HOOK_COMMON]) out.push(hookField(h, spec, f.fields[spec.key] || '', (v) => { f.fields[spec.key] = v; if (h.problem === spec.key) { h.problem = ''; h.error = ''; } }));
-      const acts = el('div', 'cl-memory-actions');
+      const acts = el('div', 'cl-memory-actions cl-hook-actions');
       acts.append(button('cl-action primary', h.busy && !h.confirm ? 'Saving…' : editing ? 'Save hook' : 'Add hook', () => hookSubmit(h)));
       if (editing) {
         if (!h.confirm) acts.append(button('cl-action removes', 'Remove', () => { if (!h.busy) { h.confirm = true; paintDialog(); } }));
@@ -2738,6 +2741,7 @@
       if (!dialog) return;
       const { kind, data, error } = dialog;
       if (dialog.slot) dialog.slot.replaceChildren();
+      if (dialog.step) { dialog.step.replaceChildren(); dialog.titleEl.hidden = false; }
       let parts;
       /* As each panel's dialog says it: Hooks its sentence alone, Memory the reason alone, the others both. */
       if (error) parts = [el('p', 'cl-dialog-message warn', kind === 'hooks' ? FAILED.hooks : [FAILED[kind], String(error).replace(/^(Error: )+/, '')].filter(Boolean).join(' '))];

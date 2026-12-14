@@ -919,19 +919,29 @@ button.cl-skill-state:hover:not(:disabled) {
   gap: 4px;
   margin: 0;
 }
-/* A page inside a dialog: its back button and title. */
+/* A page inside a dialog: its back button and name, in the title bar in place of the dialog's title. */
+.cl-dialog-step:empty {
+  display: none;
+}
+.cl-dialog-step {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
 .cl-step-head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 8px;
+  gap: 4px;
+  min-width: 0;
 }
 .cl-step-title {
   margin: 0;
-  font-size: inherit;
+  overflow: hidden;
+  font-size: calc(var(--vscode-font-size, 13px) + 3px);
   font-weight: 600;
   color: var(--at-ink-strong);
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* A line of warning above a list, and one the organization's settings decide. */
 .cl-rule-banner {
@@ -1218,13 +1228,29 @@ textarea.cl-memory-text {
   gap: 4px;
   margin: 0 0 10px;
 }
-.cl-hook-label, .cl-hook-content-label {
-  font-size: var(--small);
+.cl-hook-label {
+  color: var(--at-ink-read);
+}
+.cl-hook-label-more, .cl-hook-note, .cl-hook-content-label {
   color: var(--at-ink-quiet);
+}
+.cl-hook-content-label {
+  font-size: var(--small);
+}
+.cl-hook-select, .cl-hook-input {
+  box-sizing: border-box;
+  width: 100%;
 }
 .cl-hook-input.multi {
   font-family: var(--mono);
   resize: vertical;
+}
+/* The form's buttons stay at the bottom of the dialog while the fields scroll. */
+.cl-hook-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0 2px;
+  background: var(--at-raised);
 }
 .cl-hook-check {
   display: flex;
