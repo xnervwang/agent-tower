@@ -813,7 +813,8 @@ function createEngine(ctx = {}) {
      * Rewinding to before a typed message, as Claude Code's panel does it. `mode`:
      *   'code'           the files go back to how they were before the message (rewind.js); the conversation stays
      *   'conversation'   a copy of the conversation that goes on from before the message takes its place: commit
-     *                    resolves { id, cwd } of the copy, the original is kept as it is, and the files stay
+     *                    resolves { id, cwd } of the copy, with its copiedFrom and copyNotice when it has them
+     *                    (copyOf), the original is kept as it is, and the files stay
      *   'both'           the files, then the copy
      *   none             the conversation itself goes back, its files staying, as before there were modes: the next start
      *                    goes on from the record before the message (conversation.js rewindTo), for a page that names no
@@ -877,7 +878,8 @@ function createEngine(ctx = {}) {
       if (mode === 'code') { changed({ sessionId: id }); return undefined; }
       const copy = await copyOf(id, place, { takesPlace: true });
       changed({});
-      return { id: copy.id, cwd: copy.cwd, ...(skipped ? { warning: rewind.doneText(skipped) } : {}) };
+      return { id: copy.id, cwd: copy.cwd, ...(copy.copiedFrom ? { copiedFrom: copy.copiedFrom } : {}), ...(copy.copyNotice ? { copyNotice: copy.copyNotice } : {}),
+        ...(skipped ? { warning: rewind.doneText(skipped) } : {}) };
     },
     rewindClear: async (id) => { staged.delete(id); },
     /* Keeps the model and effort a supervisor chose for a conversation, set when it next starts; false for an id that is
