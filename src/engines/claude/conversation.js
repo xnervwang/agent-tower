@@ -688,6 +688,7 @@ function createConversation(opts) {
     readApplied().then(() => {
       const next = modelName(appliedName);
       if (!next) return;
+      mapper.switchedTo(next);
       if (next !== model) { model = next; emit({ type: 'options', options: conv.options() }); }
       const typed = modelTyped;
       modelTyped = '';
@@ -1136,7 +1137,11 @@ function createConversation(opts) {
   conv.setModel = async (m) => {
     const next = modelName(m);
     if (!next) return;
-    if (proto && !proto.closed) await proto.request('set_model', { model: next }).catch((e) => { throw new Error(e.message); });
+    if (proto && !proto.closed) {
+      await proto.request('set_model', { model: next }).catch((e) => { throw new Error(e.message); });
+      /* A turn the program begins before its next init, such as a scheduled prompt's, runs on this model. */
+      mapper.switchedTo(next);
+    }
     model = next;
     /* Another model may have another effort of its own. */
     await readApplied();
