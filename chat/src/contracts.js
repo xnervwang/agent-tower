@@ -138,7 +138,8 @@
  *                    given, names what began it, as on userMessage.
  *   userMessage      `synthetic: true` says the user did not type the text. With `origin` it is what the program gave
  *                    the model: 'task-notification' (a background task ended), 'peer' (another conversation's message,
- *                    `from` its name), 'subagent-report' (a subagent handed back, `from` its name) or 'scheduled' (a
+ *                    `from` its name and `fromSession` its session id, when the agent can tell it), 'subagent-report' (a
+ *                    subagent handed back, `from` its name) or 'scheduled' (a
  *                    scheduled prompt, `wakeup` naming what set it: 'schedule_wakeup', 'loop_wakeup' or 'cron');
  *                    without one, a plugin added it for the model: a work-plan line, a turn-end note. `attachments`
  *                    names what was sent with the text. A replayed one carries `messageId`, the agent's id of that
@@ -164,7 +165,7 @@
  *                    'running' until the process exits, then 'done'.
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true, origin?: Origin } |
- *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, origin?: Origin, from?: string, wakeup?: string,
+ *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, origin?: Origin, from?: string, fromSession?: string, wakeup?: string,
  *     attachments?: Attachment[], messageId?: string } |
  *   { type: 'text', delta: string, at?: number } |
  *   { type: 'reasoning', delta: string, at?: number } |

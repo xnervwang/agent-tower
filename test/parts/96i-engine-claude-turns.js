@@ -45,11 +45,12 @@ module.exports = async ({ eq, tmp, root }) => {
     const summary = VM.taskNoticeOf(e.text);
     return `${e.origin}${e.from ? ` from ${e.from}` : ''}${e.wakeup ? ` by ${e.wakeup}` : ''}: ${summary ? summary.summary : e.text}`;
   });
-  /* What the page draws of the events: its lines saying what began a turn or what ended, the messages of other
-     conversations, and each reply's length. */
+  /* What the page draws of the events: its lines saying what began a turn or what ended, a subagent's report, a
+     scheduled prompt, the messages of other conversations, and each reply's length. */
   const page = (evs) => VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...evs], null, () => clock).items
-    .filter((it) => it.kind === 'notice' || it.kind === 'figures' || (it.kind === 'user' && it.sender))
-    .map((it) => (it.kind === 'figures' ? `took ${VM.fmtDuration(it.durationMs)}` : it.kind === 'user' ? `message from ${it.sender.title}: ${it.text}` : it.text));
+    .filter((it) => it.hidden !== true && (it.kind === 'notice' || it.kind === 'figures' || it.kind === 'aside' || (it.kind === 'user' && (it.sender || it.wakeup))))
+    .map((it) => (it.kind === 'figures' ? `took ${VM.fmtDuration(it.durationMs)}` : it.kind === 'aside' ? `${it.label}: ${it.text}`
+      : it.kind === 'user' && it.wakeup ? `${it.fired}: ${it.text.replace(/\s+/g, ' ')}` : it.kind === 'user' ? `message from ${it.sender.title}: ${it.text}` : it.text));
 
   /* A background subagent that hands back its report, and a background command that ends */
   {
@@ -88,9 +89,9 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(evs.filter((e) => e.type === 'subagent' && e.status === 'done').map((e) => e.summary), ['three'],
       'the subagent ends with its report, not with the note that the report came as a message');
     const ends = evs.map((e, i) => (e.type === 'turnEnd' ? i : -1)).filter((i) => i >= 0);
-    eq([page(evs.slice(ends[0] + 1, ends[1] + 1)), page(evs.slice(ends[1] + 1)).slice(-2)],
-      [['Subagent "Count to three" handed back its report.', 'took 2s'], ['Background command "Sleep twenty" completed (exit code 0)', 'took 2s']],
-      'the page draws a line for what began each turn, in place of the line saying the agent began it, and the length of each reply');
+    eq([page(evs.slice(ends[0] + 1, ends[1] + 1)), page(evs.slice(ends[1] + 1))],
+      [['Report from “Count to three”: three', 'took 2s'], ['Agent "Count to three" finished', 'Background command "Sleep twenty" completed (exit code 0)', 'took 2s']],
+      'the page draws what began each turn in place of the line saying the agent began it, two notices of one turn as two lines, and the length of each reply');
   }
 
   /* Another conversation's message, from a process Claude Code's sessions/ records still name */
@@ -116,8 +117,10 @@ module.exports = async ({ eq, tmp, root }) => {
       'it names the sender\'s session as Claude Code\'s record of the sending process does, and keeps its own id');
     eq([M.peerSession({ ...origin, verifiedPeerProcStart: '778' }, dir), M.peerSession({ ...origin, verifiedPeerPid: 4343 }, dir)], ['', ''],
       'a record of another start of that process, or none at all, names no session');
-    eq(page(evs).filter((l) => !/started this turn on its own/.test(l)), ['message from helper-a4: Please reply PONG.', 'took 2s'],
-      'the page draws it as a message from that conversation');
+    eq(page(evs), ['message from helper-a4: Please reply PONG.', 'took 2s'],
+      'the page draws it as a message from that conversation, in place of the line saying the agent began the turn');
+    eq(VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...evs], null, () => clock).items.find((it) => it.kind === 'user').sender,
+      { sourceId: 'claude-code', sessionId: sender, title: 'helper-a4', nameOnly: true }, 'and names the sending session, so that the page can open it');
   }
 
   /* Scheduled prompts: a CronCreate one and a ScheduleWakeup one */
@@ -135,10 +138,11 @@ module.exports = async ({ eq, tmp, root }) => {
     evs = feedAll(m, [started(120000, { wakeup_source: 'schedule_wakeup' }), sys(120070, 'init', {}), say(121800, 'm6', 'WOKE'), result(121870)]);
     eq(shape(evs), ['start by scheduled at 120000', 'scheduled by schedule_wakeup: Reply with the single word WOKE.\nThen stop.', 'end at 121870'],
       'a CronCreate prompt that fires begins a turn of its own with the whole prompt the call gave, which the program does not repeat');
-    eq(page(evs), ['A wake-up the agent set fired: Reply with the single word WOKE. Then stop.', 'took 2s'], 'the page draws it as a line with the prompt');
+    eq(page(evs), ['Scheduled task started: Reply with the single word WOKE. Then stop.', 'took 2s'], 'the page draws it as a wake-up box with the prompt, named as Claude Code names a CronCreate prompt');
     evs = feedAll(m, [started(330000, { wakeup_source: 'loop_wakeup', scheduled_for: T0 + 330000 }), say(331000, 'm7', 'Looked.'), result(331500)]);
     eq(shape(evs), ['start by scheduled at 330000', 'scheduled by loop_wakeup: Look at the deploy again.', 'end at 331500'],
       'so does a wake-up ScheduleWakeup set, with its prompt rather than its reason');
+    eq(page(evs), ['Loop woke up: Look at the deploy again.', 'took 2s'], 'which the page names as Claude Code names a ScheduleWakeup prompt');
   }
 
   /* A background command that ends while a turn runs */
@@ -205,8 +209,8 @@ module.exports = async ({ eq, tmp, root }) => {
     'a replay names the report by the subagent\'s title, puts a notice the model answered with nothing in the turn after it, begins each turn at the message that began it, and leaves one never answered in no turn');
     const drawn = page(h);
     const inOrder = (want) => want.every((w, i) => drawn.indexOf(w) >= 0 && (i === 0 || drawn.indexOf(w) > drawn.indexOf(want[i - 1])));
-    eq(inOrder(['Subagent "Count to three" handed back its report.', 'Background command "Sleep twenty" completed (exit code 0)',
-      'A wake-up the agent set fired: Reply with the single word WOKE.', 'Background command "Never answered" completed (exit code 0)']), true,
+    eq(inOrder(['Report from “Count to three”: three', 'Agent "Count to three" finished', 'Background command "Sleep twenty" completed (exit code 0)',
+      'Scheduled task started: Reply with the single word WOKE.', 'Background command "Never answered" completed (exit code 0)']), true,
     'the page draws the replay\'s lines as it draws those of the running conversation');
     eq(page(h).filter((l) => /^took/.test(l)), ['took 2s', 'took 2s', 'took 2s', 'took 2s'], 'and each reply\'s length from the message that began its turn');
   }
