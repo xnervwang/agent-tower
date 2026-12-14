@@ -2426,9 +2426,13 @@ async function main() {
               part: '#workbench\\.parts\\.editor' });
             await chat.type('#input', 'comp');
             const narrowed = await until(async () => { const l = await menuItems(); return l[0] === '/compact' ? l : null; }, 5000);
+            /* Enter sends the text as typed unless the highlight was moved to a command (chat.js slashEnter), as in
+               Claude Code's panel: Down and Up bring it back to /compact, moved. */
+            await chat.press('#input', 'ArrowDown');
+            await chat.press('#input', 'ArrowUp');
             await chat.press('#input', 'Enter');
             const typed = await chat.inputValue('#input');
-            check(!!narrowed && typed === '/compact ', 'typing narrows the list, and Enter puts the command in the box', { narrowed, typed });
+            check(!!narrowed && typed === '/compact ', 'typing narrows the list, and Enter on the command the highlight was moved to puts it in the box', { narrowed, typed });
             const beforeCompact = await figures();
             await chat.press('#input', 'Enter');
             await waitTurn(beforeCompact, '09b');
