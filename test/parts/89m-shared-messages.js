@@ -28,7 +28,11 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     fs.mkdirSync(dir, { recursive: true });
     for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(dir, f));
     if (agent === 'claude') for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(dir, f));
-    else fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(dir, 'plan_agent.py'));
+    else {
+      fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(dir, 'plan_agent.py'));
+      /* Every plugin ships the Claude Code folder's proc_alive.py (97c, 96n). */
+      fs.copyFileSync(path.join(shared, 'claude', 'proc_alive.py'), path.join(dir, 'proc_alive.py'));
+    }
     hooksOf[agent] = dir;
   }
   const env = (more = {}) => ({ ...process.env, PYTHONDONTWRITEBYTECODE: '1', ...more });
@@ -144,6 +148,95 @@ print(json.dumps(out))`, [home]);
     eq(got.unclear, ['unclear', [true], true], 'a request a window took but did not answer comes back unclear after claimed_wait, not after the first wait');
     eq(got.refused, ['refused', 'refused', 'the message is empty', 'refused', `the message is ${messages.MAX_TEXT + 1} characters long; at most ${messages.MAX_TEXT} fit`, []],
       'requests that cannot be made are refused and nothing is written: an unknown kind, an id of the wrong shape, an empty message, a target that is not a key and one too long');
+  }
+
+  /* ── How long a request waits to be taken: longer while an Agent Tower window or the conversation host runs ── */
+  {
+    const home = tmp('messages-live-home');
+    const got = py('codex', `
+import json, os, subprocess, threading, time
+import messaging as M
+import plan_common as C
+home = sys.argv[1]
+folder = os.path.join(home, M.MESSAGES_DIR)
+attention = os.path.join(home, M.ATTENTION_DIR)
+SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+
+def clear():
+    for d in (folder, attention):
+        for n in (os.listdir(d) if os.path.isdir(d) else []):
+            os.remove(os.path.join(d, n))
+    if os.path.exists(os.path.join(home, M.HOST_RECORD)):
+        os.remove(os.path.join(home, M.HOST_RECORD))
+
+def window_at(at):
+    os.makedirs(attention, exist_ok=True)
+    C.write_atomic(os.path.join(attention, 'w1.json'), json.dumps({'format': 1, 'at': at, 'items': []}))
+
+def host(pid):
+    C.write_atomic(os.path.join(home, M.HOST_RECORD), json.dumps({'format': 1, 'by': 'host', 'pid': pid, 'instanceId': 'x', 'at': 0}))
+
+def late_window(after, answer):
+    def run():
+        time.sleep(after)
+        req = [n for n in os.listdir(folder) if n.endswith('.json') and not n.endswith('.result.json') and M.KEY.match(n[:-5])]
+        if req:
+            key = req[0][:-5]
+            os.rename(os.path.join(folder, req[0]), os.path.join(folder, key + '.claimed'))
+            if answer is not None:
+                C.write_atomic(os.path.join(folder, key + '.result.json'), json.dumps(dict(answer, format=1, key=key)))
+    t = threading.Thread(target=run)
+    t.start()
+    return t
+
+def ask(**kw):
+    started = time.time()
+    got = M.request_message('list', SID, home=home, **kw)
+    return [got['outcome'], got['reason'], round(time.time() - started, 2), sorted(os.listdir(folder))]
+
+now_ms = lambda: int(time.time() * 1000)
+out = {}
+clear()
+out['none'] = ask(wait=0.3, live_wait=1.2)
+clear(); window_at(now_ms())
+out['window'] = ask(wait=0.3, live_wait=1.2)
+clear(); window_at(now_ms() - int(M.ATTENTION_STALE * 1000) - 1000)
+out['gone'] = ask(wait=0.3, live_wait=1.2)
+clear(); host(os.getpid())
+out['host'] = ask(wait=0.3, live_wait=1.2)
+ended = subprocess.Popen([sys.executable, '-c', '']); ended.wait()
+clear(); host(ended.pid)
+out['hostGone'] = ask(wait=0.3, live_wait=1.2)
+clear(); window_at(now_ms()); t = late_window(0.8, {'outcome': 'listed', 'reason': '', 'conversations': []})
+out['late'] = ask(wait=0.3, live_wait=1.5); t.join()
+clear(); window_at(now_ms()); t = late_window(0.8, None)
+out['lateUnanswered'] = ask(wait=0.3, claimed_wait=0.7, live_wait=1.5); t.join()
+clear(); window_at(now_ms())
+out['capped'] = ask(wait=0.3, claimed_wait=0.5, live_wait=5)
+clear()
+print(json.dumps(out))`, [home]);
+    const ok = (r, outcome, lo, hi) => (Array.isArray(r) && r[0] === outcome && r[2] >= lo && r[2] < hi ? 'ok' : r);
+    eq([ok(got.none, 'untaken', 0.25, 1.1), got.none && got.none[3]], ['ok', []],
+      'with no Agent Tower window or conversation host running, a request nobody takes is withdrawn after the first wait');
+    eq([ok(got.window, 'untaken', 1.15, 3), got.window && got.window[1], got.window && got.window[3]],
+      ['ok', 'neither a VS Code window nor Agent Tower\'s conversation host took the request within 1 seconds', []],
+      'while an Agent Tower window rewrites its attention file, the request waits until live_wait before it is withdrawn, and the reason gives that wait');
+    eq([ok(got.gone, 'untaken', 0.25, 1.1), ok(got.hostGone, 'untaken', 0.25, 1.1)], ['ok', 'ok'],
+      'an attention file older than a window leaves it, or a host record whose process has ended, does not lengthen the wait');
+    eq(ok(got.host, 'untaken', 1.15, 3), 'ok', 'while the conversation host\'s record names a live process, the request waits until live_wait');
+    eq(ok(got.late, 'listed', 0.75, 1.5), 'ok', 'a window that takes the request after the first wait, while it still runs, gets it carried out');
+    eq([ok(got.lateUnanswered, 'unclear', 0.95, 1.45), (got.lateUnanswered && got.lateUnanswered[3] || []).every((n) => n.endsWith('.claimed'))],
+      ['ok', true], 'a request taken late waits for its answer only until wait + claimed_wait in all, not claimed_wait from the take');
+    eq(ok(got.capped, 'untaken', 0.75, 1.5), 'ok', 'a live_wait longer than wait + claimed_wait is held to it');
+    const attention = require(path.join(root, 'src', 'attention.js'));
+    const owner = require(path.join(root, 'src', 'agent-host', 'owner.js'));
+    const k = py('codex', `
+import json
+import messaging as M
+print(json.dumps([M.MESSAGE_WAIT, M.MESSAGE_CLAIMED_WAIT, M.MESSAGE_LIVE_WAIT, M.ATTENTION_DIR, M.ATTENTION_STALE, M.HOST_RECORD]))`);
+    eq([k[2] * 1000 < messages.LATE_MS, k[0] < k[2] && k[2] <= k[0] + k[1], k[3] === attention.ATTENTION_DIR, k[4] * 1000 === attention.STALE_MS, k[5] === owner.NAME],
+      [true, true, true, true, true],
+      'the core drops a request only after the longest the Python waits for it to be taken, which stays within the whole wait, and the Python reads the attention files and the host record by the core\'s names and age');
   }
 
   /* ── message.py and what it prints ── */
