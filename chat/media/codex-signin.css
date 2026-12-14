@@ -63,6 +63,9 @@ body.cx-signing-in > :not(.cx-signin):not(.home-toast):not(.cx-toasts):not(scrip
   margin: 0 auto;
 }
 .cx-signin-ways > * + * { margin-top: 8px; }
+/* Cancel Sign-in is as wide as its words, as on Codex's page. */
+.cx-signin-ways.pending { min-width: 0; }
+.cx-signin-ways.pending .cx-signin-btn { width: auto; min-width: 0; }
 .cx-signin-btn {
   box-sizing: border-box;
   width: 100%;
@@ -147,9 +150,10 @@ body.cx-signing-in > :not(.cx-signin):not(.home-toast):not(.cx-toasts):not(scrip
 .cx-signin-getkey { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
 @media (max-width: 280px) { .cx-signin-getkey { display: none; } }
 .cx-signin-ghost, .cx-signin-ok {
+  box-sizing: border-box;
   height: 24px;
-  padding: 0 12px;
-  border: none;
+  padding: 0 8px;
+  border: 1px solid transparent;
   border-radius: 9999px;
   font: inherit;
   font-size: 12px;
@@ -157,7 +161,7 @@ body.cx-signing-in > :not(.cx-signin):not(.home-toast):not(.cx-toasts):not(scrip
 }
 .cx-signin-ghost { background: none; color: var(--vscode-descriptionForeground); }
 .cx-signin-ghost:hover { background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent); color: var(--vscode-foreground); }
-.cx-signin-ok { padding: 0 16px; background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+.cx-signin-ok { min-width: 51px; background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
 .cx-signin-ok:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
 .cx-signin-ok:disabled { opacity: 0.5; cursor: default; }
 .cx-signin-ok.busy { cursor: progress; }
@@ -182,9 +186,11 @@ body.cx-signing-in > :not(.cx-signin):not(.home-toast):not(.cx-toasts):not(scrip
   justify-content: center;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   background: none;
   color: var(--vscode-descriptionForeground);
+  font: inherit;
+  font-size: 13px;
   cursor: pointer;
 }
 .cx-signin-copy:hover { background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent); color: var(--vscode-foreground); }

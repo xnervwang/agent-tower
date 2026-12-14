@@ -16,7 +16,8 @@
   align-items: center;
   gap: 8px;
   width: max-content;
-  max-width: calc(100% - 32px);
+  /* 8px clear of each side of a narrow page, as Codex's toasts in the sidebar. */
+  max-width: calc(100% - 16px);
   pointer-events: none;
 }
 .cx-toasts:empty { display: none; }

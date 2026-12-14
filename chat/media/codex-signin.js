@@ -84,7 +84,7 @@
       foot.append(col);
     }
     function paintPending(foot) {
-      const col = el('div', 'cx-signin-ways');
+      const col = el('div', 'cx-signin-ways pending');
       col.append(button('cx-signin-btn primary', WORDS.cancelSignIn, () => post({ type: 'homeSignIn', how: 'cancel', loginId: s.loginId })));
       foot.append(col);
     }
