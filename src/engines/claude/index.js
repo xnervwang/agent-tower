@@ -42,6 +42,9 @@
  * drives, as the engine's processes file names it. A conversation opened here keeps the last activity of its
  * transcript (`lastActiveAt`) until a message is sent or answered. A copy (forkSession) is a new conversation with its
  * own id that starts from the other one's history, through the program's --fork-session; the original is not touched.
+ * forkBefore makes one from before a typed message, and a rewind (rewindStage, rewindCommit) takes the conversation
+ * itself back to before one, the conversation only: both go on from the record before that message
+ * (--resume-session-at), and the files stay as they are.
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
@@ -189,8 +192,10 @@ function createEngine(ctx = {}) {
 
   const make = (cwd, o) => {
     const c = createConversation({
-      ctx: { ...ctx, env: ctx.env || env, channels }, cwd, sessionId: o.sessionId, unsent: o.unsent, forkFrom: o.forkFrom, model: o.model, effort: o.effort, channel: o.channel,
-      permissionMode: o.permissionMode,
+      ctx: { ...ctx, env: ctx.env || env, channels }, cwd, sessionId: o.sessionId, unsent: o.unsent, forkFrom: o.forkFrom, forkAt: o.forkAt, forkBefore: o.forkBefore,
+      model: o.model, effort: o.effort, channel: o.channel, permissionMode: o.permissionMode,
+      rewound: () => { const k = o.sessionId ? choices.get(o.sessionId) : null; return k && k.rewindAt && k.rewindBefore ? { at: k.rewindAt, before: k.rewindBefore } : null; },
+      keepRewound: (r) => choices.set(c.id, { rewindAt: r ? r.at : '', rewindBefore: r ? r.before : '' }),
       program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
     });
     open.set(c.id, c);
@@ -279,6 +284,35 @@ function createEngine(ctx = {}) {
       effort: EFFORTS.includes(k.effort) ? k.effort : fallback.effort || undefined,
       permissionMode: MODES.includes(k.mode) ? k.mode : undefined,
     };
+  };
+
+  /* The rewinds staged and not yet committed or cleared, by conversation: { at, before }. */
+  const staged = new Map();
+  /* Where conversation `id` goes back to for its typed message `messageId`: { at, before }, `at` the record before it
+     ('' when it is the first), `before` the message's own uuid. */
+  const placeBefore = async (id, messageId) => {
+    if (!SESSION_ID.test(String(messageId || ''))) throw new EngineError('badRequest', 'That message has no Claude Code id.');
+    const l = located(id);
+    if (!l) throw new EngineError('notFound', 'This conversation has no transcript yet.');
+    const r = await sessions.recordOf(l.file, messageId);
+    if (!r || r.type !== 'user') throw new EngineError('notFound', 'That message is not in the conversation\'s transcript.');
+    return { at: typeof r.parentUuid === 'string' && SESSION_ID.test(r.parentUuid) ? r.parentUuid : '', before: messageId };
+  };
+  /* A copy of `id` (forkSession), or with `place` one made from before a message (forkBefore). */
+  const copyOf = async (id, place = null) => {
+    const where = await elsewhereNow(id);
+    if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; copy it there.`);
+    const l = located(id);
+    if (!l) throw new EngineError('notFound', 'This conversation has no transcript to copy yet.');
+    const s = sessions.summarize(l.file);
+    const from = open.get(id);
+    const kept = chosenFor(id);
+    const base = { model: from ? from.getModel() : kept.model || '', effort: kept.effort, permissionMode: kept.permissionMode, channel: from ? from.channel() : l.home.channels[0] };
+    const fork = place && !place.at ? {} : { forkFrom: id, ...(place ? { forkAt: place.at, forkBefore: place.before } : {}) };
+    const c = make(folderFor((s && s.cwd) || (from && from.cwd), s), { ...fork, ...base });
+    const k = choices.get(id);
+    if (k.model || k.effort || k.mode) choices.set(c.id, { model: k.model, effort: k.effort, mode: k.mode });
+    return c;
   };
   const conversationOf = async (id, cwd) => {
     if (open.has(id)) {
@@ -404,20 +438,39 @@ function createEngine(ctx = {}) {
       choices.drop(id);
       changed({});
     },
-    forkSession: async (id) => {
-      const where = await elsewhereNow(id);
-      if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; copy it there.`);
-      const l = located(id);
-      if (!l) throw new EngineError('notFound', 'This conversation has no transcript to copy yet.');
-      const s = sessions.summarize(l.file);
-      const from = open.get(id);
-      const kept = chosenFor(id);
-      const c = make(folderFor((s && s.cwd) || (from && from.cwd), s), { forkFrom: id, model: from ? from.getModel() : kept.model || '', effort: kept.effort,
-        permissionMode: kept.permissionMode, channel: from ? from.channel() : l.home.channels[0] });
-      const k = choices.get(id);
-      if (k.model || k.effort || k.mode) choices.set(c.id, k);
-      return c;
+    forkSession: async (id) => copyOf(id),
+    canForkBefore: () => true,
+    /*
+     * A copy of `id` made from before its typed message `messageId` (Claude Code's Fork session from here): the copy has
+     * the history before that message and goes on from there in a conversation of its own (--fork-session with
+     * --resume-session-at); the original is not touched. From before the first message it is a new conversation.
+     */
+    forkBefore: async (id, messageId) => {
+      const { at, before } = await placeBefore(id, messageId);
+      return copyOf(id, { at, before });
     },
+    canRewind: () => true,
+    /*
+     * Rewinding to before a typed message, the conversation only (Claude Code's Rewind, Conversation only): the files
+     * stay as they are, so staging changes nothing and lists no files; rewindCommit() rewinds, rewindClear() forgets it.
+     */
+    rewindStage: async (id, messageId) => {
+      const where = await elsewhereNow(id);
+      if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; rewind it there.`);
+      const place = await placeBefore(id, messageId);
+      if (!place.at) throw new EngineError('unsupported', 'The conversation cannot be rewound to before its first message; start a new one instead.');
+      staged.set(id, place);
+      return { messageId: place.before, tracked: false, files: [], conversationOnly: true };
+    },
+    rewindCommit: async (id) => {
+      const place = staged.get(id);
+      if (!place) throw new EngineError('badRequest', 'No rewind of this conversation is staged.');
+      const c = open.get(id) || (await conversationOf(id));
+      try { c.rewindTo(place); } catch (e) { throw new EngineError(e.code === 'busy' ? 'busy' : 'badRequest', e.message); }
+      staged.delete(id);
+      changed({ sessionId: id });
+    },
+    rewindClear: async (id) => { staged.delete(id); },
     /* Keeps the model and effort a supervisor chose for a conversation, set when it next starts; false for an id that is
        not a session id. */
     keepSupervisorChoice: async (id, { model = '', effort = '' } = {}) => {

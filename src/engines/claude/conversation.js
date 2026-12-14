@@ -158,6 +158,11 @@ function contextOf(u) {
  *   sessionId        an existing conversation's id; without one a new conversation is started
  *   unsent           with sessionId: the conversation has no transcript yet, so it starts as a new one under that id
  *   forkFrom         for a new conversation, the id of the one it copies (the program's --fork-session)
+ *   forkAt, forkBefore   with forkFrom, a copy made from before one of its messages: the uuid of the record before
+ *                    that message, where the copy goes on from (--resume-session-at), and the message's own uuid, where
+ *                    the history it shows before its first message ends
+ *   rewound()        optional: { at, before } of a rewind to before a message that no message has followed yet, kept by
+ *                    the engine across windows; keepRewound(r) keeps one, or with null forgets it
  *   model, effort, channel, permissionMode   to start with
  *   program()        Promise of the program to start when the channel names none
  *   elsewhere(id)    the process that has the conversation open, or null (sessions.openElsewhere)
@@ -182,6 +187,15 @@ function createConversation(opts) {
   const existing = SESSION_ID.test(String(opts.sessionId || ''));
   const id = existing ? opts.sessionId : crypto.randomUUID();
   const forkFrom = !existing && SESSION_ID.test(String(opts.forkFrom || '')) ? opts.forkFrom : '';
+  const forkAt = forkFrom && SESSION_ID.test(String(opts.forkAt || '')) ? opts.forkAt : '';
+  const forkBefore = forkAt && SESSION_ID.test(String(opts.forkBefore || '')) ? opts.forkBefore : '';
+  /* A rewind to before a message (rewindTo()): the next start goes on from `at`, and until a message follows, the history
+     ends before `before`. */
+  let rewound = null;
+  try { const r = typeof opts.rewound === 'function' ? opts.rewound() : null; if (r && SESSION_ID.test(String(r.at || '')) && SESSION_ID.test(String(r.before || ''))) rewound = { at: r.at, before: r.before }; } catch (_) { rewound = null; }
+  const keepRewound = (r) => { rewound = r; try { if (typeof opts.keepRewound === 'function') opts.keepRewound(r); } catch (_) { /* kept here only */ } };
+  /* Set when a start goes on from a rewind: the rewind is forgotten once a turn has begun on it. */
+  let goesOnFromRewind = false;
   let pendingTitle = '';
   let model = modelName(opts.model || '');
   let effort = EFFORTS.includes(opts.effort) ? opts.effort : '';
@@ -238,6 +252,8 @@ function createConversation(opts) {
     /* Until Claude Code names the conversation, its first message does, as Claude Code's own list shows it. */
     if (ev.type === 'userMessage' && !ev.synthetic && !conv.title && typeof ev.text === 'string' && ev.text.trim()) conv.title = ev.text.trim().split('\n')[0].slice(0, 80);
     if (ev.type === 'text') conv.lastReplyAt = ev.at || now();
+    /* The program has taken the first message after a rewind: the transcript goes on from there by itself. */
+    if (ev.type === 'userMessage' && ev.synthetic !== true && goesOnFromRewind && rewound) { goesOnFromRewind = false; keepRewound(null); }
     if (ev.type === 'turnStart') {
       /* The effort the turn runs with, for the line under its reply: the one chosen here, else the program's own. */
       if (effortNow() && !ev.effort) ev.effort = effortNow();
@@ -399,7 +415,8 @@ function createConversation(opts) {
     }
     const ch = pick(channelsOf(), channel);
     const own = ch.program ? '' : await program();
-    const session = filed ? { resume: id } : forkFrom ? { fork: forkFrom, id } : { id };
+    const session = filed ? { resume: id, ...(rewound ? { at: rewound.at } : {}) } : forkFrom ? { fork: forkFrom, id, ...(forkAt ? { at: forkAt } : {}) } : { id };
+    goesOnFromRewind = filed && !!rewound;
     /* --resume carries the session's cost on: the first result's total includes what the transcript last recorded. */
     if (filed && mapper.state.costSoFar === null) {
       const so = await sessions.costSoFar(transcript());
@@ -696,13 +713,28 @@ function createConversation(opts) {
 
   const transcript = () => sessions.transcriptOf(id, { cwd, env: here() }) || (forkFrom ? sessions.transcriptOf(forkFrom, { cwd, env: here() }) : '');
   /* `opts.before` asks for the turns before an earlierHistory event's place (sessions.js historyOf). */
+  /* Where the history it shows ends: before the message a copy was made from before, while the copy has no transcript of
+     its own, or before the message a rewind went back to, until a message follows. */
+  const upTo = () => (rewound ? rewound.before : forkBefore && !sessions.transcriptOf(id, { cwd, env: here() }) ? forkBefore : '');
   conv.history = (opts) => {
     const file = transcript();
-    return Promise.resolve(file ? sessions.historyOf(file, opts) : []);
+    const end = upTo();
+    return Promise.resolve(file ? sessions.historyOf(file, end ? { ...(opts || {}), upTo: end } : opts) : []);
   };
   conv.userMessages = () => {
     const file = transcript();
-    return Promise.resolve(file ? sessions.userMessagesOf(file) : []);
+    return Promise.resolve(file ? sessions.userMessagesOf(file, { upTo: upTo() }) : []);
+  };
+  /*
+   * Rewinds the conversation to before its message `before`, the conversation only: the files stay as they are. The
+   * program goes on from `at`, the record before that message, at its next start (--resume-session-at), so a program
+   * that runs is stopped; the history ends before the message until one follows. Refused while a turn runs.
+   */
+  conv.rewindTo = ({ at, before } = {}) => {
+    if (!SESSION_ID.test(String(at || '')) || !SESSION_ID.test(String(before || ''))) throw new Error('Not a message of this conversation.');
+    if (current) throw Object.assign(new Error('Stop the turn that runs before rewinding the conversation.'), { code: 'busy' });
+    keepRewound({ at, before });
+    if (proc && proc !== ending) conv.stop();
   };
 
   /*

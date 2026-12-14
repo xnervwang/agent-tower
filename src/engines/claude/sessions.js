@@ -36,7 +36,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { userText } = require('./mapper');
-const { startOf, sameStart, isAlive: processAlive } = require('./processes');
+const { startOf, sameStart, isAlive: processAlive, descendsFrom } = require('./processes');
 const { claudeRecordElsewhere } = require('./machine');
 const history = require('./history');
 
@@ -359,7 +359,8 @@ function recentTranscripts({ env = process.env, limit = 200, keep = () => false 
 const historyOf = (file, opts) => history.historyOf(file, opts);
 
 /* The messages the user typed in a transcript, first to last: [{ messageId, text, at }]. */
-const userMessagesOf = (file) => history.userMessagesOf(file);
+const userMessagesOf = (file, opts) => history.userMessagesOf(file, opts);
+const recordOf = (file, uuid) => history.recordOf(file, uuid);
 
 /*
  * Renames a conversation no process has open, as Claude Code's own rename does: a custom-title record on a line of its
@@ -401,7 +402,7 @@ function removeTranscript(file) {
  * which gives no start time here, or a procStart in a form not read) the pid alone decides. `ownPids` are the processes
  * started here, which do not count. `ids`, when given, are the only conversations looked for.
  */
-function openProcesses({ env = process.env, alive = isAlive, start = startOf, ownPids = [], ids = null, platform = process.platform } = {}) {
+function openProcesses({ env = process.env, alive = isAlive, start = startOf, ownPids = [], ids = null, platform = process.platform, own = descendsFrom } = {}) {
   const dir = path.join(claudeDir(env), 'sessions');
   const out = new Map();
   let names;
@@ -415,7 +416,8 @@ function openProcesses({ env = process.env, alive = isAlive, start = startOf, ow
     /* A record another machine sharing this home folder wrote names a pid of that machine, which cannot be looked at
        here: it counts as open, on that machine. */
     const away = claudeRecordElsewhere(rec.pidDomain, { platform });
-    if (!pid || (!away && (ownPids.includes(pid) || !alive(pid)))) continue;
+    /* The engine's own process, or the program a launcher it started runs (a wrapper script's claude), is not elsewhere. */
+    if (!pid || (!away && (ownPids.includes(pid) || !alive(pid) || own(pid, ownPids)))) continue;
     const kept = rec.procStart;
     if (!away && kept !== undefined && kept !== null && kept !== '' && sameStart(start(pid), kept, platform) === false) continue;
     found.push({ sessionId: rec.sessionId, pid, kind: String(rec.kind || ''), entrypoint: String(rec.entrypoint || ''), status: String(rec.status || ''),
@@ -473,5 +475,5 @@ function placeOf(p, { drivenElsewhere = () => false, tty = ttyOf, home = os.home
 const isAlive = processAlive;
 
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf,
-  summarize, list, recentTranscripts, kindOf, isBackground, historyOf, userMessagesOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
+  summarize, list, recentTranscripts, kindOf, isBackground, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
   openProcesses, openElsewhere, placeOf, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS };
