@@ -28,7 +28,8 @@
  *                  which the host sends ('cxChromeEffort'), and that effort on the slider; Reset to default in the
  *                  slider's corner while the choice is explicit, Codex's default slider and model as the host sends
  *                  them ('cxChromeDefault'); while the model and effort are a pair of that slider and the choice is not
- *                  explicit, the slider is that one's pairs, as on Codex's page
+ *                  explicit, the slider is that one's pairs, as on Codex's page; Ultra or Persistent picked while it is
+ *                  explicit, "Consumes usage limits faster" in the model's place for a while (usageNote)
  *   the info box   Thread first, before the title
  *   slash menu     Compact says how full the context is, Branch chat and MCP open their own lists
  *
@@ -507,6 +508,27 @@
     if (ends && key === 'End') return n - 1;
     return -1;
   }
+  /* How long the letters typed in the popup add up before they start again, as in Codex's menus. */
+  const TYPE_MS = 1000;
+  /*
+   * The control letters typed in the popup go to, as in Codex's menus: of `values`, the words of the popup's controls in
+   * their order, the first from `current` (the words of the one with the focus, undefined for none) on that starts with
+   * `search`, whatever the case. One letter, or one letter typed again and again ("666"), goes on from the control after
+   * `current`, so that the letter goes round the controls it starts; more letters ("6.2") may stay on `current`. A
+   * `current` without words starts from the first. The index of the first control with those words, or -1 for none
+   * and for `current` itself.
+   */
+  function pickerMatch(values, search, current) {
+    const list = Array.isArray(values) ? values.map((v) => String(v == null ? '' : v)) : [];
+    const typed = String(search || '');
+    if (!list.length || !typed) return -1;
+    const want = (typed.length > 1 && [...typed].every((c) => c === typed[0]) ? typed[0] : typed).toLowerCase();
+    const from = Math.max(current ? list.indexOf(current) : -1, 0);
+    let order = list.map((_, i) => list[(from + i) % list.length]);
+    if (want.length === 1) order = order.filter((v) => v !== current);
+    const hit = order.find((v) => v.toLowerCase().startsWith(want));
+    return hit === undefined || hit === current ? -1 : list.indexOf(hit);
+  }
   /* Codex's marks in the popup: the arrow after the model's name and the check on the row in use. */
   const CHEVRON_MARK = '<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const CHECK_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -520,9 +542,11 @@
    * top right corner. While the choice is explicit (`pair` false) the button holds the effort's name over the model
    * and its arrow, else, on Codex's default slider, the model, its effort after it and the arrow in one line; either
    * way the model comes first, as a screen reader reads Codex's ("6.3 Astra Light"), the page's style placing them.
-   * `effort` is { text, cls } for the effort's words, `model` the model's words. { top, toggle }
+   * The button's words describe it, as Codex's do. `effort` is { text, cls } for the effort's words, `model` the
+   * model's words; `usage` puts USAGE_WORDS in the model's place, without the arrow (usageNote). { top, toggle }
    */
-  function pickerHead(doc, { pair = false, effort = { text: '', cls: '' }, model = '', reset = null } = {}) {
+  let headSeq = 0;
+  function pickerHead(doc, { pair = false, effort = { text: '', cls: '' }, model = '', reset = null, usage = false } = {}) {
     const top = tagged(doc, 'div', 'cx-mp-top');
     top.dataset.explicit = pair ? 'false' : 'true';
     const toggle = tagged(doc, 'button', 'cx-mp-toggle');
@@ -530,15 +554,57 @@
     toggle.setAttribute('aria-label', PICKER_WORDS.toggle);
     toggle.setAttribute('aria-haspopup', 'menu');
     const inner = tagged(doc, 'span', 'cx-mp-toggle-in');
+    inner.id = `cx-mp-head-${++headSeq}`;
+    toggle.setAttribute('aria-describedby', inner.id);
     const eff = tagged(doc, 'span', `cx-mp-effort${effort.cls ? ` ${effort.cls}` : ''}`, effort.text || '');
     const mod = tagged(doc, 'span', 'cx-mp-model', model || '');
-    const chev = tagged(doc, 'span', 'cx-mp-chev');
-    chev.innerHTML = CHEVRON_MARK;
-    inner.append(mod, eff, chev);
+    mod.dataset.model = model || '';
+    inner.append(mod, eff);
     toggle.append(inner);
     top.append(toggle);
+    if (usage && !pair) {
+      top.dataset.usage = 'true';
+      mod.textContent = USAGE_WORDS;
+    } else inner.append(chevron(doc));
     if (reset) { reset.classList.add('cx-mp-reset'); top.append(reset); }
     return { top, toggle };
+  }
+  const chevron = (doc) => { const c = tagged(doc, 'span', 'cx-mp-chev'); c.innerHTML = CHEVRON_MARK; return c; };
+  /* The head `top` (pickerHead's) as it is without USAGE_WORDS: the model's words and the arrow back. */
+  function pickerHeadPlain(top) {
+    if (!top || !top.dataset || top.dataset.usage !== 'true') return false;
+    delete top.dataset.usage;
+    const mod = top.querySelector('.cx-mp-model');
+    const inner = top.querySelector('.cx-mp-toggle-in');
+    if (mod) mod.textContent = mod.dataset.model || '';
+    if (inner && !inner.querySelector('.cx-mp-chev')) inner.append(chevron(top.ownerDocument));
+    return true;
+  }
+  /*
+   * The words Codex's head has for a while once Ultra or Persistent is picked: picked on the slider while the choice is
+   * explicit and the model stays the one in use, the head says USAGE_WORDS in the model's place, without the arrow, for
+   * USAGE_MS from the pick, then the model again, with no motion either way; another pick ends it at once, as does
+   * the popup closing. usageNote({ win, end }): pick(model, effort, explicit) as a stop is picked, true when it starts;
+   * shows(model, effort) whether the head drawn for them says the words; clear() ends it, true when it was on; `end()`
+   * when the time is up, to draw the head without the words (pickerHeadPlain).
+   */
+  const USAGE_WORDS = 'Consumes usage limits faster';
+  const USAGE_MS = 2000;
+  const USAGE_EFFORTS = Object.freeze(['ultra', 'persistent']);
+  function usageNote({ win = typeof window === 'object' ? window : null, end = () => {} } = {}) {
+    let on = null;
+    let timer = null;
+    const stop = () => { if (timer !== null && win && typeof win.clearTimeout === 'function') win.clearTimeout(timer); timer = null; };
+    function clear() { const was = !!on; on = null; stop(); return was; }
+    function pick(model, effort, explicit) {
+      clear();
+      if (!explicit || !USAGE_EFFORTS.includes(effort)) return false;
+      on = { model: slugOf(model), effort };
+      if (win && typeof win.setTimeout === 'function') timer = win.setTimeout(() => { timer = null; on = null; end(); }, USAGE_MS);
+      return true;
+    }
+    const shows = (model, effort) => !!on && on.model === slugOf(model) && on.effort === effort;
+    return { pick, shows, clear };
   }
   /*
    * The two views in `box` (the popup's element, shown and hidden by its page): pickerShell(box, { doc, win, close })
@@ -546,8 +612,9 @@
    * The page puts the slider's view in `simple`; fill() puts the list's rows in `list`. `close(refocus)` closes the box,
    * for Escape and for the page losing the focus. The box takes its height from the view in front and changes it as Codex's does, the views fading and
    * sliding 10px as they go; while the system asks for less motion nothing moves. The keys: Tab, Down and Up go round
-   * the view's controls, Home and End to the ends of the list, Escape closes; the "Select model" button flips to the
-   * list, where the focus goes to the row in use (else the first) when a key pressed it and to the box when the mouse did.
+   * the view's controls, Home and End to the ends of the list, letters to the control their words start with, Escape
+   * closes; the "Select model" button flips to the list, where the focus goes to the row in use (else the first) when a
+   * key pressed it and to the box when the mouse did. The box is named by the button it opens from.
    */
   function pickerShell(box, { doc = box.ownerDocument, win = doc && doc.defaultView, close = () => {} } = {}) {
     const root = tagged(doc, 'div', 'cx-mp');
@@ -607,7 +674,11 @@
     function open(anchor) {
       box.classList.add('cx-mp-box');
       box.setAttribute('role', 'menu');
+      /* Named by its button, as Codex's menu is ("6.3 Astra Medium"). */
+      box.removeAttribute('aria-label');
+      if (anchor && anchor.id) box.setAttribute('aria-labelledby', anchor.id);
       box.tabIndex = -1;
+      typed = '';
       if (root.parentNode !== box) box.append(root);
       root.dataset.ready = 'false';
       setView(hasSimple() ? 'simple' : 'advanced');
@@ -668,6 +739,27 @@
     });
     /* The page losing the focus, to a click outside it among others, closes the box, as Codex's. */
     if (win && typeof win.addEventListener === 'function') win.addEventListener('blur', () => { if (!box.hidden && root.parentNode === box) close(false); });
+    /*
+     * Letters typed in the box go to the control whose words start with them (pickerMatch), as in Codex's menu: what is
+     * typed within TYPE_MS of the last key adds up, over the controls of both views in their order, so that one of the
+     * view behind (which takes no focus) stops it there, as on Codex's; a space while something is typed is part of it
+     * rather than a press. The page's own keys (a comma or a full stop goes along the messages, a digit answers a card)
+     * do not get them.
+     */
+    let typed = '';
+    let typedTimer = null;
+    function typeKey(e) {
+      if (doc.activeElement !== box && !box.contains(doc.activeElement)) return;
+      e.stopPropagation();
+      if (e.key === ' ' && typed) e.preventDefault();
+      typed += e.key;
+      if (win && typeof win.clearTimeout === 'function') win.clearTimeout(typedTimer);
+      if (win && typeof win.setTimeout === 'function') typedTimer = win.setTimeout(() => { typed = ''; }, TYPE_MS);
+      const all = [...box.querySelectorAll(PICKER_FOCUS)].filter((x) => !x.disabled);
+      const words = (x) => (x.textContent || '').trim();
+      const i = pickerMatch(all.map(words), typed, all.includes(doc.activeElement) ? words(doc.activeElement) : undefined);
+      if (i >= 0) focus(all[i], true);
+    }
     /* While the box is open its keys are its own, before the page's: Escape would otherwise stop a turn. */
     doc.addEventListener('keydown', (e) => {
       if (box.hidden || root.parentNode !== box || e.isComposing || e.defaultPrevented) return;
@@ -677,6 +769,7 @@
         close(true);
         return;
       }
+      if (typeof e.key === 'string' && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { typeKey(e); return; }
       if (!['Tab', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (doc.activeElement !== box && !box.contains(doc.activeElement)) return;
       const ctl = items();
@@ -1114,12 +1207,21 @@
       shell.fill(rows, { pick: pickModelRow, extra, error: String(error || ''), retry: () => api.postMessage({ type: 'reloadModels' }) });
       return true;
     }
-    /* Called once chat.js has shown #modelMenu and drawn it: the popup opens on the slider over the pill. */
+    /* Called once chat.js has shown #modelMenu and drawn it: the popup opens on the slider over the pill, without the
+       words of a pick made while it was last open (usageNote). */
     function modelsOpened() {
       const m = $('model');
       if (!shell || !m) return false;
+      if (usage.clear()) pickerHeadPlain(menuEl.querySelector('.cx-mp-top'));
       shell.open(m);
       return true;
+    }
+    /* Ultra or Persistent picked while the choice is explicit: Codex's words in the head for a while (usageNote); any
+       pick first takes the words of an earlier one away. */
+    const usage = usageNote({ win: window, end: () => { if (menuEl) pickerHeadPlain(menuEl.querySelector('.cx-mp-top')); } });
+    function picking(model, effort, explicit) {
+      if (usage.clear() && menuEl) pickerHeadPlain(menuEl.querySelector('.cx-mp-top'));
+      usage.pick(model, effort, explicit);
     }
     /* Goes to `model` ('<id>') at `effort`: the model first, then its effort once the conversation offers that
        model's efforts (followReset). */
@@ -1188,6 +1290,7 @@
         pair,
         effort: { text: effortName(e.value), cls: pair ? `cx-effort-pair-effort${max ? ' cx-max' : ''}` : `cx-effort-name${apart.on ? ' cx-orbit' : max ? ' cx-max' : ''}` },
         model: pair ? shortName(defaults.names[current] || current) : modelName || '',
+        usage: !pair && usage.shows(current, e.value),
         reset: resetButton(e),
       });
       toggle.addEventListener('click', (c) => { c.stopPropagation(); hideTip(); if (shell) shell.flip('advanced', { keyboard: c.detail === 0 }); });
@@ -1217,9 +1320,17 @@
          effort. */
       const pick = (stop) => {
         if (!stop || (stop.model === current && stop.effort === e.value)) return;
+        picking(stop.model, stop.effort, !pair);
         if (stop.model !== current) { goTo(stop.model, stop.effort); return; }
         api.postMessage(e.given ? { type: 'cxChromeEffortPick', value: stop.effort } : { type: 'setOption', id: 'effort', value: stop.effort });
       };
+      /* A stop of this model's slider clicked, which the page's own handler sets: Ultra's words as for a pick. */
+      if (!e.given && !pair) {
+        track.addEventListener('click', (c) => {
+          const b = c.target && c.target.closest ? c.target.closest('.cx-effort-stop') : null;
+          if (b && b.dataset.effort !== e.value) picking(current, b.dataset.effort, true);
+        });
+      }
       /* The arrow keys go along the track, up to its last stop as on Codex's slider; Persistent is picked by its button.
          Escape, Tab, Up and Down are the popup's (pickerShell). */
       track.addEventListener('keydown', (k) => {
@@ -1434,7 +1545,7 @@
     };
   }
 
-  return { PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, pickerPlace, pickerStep, pickerHead, pickerShell, CHEVRON_MARK, CHECK_MARK, RESET_MARK,
+  return { PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, RESET_MARK,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
     placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_OFF, ideSlashWords, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, SLASH_TITLES, slashTitle, create };
 }));
