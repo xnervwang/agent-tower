@@ -255,4 +255,28 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   } finally {
     await withProc.dispose();
   }
+
+  /* ── the list is told only when a reading finds something new for a conversation not open here ── */
+  const quiet = tmp('codex-bg-quiet');
+  fs.writeFileSync(path.join(quiet, 'stat'), `cpu 0 0 0\nbtime ${BOOT}\n`);
+  const told = [];
+  const here = '01a2eeee-0000-7000-8000-000000000001';
+  const elsewhere = '01a2eeee-0000-7000-8000-0000000000aa';
+  const lone = bg.create({ ctx: { proc: quiet }, log: () => {}, ownServers: () => [], fireSessions: (ev) => told.push(ev),
+    open: new Map([[here, { id: here, title: 'Here', on: () => () => {}, backgroundWork: () => [] }]]) });
+  try {
+    await lone.engine.scanLeftRunning();
+    eq(told, [], 'a first reading that finds nothing for conversations not open here tells the list nothing');
+    const d = path.join(quiet, '70');
+    fs.mkdirSync(d);
+    fs.writeFileSync(path.join(d, 'stat'), '70 (bash) S 1 70 70 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 700 0 0\n');
+    fs.writeFileSync(path.join(d, 'cmdline'), '/bin/bash\0other.sh\0');
+    fs.writeFileSync(path.join(d, 'environ'), `PATH=/usr/bin\0CODEX_THREAD_ID=${elsewhere}\0`);
+    await lone.engine.scanLeftRunning();
+    eq(told, [{}], 'a reading that finds a command of a conversation not open here tells it once');
+    await lone.engine.scanLeftRunning();
+    eq(told, [{}], 'and the same finding again tells nothing more');
+  } finally {
+    lone.dispose();
+  }
 };

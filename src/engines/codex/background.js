@@ -432,8 +432,10 @@ function create(api) {
     try { return !!(typeof ctx.codexSettings === 'function' && (ctx.codexSettings() || {}).detachedEndNotices === true); } catch (_) { return false; }
   };
   const fire = (id) => { for (const fn of [...listeners]) { try { fn({ sessionId: id }); } catch (e) { api.log(`left running listener: ${e.message}`); } } };
+  /* The key take() gives a reading that found nothing for a conversation, so that a first such reading is no change. */
+  const NOTHING_FOUND = JSON.stringify([[], []]);
   const stateOf = (id) => {
-    if (!state.has(id)) state.set(id, { found: { detached: [], codexExec: [] }, seen: new Map(), ends: [], toldAt: 0, key: '[]', ran: false });
+    if (!state.has(id)) state.set(id, { found: { detached: [], codexExec: [] }, seen: new Map(), ends: [], toldAt: 0, key: NOTHING_FOUND, ran: false });
     return state.get(id);
   };
   const openIds = () => new Set([...api.open.keys()].map((k) => String(k).toLowerCase()));
@@ -491,9 +493,10 @@ function create(api) {
     }, () => { reading = null; return null; });
     return reading;
   }
-  /* The pids of the work a reading found for the conversations not open here, as one string to compare. */
+  /* The pids of the work a reading found for the conversations not open here, as one string to compare; no reading yet
+     gives what a reading that found nothing gives. */
   const rowsKey = (r) => {
-    if (!r) return '';
+    if (!r) return '[]';
     const open = openIds();
     return JSON.stringify([...r.found].filter(([id]) => !open.has(id)).map(([id, b]) => [id, b.detached.map((e) => e.pid), b.codexExec.map((e) => e.pid)]));
   };
