@@ -1575,22 +1575,31 @@ function start(context, log, gate, channel, core) {
    * Until its page loads, VS Code names a chat tab restored after a reload by the last part of its resource, so the
    * resource carries the title (agenttower-source uriOf). A conversation's title comes after its tab opened (OpenCode
    * names a new one after its first reply) or changes when it is renamed, so the tab is opened again under its title:
-   * beside itself, where the old one closes, and only while it is in front and the conversation idle, which a page
-   * reload then disturbs least. The draft in its box goes along; the conversation stays open throughout. The window
-   * tests turn it on only where they check it, since it replaces the page the other steps hold.
+   * beside itself, where the old one closes, and only while it is in front and the conversation idle. The draft in its
+   * box goes along; the conversation stays open throughout. The new tab has a new page, without where the old one was
+   * scrolled or the blocks opened in it. From VS Code 1.106, which shows the title a panel gives on its tab, a page
+   * that a message or a reply reached since it was built (src/ui/chat-panel.js builtAt) keeps its tab, as when a new
+   * conversation's first turn ends; that tab is opened again under its title once it is shown after a reload, when its
+   * page is new anyway. Before 1.106 a tab shows only the name its resource carries. The window tests turn it on only
+   * where they check it, since it replaces the page the other steps hold.
    */
   let retitling = !process.env.AGENT_TOWER_CHAT_TEST_CONTROL;
   let loadingTabs = false;
   const renaming = new Set();
+  const tabsShowPanelTitles = () => {
+    const [major, minor] = String(vscode.version || '').split('.').map(Number);
+    return major > 1 || (major === 1 && minor >= 106);
+  };
   async function retitleTab(id) {
     const title = titleOf(id);
     const tab = chatTabs(id).find((t) => t.isActive && t.group.isActive);
     const s = manager.snapshot(id);
     if (!retitling || loadingTabs || renaming.has(id) || !title || !tab || !s || s.activity === 'working' || s.activity === 'waiting') return;
     if (ap.nameOfUri(tab.input.uri) === ap.tabName(title)) return;
+    const chat = [...chats].find((c) => c.conversation && c.conversation.id === id);
+    if (chat && tabsShowPanelTitles() && Math.max(s.lastUserAt || 0, s.lastReplyAt || 0) >= (chat.builtAt || 0)) return;
     renaming.add(id);
     try {
-      const chat = [...chats].find((c) => c.conversation && c.conversation.id === id);
       const draft = chat ? await chat.draftText(1500) : '';
       if (draft) drafts.set(id, draft);
       await vscode.commands.executeCommand('vscode.openWith', ap.uriOf(id, title), ap.VIEW_TYPE, { viewColumn: tab.group.viewColumn, preview: false });

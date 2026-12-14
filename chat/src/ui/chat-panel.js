@@ -665,7 +665,7 @@ class ChatPanel {
     const who = typeof this.conversation.id === 'string' && this.conversation.id ? ` of ${this.conversation.id}` : '';
     this.rebuild = pageRebuild.create({
       webview, build,
-      onBuild: () => { this.ready = false; },
+      onBuild: () => { this.ready = false; this.builtAt = this.now(); },
       log: (line) => { try { if (log) log(`the chat page${who} ${line}`); } catch (_) { /* not logged */ } },
       /* As Claude Code's panel says it couldn't load: the page looks whole but will never work. */
       gaveUp: () => {
@@ -674,6 +674,8 @@ class ChatPanel {
           .then((pick) => (pick === RELOAD_WINDOW ? vscode.commands.executeCommand('workbench.action.reloadWindow') : undefined)).catch(() => {});
       },
     });
+    /* When the page was last built, which chat/index.js retitleTab compares with the conversation's last message and reply. */
+    this.builtAt = this.now();
     webview.html = build();
 
     acquireDiffProvider(vscode);

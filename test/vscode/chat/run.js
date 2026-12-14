@@ -2662,24 +2662,25 @@ async function main() {
       //    right (lib/gap-ci.js).
       const firstText = real ? '列出工作目录下的文件' : 'subtracted instead of adding';
       const reloadCtx = { page, call, ext, check, until };
-      /* Opening a tab again under its conversation's title (extension.js retitleTab) is on for this check only: it replaces
-         the page that the other steps hold, and takes the front while tabs open. Turned on, it looks at the tab in front,
-         which has had a title since before its resource could carry one. */
-      const DRAFT = 'A draft that goes along when the tab opens again';
+      /* Opening a tab again under its conversation's title (extension.js retitleTab) is on for this check only: where VS
+         Code names a tab after its resource alone, it replaces the page that the other steps hold. Turned on, it looks at
+         the tab in front, which has had a title since before its resource could carry one; this VS Code shows the title
+         the tab's panel gives, so the tab keeps its page and the draft in its box. */
+      const DRAFT = 'A draft that stays in the box while the tab has its title';
       const firstPage = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
+      const originBefore = firstPage ? await firstPage.evaluate(() => performance.timeOrigin).catch(() => 0) : 0;
       if (firstPage) await firstPage.fill('#input', DRAFT);
       await ext('return api.test.retitleTabs(true);');
-      const named = await until(() => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
-        return t && t.input.uri.path.split("/").slice(2).join("/") === t.label ? { label: t.label, active: t.isActive, column: t.group.viewColumn } : null;`, sessionId), 20000);
-      let boxNow = '';
-      const carried = named ? await until(async () => {
-        const f = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText }).catch(() => null);
-        boxNow = f ? await f.inputValue('#input').catch(() => '') : '';
-        return f && boxNow === DRAFT ? f : null;
-      }, 15000) : null;
-      check(!!named && named.active && named.column === 1 && !!carried,
-        "once its conversation has a title, the tab in front is reopened in place under that title: its resource carries the title and the draft in its message box is kept", { named, carried: !!carried, boxNow });
-      if (carried) await carried.fill('#input', '');
+      /* The tab would be opened again 300 ms after a look at it, and a new page loaded well within this. */
+      await sleep(3000);
+      const titled = ((await ext('return api.test.snapshot(arg);', sessionId)) || {}).title || '';
+      const named = await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
+        return t ? { label: t.label, name: t.input.uri.path.split("/").slice(2).join("/"), active: t.isActive, column: t.group.viewColumn } : null;`, sessionId);
+      const kept = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText }).catch(() => null);
+      const pageNow = kept ? await kept.evaluate(() => ({ origin: performance.timeOrigin, box: document.getElementById('input').value })).catch(() => null) : null;
+      check(!!titled && !!named && named.active && named.column === 1 && named.label.includes(titled) && !!pageNow && pageNow.origin === originBefore && pageNow.box === DRAFT,
+        "once its conversation has a title, the tab in front shows it on the page it had: the same performance.timeOrigin, and the draft in its message box", { titled, named, originBefore, pageNow });
+      if (kept) await kept.fill('#input', '');
       await ext('return api.test.retitleTabs(false);');
       const reloadTabs = await gapCi.openTabs(reloadCtx, { id: sessionId, text: firstText });
       /* Records the log's entries by kind, each turn's figures, each answered question's answer and the choices checked
@@ -3209,6 +3210,7 @@ async function main() {
     if (!real && step('codex-own')) await require('./lib/codex-own').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('codex-route')) await require('./lib/codex-route').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('plan-preview')) await require('./lib/plan-preview').run({ page, call, ext, check, shot, until, sleep });
+    if (!real && step('first-turn')) await require('./lib/first-turn').run({ page, call, ext, check, shot, until, sleep, reload: w.reload });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {
