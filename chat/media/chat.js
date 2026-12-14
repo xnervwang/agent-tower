@@ -5636,9 +5636,26 @@
       /* The tool in front and the calls still running go in a part of their own, which agentTower.chat.turnFigures hides
          with the turn's figures, as Codex Plus hides them. */
       const tail = `${doing}${clockWords ? ` · ${clockWords}` : ''}`;
-      statusEl.replaceChildren(document.createTextNode(head.turnStartedAt ? `Working · ${seconds(hostNow() - head.turnStartedAt)}` : 'Working'),
-        ...(tail ? [el('span', 'tool-clock', tail)] : []));
+      const lead = AGENT === 'Claude Code' ? claudeVerb(head.turnStartedAt) : head.turnStartedAt ? `Working · ${seconds(hostNow() - head.turnStartedAt)}` : 'Working';
+      statusEl.replaceChildren(document.createTextNode(lead), ...(tail ? [el('span', 'tool-clock', tail)] : []));
     }
+  }
+  /* A Claude Code turn in progress in the words of Claude Code's panel: one of its verbs, picked anew for each turn,
+     such as "Pontificating…", with no clock. */
+  const CLAUDE_VERBS = ['Accomplishing', 'Actioning', 'Actualizing', 'Baking', 'Booping', 'Brewing', 'Calculating', 'Cerebrating', 'Channeling',
+    'Churning', 'Clauding', 'Coalescing', 'Cogitating', 'Computing', 'Combobulating', 'Concocting', 'Considering', 'Contemplating', 'Cooking',
+    'Crafting', 'Creating', 'Crunching', 'Deciphering', 'Deliberating', 'Determining', 'Discombobulating', 'Doing', 'Effecting', 'Elucidating',
+    'Enchanting', 'Envisioning', 'Finagling', 'Flibbertigibbeting', 'Forging', 'Forming', 'Frolicking', 'Generating', 'Germinating', 'Hatching',
+    'Herding', 'Honking', 'Ideating', 'Imagining', 'Incubating', 'Inferring', 'Manifesting', 'Marinating', 'Meandering', 'Moseying', 'Mulling',
+    'Mustering', 'Noodling', 'Percolating', 'Perusing', 'Philosophizing', 'Pontificating', 'Pondering', 'Processing', 'Puttering', 'Puzzling',
+    'Reticulating', 'Ruminating', 'Schlepping', 'Shimmying', 'Simmering', 'Smooshing', 'Spelunking', 'Spinning', 'Stewing', 'Sussing',
+    'Synthesizing', 'Thinking', 'Tinkering', 'Transmuting', 'Unfurling', 'Unraveling', 'Vibing', 'Wandering', 'Whirring', 'Wibbling', 'Working',
+    'Wrangling'];
+  let verbTurn = null;
+  let verbWord = '';
+  function claudeVerb(turnAt) {
+    if (verbTurn !== turnAt || !verbWord) { verbTurn = turnAt; verbWord = CLAUDE_VERBS[Math.floor(Math.random() * CLAUDE_VERBS.length)]; }
+    return `${verbWord}…`;
   }
 
   /* ---------- models ---------- */

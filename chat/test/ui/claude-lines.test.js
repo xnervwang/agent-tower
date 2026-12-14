@@ -143,3 +143,11 @@ test("a Claude Code call's row as Claude Code's panel draws it: a blue dot while
   assert.match(PAGE, /const ccShell = AGENT === 'Claude Code' && P\.isShell\(item\.name\) && prompt == null;/);
   assert.match(PAGE, /if \(change\.kind === 'write' && AGENT !== 'Claude Code'\)/, "a new file's row is +N in Claude Code's words, its line count elsewhere");
 });
+
+test("a Claude Code turn in progress reads as one of Claude Code's verbs, picked for each turn, with no clock", () => {
+  assert.match(PAGE, /const lead = AGENT === 'Claude Code' \? claudeVerb\(head\.turnStartedAt\) : head\.turnStartedAt \? `Working · \$\{seconds\(hostNow\(\) - head\.turnStartedAt\)\}` : 'Working';/);
+  const verbs = /const CLAUDE_VERBS = \[([^\]]+)\]/.exec(PAGE)[1].split(',').map((v) => v.trim().replace(/^'|'$/g, '')).filter(Boolean);
+  assert.equal(verbs.length, 82);
+  assert.ok(verbs.includes('Pontificating') && verbs.includes('Clauding'));
+  assert.match(PAGE, /if \(verbTurn !== turnAt \|\| !verbWord\)/, 'one verb for the whole turn');
+});
