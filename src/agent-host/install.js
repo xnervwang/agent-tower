@@ -55,6 +55,10 @@ const COPIED = Object.freeze([
   'chat/src/host/title-record.js',
   /* The model file a Codex conversation's change gets while no window shows it (host-model-change.js). */
   'chat/src/host/model-file.js',
+  /* What engine-source.js and module-api.js require for the Codex conversations not open in a window, and what
+     engine-source.js requires for their title records. */
+  'chat/src/host/codex-listed.js',
+  'chat/src/host/codex-titles.js',
   /* What engine-source.js requires for a Codex account's links. */
   'chat/src/host/codex-commands.js',
   'chat/src/host/codex-settings-panel.js',

@@ -110,6 +110,7 @@ const { createHandoff, newer, readClaim } = require('./handoff');
 const { createModuleApi } = require('./module-api');
 const { createWindowActions } = require('./window-actions');
 const { KINDS: WAIT_KINDS } = require('../wait-reason');
+const { familyToLetGo } = require('./unshown');
 
 const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
 const IDLE_HOST_MS = 10 * 60 * 1000;
@@ -670,6 +671,8 @@ function createHost(deps) {
       if (!e || !Array.isArray(e.remoteCalls) || !e.remoteCalls.includes(name) || typeof e[name] !== 'function') {
         throw new HostError('unsupported', `The ${String((p && p.engine) || '')} engine has no ${name}() for windows.`);
       }
+      /* A temporary conversation no window shows any more is let go of before it is deleted (unshown.js). */
+      if (name === 'deleteTemporary') for (const rec of familyToLetGo(records, String(p.engine || ''), (Array.isArray(p.args) ? p.args : [])[0], busy)) { log(`closing ${rec.key}: it is being deleted and no window shows it`); closeRecord(rec); }
       const r = await e[name](...(Array.isArray(p.args) ? p.args : []));
       return r === undefined ? null : r;
     },

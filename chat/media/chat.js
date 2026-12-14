@@ -6799,6 +6799,8 @@
     paintMarks();
     tellHeld();
     api.setState({ ...(api.getState() || {}), draft: input.value, heldLine });
+    /* The page's state goes with its tab; the window keeps the draft for the next page of the conversation. */
+    api.postMessage({ type: 'draftKept', text: input.value });
   }
   function saveDraftSoon() {
     clearTimeout(draftTimer);

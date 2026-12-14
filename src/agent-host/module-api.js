@@ -146,8 +146,10 @@ function createModuleApi(inner) {
       const engine = String(r.engine || (b && typeof b.engineOf === 'function' ? b.engineOf(r.id) : '') || 'opencode');
       const key = require('../supervisors/keys').keyOf(sourceIdOf(engine), r.id);
       if (!key) continue;
+      /* A Codex one runs elsewhere, or was active lately, as Codex's own list counts it (chat/src/host/codex-listed.js). */
+      const a = (engine === 'codex' && require('../../chat/src/host/codex-listed').activityOfRow(r, now())) || { running: false, activity: 'stopped' };
       out.push({ key, sourceId: sourceIdOf(engine), sessionId: r.id, engine, label: LABELS[engine] || engine, title: String(r.title || ''),
-        cwd: String(r.cwd || ''), activity: 'stopped', running: false, waitingFor: null, lastUserAt: Number(r.lastUserAt) || 0,
+        cwd: String(r.cwd || ''), activity: a.activity, running: a.running, waitingFor: a.waitingFor || null, lastUserAt: Number(r.lastUserAt) || 0,
         lastActiveAt: Number(r.lastActiveAt) || 0, plan: planOf(engine, r.id), open: false, shown: false, supervises: true });
     }
     return out;

@@ -149,6 +149,7 @@ const { createGitInfo } = require('./src/host/git-info');
 const { createTabRecord } = require('./src/host/tab-record');
 const windowEntries = require('./src/shared/window-entries');
 const { writeAtomic } = require('./src/shared/files');
+const { keepClosedDraft } = require('./src/host/kept-drafts');
 /* Agent names by engine id (src/engines). */
 const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 /* Display names of OpenCode's provider ids, for the Account & usage section. */
@@ -900,7 +901,7 @@ function start(context, log, gate, channel, core) {
         claudeTrust.heard(entry.id, ev, String(conv.cwd || (manager.snapshot(entry.id) || {}).cwd || '')).catch((e) => log(`Claude Code trust: ${e.message}`));
       }
     });
-    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); chats.delete(chat); links.settingChanged(); if (cxComposer) cxComposer.dispose(); });
+    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); keepClosedDraft({ chat, chats, drafts, engine: conv.engine }); chats.delete(chat); links.settingChanged(); if (cxComposer) cxComposer.dispose(); });
     return chat;
   }
 
@@ -1702,6 +1703,8 @@ function start(context, log, gate, channel, core) {
     /* `arg` is the conversation's id, or { id, fromList } from the Conversations list's Open in Agent Tower Chat. */
     vscode.commands.registerCommand(`${brand.prefix}.openConversation`, (arg) => {
       const id = typeof arg === 'string' ? arg : arg && arg.id;
+      /* Run with an argument that names no conversation, it answers at once; the pick is the Command Palette's. */
+      if (arg !== undefined && !id) return false;
       return id ? openSession(id, 'tab', { fromList: !!(arg && arg.fromList === true) }) : pickConversation();
     }),
     /* From a chat tab's editor title bar and its tab's context menu. */
