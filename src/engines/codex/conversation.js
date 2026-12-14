@@ -1371,8 +1371,8 @@ function createConversation(opts) {
   function onNotification(method, p) {
     if (method === 'thread/queue/changed') { refreshQueue(); return; }
     if ((method === 'item/started' || method === 'item/completed') && p.item && p.item.type === 'userMessage' && p.item.clientId) {
-      leftQueue(String(p.item.clientId));
       queuedStarted(p.item, posMs(p.startedAtMs) || posMs(p.completedAtMs) || now());
+      leftQueue(String(p.item.clientId));
     }
     if ((method === 'item/started' || method === 'item/completed') && p.item) {
       const key = String(p.item.id || '');
