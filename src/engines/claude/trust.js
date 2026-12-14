@@ -12,8 +12,9 @@
  * home folder: projects[<key>].hasTrustDialogAccepted, <key> being the real path of the folder's repository root as
  * Claude Code finds it (repositoryRoot()) when the folder is in one, else of the folder itself (2.1.346, as
  * `claude workspace-trust --json` reports it). So trusting a folder of a repository trusts the whole repository; trust
- * of another folder above it does not count, nor a key that reaches the folder through a symbolic link. The home
- * folder is never kept trusted: the program refuses to record it.
+ * of another folder above it does not count, nor a key that reaches the folder through a symbolic link. The program
+ * does not record trust of the home folder, nor does trustFolder(), but a record of it that is there counts, as
+ * workspace-trust counts it.
  *
  * Claude Code's panel asks with a modal warning (DIALOG below, its words) and, on Trust folder, passes
  * workspaceTrust { accepted, directory } to the next session's initialize, which has the program write that key. Here
@@ -26,9 +27,10 @@
  * create({ env, channels }) gives the engine's calls: folderTrust(cwd, channel?) and trustFolder(cwd, channel?), each
  * resolving to a Trust: { directory, root, key, trusted, home, file, dialog, accepted }, and for trustFolder `written`
  * too. `root` is '' outside a repository; `home` is true for the home folder, which trustFolder() does not write
- * (`written` false, `reason` 'home'); `dialog` holds the box's words for the folder. The home folder a page trusted
- * stays trusted while the engine runs, as Claude Code's panel keeps the answer for its window: `trusted` and `accepted`
- * are true for it then, `accepted` being false for every other answer.
+ * (`written` false, `reason` 'home'); `dialog` holds the box's words for the folder. A home folder without a record
+ * that a page trusted stays trusted while the engine runs, as Claude Code's panel keeps the answer for its window:
+ * `trusted` and `accepted` are true for it then. `accepted` is false for every other answer, a recorded home folder's
+ * included.
  *
  * A conversation's program reads the folder's settings only once the folder is trusted (startOf()): the program itself
  * reads them whether or not it is, so in a folder that is not, it is started with the user's settings alone
@@ -140,7 +142,7 @@ function folderTrust(cwd, { env = process.env, platform = process.platform } = {
   const file = configFile(env);
   const c = readConfig(file);
   const p = c && c.data.projects && typeof c.data.projects === 'object' ? c.data.projects[key] : null;
-  return { directory, root, key, trusted: !home && !!p && typeof p === 'object' && p[KEY] === true, home, file, dialog: dialogOf({ directory, root, home }) };
+  return { directory, root, key, trusted: !!p && typeof p === 'object' && p[KEY] === true, home, file, dialog: dialogOf({ directory, root, home }) };
 }
 
 /* Marks folder `cwd` trusted as Claude Code records it; the Trust after it, with `written`. */
