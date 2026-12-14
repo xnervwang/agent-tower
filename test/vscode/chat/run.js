@@ -3065,6 +3065,31 @@ async function main() {
     if (!real && step('palette')) await require('./lib/palette').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('diff-answers')) await require('./lib/diff-answers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
+    if (!real && step('host-detach')) {
+      /* A window of its own on the same home for lib/host-detach.js, which quits it and opens it again on the same
+         folders: extensions, user data and control folders of its own, Agent Tower installed in it as in this one. */
+      const ownWindow = (settings = {}) => {
+        const q = { exts: path.join(root, 'exts-detach'), user: path.join(root, 'user-detach'), folder: p.folder, control: path.join(root, 'ctl-detach') };
+        let installed = false;
+        return {
+          open: async () => {
+            if (!installed) {
+              for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+              const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], env);
+              if (r.status !== 0) throw new Error(`installing ${vsix} for another window failed: ${r.out}`);
+              writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
+              installed = true;
+            }
+            const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, `vscode-detach-${Date.now()}.log`) });
+            const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+            await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+            return { ...two, ext: ext2 };
+          },
+        };
+      };
+      if (process.platform === 'win32') await require('./lib/host-detach').run({ check, until, sleep, frameWith, home: p.home, chatHome: p.agentHome, window: ownWindow });
+      else console.log('  note  host-detach runs on Windows only; agent-host checks with its reloads that the host outlives the extension host here');
+    }
     if (!real && step('sidebar')) await require('./lib/sidebar').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris });
     if (!real && step('codex-own')) await require('./lib/codex-own').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('codex-route')) await require('./lib/codex-route').run({ page, call, check, shot, until, sleep, frameWith });
