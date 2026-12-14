@@ -78,6 +78,17 @@ function subscribe(conv, fn) {
   return () => {};
 }
 
+/*
+ * A conversation's history() and, from the moment it answers, its events until took() is called: took() gives them
+ * after the history, for a reader that listens to the conversation only later.
+ */
+async function historyFrom(conv) {
+  const events = await conv.history();
+  const since = [];
+  const off = subscribe(conv, (ev) => since.push(ev));
+  return { events: Array.isArray(events) ? events : [], took: () => { off(); return since.splice(0); } };
+}
+
 function stateOfInfo(info) {
   const s = info && info.status;
   if (s === 'working' || s === 'busy') return 'working';
@@ -410,8 +421,14 @@ function createSessionManager(deps) {
       if (!lock.ok) return { ok: false, pid: lock.pid || 0, error: lock.error || '' };
     }
     let conversation = null;
+    let unsub = null;
     try {
       conversation = await deps.makeConversation({ id });
+      /* Its events from here on: those that come while its info is read are taken once its entry is made, in their
+         order, after what conversation.saved holds. */
+      const early = [];
+      let entry = null;
+      unsub = subscribe(conversation, (ev) => { if (entry) onEvent(entry, ev); else early.push(ev); });
       const info = deps.info ? await deps.info(id, conversation) : conversation;
       if (!info) throw new Error('there is no such conversation');
       const e = {
@@ -438,11 +455,14 @@ function createSessionManager(deps) {
         const saved = conversation.saved && Array.isArray(conversation.saved.events) ? conversation.saved.events : [];
         for (const ev of Array.isArray(kept) ? kept : saved) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) onEvent(e, ev);
       }
-      e.unsub = subscribe(conversation, (ev) => onEvent(e, ev));
+      e.unsub = unsub;
       entries.set(id, e);
       fire(id);
+      entry = e;
+      for (const ev of early.splice(0)) onEvent(e, ev);
       return { ok: true, entry: e };
     } catch (err) {
+      try { if (unsub) unsub(); } catch (_) { /* gone */ }
       try { if (conversation && typeof conversation.dispose === 'function') conversation.dispose(); } catch (_) { /* gone */ }
       if (locks) locks.release(id);
       log(`opening ${id} failed: ${(err && err.stack) || err}`);
@@ -556,4 +576,4 @@ function createSessionManager(deps) {
   };
 }
 
-module.exports = { createSessionManager, subscribe, validId, emitter, stateOfInfo, SESSION_ID };
+module.exports = { createSessionManager, subscribe, historyFrom, validId, emitter, stateOfInfo, SESSION_ID };

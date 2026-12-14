@@ -1994,9 +1994,21 @@ async function main() {
               expect: 'The editor is split: colours.txt on the right with line 2 selected. In the chat, the row of buttons under the message box has a pill for colours.txt:2 with a selection icon, and the box holds a chip "Selection colours.txt:2" with a × button. In a narrow chat the pill and the mode pill may be cut short with an ellipsis, such as "colours.t…" and "Ask…", and the mode pill and the send button may sit at the right end of a second row. If a copy of your message is pinned at the top of the log, its time is on a line of its own above its text, as on the messages in the log. Where an answered permission row too long for the log shows, it goes on with "Allowed once" at the start of the next line, with no dot in front of it and none at the end of the line above; the pinned copy may cover part of it.',
               part: '#workbench\\.parts\\.editor' });
             /* The row of buttons, with the selection pill in it, can wrap at these widths. The side bar is closed meanwhile,
-               so that the chat beside the editor is wide enough for the widest box. */
+               so that the chat beside the editor is wide enough for the widest box. On a small screen, such as the Windows
+               runner's 1024 by 768, the chat is narrower than that even so; the window is then zoomed out two steps
+               meanwhile, which gives the page more CSS pixels and leaves the sizes measured in them as they are. */
             const sideShown = await page.evaluate(() => { const s = document.getElementById('workbench.parts.sidebar'); return !!s && s.offsetWidth > 0; });
             if (sideShown) await call('await vscode.commands.executeCommand("workbench.action.closeSidebar"); return true;').catch(() => {});
+            const pageWidth = () => chat.evaluate(() => document.documentElement.clientWidth);
+            const ROOM = 640;
+            const narrowWidth = await pageWidth();
+            const zoomed = narrowWidth < ROOM
+              ? await call('const v = vscode.workspace.getConfiguration("window").inspect("zoomLevel"); return { level: (v && v.globalValue) || 0 };') : null;
+            if (zoomed) {
+              console.log(`  note  the chat beside the editor is ${narrowWidth} pixels wide; the window is zoomed out two steps for the widths of the message box`);
+              await setting('window.zoomLevel', zoomed.level - 2);
+              await until(async () => (await pageWidth()) >= ROOM || null, 10000);
+            }
             const sendEnds = [];
             for (const width of [400, 500, 600]) {
               await chat.evaluate((px) => document.documentElement.style.setProperty('--dock', `${px}px`), width);
@@ -2010,6 +2022,10 @@ async function main() {
               }, width));
             }
             await chat.evaluate(() => document.documentElement.style.removeProperty('--dock'));
+            if (zoomed) {
+              await setting('window.zoomLevel', zoomed.level || undefined);
+              await until(async () => (await pageWidth()) <= narrowWidth + 1 || null, 10000);
+            }
             if (sideShown) await call('await vscode.commands.executeCommand("workbench.action.toggleSidebarVisibility"); return true;').catch(() => {});
             check(sendEnds.every((e) => Math.abs(e.box - e.width) <= 4 && e.fromRight <= 8 && e.fromBottom <= 8 && e.afterMode >= 0 && e.afterMode <= 8),
               'in a message box 400, 500 and 600px wide the send button is at the right end of the row of buttons, after the mode pill', sendEnds);
@@ -2311,7 +2327,9 @@ async function main() {
               const box = r && r.querySelector('.image-missing.image-off');
               return box && !r.querySelector('img.reply-image') ? box.innerText : null;
             }), 15000);
-            check(!!off && /red square/.test(off) && off.includes(square), 'with agentTower.chat.replyImages off the image shows as its words and its path', { off });
+            /* A drive path in a link reaches the page with forward slashes (driveSlashes in chat/media/composer.js). */
+            const shownSquare = process.platform === 'win32' ? square.replace(/\\/g, '/') : square;
+            check(!!off && /red square/.test(off) && off.includes(shownSquare), 'with agentTower.chat.replyImages off the image shows as its words and its path', { off });
             await shot('18c-reply-image-off', { features: ['images in replies'],
               expect: 'The last reply shows, in place of the red square, a box with a dashed border holding "red square" and under it the image\'s path in the editor\'s font, dimmed.',
               part: '#workbench\\.parts\\.editor' });

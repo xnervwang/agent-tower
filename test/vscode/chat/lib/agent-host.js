@@ -178,6 +178,11 @@ async function run(t) {
   check(Number.isInteger(startsBefore) && startsAfter === startsBefore && left.length === 0 && !!listedBefore && listedAfter === listedBefore,
     'and the window starts no other: its session list, read again, keeps its rows', { startsBefore, startsAfter, left, listedBefore, listedAfter });
   check(await askHost('conversations', { d }).catch(() => null) === null, 'and nothing answers on its entry');
+  /* The window reads its session list on timers of its own; it is read here once, rather than waited for. */
+  const listedOnce = await ext('return (await api.test.sessions()).length;').catch((e) => e.message);
+  const startedAgain = hostProcesses(base);
+  check(!!gone && startedAgain.length === 0 && await askHost('conversations', { d }).catch(() => null) === null,
+    'reading the session list after Stop starts no host', { listed: listedOnce, startedAgain });
 
   // H5. Another window on the same home, opened after the Stop and so never told of it: its session list, the Supervisor
   //     panel and a reload of it start no host, since the user stopped it (src/agent-host/stopped.js), and neither does
