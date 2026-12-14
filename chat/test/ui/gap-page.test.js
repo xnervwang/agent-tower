@@ -112,7 +112,7 @@ test('the caches of coloured code and of images drop their oldest entries when t
 });
 
 test("a closed tool row gets its input and output once it is opened; a subagent's call shows them while closed", () => {
-  assert.match(PAGE, /if \(item\.state === 'error' && \(!prev \|\| prev\.state !== 'error'\)\) setOpen\(entry, true\);[\s\S]{0,200}if \(entry\.open \|\| prompt != null\) \{\n\s*setText\(entry, 'inShown', entry\.inPre, prompt != null \? prompt : shownInput\(entry, item\.input\)\);\n\s*showOutput\(entry, result\);/,
+  assert.match(PAGE, /if \(item\.state === 'error' && \(!prev \|\| prev\.state !== 'error'\) && !\(declined && !declined\.reason\)\) setOpen\(entry, true\);[\s\S]{0,200}if \(entry\.open \|\| prompt != null\) \{\n\s*setText\(entry, 'inShown', entry\.inPre, prompt != null \? prompt : shownInput\(entry, item\.input\)\);\n\s*showOutput\(entry, result\);/,
     'after a failed call has opened its row');
   assert.match(PAGE, /function showOutput\(entry, result\) \{[\s\S]*?setText\(entry, 'outShown', entry\.outPre, fold \? fold\.head : result\);/, 'the output goes in whole or folded');
   assert.match(PAGE, /if \(entry && entry\.head === toolHead && !entry\.el\.classList\.contains\('asking'\)\) \{ setOpen\(entry, !entry\.open\); fill\(entry, entry\.item\); \}/, 'opening a row draws it again');
@@ -655,11 +655,11 @@ test('files dropped from the Explorer or an editor tab become @ references in th
   assert.deepEqual(asked, [['/w/src/a.js']], 'absolute paths only, once each');
   const compose = panel.posted.filter((m) => m.type === 'compose').pop();
   assert.deepEqual(compose.refs, [{ token: '@src/a.js', path: '/w/src/a.js', name: 'a.js', rel: 'src/a.js' }]);
-  answer = { refs: [], folders: 1, note: 'A folder cannot be added to a conversation; add the files in it.' };
+  answer = { refs: [], folders: 0, note: 'There is no file to add.' };
   panel.fromPage({ type: 'dropFiles', paths: ['/w/src'] });
   await settle();
   assert.equal(panel.posted.filter((m) => m.type === 'compose').length, 1, 'no references, nothing put in the box');
-  assert.equal(panel.posted.filter((m) => m.type === 'note').pop().text, 'A folder cannot be added to a conversation; add the files in it.');
+  assert.equal(panel.posted.filter((m) => m.type === 'note').pop().text, 'There is no file to add.');
   panel.fromPage({ type: 'dropFiles', paths: ['relative.js'] });
   await settle();
   assert.equal(asked.length, 2, 'addFiles is not called for paths that are not absolute');

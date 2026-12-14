@@ -42,6 +42,47 @@
     return [...filterCommands(own, query).map((c) => ({ ...c, page: true })), ...filterCommands(agent, query).map((c) => ({ ...c, page: false }))];
   }
 
+  /* What Enter does with the slash menu open, as in Claude Code's panel: `{ pick }`, the item to take, when the user
+     moved the highlight to it (`moved`) or typed the whole name of one of the page's own commands (`page`), which run
+     here; else `{ send: true }`, the text goes as typed, an agent's command named in full included. So a name the menu
+     only matches by part, or by its description, does not run another command. */
+  function slashEnter({ items, index, query, moved }) {
+    const list = Array.isArray(items) ? items : [];
+    if (moved && list[index]) return { pick: index };
+    const q = String(query || '').toLowerCase();
+    const exact = q ? list.findIndex((c) => c && c.page && typeof c.name === 'string' && c.name.toLowerCase() === q) : -1;
+    return exact >= 0 ? { pick: exact } : { send: true };
+  }
+
+  /* Up and Down in the message box go through the messages sent before, as in Claude Code's panel: `history` the texts,
+     oldest first; `at` the one shown (history.length for none); `text` the box's text; `caret` where the caret is.
+     They act while the box is empty or still shows the message recalled, Up from the box's first line and Down from its
+     last. Returns { at, text } of what to show, or null to leave the key to the box (with the text the user was typing
+     shown again after the newest). */
+  function historyStep({ history, at, text, caret, dir, draft = '' }) {
+    const list = (Array.isArray(history) ? history : []).filter((t) => typeof t === 'string' && t.trim());
+    const t = String(text || '');
+    const shown = at >= 0 && at < list.length ? list[at] : null;
+    if (t && t !== shown) return null;
+    const pos = typeof caret === 'number' ? caret : t.length;
+    if (dir < 0 && t.slice(0, pos).includes('\n')) return null;
+    if (dir > 0 && t.slice(pos).includes('\n')) return null;
+    const from = shown === null ? list.length : at;
+    const next = from + (dir < 0 ? -1 : 1);
+    if (next < 0 || (dir < 0 && !list.length)) return null;
+    if (next >= list.length) return shown === null ? null : { at: list.length, text: draft };
+    return { at: next, text: list[next] };
+  }
+
+  /* The permission mode Shift+Tab moves to, as in Claude Code's panel: the one after `current` among `values`, round to
+     the first; null with fewer than two. */
+  function nextMode(values, current) {
+    const list = (Array.isArray(values) ? values : []).filter((v) => typeof v === 'string' && v);
+    if (list.length < 2) return null;
+    const i = list.indexOf(current);
+    return list[(i + 1) % list.length];
+  }
+
   /* A file reference being typed: `@` at the start or after a space, then no space up to the caret. */
   function atToken(text, caret) {
     const t = String(text || '');
@@ -198,11 +239,13 @@
 
   /* What Esc does: close the open box, else close the list, else close the list of your messages, else stop a
      running turn. Null when there is nothing to do. */
-  function escapeAction({ box = false, menu = false, outline = false, status = 'idle' } = {}) {
+  /* `stops` false (agentTower.chat.escapeStops off): Esc only closes, as Claude Code's panel with
+     claudeCode.escapeStopsClaude off; the Stop button stops the turn. */
+  function escapeAction({ box = false, menu = false, outline = false, status = 'idle', stops = true } = {}) {
     if (box) return 'closeBox';
     if (menu) return 'closeMenu';
     if (outline) return 'closeOutline';
-    return status && status !== 'idle' ? 'abort' : null;
+    return stops !== false && status && status !== 'idle' ? 'abort' : null;
   }
 
   /* The chime for a change from head `was` to `now` ({ status, pending, waitingFor }): 'permission' or 'question' for a
@@ -519,6 +562,6 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
+  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
     mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox };
 }));

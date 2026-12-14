@@ -87,6 +87,8 @@ const { createWorkPlan } = require('./src/host/work-plan');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
 const { createCodexWorkPlan } = require('./src/host/codex-work-plan');
 const { createFileSearch } = require('./src/host/file-search');
+const { blurTarget } = require('./src/host/blur-target');
+const { urisOf, cellDraft, testFixDraft, mergeDraft } = require('./src/host/editor-entries');
 const { createSelectionTracker } = require('./src/host/selection');
 const { createIdeContext } = require('./src/host/ide-context');
 const { createPlanBar } = require('./src/host/plan-bar');
@@ -650,7 +652,8 @@ function start(context, log, gate, channel, core) {
   /* Shared by the chat tabs. A tab lists files only while @ is being typed, and follows the selection only while it is
      open. The @ list puts first the file editor the selection tracker saw last, which is the one in front while the chat
      tab has the focus. */
-  const files = createFileSearch({ vscode, current: () => selection.lastEditor() });
+  const files = createFileSearch({ vscode, current: () => selection.lastEditor(),
+    ignoreGit: () => vscode.workspace.getConfiguration(brand.prefix).get('respectGitIgnore') !== false });
   const selection = createSelectionTracker({ vscode });
   subs.push(selection);
   /* One IDE context toggle for every chat page; each page that shows it hears a change. */
@@ -835,10 +838,10 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration(`${brand.prefix}.replyImages`)) for (const c of chats) if (!c.disposed) c.postCaps();
   }));
-  const composerSettings = () => ({ ctrlEnter: cfg().get('useCtrlEnterToSend') === true, attachFile: cfg().get('attachOpenFile') !== false,
+  const composerSettings = () => ({ ctrlEnter: cfg().get('useCtrlEnterToSend') === true, escapeStops: cfg().get('escapeStops') !== false, attachFile: cfg().get('attachOpenFile') !== false,
     attachSelection: cfg().get('attachSelection') !== false });
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (['useCtrlEnterToSend', 'attachOpenFile', 'attachSelection'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
+    if (['useCtrlEnterToSend', 'escapeStops', 'attachOpenFile', 'attachSelection'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
   }));
 
   /* The chat tab that was active last, and whether the Claude Code panel became active after it. */
@@ -1660,10 +1663,14 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName) => signIn(engineId, channelName)),
     vscode.commands.registerCommand(`${brand.prefix}.focusInput`, () => toFrontChat((c) => c.focusInput())),
     /* Back from the chat tab to the file editor last in front. */
+    /* src/host/blur-target.js: a file editor or tab, else the first editor group, as Claude Code's panel goes there. */
     vscode.commands.registerCommand(`${brand.prefix}.blurInput`, async () => {
-      const ed = selection.lastEditor() || (vscode.window.visibleTextEditors || []).find((x) => x.document && x.document.uri.scheme === 'file');
-      if (!ed) return false;
-      await vscode.window.showTextDocument(ed.document, { viewColumn: ed.viewColumn, preserveFocus: false });
+      const to = blurTarget({ last: selection.lastEditor(), visible: vscode.window.visibleTextEditors,
+        groups: (vscode.window.tabGroups && vscode.window.tabGroups.all) || [],
+        isFileTab: (t) => t.input instanceof vscode.TabInputText && t.input.uri.scheme === 'file' });
+      if (to && to.editor) await vscode.window.showTextDocument(to.editor.document, { viewColumn: to.editor.viewColumn, preserveFocus: false });
+      else if (to) await vscode.window.showTextDocument(to.uri, { viewColumn: to.viewColumn, preserveFocus: false });
+      else await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');
       return true;
     }),
     vscode.commands.registerCommand(`${brand.prefix}.insertAtMention`, () => {
@@ -1674,9 +1681,12 @@ function start(context, log, gate, channel, core) {
     }),
     /* Called from an editor's context menu with that editor's file and selection, or from the Explorer's with the
        files selected there. */
-    vscode.commands.registerCommand(`${brand.prefix}.addToConversation`, (uri, uris) => {
+    vscode.commands.registerCommand(`${brand.prefix}.addToConversation`, (...args) => {
       const ed = vscode.window.activeTextEditor;
-      const list = Array.isArray(uris) && uris.length ? uris : uri instanceof vscode.Uri ? [uri] : ed ? [ed.document.uri] : [];
+      /* The Explorer's files and folders, the Source Control view's changed files (src/host/editor-entries.js), or the
+         editor's file. */
+      const given = urisOf(args, (u) => u instanceof vscode.Uri);
+      const list = given.length ? given : ed ? [ed.document.uri] : [];
       const paths = list.filter((u) => u && u.scheme === 'file').map((u) => u.fsPath);
       const { refs, note } = mentions.refsOfFiles(paths, { folders: folderPaths(), linesIn: (file) => selectedIn(file, ed) });
       if (!refs.length) { tell(note); return false; }
@@ -1691,6 +1701,54 @@ function start(context, log, gate, channel, core) {
       const ref = mentions.refFor(uri.fsPath, { folders: folderPaths(), startLine: from, endLine: Math.min(to, from + 199) });
       if (!ref) return false;
       return toFrontChat((c) => c.compose({ refs: [ref], draft: mentions.fixDraft(ref, list) }));
+    }),
+    /* A notebook cell's title bar: the cell, its notebook's reference and what it printed, as Claude Code's Add Cell to Chat. */
+    vscode.commands.registerCommand(`${brand.prefix}.addCellToConversation`, (arg) => {
+      const cells = (vscode.workspace.notebookDocuments || []).flatMap((d) => d.getCells());
+      const nb = vscode.window.activeNotebookEditor;
+      const cell = cells.find((c) => c === arg || (arg && c === arg.cell)) || (nb && nb.selection && !nb.selection.isEmpty ? nb.notebook.cellAt(nb.selection.start) : null);
+      if (!cell) { tell('Select a notebook cell first.'); return false; }
+      const ref = cell.notebook.uri.scheme === 'file' ? mentions.refFor(cell.notebook.uri.fsPath, { folders: folderPaths() }) : null;
+      const decode = (data) => { try { return new TextDecoder().decode(data); } catch (_) { return ''; } };
+      const items = cell.outputs.flatMap((o) => o.items || []);
+      const outputs = items.filter((i) => /^text\/|stdout|stderr|error/.test(i.mime)).map((i) => {
+        const t = decode(i.data);
+        if (!/error/.test(i.mime)) return t;
+        try { const e = JSON.parse(t); return [e.name, e.message].filter(Boolean).join(': '); } catch (_) { return t; }
+      });
+      const draft = cellDraft({ index: cell.index, text: cell.document.getText(), outputs, error: items.some((i) => /error/.test(i.mime)), ref: ref ? ref.token : '' });
+      return toFrontChat((c) => c.compose({ refs: ref ? [ref] : [], draft }));
+    }),
+    /* A failed test's message in the Test Results and the editor: the test's lines and what failed, as Claude Code's
+       Fix with Claude Code there. */
+    vscode.commands.registerCommand(`${brand.prefix}.fixTestFailure`, (arg) => {
+      const msg = arg && arg.message;
+      if (!msg) return false;
+      const t = arg.test || null;
+      const loc = msg.location || null;
+      const uri = (t && t.uri) || (loc && loc.uri) || null;
+      const range = t && t.uri ? t.range : loc && loc.range;
+      const ref = uri && uri.scheme === 'file' ? mentions.refFor(uri.fsPath, { folders: folderPaths(), startLine: range ? range.start.line + 1 : 0, endLine: range ? range.end.line + 1 : 0 }) : null;
+      const draft = testFixDraft(ref, {
+        label: t && t.label ? String(t.label).replace(/^\$\([\w~-]+\) */, '') : '',
+        at: loc && loc.uri && loc.range ? `${loc.uri.fsPath}:${loc.range.start.line + 1}` : '',
+        message: typeof msg.message === 'string' ? msg.message : msg.message && msg.message.value,
+        expected: msg.expectedOutput, actual: msg.actualOutput,
+      });
+      return toFrontChat((c) => c.compose({ refs: ref ? [ref] : [], draft }));
+    }),
+    /* A conflicted file's title bar and the Source Control view's Merge Changes: the files for the agent to resolve, as
+       Claude Code's Resolve Merge Conflicts. */
+    vscode.commands.registerCommand(`${brand.prefix}.resolveMergeConflicts`, (...args) => {
+      const ed = vscode.window.activeTextEditor;
+      const given = urisOf(args, (u) => u instanceof vscode.Uri);
+      const files = (given.length ? given : ed ? [ed.document.uri] : []).filter((u) => u.scheme === 'file');
+      const open = typeof vscode.TabInputTextMerge === 'function' ? vscode.window.tabGroups.all.flatMap((g) => g.tabs)
+        .filter((tab) => tab.input instanceof vscode.TabInputTextMerge && files.some((u) => String(u) === String(tab.input.result))) : [];
+      if (open.length) { tell('Finish or close the open merge editor first. Choose Don\'t Save to keep the conflict markers that the agent needs.'); return false; }
+      const refs = files.map((u) => mentions.refFor(u.fsPath, { folders: folderPaths() })).filter(Boolean);
+      if (!refs.length) { tell('There is no file to add.'); return false; }
+      return toFrontChat((c) => c.compose({ refs, draft: mergeDraft(refs) }));
     }),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowOnce`, (arg) => answerDiff(arg, 'allowOnce')),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowInProject`, (arg) => answerDiff(arg, 'allowSession')),

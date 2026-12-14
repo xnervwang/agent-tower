@@ -1174,6 +1174,16 @@ function hookRunsOf(list) {
   }));
 }
 
+/* The queued message a userMessage brings back: the one with its text, else the first whose text it starts with, then a
+   line end, as Claude Code gives back a message with the files that went with it after its text; -1 for none. */
+function queuedIndex(queued, text) {
+  const t = String(text || '').trim();
+  const own = (q) => String(q.sent != null ? q.sent : q.text).trim();
+  const exact = queued.findIndex((q) => own(q) === t);
+  if (exact >= 0) return exact;
+  return queued.findIndex((q) => { const o = own(q); return !!o && t.startsWith(o) && /^\r?\n/.test(t.slice(o.length)); });
+}
+
 function onOther(s, ev, at) {
   const otherKind = String(ev.kind || '');
   /* Codex's own page leaves hook runs out of the conversation: they are the turn's (turnEnd.hookRuns), shown as a
@@ -1287,7 +1297,7 @@ function reduce(s, ev, now) {
       if (ev.synthetic === true) return typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin] ? originMessage(s, ev, at) : addAside(s, asideOf(ev), at);
       const text = String(ev.text || '');
       let queued = s.queued;
-      const qi = queued.findIndex((q) => (q.sent != null ? q.sent : q.text).trim() === text.trim());
+      const qi = queuedIndex(queued, text);
       if (qi >= 0) queued = [...queued.slice(0, qi), ...queued.slice(qi + 1)];
       const task = taskNoticeOf(text);
       if (task) {

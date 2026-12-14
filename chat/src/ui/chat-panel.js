@@ -136,6 +136,8 @@
  */
 const path = require('path');
 const fs = require('fs');
+/* The type a folder named in a message goes with (FileRef.mimeType), as OpenCode lists a folder link of it. */
+const FOLDER_TYPE = 'application/x-directory';
 const crypto = require('crypto');
 const vm = require('./view-model');
 const pageRebuild = require('./page-rebuild');
@@ -300,6 +302,17 @@ function answerFromDiff(uri, decision) {
   forgetDiffs(d.panel, d.requestId);
   Promise.resolve().then(() => d.panel.respond(d.requestId, decision)).catch((err) => d.panel.showError(err));
   return true;
+}
+
+/* The commands that make the first to the eighth editor group the active one. */
+const GROUP_FOCUS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'].map((n) => `workbench.action.focus${n}EditorGroup`);
+/* Makes the editor group that shows the diff whose right side is `right` the active one. */
+async function focusGroupOf(vscode, right) {
+  const groups = vscode.window && vscode.window.tabGroups ? vscode.window.tabGroups.all : [];
+  const key = right.toString();
+  const group = groups.find((g) => g.tabs.some((t) => t.input && t.input.modified && t.input.modified.toString() === key));
+  const command = group && group.viewColumn ? GROUP_FOCUS[group.viewColumn - 1] : '';
+  if (command) await Promise.resolve(vscode.commands.executeCommand(command)).catch(() => {});
 }
 
 function putDiffDoc(uri, text) {
@@ -683,6 +696,11 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.state = vm.reduce(this.state, ev, now);
     if (this.events) this.keepEvent(ev, now);
     if (ev && (ev.type === 'permissionSettled' || ev.type === 'turnEnd')) forgetDiffs(this, ev.type === 'turnEnd' ? undefined : ev.requestId);
+    /* A Claude Code request to edit a file opens its diff beside the conversation by itself, without the focus, as Claude
+       Code's panel opens one; View diff opens it with the focus, which shows its title bar's answers. */
+    if (ev && ev.type === 'permission' && this.state.engine === 'claude' && this.panel.visible && this.state.diffs[ev.requestId]) {
+      this.openDiff(String(ev.requestId), { focus: false }).catch(() => {});
+    }
     if (ev && (ev.type === 'turnStart' || ev.type === 'turnEnd')) this.lookForDetached(ev.type === 'turnStart' ? 3000 : 500);
     const key = `${this.state.status}\n${this.state.title}`;
     if (this.onDidChangeState && key !== this.lastKey) {
@@ -944,7 +962,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   postComposer() {
     let c = {};
     try { c = this.composer ? this.composer() || {} : {}; } catch (_) { c = {}; }
-    this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false });
+    this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, escapeStops: c.escapeStops !== false, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false });
   }
 
   /* Called when a message box setting changes: sends the page the new settings and selection. */
@@ -1293,7 +1311,12 @@ ${hl}<script src="${media('kit.js')}"></script>
       && Math.floor(i.data.length * 3 / 4) <= MAX_IMAGE_BYTES).slice(0, MAX_IMAGES).map((i) => ({ mediaType: i.mediaType, data: i.data, name: String(i.name || 'image') }));
     const files = [];
     for (const f of Array.isArray(msg.files) ? msg.files : []) {
-      if (f && typeof f.path === 'string' && path.isAbsolute(f.path) && !files.some((x) => x.path === f.path && x.text === undefined)) files.push({ path: f.path, name: String(f.name || path.basename(f.path)) });
+      if (f && typeof f.path === 'string' && path.isAbsolute(f.path) && !files.some((x) => x.path === f.path && x.text === undefined)) {
+        /* A folder is named as one: OpenCode lists a link of this type, Claude Code and Codex read the path. */
+        let dir = false;
+        try { dir = fs.statSync(f.path).isDirectory(); } catch (_) { dir = false; }
+        files.push({ path: f.path, name: String(f.name || path.basename(f.path)), ...(dir ? { mimeType: FOLDER_TYPE } : {}) });
+      }
     }
     for (const f of Array.isArray(msg.selections) ? msg.selections : []) {
       if (f && typeof f.path === 'string' && path.isAbsolute(f.path) && typeof f.text === 'string') {
@@ -1901,7 +1924,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     Promise.resolve().then(() => this.conversation.setOption('mode', want)).then(after, (err) => { this.showError(err); after(); });
   }
 
-  async openDiff(requestId) {
+  /* `focus`: the diff takes the focus, so that VS Code shows its title bar's actions, which it shows only in the editor
+     group in front. */
+  async openDiff(requestId, { focus = true } = {}) {
     const diff = this.state.diffs[requestId];
     if (!diff) return;
     const { Uri, commands } = this.vscode;
@@ -1916,7 +1941,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     }
     /* Opens beside the conversation. */
     const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
-    await commands.executeCommand('vscode.diff', left, right, `${name} (proposed change)`, { preview: true, preserveFocus: true, ...(beside !== undefined ? { viewColumn: beside } : {}) });
+    await commands.executeCommand('vscode.diff', left, right, `${name} (proposed change)`, { preview: true, preserveFocus: !focus, ...(beside !== undefined ? { viewColumn: beside } : {}) });
+    /* Focus from a webview leaves its editor group the active one, and VS Code draws editor actions only in the
+       active group: the diff's group is made the active one. */
+    if (focus) await focusGroupOf(this.vscode, right);
   }
 
   postRecent() {

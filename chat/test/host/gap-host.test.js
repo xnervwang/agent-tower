@@ -91,7 +91,7 @@ test('@ references: relative inside a workspace folder, absolute outside, with l
   assert.deepEqual(mentions.linesOf({ start: { line: 2, character: 0 }, end: { line: 4, character: 0 } }), { startLine: 3, endLine: 4 }, 'a selection that ends at the start of a line does not include that line');
 });
 
-test('refsOfFiles leaves out folders and missing paths, and its note says why nothing was added', (t) => {
+test('refsOfFiles adds a folder as @<folder>/, leaves out missing paths and workspace folders, and its note says when nothing was added', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-refs-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, 'src'));
@@ -100,10 +100,11 @@ test('refsOfFiles leaves out folders and missing paths, and its note says why no
   fs.writeFileSync(a, 'one\ntwo\n');
   fs.writeFileSync(b, 'x');
   const got = mentions.refsOfFiles([a, path.join(root, 'src'), path.join(root, 'gone.txt'), b], { folders: [root], linesIn: (f) => (f === a ? { startLine: 2, endLine: 2 } : {}) });
-  assert.deepEqual(got.refs.map((r) => r.token), ['@src/a.js#L2', '@b.txt'], 'the selected lines of one file, the whole of the other');
+  assert.deepEqual(got.refs.map((r) => r.token), ['@src/a.js#L2', '@src/', '@b.txt'], 'the selected lines of one file, the folder, the whole of the other');
+  assert.deepEqual(got.refs[1], { path: path.join(root, 'src'), name: 'src', rel: 'src', token: '@src/', folder: true });
   assert.equal(got.folders, 1);
   assert.equal(got.note, '', 'nothing to say when some were added');
-  assert.deepEqual(mentions.refsOfFiles([path.join(root, 'src')], { folders: [root] }), { refs: [], folders: 1, note: 'A folder cannot be added to a conversation; add the files in it.' });
+  assert.deepEqual(mentions.refsOfFiles([root], { folders: [root] }), { refs: [], folders: 0, note: 'There is no file to add.' }, 'a workspace folder is not added');
   assert.equal(mentions.refsOfFiles([path.join(root, 'gone.txt')], { folders: [root] }).note, 'There is no file to add.');
 });
 
@@ -367,16 +368,22 @@ test('package.json: the commands, menus, keys and settings of the message box an
   assert.equal(cmd('agentTower.chat.connectProvider').title, 'Connect a Model Provider');
   for (const id of ['focusInput', 'blurInput', 'insertAtMention', 'addToConversation', 'fixWithOpenCode']) assert.ok(cmd(`agentTower.chat.${id}`), id);
   const keys = (id) => c.keybindings.filter((k) => k.command === id);
-  /* The Claude Code extension's keys: Cmd+Esc on every system (the Windows or Super key outside macOS), and Alt+K. */
-  assert.deepEqual(keys('agentTower.chat.focusInput').map((k) => [k.key, k.mac]), [['cmd+escape', 'cmd+escape']]);
-  assert.deepEqual(keys('agentTower.chat.blurInput').map((k) => [k.key, k.mac]), [['cmd+escape', 'cmd+escape']]);
+  /* The Claude Code extension's keys: Cmd+Esc on macOS, Ctrl+Esc on Linux and Alt+Y on Windows, and Alt+K. */
+  assert.deepEqual(keys('agentTower.chat.focusInput').map((k) => [k.key, k.mac, k.linux, k.win]), [['cmd+escape', 'cmd+escape', 'ctrl+escape', 'alt+y']]);
+  assert.deepEqual(keys('agentTower.chat.blurInput').map((k) => [k.key, k.mac, k.linux, k.win]), [['cmd+escape', 'cmd+escape', 'ctrl+escape', 'alt+y']]);
+  /* In a chat tab the new conversation is one with the agent of the tab in front, as Claude Code's panel opens one of its own. */
+  const fresh = keys('agentTower.chat.newConversationFromPage').filter((k) => k.key === 'cmd+shift+escape');
+  assert.deepEqual(fresh.map((k) => [k.key, k.mac, k.linux, k.win, k.args]), [['cmd+shift+escape', 'cmd+shift+escape', 'ctrl+shift+escape', 'shift+alt+y', { where: 'tab' }]]);
+  assert.match(fresh[0].when, /activeCustomEditorId == 'agentTower\.chat\.chat'/);
   assert.deepEqual(keys('agentTower.chat.insertAtMention').map((k) => [k.key, k.mac]), [['alt+k', 'alt+k']]);
   assert.match(keys('agentTower.chat.focusInput')[0].when, /editorTextFocus && !agentTower.chat\.otherChatLast/);
   assert.match(keys('agentTower.chat.blurInput')[0].when, /^isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat\.chat' && !editorTextFocus/);
   assert.match(keys('agentTower.chat.insertAtMention')[0].when, /editorTextFocus && !agentTower.chat\.otherChatLast/);
   const add = (menu) => c.menus[menu].find((m) => m.command === 'agentTower.chat.addToConversation');
   assert.match(add('editor/context').when, /isWorkspaceTrusted/);
-  assert.match(add('explorer/context').when, /!explorerResourceIsFolder/);
+  assert.doesNotMatch(add('explorer/context').when, /explorerResourceIsFolder/, 'folders too, as Claude Code\'s Add to Chat');
+  assert.match(add('explorer/context').when, /!explorerResourceIsRoot/);
+  assert.match(add('scm/resourceState/context').when, /scmProviderRootUri =~/, "and the Source Control view's changed files");
   const props = c.configuration.properties;
   assert.deepEqual(['attachOpenFile', 'attachSelection', 'useCtrlEnterToSend', 'showFixActions'].map((k) => props[`agentTower.chat.${k}`].default), [true, true, false, true]);
 });

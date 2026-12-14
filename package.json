@@ -414,6 +414,22 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.addCellToConversation",
+        "title": "Add Cell to Conversation",
+        "category": "Agent Tower",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "agentTower.chat.fixTestFailure",
+        "title": "Fix with Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.resolveMergeConflicts",
+        "title": "Resolve Merge Conflicts",
+        "category": "Agent Tower",
+        "icon": "$(git-merge)"
+      },
+      {
         "command": "agentTower.chat.fixWithOpenCode",
         "title": "Fix with Agent Tower"
       },
@@ -619,6 +635,18 @@
         {
           "command": "agentTower.chat.newConversationFromPage",
           "when": "false"
+        },
+        {
+          "command": "agentTower.chat.fixTestFailure",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.chat.addCellToConversation",
+          "when": "notebookEditorFocused && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.resolveMergeConflicts",
+          "when": "isWorkspaceTrusted"
         },
         {
           "command": "agentTower.refreshWorkPlan",
@@ -897,6 +925,11 @@
       ],
       "editor/title": [
         {
+          "command": "agentTower.chat.resolveMergeConflicts",
+          "when": "isWorkspaceTrusted && !isInDiffEditor && !isMergeEditor && resource in git.mergeChanges",
+          "group": "navigation@0"
+        },
+        {
           "command": "agentTower.chat.diffAllowOnce",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs",
           "group": "navigation@1"
@@ -969,8 +1002,47 @@
       "explorer/context": [
         {
           "command": "agentTower.chat.addToConversation",
-          "when": "isWorkspaceTrusted && !explorerResourceIsFolder && !explorerResourceIsRoot && (resourceScheme == file || resourceScheme == vscode-remote)",
+          "when": "isWorkspaceTrusted && !explorerResourceIsRoot && (resourceScheme == file || resourceScheme == vscode-remote)",
           "group": "5_chat@3"
+        }
+      ],
+      "scm/resourceState/context": [
+        {
+          "command": "agentTower.chat.addToConversation",
+          "when": "isWorkspaceTrusted && scmProviderRootUri =~ /^(file|vscode-remote):/",
+          "group": "z_chat@2"
+        }
+      ],
+      "scm/resourceGroup/context": [
+        {
+          "command": "agentTower.chat.resolveMergeConflicts",
+          "when": "isWorkspaceTrusted && scmProvider == git && scmResourceGroup == merge",
+          "group": "inline@0"
+        },
+        {
+          "command": "agentTower.chat.resolveMergeConflicts",
+          "when": "isWorkspaceTrusted && scmProvider == git && scmResourceGroup == merge",
+          "group": "z_chat@2"
+        }
+      ],
+      "notebook/cell/title": [
+        {
+          "command": "agentTower.chat.addCellToConversation",
+          "when": "isWorkspaceTrusted",
+          "group": "0_chat@1"
+        }
+      ],
+      "testing/message/context": [
+        {
+          "command": "agentTower.chat.fixTestFailure",
+          "when": "config.agentTower.chat.showFixActions && isWorkspaceTrusted",
+          "group": "inline@2"
+        }
+      ],
+      "testing/message/content": [
+        {
+          "command": "agentTower.chat.fixTestFailure",
+          "when": "config.agentTower.chat.showFixActions && isWorkspaceTrusted && !testMessage && !testResultOutdated"
         }
       ]
     },
@@ -1143,6 +1215,16 @@
           "type": "boolean",
           "default": true,
           "description": "Send your editor selection with each message; the message box shows it. When off, click the pill under the input box or press Alt+K to add it."
+        },
+        "agentTower.chat.escapeStops": {
+          "type": "boolean",
+          "default": true,
+          "description": "Press Esc to stop the agent while it works. When off, use the Stop button; Esc still closes menus and boxes."
+        },
+        "agentTower.chat.respectGitIgnore": {
+          "type": "boolean",
+          "default": true,
+          "description": "Leave the files git ignores (.gitignore and git's other exclude files) out of the @ list in the message box. Files git tracks are listed either way."
         },
         "agentTower.chat.useCtrlEnterToSend": {
           "type": "boolean",
@@ -1544,10 +1626,15 @@
         "when": "agentTower.lastClosedWasConversation"
       },
       {
-        "command": "agentTower.chat.newConversation",
+        "command": "agentTower.chat.newConversationFromPage",
+        "args": {
+          "where": "tab"
+        },
         "key": "cmd+shift+escape",
         "mac": "cmd+shift+escape",
-        "when": "activeCustomEditorId == 'agentTower.chat.chat'"
+        "linux": "ctrl+shift+escape",
+        "win": "shift+alt+y",
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat'"
       },
       {
         "command": "agentTower.chat.newConversationFromPage",
@@ -1572,12 +1659,16 @@
         "command": "agentTower.chat.focusInput",
         "key": "cmd+escape",
         "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
         "when": "isWorkspaceTrusted && editorTextFocus && !agentTower.chat.otherChatLast"
       },
       {
         "command": "agentTower.chat.blurInput",
         "key": "cmd+escape",
         "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
         "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
       },
       {

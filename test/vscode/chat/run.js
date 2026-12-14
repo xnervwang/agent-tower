@@ -2933,11 +2933,12 @@ async function main() {
           await front(chats10[chats10.length - 1]);
           await sleep(500);
           const before = (await chatUris()).length;
-          await viaUi('agentTower.chat.newConversation', () => page.keyboard.press('Meta+Shift+Escape'));
+          const key = process.platform === 'darwin' ? 'Meta+Shift+Escape' : 'Control+Shift+Escape';
+          await viaUi('agentTower.chat.newConversationFromPage', () => page.keyboard.press(key));
           const more = await until(async () => ((await chatUris()).length > before ? true : null), 15000);
-          check(!!more, 'Meta+Shift+Esc in a chat tab starts a new conversation', { before, after: (await chatUris()).length });
+          check(!!more, `${key.replace(/Escape$/, 'Esc')} in a chat tab starts a new conversation`, { before, after: (await chatUris()).length });
         } else {
-          console.log('  note  the new-conversation key is not pressed on Windows, where the Windows key belongs to the system');
+          console.log('  note  the new-conversation key is not pressed on Windows');
         }
         const reopen = chats10[0];
         await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && "agenttowerchat-session:/" + x.input.uri.path.split("/")[1] === arg);

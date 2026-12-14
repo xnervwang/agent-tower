@@ -737,6 +737,19 @@
   /* The non-zero exit code a shell call's output names on its first or last line, as the agents write it: "Exit code 2"
      (Claude Code first, Codex last) or "Exit code: 2" (OpenCode, last); null for any other call or output. */
   const EXIT_LINE = /^\s*(?:Error:\s*)?Exit code:?\s*(-?\d{1,6})\s*$/i;
+  /* What Claude Code told the model when you declined a call or stopped it (`The user doesn't want to proceed with this
+     tool use…`, `[Request interrupted by user…`), as its row shows it, as Claude Code's panel marks such a row: { label:
+     'Declined' or 'Interrupted', reason, the words you gave with Deny, '' for none }; null for any other result. */
+  const DECLINED = /^The user doesn't want to (?:proceed with this tool use|take this action right now)\b/;
+  const DECLINED_REASON = 'The user provided the following reason for the rejection:';
+  function declineOf(agent, state, text) {
+    if (agent !== 'Claude Code' || (state !== 'error' && state !== 'aborted')) return null;
+    const t = String(text || '').trim();
+    if (t.startsWith('[Request interrupted by user')) return { label: 'Interrupted', reason: '' };
+    if (!DECLINED.test(t)) return null;
+    const at = t.indexOf(DECLINED_REASON);
+    return { label: 'Declined', reason: at >= 0 ? t.slice(at + DECLINED_REASON.length).trim() : '' };
+  }
   function exitCode(name, text) {
     if (!isShell(name)) return null;
     const lines = String(text || '').split('\n').filter((l) => l.trim());
@@ -1005,7 +1018,7 @@
     el.append(sep, doc.createTextNode(rest));
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -1175,6 +1188,15 @@
   const images = [];
   const selections = [];
   let picked = [];
+  /* The end of a request's hint: Esc stops the turn, unless agentTower.chat.escapeStops is off. */
+  const escHint = () => (composerSet.escapeStops !== false ? ' · Esc stops the turn' : '');
+  /* The message Up and Down brought back into the box: its place among sentTexts() (-1 for none). */
+  const recall = { at: -1, draft: '' };
+  /* Your own messages in this conversation, oldest first, for Up and Down. */
+  function sentTexts() {
+    return userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic)
+      .map((u) => String(u.item.text || '')).filter((t) => t.trim()).slice(-200);
+  }
   let attSeq = 0;
   /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus' | 'approve', items, index, token, loading? }. */
   let menu = null;
@@ -2524,7 +2546,7 @@
       return b;
     });
     entry.actions.replaceChildren(...entry.decide, entry.diffBtn);
-    put(entry.hint, `Press 1 to ${list.length} to answer · Esc stops the turn`);
+    put(entry.hint, `Press 1 to ${list.length} to answer${escHint()}`);
   }
 
   /* ---------- questions that ask to approve a tool's call, or that the agent answers itself (media/asks.js) ---------- */
@@ -2550,7 +2572,7 @@
     });
     entry.actions.append(...entry.decide);
     const n = entry.decide.length;
-    entry.hint = el('div', 'prompt-hint', `Press ${n === 2 ? '1 or 2' : `1 to ${n}`} to answer · Esc stops the turn`);
+    entry.hint = el('div', 'prompt-hint', `Press ${n === 2 ? '1 or 2' : `1 to ${n}`} to answer${escHint()}`);
     entry.result = el('div', 'perm-result');
     entry.el.append(meta, entry.heading, entry.desc, entry.actions, entry.hint, entry.result);
   }
@@ -3239,13 +3261,16 @@
         put(entry.exit, code == null ? '' : `Exit code ${code}`);
         fromSubagent(entry.from, item.subagent);
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
-        const result = item.result || '';
+        /* A call you declined or stopped is marked so, and shows only the words you gave (P.declineOf). */
+        const declined = P.declineOf(AGENT, item.state, item.result || '');
+        const result = declined ? declined.reason : item.result || '';
         const lines = result ? result.split('\n').length : 0;
         const label = item.display && typeof item.display.summary === 'string' ? item.display.summary : '';
         const change = item.change || null;
         const todos = Array.isArray(item.todos) ? item.todos : null;
         /* As in Claude Code, nothing follows a failed call's name; its red dot and its output show the failure. */
-        if (item.state === 'error' || waiting) entry.state.textContent = '';
+        if (declined) entry.state.textContent = declined.label;
+        else if (item.state === 'error' || waiting) entry.state.textContent = '';
         else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label || `${lines} line${lines === 1 ? '' : 's'}` : '');
         else changeLabel(entry.state, change);
         if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
@@ -3288,7 +3313,9 @@
         /* A subagent's call shows the prompt it gave, on one line until opened, and the result it got back. */
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
         else entry.head.title = asking ? 'Answer it in the box above the message box' : entry.open ? 'Hide the input and result' : 'Show the input and result';
-        if (item.state === 'error' && (!prev || prev.state !== 'error')) setOpen(entry, true);
+        entry.state.classList.toggle('declined', !!declined);
+        entry.state.title = declined ? String(item.result || '').trim() : '';
+        if (item.state === 'error' && (!prev || prev.state !== 'error') && !(declined && !declined.reason)) setOpen(entry, true);
         else entry.head.setAttribute('aria-expanded', entry.open ? 'true' : 'false');
         /* Any other closed row gets its input and output once it is opened. */
         if (entry.open || prompt != null) {
@@ -5154,7 +5181,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
     if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
-      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle' });
+      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle', stops: composerSet.escapeStops !== false });
       if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); closeCtxBox(); }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
       else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
@@ -5816,7 +5843,7 @@
       else if (menu.kind === 'slash') {
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
         row.append(matchName('/', it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
-      } else row.append(icon('file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
+      } else row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
     });
     if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : 'No file matches'));
@@ -5843,7 +5870,9 @@
       if (!items.length) { closeMenu(); return; }
       const keep = menu && menu.kind === 'slash' && menu.items[menu.index];
       const index = keep ? Math.max(0, items.findIndex((x) => x.name === keep.name && x.page === keep.page)) : 0;
-      menu = { kind: 'slash', items, index, token: slash };
+      /* A highlight the user moved holds while the words typed stay the same (C.slashEnter). */
+      const moved = !!(keep && menu.moved && menu.token.query === slash.query);
+      menu = { kind: 'slash', items, index, token: slash, moved };
       renderMenu();
       return;
     }
@@ -5932,8 +5961,10 @@
     }
     if (menu.kind === 'slash') r = C.insertToken(input.value, menu.token, `/${it.name}`);
     else {
-      r = C.insertToken(input.value, menu.token, `@${it.rel}`);
-      if (!picked.some((p) => p.path === it.path)) picked.push({ path: it.path, rel: it.rel, name: it.name });
+      /* A folder goes in as @<folder>/, as Claude Code's panel writes it. */
+      const token = it.folder ? `@${it.rel}/` : `@${it.rel}`;
+      r = C.insertToken(input.value, menu.token, token);
+      if (!picked.some((p) => p.path === it.path)) picked.push({ path: it.path, rel: it.rel, name: it.name, ...(it.folder ? { token, folder: true } : {}) });
     }
     input.value = r.text;
     input.setSelectionRange(r.caret, r.caret);
@@ -6069,6 +6100,7 @@
     const mentions = CX ? CX.take(text) : [];
     if (mentions.length) msg.mentions = mentions;
     api.postMessage(msg);
+    recall.at = -1;
     input.value = '';
     images.length = 0;
     selections.length = 0;
@@ -6088,7 +6120,35 @@
         e.preventDefault();
         const n = menu.items.length;
         menu.index = (menu.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+        menu.moved = true;
         renderMenu();
+        return;
+      }
+    }
+    /* Shift+Tab moves the permission mode on to the next one, as in Claude Code's panel. */
+    if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length)) {
+      const sel = optionSels.mode;
+      const next = sel && !sel.hidden && !sel.disabled ? C.nextMode([...sel.options].filter((o) => !o.disabled).map((o) => o.value), sel.value) : null;
+      if (next) {
+        e.preventDefault();
+        sel.value = next;
+        sel.dispatchEvent(new Event('change'));
+        return;
+      }
+    }
+    /* Up and Down in an empty box bring back the messages sent before (C.historyStep). */
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length)
+      && input.selectionStart === input.selectionEnd) {
+      const history = sentTexts();
+      const step = C.historyStep({ history, at: recall.at < 0 ? history.length : recall.at, text: input.value, caret: input.selectionStart, dir: e.key === 'ArrowUp' ? -1 : 1, draft: recall.draft });
+      if (step) {
+        e.preventDefault();
+        if (recall.at < 0 || recall.at >= history.length) recall.draft = '';
+        recall.at = step.at;
+        input.value = step.text;
+        const end = e.key === 'ArrowUp' ? 0 : step.text.length;
+        input.setSelectionRange(end, end);
+        input.dispatchEvent(new Event('input'));
         return;
       }
     }
@@ -6100,6 +6160,12 @@
     const act = C.enterAction({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, composing, menu: !!(menu && menu.items.length), ctrlEnter: composerSet.ctrlEnter });
     if (act === 'accept') {
       e.preventDefault();
+      if (menu.kind === 'slash' && e.key === 'Enter') {
+        const how = C.slashEnter({ items: menu.items, index: menu.index, query: menu.token.query, moved: menu.moved });
+        if (how.send) { closeMenu(); submit(); return; }
+        accept(how.pick);
+        return;
+      }
       accept(menu.index);
       return;
     }
@@ -6125,6 +6191,8 @@
     paintMarks();
     paintSend();
     updateMenu();
+    /* Words typed into a message brought back with Up make it a new one. */
+    if (recall.at >= 0 && input.value !== (sentTexts()[recall.at] || '')) recall.at = -1;
   });
   input.addEventListener('keyup', (e) => {
     if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateMenu();
@@ -6312,7 +6380,11 @@
     const more = target.closest('button.out-more');
     if (more) {
       const entry = nodes.get(more.closest('[data-id]').dataset.id);
-      if (entry && entry.item) { entry.outAll = true; showOutput(entry, entry.item.result || ''); }
+      if (entry && entry.item) {
+        entry.outAll = true;
+        const declined = P.declineOf(AGENT, entry.item.state, entry.item.result || '');
+        showOutput(entry, declined ? declined.reason : entry.item.result || '');
+      }
       return;
     }
     /* A click on a folded prompt opens it; on an open one it does nothing, so the text can be selected. */
@@ -6569,7 +6641,7 @@
       perm = { shown: m.shown === true, auto: m.auto === true, bypass: m.bypass === true };
       applyOptions(lastOptions);
     } else if (m.type === 'composer') {
-      composerSet = { ctrlEnter: m.ctrlEnter === true, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false };
+      composerSet = { ctrlEnter: m.ctrlEnter === true, escapeStops: m.escapeStops !== false, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false };
       placeholder();
       renderAttachments();
     } else if (m.type === 'note') {

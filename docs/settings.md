@@ -28,6 +28,8 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.attachOpenFile` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.attachSelection` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.useCtrlEnterToSend` | `false` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.escapeStops` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.respectGitIgnore` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.showFixActions` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.opencode.path` | empty | [Chat pages](chat.md#settings) |
 | `agentTower.chat.opencode.askPermissions` | `true` | [Chat pages](chat.md#settings) |
@@ -106,9 +108,9 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Agent Tower: Reopen Closed Conversation** | yes | The Conversations sidebar's `...` menu; Ctrl+Shift+T (Cmd+Shift+T on macOS) when the last thing closed in the window was a conversation | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
 | **Agent Tower: Find Conversation by Title or ID...** | yes | The Conversations sidebar's `...` menu | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
 | **Agent Tower: New Temporary Conversation** | yes | | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
-| **New Conversation** | yes | Cmd+Shift+Esc in a [chat tab](chat.md) (Windows+Shift+Esc on Windows, Super+Shift+Esc on Linux) | [Chat pages](chat.md#commands) |
+| **New Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **Agent Tower: New Conversation** | no | The button with the OpenCode mark in an editor's title bar | [Chat pages](chat.md#commands) |
-| **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, in a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
 | **New OpenCode Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Codex Conversation** | yes | The button with the Codex mark in an editor's title bar, once Codex's program has been found | [Chat pages](chat.md#commands) |
@@ -148,11 +150,13 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Open Codex config.toml** | yes | **Open config.toml** in Codex Settings | [Chat pages](chat.md#commands) |
 | **Log Out of Codex** | yes | **Log out** in Codex's part of Account & usage, while Codex is signed in | [Chat pages](chat.md#commands) |
 | **Cycle Codex Speed** | yes | The **Speed** rows of a Codex conversation's model list; `/fast` and the other speeds in a Codex conversation | [Chat pages](chat.md#commands) |
-| **Focus the Message Box** | yes | Cmd+Esc (the Windows key with Esc, Super+Esc on Linux) in an editor | [Chat pages](chat.md#commands) |
-| **Back to the Editor** | no | Cmd+Esc (the Windows key with Esc, Super+Esc on Linux) in a chat tab | [Chat pages](chat.md#commands) |
+| **Focus the Message Box** | yes | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in an editor | [Chat pages](chat.md#commands) |
+| **Back to the Editor** | no | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in a chat tab | [Chat pages](chat.md#commands) |
 | **Insert @-Mention Reference** | yes, with an editor open | Alt+K in an editor | [Chat pages](chat.md#commands) |
-| **Add to Conversation** | no | The right-click menus of the editor and of a file in the Explorer | [Chat pages](chat.md#commands) |
-| **Fix with Agent Tower** | no | The editor's quick fixes on an error or a warning | [Chat pages](chat.md#commands) |
+| **Add to Conversation** | no | The right-click menus of the editor, of a file or folder in the Explorer and of a changed file in the Source Control view | [Chat pages](chat.md#commands) |
+| **Fix with Agent Tower** | no | The editor's quick fixes on an error or a warning; a failed test's message | [Chat pages](chat.md#commands) |
+| **Add Cell to Conversation** | yes, in a notebook | A notebook cell's title bar | [Chat pages](chat.md#commands) |
+| **Resolve Merge Conflicts** | yes | The title bar of a file with merge conflicts; the Merge Changes group of the Source Control view | [Chat pages](chat.md#commands) |
 | **Allow Once** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
 | **Allow in This Project** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
 | **Deny** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
