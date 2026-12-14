@@ -101,6 +101,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await h.api.send(`opencode:${S}`, relayCall(kC, 'Build check', 'rename'));
     const r3 = await resultOf(svc.dir, writeRelay(svc.dir, { asker: kS, to: kC, text: 'Build check', action: 'rename', term }));
     eq([r3 && r3.outcome, h.fake.records.get(C).title], ['submitted', 'Build check'], 'a rename is carried out through the engine');
+    const titleFile = require(path.join(root, 'chat', 'src', 'workplan')).planPath(C).replace(/\.json$/, '.title.json');
+    const recorded = (() => { try { const r = JSON.parse(fs.readFileSync(titleFile, 'utf8')); return [r.title, r.by, r.steward]; } catch (e) { return e.code; } })();
+    await h.api.send(`opencode:${S}`, relayCall(kC, 'Build checks again', 'rename'));
+    const r3b = await resultOf(svc.dir, writeRelay(svc.dir, { asker: kS, to: kC, text: 'Build checks again', action: 'rename', term }));
+    eq([recorded, r3b && r3b.outcome, /a supervisor renamed it/.test((r3b && r3b.reason) || ''), h.fake.records.get(C).title],
+      [['Build check', 'supervisor', kS], 'refused', true, 'Build check'], 'the host records who set the title, and a supervisor does not rename it again within a day');
 
     const r4 = await resultOf(svc.dir, writeRelay(svc.dir, { asker: kS, to: kC, text: 'Never asked for.', term }));
     eq(r4 && r4.outcome, 'refused', 'a request the supervisor made no call for is refused');

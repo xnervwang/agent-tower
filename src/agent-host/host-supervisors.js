@@ -141,7 +141,7 @@ function createHostSupervisors(api, deps) {
       sessions: () => api.sessions(),
       actsFor: (k) => running && ours(k),
       deliver: (k, text) => (ours(k) ? api.deliver(hostKey(k), text) : Promise.resolve(no('its agent does not run in the conversation host'))),
-      rename: (k, title) => api.rename(hostKey(k), title),
+      rename: (k, title, by) => api.rename(hostKey(k), title, by || {}),
       close, resume, open, draft, archive, setModel,
       confirm: (...a) => deps.checks.confirm(...a),
     });

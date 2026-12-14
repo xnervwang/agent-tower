@@ -28,7 +28,9 @@
  *                          the result shape of src/set-model.js resultOf(): `set`, or `unchanged` when it uses that
  *                          model and effort already; for a conversation the host does not have open, the choice is kept
  *                          for when it opens (the backend's keepSupervisorChoice)
- *   rename(hostKey, title) { outcome: 'done' } or 'refused' with a reason
+ *   rename(hostKey, title, { by, steward })
+ *                          { outcome: 'done' } or 'refused' with a reason; it first records who set the title beside
+ *                          the plan (chat/src/host/rename-record.js), `by` 'user' or 'supervisor' with its key
  *   close(hostKey, { abort }) the host lets go of it, stopping what runs when `abort`
  *   events(hostKey, since) { epoch, seq, full, events }: [{ seq, ev }] after `since` while the ring has them, else every
  *                          event so far as plain events, with `full`; null when the host does not have it open
@@ -226,15 +228,27 @@ function createModuleApi(inner) {
     return out('set', '', { model: typeof conv.getModel === 'function' ? String(conv.getModel() || '') : want, effort: effortOf(conv) || level, label, from });
   }
 
-  async function rename(hostKey, title) {
+  /* The title records beside the plans of each engine's conversations (chat/src/host/title-record.js). */
+  const records = new Map();
+  const recordsOf = (engine) => {
+    if (!records.has(engine)) {
+      const { createTitleRecords } = require('../../chat/src/host/title-record');
+      records.set(engine, createTitleRecords({ dir: (id) => path.dirname(planOf(engine, id)) }));
+    }
+    return records.get(engine);
+  };
+
+  async function rename(hostKey, title, { by = 'user', steward = '' } = {}) {
     const key = String(hostKey || '');
-    const id = key.slice(key.indexOf(':') + 1);
+    const engine = key.slice(0, key.indexOf(':')), id = key.slice(key.indexOf(':') + 1);
     const b = inner.backend();
     const t = String(title || '').replace(/\s+/g, ' ').trim();
     if (!t) return { outcome: 'refused', reason: 'the title is empty' };
     if (!b || typeof b.renameSession !== 'function') return { outcome: 'refused', reason: 'its agent cannot rename a conversation' };
-    try { await b.renameSession(id, t); } catch (e) { return { outcome: 'refused', reason: String((e && e.message) || e).slice(0, 200) }; }
-    return { outcome: 'done', reason: '' };
+    try {
+      if (!planOf(engine, id)) { await b.renameSession(id, t); return { outcome: 'done', reason: '' }; }
+      return await require('../../chat/src/host/rename-record').renameRecorded(recordsOf(engine), id, t, { by, steward }, (i, x) => b.renameSession(i, x));
+    } catch (e) { return { outcome: 'refused', reason: String((e && e.message) || e).slice(0, 200) }; }
   }
 
   function events(hostKey, since = 0) {

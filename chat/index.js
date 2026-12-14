@@ -2082,6 +2082,7 @@ function start(context, log, gate, channel, core) {
         prefill: (id, text, deadline) => prefill(id, text, deadline),
         steward: (id) => crowns.has(id),
         setModel: (id, args) => modelChanges.setModel(id, args),
+        records: titleRecords,
         /* Claude Code's plugin runs its hooks with a Python looked for where OpenCode's is, the Python downloaded for
            OpenCode's plugin among them, so the offer of Python is its too while none was found. Codex's plugin has its
            own row: the install, the hooks to trust (src/host/codex-work-plan.js planNotice). */

@@ -85,6 +85,8 @@
  *   prefill(sessionId, text, deadline)   optional: Promise<{ outcome, reason? }>, putting text in the chat tab's box
  *   steward(sessionId)      optional: whether the conversation is a supervisor, for `steward: true` in its listing
  *   setModel(sessionId, args)  optional: src/host/set-model.js's setModel, for the 'setModel' feature
+ *   records                 optional: src/host/title-record.js createTitleRecords; with it a rename records who set the
+ *                           title, and a supervisor's meets its rules (src/host/rename-record.js)
  *   planNotice(engine), onDidChangePlanNotice(fn)  optional: the row above that agent's plans, or null, and its change
  *   missingNoted(engine), onDidChangeMissingNoted(fn)  optional: whether the session list says that agent's program
  *                           is missing when it is (false leaves the row out), and its change
@@ -96,6 +98,7 @@ const os = require('os');
 const path = require('path');
 const { isMessage } = require('../shared/message-line');
 const { removeThreadPlan } = require('../workplan');
+const { renameRecorded } = require('./rename-record');
 
 const PROTOCOL = 1;
 const EXTENSION_ID = 'xnervwang.agent-tower';
@@ -492,6 +495,10 @@ function createEngineSource(agent, deps) {
       if (action === 'rename') {
         const title = String((args && args.title) || '').replace(/\s+/g, ' ').trim();
         if (!title) return { sessionId: id, outcome: 'refused', reason: 'the title is empty' };
+        if (deps.records) {
+          const by = args && args.by != null && args.by !== '' ? args.by : 'user';
+          return { sessionId: id, ...(await renameRecorded(deps.records, id, title, { by, steward: args && args.steward }, (i, t) => deps.backend.renameSession(i, t))) };
+        }
         await deps.backend.renameSession(id, title);
         return { sessionId: id, outcome: 'done', reason: '' };
       }
