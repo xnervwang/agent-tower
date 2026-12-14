@@ -52,3 +52,9 @@ test('the message a hook blocked goes back into the message box, once the page i
   assert.deepEqual(panel.posted.filter((m) => m.type === 'draft').map((m) => m.text), ['deploy with key AKIA'], 'only the blocked message comes back');
   chat.dispose();
 });
+
+test("the slash menu's plan and editor commands name the conversation's agent", () => {
+  assert.match(PAGE, /`Turn plan mode on: \$\{AGENT\} works out a plan with you before it changes anything`/);
+  assert.match(PAGE, /`Stop telling \$\{AGENT\} the state of the editor with each message`/);
+  assert.doesNotMatch(PAGE, /'Turn plan mode on: Codex works out/);
+});

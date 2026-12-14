@@ -6072,9 +6072,9 @@
     button('attach', 'Attach files or images', 'attach', attachBtn);
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     button('focus', view.focus ? 'Show the whole conversation again' : 'Show only your messages and the last reply of each turn', 'eye', focusBtn);
-    button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : 'Turn plan mode on: Codex works out a plan with you before it changes anything', 'checklist', planBtn);
-    button('ide', T.ideToggle(ideState).on ? 'Stop telling Codex the state of the editor with each message'
-      : "Tell Codex the editor's file, selection and the files opened last with each message", 'code', ideBtn);
+    button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : `Turn plan mode on: ${AGENT} works out a plan with you before it changes anything`, 'checklist', planBtn);
+    button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
+      : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
     return list;
   }
   const slashCommands = (query) => C.slashItems(commands, pageCommands(), query);
