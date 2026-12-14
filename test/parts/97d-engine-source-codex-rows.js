@@ -227,7 +227,8 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
 
   /* ── deleting one another process holds ── */
   fs.mkdirSync(planDir, { recursive: true });
-  const sides = ['.json', '.wakeup', '.woke', '.model.json', '.title.json'];
+  /* The plan, the wake-up, and the files the window and the plugin keep beside them. */
+  const sides = ['.json', '.wakeup', '.woke', '.model.json', '.title.json', '.reply.json', '.tz', '.skills', '.images-told', '.skill-search-told'];
   for (const id of [PAUSED, DONE, ACTIVE]) for (const s of sides) fs.writeFileSync(path.join(planDir, `${id}${s}`), '{}');
   deleteError = Object.assign(new EngineError('elsewhere', 'Not deleted: it is still held by Agent Tower in another window, which lets go within about a minute. Try again then.'),
     { engine: 'codex', retryable: true });
