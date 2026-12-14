@@ -382,6 +382,24 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     await host.close();
   }
 
+  /* ── How a window starts the host (launch.js) ── */
+  {
+    const seen = [];
+    let unrefed = false;
+    const fakeSpawn = (command, args, options) => { seen.push({ command, args, options }); return { pid: 4242, on() {}, unref() { unrefed = true; } }; };
+    const ld = dirs(tmp('launch'));
+    const mainJs = path.join(ld.base, 'host', 'main.js');
+    const pid = H('launch.js').launch({ main: mainJs, d: ld, env: { PATH: 'the-path', VSCODE_PID: '7', ELECTRON_RUN_AS_NODE: '1' }, spawn: fakeSpawn,
+      node: { command: 'the-node', env: { ELECTRON_RUN_AS_NODE: '1' } } });
+    const s0 = seen[0] || {};
+    const o = s0.options || {};
+    eq([pid, seen.length, s0.command, s0.args], [4242, 1, 'the-node', [mainJs, '--home', ld.base]], 'the host starts with the Node node.js picks, on its main.js and its folder');
+    eq([o.detached, o.windowsHide, o.stdio && o.stdio[0], o.cwd, unrefed], [true, true, 'ignore', ld.base, true],
+      "apart from the window: detached, which on Windows keeps it out of the job that ends the extension host's own children with it, with no window and no input, and not waited for");
+    eq([o.env && o.env.PATH, o.env && o.env.VSCODE_PID, o.env && o.env.ELECTRON_RUN_AS_NODE], ['the-path', undefined, '1'],
+      "with the window's environment less the extension host's own variables, and what its Node needs");
+  }
+
   /* ── The runner ── */
   if (process.platform === 'win32') note('the runner checks use sh and run on Linux and macOS');
   else {
