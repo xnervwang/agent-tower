@@ -1275,6 +1275,11 @@
      panel draws them (codex-messages.js). */
   const CM = AGENT === 'Codex' && window.CodexMessages ? window.CodexMessages.create({ el, icon, linkFile: P.linkFile, api, input,
     render: () => renderAttachments(), note: (t) => showNote(t) }) : null;
+  /* A Codex page's message box as Codex's panel has it: the focus Ctrl+N reads, Enter's three behaviors, and Persistent
+     mode's Sleeping (codex-cmds.js). */
+  const CC = AGENT === 'Codex' && window.CodexCmds ? window.CodexCmds.create({ api, form, input, busy: () => !!head && head.status !== 'idle',
+    effort: () => { const o = (lastOptions || []).find((x) => x && x.id === 'effort'); return o ? String(o.value || '') : ''; },
+    entries: () => ordered, now: () => hostNow(), secs: seconds, repaint: () => placeholder() }) : null;
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
@@ -5530,6 +5535,8 @@
       statusEl.textContent = head.waitingFor === 'question' ? 'Waiting for your answer' : 'Waiting for you to allow or deny a request';
     } else {
       statusEl.className = 'working';
+      const asleep = CC ? CC.status() : '';
+      if (asleep) { statusEl.textContent = asleep; return; }
       let doing = '';
       const run = view.focus ? lastEntry((e) => e.item && e.item.kind === 'tool' && e.item.state === 'running') : null;
       if (run) doing = ` · ${P.focusDoing(run.item, hostNow(), seconds, clock)}`;
@@ -5925,6 +5932,7 @@
     const sendKey = composerSet.ctrlEnter ? `${mac ? 'Cmd' : 'Ctrl'}+Enter to send, Enter for a new line` : 'Enter to send, Shift+Enter for a new line';
     input.title = [sendKey, ...more].join('; ');
     sendBtn.title = `Send (${composerSet.ctrlEnter ? `${mac ? 'Cmd' : 'Ctrl'}+Enter` : 'Enter'})`;
+    if (CC) CC.placeholder(input, sendBtn, mac);
     slashBtn.hidden = !anyCommand;
   }
 
@@ -6475,12 +6483,12 @@
         return;
       }
     }
-    if (!(menu && menu.items.length) && T.reverseKey(e, { ctrlEnter: composerSet.ctrlEnter, running: !!head && head.status !== 'idle', queue: caps.queue })) {
+    if (!(menu && menu.items.length) && T.reverseKey(e, { ctrlEnter: CC ? CC.reverseShift(composerSet.ctrlEnter) : composerSet.ctrlEnter, running: !!head && head.status !== 'idle', queue: caps.queue })) {
       e.preventDefault();
       submit({ reverse: true });
       return;
     }
-    const act = C.enterAction({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, composing, menu: !!(menu && menu.items.length), ctrlEnter: composerSet.ctrlEnter });
+    const act = C.enterAction({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, composing, menu: !!(menu && menu.items.length), ctrlEnter: CC ? CC.sendCtrl(composerSet.ctrlEnter, input.value) : composerSet.ctrlEnter });
     if (act === 'accept') {
       e.preventDefault();
       if (menu.kind === 'slash' && e.key === 'Enter') {
@@ -6892,6 +6900,7 @@
   window.addEventListener('message', (e) => {
     const m = e.data || {};
     if (typeof m.now === 'number') skew = m.now - Date.now();
+    if (CC && CC.handles(m.type)) { CC.onMessage(m); return; }
     if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }
     if (m.type === 'reset') {
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
