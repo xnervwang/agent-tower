@@ -364,11 +364,11 @@
  *   reportsPending: true says that each of its conversations sends a `pending` event listing what it still waits for
  *   once its turn is over (a timer or a loop it set, a monitor, a wake-up or a goal, a command or a subagent), again
  *   whenever that list changes, and empty once nothing is left. The host closes a conversation only when reportsPending
- *   is true, its latest list is empty, and no window has attached for 30 minutes (the host's idleConversationMs);
- *   otherwise it stays open until the user stops the host. Closing stops the conversation's program, and the host looks
- *   at nothing but that list, so the list has to name everything the conversation left running that ends with the
- *   program. Closing is dispose() with no turn running; session(id) later opens it again from the engine's own record,
- *   maybe hours later, and history() gives what that record holds.
+ *   is true, its latest list is empty, and it has had no window attached for 30 minutes (the host's
+ *   idleConversationMs); otherwise it stays open until the user stops the host. Closing stops the conversation's
+ *   program, and the host looks at nothing but that list, so the list has to name everything the conversation left
+ *   running that ends with the program. Closing is dispose() with no turn running; session(id) later opens it again
+ *   from the engine's own record, maybe hours later, and history() gives what that record holds.
  *
  *   Its events are enough to draw it. A window may attach at any time and is given the history() the host read when
  *   it opened the conversation, followed by every event since; nothing else of the engine reaches it except the

@@ -29,13 +29,14 @@
  * A host that hands over (handoff.js) or restarts leaves its programs running: each engine that can suspend() writes
  * its checkpoint and lets go of its runners, the journals stay, and the next host takes them on.
  *
- * The host keeps conversations open by default. It closes one only when its engine has reportsPending set, its latest
- * `pending` list is empty, and no window has attached for idleConversationMs (30 minutes by default). Closing it
- * disposes its object, and the engine stops the program that runs only that conversation. The host uses the `pending`
- * list alone to check for work: Claude Code starts MCP servers on stdio at startup, and counting them would keep the
- * conversation open forever because their input closes only when Claude Code ends. With no runner and no window for
- * idleHostMs the host exits; stop() stops each turn that runs and the commands each conversation left running in the
- * background, waits a few seconds for them to end, and then closes everything at once.
+ * The host keeps conversations open by default. It closes one only when its engine sends `pending` events
+ * (reportsPending in contract.js), the conversation's latest `pending` list is empty, and it has had no window attached
+ * for idleConversationMs (30 minutes by default). Closing it disposes its object, and the engine stops the program that
+ * runs only that conversation. The host uses the `pending` list alone to check for work: Claude Code starts MCP
+ * servers on stdio at startup, and counting them would keep the conversation open forever because their input closes
+ * only when Claude Code ends. With no runner and no window for idleHostMs the host exits; stop() stops each turn that
+ * runs and the commands each conversation left running in the background, waits a few seconds for them to end, and
+ * then closes everything at once.
  *
  * Requests (params → result), after the handshake:
  *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
