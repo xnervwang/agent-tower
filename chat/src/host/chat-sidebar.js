@@ -109,8 +109,11 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   let shown = memo && typeof memo.get === 'function' ? String(memo.get(KEY, '') || '') : '';
   let blankSub = null;
   let flagged = null;
+  /* Fired when the view is shown or hidden, or takes or lets go of a conversation. */
+  const lookChanged = new vscode.EventEmitter();
 
   const flag = () => {
+    lookChanged.fire();
     const on = !!holder;
     if (on === flagged) return;
     flagged = on;
@@ -169,7 +172,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       if (view && view !== v) drop();
       for (const d of viewSubs) { try { d.dispose(); } catch (_) { /* gone */ } }
       view = v;
-      viewSubs = [v.onDidDispose(() => {
+      viewSubs = [v.onDidChangeVisibility(() => lookChanged.fire()), v.onDidDispose(() => {
         if (view !== v) return;
         view = null;
         offBlank();
@@ -189,6 +192,10 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     secondary,
     /* The conversation the view holds, or ''. */
     current: () => (holder ? shown : ''),
+    /* The conversation the view holds while the view is on the screen, or ''. */
+    visibleOne: () => (holder && holder.visible ? shown : ''),
+    /* fn() when visibleOne() may have changed. */
+    onDidChangeLook: lookChanged.event,
     /* Whether `panel` is the view's. */
     isSidebar: (panel) => !!panel && panel === holder,
     /*
@@ -218,6 +225,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       offBlank();
       for (const d of viewSubs) { try { d.dispose(); } catch (_) { /* gone */ } }
       viewSubs = [];
+      lookChanged.dispose();
     },
   };
 }

@@ -96,6 +96,27 @@ test('opening a conversation builds the view and hands it to the chat editor in 
   assert.strictEqual(opened.length, 1);
 });
 
+test('visibleOne names the conversation only while the view is on the screen, and onDidChangeLook tells each change', async () => {
+  const { s, view } = make();
+  let told = 0;
+  s.onDidChangeLook(() => told++);
+  assert.strictEqual(s.visibleOne(), '');
+  await s.open('ses_v1');
+  await settle();
+  assert.strictEqual(s.visibleOne(), 'ses_v1');
+  assert.ok(told >= 1, 'taking the conversation is told');
+  const before = told;
+  view.setVisible(false);
+  assert.strictEqual(s.visibleOne(), '', 'a hidden view shows nothing');
+  assert.ok(told > before, 'hiding the view is told');
+  const shown = told;
+  view.setVisible(true);
+  assert.strictEqual(s.visibleOne(), 'ses_v1');
+  assert.ok(told > shown, 'showing it again is told');
+  s.close();
+  assert.strictEqual(s.visibleOne(), '');
+});
+
 test('another conversation takes the place of the first, whose panel closes as a tab would', async () => {
   const { s, opened } = make();
   await s.open('ses_a1');

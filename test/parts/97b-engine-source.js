@@ -59,6 +59,9 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   const snaps = new Map();
   const managerFired = [];
   const hostFired = [];
+  /* The conversation the sidebar shows while it is on the screen, and the listeners of its changes. */
+  let sideFront = '';
+  const sideFired = [];
   const manager = {
     has: (id) => snaps.has(id),
     snapshot: (id) => (snaps.has(id) ? { ...snaps.get(id) } : null),
@@ -81,6 +84,8 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     home: tmp('engine-source-home'),
     switchRecord: { read: (part) => (switched.has(part) ? 'agent-plus' : 'legacy') },
     onDidChangeHost: (fn) => { hostFired.push(fn); return { dispose() {} }; },
+    sidebarFront: () => sideFront,
+    onDidChangeSidebar: (fn) => { sideFired.push(fn); return { dispose() {} }; },
   };
 
   /* ── which sources register ── */
@@ -340,6 +345,15 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     vscode.window.tabGroups.activeTabGroup.activeTab = { kind: 'text' };
     for (const fn of tabListeners) fn();
     eq(codex.isFocused(CX), false, 'another tab in front puts it behind');
+    sideFront = CX;
+    for (const fn of sideFired) fn();
+    eq([codex.isFocused(CX), seen], [false, [CX]], 'the sidebar showing it while another tab is in front leaves it behind');
+    vscode.window.tabGroups.activeTabGroup.activeTab = null;
+    for (const fn of sideFired) fn();
+    eq([codex.isFocused(CX), claude.isFocused(CX), seen], [true, false, [CX, CX]], 'with no tab in front the conversation the sidebar shows is the one in front, and that is reported');
+    sideFront = '';
+    for (const fn of sideFired) fn();
+    eq(codex.isFocused(CX), false, 'and a hidden sidebar shows none');
     panels.set(CX, { viewColumn: 1, reveal: () => calls.push(['reveal', CX]) });
     eq([await codex.reveal(CX), codex.shows(CX), await codex.reveal(CX_OTHER)], [true, true, false], 'reveal brings up a conversation shown in this window');
     eq([codex.features.includes('shownIn'), codex.shownIn(CX), codex.shownIn(CX_OTHER)], [true, 'tab', ''], 'shownIn says a tab for a conversation shown here, nothing for one that is not');
