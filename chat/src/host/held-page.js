@@ -21,9 +21,10 @@ const REFUSED = 'This conversation is open elsewhere, so this tab shows its hist
  *   folderOf(id)     optional: the conversation's folder, or ''
  *   log(line)        optional
  *
- * Returns heldPage(panel, { sessionId, engine, banner, retry, history }) for the chat editor: { banner(next), refresh(),
- * dispose() }, or null when the conversation's engine has no readHistory. With `history` false the page has no history
- * to read, as for a conversation that did not open (src/host/resume-failed.js), and refresh() reads none.
+ * Returns heldPage(panel, { sessionId, engine, banner, retry, history, surface }) for the chat editor: { banner(next),
+ * refresh(), dispose() }, or null when the conversation's engine has no readHistory. With `history` false the page has
+ * no history to read, as for a conversation that did not open (src/host/resume-failed.js), and refresh() reads none;
+ * `surface` (resume-failed.js surfaceOf) is what such a page offers beyond that.
  */
 function createHeldPage(deps) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
@@ -37,7 +38,8 @@ function createHeldPage(deps) {
     if (!eng || typeof eng.readHistory !== 'function') return null;
     let cwd = '';
     try { cwd = (deps.folderOf && deps.folderOf(id)) || ''; } catch (_) { cwd = ''; }
-    const conversation = { id, engine, cwd, on: () => () => {}, send: refused, abort: () => {}, setModel: refused };
+    const surface = held.surface && typeof held.surface === 'object' ? held.surface : {};
+    const conversation = { id, engine, cwd, ...(surface.conversation || {}), on: () => () => {}, send: refused, abort: () => {}, setModel: refused };
     const chat = deps.makePanel({
       panel,
       conversation,
@@ -45,6 +47,7 @@ function createHeldPage(deps) {
       respond: refused,
       readOnly: held.banner,
       retry: held.retry,
+      ...(surface.asOpen === true ? { asOpen: true } : {}),
     });
     /* Only the latest read is drawn, so an older one that answers late does not replace it. */
     let reads = 0;

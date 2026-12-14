@@ -938,6 +938,8 @@ function start(context, log, gate, channel, core) {
     backend,
     folderOf: (id) => folders.get(id) || '',
     makePanel: (opts) => new (require('./src/ui/chat-panel').ChatPanel)({
+      /* A page that stands for its conversation as an open one's does (src/host/resume-failed.js surfaceOf). */
+      ...(opts.asOpen === true ? { ideContext, sound, info: () => infoRows(opts.conversation.id) } : {}),
       ...opts,
       extensionUri: context.extensionUri,
       loadImage: (src, o) => loadImage(src, o),
