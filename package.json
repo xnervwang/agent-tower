@@ -1,7 +1,7 @@
 {
   "name": "agent-tower",
   "displayName": "Agent Tower",
-  "description": "Work plan sidebar, Conversations panel and Answer view for Claude Code, Codex and OpenCode conversations.",
+  "description": "Claude Code, Codex and OpenCode conversations in editor tabs or the sidebar, with work plans, a Conversations panel and an Answer view.",
   "version": "1.27.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",

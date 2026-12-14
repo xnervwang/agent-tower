@@ -1,6 +1,6 @@
 # Getting started
 
-Agent Tower is a VS Code extension that runs Claude Code, Codex and OpenCode conversations in its own [chat pages](chat.md). You can start a conversation from the Conversations sidebar and open its chat page as an editor tab or in the sidebar. Use the Work plan view to follow the plan of the conversation in front and the Conversations panel to answer questions from the plan.
+Agent Tower is an extension for VS Code and for editors that install extensions from Open VSX. It runs Claude Code, Codex and OpenCode conversations in its own [chat pages](chat.md). You can start a conversation from the Conversations sidebar and open its chat page as an editor tab or in the sidebar. Use the Work plan view to follow the plan of the conversation in front and the Conversations panel to answer questions from the plan.
 
 ## What you need
 
