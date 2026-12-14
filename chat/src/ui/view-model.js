@@ -828,8 +828,14 @@ function endTurn(s, ev, at) {
     const item = s.items[indexOf(otherId)];
     if (item && item.state === 'running') s = replace(s, otherId, { state: stopped ? 'aborted' : 'done', doneAt: at });
   }
-  for (const itemId of Object.values(s.pending)) s = replace(unwait(s, itemId), itemId, { decision: 'cancelled' });
-  s = { ...s, pending: {} };
+  /* A request of a Claude Code subagent's outlives the turn: the subagent runs on in the background, and Claude Code
+     waits for the answer whatever the order it sends the request and the turn's end in. */
+  const kept = {};
+  for (const [requestId, itemId] of Object.entries(s.pending)) {
+    if (s.engine === 'claude' && subagentAsk(s.items[indexOf(itemId)])) { kept[requestId] = itemId; continue; }
+    s = replace(unwait(s, itemId), itemId, { decision: 'cancelled' });
+  }
+  s = { ...s, pending: kept };
   if (ev.reason === 'error') {
     s = append(s, { kind: 'notice', turn: turn.id, at, level: 'error', text: errorText(ev.error) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && s.engine === 'claude')) {
@@ -968,6 +974,12 @@ function childAsking(s, toolId) {
   return c ? { childId: c.childId, title: String(c.title || '') } : null;
 }
 
+/* Whether request item `it` is a subagent's: one that names its subagent, or one for a call the conversation's log does
+   not hold (`forCall`), a subagent's whose step has not come yet. */
+function subagentAsk(it) {
+  return !!it && (it.kind === 'permission' || it.kind === 'question') && !!(it.subagent || it.forCall);
+}
+
 function toolItemOf(s, toolId) {
   if (!toolId) return null;
   const id = s.turn && s.turn.tools[toolId];
@@ -1018,6 +1030,12 @@ function onSubagent(s, ev, at) {
     s = replace(s, host, item && item.kind === 'tool' ? { child: childView(c) } : childView(c));
   }
   c.host = host;
+  /* A request that came for this call before its step did is this subagent's. */
+  const step = ev.event && ev.event.type === 'toolCall' && typeof ev.event.id === 'string' ? ev.event.id : '';
+  for (const id of step ? Object.values(s.pending) : []) {
+    const it = s.items[indexOf(id)];
+    if (it && it.forCall === step && !it.subagent) s = replace(s, id, { subagent: { childId, title: String(c.title || '') } });
+  }
   /* Its calls drawn in the conversation (OpenCode's, for a permission it asked) that still run end with it. */
   if (c.status !== 'running' && before.status === 'running') {
     const open = s.items.filter((it) => it.kind === 'tool' && it.state === 'running' && it.subagent && it.subagent.childId === childId).map((it) => it.id);
@@ -1665,6 +1683,7 @@ function reduce(s, ev, now) {
         ...(change ? { change } : {}),
         ...(asking ? { toolItem: asking } : {}),
         ...(from ? { subagent: from } : {}),
+        ...(!from && !named && typeof ev.toolId === 'string' && ev.toolId ? { forCall: ev.toolId } : {}),
       });
       s = { ...r.s, pending: { ...r.s.pending, [ev.requestId]: r.id } };
       if (asking) s = replace(s, asking, { permissionItem: r.id });

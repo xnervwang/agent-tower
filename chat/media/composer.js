@@ -446,10 +446,13 @@
   };
   /* The map the pill is drawn from: the host's, or, while the turn runs commands (`inTurn`) and the host has none
      because nothing else runs or is set, one with only the conversation's own row, named and dotted from the page's
-     `head` (its title, red while it waits for the user), so that the pill shows them. The map lists no row for them. */
+     `head` (its title, red while it waits for the user), so that the pill shows them. The map lists no row for them.
+     The host's own row is red too while the head says the conversation waits: the host may say no more than that work
+     runs, as after a turn's end while a subagent's request waits. */
   function pillMap(map, inTurn = 0, head = null) {
-    if ((map && map.shown === true) || !(inTurn > 0)) return map;
     const h = head && typeof head === 'object' ? head : {};
+    if (map && map.shown === true && h.status === 'waiting' && !(map.me && map.me.dot === 'waiting')) return { ...map, me: { ...(map.me || {}), dot: 'waiting' } };
+    if ((map && map.shown === true) || !(inTurn > 0)) return map;
     return { type: 'agentMap', shown: true, me: { title: typeof h.title === 'string' ? h.title : '', dot: h.status === 'waiting' ? 'waiting' : 'working' },
       background: [], detached: [], runs: [], subagents: [] };
   }

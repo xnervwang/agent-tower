@@ -5786,7 +5786,10 @@
     showReplyForks();
     paintEarlier();
     paintImplement();
+    const waitsChanged = (h.status === 'waiting') !== headWaits;
+    headWaits = h.status === 'waiting';
     if (C.inTurnOf(h) !== inTurn || (inTurn && !agentMap)) { inTurn = C.inTurnOf(h); drawMap(); }
+    else if (waitsChanged) drawMap();
     renderBackground(h.background);
     chimeFor(h);
     renderStatus();
@@ -5906,6 +5909,8 @@
   let agentMap = null;
   /* The commands the running turn runs now, which the pill counts with its terminals (composer.js inTurnOf). */
   let inTurn = 0;
+  /* Whether the last head said the conversation waits for the user, which the pill's dot and words follow (pillMap). */
+  let headWaits = false;
   /* head().background, which knows the row in the log that each background command and subagent is drawn on. */
   let bgItems = [];
   let bgKey = '';
