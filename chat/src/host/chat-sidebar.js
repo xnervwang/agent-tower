@@ -29,8 +29,11 @@
  * with Codex's effort box, and IDE context while it is on, each button 28px and round as in Codex's composer. The files
  * picked show over the box, each with a button that takes it out, and go with the message together with the rest
  * (deps.start); the page's asks for plugins and files, IDE context turned on or off, the chimes muted or not, a value of
- * its information copied, and the slash menu's Feedback, Init, MCP and Status, go to deps.ask, Init with what the page
- * picked. Its centre stays empty: the page draws no Codex mark.
+ * its information copied, the slash menu's Feedback, Init, MCP and Status, and the speeds of the model it runs or one
+ * picked (homeSpeeds, homeSpeed), go to deps.ask, Init with what the page picked. While Codex has not listed its models
+ * deps.home() says so (modelState 'loading' or 'failed', with `later` settling once they are listed or could not be,
+ * when the page is told again), and the page's Retry loading models (homeRetryModels) tells it again. Its centre stays
+ * empty: the page draws no Codex mark.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -91,7 +94,7 @@ const embeddedStyle = () => {
 /* The most files the home page holds for its message. */
 const MAX_PICKED = 50;
 /* The home page's asks that go to deps.ask. */
-const ASKS = Object.freeze(['homePlugins', 'homeFiles', 'homeIde', 'homeSound', 'homeCopy', 'homeFeedback', 'homeMcp', 'homeStatus', 'homeInit']);
+const ASKS = Object.freeze(['homePlugins', 'homeFiles', 'homeIde', 'homeSound', 'homeCopy', 'homeFeedback', 'homeMcp', 'homeStatus', 'homeInit', 'homeSpeeds', 'homeSpeed']);
 /* The Learn more of Codex's Share feedback dialog: how OpenAI uses the feedback it gets. */
 const FEEDBACK_LEARN = 'https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance';
 /* How many of the conversations active last the home page lists. */
@@ -482,6 +485,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
           return null;
         }).catch((e) => log(`the home page's ${m.type}: ${(e && e.message) || e}`));
       }
+      /* Retry loading models: the page is told again, Codex asked for its models again. */
+      else if (m.type === 'homeRetryModels') tellHome();
       else if (m.type === 'homeSettings') {
         const run = m.id === 'shortcuts' ? ['workbench.action.openGlobalKeybindings', brand.prefix.split('.')[0]] : m.id === 'settings' ? [`${brand.prefix}.openCodexSettings`] : null;
         if (run) Promise.resolve(vscode.commands.executeCommand(...run)).catch((e) => log(`the home page's settings: ${(e && e.message) || e}`));
@@ -507,8 +512,10 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       homeInfo = info && Array.isArray(info.modes) ? info : null;
       Promise.resolve(w.postMessage(homeInfo ? { type: 'homeCodex', on: true, modes: homeInfo.modes, mode: homeInfo.mode, title: homeInfo.title, learn: !!homeInfo.learn,
         ...(homeInfo.model ? { model: homeInfo.model } : {}), ...(typeof homeInfo.ide === 'boolean' ? { ide: homeInfo.ide } : {}), ...(homeInfo.tools ? { tools: homeInfo.tools } : {}),
-        ...(homeInfo.init === true ? { init: true } : {}) }
+        ...(homeInfo.init === true ? { init: true } : {}), ...(['loading', 'failed'].includes(homeInfo.modelState) ? { modelState: homeInfo.modelState } : {}) }
         : { type: 'homeCodex', on: false })).catch(() => {});
+      /* Codex's models still loading: the page is told again once they are listed or could not be. */
+      if (homeInfo && homeInfo.later && typeof homeInfo.later.then === 'function') homeInfo.later.then(() => { if (n === homeSeq) tellHome(); });
     });
   }
   /* Files and folders on Codex's home page: VS Code's open dialog, files and folders at once. */

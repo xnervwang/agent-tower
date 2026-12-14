@@ -370,8 +370,12 @@ function createEngine(ctx = {}) {
       cursor = r && r.nextCursor;
       if (!cursor) break;
     }
+    const had = models.length > 0;
     models = out;
     modelsAt = Date.now();
+    /* A conversation opened before Codex listed its models (session() does not wait for them) has its efforts once
+       they are listed. */
+    if (!had && models.length) for (const c of open.values()) if (c && typeof c.modelsListed === 'function') { try { c.modelsListed(); } catch (e) { log(`the efforts of ${c.id}: ${e.message}`); } }
     return models;
   }
 
@@ -806,7 +810,10 @@ function createEngine(ctx = {}) {
       const kept = await stillUnsent(id, s);
       const h = kept ? null : holderInfo(id, s);
       if (h && !h.leaving) throw heldError(id, h);
-      await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), opts.cwd ? prepareWindow(s, opts.cwd) : null]);
+      /* Codex's models are listed on the side: a conversation opens while they load, as on Codex's page, and has its
+         efforts once they come (modelList). */
+      modelList(s).catch((e) => log(`model/list: ${e.message}`));
+      await Promise.all([collabList(s), opts.cwd ? prepareWindow(s, opts.cwd) : null]);
       const waitMs = h ? (Number.isFinite(ctx.leavingWaitMs) ? ctx.leavingWaitMs : LEAVING_WAIT_MS)
         : kept || seesLocks({ proc: ctx.proc || '/proc' }) ? (Number.isFinite(ctx.openWaitMs) ? ctx.openWaitMs : OPEN_WAIT_MS) : 0;
       if (h) log(`opening ${id}: still held by ${h.where}; waiting up to ${Math.round(waitMs / 1000)} s for it to let go`);

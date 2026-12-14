@@ -234,8 +234,8 @@ test('the list: Select model, then each row a radio with its name, Default\'s li
   /* Models Codex could not list: its words and Retry loading models. */
   const asked = [];
   p.shell.fill([], { error: 'no answer', retry: () => asked.push(1) });
-  assert.deepEqual(list.children.map((c) => c.textContent), ['Select model', 'Could not load models', 'Retry loading models']);
-  list.children[2].click();
+  assert.deepEqual(list.children.map((c) => c.textContent), ['Select model', 'Locked, opens access options', 'Usage limit reached', 'Could not load models', 'Retry loading models']);
+  list.children[4].click();
   assert.deepEqual(asked, [1]);
 });
 
@@ -348,7 +348,7 @@ test('a Codex page hands its popup to codex-chrome.js; the home page builds the 
   assert.match(own, /if \(shell\) shell\.flip\('simple'\);/, 'and flips back to the slider');
   const home = read('media', 'codex-home.js');
   assert.match(home, /if \(!modelShell\) modelShell = CH\.pickerShell\(pop, \{ doc: document, win: window, close: \(refocus\) => closePop\(refocus\) \}\);/);
-  assert.match(home, /modelShell\.simple\.replaceChildren\(top, slide\);/);
+  assert.match(home, /modelShell\.slider\(modelShell\.simple, top, slide, \{ track, persistent: persistentBtn, words: said \}\);/);
   assert.match(home, /const rows = CH\.pickerRows\(\{ models, model: H\.model, effort: H\.effort, set, explicit: s\.kind !== 'default' \}\);/);
   assert.match(home, /paint\(\);\n\s+drawModel\(\);\n\s+modelShell\.flip\('simple'\);/);
   assert.doesNotMatch(home, /listOpen/, 'no list unfolding under the slider');

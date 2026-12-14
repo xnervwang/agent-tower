@@ -972,4 +972,216 @@ body[data-agent="Codex"][data-cx-place="tab"] {
   width: 16px;
   height: 16px;
 }
+/* The list's sections (codex-chrome.js pickerShell): the row's arrow at its end, 16px, a quarter turned while the
+   section is open, its rows in place under it; the experimental models' long names wrap, as Codex's. */
+.cx-mp-group-chev {
+  display: flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--vscode-descriptionForeground);
+  transition: rotate 0.15s ease;
+}
+.cx-mp-group-chev svg {
+  width: 16px;
+  height: 16px;
+}
+.cx-mp-group[aria-expanded="true"] .cx-mp-group-chev {
+  rotate: 90deg;
+}
+.cx-mp-group-rows {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cx-mp-row[data-group] .cx-mp-row-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-mp-group-chev {
+    transition: none;
+  }
+}
+/* The model button while Codex's models load (codex-chrome.js modelPillState): off, at 40%, a 144px bar of the
+   description colour at 10% with a lighter band crossing it every 3s, still while less motion is asked for; once they
+   could not be listed, its words "Retry loading models". */
+[data-cx-model-state="loading"] {
+  opacity: 0.4;
+  cursor: default;
+}
+.cx-model-shimmer {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 144px;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  vertical-align: middle;
+  background: color-mix(in srgb, var(--vscode-descriptionForeground) 10%, transparent);
+}
+.cx-model-shimmer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--vscode-descriptionForeground) 16%, transparent) 50%, transparent 100%);
+  transform: translateX(-100%);
+  animation: cx-model-shimmer 3s linear infinite;
+  pointer-events: none;
+}
+/* On the home page's narrower toolbar it takes the room the words "Loading model…" take there, as Codex's. */
+.home-tool .cx-model-shimmer {
+  width: 83px;
+}
+@keyframes cx-model-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-model-shimmer::before {
+    animation: none;
+  }
+}
+/* The speed control at the head's left (codex-chrome.js speedControl): 26px wide and 32px high, its 26px face round the
+   bolt in the description colour, lit in the link colour while a speed is on (Ultra's purple while Ultra is the effort,
+   Persistent's while Persistent is), the face in the list's hover colour under the mouse, with the focus, and while
+   its menu is open; with it the button sits in the middle of the whole head. */
+.cx-mp-speed {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+  outline: none;
+}
+.cx-mp-speed-in {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+.cx-mp-speed:hover .cx-mp-speed-in, .cx-mp-speed:focus .cx-mp-speed-in, .cx-mp-speed[aria-expanded="true"] .cx-mp-speed-in {
+  background: var(--vscode-list-hoverBackground);
+}
+.cx-mp-speed[data-on="true"] {
+  color: var(--vscode-textLink-foreground);
+}
+.cx-mp-speed[data-on="true"][data-tone="max"] {
+  color: var(--cx-chart-purple, var(--home-chart-purple));
+}
+.cx-mp-speed[data-on="true"][data-tone="orbit"] {
+  color: var(--cx-persistent-text, var(--home-persistent));
+}
+.cx-mp-speed svg {
+  width: 16px;
+  height: 16px;
+}
+.cx-mp-top[data-speed="true"] {
+  padding: 0 32px;
+}
+.cx-mp-top[data-speed="true"]::before {
+  display: none;
+}
+/* Its menu over it, 233px wide as Codex's, of the box's look, its rows the list's. */
+.cx-mp-speeds {
+  position: fixed;
+  z-index: 40;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 233px;
+  padding: 1.3px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--vscode-input-background) 90%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--vscode-foreground) 8%, transparent), 0 0 0 0.5px color-mix(in srgb, var(--vscode-foreground) 8%, transparent),
+    0 8px 16px -4px rgb(0 0 0 / 0.12);
+  color: var(--vscode-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+  outline: none;
+}
+.cx-mp-speeds .cx-mp-row-line {
+  white-space: normal;
+}
+/* The knob under the pointer and while it is pressed 32/28 of its size, as Codex's, and a grabbing hand while it is
+   dragged (codex-chrome.js pickerDrag). */
+.model-effort-box.cx-effort .cx-effort-stop.current, .home-effort-stop.current {
+  transition: transform 0.15s ease;
+}
+.model-effort-box.cx-effort .cx-effort-stop.current:hover, .model-effort-box.cx-effort .cx-effort-track[data-pointer-down="true"] .cx-effort-stop.current,
+.home-effort-stop.current:hover, .home-effort-track[data-pointer-down="true"] .home-effort-stop.current {
+  transform: translate(-50%, -50%) scale(1.142857);
+}
+.cx-effort-track[data-dragging="true"], .cx-effort-track[data-dragging="true"] *, .home-effort-track[data-dragging="true"], .home-effort-track[data-dragging="true"] * {
+  cursor: grabbing;
+}
+/* Pulled past the last stop towards Persistent: the knob and the stops give way, the fill reaches Persistent's button,
+   whose infinity draws itself while the pull is held, and the effort's name in the head lights from left to right as
+   the hold goes on (PULL.ms); with less motion asked for, the name as it is. */
+.model-effort-box.cx-effort .cx-effort-row.pulling .cx-effort-stop, .home-effort-row.pulling .home-effort-stop {
+  opacity: 0;
+}
+.cx-effort-row.pulling .cx-effort-fill, .home-effort-row.pulling .home-effort-fill {
+  width: 100% !important;
+}
+.cx-effort-row.pulling .cx-effort-persistent, .home-effort-row.pulling .home-effort-persistent {
+  color: var(--cx-persistent, var(--home-persistent));
+}
+.cx-effort-row.holding :is(.cx-effort-persistent, .home-effort-persistent) svg path, .home-effort-row.holding .home-effort-persistent svg path {
+  stroke-dasharray: 100;
+  animation: cx-mp-draw 1s linear both;
+}
+@keyframes cx-mp-draw {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+@property --cx-hold {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+.cx-mp-hold {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(var(--cx-hold) * 100% - 0.32em), rgb(0 0 0 / 0.65) calc(var(--cx-hold) * 100% + 0.32em));
+  mask-image: linear-gradient(to right, #000 calc(var(--cx-hold) * 100% - 0.32em), rgb(0 0 0 / 0.65) calc(var(--cx-hold) * 100% + 0.32em));
+  animation: cx-mp-hold 1s linear both;
+}
+@keyframes cx-mp-hold {
+  from { --cx-hold: 0; }
+  to { --cx-hold: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-mp-hold {
+    -webkit-mask-image: none;
+    mask-image: none;
+    animation: none;
+  }
+}
+/* The words for a screen reader alone (the slider's live line, the words for its keys, what the list says of a locked
+   model), out of sight as Codex's are. */
+.cx-mp-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
 /* ---- Model popup: end ---- */

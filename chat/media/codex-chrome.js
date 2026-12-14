@@ -29,7 +29,11 @@
  *                  slider's corner while the choice is explicit, Codex's default slider and model as the host sends
  *                  them ('cxChromeDefault'); while the model and effort are a pair of that slider and the choice is not
  *                  explicit, the slider is that one's pairs, as on Codex's page; Ultra or Persistent picked while it is
- *                  explicit, "Consumes usage limits faster" in the model's place for a while (usageNote)
+ *                  explicit, "Consumes usage limits faster" in the model's place for a while (usageNote); the popup
+ *                  as a screen reader gets Codex's (the Power item and its live line), the slider dragged, pulled
+ *                  towards Persistent and turned by the wheel (pickerDrag), the speeds at the head's left
+ *                  (speedControl), the experimental models in a section of the list, and the pill while the models
+ *                  load or could not be listed (modelPillState)
  *   the info box   Thread first, before the title
  *   slash menu     Compact says how full the context is, Branch chat and MCP open their own lists
  *
@@ -202,7 +206,7 @@
     return list.find((x) => x && x.effort === from) || list[list.length - 1] || null;
   }
   /* Codex's infinity mark on Persistent's button. */
-  const PERSISTENT_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 8c-1.2-1.6-2.3-2.6-3.6-2.6a2.6 2.6 0 0 0 0 5.2C5.7 10.6 6.8 9.6 8 8zm0 0c1.2 1.6 2.3 2.6 3.6 2.6a2.6 2.6 0 0 0 0-5.2C10.3 5.4 9.2 6.4 8 8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const PERSISTENT_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path pathLength="100" d="M8 8c-1.2-1.6-2.3-2.6-3.6-2.6a2.6 2.6 0 0 0 0 5.2C5.7 10.6 6.8 9.6 8 8zm0 0c1.2 1.6 2.3 2.6 3.6 2.6a2.6 2.6 0 0 0 0-5.2C10.3 5.4 9.2 6.4 8 8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   /* What sets the compaction point, in the words of the meter's own box (context-ring.js). */
   const sourceOf = (key) => { const r = ringOf(); return ((r && r.SOURCES) || { limit: 'model_auto_compact_token_limit in config.toml', window: "90% of the model's full window" })[key] || ''; };
@@ -461,7 +465,7 @@
    * slider; the box stays open until Escape, a click outside it or its button closes it, and opens on the slider again.
    */
   const PICKER_WORDS = Object.freeze({ toggle: 'Select model', heading: 'Select model', defaultName: 'Default', defaultLine: 'Recommended set of models',
-    unavailable: 'Could not load models', retry: 'Retry loading models', speed: 'Speed' });
+    unavailable: 'Could not load models', retry: 'Retry loading models', speed: 'Speed', experiments: 'Experiments' });
   /* The box's width, and how far its list may grow before it scrolls, as Codex's. */
   const PICKER_WIDTH = 254;
   const PICKER_LIST_MAX = 316;
@@ -472,15 +476,21 @@
   /*
    * The rows of the list, as Codex's list has them: Default, the recommended set (Codex's default slider), while there
    * is one, checked while the choice is not explicit; then each model in the order Codex lists them, by the name its
-   * composer gives it, the one in use checked while the choice is explicit. A model Codex does not list has no row.
-   *   [{ kind: 'default' | 'model', id, name, line?, checked }]
+   * composer gives it, the one in use checked while the choice is explicit. A model Codex does not list has no row. An
+   * experimental model (its id starting EXPERIMENT_PREFIX) is of the group 'experiment', which the list keeps in its
+   * Experiments section, as Codex's.
+   *   [{ kind: 'default' | 'model', id, name, line?, checked, group? }]
    */
+  const EXPERIMENT_PREFIX = 'codex_experiment:';
   function pickerRows({ models = [], model = '', effort = '', set = [], explicit = false } = {}) {
     const ids = Array.isArray(set) ? set.filter((x) => typeof x === 'string' && x.includes(':')) : [];
     const onDefault = !explicit && ids.includes(`${slugOf(model)}:${effort}`);
     const rows = ids.length ? [{ kind: 'default', id: '', name: PICKER_WORDS.defaultName, line: PICKER_WORDS.defaultLine, checked: onDefault }] : [];
     for (const m of Array.isArray(models) ? models : []) {
-      if (m && typeof m.id === 'string' && m.id) rows.push({ kind: 'model', id: m.id, name: shortName(m.name || slugOf(m.id)), checked: !onDefault && m.id === model });
+      if (!m || typeof m.id !== 'string' || !m.id) continue;
+      const row = { kind: 'model', id: m.id, name: shortName(m.name || slugOf(m.id)), checked: !onDefault && m.id === model };
+      if (slugOf(m.id).startsWith(EXPERIMENT_PREFIX)) row.group = 'experiment';
+      rows.push(row);
     }
     return rows;
   }
@@ -532,10 +542,25 @@
   /* Codex's marks in the popup: the arrow after the model's name and the check on the row in use. */
   const CHEVRON_MARK = '<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const CHECK_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const CHECK_IMAGE = CHECK_MARK.replace(' aria-hidden="true"', ' role="img"');
   /* Reset to default's round arrow, the home page's too. */
   const RESET_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.5M3 2.5v3h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   /* The controls of a view the keys move along, in their order. */
-  const PICKER_FOCUS = '.cx-mp-toggle, .cx-mp-reset, [role="slider"], .cx-effort-persistent, .home-effort-persistent, .cx-mp-row, .cx-mp-more';
+  const PICKER_FOCUS = '.cx-mp-toggle, .cx-mp-reset, .cx-effort-track, .home-effort-track, .cx-effort-persistent, .home-effort-persistent, .cx-mp-row, .cx-mp-more';
+  /*
+   * The slider as a screen reader gets it, as Codex's: the track is a menu item named Power, described by a live line
+   * that says the stop in use (powerSaid) and by the words for its keys; Persistent's button is described by the same
+   * two; the stops are drawn for the eye alone. The live line stays the same element as the slider is drawn again, so
+   * that a screen reader reads each new stop.
+   */
+  const POWER_WORDS = Object.freeze({ name: 'Power', keys: 'ArrowLeft ArrowRight', how: 'Use Left and Right arrow keys to adjust power' });
+  /* The efforts as that line names them, in the words of Codex's slider: Medium is Standard, High is Extended. */
+  const SAID_NAMES = Object.freeze({ medium: 'Standard', high: 'Extended' });
+  const saidName = (effort) => SAID_NAMES[String(effort || '').toLowerCase()] || effortName(effort);
+  /* The live line for the stop at `place` of `all`: the model and the effort ("6.3 Astra Standard, 2 of 6."). */
+  const powerSaid = ({ model = '', effort = '', place = 1, all = 1 } = {}) => `${model ? `${model} ` : ''}${saidName(effort)}, ${place} of ${all}.`;
+  /* What Codex's list says of a locked model and of one whose usage is used up, under its heading for a screen reader. */
+  const LIST_SAID = Object.freeze({ locked: 'Locked, opens access options', limited: 'Usage limit reached' });
   const tagged = (doc, tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   /*
    * The slider view's head: the "Select model" button and, where given, Reset to default (`reset`, an element) in its
@@ -543,16 +568,19 @@
    * and its arrow, else, on Codex's default slider, the model, its effort after it and the arrow in one line; either
    * way the model comes first, as a screen reader reads Codex's ("6.3 Astra Light"), the page's style placing them.
    * The button's words describe it, as Codex's do. `effort` is { text, cls } for the effort's words, `model` the
-   * model's words; `usage` puts USAGE_WORDS in the model's place, without the arrow (usageNote). { top, toggle }
+   * model's words; `usage` puts USAGE_WORDS in the model's place, without the arrow (usageNote), as `note` puts its words
+   * there (KEEP_WORDS, while the pointer holds towards Persistent, pickerDrag); `speed` is the speed control
+   * (speedControl) for its left. The button and Reset
+   * to default are menu items, as Codex's are. { top, toggle }
    */
   let headSeq = 0;
-  function pickerHead(doc, { pair = false, effort = { text: '', cls: '' }, model = '', reset = null, usage = false } = {}) {
+  function pickerHead(doc, { pair = false, effort = { text: '', cls: '' }, model = '', reset = null, usage = false, note = '', speed = null } = {}) {
     const top = tagged(doc, 'div', 'cx-mp-top');
     top.dataset.explicit = pair ? 'false' : 'true';
     const toggle = tagged(doc, 'button', 'cx-mp-toggle');
     toggle.type = 'button';
+    toggle.setAttribute('role', 'menuitem');
     toggle.setAttribute('aria-label', PICKER_WORDS.toggle);
-    toggle.setAttribute('aria-haspopup', 'menu');
     const inner = tagged(doc, 'span', 'cx-mp-toggle-in');
     inner.id = `cx-mp-head-${++headSeq}`;
     toggle.setAttribute('aria-describedby', inner.id);
@@ -562,11 +590,13 @@
     inner.append(mod, eff);
     toggle.append(inner);
     top.append(toggle);
-    if (usage && !pair) {
+    /* The speed control (speedControl) at the head's left, after the button for a screen reader, as Codex's. */
+    if (speed) { top.append(speed); top.dataset.speed = 'true'; }
+    if ((usage || note) && !pair) {
       top.dataset.usage = 'true';
-      mod.textContent = USAGE_WORDS;
+      mod.textContent = note || USAGE_WORDS;
     } else inner.append(chevron(doc));
-    if (reset) { reset.classList.add('cx-mp-reset'); top.append(reset); }
+    if (reset) { reset.classList.add('cx-mp-reset'); reset.setAttribute('role', 'menuitem'); top.append(reset); }
     return { top, toggle };
   }
   const chevron = (doc) => { const c = tagged(doc, 'span', 'cx-mp-chev'); c.innerHTML = CHEVRON_MARK; return c; };
@@ -617,8 +647,18 @@
    * closes; the "Select model" button flips to the list, where the focus goes to the row in use (else the first) when a
    * key pressed it and to the box when the mouse did. The box is named by the button it opens from.
    */
+  let saidSeq = 0;
   function pickerShell(box, { doc = box.ownerDocument, win = doc && doc.defaultView, close = () => {} } = {}) {
     const root = tagged(doc, 'div', 'cx-mp');
+    /* Both views in one group, as Codex's menu has them. */
+    root.setAttribute('role', 'group');
+    /* The slider's live line and the words for its keys (POWER_WORDS), the same two elements for every slider drawn. */
+    const said = tagged(doc, 'span', 'cx-mp-said');
+    said.id = `cx-mp-said-${++saidSeq}`;
+    said.setAttribute('role', 'status');
+    said.setAttribute('aria-live', 'polite');
+    const how = tagged(doc, 'span', 'cx-mp-said', POWER_WORDS.how);
+    how.id = `cx-mp-how-${saidSeq}`;
     const tracks = [tagged(doc, 'div', 'cx-mp-track'), tagged(doc, 'div', 'cx-mp-track')];
     const simple = tagged(doc, 'div', 'cx-mp-panel cx-mp-simple');
     const listPanel = tagged(doc, 'div', 'cx-mp-panel');
@@ -652,7 +692,39 @@
       ro.observe(listPanel);
     }
     const items = () => [...front().querySelectorAll(PICKER_FOCUS)].filter((e) => shown(e) && !e.disabled);
-    const focus = (e, scroll = false) => { if (e && typeof e.focus === 'function') e.focus({ preventScroll: !scroll }); };
+    /* The Tab order of the box's controls, as in Codex's menu: the "Select model" button always in it, of the others the
+       one with the focus alone. */
+    function rove(at) {
+      for (const e of root.querySelectorAll(PICKER_FOCUS)) e.setAttribute('tabindex', e.classList.contains('cx-mp-toggle') || e === at ? '0' : '-1');
+    }
+    if (typeof box.addEventListener === 'function') box.addEventListener('focusin', (e) => { if (e.target && root.contains(e.target)) rove(e.target); });
+    const focus = (e, scroll = false) => { if (e && typeof e.focus === 'function') { if (root.contains(e)) rove(e); e.focus({ preventScroll: !scroll }); } };
+    /*
+     * The slider's view in `into`: the head `top`, the live line and the words for the keys, then `slide`, which holds
+     * the `track` and, where the model has it, `persistent`'s button. The track is the Power menu item those two
+     * describe, its stops hidden from a screen reader; `words` is the live line's (powerSaid), changed in place.
+     */
+    function slider(into, top, slide, { track, persistent = null, words = '' } = {}) {
+      if (track) {
+        track.setAttribute('role', 'menuitem');
+        track.setAttribute('aria-label', POWER_WORDS.name);
+        for (const k of ['aria-valuemin', 'aria-valuemax', 'aria-valuenow']) track.removeAttribute(k);
+        for (const s of track.querySelectorAll('.cx-effort-stop, .home-effort-stop')) { s.setAttribute('aria-hidden', 'true'); s.setAttribute('tabindex', '-1'); }
+      }
+      for (const e of [track, persistent]) {
+        if (!e) continue;
+        e.setAttribute('aria-describedby', `${said.id} ${how.id}`);
+        e.setAttribute('aria-keyshortcuts', POWER_WORDS.keys);
+      }
+      if (said.textContent !== words) said.textContent = words;
+      if (said.parentNode === into && how.parentNode === into) {
+        for (const c of [...into.children]) if (c !== said && c !== how) c.remove();
+        into.insertBefore(top, said);
+        into.append(slide);
+      } else into.replaceChildren(top, said, how, slide);
+      const had = doc.activeElement;
+      rove(had && root.contains(had) ? had : null);
+    }
     /* Into the list: the row in use or the first when a key flipped it, else the box itself. */
     function flip(to, { keyboard = false } = {}) {
       setView(to);
@@ -680,6 +752,7 @@
       if (anchor && anchor.id) box.setAttribute('aria-labelledby', anchor.id);
       box.tabIndex = -1;
       typed = '';
+      opened = new Set();
       if (root.parentNode !== box) box.append(root);
       root.dataset.ready = 'false';
       setView(hasSimple() ? 'simple' : 'advanced');
@@ -687,13 +760,50 @@
       size();
       /* The height and the views move only once the box is drawn where it opens. */
       if (win && typeof win.requestAnimationFrame === 'function') win.requestAnimationFrame(() => win.requestAnimationFrame(() => { root.dataset.ready = 'true'; }));
-      if (view === 'simple') focus(simple.querySelector('[role="slider"]') || items()[0] || box);
+      if (view === 'simple') focus(simple.querySelector('.cx-effort-track, .home-effort-track') || items()[0] || box);
       else flip('advanced', { keyboard: true });
+    }
+    /* Which of the list's sections are open: as they were while the box stays open, all closed when it opens. */
+    let opened = new Set();
+    const lessMotion = () => !!(win && typeof win.matchMedia === 'function' && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    function section(name, rowEls) {
+      const head = tagged(doc, 'button', 'cx-mp-row cx-mp-group');
+      head.type = 'button';
+      head.dataset.kind = 'group';
+      head.setAttribute('role', 'menuitem');
+      const words = tagged(doc, 'span', 'cx-mp-row-words');
+      words.append(tagged(doc, 'span', 'cx-mp-row-name', name));
+      const turn = tagged(doc, 'span', 'cx-mp-group-chev');
+      turn.setAttribute('aria-hidden', 'true');
+      turn.innerHTML = CHEVRON_MARK;
+      head.append(words, turn);
+      const under = tagged(doc, 'div', 'cx-mp-group-rows');
+      const draw = (open, animate) => {
+        head.setAttribute('aria-expanded', open ? 'true' : 'false');
+        head.dataset.state = open ? 'open' : 'closed';
+        /* Its rows come at once and go with the section shrinking and fading, as Codex's. */
+        if (open) under.replaceChildren(...rowEls);
+        else if (animate && !lessMotion() && typeof under.animate === 'function' && under.childElementCount) {
+          const a = under.animate([{ height: `${under.offsetHeight}px`, opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 150, easing: 'ease-in' });
+          a.onfinish = () => { if (head.getAttribute('aria-expanded') === 'false') under.replaceChildren(); };
+        } else under.replaceChildren();
+      };
+      draw(opened.has(name), false);
+      head.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = !opened.has(name);
+        if (open) opened.add(name); else opened.delete(name);
+        draw(open, true);
+        focus(head);
+      });
+      return [head, under];
     }
     /* rows: pickerRows' rows; pick(row, { keyboard }) for a click or Enter on one; `extra` more rows after them (each an
        element), `error` the reason the models could not be listed, with `retry` for the row that asks again. */
     function fill(rows, { pick = () => {}, extra = [], error = '', retry = null } = {}) {
-      const out = [tagged(doc, 'div', 'cx-mp-heading', PICKER_WORDS.heading)];
+      /* The heading, then what Codex's list says of a locked model and of one whose usage is used up, for a screen
+         reader alone, as Codex's list has them under its heading. */
+      const out = [tagged(doc, 'div', 'cx-mp-heading', PICKER_WORDS.heading), tagged(doc, 'span', 'cx-mp-said', LIST_SAID.locked), tagged(doc, 'span', 'cx-mp-said', LIST_SAID.limited)];
       if (error) {
         out.push(tagged(doc, 'div', 'cx-mp-status', PICKER_WORDS.unavailable));
         if (retry) {
@@ -706,7 +816,8 @@
           out.push(b);
         }
       }
-      for (const r of Array.isArray(rows) ? rows : []) {
+      const all = Array.isArray(rows) ? rows : [];
+      const rowOf = (r) => {
         const b = tagged(doc, 'button', 'cx-mp-row');
         b.type = 'button';
         b.setAttribute('role', 'menuitemradio');
@@ -717,10 +828,18 @@
         words.append(tagged(doc, 'span', 'cx-mp-row-name', r.name));
         if (r.line) words.append(tagged(doc, 'span', 'cx-mp-row-line', r.line));
         b.append(words);
-        if (r.checked) { const c = tagged(doc, 'span', 'cx-mp-check'); c.innerHTML = CHECK_MARK; b.append(c); }
+        /* The check is an image to a screen reader, as on Codex's row. */
+        if (r.checked) { const c = tagged(doc, 'span', 'cx-mp-check'); c.innerHTML = CHECK_IMAGE; b.append(c); }
+        if (r.group) b.dataset.group = r.group;
         b.addEventListener('click', (e) => { e.stopPropagation(); pick(r, { keyboard: e.detail === 0 }); });
-        out.push(b);
-      }
+        return b;
+      };
+      out.push(...all.filter((r) => !r.group).map(rowOf));
+      /* The experimental models in their section after the others, as Codex's list has them in the editor: a row
+         named Experiments whose arrow turns as it opens them in place under it, and closes them again; it stays as it
+         is while the box is open, and the focus stays on it. */
+      const exp = all.filter((r) => r.group === 'experiment');
+      if (exp.length) out.push(...section(PICKER_WORDS.experiments, exp.map(rowOf)));
       for (const x of Array.isArray(extra) ? extra : []) if (x) out.push(x);
       const had = doc.activeElement && list.contains(doc.activeElement) ? doc.activeElement.dataset.modelId || doc.activeElement.dataset.kind || '' : null;
       list.replaceChildren(...out);
@@ -781,7 +900,379 @@
       e.stopPropagation();
       focus(ctl[next], view === 'advanced');
     }, true);
-    return { root, simple, list, open, flip, fill, place, view: () => view };
+    return { root, simple, list, open, flip, fill, place, slider, said, how, view: () => view };
+  }
+
+  /*
+   * The slider under the pointer and the wheel, as Codex's. A press on the knob takes it, a press elsewhere on the track
+   * jumps it to the stop nearest; dragged, the knob follows the pointer between the first stop and the last, and the
+   * stop nearest is the one shown. Where the choice is explicit and the model has Persistent (`pull`), the stops passed
+   * are only shown until the pointer is let go, which picks the last one shown; past the track's last stop the knob stays
+   * there and the pull is towards Persistent, which keyboard and wheel never reach: PULL.distance pixels past it the head
+   * says KEEP_WORDS, and let go after PULL.ms of that Persistent is picked; back within PULL.retreat of the distance the
+   * hold starts again. Elsewhere (`pull` false, as on Codex's default slider) each stop passed is picked at once. A press
+   * on the knob let go without a move confirms the stop in use, which closes the popup on Codex's (`confirm`). Escape,
+   * the page losing the focus or going out of sight, or the pointer taken away cancel a drag: what was only shown goes.
+   * Over the slider each WHEEL_NOTCH pixels of the wheel go one stop, picked at once.
+   *   pickerDrag(track, { doc, win, persistent, at, on, pull, start, show(i), pick(i), pickPersistent(), confirm(),
+   *     hold(state), end() }) -> { dragging() }
+   * `track` holds the stops (.cx-effort-stop or .home-effort-stop, in order) and the fill; `persistent` is Persistent's
+   * button or null; `at` the stop in use, `on` whether Persistent is. show(i) draws stop i as the one shown, show(null)
+   * the one in use again; hold(state) is null, 'holding' or 'ready'; end() once the pointer is let go.
+   */
+  const PULL = Object.freeze({ distance: 80, retreat: 7, ms: 1000, unlock: 15 });
+  const DRAG_SLOP = 4;
+  const WHEEL_NOTCH = 30;
+  const WHEEL_GAP_MS = 160;
+  const KEEP_WORDS = 'Keep holding to enable';
+  /* Where `x` falls among the stops' centres `c` (left to right): 0 at the first, c.length - 1 at the last, a fraction
+     between two, as Codex's slider reads it. */
+  function stopAt(c, x) {
+    const list = Array.isArray(c) ? c : [];
+    if (!list.length) return 0;
+    const n = list.findIndex((v) => v >= x);
+    if (n < 0) return list.length - 1;
+    if (n === 0) return 0;
+    const a = list[n - 1];
+    return n - 1 + Math.max(0, Math.min(1, (x - a) / ((list[n] - a) || 1)));
+  }
+  /* The wheel's turn of an event as Codex's slider takes it: the larger of its two, up as right, lines as WHEEL_NOTCH
+     pixels each. */
+  const wheelTurn = (e) => {
+    let t = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : -e.deltaY;
+    if (e.webkitDirectionInvertedFromDevice === true) t *= -1;
+    return e.deltaMode === 0 ? t : WHEEL_NOTCH * Math.sign(t);
+  };
+  /*
+   * The model button while Codex has not listed its models, as Codex's composer has it: while they load the button is
+   * off, busy and named MODEL_STATE_WORDS.loading, a shimmering bar in place of its words, its hover the same words;
+   * once they could not be listed it is "Retry loading models", its hover "Could not load models", and a click asks
+   * for them again. modelPillState(btn, state, { icon }) draws `state` ('loading', 'failed' or 'ready', which takes
+   * back what the other two put on it) and returns whether the button is its own (not 'ready'); `icon` is an element
+   * kept before the words, the icon a narrow page shows alone, and `words` a class the bar and the words take too, as
+   * the page's own words have it.
+   */
+  const MODEL_STATE_WORDS = Object.freeze({ loading: 'Loading model…', unavailable: 'Could not load models', retry: 'Retry loading models' });
+  function modelPillState(btn, state, { icon = null, words = '' } = {}) {
+    if (!btn) return false;
+    const doc = btn.ownerDocument;
+    const was = btn.dataset.cxModelState || '';
+    if (state !== 'loading' && state !== 'failed') {
+      if (was) {
+        delete btn.dataset.cxModelState;
+        btn.removeAttribute('aria-busy');
+        btn.removeAttribute('aria-disabled');
+        if (btn.getAttribute('aria-label') === MODEL_STATE_WORDS.loading) btn.removeAttribute('aria-label');
+      }
+      return false;
+    }
+    btn.dataset.cxModelState = state;
+    const kids = icon ? [icon] : [];
+    if (state === 'loading') {
+      btn.setAttribute('aria-busy', 'true');
+      btn.setAttribute('aria-disabled', 'true');
+      btn.setAttribute('aria-label', MODEL_STATE_WORDS.loading);
+      kids.push(tagged(doc, 'span', `cx-model-shimmer${words ? ` ${words}` : ''}`));
+    } else {
+      btn.removeAttribute('aria-busy');
+      btn.removeAttribute('aria-disabled');
+      btn.removeAttribute('aria-label');
+      kids.push(tagged(doc, 'span', `cx-model-retry${words ? ` ${words}` : ''}`, MODEL_STATE_WORDS.retry));
+    }
+    btn.replaceChildren(...kids);
+    return true;
+  }
+  /*
+   * The speed control at the left of the slider's head, as Codex's where the sign-in has speeds for the model in use
+   * ({ tiers: [{ id, name, description }], selected }, null for standard speed): with one fast speed (speedKind 'fast')
+   * a switch, a bolt drawn hollow while off and filled while on, named "Enable fast mode" or "Enable standard mode",
+   * described as costing more, its hover "1.5x speed" and "More usage"; with others a button named "Speed Standard" (or
+   * the speed in use) that opens a menu over it of Standard and each speed with its line, the one in use checked. A pick
+   * leaves the popup open. speedControl(doc, { speeds, set(tier), tip(el, lines), win }) -> element or null.
+   */
+  const SPEED_WORDS = Object.freeze({ off: 'Enable fast mode', on: 'Enable standard mode', more: 'More usage', times: '1.5x speed', speed: 'Speed', standard: 'Standard', standardLine: 'Default speed' });
+  const BOLT_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8.3375 1.7125c0.7-0.7 1.9125-0.0375 1.675 0.95l-0.6875 2.8375h3.275c0.975 0 1.5 1.1375 0.875 1.8875l-5.75 6.825c-0.6875 0.8125-1.9875 0.15-1.7375-0.875l0.6875-2.8375h-3.2625c-0.9875 0-1.5125-1.1375-0.8875-1.8875l5.75-6.825 0.0625-0.075zM3.325 9.2875c-0.05 0.0625 0 0.1625 0.0875 0.1625h3.6125c0.5 0 0.8625 0.475 0.75 0.9625l-0.7125 2.9625 5.6125-6.6625c0.05-0.0625 0-0.1625-0.075-0.1625h-3.625c-0.5 0-0.8625-0.475-0.75-0.9625l0.7125-2.9625-5.6125 6.6625z" fill="currentColor"/></svg>';
+  const BOLT_FILLED = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8.3375 1.7125c0.7-0.6875 1.9125-0.0375 1.675 0.95l-0.6875 2.8375h3.2625c0.9875 0 1.5125 1.1375 0.8875 1.8875l-5.75 6.825c-0.6875 0.8125-1.9875 0.15-1.7375-0.875l0.6875-2.8375h-3.275c-0.975 0-1.5-1.1375-0.875-1.8875l5.75-6.825 0.0625-0.075z" fill="currentColor"/></svg>';
+  /* What kind of speed a tier is, as Codex tells them: 'fast' (priority, fast), 'ultrafast', or '' for another. */
+  function speedKind(t) {
+    const id = String((t && t.id) || '').toLowerCase();
+    const name = String((t && t.name) || '').trim().toLowerCase();
+    if (id === 'priority' || id === 'fast' || name === 'fast' || name === 'priority') return 'fast';
+    if (id === 'ultrafast' || name === 'ultrafast') return 'ultrafast';
+    return '';
+  }
+  /* The control the speeds call for: 'switch' (one fast speed), 'menu' (any other), or '' (none). */
+  function speedShape(speeds) {
+    const tiers = speeds && Array.isArray(speeds.tiers) ? speeds.tiers.filter((t) => t && t.id) : [];
+    if (!tiers.length) return '';
+    return tiers.some((t) => speedKind(t) !== 'fast') ? 'menu' : 'switch';
+  }
+  function speedControl(doc, { speeds = null, set = () => {}, tip = null, win = doc && doc.defaultView } = {}) {
+    const shape = speedShape(speeds);
+    if (!shape) return null;
+    const tiers = speeds.tiers.filter((t) => t && t.id);
+    const selected = speeds.selected || null;
+    const on = !!selected && tiers.some((t) => t.id === selected);
+    const b = tagged(doc, shape === 'switch' ? 'button' : 'button', 'cx-mp-speed');
+    b.type = 'button';
+    const face = tagged(doc, 'span', 'cx-mp-speed-in');
+    face.innerHTML = on ? BOLT_FILLED : BOLT_MARK;
+    b.dataset.on = on ? 'true' : 'false';
+    if (shape === 'switch') {
+      const fast = tiers[0];
+      b.setAttribute('role', 'menuitemcheckbox');
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.setAttribute('aria-label', on ? SPEED_WORDS.on : SPEED_WORDS.off);
+      const said = tagged(doc, 'span', 'cx-mp-said', ` ${SPEED_WORDS.more}`);
+      said.id = `cx-mp-speed-${++saidSeq}`;
+      b.setAttribute('aria-describedby', said.id);
+      b.append(said, face);
+      if (typeof tip === 'function') tip(b, [SPEED_WORDS.times, SPEED_WORDS.more]);
+      b.addEventListener('click', (e) => { e.stopPropagation(); set(on ? null : fast.id); });
+      return b;
+    }
+    const now = on ? tiers.find((t) => t.id === selected) : null;
+    b.setAttribute('role', 'menuitem');
+    b.setAttribute('aria-label', `${SPEED_WORDS.speed} ${now ? now.name || now.id : SPEED_WORDS.standard}`);
+    b.setAttribute('aria-haspopup', 'menu');
+    b.setAttribute('aria-expanded', 'false');
+    b.append(face);
+    let menu = null;
+    const close = (refocus) => {
+      if (!menu) return;
+      menu.remove();
+      menu = null;
+      SPEED_MENUS.delete(entry);
+      b.setAttribute('aria-expanded', 'false');
+      if (refocus) b.focus();
+    };
+    const entry = { close, holds: (e) => !!menu && menu.contains(e) };
+    const open = () => {
+      if (menu) { close(false); return; }
+      menu = tagged(doc, 'div', 'cx-mp-speeds');
+      menu.setAttribute('role', 'menu');
+      menu.tabIndex = -1;
+      const rows = [{ id: null, name: SPEED_WORDS.standard, line: SPEED_WORDS.standardLine }, ...tiers.map((t) => ({ id: t.id, name: t.name || t.id, line: t.description || '' }))];
+      for (const r of rows) {
+        const row = tagged(doc, 'button', 'cx-mp-row cx-mp-speed-row');
+        row.type = 'button';
+        row.setAttribute('role', 'menuitemradio');
+        const checked = (r.id || null) === (on ? selected : null);
+        row.setAttribute('aria-checked', checked ? 'true' : 'false');
+        const words = tagged(doc, 'span', 'cx-mp-row-words');
+        words.append(tagged(doc, 'span', 'cx-mp-row-name', r.name));
+        if (r.line) words.append(tagged(doc, 'span', 'cx-mp-row-line', r.line));
+        row.append(words);
+        if (checked) { const c = tagged(doc, 'span', 'cx-mp-check'); c.innerHTML = CHECK_IMAGE; row.append(c); }
+        row.addEventListener('click', (e) => { e.stopPropagation(); close(true); set(r.id); });
+        row.addEventListener('mousemove', () => { if (doc.activeElement !== row) row.focus({ preventScroll: true }); });
+        menu.append(row);
+      }
+      /* Clicks in it are the popup's own, not one outside it that closes the popup. */
+      for (const t of ['mousedown', 'pointerdown']) menu.addEventListener(t, (e) => e.stopPropagation());
+      menu.addEventListener('keydown', (e) => {
+        const list = [...menu.querySelectorAll('.cx-mp-row')];
+        const i = list.indexOf(doc.activeElement);
+        const next = pickerStep(i, list.length, e.key, { shift: e.shiftKey, ends: true });
+        if (e.key === 'Escape' || e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); close(true); return; }
+        if (next >= 0) { e.preventDefault(); e.stopPropagation(); list[next].focus({ preventScroll: true }); }
+      });
+      (doc.body || b.parentNode).append(menu);
+      /* Over the button, from its left, 4px off it, as Codex's. */
+      const a = b.getBoundingClientRect();
+      const h = menu.offsetHeight;
+      menu.style.left = `${Math.max(PICKER_EDGE, Math.round(a.left + 1))}px`;
+      menu.style.top = `${Math.max(PICKER_EDGE, Math.round(a.top - 5 - h))}px`;
+      b.setAttribute('aria-expanded', 'true');
+      SPEED_MENUS.add(entry);
+      menusHeard(win, doc);
+      const first = menu.querySelector('[aria-checked="true"]') || menu.querySelector('.cx-mp-row');
+      if (first) first.focus({ preventScroll: true });
+    };
+    b.addEventListener('click', (e) => { e.stopPropagation(); open(); });
+    b.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); if (!menu) open(); } });
+    b.closeMenu = () => close(false);
+    return b;
+  }
+  /* The speed menus open: Escape while the focus is in one closes it alone, before the popup hears it; the page losing
+     the focus closes them. Heard once a page. */
+  const SPEED_MENUS = new Set();
+  const menusHeardBy = new WeakSet();
+  function menusHeard(win, doc) {
+    if (!win || typeof win.addEventListener !== 'function' || menusHeardBy.has(win)) return;
+    menusHeardBy.add(win);
+    win.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const m = [...SPEED_MENUS].find((x) => x.holds(doc.activeElement));
+      if (!m) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      m.close(true);
+    }, true);
+    win.addEventListener('blur', () => { for (const m of [...SPEED_MENUS]) m.close(false); });
+  }
+  /* The drags under way, cancelled by Escape, the page losing the focus or going out of sight: heard once a page. */
+  const DRAGS = new Set();
+  const heard = new WeakSet();
+  function dragsHeard(win, doc) {
+    if (!win || typeof win.addEventListener !== 'function' || heard.has(win)) return;
+    heard.add(win);
+    const all = () => { for (const fn of [...DRAGS]) fn(); };
+    win.addEventListener('keydown', (e) => { if (e.key === 'Escape') all(); }, true);
+    win.addEventListener('blur', all);
+    if (doc && typeof doc.addEventListener === 'function') doc.addEventListener('visibilitychange', () => { if (doc.hidden) all(); });
+  }
+  function pickerDrag(track, { doc = track.ownerDocument, win = doc && doc.defaultView, persistent = null, at = 0, on = false, pull = false,
+    start = () => {}, show = () => {}, pick = () => {}, pickPersistent = () => {}, confirm = () => {}, hold = () => {}, end = () => {} } = {}) {
+    const stops = () => [...track.querySelectorAll('.cx-effort-stop, .home-effort-stop')];
+    const centre = (e) => { const b = e.getBoundingClientRect(); return b.left + b.width / 2; };
+    const now = () => (win && win.performance && typeof win.performance.now === 'function' ? win.performance.now() : Date.now());
+    const fillEl = () => track.querySelector('.cx-effort-fill, .home-effort-fill');
+    const row = track.parentNode && track.parentNode.classList && (track.parentNode.classList.contains('cx-effort-row') || track.parentNode.classList.contains('home-effort-row')) ? track.parentNode : null;
+    let d = null;
+    /* A click the pointer already handled. */
+    let swallow = false;
+    let wheel = { sum: 0, at: 0 };
+    /* The knob drawn at `o` stops along the track, its fill with it, the stops before it on the fill. */
+    function place(o) {
+      const list = stops();
+      const n = list.length;
+      const f = n > 1 ? Math.max(0, Math.min(1, o / (n - 1))) : 0.5;
+      if (d && d.knob) d.knob.style.left = stopPlace(f);
+      const fill = fillEl();
+      if (fill) fill.style.width = n > 1 ? stopPlace(f) : '100%';
+      list.forEach((s, i) => { if (s !== (d && d.knob)) s.classList.toggle('filled', i < Math.round(o)); });
+    }
+    function setHold(state) {
+      if (!d || d.holding === state) return;
+      d.holding = state;
+      if (row) { row.classList.toggle('holding', state === 'holding'); row.classList.toggle('held', state === 'ready'); }
+      hold(state);
+    }
+    function pulling(on2) {
+      if (!d || d.pulling === on2) return;
+      d.pulling = on2;
+      if (row) row.classList.toggle('pulling', on2);
+    }
+    function stopHold() {
+      if (d && d.timer !== null && win && typeof win.clearTimeout === 'function') win.clearTimeout(d.timer);
+      if (d) { d.timer = null; d.since = null; }
+      setHold(null);
+    }
+    /* The drag over: what was only shown goes when it was cancelled; end() lets the page draw again. */
+    function finish(cancel) {
+      if (!d) return;
+      const was = d;
+      stopHold();
+      pulling(false);
+      track.removeAttribute('data-dragging');
+      track.removeAttribute('data-pointer-down');
+      d = null;
+      DRAGS.delete(cancelled);
+      if (was.captured && typeof track.releasePointerCapture === 'function') { try { track.releasePointerCapture(was.id); } catch (_) { /* gone */ } }
+      if (cancel && pull) show(null);
+      end();
+    }
+    const cancelled = () => { if (d) finish(true); };
+    track.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || (e.pointerType === 'touch' && e.isPrimary === false) || d) return;
+      const list = stops();
+      const n = list.length;
+      if (!n) return;
+      const onPersistent = !!persistent && persistent.contains(e.target);
+      /* Persistent's button, not in use, is its own click. */
+      if (onPersistent && !on) return;
+      start();
+      const c = list.map(centre);
+      const grabbed = onPersistent || (!on && e.target === list[at]);
+      let from = on ? n : at;
+      let cur = from;
+      let grab = onPersistent ? centre(persistent) : c[Math.min(from, n - 1)];
+      let knob = on ? null : list[at];
+      if (!grabbed) {
+        cur = Math.round(stopAt(c, e.clientX));
+        grab = c[cur];
+        if (!knob) { knob = list[cur]; knob.classList.add('current'); if (persistent) persistent.classList.remove('current'); }
+        if (cur !== from) { if (pull) show(cur); else { pick(cur); from = cur; } }
+      }
+      d = { id: e.pointerId, x0: e.clientX, grab, from, cur, moved: false, grabbed, onPersistent, knob, holding: null, pulling: false, timer: null, since: null, captured: false };
+      DRAGS.add(cancelled);
+      track.setAttribute('data-pointer-down', 'true');
+      if (typeof track.setPointerCapture === 'function') { try { track.setPointerCapture(e.pointerId); d.captured = true; } catch (_) { d.captured = false; } }
+      if (!grabbed) place(cur);
+      e.preventDefault();
+    });
+    track.addEventListener('pointermove', (e) => {
+      if (!d || e.pointerId !== d.id || !e.buttons) return;
+      const dx = e.clientX - d.x0;
+      if (Math.abs(dx) > DRAG_SLOP) d.moved = true;
+      const list = stops();
+      const n = list.length;
+      const c = list.map(centre);
+      /* From Persistent the knob leaves it only past PULL.unlock, back onto the track. */
+      if (d.from === n) {
+        if (dx > -PULL.unlock) return;
+        if (!d.knob) { d.knob = list[n - 1]; d.knob.classList.add('current'); if (persistent) persistent.classList.remove('current'); }
+      }
+      if (d.moved) track.setAttribute('data-dragging', 'true');
+      const pos = d.grab + dx;
+      let o = stopAt(c, pos);
+      if (pull && d.from !== n) {
+        const past = pos - c[n - 1];
+        pulling(past > 0);
+        if (past <= PULL.distance - PULL.retreat) stopHold();
+        else if (past >= PULL.distance && d.since === null) {
+          d.since = now();
+          setHold('holding');
+          if (win && typeof win.setTimeout === 'function') d.timer = win.setTimeout(() => { if (d) { d.timer = null; setHold('ready'); } }, PULL.ms);
+        }
+        o = Math.min(o, n - 1);
+      }
+      if (d.knob) place(o);
+      const i = Math.max(0, Math.min(n - 1, Math.round(o)));
+      if (i !== d.cur) { d.cur = i; if (pull) show(i); else pick(i); }
+    });
+    track.addEventListener('pointerup', (e) => {
+      if (!d || e.pointerId !== d.id) return;
+      const was = d;
+      const held = was.since !== null && now() - was.since >= PULL.ms;
+      /* The click that follows is the pointer's, handled here; one on Persistent in use, let go without a move, is
+         Persistent's own (back to the effort it came from). */
+      swallow = !(was.onPersistent && !was.moved);
+      if (win && typeof win.setTimeout === 'function') win.setTimeout(() => { swallow = false; }, 0);
+      if (held) pickPersistent();
+      else if (pull && was.cur !== was.from) pick(was.cur);
+      else if (!was.moved && was.grabbed && !was.onPersistent) confirm();
+      finish(false);
+    });
+    track.addEventListener('pointercancel', cancelled);
+    track.addEventListener('lostpointercapture', () => { if (d) cancelled(); });
+    track.addEventListener('click', (e) => { if (!swallow) return; swallow = false; e.stopPropagation(); e.preventDefault(); }, true);
+    dragsHeard(win, doc);
+    /* The wheel: a stop per notch, picked at once, never Persistent. */
+    track.addEventListener('wheel', (e) => {
+      if (e.ctrlKey) return;
+      const n = stops().length;
+      if (n < 2 && !on) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const t = wheelTurn(e);
+      if (!t) return;
+      const stamp = typeof e.timeStamp === 'number' ? e.timeStamp : now();
+      if (stamp - wheel.at > WHEEL_GAP_MS || Math.sign(t) !== Math.sign(wheel.sum)) wheel.sum = 0;
+      wheel.at = stamp;
+      wheel.sum += t;
+      if (Math.abs(wheel.sum) < WHEEL_NOTCH) return;
+      const step = Math.sign(wheel.sum);
+      wheel.sum -= WHEEL_NOTCH * step;
+      const from = on ? n : at;
+      const i = Math.max(0, Math.min(n - 1, from + step));
+      if (i === from || (on && step > 0)) { wheel.sum = 0; return; }
+      at = i;
+      on = false;
+      pick(i);
+    }, { passive: false });
+    return { dragging: () => !!d };
   }
 
   /* ---------- the page ---------- */
@@ -913,25 +1404,44 @@
     /* ---- the hover boxes drawn in place of a native tooltip ---- */
     let tipBox = null;
     let tipTimer = 0;
-    function hideTip() { clearTimeout(tipTimer); if (tipBox) { tipBox.remove(); tipBox = null; } }
+    let tipFor = null;
+    let tipSeq = 0;
+    function hideTip() {
+      clearTimeout(tipTimer);
+      if (tipBox) { tipBox.remove(); tipBox = null; }
+      if (tipFor && tipFor.getAttribute('aria-describedby') === tipFor.dataset.cxTipId) tipFor.removeAttribute('aria-describedby');
+      tipFor = null;
+    }
+    /* The box over `target`, which it describes while it shows, as Codex's tooltips do. */
+    function showTip(target, lines) {
+      hideTip();
+      /* A control drawn again meanwhile, as the effort box is after a pick, has no tip. */
+      if (!target.isConnected) return;
+      const words = typeof lines === 'function' ? lines() : lines;
+      if (!words || !words.length) return;
+      tipBox = el('div', 'cx-tip');
+      tipBox.setAttribute('role', 'tooltip');
+      tipBox.id = `cx-tip-${++tipSeq}`;
+      words.forEach((w, i) => tipBox.append(el('div', i ? 'cx-tip-sub' : 'cx-tip-main', w)));
+      place(tipBox, target, { right: false, above: true });
+      if (!target.hasAttribute('aria-describedby')) { target.dataset.cxTipId = tipBox.id; target.setAttribute('aria-describedby', tipBox.id); }
+      tipFor = target;
+    }
     function tip(target, lines) {
       target.removeAttribute('title');
       target.addEventListener('mouseenter', () => {
         clearTimeout(tipTimer);
-        tipTimer = setTimeout(() => {
-          hideTip();
-          /* A control drawn again meanwhile, as the effort box is after a pick, has no tip. */
-          if (!target.isConnected) return;
-          const words = typeof lines === 'function' ? lines() : lines;
-          if (!words || !words.length) return;
-          tipBox = el('div', 'cx-tip');
-          tipBox.setAttribute('role', 'tooltip');
-          words.forEach((w, i) => tipBox.append(el('div', i ? 'cx-tip-sub' : 'cx-tip-main', w)));
-          place(tipBox, target, { right: false, above: true });
-        }, 300);
+        tipTimer = setTimeout(() => showTip(target, lines), 300);
       });
       target.addEventListener('mouseleave', hideTip);
       target.addEventListener('mousedown', hideTip);
+      /* The focus come from the keys shows it at once, as Codex's: back on the pill after its popup closes, among others. */
+      target.addEventListener('focus', () => {
+        let keys = false;
+        try { keys = target.matches(':focus-visible'); } catch (_) { keys = false; }
+        if (keys) showTip(target, lines);
+      });
+      target.addEventListener('blur', () => { if (tipFor === target) hideTip(); });
     }
 
     /* ---- the header ---- */
@@ -1137,8 +1647,32 @@
       const cls = busy ? 'codicon codicon-loading codicon-modifier-spin' : 'codicon codicon-history';
       if (ic && ic.className !== cls) ic.className = cls;
     }
+    /* Where Codex's models are, for the pill (modelPillState): 'loading' until the host tells the page the list
+       ('models') and again from a retry until it tells it again, 'failed' while it could not list them. */
+    let modelsState = 'loading';
+    window.addEventListener('message', (ev) => {
+      const m = ev && ev.data;
+      /* A list without a Codex model: Codex could not list them (the host lists every agent's models, one that fails
+         listing none). */
+      if (m && m.type === 'models') modelsState = Array.isArray(m.models) && m.models.length ? 'ready' : 'failed';
+    });
+    const pillIcon = () => { const ico = icon('dashboard'); ico.classList.add('cx-model-ico'); return ico; };
+    /* The pill while the models load or could not be listed is its own: a click on it does nothing or asks again. */
+    if ($('model')) {
+      $('model').addEventListener('click', (e) => {
+        if (modelsState === 'ready') return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (modelsState !== 'failed') return;
+        hideTip();
+        modelsState = 'loading';
+        modelPillState($('model'), 'loading', { icon: pillIcon() });
+        api.postMessage({ type: 'reloadModels' });
+      }, true);
+    }
     /* The model pill: "5.5 Medium" after Codex's composer. `known` is the model of the list the pill names. */
     function paintModel(btn, { current = '', known = null, effort = null, loading = false } = {}) {
+      if (modelPillState(btn, modelsState, { icon: pillIcon() })) return;
       if (loading || !current) return;
       if (pendingReset && current === `codex/${pendingReset.model}`) followReset(effort);
       const w = modelWords(current, known, effort && effort.value);
@@ -1156,6 +1690,8 @@
     }
     /* The model pill's hover, as Codex's: "Select model", or "Select effort" while the choice is explicit, and its key. */
     const modelTip = () => {
+      if (modelsState === 'loading') return [MODEL_STATE_WORDS.loading];
+      if (modelsState === 'failed') return [MODEL_STATE_WORDS.unavailable];
       const s = sliderOf({ set: defaults.set, names: defaults.names, model: modelNow(), effort: pillEffort, picked: picked === true });
       return modelHover(s.kind !== 'default' || !defaults.set.length);
     };
@@ -1201,11 +1737,11 @@
     function paintModels(m) {
       if (!shell) return false;
       listedModels = m || {};
-      const { list = [], error = '', current = '', speed = [] } = listedModels;
+      const { list = [], error = '', current = '' } = listedModels;
       const s = sliderOf({ set: defaults.set, names: defaults.names, model: current, effort: pillEffort, picked: picked === true });
       const rows = pickerRows({ models: list, model: current, effort: pillEffort, set: defaults.set, explicit: s.kind !== 'default' });
-      const extra = Array.isArray(speed) && speed.length ? [el('div', 'cx-mp-heading', PICKER_WORDS.speed), ...speed] : [];
-      shell.fill(rows, { pick: pickModelRow, extra, error: String(error || ''), retry: () => api.postMessage({ type: 'reloadModels' }) });
+      /* The speeds are the head's (speedControl), not rows of the list, as on Codex's. */
+      shell.fill(rows, { pick: pickModelRow, error: String(error || ''), retry: () => api.postMessage({ type: 'reloadModels' }) });
       return true;
     }
     /* Called once chat.js has shown #modelMenu and drawn it: the popup opens on the slider over the pill, without the
@@ -1270,8 +1806,23 @@
     /* The effort in the model popup as Codex's slider (sliderOf): the effort's name with the model under it and one stop
        per effort, or, on Codex's default slider, the pair in one line ("5.6 Sol Light") and a stop per pair of the set;
        Reset to default in the corner while the choice is explicit. */
+    /* The speeds of the conversation's model as the host last told the page ('codexSpeeds', which the composer's part
+       hears too), for the head's speed control (speedControl): null without any. */
+    let speedsNow = null;
+    window.addEventListener('message', (ev) => {
+      const m = ev && ev.data;
+      if (!m || m.type !== 'codexSpeeds') return;
+      const tiers = m.available === true && Array.isArray(m.tiers) ? m.tiers.filter((t) => t && typeof t.id === 'string' && t.id).slice(0, 8)
+        .map((t) => ({ id: t.id.slice(0, 80), name: String(t.name || t.id).slice(0, 80), description: String(t.description || '').slice(0, 200) })) : [];
+      speedsNow = tiers.length ? { tiers, selected: typeof m.selected === 'string' && m.selected ? m.selected.slice(0, 80) : null } : null;
+      if (menuEl && !menuEl.hidden && lastEffort && typeof deps.repaintModel === 'function') deps.repaintModel();
+    });
+    /* The slider's drag under way (pickerDrag): the box is drawn again once it is let go. */
+    let effortDrag = null;
+    let effortHeld = false;
     function paintEffort(box, e, modelName) {
       if (!e || !Array.isArray(e.values) || !e.values.length) return false;
+      if (effortDrag && effortDrag.dragging()) { effortHeld = true; lastEffort = e; return true; }
       if (shell && box.parentNode !== shell.simple) shell.simple.append(box);
       lastEffort = e;
       const current = slugOf(modelNow());
@@ -1289,22 +1840,36 @@
       /* The head is the "Select model" button, as on Codex's popup (pickerHead): on the default slider the pair in one
          line, else the effort's name over the model. */
       const pair = s.kind === 'default';
-      const { top, toggle } = pickerHead(document, {
-        pair,
-        effort: { text: effortName(e.value), cls: pair ? `cx-effort-pair-effort${max ? ' cx-max' : ''}` : `cx-effort-name${apart.on ? ' cx-orbit' : max ? ' cx-max' : ''}` },
-        model: pair ? shortName(defaults.names[current] || current) : modelName || '',
-        usage: !pair && usage.shows(current, e.value),
-        reset: resetButton(e),
-      });
-      toggle.addEventListener('click', (c) => { c.stopPropagation(); hideTip(); if (shell) shell.flip('advanced', { keyboard: c.detail === 0 }); });
+      /* The head for `value` (the effort in use, or one the pointer drags over), Persistent's words while it is held. */
+      const reset = resetButton(e);
+      /* The speed control, lit in the colour of the effort in use, as Codex's: Ultra's purple, Persistent's. */
+      let speedEl = null;
+      const headSpeed = (tone) => {
+        if (speedEl && speedEl.closeMenu) speedEl.closeMenu();
+        speedEl = speedControl(document, { speeds: speedsNow, set: (tier) => api.postMessage({ type: 'codexSpeed', tier: tier || '' }), tip, win: window });
+        if (speedEl) speedEl.dataset.tone = tone;
+        return speedEl;
+      };
+      const headFor = ({ value = e.value, note = '', held = false } = {}) => {
+        const onP = value === 'persistent';
+        const mx = !onP && isMax(value);
+        const h = pickerHead(document, {
+          pair,
+          effort: { text: effortName(value), cls: pair ? `cx-effort-pair-effort${mx ? ' cx-max' : ''}` : `cx-effort-name${onP ? ' cx-orbit' : mx ? ' cx-max' : ''}${held ? ' cx-mp-hold' : ''}` },
+          model: pair ? shortName(defaults.names[current] || current) : modelName || '',
+          usage: !pair && !note && value === e.value && usage.shows(current, e.value),
+          note,
+          reset,
+          speed: headSpeed(onP ? 'orbit' : mx ? 'max' : ''),
+        });
+        h.toggle.addEventListener('click', (c) => { c.stopPropagation(); hideTip(); if (shell) shell.flip('advanced', { keyboard: c.detail === 0 }); });
+        return h;
+      };
+      let { top } = headFor();
       const track = el('div', `cx-effort-track${max ? ' max' : ''}`);
-      track.setAttribute('role', 'slider');
-      track.setAttribute('aria-valuemin', '1');
-      track.setAttribute('aria-valuemax', String(all));
       const place = apart.on ? all : at + 1;
-      track.setAttribute('aria-valuenow', String(place));
-      const said = s.kind === 'default' ? s.stops[at].name : `${modelName ? `${modelName} ` : ''}${effortName(e.value)}`;
-      track.setAttribute('aria-label', `${said}, ${place} of ${all}. Use Left and Right arrow keys to adjust power`);
+      /* The live line names the stop in use (powerSaid), on the default slider by its model. */
+      const said = powerSaid({ model: s.kind === 'default' ? shortName(defaults.names[s.stops[at].model] || s.stops[at].model) : modelName || '', effort: e.value, place, all });
       track.tabIndex = 0;
       const fill = el('span', 'cx-effort-fill');
       fill.style.width = n > 1 ? stopPlace(at / (n - 1)) : '100%';
@@ -1353,9 +1918,11 @@
       }
       /* Persistent's button: a click goes to Persistent, and again back to the effort it came from (persistentBack). */
       let row = track;
+      let persistentBtn = null;
       if (apart.persistent) {
         row = el('div', `cx-effort-row${apart.on ? ' orbit' : ''}`);
         const b = el('button', `cx-effort-persistent${apart.on ? ' current' : ''}`);
+        persistentBtn = b;
         b.type = 'button';
         b.setAttribute('role', 'menuitemcheckbox');
         b.setAttribute('aria-checked', apart.on ? 'true' : 'false');
@@ -1379,6 +1946,19 @@
         }
       }
       orbitWas = apart.on;
+      /* The pointer and the wheel (pickerDrag): on this model's slider while the choice is explicit, the stops passed are
+         shown in the head until let go and a pull past the last one holds towards Persistent; elsewhere each is picked. */
+      const redrawHead = (opts) => { const next = headFor(opts).top; if (top.parentNode) top.replaceWith(next); top = next; };
+      effortDrag = pickerDrag(track, {
+        doc: document, win: window, persistent: persistentBtn, at, on: apart.on, pull: !pair && !e.given && !!apart.persistent,
+        start: () => { if (usage.clear()) pickerHeadPlain(top); },
+        show: (i) => redrawHead({ value: i === null ? e.value : stops[i].effort }),
+        pick: (i) => pick(stops[i]),
+        pickPersistent: () => { persistentFrom = e.value; pick(apart.persistent); },
+        confirm: () => { closeModels(false); const input = $('input'); if (input) input.focus(); },
+        hold: (state) => redrawHead(state === 'holding' ? { value: 'persistent', note: KEEP_WORDS, held: true } : state === 'ready' ? { value: 'persistent' } : { value: stops[Math.max(0, n - 1)].effort }),
+        end: () => { if (effortHeld) { effortHeld = false; if (typeof deps.repaintModel === 'function') deps.repaintModel(); } },
+      });
       box.classList.add('cx-effort');
       /* The slider keeps the focus as the box is drawn again after a step, so that the arrow keys go on stepping, as on
          Codex's slider. */
@@ -1387,7 +1967,11 @@
       /* The slider in Codex's room round it: 6px over and under, 8px at its ends. */
       const slide = el('div', 'cx-mp-slide');
       slide.append(row);
-      box.replaceChildren(top, slide);
+      /* The box is part of the popup's group rather than one of its own. */
+      box.removeAttribute('role');
+      box.removeAttribute('aria-label');
+      if (shell) shell.slider(box, top, slide, { track, persistent: persistentBtn, words: said });
+      else box.replaceChildren(top, slide);
       if (focused) track.focus({ preventScroll: true });
       return true;
     }
@@ -1548,7 +2132,8 @@
     };
   }
 
-  return { PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, RESET_MARK,
+  return { PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE, RESET_MARK,
+    POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
     placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_OFF, ideSlashWords, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, SLASH_TITLES, slashTitle, create };
 }));
