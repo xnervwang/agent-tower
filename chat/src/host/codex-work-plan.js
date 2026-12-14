@@ -137,9 +137,12 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
  *   channels()           Codex's channels, for the opener
  *   open(fn), find, env, home   for tests: in place of localOpener's, python-runtime's findPython, the environment, and
  *                        <home>/.agent-tower
+ *   onTrusted()          optional: once the trust dialog or command finds the hooks trusted, by its yes or already;
+ *                        the trust was written by another app-server than those of the open conversations
+ *                        (codex-config-reload.js)
  */
 function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '', channels = () => [], open, find = runtime.findPython,
-  env = process.env, home, wanted = () => true } = {}) {
+  env = process.env, home, wanted = () => true, onTrusted = () => {} } = {}) {
   const subs = [];
   const say = (line) => log(`Codex work plan: ${line}`);
   const opener = open || localOpener({ channels, env, storage, home, log });
@@ -172,6 +175,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   const ask = (kind, text, ...rest) => (disposed ? Promise.resolve(undefined)
     : Promise.resolve(noticeTime[kind](vscode, text, ...rest)).catch(() => undefined));
   const tell = (text) => { ask('info', text); };
+  const trustedNow = () => {
+    const failed = (err) => say(`after the trust: ${msgOf(err)}`);
+    try { Promise.resolve(onTrusted()).catch(failed); } catch (err) { failed(err); }
+  };
   const sayOnce = (line) => { if (line !== lastSaid) { lastSaid = line; say(line); } };
   const cwds = () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath);
 
@@ -368,6 +375,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       note();
       if (!hooks.length) {
         if (command) tell('Every work plan hook in Codex is trusted already.');
+        trustedNow();
         return true;
       }
       const n = hooks.length, mod = hooks.filter((h) => h.trustStatus === 'modified').length;
@@ -394,6 +402,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       review = [];
       problems.trust = null;
       note();
+      trustedNow();
       return true;
     }
     ask('warning', 'The work plan hooks kept changing while you were asked, so none was trusted. Try again.');
