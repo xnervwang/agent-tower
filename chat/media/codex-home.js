@@ -232,7 +232,7 @@
       /* While Codex has not listed its models the button says so, as Codex's composer (codex-chrome.js modelPillState). */
       const state = modelState();
       modelBtn.hidden = !label && !state;
-      /* Codex's loading bar keeps its width while the row is short, the IDE context giving up its words first. */
+      /* Codex's loading bar takes its 144px while the row has them and gives them up as it has less (chat-sidebar.js). */
       if (fitOf(modelBtn)) fitOf(modelBtn).classList.toggle('home-fit-loading', state === 'loading');
       if (state) {
         /* Retry's arrows, which alone show where the row has no room for its words, as Codex's where the button is its
