@@ -19,8 +19,9 @@
  *                            plugins.<id>.enabled. An installed plugin that loads has the `mention` the message box sends
  *                            for it (the "+" menu's Plugins group)
  *   personalization(o)       <CODEX_HOME>/AGENTS.md and whether AGENTS.override.md overrides it, and Codex's memories:
- *                            the memories feature (experimentalFeature/list) and config.toml's memories table, read with
- *                            Codex's page's defaults; saveInstructions writes AGENTS.md, setMemories writes the two
+ *                            the memories feature (experimentalFeature/list, with no thread as Codex's page lists it) and
+ *                            config.toml's memories table, read with Codex's page's defaults; saveInstructions writes
+ *                            AGENTS.md, setMemories writes the two
  *                            switches as that page does, resetMemories sends memory/reset
  *   configFile(o)            <CODEX_HOME>/config.toml, which { create: true } makes empty when it is not there, as
  *                            Codex's "Open config.toml" does before it opens the file
@@ -249,11 +250,14 @@ function create(api) {
     return overridden(await s.request('config/batchWrite', { edits, filePath: null, expectedVersion: null, ...(reload ? { reloadUserConfig: true } : {}) }));
   }
 
-  async function features(s, threadId) {
+  /* With no thread, as Codex's page lists them: the memories switch writes the user's config.toml, which config/read
+     below reads too, and a conversation the app-server has not loaded (one started with no folder has no thread)
+     reads the same as any other. */
+  async function features(s) {
     const out = [];
     let cursor = null;
     for (let i = 0; i < MAX_PAGES; i++) {
-      const r = await s.request('experimentalFeature/list', { cursor, ...(threadId ? { threadId } : {}) });
+      const r = await s.request('experimentalFeature/list', { cursor });
       out.push(...((r && Array.isArray(r.data)) ? r.data : []));
       cursor = (r && r.nextCursor) || null;
       if (!cursor) break;
@@ -261,8 +265,8 @@ function create(api) {
     return out;
   }
 
-  async function memoriesOf(s, threadId) {
-    const [list, cfg, st] = await Promise.all([features(s, threadId).catch(() => null), s.request('config/read', { includeLayers: false }),
+  async function memoriesOf(s) {
+    const [list, cfg, st] = await Promise.all([features(s).catch(() => null), s.request('config/read', { includeLayers: false }),
       s.request('memory/status', {}).catch(() => null)]);
     const feature = Array.isArray(list) ? list.find((f) => f && f.name === MEMORY_FEATURE) : null;
     if (!feature) return { available: false };
@@ -362,14 +366,14 @@ function create(api) {
     },
 
     async personalization(o = {}) {
-      const { s, threadId } = await where(o);
+      const { s } = await where(o);
       const home = homeOf(s);
       const file = path.join(home, 'AGENTS.md');
       const over = path.join(home, 'AGENTS.override.md');
       const contents = readOr(file, null);
       return {
         instructions: { path: file, exists: contents !== null, contents: contents || '', hasOverride: !!String(readOr(over, '')).trim(), overridePath: over },
-        memories: await memoriesOf(s, threadId),
+        memories: await memoriesOf(s),
       };
     },
     async saveInstructions(o = {}) {
@@ -382,7 +386,7 @@ function create(api) {
     },
     /* { enabled?, fromToolAssisted? }: the two switches of Codex's memory settings, each written only when given. */
     async setMemories(o = {}) {
-      const { s, threadId, channel } = await where(o);
+      const { s, channel } = await where(o);
       if (typeof o.enabled === 'boolean') {
         await batch(s, [{ keyPath: `features.${MEMORY_FEATURE}`, value: o.enabled, mergeStrategy: 'upsert' }], { reload: false });
         await batch(s, [{ keyPath: 'memories.generate_memories', value: o.enabled, mergeStrategy: 'upsert' }, { keyPath: 'memories.use_memories', value: o.enabled, mergeStrategy: 'upsert' }]);
@@ -392,7 +396,7 @@ function create(api) {
           { keyPath: 'memories.no_memories_if_mcp_or_web_search', value: null, mergeStrategy: 'upsert' }]);
       }
       fire({ what: 'memories', channel });
-      return memoriesOf(s, threadId);
+      return memoriesOf(s);
     },
     /* Deletes the memories Codex keeps for the CODEX_HOME: for a caller holding the user's yes. */
     async resetMemories(o = {}) {

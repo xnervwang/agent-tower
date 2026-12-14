@@ -289,7 +289,8 @@
  *     personalization(o)       { instructions: { path, exists, contents, hasOverride, overridePath }, memories:
  *                              { available: false } | { available: true, enabled, featureEnabled, generate, use,
  *                              fromToolAssisted, consolidatedThreads, ready } }: <CODEX_HOME>/AGENTS.md and Codex's
- *                              memories, `available` false when this Codex has no memories feature
+ *                              memories, `available` false when this Codex has no memories feature. The feature is
+ *                              read with no thread, as Codex's page lists features, for a conversation as for the window
  *     saveInstructions({ contents, ...o })   { path }: writes <CODEX_HOME>/AGENTS.md
  *     setMemories({ enabled?, fromToolAssisted?, ...o })   the memories part after the change
  *     resetMemories(o)         {}: deletes every memory Codex keeps for the CODEX_HOME; only once the user said yes
