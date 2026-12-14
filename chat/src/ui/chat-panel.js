@@ -1622,7 +1622,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     return out;
   }
 
-  /* The editor item ({ kind, key }) the page showed as going with the message, if the editor still has it. */
+  /* The editor item ({ kind, key }) the page showed as going with the message, if the editor still has it, marked
+     `opened`: it goes by itself, not added by the user, and the engine says so to the agent its own way. */
   addContext(want, files) {
     if (!want || typeof want.key !== 'string' || !this.selection) return;
     let ctx = null;
@@ -1632,10 +1633,10 @@ ${hl}<script src="${media('kit.js')}"></script>
       let item = null;
       try { item = this.selection.current(); } catch (_) { item = null; }
       if (item && !files.some((x) => x.path === item.path && x.startLine === item.startLine && x.endLine === item.endLine && x.text !== undefined)) {
-        files.push({ path: item.path, name: item.name, text: item.text, startLine: item.startLine, endLine: item.endLine });
+        files.push({ path: item.path, name: item.name, text: item.text, startLine: item.startLine, endLine: item.endLine, opened: true });
       }
     } else if (want.kind === 'file' && ctx.file && ctx.file.key === want.key && !files.some((x) => x.path === ctx.file.path && x.text === undefined)) {
-      files.push({ path: ctx.file.path, name: ctx.file.name });
+      files.push({ path: ctx.file.path, name: ctx.file.name, opened: true });
     }
   }
 
