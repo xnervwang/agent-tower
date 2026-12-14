@@ -131,7 +131,7 @@ function create(api) {
         const before = staged.get(id);
         if (!before) throw new EngineError('unsupported', 'No rewind is staged for this conversation.');
         const open = api.open.get(id);
-        if (open && open.status !== 'idle') throw new Error('Stop the turn or wait for it to end before rewinding.');
+        if (open && open.status !== 'idle' && open.turnRunning !== false) throw new Error('Stop the turn or wait for it to end before rewinding.');
         const s = open ? open._server : await api.server();
         await s.request('thread/revert', { threadId: id, beforeTurnId: before });
         staged.delete(id);

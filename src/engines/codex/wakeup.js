@@ -239,7 +239,7 @@ function create(api) {
     const st = stateOf(dir, w);
     if (st.pausedMs || now() < nextOf(w, st)) return false;
     const r = runOf(c);
-    if (r.busy || c.status !== 'idle') return false;
+    if (r.busy || (c.status !== 'idle' && c.turnRunning !== false)) return false;
     const left = r.endMs + settleMs() - now();
     if (left > 0) { later(c, left); return false; }
     const release = claim(dir, c.id);

@@ -316,9 +316,11 @@ const innerTurn = (turn) => !!(turn && turn.rootTurnId && turn.id && String(turn
 
 /*
  * One mapper per conversation. `solicited(turnId)`, when given, says whether the conversation asked for the turn Codex
- * starts; one it did not ask for, such as the next turn of an active goal, is marked unsolicited.
+ * starts; one it did not ask for, such as the next turn of an active goal, is marked unsolicited. `userMessage(text)`,
+ * when given, hears each message of the user's that Codex reports in a turn, the one that began it as well as those
+ * sent into it, also from another client; the prompt of a review is not one.
  */
-function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = () => '', solicited = null } = {}) {
+function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = () => '', solicited = null, userMessage = null } = {}) {
   const tracker = native.createTracker();
   const streamed = new Set();
   /* Reasoning items whose summary is streaming, and those whose own text streamed as the reasoning for want of one. */
@@ -348,9 +350,10 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
     if (!item || !item.id) return;
     const id = String(item.id);
     switch (item.type) {
+      /* A message of questions for the user whose text only lists them is their row alone. */
       case 'agentMessage':
         if (item.phase) phases.set(id, String(item.phase));
-        if (phase === 'completed' && !streamed.has(id) && item.text) emit({ type: 'text', delta: String(item.text), at, ...phaseOf(item.phase) });
+        if (phase === 'completed' && !streamed.has(id) && item.text && !native.textListsQuestions(item)) emit({ type: 'text', delta: String(item.text), at, ...phaseOf(item.phase) });
         if (phase === 'completed') { streamed.delete(id); phases.delete(id); for (const ev of tracker.questions(item, at)) emit(ev); }
         return;
       case 'reasoning': {
@@ -382,9 +385,10 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
          for the review. Codex names the turn that asked for the review on that turn's items, so the turn running is
          the one that tells. */
       case 'userMessage':
-        if (phase === 'completed' && (innerTurns.has(turnId) || innerTurns.has(String(itemTurn || '')))) {
+        if (phase !== 'completed') return;
+        if (innerTurns.has(turnId) || innerTurns.has(String(itemTurn || ''))) {
           for (const ev of tracker.reviewPrompt(userInputOf(item.content).text, at)) emit(ev);
-        }
+        } else if (typeof userMessage === 'function') userMessage(userInputOf(item.content).text);
         return;
       case 'plan':
       case 'enteredReviewMode':
@@ -528,7 +532,7 @@ function historyEvents(thread) {
         break;
       }
       case 'agentMessage':
-        if (item.text) out.push({ type: 'text', delta: String(item.text), at, ...phaseOf(item.phase) });
+        if (item.text && !native.textListsQuestions(item)) out.push({ type: 'text', delta: String(item.text), at, ...phaseOf(item.phase) });
         out.push(...tracker.questions(item, at));
         break;
       case 'reasoning': {
