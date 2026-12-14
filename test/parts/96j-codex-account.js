@@ -165,9 +165,11 @@ module.exports = async ({ eq, tmp, root }) => {
       await notify('account/updated', { authMode: null, planType: null });
       eq(await changed, 'changed', 'account/updated tells the listeners');
       const out = engine.accountInfo('');
-      eq([rowsOf(out)[0], linksOf(out)], ['Sign-in: Not signed in', ['Sign in -> agentTower.chat.signIn']],
-        'account/updated without a sign-in shows it signed out at once, with the Sign in link');
-      const after = await settledTo('', (v) => barsOf(v).length === 0);
+      eq([rowsOf(out)[0], linksOf(out), barsOf(out)], ['Sign-in: Not signed in', ['Sign in -> agentTower.chat.signIn'], []],
+        'account/updated without a sign-in shows it signed out at once, with the Sign in link and none of the account\'s limits');
+      /* statusInfo() waits for the reading the notification started. */
+      await engine.statusInfo('');
+      const after = engine.accountInfo('');
       eq([reads(log, 'account/read'), rowsOf(after), barsOf(after)], [4, ['Sign-in: Not signed in'], []],
         'and reads the account again, which has no limits and no tokens now');
 
