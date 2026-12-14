@@ -1851,6 +1851,23 @@
       setText(entry, 'tailShown', entry.outTail, fold.tail);
     }
   }
+  /* The editor's problems in a getDiagnostics call's OUT box, a row each: line and column, severity, message, source
+     and code, after the file's path for a file other than the one asked about; the rows left out are counted. */
+  function showProblems(entry, problems) {
+    entry.outShown = null;
+    entry.outMore.hidden = true;
+    entry.outTail.hidden = true;
+    const rows = problems.rows.map((r) => {
+      if (r.file) return el('div', 'problem-file', inFolder(r.file));
+      const row = el('div', 'problem');
+      row.append(el('span', 'problem-at', `${r.line}:${r.column}`), el('span', `problem-sev sev-${r.severity.toLowerCase()}`, r.severity),
+        el('span', 'problem-msg', r.message));
+      if (r.source) row.append(el('span', 'problem-src', r.source));
+      return row;
+    });
+    if (problems.more) rows.push(el('div', 'problem-more', '…'));
+    entry.outPre.replaceChildren(...rows);
+  }
   /* Sets the text of `target` unless it is what was last set there through the entry's `key`, which spares
      comparing against or replacing a long text on every update. */
   function setText(entry, key, target, text) {
@@ -3222,7 +3239,9 @@
         /* A command Codex read as reading or searching files, an MCP call and a look at an image are named in Codex's
            words. */
         const viewed = O.viewedImage(AGENT, item.name, item.file);
-        const named = O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
+        /* Claude Code's call of the editor's problems is drawn as Claude Code's panel draws it (O.diagnosticsView). */
+        const problems = O.diagnosticsView(item);
+        const named = (problems && problems.head) || O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
         entry.name.textContent = asking ? 'Question' : named ? named.name : item.name;
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
         const said = inFolder((named ? named.summary : item.summary) || '');
@@ -3241,7 +3260,7 @@
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
         const result = item.result || '';
         const lines = result ? result.split('\n').length : 0;
-        const label = item.display && typeof item.display.summary === 'string' ? item.display.summary : '';
+        const label = problems && problems.label ? problems.label : item.display && typeof item.display.summary === 'string' ? item.display.summary : '';
         const change = item.change || null;
         const todos = Array.isArray(item.todos) ? item.todos : null;
         /* As in Claude Code, nothing follows a failed call's name; its red dot and its output show the failure. */
@@ -3293,7 +3312,8 @@
         /* Any other closed row gets its input and output once it is opened. */
         if (entry.open || prompt != null) {
           setText(entry, 'inShown', entry.inPre, prompt != null ? prompt : shownInput(entry, item.input));
-          showOutput(entry, result);
+          if (problems && problems.rows.length) showProblems(entry, problems);
+          else showOutput(entry, result);
         }
         if (item.child) {
           if (!entry.childC) { entry.childC = childBox(); entry.el.appendChild(entry.childC.box); }
