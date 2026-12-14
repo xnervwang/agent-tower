@@ -178,7 +178,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Test OpenCode Connection** | Reports how many models OpenCode lists, and how many of them are on Amazon Bedrock |
 | **Download OpenCode 2.4.1** | Downloads OpenCode 2.4.1 from OpenCode's GitHub releases |
 | **Set Amazon Bedrock API Key**, **Clear Amazon Bedrock API Key** | Stores a Bedrock API key for OpenCode in VS Code's secret storage, or removes it |
-| **Download Python for Work Plans** | Downloads Python from python.org for the work plans of OpenCode and Claude Code conversations |
+| **Download Python for Work Plans** | On Windows, downloads Python from python.org for the work plans of OpenCode and Claude Code conversations; on Linux and macOS, where python.org has no such build, says to install Python 3 |
 | **Look for Python Again for Work Plans** | Looks again for the Python that the work plans of OpenCode and Claude Code conversations run on, after you install one |
 | **Show MCP Servers** | Shows the output of `opencode mcp list` |
 | **Show Logs** | Opens the **Agent Tower Chat** output channel |
