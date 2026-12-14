@@ -18,9 +18,9 @@
  * Codex's bookkeeping give nothing, and what repeats every turn (the same warning, hooks that only add context) is
  * shown once or not at all.
  *
- * The same file holds the choices a Codex approval offers (commandChoicesOf) and, as a part of the engine
- * (src/engines/codex/features.js), keeps what an app-server warns about itself rather than about a conversation, such as
- * its configuration or a deprecated call, for Show Status.
+ * The same file holds the choices a Codex approval offers (commandChoicesOf) and the words of its card
+ * (permissionWords), and, as a part of the engine (src/engines/codex/features.js), keeps what an app-server warns about
+ * itself rather than about a conversation, such as its configuration or a deprecated call, for Show Status.
  */
 
 const TITLE_MAX = 160;
@@ -292,32 +292,120 @@ function createTracker() {
 }
 
 /*
- * The choices a command approval offers, in Codex's order, when Codex lists them or proposes a rule: each one's `id`
- * is what respondPermission() takes, `decision` the PermissionDecision it is closest to, and `answer` the decision
- * Codex is sent. A rule (an exec policy amendment, a network rule) is one Codex keeps in its own settings, so later
- * matching commands run without asking. Without either, null: the three decisions every engine has are all there is.
+ * The choices a command approval offers, in Codex's order: those Codex lists, or else the four it takes for every
+ * command with each rule it proposes between acceptForSession and decline. Each one's `id` is what respondPermission()
+ * takes, `decision` the PermissionDecision it is closest to, and `answer` the decision Codex is sent. A rule (an exec
+ * policy amendment, a network rule) is one Codex keeps in its own settings, so later matching commands run without
+ * asking. Null for nothing Codex can be answered with.
  */
 function commandChoicesOf(p) {
   if (!p || typeof p !== 'object') return null;
   const listed = Array.isArray(p.availableDecisions) && p.availableDecisions.length ? p.availableDecisions : null;
   const prefix = Array.isArray(p.proposedExecpolicyAmendment) && p.proposedExecpolicyAmendment.length ? p.proposedExecpolicyAmendment.map(String) : null;
   const rules = Array.isArray(p.proposedNetworkPolicyAmendments) ? p.proposedNetworkPolicyAmendments.filter((a) => a && a.host && a.action) : [];
-  if (!listed && !prefix && !rules.length) return null;
   const decisions = listed || ['accept', 'acceptForSession', ...(prefix ? [{ acceptWithExecpolicyAmendment: { execpolicy_amendment: prefix } }] : []),
     ...rules.map((r) => ({ applyNetworkPolicyAmendment: { network_policy_amendment: r } })), 'decline', 'cancel'];
+  /* "Always allow" names its host only when the card offers rules for more than one. */
+  const hosts = new Set(decisions.filter((d) => d && typeof d === 'object' && d.applyNetworkPolicyAmendment)
+    .map((d) => (d.applyNetworkPolicyAmendment.network_policy_amendment || {}).host));
   const out = [];
   for (const d of decisions) {
-    const c = choiceOf(d);
+    const c = choiceOf(d, hosts.size > 1);
     if (c && !out.some((x) => x.id === c.id)) out.push(c);
   }
   return out.length ? out : null;
 }
 
-/* The choices of a file change approval: Codex takes the same four answers for it as for a command, and lists none. */
+/* The choices of a file change approval: Codex takes the same four answers for it as for a command, and lists none.
+   Its acceptForSession is Codex's panel's Allow all edits. */
 function fileChoicesOf() {
   return ['accept', 'acceptForSession', 'decline', 'cancel'].map((d) => (d === 'acceptForSession'
-    ? { id: d, label: 'Yes, and allow changes to these files for the rest of the conversation', decision: 'allowSession', answer: d }
+    ? { id: d, label: 'Allow all edits', description: 'Allow this and future file edits in this conversation without asking again', decision: 'allowSession', answer: d }
     : choiceOf(d)));
+}
+
+/* The answers of a permissions request: Codex takes a grant for the turn or for the conversation, or none. */
+const PERMISSION_CHOICES = Object.freeze([
+  Object.freeze({ id: 'allowOnce', label: 'Allow once', decision: 'allowOnce' }),
+  Object.freeze({ id: 'allowSession', label: 'Allow this conversation', decision: 'allowSession' }),
+  Object.freeze({ id: 'deny', label: 'Deny', decision: 'deny' }),
+]);
+
+/* Who a card asks for: Codex, or the sub-agent the request came from, as Codex's panel names its child agent. */
+const actorOf = (from) => (from && String(from.title || '').trim()) || '';
+
+/* A list as English writes one: "a", "a and b", "a, b, and c". */
+function listWords(items) {
+  const list = items.filter(Boolean);
+  if (list.length < 3) return list.join(' and ');
+  return `${list.slice(0, -1).join(', ')}, and ${list[list.length - 1]}`;
+}
+
+/*
+ * What a permissions request (item/permissions/requestApproval) asks for, as Codex's panel reads it: connecting to the
+ * internet when it names network access, then the paths it would view and edit, only view, and only edit, each as a
+ * phrase ("view and edit the contents of /w/docs"). Codex writes a path as an entry with an access mode; the read and
+ * write lists it is replacing say the same.
+ */
+function permissionActionsOf(asked) {
+  const a = asked && typeof asked === 'object' ? asked : {};
+  const out = [];
+  if (a.network != null) out.push('connect to the internet');
+  const fsAsked = a.fileSystem && typeof a.fileSystem === 'object' ? a.fileSystem : null;
+  if (!fsAsked) return out;
+  const read = new Set();
+  const write = new Set();
+  for (const e of Array.isArray(fsAsked.entries) ? fsAsked.entries : []) {
+    const where = e && pathOfEntry(e.path);
+    if (!where) continue;
+    if (e.access === 'read') read.add(where);
+    else if (e.access === 'write') write.add(where);
+  }
+  for (const r of Array.isArray(fsAsked.read) ? fsAsked.read : []) if (r) read.add(String(r));
+  for (const w of Array.isArray(fsAsked.write) ? fsAsked.write : []) if (w) write.add(String(w));
+  const both = [...read].filter((x) => write.has(x));
+  const onlyRead = [...read].filter((x) => !write.has(x));
+  const onlyWrite = [...write].filter((x) => !read.has(x));
+  if (both.length) out.push(`view and edit the contents of ${listWords(both)}`);
+  if (onlyRead.length) out.push(`view the contents of ${listWords(onlyRead)}`);
+  if (onlyWrite.length) out.push(`edit the contents of ${listWords(onlyWrite)}`);
+  return out;
+}
+
+/* A file system entry's path as Codex's panel writes it: the path, the glob, or the special place by its name. */
+function pathOfEntry(p) {
+  if (!p || typeof p !== 'object') return '';
+  if (p.type === 'path') return String(p.path || '');
+  if (p.type === 'glob_pattern') return String(p.pattern || '');
+  if (p.type !== 'special' || !p.value) return '';
+  const v = p.value;
+  if (v.kind === 'root') return '/';
+  if (v.kind === 'minimal') return ':minimal';
+  if (v.kind === 'project_roots') return v.subpath == null ? ':project_roots' : `:project_roots/${v.subpath}`;
+  if (v.kind === 'tmpdir') return ':tmpdir';
+  if (v.kind === 'slash_tmp') return '/tmp';
+  if (v.kind === 'unknown') return v.subpath == null ? String(v.path || '') : `${v.path}/${v.subpath}`;
+  return '';
+}
+
+/*
+ * The words of an approval's card, as Codex's own panel words it, with "Codex" where that panel says "ChatGPT" (this
+ * page names the agent Codex throughout): `heading` the line that names the kind of request, and `title` the question
+ * it asks, naming the sub-agent `from` when the request is a sub-agent's. `kind` is 'command' ({ reason }), 'edit'
+ * ({ count } files), 'network' ({ destination }) or 'permissions' ({ actions }, from permissionActionsOf).
+ */
+function permissionWords(kind, facts = {}, from = null) {
+  const actor = actorOf(from);
+  const who = actor || 'Codex';
+  if (kind === 'command') {
+    const reason = String(facts.reason || '').trim();
+    return { heading: 'Terminal', title: reason || (actor ? `Do you want ${actor} to run this command?` : 'Allow Codex to run this command?') };
+  }
+  if (kind === 'edit') return { heading: 'Edit files', title: `Allow ${who} to edit ${facts.count === 1 ? 'the following file' : 'the following files'}?` };
+  if (kind === 'network') return { heading: 'Internet access', title: `Allow ${who} to connect to ${facts.destination}?` };
+  const actions = Array.isArray(facts.actions) ? facts.actions : [];
+  const networkOnly = actions.length === 1 && actions[0] === 'connect to the internet';
+  return { heading: networkOnly ? 'Internet access' : 'Permissions', title: `Allow ${who} to ${listWords(actions)}?` };
 }
 
 /* Bounds of a countdown Codex takes from an elicitation's _meta; outside them, or without one, it waits for the user. */
@@ -349,21 +437,30 @@ function questionWaitOf(method, p) {
     ...(meta.codex_approval_kind === 'mcp_tool_call' ? { approval: server && tool ? { tool: `mcp__${server}__${tool}` } : {} } : {}) };
 }
 
-function choiceOf(d) {
-  if (d === 'accept') return { id: 'accept', label: 'Yes', decision: 'allowOnce', answer: d };
-  if (d === 'acceptForSession') return { id: 'acceptForSession', label: 'Yes, and allow this for the rest of the conversation', decision: 'allowSession', answer: d };
-  if (d === 'decline') return { id: 'decline', label: 'No, and let Codex carry on', decision: 'deny', answer: d };
-  if (d === 'cancel') return { id: 'cancel', label: 'No, and stop the turn', decision: 'deny', answer: d };
+/*
+ * One answer of a command approval in the words of Codex's own panel: Allow once, Allow this conversation, Allow
+ * similar commands for a rule on a command's start and Always allow for a host, and Deny. Codex's panel has no answer
+ * that stops the turn; this one keeps it, as Deny and stop the turn. A rule's description says that it outlives the
+ * conversation: Codex writes it to its own rules, where that panel's tooltip says "for this conversation".
+ * `named` puts a network rule's host in its label, for a card with rules for more than one host.
+ */
+function choiceOf(d, named = false) {
+  if (d === 'accept') return { id: 'accept', label: 'Allow once', decision: 'allowOnce', answer: d };
+  if (d === 'acceptForSession') return { id: 'acceptForSession', label: 'Allow this conversation', decision: 'allowSession', answer: d };
+  if (d === 'decline') return { id: 'decline', label: 'Deny', decision: 'deny', answer: d };
+  if (d === 'cancel') return { id: 'cancel', label: 'Deny and stop the turn', decision: 'deny', answer: d };
   if (d && typeof d === 'object' && d.acceptWithExecpolicyAmendment) {
     const prefix = (d.acceptWithExecpolicyAmendment.execpolicy_amendment || []).map(String);
-    return { id: 'acceptWithExecpolicyAmendment', label: `Yes, and don't ask again for commands that start with ${prefix.join(' ')}`,
-      description: 'Codex adds this rule to its own settings', decision: 'allowSession', answer: d };
+    return { id: 'acceptWithExecpolicyAmendment', label: 'Allow similar commands',
+      description: `Allow commands that start with ${prefix.join(' ')}. Codex adds this rule to its own settings, so it holds after this conversation too.`,
+      decision: 'allowSession', answer: d };
   }
   if (d && typeof d === 'object' && d.applyNetworkPolicyAmendment) {
     const r = d.applyNetworkPolicyAmendment.network_policy_amendment || {};
     const allow = r.action === 'allow';
-    return { id: `applyNetworkPolicyAmendment:${r.action}:${r.host}`, label: allow ? `Yes, and always allow ${r.host}` : `No, and always block ${r.host}`,
-      description: 'Codex adds this rule to its own settings', decision: allow ? 'allowSession' : 'deny', answer: d };
+    const words = allow ? 'Always allow' : 'Always deny';
+    return { id: `applyNetworkPolicyAmendment:${r.action}:${r.host}`, label: named ? `${words} ${r.host}` : words,
+      description: `Codex adds this rule for ${r.host} to its own settings`, decision: allow ? 'allowSession' : 'deny', answer: d };
   }
   return null;
 }
@@ -396,4 +493,5 @@ function create() {
   };
 }
 
-module.exports = { create, createTracker, commandChoicesOf, fileChoicesOf, questionWaitOf, diffFiles, words, rawReasoningOf, other };
+module.exports = { create, createTracker, commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf,
+  diffFiles, words, rawReasoningOf, other };

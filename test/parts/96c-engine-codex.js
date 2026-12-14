@@ -214,7 +214,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const q = conv.send('ask');
     for (let i = 0; i < 100 && !events.some((e) => e.type === 'question'); i++) await wait(10);
     const question = events.find((e) => e.type === 'question');
-    eq(question && [question.message, question.schema.properties.color.enum], ['Which colour?', ['red', 'blue']], 'a question from Codex shows as a form with its options');
+    eq(question && [question.message, (question.schema.properties.color.oneOf || []).map((o) => o.const)], ['Which colour?', ['red', 'blue']], 'a question from Codex shows as a form with its options');
     conv.respondQuestion(question.requestId, { action: 'accept', content: { color: 'blue' } });
     await q;
     eq(events.filter((e) => e.type === 'text').map((e) => e.delta).join(''), 'You chose blue.', 'the answer reaches Codex');

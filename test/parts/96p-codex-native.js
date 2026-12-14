@@ -192,8 +192,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       availableDecisions: ['accept', { acceptWithExecpolicyAmendment: { execpolicy_amendment: ['npm', 'test'] } }, 'decline', 'cancel'] }, 7);
     const req = (events.find((e) => e.type === 'permission') || {}).request || {};
     eq([(req.choices || []).map((c) => [c.id, c.label]), req.cwd],
-      [[['accept', 'Yes'], ['acceptWithExecpolicyAmendment', 'Yes, and don\'t ask again for commands that start with npm test'], ['decline', 'No, and let Codex carry on'], ['cancel', 'No, and stop the turn']], '/w/app'],
-      'a command approval offers the choices Codex lists, in its order, the rule it proposes among them, and names the folder the command runs in');
+      [[['accept', 'Allow once'], ['acceptWithExecpolicyAmendment', 'Allow similar commands'], ['decline', 'Deny'], ['cancel', 'Deny and stop the turn']], '/w/app'],
+      'a command approval offers the choices Codex lists, in its order and in the words of Codex\'s panel, the rule it proposes among them, and names the folder the command runs in');
     eq(conv.respondPermission('7', 'acceptWithExecpolicyAmendment'), true, 'a choice\'s id answers it');
     eq(await asking, { decision: { acceptWithExecpolicyAmendment: { execpolicy_amendment: ['npm', 'test'] } } }, 'and Codex is sent that choice\'s decision');
     eq(events.filter((e) => e.type === 'permissionSettled').map((e) => [e.decision, e.choice]), [['allowSession', 'acceptWithExecpolicyAmendment']],
@@ -211,7 +211,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const plain = conv._onServerRequest('item/commandExecution/requestApproval', { threadId: 'th', turnId: 't1', itemId: 'c3', command: 'ls' }, 9);
     const bare = ((events.find((e) => e.type === 'permission') || {}).request || {});
     conv.respondPermission('9', 'allowOnce');
-    eq([bare.choices, await plain], [undefined, { decision: 'accept' }], 'an approval with neither has no choices of its own and answers as before');
+    eq([(bare.choices || []).map((c) => c.id), await plain], [['accept', 'acceptForSession', 'decline', 'cancel'], { decision: 'accept' }],
+      'an approval with neither offers the four answers Codex takes for any command, and a common decision still answers it');
     conv.dispose();
   });
 
