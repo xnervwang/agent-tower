@@ -257,7 +257,7 @@ module.exports = async ({ eq, tmp, root }) => {
       'the copy has the history before the message and goes on from the record before it, under the original\'s title; the original keeps its later messages');
 
     /* Conversation only: a copy, the files as they are */
-    await engine.rewindStage(id, u[1], { mode: 'conversation' });
+    eq((await engine.rewindStage(id, u[1], { mode: 'conversation' })).forks, true, 'a stage whose commit makes a copy says so');
     const files = disk();
     const only = await engine.rewindCommit(id);
     eq([only.id !== id && only.id !== done.id, disk(), records().filter((x) => x.rewind && !x.rewind.dry).length], [true, files, 2],
@@ -281,7 +281,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const nc = typed(id).pop().uuid;
     const none = await engine.rewindStage(id, nc, { mode: 'both' });
     eq([none, await refusal(engine.rewindCommit(id, { mode: 'code' }))],
-      [{ messageId: nc, tracked: false, files: [], insertions: 0, deletions: 0, modes: ['conversation'], error: 'No file checkpoint found for this message.' },
+      [{ messageId: nc, tracked: false, files: [], insertions: 0, deletions: 0, modes: ['conversation'], forks: true, error: 'No file checkpoint found for this message.' },
         'unsupported: Couldn’t rewind code: No file checkpoint found for this message.'],
       'a message the program has no checkpoint for can have its conversation rewound only, and the stage says why');
     await engine.rewindClear(id);
