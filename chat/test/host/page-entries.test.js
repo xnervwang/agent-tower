@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { instructionsFile, openInstructions, INSTRUCTIONS } = require('../../src/host/page-entries');
+const { instructionsFile, openInstructions, INSTRUCTIONS, claudeFiles, pickAndOpen } = require('../../src/host/page-entries');
 
 const HOST = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
 
@@ -51,4 +51,28 @@ test('the three commands are on every page, and run what they say', () => {
   assert.match(HOST, /if \(name === 'extension-settings'\) return vscode\.commands\.executeCommand\('workbench\.action\.openSettings', `@ext:/);
   assert.match(HOST, /if \(name === 'docs'\) return vscode\.env\.openExternal\(vscode\.Uri\.parse\(DOCS_URL\)\);/);
   assert.match(HOST, /const instructionsFolder = \(\) => conv\.cwd \|\| folderPaths\(\)\[0\] \|\| '';/);
+});
+
+test("/hooks and /permissions open one of Claude Code's settings files, /memory one of its CLAUDE.md files", async (t) => {
+  const settings = claudeFiles('settings', '/h/.claude', '/w/app');
+  assert.deepEqual(settings.map((c) => [c.label, c.file]), [['User settings', path.join('/h/.claude', 'settings.json')],
+    ['Project settings', path.join('/w/app', '.claude', 'settings.json')], ['Local project settings', path.join('/w/app', '.claude', 'settings.local.json')]]);
+  assert.deepEqual(claudeFiles('memory', '/h/.claude', '').map((c) => c.label), ['User memory'], 'without a folder, the user one only');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-claude-files-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const shown = [];
+  let pick = (items) => items[1];
+  const vscode = {
+    Uri: { file: (p) => ({ fsPath: p }) },
+    window: { showQuickPick: async (items) => pick(items), showTextDocument: async (u) => { shown.push(u.fsPath); } },
+    workspace: { fs: { stat: async (u) => fs.statSync(u.fsPath), createDirectory: async (u) => fs.mkdirSync(u.fsPath, { recursive: true }),
+      writeFile: async (u, data) => fs.writeFileSync(u.fsPath, Buffer.from(data)) } },
+  };
+  assert.equal(await pickAndOpen(vscode, claudeFiles('settings', path.join(dir, 'home'), dir), 'x'), true);
+  const made = path.join(dir, '.claude', 'settings.json');
+  assert.equal(fs.readFileSync(made, 'utf8'), '{}\n', 'a settings file there is none of starts as an empty object');
+  assert.deepEqual(shown, [made]);
+  pick = () => undefined;
+  assert.equal(await pickAndOpen(vscode, claudeFiles('memory', dir, dir), 'x'), false, 'nothing picked, nothing opened');
+  assert.match(HOST, /if \(engine === 'claude'\) \{\n\s*list\.push\(\{ name: 'hooks', description: 'Open a Claude Code settings file to edit its hooks', icon: 'symbol-event', over: true \},/);
 });
