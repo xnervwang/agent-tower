@@ -5,9 +5,9 @@
 'use strict';
 /*
  * The approval policy and sandbox a Codex conversation's next turn runs with, as the user reads them: the conversation's
- * policy() (src/engines/codex/conversation.js) gives them as Codex writes them, its mode's own for Read only and Full
- * access and for Codex settings what Codex reported when the conversation started or was opened, or null when Codex
- * reported nothing. Codex's own names are kept, as its settings and documentation use them. An engine without policy()
+ * policy() (src/engines/codex/conversation.js) gives them as Codex writes them: what Codex reported for the
+ * conversation's mode (Ask for approval, Approve for me, Full access, or Custom for settings of config.toml's that are
+ * none of them), or null when Codex reported nothing. Codex's own names are kept, as its settings and documentation use them. An engine without policy()
  * gets nothing.
  */
 

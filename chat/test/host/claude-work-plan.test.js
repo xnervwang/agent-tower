@@ -152,3 +152,10 @@ test('with no Python the plugin is staged without hooks, and the first pass afte
   assert.ok(Object.keys(hooks().hooks).length > 0, 'the hooks are staged once Python is found');
   t.plan.dispose();
 });
+
+test('agentTower.chat.replyImages off goes to config.json as replyImages false', async () => {
+  const t = make({ config: { 'agentTower.takeOverFromPlusExtensions': true, 'agentTower.chat.replyImages': false } });
+  await t.plan.start();
+  assert.equal(json(path.join(cw.planDir(t.config), 'config.json')).replyImages, false);
+  t.plan.dispose();
+});

@@ -1,0 +1,100 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What the chat page decides for the controls a Codex conversation has beside its message box, as Codex's own panel
+ * has them: the Plan toggle (the conversation's collaborationMode option), the question Implement this plan? once a
+ * turn in plan mode has proposed one, the IDE context toggle, and Branch in new chat under a reply. Logic only, no
+ * DOM: the tests require it, and the page loads it as window.ChatTurn before chat.js.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.ChatTurn = api;
+}(typeof self !== 'undefined' ? self : this, () => {
+  const PLAN_OPTION = 'collaborationMode';
+  /* Codex's panel's words for the box while plan mode is on. */
+  const PLAN_PLACEHOLDER = 'Describe your task to generate a plan…';
+  const PLAN_TITLE_ON = 'Plan mode is on: Codex works out a plan with you and changes nothing. Click to turn it off';
+  const PLAN_TITLE_OFF = 'Turn on plan mode: Codex works out a plan with you before it changes anything';
+  const IMPLEMENT_QUESTION = 'Implement this plan?';
+  const IDE_LABEL = 'IDE context';
+  const IDE_TITLE_ON = 'IDE context is on: each message tells Codex the file in front, its selection and the files opened last. Click to turn it off';
+  const IDE_TITLE_OFF = 'IDE context is off: messages go without the state of the editor. Click to turn it on';
+  const BRANCH_TITLE = 'Branch in new chat: a new conversation with everything up to this reply, in a new tab';
+
+  /* The conversation's plan-mode option ({ id: 'collaborationMode', value, values }) among `options`, or null when its
+     agent has none, as an agent without Codex's plan preset. */
+  function planOption(options) {
+    const o = (Array.isArray(options) ? options : []).find((x) => x && x.id === PLAN_OPTION);
+    return o && Array.isArray(o.values) && o.values.some((v) => v && v.value === 'plan') ? o : null;
+  }
+  const planOn = (options) => { const o = planOption(options); return !!o && o.value === 'plan'; };
+
+  /* The value a click on the Plan toggle sets: plan, or the mode without a plan Codex lists beside it. */
+  function planToggleValue(options) {
+    const o = planOption(options);
+    if (!o) return '';
+    if (o.value !== 'plan') return 'plan';
+    const other = o.values.find((v) => v && v.value && v.value !== 'plan');
+    return other ? other.value : 'default';
+  }
+
+  /* The toggle as the page draws it: { shown, on, title, label }. */
+  function planToggle(options) {
+    const o = planOption(options);
+    const on = !!o && o.value === 'plan';
+    const named = o && o.values.find((v) => v && v.value === 'plan');
+    return { shown: !!o, on, title: on ? PLAN_TITLE_ON : PLAN_TITLE_OFF, label: (named && named.name) || 'Plan' };
+  }
+
+  /*
+   * The plan to ask Implement this plan? about: the id of the proposed plan (an other row of kind plan, done) that came
+   * after your last message, while the conversation is idle and in plan mode and that plan was not answered already
+   * (`answered`, a Set of plan ids); '' for none. `rows` are the log's rows in order ({ id, kind, otherKind, state }).
+   */
+  function implementTarget(rows, { idle = false, plan = false, answered = null } = {}) {
+    if (!idle || !plan) return '';
+    const list = Array.isArray(rows) ? rows : [];
+    for (let i = list.length - 1; i >= 0; i--) {
+      const r = list[i];
+      if (!r) continue;
+      if (r.kind === 'user') return '';
+      if (r.kind === 'other' && r.otherKind === 'plan') {
+        if (r.state !== 'done' || !r.id) return '';
+        return answered && typeof answered.has === 'function' && answered.has(r.id) ? '' : r.id;
+      }
+    }
+    return '';
+  }
+
+  /* The IDE context toggle under the box: { shown, on, title, label }. `state` is the 'ideContext' message's
+     { shown, on }. */
+  function ideToggle(state) {
+    const shown = !!state && state.shown === true;
+    const on = shown && state.on !== false;
+    return { shown, on, title: on ? IDE_TITLE_ON : IDE_TITLE_OFF, label: IDE_LABEL };
+  }
+
+  /*
+   * Where Branch in new chat goes for each reply of a Codex conversation: a Map from the id of a turn's reply (`rows`
+   * as page-extras.js replyForks takes them, with `turn`, the reply's turn id) to { turn }, the turn the copy goes
+   * through. None while the conversation is not idle, and none for a reply whose turn did not end (`ended`, a Set of
+   * turn ids), as Codex's panel leaves the item out while a turn runs or a reply is unfinished.
+   */
+  function branchTurns(rows, { idle = false, ended = null } = {}) {
+    const out = new Map();
+    if (!idle) return out;
+    for (const r of Array.isArray(rows) ? rows : []) {
+      if (!r || !r.id || !r.reply || !r.turn) continue;
+      if (ended && typeof ended.has === 'function' && !ended.has(r.turn)) continue;
+      out.set(r.id, { turn: r.turn });
+    }
+    return out;
+  }
+
+  return { PLAN_OPTION, PLAN_PLACEHOLDER, IMPLEMENT_QUESTION, IDE_LABEL, BRANCH_TITLE, planOption, planOn, planToggleValue, planToggle,
+    implementTarget, ideToggle, branchTurns };
+}));

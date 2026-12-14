@@ -13,9 +13,9 @@
  *                 agentTower.skillSearch, off in Interface (skillSearchValue).
  *                 Essential keeps the plan and the time-zone note without the brief, All keeps all three, and in Custom
  *                 agentTower.chat.workPlan, agentTower.chat.conversationBrief and
- *                 agentTower.chat.tellOpenCodeYourTimeZone decide. replyImages is on outside Interface: the chat page
- *                 draws the local images a reply links. Written at activation and on every change of those settings
- *                 and of agentTower.skillSearch;
+ *                 agentTower.chat.tellOpenCodeYourTimeZone decide. replyImages is on outside Interface while
+ *                 agentTower.chat.replyImages is: the chat page draws the local images a reply links. Written at
+ *                 activation and on every change of those settings and of agentTower.skillSearch;
  *                 the plugin reads it at each user message, so a change applies from the next one.
  *   launcher.json the Python found (src/shared/python-runtime.js). With none, the plugin adds nothing, and a row above
  *                 the plan says so; on Windows python.org's build is offered once per machine and Python version
@@ -38,6 +38,8 @@ const noticeTime = require('../shared/notice-time');
 /* By the token mode's feature id. */
 const KEYS = Object.freeze({ workPlan: `${brand.prefix}.workPlan`, conversationBrief: `${brand.prefix}.conversationBrief`,
   timeZone: `${brand.prefix}.tellOpenCodeYourTimeZone` });
+/* Whether the chat pages draw a reply's images, and so whether the plugin tells the model it can show one. */
+const REPLY_IMAGES = `${brand.prefix}.replyImages`;
 const DOWNLOAD = `${brand.prefix}.downloadPython`;
 const RETRY = `${brand.prefix}.findPython`;
 const WITHOUT = 'Until then the plugin adds nothing to the conversations.';
@@ -75,7 +77,8 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
 
   const values = () => {
     const unloaded = tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
-    return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'), replyImages: !unloaded,
+    return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
+      replyImages: !unloaded && vscode.workspace.getConfiguration(brand.prefix).get('replyImages', true) !== false,
       skillSearch: tokenMode.skillSearchValue(vscode), unloaded };
   };
 
@@ -151,7 +154,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
 
   subs.push(
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (tokenMode.affectsSkillSearch(e) || Object.values(KEYS).some((k) => e.affectsConfiguration(k))) writeSettings();
+      if (tokenMode.affectsSkillSearch(e) || [...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k))) writeSettings();
     }),
     tokenMode.warnOutsideCustom(vscode, Object.values(KEYS), { who: brand.displayName, log }),
     vscode.commands.registerCommand(DOWNLOAD, async () => {

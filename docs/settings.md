@@ -46,6 +46,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.workPlan` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.planBar` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationLinks` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.replyImages` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.supervisorBadgeLanguage` | `auto` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.foldedMessageLines` | `8` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.focusView` | `false` | [Chat pages](chat.md#settings) |
