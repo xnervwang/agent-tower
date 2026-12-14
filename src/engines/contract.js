@@ -592,7 +592,13 @@
  *                    Codex's are also the commands its subagents run, at any depth, during their turns and after
  *                    (src/engines/codex/subagent-work.js): the `id` of one (`subagent:<thread>:<item>`) names no call of
  *                    the conversation, and its `subagent` is { childId, title } of the subagent that runs it.
- *   foreground       Claude Code: tool call `toolId`, a command or a subagent, has run in the foreground for a few
+ *   runningInTurn    how many commands the running turn runs now (`count`), sent each time that number changes and
+ *                    `count` 0 just before the turnEnd; the commands still running then come as `background` events.
+ *                    Nothing is drawn for it: the background pill's terminals (or commands) are the running ones of
+ *                    `background` and this count, from any agent that sends it. Codex's counts the turn's commands that
+ *                    run through its unified exec, from their item/started to their item/completed; its subagents'
+ *                    commands are `background` events from their start, so they are not in it.
+ *   foreground      Claude Code: tool call `toolId`, a command or a subagent, has run in the foreground for a few
  *                    seconds; until its toolResult the conversation's runInBackground(toolId) can move it to the
  *                    background. `toolId` may name a subagent's call.
  *   pending          everything the conversation still waits for once its turn is over, each a PendingItem, sent whole
@@ -658,6 +664,7 @@
  *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent, noLine?: true } |
  *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number,
  *     subagent?: { childId: string, title: string } } |
+ *   { type: 'runningInTurn', count: number, at: number } |
  *   { type: 'foreground', toolId: string, at: number } |
  *   { type: 'pending', items: PendingItem[] } |
  *   { type: 'queue', messageIds?: string[], items?: Array<{ id: string, text: string, attachments?: Attachment[], mine?: boolean }>, paused?: 'interrupted' } |
