@@ -210,11 +210,24 @@ test('an install that fails gives a row that retries it, and the install command
   t.plan.dispose();
 });
 
+test('the trust dialog has Codex\'s buttons, Open Codex settings among them, which opens Codex Settings and trusts nothing', async () => {
+  const t = make();
+  t.f.st.review = [HOOK(0), HOOK(1)];
+  t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Show the hooks'], ['listed in', 'Open Codex settings']);
+  await t.plan.start();
+  await t.plan.whenIdle();
+  assert.deepEqual(said(t, 'Trust the work plan hooks in Codex?')[0].buttons, ['Trust them', 'Show the hooks', 'Open Codex settings']);
+  assert.deepEqual(said(t, 'listed in')[0].buttons, ['Trust them', 'Open Codex settings'], 'the ask after the hooks are shown');
+  assert.ok(t.control.state.commands.some((c) => c[0] === 'agentTower.chat.openCodexSettings'), 'Codex Settings opened');
+  assert.deepEqual([t.f.calls.filter((c) => c[0] === 'trustPluginHooks').length, t.plan.planNotice().command], [0, COMMANDS.trust], 'nothing trusted, the row still offers it');
+  t.plan.dispose();
+});
+
 test('hooks waiting for trust are offered once; only what the user was shown is trusted, and a list that changed is shown again', async () => {
   const t = make();
   t.f.st.review = [HOOK(0), HOOK(1, 'modified')];
   t.f.st.changeOnTrust = [HOOK(0), HOOK(1, 'modified'), HOOK(2)];
-  t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust Them']);
+  t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust them']);
   await t.plan.start();
   await t.plan.whenIdle();
   const asks = said(t, 'Trust the work plan hooks in Codex?');
@@ -230,7 +243,7 @@ test('hooks waiting for trust are offered once; only what the user was shown is 
   await t.control.state.handlers[COMMANDS.install]();
   await t.plan.whenIdle();
   assert.deepEqual([t.plan.planNotice().command, said(t, 'Trust the work plan hooks in Codex?').length], [COMMANDS.trust, 3], 'declined: the row offers it');
-  t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Show the Hooks'], ['listed in', 'Trust Them']);
+  t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Show the hooks'], ['listed in', 'Trust them']);
   await t.control.state.handlers[COMMANDS.trust]();
   await t.plan.whenIdle();
   assert.deepEqual([t.shown.length, t.f.st.review, t.plan.planNotice()], [1, [], null], 'the command shows the hooks and trusts them');
@@ -371,7 +384,7 @@ test('in a Codex home with nothing of the plugin, the window\'s pass installs it
   assert.deepEqual([config.includes('[plugins."agent-work-plan@agent-tower"]'), fs.existsSync(path.join(planDir, 'config.json')),
     fs.existsSync(path.join(planDir, 'client-time-zone.json')), fs.existsSync(path.join(home, 'switch.json')), plan.planNotice() && plan.planNotice().command],
   [true, true, true, false, COMMANDS.trust], 'registered, its settings and the time zone in its own plan folder, no record written, and its hooks offered for trust');
-  control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust Them']);
+  control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust them']);
   assert.equal(await control.state.handlers[COMMANDS.trust](), true);
   assert.deepEqual([plan.planNotice(), /trusted_hash/.test(fs.readFileSync(path.join(codexHome, 'config.toml'), 'utf8'))], [null, true], 'and once trusted, the row is gone');
   plan.dispose();
