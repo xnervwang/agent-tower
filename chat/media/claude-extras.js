@@ -9,10 +9,12 @@
  * them in a multi-file diff; the prompt cache's state, a clock that turns up once the cache has gone cold and a line in
  * the model pill's tooltip while it is warm; the Status, Sandbox, Skills and Plugins dialogs, where the last three
  * change what they show as Claude Code's panel does (a plugin installed, turned on or off and uninstalled, a sandbox
- * setting, a skill's state), with the panel's words for what is doing, done and failed; the card that
- * offers auto mode as the default permission mode; the Continue / Stop card of auto mode's built-in classifier; and the
- * words of a call auto mode's classifier refused. The host's side is chat/src/host/claude-extras.js. The page loads it
- * as window.ClaudeExtras; chat.js creates it for a Claude Code page only.
+ * setting, a skill's state), with the panel's words for what is doing, done and failed, and the Plugins dialog shows,
+ * as the panel does, how often an available plugin was installed and where it comes from, why an installed one could
+ * not be loaded and what of it is not running, and the state of its MCP servers, read again while one connects; the
+ * card that offers auto mode as the default permission mode; the Continue / Stop card of auto mode's built-in
+ * classifier; and the words of a call auto mode's classifier refused. The host's side is chat/src/host/claude-extras.js.
+ * The page loads it as window.ClaudeExtras; chat.js creates it for a Claude Code page only.
  *
  * Messages in:  claudeChanges { count, added, removed }, claudeCache { record }, claudeAuto { auto, mode },
  *               claudeDialog { kind, seq, state: 'loading' | 'ready' | 'more', data, error, again },
@@ -238,34 +240,309 @@
   /* The built-in plugin Claude Code's panel leaves out of its list. */
   const HIDDEN_PLUGINS = Object.freeze(['cc-plugin-verbs@builtin']);
   /* The marketplaces whose plugins have nothing to uninstall. */
-  const NOT_UNINSTALLED = Object.freeze(['builtin', 'inline']);
-  /* The Plugins dialog's tabs from listPlugins(): { installed, builtin, available, marketplaces, counts } with each row's
-     lines drawn, `query` filtering them by name, marketplace and description, and `cwds` the folders of this
-     conversation, which tell a project's own install from another project's. */
-  function pluginTabs(data, query = '', cwds = []) {
+  const NOT_UNINSTALLED = Object.freeze(['builtin', 'inline', 'synced', 'skills-dir']);
+
+  /* ---------- what a plugin's row says, as Claude Code's panel words it ---------- */
+
+  /* The bidirectional controls, which Claude Code's host writes as \uXXXX before its panel draws a string. */
+  const BIDI = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+  const bidiSafe = (s) => String(s === undefined || s === null ? '' : s).replace(BIDI, (c) => `\\u${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
+  /* A detail's string fields with their bidirectional controls written out, or null for one that is not an object. */
+  const safeDetail = (x) => (x && typeof x === 'object' && !Array.isArray(x)
+    ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'string' ? bidiSafe(v) : v])) : null);
+  /* Characters that read as quotation marks, which the panel turns into ’ inside the quotes it puts around a name. */
+  const QUOTE_LIKE = /[\p{Pi}\p{Pf}\u201a\u201e\u201f\u300c-\u300f\u301d-\u301f\uff02\uff07\uff62\uff63]/gu;
+  /* A name as the panel quotes it in a sentence: without controls and quotation marks, at most 60 characters. */
+  function quotable(s) {
+    const t = Array.from(String(s === undefined || s === null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').normalize('NFC').trim()
+      .replace(QUOTE_LIKE, '’').replace(/["'`\u02bb\u02bc\u02cb\uff40]/g, '’').trim());
+    return t.length > 60 ? `${t.slice(0, 59).join('')}…` : t.join('');
+  }
+  const named = (s) => `"${quotable(s)}"`;
+  const given = (s) => s !== undefined && s !== null && quotable(s) !== '';
+  const firstLine = (s) => { const t = String(s || ''); const at = t.indexOf('\n'); return (at < 0 ? t : t.slice(0, at)).trim(); };
+  const BAD_JSON = "Its plugin.json isn't valid JSON.";
+  const BAD_SETTINGS = "Its plugin.json has settings that aren't valid.";
+  /* The panel's sentence for a load error by its details' type, from the details and the first line the program wrote;
+     undefined where the panel has none. */
+  const LOAD_ERRORS = new Map([
+    ['generic-error', (d, line) => {
+      if (d.plugin === undefined) return undefined;
+      const head = `Plugin ${d.plugin} has `;
+      if (!line.startsWith(head)) return undefined;
+      const rest = line.slice(head.length);
+      return rest.startsWith('a corrupt manifest file at ') ? BAD_JSON : rest.startsWith('an invalid manifest file at ') ? BAD_SETTINGS : undefined;
+    }],
+    ['manifest-parse-error', () => BAD_JSON],
+    ['manifest-validation-error', () => BAD_SETTINGS],
+    ['path-not-found', (d) => (given(d.path) ? `A file it lists is missing: ${named(d.path)}.` : undefined)],
+    ['path-traversal', () => 'A file it lists is outside the plugin folder.'],
+    ['git-auth-failed', () => 'Its source needs you to sign in.'],
+    ['git-timeout', () => "Its source couldn't be reached."],
+    ['network-error', () => "Its source couldn't be reached."],
+    ['mcp-config-invalid', (d) => (given(d.serverName) ? `Its MCP server ${named(d.serverName)} isn't set up correctly.` : undefined)],
+    ['hook-load-failed', () => "Its hooks couldn't be loaded."],
+    ['component-load-failed', (d) => (given(d.component) ? `Its ${named(d.component)} couldn't be loaded.` : undefined)],
+    ['marketplace-load-failed', (d, line) => (given(d.marketplace) && line.startsWith('Marketplace ') ? `Its marketplace, ${named(d.marketplace)}, couldn't be loaded.` : undefined)],
+    ['marketplace-not-found', (d) => {
+      if (!given(d.marketplace)) return undefined;
+      const m = named(d.marketplace);
+      switch (d.registrationHidden) {
+        case undefined: return `Its marketplace, ${m}, isn't added.`;
+        case 'source': return `Its marketplace, ${m}, is added, but its source or name can't be used.`;
+        case 'network-location': return `Its marketplace, ${m}, is added, but its location is on a network drive, has "." or ".." in its path, or couldn't be checked.`;
+        case 'declaration': return `Its marketplace, ${m}, is added, but it doesn't match its entry in settings.`;
+        default: return `Its marketplace, ${m}, is added but can't be used.`;
+      }
+    }],
+    ['plugin-not-found', (d, line) => (given(d.marketplace) && !line.startsWith('Plugin "') ? `It is no longer in the ${named(d.marketplace)} marketplace.` : undefined)],
+    ['marketplace-blocked-by-policy', (d, line) => (given(d.marketplace) && line.startsWith("Marketplace '") ? `Its marketplace, ${named(d.marketplace)}, isn't allowed by your organization.` : undefined)],
+    ['dependency-unsatisfied', (d, line) => {
+      if (!given(d.dependency)) return undefined;
+      if (d.needsOtherClaudeCodeVersion) return `It needs ${named(d.dependency)}, which needs another version of Claude Code.`;
+      if (/^Dependency "[^"\n]*" is disabled /.test(line)) return `It needs ${named(d.dependency)}, which is turned off.`;
+      if (/^Dependency "[^"\n]*" is not installed /.test(line)) return `It needs ${named(d.dependency)}, which isn't installed.`;
+      return undefined;
+    }],
+    ['dependency-version-unsatisfied', (d, line) => {
+      const m = /^Requires "[^"\n]*" (.+?), installed /.exec(line);
+      return given(d.dependency) && m && given(m[1]) ? `It needs ${named(d.dependency)} ${named(m[1])}, and a different version is installed.` : undefined;
+    }],
+    ['plugin-cache-miss', (d, line) => (/^Plugin "[^"\n]*" not cached at /.test(line) ? "Its files aren't downloaded." : undefined)],
+    ['plugin-not-installed', () => "It is turned on for this project but isn't installed."],
+    ['lsp-config-invalid', (d) => (given(d.serverName) ? `Its language server ${named(d.serverName)} isn't set up correctly.` : undefined)],
+    ['lsp-server-start-failed', (d) => (given(d.serverName) ? `Its language server ${named(d.serverName)} couldn't start.` : undefined)],
+    ['lsp-server-crashed', (d) => (given(d.serverName) ? `Its language server ${named(d.serverName)} stopped unexpectedly.` : undefined)],
+    ['lsp-request-timeout', (d) => (given(d.serverName) ? `Its language server ${named(d.serverName)} isn't responding.` : undefined)],
+    ['lsp-request-failed', (d) => (given(d.serverName) ? `Its language server ${named(d.serverName)} isn't responding.` : undefined)],
+    ['engine-range-unsatisfied', () => 'It needs another version of Claude Code.'],
+    ['mcpb-download-failed', () => "Its bundle couldn't be downloaded."],
+    ['mcpb-extract-failed', () => "Its bundle couldn't be unpacked."],
+    ['mcpb-invalid-manifest', () => "Its bundle's manifest isn't valid."],
+  ]);
+  /* The panel's sentence for a note (a part of a plugin that loads but does not run) by its details' type. */
+  const LOAD_NOTES = new Map([
+    ['plugin-agent-setting-deprecated', () => "It sets this session's agent, which still works but will stop in a future release."],
+    ['plugin-subagent-status-line-deprecated', () => 'It sets subagentStatusLine, which still works in the terminal but will stop in a future release.'],
+    ['folder-shadowed-by-manifest', (d) => (given(d.component) ? `Its ${named(d.component)} folder is ignored because its plugin.json lists ${named(d.component)} files itself.` : undefined)],
+    ['mcp-server-suppressed-duplicate', (d) => {
+      if (!given(d.serverName)) return undefined;
+      return given(d.related) ? `Its MCP server ${named(d.serverName)} is already provided by ${named(d.related)}, so this copy is skipped.`
+        : `Its MCP server ${named(d.serverName)} is already set up elsewhere, so this copy is skipped.`;
+    }],
+    ['plugin-renamed', (d) => {
+      if (!given(d.marketplace)) return undefined;
+      return given(d.related) ? `It is now called ${named(d.related)} in the ${named(d.marketplace)} marketplace.` : `It was removed from the ${named(d.marketplace)} marketplace.`;
+    }],
+    ['lsp-extension-conflict', (d, line) => {
+      const m = /^LSP server "[^"\n]*" is not used for (.+?) files /.exec(line);
+      return given(d.serverName) && m && given(m[1]) ? `Its language server ${named(d.serverName)} isn't used for ${named(m[1])} files; another plugin's is.` : undefined;
+    }],
+    ['synced-plugin-shadowed', () => "Its copy from claude.ai isn't loaded; a plugin on this machine with the same name takes its place."],
+    ['managed-hooks-restricted', () => "Its hooks aren't running, because your organization only allows hooks from plugins it manages."],
+    ['managed-plugin-disabled-by-settings', () => 'It is turned off by your settings, so it is not running.'],
+    ['ineffective-disable', () => 'It is turned off in your user settings, but another settings file turns it on, so it still runs.'],
+    ['version-list-not-enabled', () => 'It is off because its enabledPlugins entry is a version list, and only true turns it on.'],
+    ['engine-range-invalid', () => "Its Claude Code version range isn't valid, so it's ignored."],
+    ['engine-range-exempt', () => "It needs another version of Claude Code, but loads anyway because it's read from a local folder."],
+    ['broken-wikilink', () => 'One of its links points to a skill that does not exist.'],
+    ['dependencies-refused', () => "The packages it lists couldn't be installed automatically. If it needs them, parts of it may not work."],
+    ['dependencies-not-installed', () => "The packages it lists weren't installed. If it needs them, parts of it may not work. Updating the plugin tries again."],
+  ]);
+  /* A load error's sentence, or undefined where the panel has none (its box then says to copy the error). */
+  const errorText = (line, detail) => (detail && LOAD_ERRORS.has(detail.type) ? LOAD_ERRORS.get(detail.type)(detail, firstLine(line)) : undefined);
+  /* What a row says of each load error and each note. */
+  const errorLine = (line, detail) => errorText(line, detail) || "It couldn't be loaded.";
+  const noteLine = (line, detail) => (detail && LOAD_NOTES.has(detail.type) && LOAD_NOTES.get(detail.type)(detail, firstLine(line))) || 'Part of it may not be running.';
+  /* The words of an MCP server's status, as the panel writes them beside its name. */
+  const MCP_WORDS = Object.freeze({ connected: 'Connected', failed: 'Failed', 'needs-auth': 'Needs sign-in', pending: 'Connecting…', disabled: 'Disabled', unused: 'Not connected' });
+  const mcpWord = (s) => (Object.prototype.hasOwnProperty.call(MCP_WORDS, s) ? MCP_WORDS[s] : s);
+  /* The statuses that have a dot of their own colour; any other is drawn as unknown. */
+  const MCP_DOTS = Object.freeze(['connected', 'failed', 'pending', 'needs-auth']);
+  /* How often, and how many times, the panel reads its MCP servers again while one of a plugin's is connecting. */
+  const PENDING_MS = 2000;
+  const PENDING_READS = 30;
+  const STATUS_WORDS = Object.freeze({ kept: 'Not loaded', failed: 'Failed to load', disabled: 'Disabled' });
+  const BUILTIN_ATTENTION = 'Built-in, needs attention';
+
+  /* ---------- where an available plugin comes from, as the panel links it ---------- */
+
+  const OFFICIAL_MARKET = 'anthropics/claude-plugins-official';
+  const OWNER_REPO = /^[\w.-]+\/[\w.-]+$/;
+  const GITHUB_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
+  /* A piece of a source as the panel shows it: what is not printable ASCII written as \u{X}, at most 400 characters. */
+  function sourcePiece(s) {
+    const t = Array.from(String(s).replace(/[^ -~]/gu, (c) => `\\u{${c.codePointAt(0).toString(16).toUpperCase()}}`));
+    return t.length <= 400 ? t.join('') : `${t.slice(0, 400).join('')}… [+${t.length - 400} chars]`;
+  }
+  /* A host the panel will not link to from a plugin's source: its own sites. */
+  const ownSite = (u) => {
+    let host = '';
+    try { host = new URL(u).hostname.replace(/\.+$/, '').toLowerCase(); } catch (_) { return true; }
+    return host === 'claude.ai' || host.endsWith('.claude.ai') || host === 'claude.com' || host.endsWith('.claude.com') || host === 'anthropic.com' || host.endsWith('.anthropic.com');
+  };
+  /* An available plugin's source object as the panel shows it: { href, repo, sha, folder } where it links, { text }
+     where it only names it, or null when it names nothing; `cut` when the engine took something out of it. */
+  function sourceShown(src, cut) {
+    const s = (k) => (typeof src[k] === 'string' && src[k] !== '' ? src[k] : undefined);
+    const kind = src.source;
+    const r = s(kind === 'github' ? 'repo' : kind === 'npm' ? 'package' : 'url');
+    if (r === undefined) return null;
+    const sha = s('sha');
+    const ref = sha || s('ref');
+    const sub = s('path') ? s('path').replace(/^\.\/|\/$/g, '') : undefined;
+    const gh = kind === 'github' || (kind === 'git-subdir' && OWNER_REPO.test(r));
+    const repo = gh ? (OWNER_REPO.exec(r) || [])[0] : kind === 'url' || kind === 'git-subdir' ? (GITHUB_URL.exec(r) || [])[1] : undefined;
+    if (!cut && repo !== undefined && !/(^|\/)\.\.?(\/|$)/.test(repo) && (sha === undefined ? !ref && !sub : /^[0-9a-f]{40}$/.test(sha))) {
+      return { href: `https://github.com/${repo}${sha ? `/tree/${sha}` : ''}`, repo, ...(sha ? { sha } : {}), ...(sub ? { folder: sourcePiece(sub) } : {}) };
+    }
+    let parsed = null;
+    try { parsed = new URL(r); } catch (_) { parsed = null; }
+    if (!cut && kind === 'url' && !ref && /^https?:\/\/[^/@]+\//.test(r) && parsed && parsed.href === r && !ownSite(r)) return { href: r };
+    const words = [r, sub, ref, s('version'), s('registry')].filter(Boolean).map(sourcePiece).concat(cut ? ['…'] : []);
+    return { text: (gh ? 'GitHub: ' : kind === 'npm' ? 'npm: ' : '') + words.join(' · ') };
+  }
+  /* A marketplace row of listPlugins() ({ name, source, path }) as the source its config has. */
+  const marketConfig = (m) => (m.source === 'github' ? { source: 'github', repo: String(m.path || '') }
+    : m.source === 'git' || m.source === 'url' ? { source: m.source, url: String(m.path || '') } : { source: String(m.source || '') });
+  /* A page under a marketplace's repository folder, or null for a path that leaves it. */
+  function underTree(base, rest) {
+    const root = `${base}/tree/main/`;
+    let u;
+    try { u = new URL(rest, root); } catch (_) { return null; }
+    return u.search || u.hash || !u.href.startsWith(root) ? null : u.href;
+  }
+  /* Where the panel links a plugin whose source is a path in its marketplace (or none): under the marketplace's GitHub
+     repository, or the marketplace itself. */
+  function marketLink(cfg, src) {
+    if (typeof src !== 'string' || !src.startsWith('./')) {
+      if (cfg.source === 'github') return `https://github.com/${cfg.repo}`;
+      return (cfg.source === 'url' || cfg.source === 'git') && /^https?:\/\//i.test(cfg.url) ? cfg.url : null;
+    }
+    const rest = src.slice(2);
+    if (cfg.source === 'github') return underTree(`https://github.com/${cfg.repo}`, rest);
+    if (cfg.source === 'git' && cfg.url.startsWith('https://github.com/')) return underTree(cfg.url.replace(/\.git$/, ''), rest);
+    return null;
+  }
+  /* The owner/repo the panel names a marketplace's link by, when the link is the plugins folder's page of `name`. */
+  function marketRepo(cfg, name, href) {
+    const repo = cfg.source === 'github' ? (OWNER_REPO.exec(cfg.repo) || [])[0] : cfg.source === 'git' ? (GITHUB_URL.exec(cfg.url) || [])[1] : undefined;
+    return repo && href === `https://github.com/${repo}/tree/main/plugins/${name}` ? repo : undefined;
+  }
+  /* A count of installs as the panel writes it. */
+  function installsText(n) {
+    if (n >= 999950) return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}m`;
+    if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+    return String(n);
+  }
+  /* An available plugin's lines about where it comes from: { link: { href, prefix, text, sha, folder, repo } } or
+     { text }, from its source and its marketplace's row in `markets`. */
+  function availableSource(p, markets) {
+    const m = markets.find((x) => x && x.name === p.marketplace);
+    const cfg = m ? marketConfig(m) : null;
+    const obj = p.source && typeof p.source === 'object' && !Array.isArray(p.source);
+    const shown = obj ? sourceShown(p.source, p.sourceIsCut === true) : undefined;
+    const href = obj ? (shown && shown.href) || '' : (cfg && marketLink(cfg, p.source)) || '';
+    const out = { official: !!cfg && cfg.source === 'github' && cfg.repo === OFFICIAL_MARKET };
+    if (href) {
+      const repo = obj ? shown.repo : marketRepo(cfg, p.name, href);
+      out.link = { href: bidiSafe(href), repo: repo ? bidiSafe(repo) : '', sha: repo && shown && shown.sha ? shown.sha.slice(0, 7) : '', folder: (shown && shown.folder) || '' };
+    } else if (shown && shown.text) out.text = `Source: ${bidiSafe(shown.text)}`;
+    return out;
+  }
+
+  /*
+   * The Plugins dialog's tabs from listPlugins(): { installed, attention, builtin, available, marketplaces, counts,
+   * pending } with each row's lines drawn, `query` filtering them by name, marketplace and description, and `cwds` the
+   * folders of this conversation, which tell a project's own install from another project's. `live` is what the
+   * conversation's program said of its MCP servers since the list was read (a Map of plugin:<namespace>:<server> to
+   * { status, error }), which the servers' statuses come from instead of the list's; `pending` counts the plugins'
+   * servers that are connecting, while which the dialog reads them again.
+   */
+  function pluginTabs(data, query = '', cwds = [], live = null) {
     const d = data && typeof data === 'object' ? data : {};
     const q = String(query || '').trim().toLowerCase();
     const hit = (...texts) => !q || texts.some((t) => String(t || '').toLowerCase().includes(q));
     const rows = (Array.isArray(d.installed) ? d.installed : []).filter((p) => p && p.id && !HIDDEN_PLUGINS.includes(p.id));
     const here = (Array.isArray(cwds) ? cwds : []).map((c) => String(c).replace(/[\\/]+$/, ''));
+    const statusRead = live instanceof Map || d.mcpStatusRead === true || typeof d.mcpStatusError === 'string';
     const row = (p) => {
       const other = !!p.projectPath && here.length > 0 && !here.includes(String(p.projectPath).replace(/[\\/]+$/, ''));
       const lock = p.lock === 'on' || p.lock === 'off' ? p.lock : '';
-      return { id: p.id, name: p.displayName || p.name || p.id, enabled: p.enabled === true, scope: String(p.scope || ''), builtin: p.builtin === true,
+      const at = p.id.lastIndexOf('@');
+      const name = bidiSafe(p.displayName || p.name || p.id);
+      const errors = (Array.isArray(p.errors) ? p.errors : []).map(bidiSafe);
+      const errorDetails = Array.isArray(p.errorDetails) && p.errorDetails.length === errors.length ? p.errorDetails.map(safeDetail) : [];
+      const notes = (Array.isArray(p.notes) ? p.notes : []).map(bidiSafe);
+      const noteDetails = Array.isArray(p.noteDetails) && p.noteDetails.length === notes.length ? p.noteDetails.map(safeDetail) : [];
+      const enabled = p.enabled === true;
+      const blocked = errors.length === 1 && !!errorDetails[0] && errorDetails[0].type === 'marketplace-blocked-by-policy';
+      const kept = errorDetails.length > 0 && errorDetails.every((x) => x && (x.type === 'engine-range-unsatisfied' || x.needsOtherClaudeCodeVersion === true));
+      const state = blocked || kept ? 'kept' : errors.length ? 'failed' : enabled ? 'enabled' : 'disabled';
+      const ns = String(p.mcpServerNamespace || (at > 0 ? p.id.slice(0, at) : p.id));
+      const declared = p.mcpServers && typeof p.mcpServers === 'object' && !Array.isArray(p.mcpServers) ? p.mcpServers : {};
+      const servers = Object.keys(declared).map((key) => {
+        const cfg = declared[key] && typeof declared[key] === 'object' ? declared[key] : {};
+        const said = live instanceof Map ? live.get(`plugin:${ns}:${key}`) : cfg.status ? { status: cfg.status, error: cfg.error } : undefined;
+        const status = said && said.status ? String(said.status) : '';
+        const error = said && said.error ? bidiSafe(said.error) : '';
+        const label = bidiSafe(key);
+        return { key, name: label, status, error, dot: MCP_DOTS.includes(status) ? status : 'unknown',
+          word: status ? mcpWord(status) : statusRead ? 'Not loaded' : 'Checking…',
+          title: status ? `${label}: ${bidiSafe(status)}${error ? ` - ${error}` : ''}` : `${label}: ${statusRead ? 'not loaded' : 'checking…'}`,
+          noUrl: typeof cfg.url === 'string' && cfg.url.trim() === '', attention: false };
+      });
+      if (state === 'enabled') for (const s of servers) if (!s.noUrl && (s.status === 'failed' || s.status === 'needs-auth')) s.attention = true;
+      const attention = servers.some((s) => s.attention);
+      const noteLines = notes.map((n, i) => noteLine(n, noteDetails[i]));
+      const statusText = state === 'enabled' ? (attention ? 'Enabled: a server needs attention' : noteLines.length ? 'Enabled: has a note' : 'Enabled') : STATUS_WORDS[state];
+      return { id: p.id, name, enabled, scope: String(p.scope || ''), builtin: p.builtin === true,
         lock, lockText: lock ? PLUGIN_LOCKS[lock] : '', workPlan: p.workPlan === true, projectEnabled: p.projectEnabled === true, projectPath: String(p.projectPath || ''),
-        uninstallable: WRITE_SCOPES.includes(p.scope) && p.id.lastIndexOf('@') > 0 && !NOT_UNINSTALLED.includes(p.id.slice(p.id.lastIndexOf('@') + 1)) && !other,
+        uninstallable: WRITE_SCOPES.includes(p.scope) && at > 0 && !NOT_UNINSTALLED.includes(p.id.slice(at + 1)) && !other,
+        removable: WRITE_SCOPES.includes(p.scope) && at >= 0 && !NOT_UNINSTALLED.includes(p.id.slice(at + 1)),
         otherProject: other,
-        from: [p.marketplace && !p.builtin ? `from ${p.marketplace}` : '', p.version ? `v${String(p.version).replace(/^v/, '')}` : '', SCOPES[p.scope] && p.scope !== 'managed' ? SCOPES[p.scope] : ''].filter(Boolean).join(' · '),
-        meta: lock ? PLUGIN_LOCKS[lock] : '', summary: String(p.summary || '') };
+        from: [p.marketplace && !p.builtin ? `from ${bidiSafe(p.marketplace)}` : '', p.version ? `v${bidiSafe(String(p.version).replace(/^v/, ''))}` : '', SCOPES[p.scope] && p.scope !== 'managed' ? SCOPES[p.scope] : ''].filter(Boolean).join(' · '),
+        meta: lock ? PLUGIN_LOCKS[lock] : '', summary: bidiSafe(p.summary || ''),
+        state, kept, statusText, dot: state === 'kept' || state === 'failed' || attention || (enabled && noteLines.length > 0),
+        errors, errorDetails, errorLines: errors.map((e, i) => errorLine(e, errorDetails[i])), noteLines, servers };
     };
     const installed = rows.filter((p) => !p.builtin).filter((p) => hit(p.name, p.displayName, p.marketplace, p.summary)).map(row);
     const builtin = rows.filter((p) => p.builtin).filter((p) => hit(p.name, p.displayName, p.summary)).map(row);
+    /* As the panel lists them above the installed ones: the built-in plugins that are on, or that the organization
+       keeps off, and failed to load. */
+    const attention = q ? [] : builtin.filter((r) => r.errors.length > 0 && (r.enabled || r.lock === 'off'));
     const taken = new Set(rows.map((p) => p.id));
+    const markets = Array.isArray(d.marketplaces) ? d.marketplaces : [];
     const available = (Array.isArray(d.available) ? d.available : []).filter((p) => p && p.id && !taken.has(p.id)).filter((p) => hit(p.name, p.marketplace, p.description))
-      .map((p) => ({ id: p.id, name: p.name || p.id, description: String(p.description || ''), from: p.marketplace ? `from ${p.marketplace}` : '' }));
-    const marketplaces = (Array.isArray(d.marketplaces) ? d.marketplaces : []).filter((m) => m && m.name).filter((m) => hit(m.name, m.path))
-      .map((m) => ({ name: m.name, source: [m.source, m.path].filter(Boolean).join(' · ') }));
-    return { installed, builtin, available, marketplaces, counts: { plugins: rows.filter((p) => !p.builtin).length, builtin: rows.filter((p) => p.builtin).length, marketplaces: (Array.isArray(d.marketplaces) ? d.marketplaces : []).length } };
+      .map((p) => ({ id: p.id, name: bidiSafe(p.name || p.id), description: bidiSafe(p.description || ''), from: p.marketplace ? `from ${bidiSafe(p.marketplace)}` : '',
+        count: Number.isFinite(p.installCount) ? p.installCount : 0, installs: Number.isFinite(p.installCount) && p.installCount > 0 ? `${installsText(p.installCount)} installs` : '',
+        ...availableSource(p, markets) }))
+      .sort((a, b) => b.count - a.count);
+    const marketplaces = markets.filter((m) => m && m.name).filter((m) => hit(m.name, m.path))
+      .map((m) => ({ name: bidiSafe(m.name), source: bidiSafe([m.source, m.path].filter(Boolean).join(' · ')) }));
+    const all = rows.map(row);
+    const pending = live instanceof Map ? [...live].filter(([k, v]) => k.startsWith('plugin:') && v && v.status === 'pending').length
+      : all.reduce((n, r) => n + r.servers.filter((s) => s.status === 'pending').length, 0);
+    return { installed, attention, builtin, available, marketplaces, pending,
+      counts: { plugins: rows.filter((p) => !p.builtin).length, builtin: rows.filter((p) => p.builtin).length, marketplaces: markets.length } };
+  }
+  /*
+   * The box a row's load errors open (`row` as pluginTabs() gives it): { title, message, buttons: [{ label, primary,
+   * step }], copy }, `step` 'disable', 'uninstall' or 'copy', and `copy` the errors as Copy error copies them.
+   */
+  function loadFailedBox(row) {
+    const first = row.errors.length ? errorText(row.errors[0], row.errorDetails[0]) : undefined;
+    const more = row.errors.length - 1;
+    return {
+      title: row.kept ? `${row.name} isn't loaded` : `${row.name} couldn't be loaded`,
+      message: first === undefined ? 'Copy the error to see why.' : more > 0 ? `${first} Copy the error to see ${more} more ${more === 1 ? 'problem' : 'problems'}.` : first,
+      buttons: [
+        ...(row.enabled && !row.lock ? [{ label: 'Disable', primary: !row.kept, step: 'disable' }] : []),
+        ...(!row.kept && row.removable ? [{ label: 'Uninstall', primary: false, step: 'uninstall' }] : []),
+        { label: 'Copy error', step: 'copy' },
+      ],
+      copy: row.errors.map((e) => e.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim()).join(' | '),
+    };
   }
 
   /* A plugin id's name, as the panel names a plugin in its sentences. */
@@ -559,6 +836,7 @@
     };
     function closeDialog() {
       if (!dialog) return;
+      if (dialog.plugins && dialog.plugins.pendingTimer) clearInterval(dialog.plugins.pendingTimer);
       dialog.cover.remove();
       dialog = null;
       document.removeEventListener('keydown', onKey, true);
@@ -845,10 +1123,53 @@
 
     /* The Plugins dialog's state beside its data: what each row is doing, the install scope a row asks for, the box
        over the dialog, the notice to restart, and the line a row leaves. */
-    const plug = () => dialog.plugins || (dialog.plugins = { busy: new Map(), scopeFor: '', box: null, restart: false, rowNote: null });
+    const plug = () => dialog.plugins || (dialog.plugins = { busy: new Map(), scopeFor: '', box: null, restart: false, rowNote: null,
+      live: null, gen: 0, pendingN: 0, pendingTimer: null, reading: false });
     function listed(data) {
       if (!dialog || !data || typeof data !== 'object') return;
-      dialog.data = { ...(dialog.data || {}), installed: Array.isArray(data.installed) ? data.installed : [], marketplaces: Array.isArray(data.marketplaces) ? data.marketplaces : (dialog.data && dialog.data.marketplaces) || [] };
+      const p = plug();
+      p.live = null;
+      p.gen += 1;
+      dialog.data = { ...(dialog.data || {}), installed: Array.isArray(data.installed) ? data.installed : [], marketplaces: Array.isArray(data.marketplaces) ? data.marketplaces : (dialog.data && dialog.data.marketplaces) || [],
+        mcpStatusRead: data.mcpStatusRead === true, mcpStatusError: typeof data.mcpStatusError === 'string' ? data.mcpStatusError : undefined };
+    }
+    /* As Claude Code's panel does while a plugin's MCP server is connecting: reads the conversation's servers again
+       every PENDING_MS, at most PENDING_READS times, starting over when the number connecting changes. */
+    function watchPending(n) {
+      const p = plug();
+      if (n === p.pendingN) return;
+      p.pendingN = n;
+      if (p.pendingTimer) { clearInterval(p.pendingTimer); p.pendingTimer = null; }
+      if (!n) return;
+      let left = PENDING_READS;
+      const timer = setInterval(() => {
+        readServers();
+        if (--left === 0) { clearInterval(timer); if (p.pendingTimer === timer) p.pendingTimer = null; }
+      }, PENDING_MS);
+      if (typeof timer.unref === 'function') timer.unref();
+      p.pendingTimer = timer;
+    }
+    function readServers() {
+      const p = plug();
+      if (p.reading) return;
+      p.reading = true;
+      const gen = p.gen;
+      change('mcpStatus').then((r) => {
+        if (!dialog || dialog.plugins !== p || p.gen !== gen || !r || !Array.isArray(r.mcpServers)) return;
+        p.live = new Map(r.mcpServers.filter((s) => s && typeof s.name === 'string').map((s) => [s.name, { status: String(s.status || ''), error: s.error ? String(s.error) : '' }]));
+        paintDialog();
+      }, () => {}).then(() => { p.reading = false; });
+    }
+    /* The box a row's load errors open, with the panel's buttons. */
+    function loadFailed(r) {
+      const p = plug();
+      const spec = loadFailedBox(r);
+      p.box = { title: spec.title, message: spec.message, detail: [], closeLabel: 'Cancel',
+        actions: spec.buttons.map((b) => ({ label: b.label, primary: b.primary, run: () => {
+          p.box = null;
+          if (b.step === 'copy') { copyText(spec.copy); paintDialog(); } else if (b.step === 'disable') toggle(r, false); else uninstall(r);
+        } })) };
+      paintDialog();
     }
     /* After a change: the list it read back, and the box that says the session could not load its plugins again. */
     function afterChange(data) {
@@ -996,7 +1317,8 @@
     }
     function drawPlugins(d) {
       const p = plug();
-      const t = pluginTabs(d, dialog ? dialog.query : '', cwds());
+      const t = pluginTabs(d, dialog ? dialog.query : '', cwds(), p.live);
+      watchPending(t.pending);
       const tab = dialog ? dialog.tab : 'plugins';
       const out = [];
       if (p.restart) {
@@ -1036,6 +1358,13 @@
         const top = el('div', 'cl-plugin-top');
         const busy = p.busy.get(r.id);
         const name = el('span', `cl-plugin-name${r.enabled ? '' : ' off'}`, r.name);
+        if (r.dot) {
+          const dot = el('span', `cl-plugin-dot ${r.state}`);
+          dot.setAttribute('role', 'img');
+          dot.setAttribute('aria-label', r.statusText);
+          dot.title = r.statusText;
+          name.append(dot);
+        }
         if (busy) { const w = el('span', 'cl-plugin-busy', busy); w.setAttribute('role', 'status'); name.append(w); }
         const acts = el('span', 'cl-plugin-actions');
         acts.append(switchOf({ on: r.enabled, label: `Enable ${r.name}`, locked: r.lockText, busy: busyAny,
@@ -1067,13 +1396,47 @@
         if (r.from) li.append(el('div', 'cl-plugin-from', r.from));
         if (r.summary) li.append(el('div', 'cl-plugin-desc', r.summary));
         if (r.meta) li.append(el('div', 'cl-plugin-from', r.meta));
+        if (r.errorLines.length) {
+          const errs = button('cl-load-errors', null, () => loadFailed(r));
+          errs.title = 'What you can do about this';
+          for (const line of r.errorLines) errs.append(el('span', 'cl-load-error', line));
+          li.append(errs);
+        }
+        for (const line of r.noteLines) li.append(el('div', 'cl-load-note', line));
+        if (r.servers.length) {
+          const group = el('div', 'cl-mcp');
+          group.setAttribute('role', 'group');
+          group.setAttribute('aria-label', 'MCP servers');
+          const label = el('span', 'cl-mcp-label', 'MCP');
+          label.setAttribute('aria-hidden', 'true');
+          group.append(label);
+          for (const s of r.servers) {
+            const item = el('span', 'cl-mcp-item');
+            item.title = s.title;
+            const dot = el('span', `cl-mcp-dot ${s.dot}`);
+            dot.setAttribute('role', 'img');
+            dot.setAttribute('aria-label', s.word);
+            item.append(dot, document.createTextNode(s.name));
+            if (s.attention) {
+              const said = el('span', 'cl-mcp-state', mcpWord(s.status));
+              said.setAttribute('aria-hidden', 'true');
+              said.dataset.state = s.status;
+              item.append(document.createTextNode(' '), said);
+            }
+            group.append(item);
+          }
+          li.append(group);
+        }
         return li;
       };
       const availableRow = (a) => {
         const li = el('li', 'cl-plugin');
         li.dataset.availableId = a.id;
         const top = el('div', 'cl-plugin-top');
-        top.append(el('span', 'cl-plugin-name', a.name));
+        const head = el('span', 'cl-plugin-head');
+        head.append(el('span', 'cl-plugin-name', a.name));
+        if (a.installs) head.append(el('span', 'cl-plugin-installs', a.installs));
+        top.append(head);
         const installing = p.busy.get(`install ${a.id}`);
         if (p.scopeFor !== a.id) {
           const b = button('cl-action primary', installing || 'Install', () => { p.scopeFor = a.id; paintDialog(); });
@@ -1083,7 +1446,30 @@
         }
         li.append(top);
         if (a.description) li.append(el('div', 'cl-plugin-desc', a.description));
-        if (a.from) li.append(el('div', 'cl-plugin-from', a.from));
+        if (a.from) {
+          const from = el('div', 'cl-plugin-from', a.from);
+          if (a.official) {
+            const badge = el('span', 'cl-plugin-official');
+            badge.setAttribute('role', 'img');
+            badge.setAttribute('aria-label', 'Official Claude Code marketplace');
+            badge.title = 'Official Claude Code marketplace';
+            badge.append(icon('verified-filled'));
+            from.append(badge);
+          }
+          li.append(from);
+        }
+        if (a.link) {
+          /* The panel names a link by its repository, except while the row asks where to install. */
+          const repo = p.scopeFor === a.id ? '' : a.link.repo;
+          const line = el('div', 'cl-plugin-from', `${repo ? 'GitHub:' : 'Source:'} `);
+          const link = el('a', 'cl-link', `${repo || a.link.href}${repo && a.link.sha ? `\u00a0·\u00a0${a.link.sha}` : ''}`);
+          link.href = '#';
+          link.title = a.link.href;
+          link.addEventListener('click', (e) => { e.preventDefault(); if (typeof deps.openLink === 'function') deps.openLink(a.link.href); });
+          line.append(link);
+          if (a.link.folder) line.append(document.createTextNode(` · ${a.link.folder}`));
+          li.append(line);
+        } else if (a.text) li.append(el('div', 'cl-plugin-from', a.text));
         if (p.scopeFor === a.id) {
           const pick = el('div', 'cl-scope-step');
           pick.setAttribute('role', 'group');
@@ -1103,6 +1489,11 @@
       };
       const list = (rows, draw) => { const ul = el('ul', 'cl-plugin-list'); for (const r of rows) ul.append(draw(r)); return ul; };
       if (tab === 'plugins') {
+        if (t.attention.length) {
+          const att = section(BUILTIN_ATTENTION);
+          att.append(list(t.attention, pluginRow));
+          out.push(att);
+        }
         const inst = section('Installed');
         inst.append(t.installed.length ? list(t.installed, pluginRow) : el('p', 'cl-help', dialog && dialog.query ? 'No matching plugins' : 'No plugins installed'));
         out.push(inst);
@@ -1166,7 +1557,7 @@
         if (dialog.data && m.data && typeof m.data === 'object') dialog.data = { ...dialog.data, available: m.data.available || [], ...(m.data.error ? { availableError: m.data.error } : {}) };
       } else if (m.again === true) {
         /* Read again after a change that failed: the data, keeping the line that says why. */
-        if (m.data && typeof m.data === 'object' && !m.data.error) dialog.data = m.data;
+        if (m.data && typeof m.data === 'object' && !m.data.error) { dialog.data = m.data; if (dialog.plugins) { dialog.plugins.live = null; dialog.plugins.gen += 1; } }
       } else {
         dialog.error = m.error ? String(m.error) : (m.data && m.data.error && dialog.kind !== 'plugins' ? String(m.data.error) : '');
         dialog.data = m.data && typeof m.data === 'object' ? m.data : null;
@@ -1212,5 +1603,5 @@
 
   return { cacheWindow, idleText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
     autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
-    INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
+    loadFailedBox, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
 }));
