@@ -71,9 +71,13 @@ function createHostSupervisors(api, deps) {
 
   /* Shows a conversation in a window whose first folder is `folder`; none is needed. */
   const show = (sourceId, sessionId, folder) => api.windowAction('openHere', { sourceId, sessionId, folder }, {}).catch(() => null);
-  /* What the windows write beside the table (src/supervisors/window.js): their names, folders and the conversations they
-     show. */
-  const entries = () => { try { return windowEntries.others(dir, { self: process.pid, domain: ownDomain(), now: now() }).filter((e) => e.drawn !== false); } catch (_) { return []; } };
+  /* What the windows of this machine write beside the table (src/supervisors/window.js): their names, folders and the
+     conversations they show. A window of another machine sharing the home folder is left out: this host opens and
+     shows conversations only on its own machine. */
+  const entries = () => {
+    const own = ownDomain();
+    try { return windowEntries.others(dir, { self: process.pid, domain: own, now: now() }).filter((e) => e.drawn !== false && windowEntries.checkable(e.domain, own)); } catch (_) { return []; }
+  };
   const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(String(p || '')); } };
   const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
   const sameFolder = (a, b) => !!a && !!b && foldCase(realPath(a)) === foldCase(realPath(b));
