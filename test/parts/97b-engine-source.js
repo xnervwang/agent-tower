@@ -411,7 +411,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
 
   all.dispose();
   eq(registered.length, 0, 'disposing registerAll\'s result removes both sources');
-  ok(AGENTS.every((a) => a.planDir === 'agent-work-plan-agent-tower') ? 'each agent names Agent Tower\'s plugin folder' : 'MISSING');
+  eq(AGENTS.every((a) => a.planDir === 'agent-work-plan-agent-tower'), true, 'each agent names Agent Tower\'s plugin folder');
   if (typeof createEngineSource !== 'function') bad('createEngineSource is not exported');
 
   /* ── a conversation in a restored tab not shown yet takes a message once its tab is brought forward ── */

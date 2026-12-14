@@ -292,7 +292,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
 
     conv.dispose();
     for (let i = 0; i < 50 && !requests().some((r) => r.method === 'thread/unsubscribe'); i++) await wait(10);
-    ok(requests().some((r) => r.method === 'thread/unsubscribe') ? 'closing a conversation unsubscribes from it, which lets Codex release its lock' : 'MISSING');
+    eq(requests().some((r) => r.method === 'thread/unsubscribe'), true, 'closing a conversation unsubscribes from it, which lets Codex release its lock');
     const logTwo = path.join(tmp('codex-fake-two'), 'requests.jsonl');
     const two = createEngine({ channels: () => [{ name: 'One', program: process.execPath, args: [fake], env: {} }, { name: 'Two', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: logTwo } }], env: process.env });
     try {
