@@ -5,15 +5,14 @@
 'use strict';
 /*
  * Reading a conversation's history() without losing its events, for a chat page (chat/index.js) and for the
- * conversation host's records (src/agent-host/host.js). An engine can send events while history() reads: Codex asks
- * for the background terminals of a conversation it opens again before it has read the conversation's record, and the
- * terminal that still runs comes as an event before history() answers. So the listener goes on first, and what comes
- * from then until took() is given after the history, in the order it came.
+ * conversation host's records (src/agent-host/host.js). An engine can send events while history() reads: when Codex
+ * opens a conversation again, it asks for its background terminals before reading its record, and a terminal that still
+ * runs comes as an event before history() answers. So the listener goes on first, and what comes from then until
+ * took() is given after the history, in the order it came.
  *
- * An event that came while history() read may be in its answer too. One that adds to what the conversation shows (a
- * message, a tool call or its result, a turn's start or end, a request and its answer) is left out when the history has
- * one with the same id (contentKey). Events of state (background work, subagents, pending work, the queue, options) are
- * given as they came: taking one in twice leaves the same state.
+ * Some of those events may also be in the history. One that adds to what the conversation shows, such as a message or
+ * a tool call, is left out when the history has one with the same id (contentKey). The others, such as background
+ * work, are given as they came: applying one twice changes nothing.
  */
 const { EventEmitter } = require('events');
 
@@ -48,10 +47,6 @@ function contentKey(ev) {
   return '';
 }
 
-/*
- * A conversation's history() and its events from before history() was asked until took() is called: took() gives
- * them, less the ones the history has already (contentKey), and stops listening. A history() that fails stops it too.
- */
 async function historyFrom(conv) {
   const since = [];
   const off = subscribe(conv, (ev) => since.push(ev));
