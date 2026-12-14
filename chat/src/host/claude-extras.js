@@ -162,8 +162,10 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       const size = (before ? before.length : 0) + (now ? now.length : 0);
       if (!t || (before == null && now == null) || size > budget) { skipped.push({ ...f, state: size > budget ? 'tooLarge' : f.state }); continue; }
       budget -= size;
+      /* Both sides keep the file's own path, which the diff names it by and takes its language from; the opening and
+         the side go in the query, as Claude Code's panel writes them. */
       const side = (which, text) => {
-        const uri = vscode.Uri.from({ scheme: CHANGES_SCHEME, path: `/${id}/${which}${f.path.startsWith('/') ? '' : '/'}${f.path.replace(/\\/g, '/')}` });
+        const uri = vscode.Uri.from({ scheme: CHANGES_SCHEME, path: vscode.Uri.file(f.path).path, query: `${id}/${which}` });
         docs.set(uri.toString(), text);
         uris.push(uri.toString());
         return uri;
@@ -187,7 +189,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   function closeTabsOf(set) {
     const groups = vscode.window && vscode.window.tabGroups ? vscode.window.tabGroups : null;
     if (!groups) return;
-    const mine = (u) => u && u.scheme === CHANGES_SCHEME && String(u.path || '').startsWith(`/${set.id}/`);
+    const mine = (u) => u && u.scheme === CHANGES_SCHEME && String(u.query || '').startsWith(`${set.id}/`);
     const tabs = groups.all.flatMap((g) => g.tabs).filter((t) => {
       const diffs = t.input && Array.isArray(t.input.textDiffs) ? t.input.textDiffs : null;
       return diffs && diffs.some((d) => mine(d.original) || mine(d.modified));

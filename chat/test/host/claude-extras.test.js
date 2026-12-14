@@ -119,7 +119,10 @@ test('+N −M opens a multi-file diff of the files then and now, titled as the p
   const provider = s.vscode.rec.providers.get(X.CHANGES_SCHEME);
   assert.equal(provider.provideTextDocumentContent(readme.originalUri), '# old\n');
   assert.equal(provider.provideTextDocumentContent(readme.modifiedUri), '# new\n');
-  assert.match(readme.modifiedUri.path, /\/now\/w\/README\.md$/, 'the file keeps its name, for its language');
+  assert.equal(readme.modifiedUri.path, '/w/README.md', 'the file keeps its path, which names it and gives its language');
+  assert.equal(readme.originalUri.path, '/w/README.md', 'on both sides, so the diff is no rename');
+  assert.match(readme.modifiedUri.query, /^\w+\/now$/);
+  assert.match(readme.originalUri.query, /^\w+\/before$/);
   assert.equal(notes.originalUri, undefined, 'a new file has no left side');
   assert.deepEqual(s.vscode.rec.infos, ['Couldn’t compare big.bin because it isn’t text.']);
   const keys = s.vscode.rec.commands.filter((c) => c[0] === 'setContext' && c[1] === X.CHANGES_TABS_KEY);

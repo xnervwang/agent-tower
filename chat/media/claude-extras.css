@@ -40,8 +40,10 @@
   color: var(--vscode-errorForeground);
   cursor: default;
 }
+/* The words take no pointer, so the box under them stays in reach while they show. */
 .cl-cache-tip {
   position: absolute;
+  pointer-events: none;
   right: 0;
   bottom: calc(100% + 6px);
   z-index: 30;
@@ -272,12 +274,10 @@
   border-radius: 50%;
   background: var(--vscode-foreground);
 }
-.cl-switch.on {
-  background: var(--vscode-button-background);
-}
+/* Every switch here is read only, so an on one is drawn as Claude Code's panel draws a switch it locks: grey, its knob
+   to the right. */
 .cl-switch.on::after {
   left: 16px;
-  background: var(--vscode-button-foreground);
 }
 .cl-list {
   margin: 4px 0;
