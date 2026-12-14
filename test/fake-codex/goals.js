@@ -14,7 +14,12 @@
  *   FAKE_CODEX_NO_GOALS    when set, thread/goal/* gets the answer of a Codex that has no goals
  *
  * A turn whose message is "goal <status>" is one in which the model sets the conversation's goal to that status and
- * spends 100 tokens on it, which Codex reports with thread/goal/updated carrying the turn's id.
+ * spends 100 tokens on it, which Codex reports with thread/goal/updated carrying the turn's id. One whose message is
+ * "goal chain <n>" ends, and then Codex starts n more turns of the same chain by itself, as it does for an active goal,
+ * each after the one before it ended and naming the first as its rootTurnId; the model marks the goal complete in the
+ * last of them.
+ *
+ * As Codex does, a goal that spent its token budget stays budgetLimited when it is set active.
  */
 const fs = require('fs');
 
@@ -63,7 +68,8 @@ function handle(method, params, fake) {
     const goal = {
       threadId: id,
       objective: params.objective != null ? String(params.objective) : was.objective,
-      status: params.status != null ? params.status : (was ? was.status : 'active'),
+      status: params.status === 'active' && was && was.status === 'budgetLimited' ? 'budgetLimited'
+        : params.status != null ? params.status : (was ? was.status : 'active'),
       tokenBudget: params.tokenBudget !== undefined ? params.tokenBudget : (was ? was.tokenBudget : null),
       tokensUsed: was ? was.tokensUsed : 0,
       timeUsedSeconds: was ? was.timeUsedSeconds : 0,
@@ -78,6 +84,29 @@ function handle(method, params, fake) {
   }
   if (method === 'turn/start') {
     const text = ((params.input || []).find((c) => c.type === 'text') || {}).text || '';
+    const chain = /^goal chain (\d+)$/.exec(text);
+    if (chain) {
+      const first = `turn-${fake.uuid()}`;
+      fake.reply({ turn: { id: first, rootTurnId: first, items: [], status: 'inProgress', error: null } });
+      const n = (name, p) => fake.send({ method: name, params: { threadId: id, ...p } });
+      const turn = (tid, status) => ({ id: tid, rootTurnId: first, items: [], status, error: null });
+      const run = (tid, k) => {
+        n('turn/started', { turn: turn(tid, 'inProgress') });
+        n('item/completed', { turnId: tid, item: { type: 'agentMessage', id: `msg-${tid}`, text: `Step ${k} of the goal.` } });
+        const all = read();
+        const was = all[id];
+        if (was) {
+          const goal = { ...was, status: k === Number(chain[1]) ? 'complete' : was.status, tokensUsed: (was.tokensUsed || 0) + 100, timeUsedSeconds: (was.timeUsedSeconds || 0) + 1, updatedAt: seconds() };
+          all[id] = goal;
+          write(all);
+          n('thread/goal/updated', { turnId: tid, goal });
+        }
+        n('turn/completed', { turn: turn(tid, 'completed') });
+        if (k < Number(chain[1])) setImmediate(() => run(`turn-${fake.uuid()}`, k + 1));
+      };
+      setImmediate(() => run(first, 0));
+      return true;
+    }
     const m = /^goal (\w+)$/.exec(text);
     if (!m) return false;
     const turnId = `turn-${fake.uuid()}`;

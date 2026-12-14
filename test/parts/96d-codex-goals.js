@@ -28,8 +28,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   eq([goals.goalFrom(null), goals.goalFrom({ objective: 'x', status: 'active', tokenBudget: 900 }).tokenBudget], [null, 900], 'no goal is null, and a budget is kept');
   eq(goals.STATUSES.map((s) => [s, goals.actionsOf(s)]),
     [['active', ['pause', 'clear']], ['paused', ['resume', 'clear']], ['blocked', ['resume', 'clear']], ['usageLimited', ['resume', 'clear']],
-      ['budgetLimited', ['resume', 'clear']], ['complete', ['clear']]],
-    'an active goal can be paused, one the user paused or Codex stopped can be resumed, and any can be cleared');
+      ['budgetLimited', ['clear']], ['complete', ['clear']]],
+    'an active goal can be paused, one the user paused or Codex stopped as blocked or at the usage limit can be resumed, and any can be cleared');
   eq(goals.actionsOf('somethingNew'), ['clear'], 'a status this engine does not know can still be cleared');
   const entry = { readAt: 1000, updatedAt: 1797000100 };
   eq([goals.isDue(undefined, 1797000100, 1000, 15000), goals.isDue(entry, 1797000100, 2000, 15000), goals.isDue(entry, 1797000101, 2000, 15000), goals.isDue(entry, 1797000100, 16000, 15000)],
@@ -53,10 +53,14 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     [heldId]: seeded(heldId, { objective: 'Hold the line', status: 'active' }),
   }));
   const channel = (env) => ({ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_GOALS: goalsFile, FAKE_CODEX_LOG: log, ...env } });
-  /* The next onDidChangeSessions event, or 'none' when there is none within the guard. */
-  const nextChange = (engine) => new Promise((resolve) => {
+  /* The next onDidChangeSessions event about conversation `id`, or 'none' when there is none within the guard. A whole
+     list's refresh another part of the engine sends meanwhile (a listing's reads done behind it) is not the one awaited. */
+  const nextChange = (engine, id) => new Promise((resolve) => {
     const timer = setTimeout(() => { sub.dispose(); resolve('none'); }, 10000);
-    const sub = engine.onDidChangeSessions((ev) => { clearTimeout(timer); sub.dispose(); resolve(ev); });
+    const sub = engine.onDidChangeSessions((ev) => {
+      if (id && !(ev && ev.sessionId === id)) return;
+      clearTimeout(timer); sub.dispose(); resolve(ev);
+    });
   });
   const rowOf = async (engine, id, opts) => (await engine.listSessions(opts)).find((r) => r.id === id);
   const codeOf = (p) => p.then(() => null, (e) => e && [e.name, e.code, e.message]);
@@ -64,7 +68,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const engine = createEngine({ channels: () => [channel({})], env: process.env });
   try {
     /* ── listed rows ── */
-    const heard = nextChange(engine);
+    const heard = nextChange(engine, listedId);
     await engine.listSessions({ folders: ['/old-project'] });
     eq(await heard, { sessionId: listedId }, 'listing reads the goals of the listed conversations, and when one has a goal the list is told to read again');
     await engine._goalReads();
@@ -81,15 +85,15 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq(await engine.goalOf(listedId), { ...row.goal, objective: long }, 'goalOf() reads a conversation\'s goal with its whole objective');
 
     /* ── Pause, Resume and Clear on a listed conversation ── */
-    let changed = nextChange(engine);
+    let changed = nextChange(engine, listedId);
     const resumed = await engine.resumeGoal(listedId);
     eq([resumed.status, resumed.actions, lastSet().params, await changed], ['active', ['pause', 'clear'], { threadId: listedId, status: 'active', origin: 'user' }, { sessionId: listedId }],
       'Resume Goal asks Codex to make it active as the user\'s own change, and the list is told');
     eq((await rowOf(engine, listedId)).goal.status, 'active', 'and the row shows it active');
-    changed = nextChange(engine);
+    changed = nextChange(engine, listedId);
     const paused = await engine.pauseGoal(listedId);
     eq([paused.status, lastSet().params, await changed], ['paused', { threadId: listedId, status: 'paused', origin: 'user' }, { sessionId: listedId }], 'Pause Goal pauses it the same way');
-    changed = nextChange(engine);
+    changed = nextChange(engine, listedId);
     eq([await engine.clearGoal(listedId), lastSet().method, lastSet().params, await changed], [true, 'thread/goal/clear', { threadId: listedId, origin: 'user' }, { sessionId: listedId }],
       'Clear Goal clears it as the user\'s change, and the list is told');
     eq(['goal' in (await rowOf(engine, listedId)), await engine.clearGoal(listedId)], [false, false], 'the row has no goal any more, and clearing again finds none');
@@ -109,10 +113,12 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq([seen, conv.goal().objective, conv.goal().actions], [['paused'], 'Fix the flaky test', ['resume', 'clear']], 'setting the goal of an open conversation tells it once, and goal() has it');
     await conv.resumeGoal();
     const end = await conv.send('goal complete');
-    eq([end && end.type, seen, conv.goal().status, conv.goal().tokensUsed], ['turnEnd', ['paused', 'active', 'complete'], 'complete', 100],
-      'its own Resume makes it active, and when the model marks it complete during a turn the conversation hears that, with the tokens spent');
+    const gone = await new Promise((resolve) => { if (seen.length >= 4) resolve(true); const s = conv.onGoal(() => { if (seen.length >= 4) { s(); resolve(true); } }); });
+    eq([end && end.type, gone, seen, conv.goal(), conv.achievedGoal() && conv.achievedGoal().tokensUsed], ['turnEnd', true, ['paused', 'active', 'complete', null], null, 100],
+      'its own Resume makes it active, and when the model marks it complete during a turn the conversation hears that, with the tokens spent, and then that it is cleared');
+    await engine.setGoal(conv.id, { objective: 'Fix the next flaky test', status: 'paused' });
     stop();
-    eq([await conv.clearGoal(), seen.length, conv.goal()], [true, 3, null], 'a listener that stopped hears nothing more, and a cleared goal is null');
+    eq([await conv.clearGoal(), seen.length, conv.goal()], [true, 5, null], 'a listener that stopped hears nothing more, and a cleared goal is null');
     conv.dispose();
     const opened = await engine.session(openedId, { cwd: '/w' });
     const first = opened.goal() || await new Promise((resolve) => { const s = opened.onGoal((g) => { s(); resolve(g); }); });
@@ -127,7 +133,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       const all = JSON.parse(fs.readFileSync(goalsFile, 'utf8'));
       all[listedId] = { ...all[listedId], status: 'budgetLimited', tokensUsed: 1000 };
       fs.writeFileSync(goalsFile, JSON.stringify(all));
-      const told = nextChange(eager);
+      const told = nextChange(eager, listedId);
       await eager.listSessions();
       eq([await told, (await rowOf(eager, listedId)).goal.status], [{ sessionId: listedId }, 'budgetLimited'], 'a goal another process changed shows on a listing after the fresh time');
     } finally { await eager.dispose(); }
