@@ -200,6 +200,7 @@ function withModelChoice(inner, deps) {
     'statusInfo',
     'steerQueued',
     'stopAllBackground',
+    'stopAllLeftRunning',
     'stopBackground',
     'stopDetached',
     'stopSubagent',
