@@ -433,20 +433,31 @@
 
     /* ---- the banner of a retiring model ---- */
 
+    /* Laid out as Codex's composer lays out its banners (codex-composer.css): in a row where the banner is 434 pixels
+       wide or more, the icon, the words, Switch now and dismiss; in a narrower one, as in the sidebar, the icon over the
+       words, Switch now across the banner's width under them and dismiss in its top right corner. The wrapper is the
+       container the width is measured on. */
     let banner = null;
     const dismissed = () => { const st = api.getState() || {}; return Array.isArray(st.cxUpgradeDismissed) ? st.cxUpgradeDismissed : []; };
     function showUpgrade(u) {
       if (banner) banner.remove();
       banner = null;
       if (!u || dismissed().includes(`${u.model}>${u.replacement.model}`)) return;
+      const wrap = el('div', 'cx-upgrade-wrap');
       const box = el('div', 'cx-upgrade');
       box.setAttribute('role', 'status');
+      const body = el('div', 'cx-upgrade-body');
+      const visual = el('div', 'cx-upgrade-visual');
+      visual.append(icon('info'));
       const text = el('div', 'cx-upgrade-text');
       text.append(el('div', 'cx-upgrade-title', upgradeTitle(u)), el('div', 'cx-upgrade-desc', `This conversation will automatically switch to ${u.replacement.displayName}`));
+      body.append(visual, text);
+      const acts = el('div', 'cx-upgrade-acts');
       const now = el('button', 'primary', 'Switch now');
       now.type = 'button';
       now.addEventListener('click', () => api.postMessage({ type: 'setModel', id: `codex/${u.replacement.model}` }));
-      const x = el('button', 'cx-icon-btn');
+      acts.append(now);
+      const x = el('button', 'cx-icon-btn cx-upgrade-x');
       x.type = 'button';
       x.title = 'Dismiss';
       x.setAttribute('aria-label', 'Dismiss model upgrade banner');
@@ -456,9 +467,10 @@
         api.setState({ ...st, cxUpgradeDismissed: [...dismissed(), `${u.model}>${u.replacement.model}`].slice(-20) });
         showUpgrade(null);
       });
-      box.append(icon('info'), text, now, x);
-      deps.dock.insertBefore(box, deps.form);
-      banner = box;
+      box.append(body, acts, x);
+      wrap.append(box);
+      deps.dock.insertBefore(wrap, deps.form);
+      banner = wrap;
     }
 
     /* ---- a connector or plugin Codex suggests ---- */

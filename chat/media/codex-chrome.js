@@ -9,8 +9,9 @@
  *   the header     the conversation's title, which opens Recent chats, then Chat actions (Rename, Copy › Copy deeplink /
  *                  Copy as Markdown / Copy working directory, Archive), Recent chats, Settings (Codex settings, Keyboard
  *                  shortcuts) and New chat. A sub-agent's page whose parent names its agent path ('parent' message,
- *                  `parent.agentName`) is headed as Codex's is, in one line: a back arrow and that name, which open the
- *                  conversation that started it; the line chat.js draws over the log for it then stays hidden
+ *                  `parent.agentName`) is headed as Codex's is, in one line: a back arrow, the sub-agent's dot
+ *                  (codex-dots.js) and that name, which open the conversation that started it; the line chat.js draws
+ *                  over the log for it then stays hidden
  *   a reply's …    Branch in new chat and Hook stats; the copies are the header's
  *   the meter      a click compacts the conversation; the box it opens on hover is Codex's: the model and the share in
  *                  use, a bar across the window with a mark where Codex compacts, a row per figure with where the window
@@ -19,7 +20,9 @@
  *                  with its question and Learn more, Work locally over the box, the IDE context switch's two-line hover,
  *                  the model named as "5.5 Medium" with the effort on a slider, Ctrl+Shift+M for the model popup; a
  *                  model Codex does not list named "Custom Medium" after the effort Codex runs the conversation with,
- *                  which the host sends ('cxChromeEffort'), and that effort on the slider
+ *                  which the host sends ('cxChromeEffort'), and that effort on the slider; Reset to default in the
+ *                  slider's corner while the choice is explicit, Codex's default slider and model as the host sends
+ *                  them ('cxChromeDefault')
  *   the info box   Thread first, before the title
  *   slash menu     Compact says how full the context is, Branch chat and MCP open their own lists
  *
@@ -43,14 +46,23 @@
     max: 'Max', ultra: 'Ultra', persistent: 'Persistent' });
   const effortName = (v) => EFFORT_NAMES[String(v || '').toLowerCase()] || (v ? String(v).charAt(0).toUpperCase() + String(v).slice(1) : '');
 
-  /* The model as Codex's composer names it: a GPT model by its number ("5.5" for gpt-5.5), another model Codex lists by
-     its name, and one Codex does not list (configured in config.toml) as Custom. */
+  /* A model's name as Codex's composer writes it, without its GPT prefix: "GPT-5.6-Sol" as "5.6 Sol", "GPT-5.5" as "5.5";
+     each part after a dash starts with a capital, a GPT model's parts joined by spaces after its number; a name not
+     starting with GPT as it is. */
+  function shortName(name) {
+    const n = String(name || '');
+    if (!n.trimStart().toLowerCase().startsWith('gpt')) return n;
+    const join = /^gpt-\d/i.test(n.trimStart()) ? ' ' : '-';
+    const out = n.split(/(\s+)/).map((w) => (!w.trim().length ? w : w.split('-').map((p, i) => (p.toLowerCase() === 'gpt' ? 'GPT' : p.toLowerCase() === 'oai' ? 'OAI'
+      : i > 0 && p.length ? `${p[0].toUpperCase()}${p.slice(1)}` : p)).join(join).replace(/^GPT (?=\d)/, 'GPT-'))).join('');
+    return out.replace(/^GPT-/i, '');
+  }
+  /* The model as Codex's composer names it: a model Codex lists by its name (shortName), and one Codex does not list
+     (configured in config.toml) as Custom. */
   function modelShort(id, known) {
     const bare = String(id || '').split('/').pop();
-    const gpt = /^(?:[a-z0-9-]+\.)?gpt-(.+)$/i.exec(bare);
     if (!known) return bare ? 'Custom' : '';
-    if (gpt) return gpt[1];
-    return (known && known.name) || bare;
+    return shortName((known && known.name) || bare);
   }
   /* The model pill's two words: the model, then the effort's name ('' without one). */
   const modelWords = (id, known, effort) => ({ model: modelShort(id, known), effort: effort ? effortName(effort) : '' });
@@ -69,6 +81,52 @@
     const values = GIVEN_EFFORTS.filter((v) => SHOWN_EFFORTS.includes(v) || v === value).map((v) => ({ value: v, name: effortName(v) }));
     return { values, value, name: effortName(value), fixed: '', given: true };
   }
+
+  /*
+   * The effort box's Reset to default, as Codex's composer has it. Codex's default slider is a set of model and effort
+   * pairs: 5.6 Terra Light and 5.6 Sol from Light to Ultra, else 5.6 Terra from Light to Extra High, each kept only
+   * where Codex lists the model with that effort, and the set only with three pairs or more; without one there is
+   * nothing to reset to. The choice is explicit, and the box has the button, while the conversation's model and effort
+   * are no pair of the set or a model was picked from the list in this page; the button goes to the pair of the model
+   * Codex marks as its default at its default effort, else the Sol pair of that effort, else Sol Medium, else any Sol
+   * pair, else any Medium, else the set's first.
+   */
+  const SOL_SET = Object.freeze([['gpt-5.6-terra', 'low'], ['gpt-5.6-sol', 'low'], ['gpt-5.6-sol', 'medium'], ['gpt-5.6-sol', 'high'], ['gpt-5.6-sol', 'xhigh'], ['gpt-5.6-sol', 'ultra']]);
+  const TERRA_SET = Object.freeze([['gpt-5.6-terra', 'low'], ['gpt-5.6-terra', 'medium'], ['gpt-5.6-terra', 'high'], ['gpt-5.6-terra', 'xhigh']]);
+  const SOL = /(?:^|[-_.])sol(?:$|[-_.])/i;
+  const slugOf = (id) => String(id || '').replace(/^codex\//, '');
+  /* The default set from the models Codex lists ([{ id, efforts }]), as "model:effort" ids. */
+  function defaultSet(models) {
+    const list = Array.isArray(models) ? models.filter((m) => m && m.id) : [];
+    const keep = (set) => set.filter(([model, effort]) => list.some((m) => slugOf(m.id) === model && Array.isArray(m.efforts) && m.efforts.includes(effort)))
+      .map(([model, effort]) => `${model}:${effort}`);
+    const sol = keep(SOL_SET);
+    if (sol.length >= 3) return sol;
+    const terra = keep(TERRA_SET);
+    return terra.length >= 3 ? terra : [];
+  }
+  /* The pair Reset to default goes to, as { model, effort }, from the set and Codex's default model and effort; null
+     without a set. */
+  function resetTarget(set, def) {
+    const ids = Array.isArray(set) ? set : [];
+    if (!ids.length) return null;
+    const want = def && def.model ? `${slugOf(def.model)}:${def.effort || ''}` : '';
+    const effortOf = (id) => id.slice(id.lastIndexOf(':') + 1);
+    const modelOf = (id) => id.slice(0, id.lastIndexOf(':'));
+    const wantEffort = want ? effortOf(want) : '';
+    const id = ids.find((x) => x === want) || ids.find((x) => SOL.test(modelOf(x)) && effortOf(x) === wantEffort)
+      || ids.find((x) => SOL.test(modelOf(x)) && effortOf(x) === 'medium') || ids.find((x) => SOL.test(modelOf(x)))
+      || ids.find((x) => effortOf(x) === 'medium') || ids[0];
+    return { model: modelOf(id), effort: effortOf(id) };
+  }
+  /* Whether the box has Reset to default: a set to go back to, and the model and effort no pair of it or a model
+     picked from the list. */
+  function resetShown(set, { model = '', effort = '', picked = false } = {}) {
+    const ids = Array.isArray(set) ? set : [];
+    if (!ids.length) return false;
+    return picked || !ids.includes(`${slugOf(model)}:${effort}`);
+  }
+  const RESET_WORDS = 'Reset to default';
 
   /* What sets the compaction point, in the words of the meter's own box (context-ring.js). */
   const sourceOf = (key) => { const r = ringOf(); return ((r && r.SOURCES) || { limit: 'model_auto_compact_token_limit in config.toml', window: "90% of the model's full window" })[key] || ''; };
@@ -322,6 +380,8 @@
         clearTimeout(tipTimer);
         tipTimer = setTimeout(() => {
           hideTip();
+          /* A control drawn again meanwhile, as the effort box is after a pick, has no tip. */
+          if (!target.isConnected) return;
           const words = typeof lines === 'function' ? lines() : lines;
           if (!words || !words.length) return;
           tipBox = el('div', 'cx-tip');
@@ -367,7 +427,10 @@
     function paintTitle() {
       if (child) {
         if (titleBtn.dataset.child !== child.name) {
-          titleBtn.replaceChildren(icon('arrow-left'), el('span', 'cx-head-name', child.name));
+          /* The sub-agent's dot before its name, picked by this page's conversation, the sub-agent's thread. */
+          const own = document.body.dataset.conversation || '';
+          const dot = own && window.CodexDots ? [window.CodexDots.dotEl(document, own, 14)] : [];
+          titleBtn.replaceChildren(icon('arrow-left'), ...dot, el('span', 'cx-head-name', child.name));
           titleBtn.dataset.child = child.name;
         }
         titleBtn.setAttribute('aria-label', child.tip);
@@ -496,6 +559,7 @@
     /* The model pill: "5.5 Medium" after Codex's composer. `known` is the model of the list the pill names. */
     function paintModel(btn, { current = '', known = null, effort = null, loading = false } = {}) {
       if (loading || !current) return;
+      if (pendingReset && current === `codex/${pendingReset.model}`) followReset(effort);
       const w = modelWords(current, known, effort && effort.value);
       const name = btn.querySelector('.model-name');
       const eff = btn.querySelector('.model-effort');
@@ -503,12 +567,64 @@
       if (eff) eff.textContent = w.effort ? ` ${w.effort}` : '';
       else if (w.effort) btn.append(el('span', 'model-effort', ` ${w.effort}`));
     }
-    /* The effort in the model popup as Codex's slider: the effort's name, the model under it, one stop per effort. */
+    /* Codex's default slider and default model, as the host last sent them ('cxChromeDefault'), and whether a model
+       was picked from the list on this page since the last reset. */
+    let defaults = { set: [], model: '', effort: '' };
+    let picked = false;
+    const modelNow = () => { const m = $('model'); return m ? m.dataset.current || '' : ''; };
+    /* A model picked from the popup's list, by a click or Enter, makes the choice explicit, as on Codex's page. */
+    const menuEl = $('modelMenu');
+    if (menuEl) {
+      menuEl.addEventListener('click', (ev) => {
+        const row = ev.target && ev.target.closest ? ev.target.closest('.menu-item[data-model-id]') : null;
+        if (row && row.dataset.modelId !== modelNow()) picked = true;
+      }, true);
+      menuEl.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Enter') return;
+        const row = menuEl.querySelector('.menu-item.active[data-model-id]');
+        if (row && row.dataset.modelId !== modelNow()) picked = true;
+      }, true);
+    }
+    function resetButton(e) {
+      if (!resetShown(defaults.set, { model: modelNow(), effort: e.value, picked })) return null;
+      const b = el('button', 'cx-effort-reset');
+      b.type = 'button';
+      b.setAttribute('aria-label', RESET_WORDS);
+      b.append(icon('discard'));
+      tip(b, [RESET_WORDS]);
+      b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        hideTip();
+        const t = resetTarget(defaults.set, defaults);
+        if (!t) return;
+        picked = false;
+        /* The model first; its effort once the conversation offers that model's efforts (followReset). */
+        pendingReset = { ...t, at: Date.now() };
+        if (slugOf(modelNow()) !== t.model) api.postMessage({ type: 'setModel', id: `codex/${t.model}` });
+        followReset(e);
+        if (typeof deps.repaintModel === 'function') deps.repaintModel();
+      });
+      return b;
+    }
+    /* A reset under way: once the model is the one reset to, its effort is set too. */
+    let pendingReset = null;
+    function followReset(e) {
+      const r = pendingReset;
+      if (!r) return;
+      if (Date.now() - r.at > 20000) { pendingReset = null; return; }
+      if (slugOf(modelNow()) !== r.model || !e || !Array.isArray(e.values)) return;
+      pendingReset = null;
+      if (e.value !== r.effort && e.values.some((v) => v && v.value === r.effort)) api.postMessage({ type: 'setOption', id: 'effort', value: r.effort });
+    }
+    /* The effort in the model popup as Codex's slider: the effort's name, the model under it, one stop per effort, and
+       Reset to default in the corner while the choice is explicit. */
     function paintEffort(box, e, modelName) {
       if (!e || !Array.isArray(e.values) || !e.values.length) return false;
       const at = Math.max(0, e.values.findIndex((v) => v.value === e.value));
       const top = el('div', 'cx-effort-head');
       top.append(el('span', 'cx-effort-name', effortName(e.value)), el('span', 'cx-effort-model', modelName || ''));
+      const reset = resetButton(e);
+      if (reset) top.append(reset);
       const track = el('div', 'cx-effort-track');
       track.setAttribute('role', 'slider');
       track.setAttribute('aria-valuemin', '1');
@@ -643,6 +759,10 @@
         if (e === given) return;
         given = e;
         if (typeof deps.repaintModel === 'function') deps.repaintModel();
+      } else if (m.type === 'cxChromeDefault') {
+        defaults = { set: (Array.isArray(m.set) ? m.set : []).filter((x) => typeof x === 'string' && x.includes(':')).slice(0, 40),
+          model: typeof m.model === 'string' ? m.model.slice(0, 200) : '', effort: typeof m.effort === 'string' ? m.effort.slice(0, 40) : '' };
+        if (typeof deps.repaintModel === 'function') deps.repaintModel();
       } else if (m.type === 'cxChromeCopied') deps.showNote('Copied');
       else if (m.type === 'cxChromePicked') {
         const paths = Array.isArray(m.paths) ? m.paths.filter((p) => typeof p === 'string' && p) : [];
@@ -690,6 +810,6 @@
     };
   }
 
-  return { EFFORT_NAMES, effortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead,
+  return { EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead,
     placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, compactDescription, SUBMENUS, create };
 }));

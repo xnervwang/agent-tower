@@ -57,12 +57,14 @@ test('the home page has Codex\'s buttons, hidden until the host says the home pa
   for (const id of ['homeSettings', 'homeAdd', 'homeMode', 'homeChips', 'homePop']) assert.ok(html.includes(`id="${id}"`), id);
   assert.match(html, /<button id="homeSettings" class="home-icon" type="button" hidden /);
   assert.match(html, /<div id="homeTools" hidden>/);
-  assert.match(html, /vscode\.postMessage\(\{ type: 'start', text: box\.value, \.\.\.picks\(\) \}\)/, 'the message box sends what was picked with its text');
-  assert.match(html, /if \(m\.type === 'homeCodex'\) \{/);
-  assert.match(html, /"label":"Codex settings"/);
-  assert.match(html, /"label":"Files and folders"/);
-  assert.match(html, /"label":"Plan mode"/);
-  assert.ok(!/<img|codex-mark|openai/i.test(html), 'its centre stays empty');
+  assert.match(html, /vscode\.postMessage\(\{ type: 'start', text: box\.value, \.\.\.\(CX \? CX\.picks\(box\.value\) : \{\}\) \}\)/, 'the message box sends what was picked with its text');
+  assert.match(html, /if \(m\.type === 'homeCodex'\) \{/, 'the page embeds its Codex part (media/codex-home.js)');
+  for (const f of ['codex-composer.js', 'codex-chrome.js', 'codex-home.js']) {
+    const code = fs.readFileSync(path.join(__dirname, '..', '..', 'media', f), 'utf8');
+    assert.ok(html.includes(`<script nonce="n0nce">${code}</script>`), `${f} is embedded whole, under the page's nonce`);
+  }
+  const markup = html.replace(/<script[\s\S]*?<\/script>/g, '');
+  assert.ok(!/<img|codex-mark|openai/i.test(markup), 'its centre stays empty');
 });
 
 test('Codex\'s home page gets its modes and the mode a new conversation starts with; another agent\'s is told it has none', async () => {
@@ -175,4 +177,113 @@ test('the conversation the home page starts gets its mode and plan mode before i
   await run2;
   assert.deepEqual(quiet.delivered, [['cx-1', 'Hello']], 'already in that mode: no change, and a message with nothing attached as before');
   quiet.c.dispose();
+});
+
+const MODEL = { model: 'codex/gpt-5.5', effort: 'high', models: [{ id: 'codex/gpt-5.5', name: 'GPT-5.5', efforts: ['low', 'medium', 'high'], defaultEffort: 'medium' }], def: { model: 'gpt-5.5', effort: 'medium' } };
+
+test('the home page\'s goal, model, effort, IDE context and plugins go to the conversation it starts, the model only one it was told of', async () => {
+  const codex = make({ modes: MODES, mode: 'ask', title: 'q', learn: '', model: MODEL, ide: true });
+  await settle();
+  assert.deepEqual(codex.posts[0], { type: 'homeCodex', on: true, modes: MODES, mode: 'ask', title: 'q', learn: false, model: MODEL, ide: true }, 'the page is told the model and IDE context');
+  const plugin = { kind: 'plugin', name: 'Work plan', path: 'plugin://agent-work-plan@x' };
+  codex.say({ type: 'start', text: 'Make the tests pass', goal: true, model: 'codex/gpt-5.5', effort: 'low', ide: false, mentions: [plugin] });
+  codex.say({ type: 'start', text: 'Other', model: 'codex/gpt-unknown', effort: 'low' });
+  await settle();
+  assert.deepEqual(codex.started, [{ text: 'Make the tests pass', goal: true, model: 'codex/gpt-5.5', effort: 'low', ide: false, mentions: [plugin] }, { text: 'Other' }]);
+  codex.s.dispose();
+});
+
+test('the home page\'s asks for plugins and files, and IDE context turned, go to the host, and its answers back to the page', async () => {
+  const asked = [];
+  const posts = [];
+  const heard = new Set();
+  const view = { visible: true, description: '', webview: { options: {}, html: '', postMessage: async (m) => { posts.push(m); return true; },
+    onDidReceiveMessage: (fn) => { heard.add(fn); return { dispose: () => heard.delete(fn) }; } },
+  onDidChangeVisibility: () => ({ dispose() {} }), onDidDispose: () => ({ dispose() {} }), show() {} };
+  const vscode = { version: '1.110.0', EventEmitter: Emitter, commands: { executeCommand: async () => {} }, workspace: { workspaceFolders: [], onDidChangeConfiguration: () => ({ dispose() {} }) } };
+  const s = sidebarMod.createChatSidebar({ vscode, editor: { resolveCustomEditor: async () => {} }, uriOf: (id) => ({ id }), tabOf: () => null, start: () => {},
+    home: async () => ({ modes: MODES, mode: 'ask', title: 'q', learn: '' }), ask: async (m) => { asked.push(m); return m.type === 'homeIde' ? null : { type: m.type, seq: m.seq, answered: true }; },
+    history: { parts: () => ({ roots: [], csp: 'x', head: '', tail: '' }), attach: () => ({ dispose() {} }) } });
+  s.provider.resolveWebviewView(view);
+  await settle();
+  for (const fn of heard) { fn({ type: 'homePlugins', seq: 1 }); fn({ type: 'homeFiles', seq: 2, query: 'bud' }); fn({ type: 'homeIde', on: false }); }
+  await settle();
+  assert.deepEqual(asked.map((m) => m.type), ['homePlugins', 'homeFiles', 'homeIde']);
+  assert.deepEqual(posts.filter((m) => m.answered), [{ type: 'homePlugins', seq: 1, answered: true }, { type: 'homeFiles', seq: 2, answered: true }]);
+  s.dispose();
+});
+
+/* codex-cmds with the engine's newConversationModel, setGoal and pluginList, and the window's files and IDE context. */
+function cmdsMore({ conv = null } = {}) {
+  const made = [], delivered = [], goals = [], ide = { on: true, set: [] };
+  const open = new Set();
+  const opened = new Emitter();
+  const vscode = {
+    EventEmitter: Emitter, Uri: { file: (p) => ({ fsPath: p }) },
+    commands: { registerCommand: () => ({ dispose() {} }), executeCommand: async () => {} },
+    window: { tabGroups: { activeTabGroup: { activeTab: undefined }, onDidChangeTabs: () => ({ dispose() {} }) } },
+    workspace: { isTrusted: true, workspaceFolders: [{ uri: { fsPath: '/w' } }], getConfiguration: () => ({ get: (k, d) => d }), onDidChangeConfiguration: () => ({ dispose() {} }) },
+  };
+  const engine = {
+    newConversationMode: async () => ({ mode: 'ask', modes: MODES }),
+    newConversationModel: async (o) => ({ ...MODEL, asked: o }),
+    setGoal: async (id, g) => { goals.push([id, g]); },
+    pluginList: async (o) => ({ plugins: [{ id: 'agent-work-plan@x', description: 'A tree', mention: { kind: 'plugin', name: 'Work plan', path: 'plugin://agent-work-plan@x' } }], asked: o }),
+  };
+  const c = cmds.createCodexCmds({
+    vscode, log: () => {}, sidebar: { current: () => '', onDidChangeLook: () => ({ dispose() {} }) },
+    newConversationId: async (o) => { made.push(o); return 'cx-1'; },
+    manager: { has: (id) => open.has(id), onDidChange: opened.event },
+    deliver: (...a) => delivered.push(a), toFrontChat: async () => true, refsOfFiles: () => ({ refs: [], note: '' }),
+    isChatTab: () => false, sessionOfUri: () => '', engineOf: () => 'codex', codexFound: () => true,
+    newEngine: () => 'codex', codexEngine: () => engine, conversationOf: () => conv, newModel: () => '',
+    findFiles: async (q) => [{ path: '/w/budget.py', rel: 'budget.py', name: 'budget.py', q }],
+    ideContext: { on: () => ide.on, set: async (on) => { ide.set.push(on); }, text: (cwd) => `# Context from my IDE setup: (${cwd})` },
+  });
+  return { c, made, delivered, goals, ide, openNow: (id) => { open.add(id); opened.fire(); } };
+}
+
+test('home() also gives the model and effort the new conversation runs, the models, and IDE context', async () => {
+  const { c } = cmdsMore();
+  const h = await c.home();
+  assert.deepEqual([h.model.model, h.model.effort, h.model.models.map((m) => m.id), h.model.def, h.ide], ['codex/gpt-5.5', 'high', ['codex/gpt-5.5'], { model: 'gpt-5.5', effort: 'medium' }, true]);
+  c.dispose();
+});
+
+test('the conversation the home page starts runs the model and effort picked; with Goal its words are the goal; IDE context and plugins go with the message', async () => {
+  const goal = cmdsMore();
+  const run = goal.c.startInSidebar({ text: 'Make every test pass', goal: true, model: 'codex/gpt-5.5', effort: 'low' });
+  await settle();
+  assert.deepEqual(goal.made, [{ engine: '', where: 'sidebar', model: 'codex/gpt-5.5', effort: 'low' }], 'the model and effort as it starts');
+  goal.openNow('cx-1');
+  await run;
+  assert.deepEqual([goal.goals, goal.delivered], [[['cx-1', { objective: 'Make every test pass', status: 'active' }]], []], 'the words are its goal, not a message');
+  goal.c.dispose();
+
+  const msg = cmdsMore();
+  const plugin = { kind: 'plugin', name: 'Work plan', path: 'plugin://agent-work-plan@x' };
+  const run2 = msg.c.startInSidebar({ text: 'Plan it with @Work plan', ide: true, mentions: [plugin, { kind: 'plugin', name: 'x', path: 'file:///no' }] });
+  await settle();
+  msg.openNow('cx-1');
+  await run2;
+  assert.deepEqual(msg.delivered, [['cx-1', 'Plan it with @Work plan', { mentions: [plugin], ideContext: '# Context from my IDE setup: (/w)' }]]);
+  msg.c.dispose();
+
+  const off = cmdsMore();
+  const run3 = off.c.startInSidebar({ text: 'Hello', ide: false });
+  await settle();
+  off.openNow('cx-1');
+  await run3;
+  assert.deepEqual(off.delivered, [['cx-1', 'Hello']], 'IDE context off: the message goes alone');
+  off.c.dispose();
+});
+
+test('homeAsk answers the home page\'s plugins and files and turns IDE context', async () => {
+  const h = cmdsMore();
+  assert.deepEqual(await h.c.homeAsk({ type: 'homePlugins', seq: 3 }), { type: 'homePlugins', seq: 3,
+    plugins: [{ id: 'agent-work-plan@x', name: 'Work plan', description: 'A tree', mention: { kind: 'plugin', name: 'Work plan', path: 'plugin://agent-work-plan@x' } }] });
+  assert.deepEqual(await h.c.homeAsk({ type: 'homeFiles', seq: 4, query: 'bud' }), { type: 'homeFiles', seq: 4, query: 'bud', files: [{ path: '/w/budget.py', rel: 'budget.py', name: 'budget.py' }] });
+  assert.equal(await h.c.homeAsk({ type: 'homeIde', on: false }), null);
+  assert.deepEqual(h.ide.set, [false]);
+  h.c.dispose();
 });
