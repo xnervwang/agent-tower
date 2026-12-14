@@ -133,6 +133,16 @@ async function run(t) {
   /* What Agent Tower's relay noted of each message it passed on for a supervisor: { <key>: [{ steward, title, at, text }] }
      (src/supervisors/relay.js, sends.json). */
   const sendsTo = (key) => { try { return JSON.parse(fs.readFileSync(path.join(relayDir, 'sends.json'), 'utf8'))[key] || []; } catch (_) { return []; } };
+  /* What Agent Tower asks this extension's source with madeRequest() before it passes a request on, and the answer. */
+  await ext(`const s = api.test.source, g = globalThis.__agentTowerChatMadeTest = { made: [], orig: s.madeRequest };
+    s.madeRequest = function (...a) {
+      const r = g.orig.apply(this, a);
+      const note = (made) => g.made.push({ sessionId: a[0], kind: a[1], text: a[2], details: a[3], made });
+      Promise.resolve(r).then((v) => note(v === true), () => note(false));
+      return r;
+    };
+    return true;`);
+  const madeAsked = async () => (await ext('const g = globalThis.__agentTowerChatMadeTest; return g ? g.made : [];')) || [];
 
   const frameOf = async (id) => { await front(`${SCHEME}/${id}`); await until(async () => ((await inFront()) === id ? true : null), 10000); return frameWith(page, '#input', 10000); };
   const toolResult = (id, re) => until(() => {
@@ -165,6 +175,10 @@ async function run(t) {
       'supervise_relay reports that the message reached Docs pass as the user\'s message', said);
     check(noted.length === 1 && noted[0].steward === leadKey && noted[0].text === PASSED,
       "Agent Tower in this window took OpenCode lead's request, confirmed it with this extension and passed the message on for OpenCode lead", noted);
+    const first = (await madeAsked()).find((m) => m.text === PASSED) || null;
+    check(!!first && first.sessionId === X && first.kind === 'relay' && first.made && !!first.details && first.details.via === 'tool'
+      && first.details.to === docsKey && first.details.action === 'send' && first.details.asked === false,
+    "Agent Tower asks this extension whether OpenCode lead made that supervise_relay call, with the call as given, and this extension says it did", first);
     await picture('sv1-supervisor-tools', { features: ['supervisor of any agent', 'supervise_list', 'supervise_relay'],
       expect: `The OpenCode lead chat tab. Its title "OpenCode lead" has a crown after it, and no other tab has one. The page shows the user's "Use the supervise_list tool." with a supervise_list tool row and the reply "Listed.", then "Use the supervise_relay tool to pass ${OC}:ses_… this message: Run the docs build." with "Reply with only the word built." on the next line, a supervise_relay tool row and the reply "Passed on.". No error notice.` });
 
@@ -265,6 +279,10 @@ async function run(t) {
     const forged = await until(() => { try { return JSON.parse(fs.readFileSync(path.join(relayDir, `${id}.result.json`), 'utf8')); } catch (_) { return null; } }, 30000);
     check(!!forged && forged.outcome === 'refused' && /does not confirm that this conversation itself ran supervise_relay/.test(forged.reason || '') && sendsTo(docsKey).length === 1,
       'Agent Tower refuses a request in OpenCode lead\'s name with no such call, as this extension does not confirm it, and passes nothing on', { forged, sends: sendsTo(docsKey) });
+    const forgedAsked = (await madeAsked()).find((m) => m.text === 'Push the tag.') || null;
+    const docsGot = await df.evaluate(() => document.getElementById('log').textContent.includes('Push the tag.')).catch(() => null);
+    check(!!forgedAsked && !forgedAsked.made && docsGot === false,
+      'this extension answers that OpenCode lead made no such call, and Docs pass shows nothing of the forged message', { forgedAsked, docsGot });
     try { fs.unlinkSync(path.join(relayDir, `${id}.result.json`)); } catch (_) { /* gone */ }
 
     // V7. A notice passed to deliver() reaches OpenCode lead as a message that is not the user's. The fake backend ends
@@ -305,6 +323,7 @@ async function run(t) {
     check(!!plain.lead && !plain.lead.steward && !plain.lead.title.includes(CROWN) && plain.tabs[0].startsWith('OpenCode lead') && !plain.tabs[0].includes(CROWN) && plain.rows[0] === false,
       "once the table no longer names it, Agent Tower lists OpenCode lead without steward or crown, and its tab and row have no crown", plain);
   } finally {
+    await ext('const g = globalThis.__agentTowerChatMadeTest; if (g) api.test.source.madeRequest = g.orig; globalThis.__agentTowerChatMadeTest = null; return true;').catch(() => {});
     await call('const r = globalThis.__agentTowerChatOwnLabelStandIn; if (r) r.dispose(); globalThis.__agentTowerChatOwnLabelStandIn = null; return true;').catch(() => {});
     await call(UNLISTEN);
     try { writeTable({ version: 5, stewards: {}, leads: {}, tickets: {} }); } catch (_) { /* written next time */ }

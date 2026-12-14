@@ -1168,7 +1168,12 @@ async function main() {
         return m && !m.hidden ? [...m.querySelectorAll('.menu-item .menu-name')].map((e) => e.textContent) : [];
       });
       const lastReply = () => chat.evaluate(() => { const r = [...document.querySelectorAll('#log .msg.reply')].pop(); return r ? r.textContent : ''; });
-      const lastUserChips = () => chat.evaluate(() => { const u = [...document.querySelectorAll('#log .msg.user')].pop(); return u ? [...u.querySelectorAll('.att')].map((e) => e.textContent) : []; });
+      /* The cards of what went with your last message (chat.js attachmentEl): each one's kind, name and type. */
+      const lastUserChips = () => chat.evaluate(() => {
+        const u = [...document.querySelectorAll('#log .msg.user')].pop();
+        return u ? [...u.querySelectorAll('.att-card')].map((e) => ({ kind: ([...e.classList].find((c) => /^att-(image|file|selection)$/.test(c)) || '').slice(4),
+          name: (e.querySelector('.att-name') || {}).textContent || '', type: (e.querySelector('.att-type') || {}).textContent || '' })) : [];
+      });
       /* What OpenCode itself recorded for the session: its /api session.list, with a private server; what the fake
          backend recorded, with that one. */
       const recorded = () => {
@@ -1255,12 +1260,22 @@ async function main() {
           if (step('modes')) {
             // 3e. Mode and effort, as OpenCode offers them: picked in the page, they take effect from the next turn. What
             // OpenCode itself recorded for the session says so (its /api session.list, with a private server).
-            const pickers = () => chat.evaluate(() => ['mode', 'effort'].map((id) => {
-              const s = document.getElementById(id);
-              return { id, hidden: !s || s.hidden, value: s ? s.value : '', values: s ? [...s.options].map((o) => o.value) : [] };
-            }));
+            // The mode is picked in its pill; the effort under the models in the model popup, and the model pill names it.
+            const pickers = () => chat.evaluate(() => {
+              const s = document.getElementById('mode');
+              const steps = [...document.querySelectorAll('#modelMenu .model-effort-box .effort-step')];
+              const now = steps.find((b) => b.classList.contains('current'));
+              const pill = document.querySelector('#model .model-effort');
+              return [{ id: 'mode', hidden: !s || s.hidden, value: s ? s.value : '', values: s ? [...s.options].map((o) => o.value) : [] },
+                { id: 'effort', hidden: !pill, value: now ? now.dataset.effort : '', values: steps.map((b) => b.dataset.effort), named: pill ? pill.textContent : '' }];
+            });
+            const modelsOpen = (open) => chat.evaluate(() => !document.getElementById('modelMenu').hidden)
+              .then((shown) => (shown !== open ? chat.click('#model') : null));
+            await modelsOpen(true);
             const shownPickers = await until(async () => { const o = await pickers(); return o.every((x) => !x.hidden && x.values.length > 1) ? o : null; }, 20000);
-            check(!!shownPickers && shownPickers[0].values.includes('plan') && shownPickers[1].values.includes('low'), 'the mode and effort pickers show beside the model', shownPickers || await pickers());
+            await modelsOpen(false);
+            check(!!shownPickers && shownPickers[0].values.includes('plan') && shownPickers[1].values.includes('low') && / · default$/i.test(shownPickers[1].named),
+              'the mode picker shows beside the model, and the model popup offers the efforts, the pill naming the one in use', shownPickers || await pickers());
             await chat.selectOption('#mode', 'plan');
             const planShown = await until(async () => (await pickers())[0].value === 'plan', 10000);
             await shot('04d-mode-plan', { features: ['mode picker', 'effort picker'],
@@ -1273,8 +1288,10 @@ async function main() {
               { planShown, file: fs.existsSync(planFile), agent: inPlan && inPlan.agent });
             await chat.selectOption('#mode', 'build');
             await until(async () => (await pickers())[0].value === 'build', 10000);
-            await chat.selectOption('#effort', 'low');
-            const lowShown = await until(async () => (await pickers())[1].value === 'low', 10000);
+            await modelsOpen(true);
+            await chat.click('#modelMenu .effort-step[data-effort="low"]');
+            const lowShown = await until(async () => { const e = (await pickers())[1]; return e.value === 'low' && / · low$/i.test(e.named) ? e : null; }, 10000);
+            await modelsOpen(false);
             await turn('Reply with only the word four.', '04e');
             const fig = await chat.evaluate(() => { const f = [...document.querySelectorAll('#log .figures')].pop(); return f ? f.textContent : ''; });
             const inLow = recorded();
@@ -1866,7 +1883,7 @@ async function main() {
             await turn('What colour is this image? Answer with one word and do not use any tool.', '10b');
             const colour = await lastReply();
             const imgChips = await lastUserChips();
-            check(/blue/i.test(colour) && imgChips.includes('Image'), 'the model answers the colour of the pasted image, and the message shows it had one', { colour, imgChips });
+            check(/blue/i.test(colour) && imgChips.some((c) => c.kind === 'image'), 'the model answers the colour of the pasted image, and the message shows it had one', { colour, imgChips });
             await pickModel(chat, MODEL);
             await until(() => chat.evaluate((id) => document.getElementById('model').dataset.current === id, MODEL), 15000);
 
@@ -1885,7 +1902,7 @@ async function main() {
             await waitTurn(beforeFile, '11b');
             const word = await lastReply();
             const fileChips = await lastUserChips();
-            check(withFile === 'What is the code word in @codeword.txt ' && /KIWI-93/.test(word) && fileChips.includes('codeword.txt'),
+            check(withFile === 'What is the code word in @codeword.txt ' && /KIWI-93/.test(word) && fileChips.some((c) => c.kind === 'file' && c.name === 'codeword.txt'),
               'picking it puts @codeword.txt in the box, and the model answers from that file', { withFile, word, fileChips });
 
             /* The box is as tall as its text, from one line up to 200 pixels, past which it scrolls. */
@@ -1975,7 +1992,9 @@ async function main() {
               'in a message box 400, 500 and 600px wide the send button is at the right end of the row of buttons, after the mode pill', sendEnds);
             await turn('What colour of the day does the attached selection name? One word, no tools.', '11d');
             const dayColour = await lastReply();
-            check(/magenta/i.test(dayColour) && (await lastUserChips()).some((c) => /colours\.txt:2/.test(c)), 'the model answers from the selection sent with the message', { dayColour });
+            const dayChips = await lastUserChips();
+            check(/magenta/i.test(dayColour) && dayChips.some((c) => c.kind === 'selection' && c.name === 'colours.txt' && /(^|· )2$/.test(c.type)),
+              'the model answers from the selection sent with the message, and the message shows it had colours.txt line 2', { dayColour, dayChips });
             await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputText && t.input.uri.toString() === vscode.Uri.file(${JSON.stringify(colours)}).toString());
               await vscode.window.tabGroups.close(tabs); return true;`).catch(() => {});
 
@@ -2441,9 +2460,13 @@ async function main() {
               part: '#workbench\\.parts\\.editor' });
             await chat.type('#input', 'comp');
             const narrowed = await until(async () => { const l = await menuItems(); return l[0] === '/compact' ? l : null; }, 5000);
+            /* Enter sends the text as typed unless the highlight was moved to a command (chat.js slashEnter), as in
+               Claude Code's panel: Down and Up bring it back to /compact, moved. */
+            await chat.press('#input', 'ArrowDown');
+            await chat.press('#input', 'ArrowUp');
             await chat.press('#input', 'Enter');
             const typed = await chat.inputValue('#input');
-            check(!!narrowed && typed === '/compact ', 'typing narrows the list, and Enter puts the command in the box', { narrowed, typed });
+            check(!!narrowed && typed === '/compact ', 'typing narrows the list, and Enter on the command the highlight was moved to puts it in the box', { narrowed, typed });
             const beforeCompact = await figures();
             await chat.press('#input', 'Enter');
             await waitTurn(beforeCompact, '09b');
@@ -2688,18 +2711,24 @@ async function main() {
         await until(async () => (await call(`const g = vscode.window.tabGroups.all.find((x) => x.viewColumn === 1); const t = g && g.activeTab;
           return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : null;`)) === sessionId || null, 10000, 300);
         page7 = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
-        /* The page's messages and replies after the first of these, in order, once the conversation is idle again. */
+        /* The page's messages and replies after the first of these, in order, once the conversation is idle again: a
+           message as "> <which>", and a hand-off, folded to a line that names who sent it, as "~ <which> handoff". */
         const answered = !!page7 && await until(() => page7.evaluate((asks) => {
           if (document.body.dataset.status !== 'idle') return null;
-          const rows = [...document.querySelectorAll('#log .msg.user, #log .msg.reply')].map((e) => ({ user: e.classList.contains('user'), text: e.textContent }));
-          const from = rows.findIndex((r) => r.user && r.text.includes(asks[0]));
+          const rows = [...document.querySelectorAll('#log .msg.user, #log details.aside, #log .msg.reply')]
+            .map((e) => ({ sent: !e.classList.contains('reply'), aside: e.classList.contains('aside'), text: e.textContent }));
+          const from = rows.findIndex((r) => r.sent && r.text.includes(asks[0]));
           const after = from < 0 ? [] : rows.slice(from);
-          return after.length >= asks.length * 2 ? after.map((r) => (r.user ? `> ${asks.findIndex((a) => r.text.includes(a))}` : r.text.trim())) : null;
+          const sent = (r) => {
+            const which = asks.findIndex((a) => r.text.includes(a));
+            return r.aside ? `~ ${which}${/Handoff from "Window test peer"/.test(r.text) ? ' handoff' : ''}` : `> ${which}`;
+          };
+          return after.length >= asks.length * 2 ? after.map((r) => (r.sent ? sent(r) : r.text.trim())) : null;
         }, kinds.map((k) => k.asks)), 60000, 500);
-        const want = kinds.flatMap((k, i) => [`> ${i}`, k.reply]);
+        const want = kinds.flatMap((k, i) => [i === 2 ? `~ ${i} handoff` : `> ${i}`, k.reply]);
         check(!!running && queued.length === kinds.length && queued.every((q) => q && q.outcome === 'submitted')
-          && Array.isArray(answered) && answered.length === want.length && want.every((x, i) => answered[i] === x || (!x.startsWith('>') && answered[i].includes(x))),
-        'messages delivered while a turn runs (a supervisor\'s, another conversation\'s, a hand-off) are each sent once after a reload stops that turn, in their order, and each gets its answer', { running, queued, answered, want });
+          && Array.isArray(answered) && answered.length === want.length && want.every((x, i) => answered[i] === x || (!/^[>~] /.test(x) && answered[i].includes(x))),
+        'messages delivered while a turn runs (a supervisor\'s, another conversation\'s, a hand-off) are each sent once after a reload stops that turn, in their order, the hand-off folded to a line naming who sent it, and each gets its answer', { running, queued, answered, want });
         if (behind7) {
           const bp = behindLoaded ? await gapCi.pageOf(reloadCtx, { id: behind7, text: behindAsks }) : null;
           const behindAnswered = !!bp && await until(() => bp.evaluate((q) => {

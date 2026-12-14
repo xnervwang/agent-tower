@@ -365,9 +365,19 @@ async function run(t) {
   await until(async () => { const l = (await folds()).pop(); return l && l.folded ? l : null; }, 5000);
   await pastLast();
   await sleep(400);
-  const pinLong = await chat.evaluate(() => { const p = document.getElementById('pinned'), t = p.querySelector('.pinned-text');
-    return { shown: !p.hidden, lines: t.textContent.split('\n').length, height: t.getBoundingClientRect().height, line: parseFloat(getComputedStyle(t).lineHeight) }; });
-  check(pinLong.shown && pinLong.lines === 14 && Math.abs(pinLong.height - 8 * pinLong.line) <= 1, 'the pinned copy of the long message shows eight lines of it', pinLong);
+  /* The pin shows two lines, as the Claude Code panel's does; its arrow opens it to the fold's eight. */
+  const pinOf = () => chat.evaluate(() => { const p = document.getElementById('pinned'), t = p.querySelector('.pinned-text'), m = p.querySelector('.pin-more');
+    return { shown: !p.hidden, open: p.classList.contains('open'), arrow: !!m && !m.hidden, lines: t.textContent.split('\n').length, height: t.getBoundingClientRect().height,
+      line: parseFloat(getComputedStyle(t).lineHeight) }; });
+  const pinLong = await pinOf();
+  check(pinLong.shown && !pinLong.open && pinLong.arrow && pinLong.lines === 14 && Math.abs(pinLong.height - 2 * pinLong.line) <= 1,
+    'the pinned copy of the long message shows two lines of it, with an arrow to open it', pinLong);
+  await chat.click('#pinned .pin-more');
+  const pinOpened = await until(async () => { const p = await pinOf(); return p.open ? p : null; }, 3000) || await pinOf();
+  check(pinOpened.open && Math.abs(pinOpened.height - 8 * pinOpened.line) <= 1, 'the arrow opens the pinned copy to eight lines of it', pinOpened);
+  await chat.click('#pinned .pin-more');
+  const pinClosed = await until(async () => { const p = await pinOf(); return !p.open ? p : null; }, 3000) || await pinOf();
+  check(!pinClosed.open && Math.abs(pinClosed.height - 2 * pinClosed.line) <= 1, 'and again it closes it to two', pinClosed);
 
   // G8. Focus view: Ctrl+Alt+F in the chat tab, and the button under the message box, show only your messages and the
   //     last reply of each turn.
