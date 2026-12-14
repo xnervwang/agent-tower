@@ -2082,10 +2082,11 @@ function toOff(disposable) {
   return () => disposable && disposable.dispose && disposable.dispose();
 }
 
-/* { text, retry, busy } from the readOnly option or setReadOnly(), or null without a text. */
+/* { text, retry, busy } from the readOnly option or setReadOnly(), or null without a text; `error` too when set, for a
+   conversation that did not open (src/host/resume-failed.js). */
 function readOnlyOf(info) {
   if (!info || typeof info.text !== 'string' || !info.text.trim()) return null;
-  return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true };
+  return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}) };
 }
 
 module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, ownColor, reviewBranches, branchesIn, contextEventOf };

@@ -30,7 +30,7 @@ const WRITES = new Set(['installPlugin', 'trustPluginHooks', 'setPluginLoaded', 
   'uninstallPlugin']);
 /* The engine's work plan methods, as src/engines/codex/plugin.js create() gives them. */
 const METHODS = ['pluginStatus', 'installPlugin', 'pluginHooks', 'trustPluginHooks', 'setPluginLoaded', 'pluginTokenMode',
-  'writePluginSettings', 'writePluginTimeZone', 'uninstallPlugin', 'findPluginPython'];
+  'writePluginSettings', 'writePluginTimeZone', 'uninstallPlugin', 'findPluginPython', 'dropStrayPlugins'];
 
 /* Every file under the folders, with its size and time, for telling that nothing was written. */
 function files(...dirs) {
@@ -89,6 +89,13 @@ function fakeEngine(codexHome) {
     writePluginTimeZone: (o) => { rec('writePluginTimeZone', o); return true; },
     uninstallPlugin: async (o) => { rec('uninstallPlugin', o); return { kept: '' }; },
     findPluginPython: async () => { rec('findPluginPython'); return null; },
+    /* st.strays: the other copies no installed extension keeps, which it takes out. */
+    dropStrayPlugins: async (o) => {
+      rec('dropStrayPlugins', o);
+      const dropped = st.others.filter((id) => (st.strays || []).includes(id));
+      st.others = st.others.filter((id) => !dropped.includes(id));
+      return { dropped, left: [] };
+    },
   };
   const f = { e, calls, st, opens: 0 };
   f.open = async (fn) => { f.opens++; return fn(e); };
@@ -145,6 +152,23 @@ test('a pass in a Codex that loads no other copy of the plugin installs it and d
   t.plan.dispose();
 });
 
+test('a copy from another marketplace that no installed extension keeps has its registration taken out, and this copy is installed instead of holding back', async () => {
+  const t = make();
+  t.f.st.others = [OTHER_ID];
+  t.f.st.strays = [OTHER_ID];
+  touchConfig(t, `[plugins."${OTHER_ID}"]\nenabled = true\n`, 0);
+  await t.plan.start();
+  await t.plan.whenIdle();
+  const names = t.f.names();
+  assert.deepEqual(names.slice(0, 4), ['pluginStatus', 'dropStrayPlugins', 'pluginStatus', 'installPlugin'],
+    'the stray copy goes, Codex is asked again, and the plugin is installed');
+  const asked = t.f.calls.find((c) => c[0] === 'dropStrayPlugins')[1];
+  assert.equal(typeof asked.installed, 'function', 'it asks this window and the machine whether the copy\'s extension is installed');
+  const row = t.plan.planNotice();
+  assert.notEqual(row && row.title, 'Another work plan plugin is loaded in Codex', 'and the row does not say the plugin is held back');
+  t.plan.dispose();
+});
+
 test('while Codex loads the plugin from another marketplace, a pass writes nothing, the row names that copy, and Codex is not asked again until config.toml changes', async () => {
   const t = make();
   t.f.st.others = [OTHER_ID];
@@ -156,21 +180,21 @@ test('while Codex loads the plugin from another marketplace, a pass writes nothi
   await t.plan.writeZone('Europe/Paris');
   await t.plan.whenIdle();
   const row = t.plan.planNotice();
-  assert.deepEqual([t.f.names(), t.f.writes(), files(t.home, t.codexHome, t.storage)], [['pluginStatus'], [], before],
-    'one look at what Codex holds, then no write and no file');
+  assert.deepEqual([t.f.names(), t.f.writes(), files(t.home, t.codexHome, t.storage)], [['pluginStatus', 'dropStrayPlugins'], [], before],
+    'one look at what Codex holds and at whether an installed extension still keeps the other copy, then no write and no file');
   assert.deepEqual([!!row, row && row.command, row && row.title, row && row.detail.includes(OTHER_ID), /does not install or load its own/.test(row && row.detail)],
     [true, COMMANDS.install, 'Another work plan plugin is loaded in Codex', true, true], 'the row says which copy holds the plugin back, and a click looks again');
   assert.equal(t.control.state.context[CONTEXT], true, 'the commands stay offered, to say why');
 
   await t.plan.sync();
   await t.plan.whenIdle();
-  assert.deepEqual([t.f.opens, t.f.names().length], [1, 1], 'config.toml unchanged: no app-server is started for another look');
+  assert.deepEqual([t.f.opens, t.f.names().length], [1, 2], 'config.toml unchanged: no app-server is started for another look');
 
   assert.equal(await t.control.state.handlers[COMMANDS.trust](), false, 'Trust refuses while the other copy is loaded');
   assert.ok(said(t, OTHER_ID).length >= 1, 'and names it');
   assert.equal(await t.control.state.handlers[COMMANDS.install](), false, 'Install looks again and refuses');
-  assert.deepEqual([t.f.names().slice(1), t.f.st.current, said(t, 'is not ready in Codex').length],
-    [['pluginStatus'], false, 1], 'Install asked Codex again, installed nothing, and said why');
+  assert.deepEqual([t.f.names().slice(2), t.f.st.current, said(t, 'is not ready in Codex').length],
+    [['pluginStatus', 'dropStrayPlugins'], false, 1], 'Install asked Codex again, installed nothing, and said why');
 
   t.f.st.others = [];
   touchConfig(t, '');

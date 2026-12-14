@@ -21,8 +21,9 @@ const REFUSED = 'This conversation is open elsewhere, so this tab shows its hist
  *   folderOf(id)     optional: the conversation's folder, or ''
  *   log(line)        optional
  *
- * Returns heldPage(panel, { sessionId, engine, banner, retry }) for the chat editor: { banner(next), refresh(),
- * dispose() }, or null when the conversation's engine has no readHistory.
+ * Returns heldPage(panel, { sessionId, engine, banner, retry, history }) for the chat editor: { banner(next), refresh(),
+ * dispose() }, or null when the conversation's engine has no readHistory. With `history` false the page has no history
+ * to read, as for a conversation that did not open (src/host/resume-failed.js), and refresh() reads none.
  */
 function createHeldPage(deps) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
@@ -48,6 +49,7 @@ function createHeldPage(deps) {
     /* Only the latest read is drawn, so an older one that answers late does not replace it. */
     let reads = 0;
     const read = () => {
+      if (held.history === false) return;
       const n = ++reads;
       return Promise.resolve().then(() => eng.readHistory(id)).then((events) => {
         if (n === reads && !chat.disposed) chat.replaceHistory(historyFor(events).events);
