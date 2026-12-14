@@ -1964,7 +1964,9 @@
       if (lastEl && lastEl.nextElementSibling !== thinkLine.el) lastEl.after(thinkLine.el);
       shine(thinkLine.label, true);
       const starting = thinkLine.first && (!!waiting || clock() - thinkLine.since < STARTING_MS);
-      if (waiting) thinkTimer = later(paintTimeline, thinkLine.since + WAIT_MAX_MS - clock() + 20);
+      /* While the message waits, the line looks again once Starting chat would give way: the turn may have started with
+         nothing drawn since, which says Thinking then; still waiting, it looks again at the most it says Starting chat. */
+      if (waiting) thinkTimer = later(paintTimeline, (clock() - thinkLine.since < STARTING_MS ? thinkLine.since + STARTING_MS : thinkLine.since + WAIT_MAX_MS) - clock() + 20);
       else if (starting && !liveTitle) thinkTimer = later(paintTimeline, thinkLine.since + STARTING_MS - clock() + 20);
       const words = liveTitle || (starting ? STARTING : 'Thinking');
       if (thinkLine.shown === words) return;

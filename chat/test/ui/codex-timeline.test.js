@@ -1172,6 +1172,8 @@ test("a conversation's first message says Starting chat the moment it shows, unt
   assert.equal(label(lagged), 'Thinking', "425 ms on by the page, whatever the host's time says");
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   assert.doesNotMatch(SRC, /FIRST_WAIT_MS/, 'no wait of its own before the line');
+  assert.match(SRC, /if \(waiting\) thinkTimer = later\(paintTimeline, \(clock\(\) - thinkLine\.since < STARTING_MS \? thinkLine\.since \+ STARTING_MS : thinkLine\.since \+ WAIT_MAX_MS\) - clock\(\) \+ 20\);/,
+    'while it waits, it looks again once Starting chat would give way, in case the turn started with nothing drawn since');
 });
 
 test("a row of images looked at has Codex's page's icon, a photo over a tilted card, for one image and several alike, drawn by this page", () => {
