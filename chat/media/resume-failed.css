@@ -32,6 +32,21 @@
 body.vscode-dark .held-bar.held-error {
   color: color-mix(in srgb, var(--vscode-errorForeground) 25%, white);
 }
+/* In a light theme and in both high contrast themes Codex's page takes its red from the theme's editor error colour,
+   not from its error colour: the block is that red at 8% over the editor's background (16% in the dark high contrast
+   theme), its edge the red at 84% over black, its words the red at 52% over black (at 75% over white in the dark high
+   contrast theme), and its shadow a light one whatever the theme. */
+body.vscode-light .held-bar.held-error,
+body.vscode-high-contrast .held-bar.held-error {
+  background: color-mix(in srgb, var(--vscode-editorError-foreground) 8%, var(--vscode-editor-background));
+  border-color: color-mix(in srgb, var(--vscode-editorError-foreground) 84%, black);
+  color: color-mix(in srgb, var(--vscode-editorError-foreground) 52%, black);
+  box-shadow: 0 4px 12px color-mix(in srgb, black 10%, transparent);
+}
+body.vscode-high-contrast:not(.vscode-high-contrast-light) .held-bar.held-error {
+  background: color-mix(in srgb, var(--vscode-editorError-foreground) 16%, var(--vscode-editor-background));
+  color: color-mix(in srgb, var(--vscode-editorError-foreground) 75%, white);
+}
 .held-bar.held-error > .codicon {
   display: flex;
   align-items: center;

@@ -104,5 +104,17 @@ test('the red block floats at the top in the middle, as wide as its words, as Co
   assert.match(CSS, /body\.cx-failed #slashBtn,\s*body\.cx-failed #ring \{\s*display: none;/, 'no commands button and no meter');
   assert.ok(block.includes('border-color: color-mix(in srgb, var(--vscode-errorForeground) 80%, var(--vscode-editor-background));'), 'its edge the error colour at 80%');
   assert.match(CSS, /body\.vscode-dark \.held-bar\.held-error \{\s*color: color-mix\(in srgb, var\(--vscode-errorForeground\) 25%, white\);/, 'its words pale red in a dark theme');
+  /* In a light theme and in the high contrast ones, Codex's page draws it from the editor error colour: 8% over the
+     editor's background (16% in the dark high contrast theme), its edge 84% over black, its words 52% over black (75%
+     over white in the dark high contrast theme), with a light shadow. */
+  const rule = (sel) => { const at = CSS.indexOf(`${sel} {`); return at < 0 ? '' : CSS.slice(at + sel.length + 2, CSS.indexOf('}', at)); };
+  const light = rule('body.vscode-light .held-bar.held-error,\nbody.vscode-high-contrast .held-bar.held-error');
+  for (const want of ['background: color-mix(in srgb, var(--vscode-editorError-foreground) 8%, var(--vscode-editor-background));',
+    'border-color: color-mix(in srgb, var(--vscode-editorError-foreground) 84%, black);', 'color: color-mix(in srgb, var(--vscode-editorError-foreground) 52%, black);',
+    'box-shadow: 0 4px 12px color-mix(in srgb, black 10%, transparent);']) assert.ok(light.includes(want), `light and high contrast: ${want}`);
+  const hcDark = rule('body.vscode-high-contrast:not(.vscode-high-contrast-light) .held-bar.held-error');
+  for (const want of ['background: color-mix(in srgb, var(--vscode-editorError-foreground) 16%, var(--vscode-editor-background));',
+    'color: color-mix(in srgb, var(--vscode-editorError-foreground) 75%, white);']) assert.ok(hcDark.includes(want), `dark high contrast: ${want}`);
+  assert.ok(CSS.indexOf('body.vscode-high-contrast:not(.vscode-high-contrast-light)') > CSS.indexOf('body.vscode-light .held-bar.held-error'), 'the dark high contrast rule comes after the one it narrows');
   assert.doesNotMatch(CSS, /#send/, 'its send button lights up with words, as Codex\'s does');
 });
