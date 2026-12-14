@@ -698,9 +698,9 @@
  *                    paste is a 'file' with that start as its name, live and replayed. The first message of a
  *                    conversation Codex has not named names it before its turn starts, as Codex's page names one
  *                    (src/engines/codex/first-title.js: the words, then the start of each paste, one line of 60
- *                    characters at most): Codex keeps the name (thread/name/set), a `title` event gives it at once, and
- *                    the row is `named` from then on. A later message, and a conversation that had messages before,
- *                    name nothing.
+ *                    characters at most), asked for before the turn starts without waiting for the answer: Codex keeps
+ *                    the name (thread/name/set), its rename notice gives the page a `title` event, and the row is
+ *                    `named` from then on. A later message, and a conversation that had messages before, name nothing.
  *   options          returns [] when the agent offers no settings. Claude Code's has, besides its model, effort, mode
  *                    and channel, three switches of its own model menu, each with `name` and `description` and the
  *                    values 'on' and 'off': `ultracode` (Ultracode, for this conversation only) and `thinking`
