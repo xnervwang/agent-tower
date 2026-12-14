@@ -20,11 +20,14 @@
  *                             holders.js holderOfThread gives it, or null when this system cannot name it)
  *   pending(id)               PendingItems of its own for conversation `id`, which pending.js adds to the list it
  *                             sends once a turn is over
+ *   aborting(conv)            the user is stopping `conv`'s turn: a Promise that turn/interrupt waits for
  *   dispose()                 when the engine is disposed
  * `api` is { ctx, log, server(channel), open, fireSessions(ev), holderOf(id, s), subAgentsOf(s, id), codexHomeOf(s),
- * ownServers(), pick(channel), features, openConfig(s, model), modelOf(s, id) }: open is the Map of this window's open
- * conversations by id, features the list of the others' objects, openConfig the `config` a request that opens a
- * conversation of `model` gets, and modelOf the model a thread last ran with.
+ * ownServers(), pick(channel), features, openConfig(s, model), modelOf(s, id), choiceOf(s, id), forkParams(s, id),
+ * noteFork(id, model) }: open is the Map of this window's open conversations by id, features the list of the others'
+ * objects, openConfig the `config` a request that opens a conversation of `model` gets, modelOf the model a thread last
+ * ran with, choiceOf its { model, effort } now, forkParams what a thread/fork of it carries besides where it forks, and
+ * noteFork records a fork the engine made.
  */
 module.exports = [
   require('./temporary'),
