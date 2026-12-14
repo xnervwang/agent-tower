@@ -45,6 +45,9 @@ const SLOW_SCAN_MS = 60000;
 const RESCAN_MS = 10000;
 const FEATURES = Object.freeze(['sessions', 'sessionImport', 'sessionSeen', 'sessionsNotice', 'accountInfo']);
 const DB_POLL_MS = 3000;
+/* How long a conversation this window had open is listed from what the window last knew of it, while OpenCode's
+   records do not have it yet. */
+const KEEP_CLOSED_MS = 15 * 60e3;
 const ACCOUNT_MS = 5000;
 
 function emitter() {
@@ -245,23 +248,41 @@ function createSessionSource(deps) {
     try { return new Map(((await deps.otherWindows()) || []).filter((c) => c && c.sessionId).map((c) => [c.sessionId, c])); } catch (_) { return new Map(); }
   }
 
-  /* The host's conversations that run a turn, wait for an answer or run background work, by id, in the shape of a
-     window's report: { activity, waitingFor }. */
+  /* What the host says of its conversations, by id: { activity, waitingFor } for one that runs a turn, waits for an
+     answer or runs background work, in the shape of a window's report, and lastReplyAt when its last reply landed,
+     which marks one that answered with no page of it unread before OpenCode's records are read again. */
   async function hostRuns() {
     const out = new Map();
     if (typeof deps.hosted !== 'function') return out;
     let list = null;
     try { list = await deps.hosted(); } catch (_) { list = null; }
     for (const c of Array.isArray(list) ? list : []) {
-      if (!c || typeof c.id !== 'string' || !['working', 'waiting', 'background'].includes(c.state)) continue;
-      const r = { activity: c.state };
-      if (c.state === 'waiting' && c.waitingFor && typeof c.waitingFor === 'object') {
-        r.waitingFor = c.waitingFor.kind === 'question' ? { kind: 'question' } : { kind: 'permission', ...(typeof c.waitingFor.tool === 'string' && c.waitingFor.tool ? { tool: c.waitingFor.tool.slice(0, 80) } : {}) };
+      if (!c || typeof c.id !== 'string') continue;
+      const r = {};
+      if (['working', 'waiting', 'background'].includes(c.state)) {
+        r.activity = c.state;
+        if (c.state === 'waiting' && c.waitingFor && typeof c.waitingFor === 'object') {
+          r.waitingFor = c.waitingFor.kind === 'question' ? { kind: 'question' } : { kind: 'permission', ...(typeof c.waitingFor.tool === 'string' && c.waitingFor.tool ? { tool: c.waitingFor.tool.slice(0, 80) } : {}) };
+        }
       }
-      out.set(c.id, r);
+      if (Number(c.lastReplyAt) > 0) r.lastReplyAt = Number(c.lastReplyAt);
+      if (r.activity || r.lastReplyAt) out.set(c.id, r);
     }
     return out;
   }
+
+  /* What this window last knew of each conversation it had open: { s, at }, its manager snapshot and when. A
+     conversation that closes here before OpenCode's records have it, as a new one does when its first turn runs, is
+     listed from that until they do, rather than missing from the list. */
+  const lastHere = new Map();
+  const noteHere = (id) => {
+    try { if (id && deps.manager.has(id)) { const snap = deps.manager.snapshot(id); if (snap) lastHere.set(id, { s: snap, at: now() }); } } catch (_) { /* not kept */ }
+  };
+  /* A record in session-index.js's shape from what the window knew; lastTurnAt says it ran a turn. */
+  const recordOfHere = (id, snap) => ({ id, title: snap.named === false || snap.title === 'New conversation' ? '' : String(snap.title || ''), cwd: String(snap.cwd || ''),
+    parentId: '', forkOf: '', createdAt: Number(snap.lastUserAt) || Number(snap.lastActiveAt) || 0, lastActiveAt: Number(snap.lastActiveAt) || 0,
+    lastReplyAt: Number(snap.lastReplyAt) || 0, lastTurnAt: Number(snap.lastUserAt) || 0, viewedAt: 0, archivedAt: 0, busy: false, cost: 0,
+    tokens: { input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0 }, model: '', outcome: '', fromWindow: true });
 
   /* The record of the conversation in front, and today's statistics, read for accountOf(). The record comes from the
      last reading of the list; the statistics are read on a new day, or, after OpenCode's database has changed, at
@@ -362,15 +383,16 @@ function createSessionSource(deps) {
   function rowOf(r, known, far, trees, branches, locked, hosted) {
     const here = deps.manager.has(r.id) ? deps.manager.snapshot(r.id) : null;
     const away = far.get(r.id);
+    const host = (hosted && hosted.get(r.id)) || null;
     const places = deps.elsewhere.placesOf(r, reading, known);
     const row = {
       sessionId: r.id,
       title: String((here && here.title !== 'New conversation' && here.title) || r.title || 'New conversation').slice(0, 500),
       cwd: r.cwd,
       createdAt: r.createdAt,
-      lastActiveAt: Math.max(r.lastActiveAt, here ? here.lastUserAt || 0 : 0, here ? here.lastReplyAt || 0 : 0),
-      lastReplyAt: Math.max(r.lastReplyAt, here ? here.lastReplyAt || 0 : 0),
-      kind: deps.elsewhere.kindOf(r, known) === 'user' && !r.busy && !r.lastReplyAt && !r.forkOf && !(here && here.lastUserAt) ? 'empty' : deps.elsewhere.kindOf(r, known),
+      lastActiveAt: Math.max(r.lastActiveAt, here ? here.lastUserAt || 0 : 0, here ? here.lastReplyAt || 0 : 0, (host && host.lastReplyAt) || 0),
+      lastReplyAt: Math.max(r.lastReplyAt, here ? here.lastReplyAt || 0 : 0, (host && host.lastReplyAt) || 0),
+      kind: deps.elsewhere.kindOf(r, known) === 'user' && !r.busy && !r.lastReplyAt && !r.lastTurnAt && !r.forkOf && !(here && here.lastUserAt) ? 'empty' : deps.elsewhere.kindOf(r, known),
     };
     const sent = Math.max(here ? here.lastUserAt || 0 : 0, away ? away.lastUserAt || 0 : 0);
     if (sent || r.lastTurnAt) row.lastUserAt = sent || r.lastTurnAt;
@@ -380,7 +402,7 @@ function createSessionSource(deps) {
     if (branch) row.branch = branch.slice(0, 200);
     const tree = treeOf(r.cwd, trees);
     if (tree) row.worktree = tree.slice(0, 100);
-    const state = here || away || (hosted && hosted.get(r.id));
+    const state = here || away || (host && host.activity ? host : null);
     if (state && ['working', 'waiting', 'background'].includes(state.activity)) {
       row.activity = state.activity;
       row.running = true;
@@ -430,7 +452,15 @@ function createSessionSource(deps) {
     else if (typeof deps.index.stamp === 'function') dbStamp = await deps.index.stamp().catch(() => dbStamp);
     let locked = null;
     try { locked = typeof deps.locked === 'function' ? deps.locked() : null; } catch (_) { locked = null; }
-    return records.map((r) => rowOf(r, known, far, trees, branches, locked, hosted));
+    for (const id of typeof deps.manager.ids === 'function' ? deps.manager.ids() : []) noteHere(id);
+    const listed = new Set(records.map((r) => r.id));
+    const kept = [];
+    for (const [id, k] of [...lastHere]) {
+      if (listed.has(id) || now() - k.at > KEEP_CLOSED_MS) { lastHere.delete(id); continue; }
+      if (!k.s.cwd || !dirs.some((d) => within(k.s.cwd, d, platform))) continue;
+      kept.push(recordOfHere(id, k.s));
+    }
+    return records.concat(kept).map((r) => rowOf(r, known, far, trees, branches, locked, hosted));
   }
 
   /* Why a conversation cannot be opened here or deleted now, or '' when nothing stops it. */
@@ -461,6 +491,7 @@ function createSessionSource(deps) {
     if (why) return { sessionId: id, outcome: 'refused', reason: `Not deleted: ${why}.` };
     const all = await deps.index.all({ fresh: true });
     await deps.removeTemporary(id, { children: descendants(all, id), gone: !all.some((r) => r.id === id) });
+    lastHere.delete(id);
     deps.index.invalidate();
     return { sessionId: id, outcome: 'done' };
   }
@@ -498,6 +529,7 @@ function createSessionSource(deps) {
         const why = await busyReason(id);
         if (why) return { sessionId: id, outcome: 'refused', reason: `Not deleted: ${why}.` };
         await deps.remove(id);
+        lastHere.delete(id);
         deps.index.invalidate();
         return { sessionId: id, outcome: 'done' };
       }
@@ -607,6 +639,7 @@ function createSessionSource(deps) {
        are built again, and OpenCode's database is read for them as for a change made elsewhere (session-index.js
        holding()), or at once when the last reading has no session `id`. */
     touched(id) {
+      noteHere(id);
       if (id && !(typeof deps.index.known === 'function' && deps.index.known(id))) own = true;
       account.at = 0; fire(); accountChanged.fire();
     },

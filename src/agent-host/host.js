@@ -322,6 +322,9 @@ function createHost(deps) {
     if (records.get(rec.key) !== rec) return;
     const row = { engine: rec.engine, id: rec.id, state: stateOf(rec), title: String(rec.conv.title || ''), cwd: String(rec.conv.cwd || ''),
       attached: rec.clients.size, lastActiveAt: rec.lastActiveAt };
+    /* When its last reply landed, so that a window's list marks a reply that came with no page of it unread at once. */
+    const replied = Number(rec.conv.lastReplyAt) || 0;
+    if (replied > 0) row.lastReplyAt = replied;
     if (row.state === 'waiting') row.waitingFor = waitingOf(rec.conv);
     if (rec.pending && rec.pending.length) row.pending = rec.pending;
     else if (rec.background.size) row.pending = [...rec.background.values()];

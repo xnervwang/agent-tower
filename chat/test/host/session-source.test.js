@@ -13,7 +13,7 @@ const { createSessionSource, startOfDay, SCAN_MS, SLOW_SCAN_MS, RESCAN_MS } = re
 const rec = (id, extra = {}) => ({ id, title: `Title ${id}`, cwd: '/w/p', parentId: '', createdAt: 100, lastActiveAt: 300, lastReplyAt: 300, viewedAt: 0,
   archivedAt: 0, busy: false, cost: 0.25, tokens: { input: 1200, output: 30, reasoning: 0, cacheRead: 5000, cacheWrite: 0 }, model: 'amazon-bedrock/x.grok', outcome: 'succeeded', ...extra });
 
-function setup({ modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null, hosted } = {}) {
+function setup({ modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null, hosted, withIds = false } = {}) {
   const calls = [];
   const timers = [];
   let readings = 0;
@@ -31,7 +31,7 @@ function setup({ modelsState = null, statsError = null, records = [], here = {},
     noteRuns: () => known,
     ...(tabsRef ? { tabsStamp: async () => tabsRef.stamp } : {}),
   };
-  const manager = { has: (id) => id in here, snapshot: (id) => here[id] || null };
+  const manager = { has: (id) => id in here, snapshot: (id) => here[id] || null, ...(withIds ? { ids: () => Object.keys(here) } : {}) };
   const source = createSessionSource({
     index, elsewhere, manager, git, noted, steward, onPoll, platform, ours: () => false, holder: (id) => { calls.push(['holder', id]); return holders[id] || null; }, otherWindows: async () => far,
     ...(locked ? { locked: () => locked.current } : {}),
@@ -220,6 +220,45 @@ test('dots: a conversation no window shows takes its state from the conversation
   assert.equal(by.ses_here.activity, 'stopped', 'this window has it open and knows better');
   assert.equal(by.ses_far.activity, 'stopped', 'so does the window that reports it');
   assert.equal(by.ses_none.activity, 'stopped');
+});
+
+test('a conversation this window had open is listed from what it knew until OpenCode\'s records have it, with the host\'s state', async () => {
+  const records = [rec('ses_old')];
+  const here = { ses_new: { sessionId: 'ses_new', title: 'Sleep test', named: true, cwd: '/w/p/sub', activity: 'working', lastUserAt: 900, lastReplyAt: 0, lastActiveAt: 900 },
+    ses_far: { sessionId: 'ses_far', title: 'Elsewhere', named: true, cwd: '/w/other', activity: 'working', lastUserAt: 800, lastActiveAt: 800 } };
+  let host = [];
+  const clock = { at: 10000 };
+  const { source } = setup({ records, here, withIds: true, hosted: async () => host, clock });
+  const ids = async () => (await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId).sort();
+  assert.deepEqual(await ids(), ['ses_new', 'ses_old'], 'open here and not in the records yet, it is listed');
+  delete here.ses_new;
+  delete here.ses_far;
+  source.touched('ses_new');
+  host = [{ id: 'ses_new', state: 'working' }];
+  let by = Object.fromEntries((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => [x.sessionId, x]));
+  assert.deepEqual([by.ses_new.title, by.ses_new.activity, by.ses_new.running, by.ses_new.kind], ['Sleep test', 'working', true, 'user'],
+    'its tab closed: the row keeps the title it had and the host\'s state');
+  assert.equal(by.ses_far, undefined, 'one outside the folders is not listed');
+  host = [{ id: 'ses_new', state: 'stopped', lastReplyAt: 1500 }];
+  by = Object.fromEntries((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => [x.sessionId, x]));
+  assert.deepEqual([by.ses_new.activity, by.ses_new.lastReplyAt], ['stopped', 1500], 'its turn over, the host\'s reply time comes before the records have it');
+  records.push(rec('ses_new', { cwd: '/w/p/sub', title: 'From OpenCode', lastReplyAt: 1400 }));
+  by = Object.fromEntries((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => [x.sessionId, x]));
+  assert.deepEqual([by.ses_new.title, by.ses_new.lastReplyAt], ['From OpenCode', 1500], 'once the records have it, they give its row, with the newer reply time');
+  records.pop();
+  assert.deepEqual(await ids(), ['ses_old'], 'and the window\'s copy is gone: a record that goes is not brought back');
+});
+
+test('a closed conversation not in the records is listed for a quarter of an hour at most', async () => {
+  const here = { ses_c: { sessionId: 'ses_c', title: 'Short', named: true, cwd: '/w/p', activity: 'stopped', lastUserAt: 5, lastReplyAt: 6, lastActiveAt: 6 } };
+  const clock = { at: 1000 };
+  const { source } = setup({ records: [], here, withIds: true, clock });
+  source.touched('ses_c');
+  delete here.ses_c;
+  clock.at += 14 * 60e3;
+  assert.deepEqual((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId), ['ses_c']);
+  clock.at += 2 * 60e3;
+  assert.deepEqual((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId), []);
 });
 
 test('a host reading that fails or answers nothing leaves the rows as they are', async () => {
