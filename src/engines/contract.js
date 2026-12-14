@@ -828,6 +828,10 @@
  *                    stopBackground's.
  *                    Codex's abort() leaves those commands running when it stops a turn, as Codex's panel does, and
  *                    stops them all when no turn runs.
+ *   stopAllLeftRunning optional (Codex): stops everything the conversation left running at once, the commands that
+ *                    left the agent too (Codex's: stopAllBackground(), then each of detached()'s detached commands, its
+ *                    `codex exec`s going on); the conversation host calls it in place of stopAllBackground() when its
+ *                    background conversations are stopped. Promise of { ok, said }, as stopBackground's.
  *   deniedReviews, approveDenied   optional (Codex, among its remoteCalls): deniedReviews() lists the actions automatic
  *                    review denied in this conversation, the most recent first, [{ reviewId, action, rationale,
  *                    riskLevel, at }]; approveDenied(reviewId) records the user's approval of one, as Codex's panel's
@@ -859,6 +863,7 @@
  *   contextUsage?(opts?: { estimate?: boolean }): Promise<object | null>,
  *   stopBackground?(id: string): Promise<{ ok: boolean, said: string }>,
  *   stopAllBackground?(): Promise<{ ok: boolean, said: string }>,
+ *   stopAllLeftRunning?(): Promise<{ ok: boolean, said: string }>,
  *   deniedReviews?(): Array<{ reviewId: string, action: string, rationale: string, riskLevel: string, at: number }>,
  *   approveDenied?(reviewId: string): Promise<true>,
  *   compact?(): Promise<void>,

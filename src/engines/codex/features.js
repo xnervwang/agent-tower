@@ -45,6 +45,8 @@ module.exports = [
   require('./pending'),
   require('./session-list'),
   require('./background'),
+  /* Everything a conversation left running, stopped at once when the user stops the background conversations. */
+  require('./stop-left'),
   require('./native'),
   /* A supervisor's model and effort for a conversation no window shows, set when one opens it. */
   require('./supervisor-choice'),

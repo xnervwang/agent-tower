@@ -1134,13 +1134,14 @@ function createHost(deps) {
     while (!closing && (!commandsDone || running.some((rec) => records.get(rec.key) === rec && !turnOver(rec.conv))) && now() < until) await new Promise((r) => setTimeout(r, 50));
   }
   /* The commands `rec`'s conversation left running: all at once where its engine's conversation can
-     (stopAllBackground(): OpenCode's, Codex's), else each command, monitor and detached command its events reported
-     still running (stopBackground(), Claude Code's). A `claude --bg` session or a `claude -p` worker it started is a
-     conversation of its own and goes on. */
+     (stopAllLeftRunning(): Codex's, which stops the commands that left Codex too; else stopAllBackground(): OpenCode's),
+     else each command, monitor and detached command its events reported still running (stopBackground(), Claude
+     Code's). A `claude --bg` session or a `claude -p` worker it started is a conversation of its own and goes on. */
   async function stopLeftOf(rec) {
     const c = rec.conv;
     const said = (r) => { if (r && r.ok === false && r.said) log(`${rec.key}: ${r.said}`); };
-    if (typeof c.stopAllBackground === 'function') { said(await c.stopAllBackground()); return; }
+    const all = typeof c.stopAllLeftRunning === 'function' ? 'stopAllLeftRunning' : typeof c.stopAllBackground === 'function' ? 'stopAllBackground' : '';
+    if (all) { said(await c[all]()); return; }
     if (typeof c.stopBackground !== 'function') return;
     const ids = [...rec.work.entries()].filter(([k, ev]) => k.startsWith('command:') && ev && ev.status === 'running' && !OWN_SESSIONS.has(ev.kind)).map(([, ev]) => String(ev.id));
     await Promise.all(ids.map((id) => Promise.resolve().then(() => c.stopBackground(id)).then(said, (e) => log(`stopping ${id} of ${rec.key}: ${(e && e.message) || e}`))));

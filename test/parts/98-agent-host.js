@@ -274,6 +274,15 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     let allStopped = 0;
     if (rec8) rec8.conv.stopBackground = async (id) => { leftStopped.push(id); return { ok: true, said: '' }; };
     if (rec7) rec7.conv.stopAllBackground = async () => { allStopped++; return { ok: true, said: '' }; };
+    /* One whose engine stops what left the agent too (Codex's stopAllLeftRunning) is asked for that in its place. */
+    const c9 = await w2.createSession(base, {});
+    await c9.history();
+    const rec9 = host.records.get(`opencode:${c9.id}`);
+    const nine = [];
+    if (rec9) {
+      rec9.conv.stopAllLeftRunning = async () => { nine.push('stopAllLeftRunning'); return { ok: true, said: '' }; };
+      rec9.conv.stopAllBackground = async () => { nine.push('stopAllBackground'); return { ok: true, said: '' }; };
+    }
     const list = await remote.askHost('conversations', { d });
     eq(Array.isArray(list) && list.length >= 2 && list.every((x) => x.key && x.state), true, 'the host lists its conversations to any window');
     eq((await remote.askHost('stop', { d })).stopped, list.length, 'and stops them all');
@@ -281,6 +290,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq(atDispose, ['idle'], 'a turn running when the host stops is stopped, and its conversation let go of once the turn has ended');
     eq([leftStopped, allStopped], [['detached:901:1'], 1],
       'the command a conversation left running is stopped through its engine before the host goes, and all of them at once where the engine can; its claude --bg session is not');
+    eq(nine, ['stopAllLeftRunning'], 'where the engine stops what left the agent too, the host asks for that, once, and not for the background commands alone');
     eq([exited, fs.existsSync(instanceDirs(d, host.instanceId).dir), fs.existsSync(d.lock), fs.readdirSync(d.leases).length], [1, false, false, 0],
       'the host exits and removes its instance folder, its lock and its leases');
     eq(await remote.askHost('conversations', { d }), null, 'after that nothing answers, and asking starts no host');
