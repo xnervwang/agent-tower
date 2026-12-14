@@ -43,7 +43,7 @@ const python = PYTHONS.find(([cmd, ...pre]) => {
 const NO_PYTHON = !python && 'no Python 3.7 or later here';
 const exe = python ? cp.spawnSync(python[0], [...python.slice(1), '-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout.trim() : '';
 
-/* The plugin as the extension installs it, beside its skills, and Claude Code Plus's data folder with the table that
+/* The plugin as the extension installs it, beside its skills, and Agent Tower's supervisors folder with the table that
    makes SUP a supervisor: it leads an OpenCode and a Codex conversation and observes a Claude Code one. */
 function makeEnv(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-suptool-'));
@@ -119,7 +119,7 @@ async function turn(f, sessionID, text = 'How are they doing?') {
 }
 
 /*
- * Stands in for Claude Code Plus's window: it takes each request by renaming it, asks `checks` (the extension's,
+ * Stands in for Agent Tower's window: it takes each request by renaming it, asks `checks` (the extension's,
  * through madeRequest as Agent Tower's confirmRequest() would) with the fields of the request's call other than tool and
  * text, together with the request's at and via, and answers with `answer(request)` when confirmed.
  */
@@ -178,7 +178,7 @@ test('the seven tools are registered only while a session seen here supervises, 
     supervise_manage: ['op', 'key', 'value'], supervise_take_lead: ['key', 'ask'], supervise_hand_over: ['key', 'text'], supervise_model: ['key', 'model', 'effort'] });
   for (const n of SEVEN) {
     const out = await f.tool(n).execute({ key: OC, to: OC, text: 'x', op: 'take' }, { sessionID: OTHER });
-    assert.match(out.content, /^Not done: this conversation is not a supervisor now\. To make it one, the user picks it as the supervisor in Claude Code Plus's Supervisor panel/, n);
+    assert.match(out.content, /^Not done: this conversation is not a supervisor now\. To make it one, the user picks it as the supervisor in Agent Tower's Supervisor panel/, n);
   }
   assert.equal(fs.existsSync(env.relay), false, 'a session that does not supervise writes no request');
   env.config({ enabled: false });

@@ -101,13 +101,6 @@ reaches that conversation as their own message.
    missing. Follow "Leading and observing" below when the tool reports that another
    supervisor leads the conversation or that it has no lead.
 
-   - If the tool says the message is queued, not sent yet, tell the user that the message is queued. Do not send it
-     again by any means while it is queued. Claude Code Plus queues a message when the panel showing the Claude Code
-     conversation does not answer within 10 seconds, for example if its window lost its connection.
-   - Claude Code Plus keeps the message and sends it unchanged once the panel answers again, unless you send the
-     conversation a newer message first or you no longer lead it by then. When a newer message replaces it, the tool's
-     answer says that it replaces your earlier one. If the message is still unsent after 30 minutes, you get a notice.
-
 === ask-question
 Pass things on this way whenever you want a conversation you lead to do something, and whenever the message carries an
 approval. To find out how a conversation is doing, read it with `supervise_peek` first (below). If that does not answer
@@ -307,8 +300,8 @@ Agent Tower passed it on.
 The notice lists each conversation's state and current activity. When a conversation needs input from the user, the
 notice says what it needs, such as permission to run a specific command. It includes the conversation's questions for
 the user that its lead has not been given yet. Most notices need no tool call. Call `supervise_peek` when you need a
-conversation's latest reply, to check whether a queued message arrived, or to inspect a stopped conversation's reply and
-plan. Report only what the rules above call for.
+conversation's latest reply or to inspect a stopped conversation's reply and plan. Report only what the rules above call
+for.
 
 === unclear-delivery
 If a notice says "it is unclear whether the message you sent" reached the conversation, check its latest messages with

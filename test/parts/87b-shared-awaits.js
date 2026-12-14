@@ -80,7 +80,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
       row(p, 'set', '3', 'waiting', '--awaits', key(OTHER[agent]));
       row(p, 'set', '4', 'waiting', '--awaits', `claude-code:${CC.toUpperCase()}`);
       eq([at(p, 3).awaits, at(p, 4).awaits], [{ session: key(OTHER[agent]), title: 'Recorded beside it' }, { session: CC, title: 'A Claude Code one' }],
-        `${agent}: with no window listing it, the title comes from that conversation's title record: beside its plan, or in Claude Code Plus's data folder for a Claude Code key`);
+        `${agent}: with no window listing it, the title comes from that conversation's title record: beside its plan, or in Claude Code's plans folder for a Claude Code key`);
       const p2 = fresh('unknown');
       const before = p2.text();
       const r = row(p2, 'set', '3', 'waiting', '--awaits', 'codex:abcdef-not-known');

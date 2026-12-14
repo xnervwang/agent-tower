@@ -151,13 +151,6 @@ To pass something on to a conversation you lead:
    conversation's latest messages with `supervise_peek` and `said` set to true, and resend the message only if it is
    missing. Follow "Leading and observing" below when the tool reports that another
    supervisor leads the conversation or that it has no lead.
-
-   - If the tool says the message is queued, not sent yet, tell the user that the message is queued. Do not send it
-     again by any means while it is queued. Claude Code Plus queues a message when the panel showing the Claude Code
-     conversation does not answer within 10 seconds, for example if its window lost its connection.
-   - Claude Code Plus keeps the message and sends it unchanged once the panel answers again, unless you send the
-     conversation a newer message first or you no longer lead it by then. When a newer message replaces it, the tool's
-     answer says that it replaces your earlier one. If the message is still unsent after 30 minutes, you get a notice.
 8. Record it in your own work plan as a row waiting on that conversation, and close the row when it has acted on it.
 
 When the user has a message for several or all conversations, check the list at the start of this turn first. Pass the
@@ -490,8 +483,8 @@ none; while its lead is not open, they wait for the next lead.
 The notice lists each conversation's state and current activity. When a conversation needs input from the user, the
 notice says what it needs, such as permission to run a specific command. It includes the conversation's questions for
 the user that its lead has not been given yet. Most notices need no tool call. Call `supervise_peek` when you need a
-conversation's latest reply, to check whether a queued message arrived, or to inspect a stopped conversation's reply and
-plan. Report only what the rules above call for.
+conversation's latest reply or to inspect a stopped conversation's reply and plan. Report only what the rules above call
+for.
 
 
 If a notice says "it is unclear whether the message you sent" reached the conversation, check its latest messages with

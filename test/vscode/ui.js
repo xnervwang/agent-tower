@@ -4600,8 +4600,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   });
 
   /* Closing, reopening and archiving another agent's conversation (docs/protocol.md, closeConversation(),
-     resumeConversation() and archive()). The step calls them through the interface, as a Claude Code Plus window does
-     for a supervisor. */
+     resumeConversation() and archive()). The step calls them through the interface, as Agent Tower's relay does for a
+     supervisor. */
   /* The Supervisor panel (src/supervisors/view.js). The Codex stand-in offers its conversations as supervisors for this
      step, so the conversation in front can supervise the others. */
   await step('supervisor-panel', async () => {
@@ -4713,8 +4713,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await slAway();
   });
 
-  /* setModel() for another agent's conversation (docs/protocol.md), called through the interface as a Claude Code Plus
-     window calls it for a supervisor. */
+  /* setModel() for another agent's conversation (docs/protocol.md), called through the interface as Agent Tower's relay
+     calls it for a supervisor. */
   await step('set-model', async () => {
     needs('first-start');
     const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-tower").exports.agentTower;';

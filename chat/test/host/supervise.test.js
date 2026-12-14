@@ -42,7 +42,7 @@ function setup(more = {}) {
   return { clock, open, checks, conv, stop };
 }
 
-/* Each kind's call as a model might make it, and what Claude Code Plus would pass on from the request it wrote:
+/* Each kind's call as a model might make it, and what Agent Tower's window would pass on from the request it took:
    `call` without tool and text, then at and via. */
 const CASES = {
   relay: { tool: 'supervise_relay', input: { to: CX, text: 'Run the tests.' }, text: 'Run the tests.', details: { to: CX, action: 'send', asked: false } },
@@ -171,8 +171,8 @@ test('a notice or a hand-off goes straight into a supervisor whose tools run una
     messages: { madeRequest: async () => true, bypasses: () => true, draft: async (id, text) => { drafts.push(text); return { outcome: 'drafted' }; } },
     supervise: { madeRequest: async () => true },
   });
-  const notice = 'Supervisor notice from Claude Code Plus, not a message from the user: "Docs pass" is waiting for you.';
-  const handoff = 'Handoff from "Docs pass" (codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61), passed on by Codex Plus. It is not a message from the user.';
+  const notice = 'Supervisor notice from Agent Tower, not a message from the user: "Docs pass" is waiting for you.';
+  const handoff = 'Handoff from "Docs pass" (codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61), passed on by Agent Tower. It is not a message from the user.';
   const peer = `Message from "Docs pass" (${CX}), not from the user:\nMerge it.`;
   assert.deepEqual(await s.source.deliverAnswer(OC, notice, { deliveryId: 'n1' }), { outcome: 'submitted' });
   assert.deepEqual(await s.source.deliverAnswer(OC, handoff, { deliveryId: 'n2' }), { outcome: 'submitted' });

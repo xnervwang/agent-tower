@@ -10,7 +10,7 @@
  *   Sent by the supervisor "<title>" (<key>) for the user:
  *
  * <key> is a Claude Code session id, a UUID in lower case, or `<sourceId>:<sessionId>` for another agent's
- * conversation. Claude Code Plus puts the line before each message a supervisor passes on, and each feature extension
+ * conversation. Agent Tower puts the line before each message a supervisor passes on, and each feature extension
  * reads it to tell such a message from one the user typed.
  *
  * Earlier builds wrote "steward" for "supervisor"; parse() accepts either word. Letters outside the title and the key
