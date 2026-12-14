@@ -79,4 +79,7 @@ module.exports = async ({ ok, bad, eq, root }) => {
   eq(foreign, [], 'every container, view and command id is in the agentTower namespace');
   const settings = Object.keys(pkg.contributes.configuration.properties);
   eq(settings.filter((k) => !k.startsWith('agentTower.')), [], 'every setting is in the agentTower namespace');
+  const schemas = (pkg.contributes.jsonValidation || []).filter((v) => (v.fileMatch || []).includes('**/.claude/settings.json'));
+  eq([schemas.length, schemas[0] && schemas[0].url, schemas[0] && schemas[0].fileMatch.includes('**/.claude/settings.local.json')],
+    [1, 'https://www.schemastore.org/claude-code-settings.json', true], 'Claude Code\'s settings files are checked against the schema SchemaStore keeps for them');
 };

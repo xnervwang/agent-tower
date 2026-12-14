@@ -186,6 +186,8 @@ For example, this entry in `agentTower.chat.claude.channels` runs Claude Code on
 | `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | Tells OpenCode's model your time zone when it differs from that of the machine OpenCode runs on. Applies only in the Custom token mode |
 | `agentTower.chat.tellClaudeYourTimeZone` | `true` | Tells Claude Code your time zone when it differs from that of the machine Claude Code runs on. Applies only in the Custom token mode |
 
+When you edit Claude Code's own `.claude/settings.json` or `.claude/settings.local.json`, VS Code checks it against [SchemaStore's schema for Claude Code settings](https://www.schemastore.org/claude-code-settings.json) and suggests its keys.
+
 ## Commands
 
 In the Command Palette, you see `Agent Tower: ` before each command title, as in **Agent Tower: New OpenCode Conversation**.
