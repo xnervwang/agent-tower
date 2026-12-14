@@ -24,6 +24,8 @@ AGENT_TOWER_UI_STEPS='^(alone|first-start)$' node test/vscode/run.js <the Agent 
 
 `.github/workflows/vscode.yml` runs `test/vscode/run.js` on Linux, macOS and Windows. To start a run on GitHub, open the `vscode` workflow and click "Run workflow". Choose one system or `all` in `os`. The `steps` field accepts a regular expression and runs every step when empty.
 
+For each VS Code window, `test/vscode/run.js` and `test/vscode/chat/run.js` point `HOME`, `CODEX_HOME` and, on Windows, `USERPROFILE` into a new temporary folder and unset `CLAUDE_CONFIG_DIR` so it follows `HOME`. This keeps Claude Code and Codex conversations out of your own `~/.claude` and `~/.codex`. If your script calls `open()` from `test/vscode/lib/window.js` or `test/vscode/chat/lib/window.js`, point `HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and, on Windows, `USERPROFILE` into a temporary folder; otherwise `open()` throws before VS Code starts and names the variable and the folder it points to.
+
 ## Build and try a package
 
 `bash build/pack.sh` builds `build/xnervwang.agent-tower-<version>.vsix`. To try the package, install it with `code --install-extension <file> --force` before installing the extension that uses it. A rebuilt `.vsix` has the same version number as the installed package, so you need `--force` to replace it.
