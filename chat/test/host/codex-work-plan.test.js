@@ -398,3 +398,29 @@ test('agentTower.chat.replyImages goes with the settings config.json is written 
   assert.deepEqual([settingsValues({}).replyImages, settingsValues({ replyImages: false }).replyImages, settingsValues({ mode: 'interface', replyImages: true }).replyImages],
     [true, false, false]);
 });
+
+test('Show Status lines: who looks after the plugin, what to fix first, the Python for the hooks and the plans folder', async () => {
+  const t = make({ record: 'agent-tower' });
+  assert.deepEqual(t.plan.statusLines({ planDir: '/plans' }).slice(2), ['Codex work plan, Python for the hooks: not looked for yet', 'Codex plans: /plans'],
+    'before the first look for Python, it says so');
+  await t.plan.start();
+  await t.plan.whenIdle();
+  const lines = t.plan.statusLines({ planDir: '/plans' });
+  assert.equal(lines[0], 'Codex work plan: Agent Tower looks after the plugin');
+  assert.match(lines[1], /^Codex work plan, to fix first: /);
+  assert.equal(lines[2], `Codex work plan, Python for the hooks: ${PY.version} as ${PY.launcher.join(' ')} (${PY.executable})`);
+  assert.equal(lines[3], 'Codex plans: /plans');
+  t.plan.dispose();
+  const none = make({ record: 'agent-tower', find: async () => null });
+  await none.plan.start();
+  await none.plan.whenIdle();
+  const n = none.plan.statusLines();
+  assert.match(n[1], /^Codex work plan, to fix first: Work plans need Python 3\. /, 'the missing Python is what to fix first');
+  assert.match(n[2], /^Codex work plan, Python for the hooks: none found, tried \S/);
+  assert.equal(n.length, 3, 'without a plans folder there is no line for it');
+  none.plan.dispose();
+  const off = make({ config: {}, record: 'legacy' });
+  assert.equal(off.plan.statusLines()[0], 'Codex work plan: Codex Plus looks after the plugin (the switch record gives it the codex part); '
+    + 'agentTower.takeOverFromPlusExtensions is off, so nothing Codex Plus left in Codex is changed');
+  off.plan.dispose();
+});

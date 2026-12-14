@@ -35,6 +35,9 @@
  *                                abort(), setModel(model), getModel(), preferEffort(value), options(), setOption(id,
  *                                value), commands(), attachments(), respondPermission(requestId, decision),
  *                                respondQuestion(requestId, answer), history(), reload(), checkBackground(), dispose()
+ *   statusEngine(id)             for Show Status (src/engine-status.js): the loaded engine of that id, or with `host` the
+ *                                host's engine as the window sees it, whose statusRows() is there when the engine lists it
+ *                                among its remoteCalls; null before the engines have been made
  *   isChild(id)                  whether a session is a subagent's; false until the module is loaded
  *   listModels(), defaultModel() Promise<ModelInfo[]>, Promise<ModelInfo | string | null>
  *   keepSupervisorChoice(id, { model, effort })  Promise<boolean>: a supervisor's choice for a conversation no window
@@ -165,6 +168,13 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     engineOf: (id) => { try { return made && typeof made.engineOf === 'function' ? String(made.engineOf(id) || '') : ''; } catch (_) { return ''; } },
     /* The loaded engine of that id, or null; null too before the engines have been made, which this does not do. */
     engine: (id) => { try { return made && typeof made.engine === 'function' ? made.engine(id) || null : null; } catch (_) { return null; } },
+    statusEngine: (id) => {
+      try {
+        if (!made) return null;
+        const e = typeof made.engine === 'function' ? made.engine(id) : null;
+        return e || (typeof made.engineView === 'function' ? made.engineView(id) || null : null);
+      } catch (_) { return null; }
+    },
     /* The engines that loaded: [{ id, label, loginArgs, channels(), program() }]. */
     engines: () => { try { const b = get(); return typeof b.engines === 'function' ? b.engines() : []; } catch (_) { return []; } },
     isChild: (id) => { try { return !!made && typeof made.isChild === 'function' && made.isChild(id) === true; } catch (_) { return false; } },

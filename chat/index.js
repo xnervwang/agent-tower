@@ -280,9 +280,13 @@ function start(context, log, gate, channel, core) {
       },
     }),
   });
-  /* Show Status asks this backend's engines for their own lines (src/host.js, src/engine-status.js). */
+  /* Show Status asks this backend's engines for their own lines (src/host.js, src/engine-status.js), and has this
+     window's lines of the Codex work plan after them. */
   if (core && typeof core.offerStatus === 'function') {
-    try { subs.push(core.offerStatus({ engine: (id) => backend.engine(id), started: () => backend.started })); } catch (e) { log(`Show Status: ${(e && e.message) || e}`); }
+    try {
+      subs.push(core.offerStatus({ engine: (id) => backend.statusEngine(id), started: () => backend.started,
+        lines: (id) => (id === 'codex' ? codexPlan.statusLines({ planDir: engineAgents.planDirFor(engineAgents.AGENTS.find((a) => a.engine === 'codex')) }) : []) }));
+    } catch (e) { log(`Show Status: ${(e && e.message) || e}`); }
   }
   /* The Rename and Fork context keys follow the conversation of the chat tab in front: whether its engine can rename or
      fork it (OpenCode says so once it has started). With no chat tab in front they say what OpenCode can do. The
