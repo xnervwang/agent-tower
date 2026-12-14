@@ -59,12 +59,13 @@
  * them all.
  *
  * sendNotice(text) starts a turn the user did not ask for, to tell the model something an extension saw, such as a
- * detached command's end (src/engines/codex/background.js): its turnStart is `unsolicited`, and its text a `synthetic`
- * userMessage, live and when the conversation is replayed.
+ * detached command's end (src/engines/codex/background.js): its text is a `synthetic` userMessage that comes before the
+ * turnStart, which is `unsolicited`, live and when the conversation is replayed. The page draws a turn that a message
+ * starts with that message, not with the line it gives a turn Codex starts on its own for a goal.
  */
 const fs = require('fs');
 const { randomUUID } = require('crypto');
-const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf } = require('./mapper');
+const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf, subagentEventsOf } = require('./mapper');
 const { commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf, modelLabel } = require('./native');
 const { suggestionOf } = require('./tool-suggestion');
 const { mcpApprovalOf, urlRequestOf, createNudge } = require('./approvals');
@@ -263,7 +264,7 @@ const questionFields = (w) => ({ ...(w.blocking === false ? { blocking: false, .
   ...(w.approval ? { approval: { ...w.approval } } : {}) });
 
 /* A replay's notices from sendNotice(): the user message that begins with NOTICE_HEAD is synthetic, and the turn it
-   starts is unsolicited, as they were live. */
+   starts is unsolicited and comes after it, as they were live. */
 function markNotices(events) {
   const out = events.slice();
   let start = -1;
@@ -274,7 +275,11 @@ function markNotices(events) {
     if (ev.type !== 'userMessage' || ev.synthetic) continue;
     if (typeof ev.text === 'string' && ev.text.startsWith(NOTICE_HEAD)) {
       out[i] = { ...ev, synthetic: true };
-      if (first && start >= 0) out[start] = { ...out[start], unsolicited: true };
+      if (first && start >= 0) {
+        const [notice] = out.splice(i, 1);
+        out.splice(start, 0, notice);
+        out[start + 1] = { ...out[start + 1], unsolicited: true };
+      }
     }
     first = false;
   }
@@ -461,6 +466,9 @@ function createConversation(opts) {
 
   const emit = (ev) => {
     if (ev.type === 'text' || ev.type === 'toolCall') lastReplyAt = now();
+    /* A conversation Codex has not named is titled with its first message's first line, which is the preview Codex
+       gives it when it is opened again. */
+    if (ev.type === 'userMessage' && !ev.synthetic && !title && typeof ev.text === 'string') title = ev.text.trim().split('\n')[0].trim();
     if (ev.type === 'subagent' && ev.childId) children.set(String(ev.childId), String(ev.title || children.get(String(ev.childId)) || ''));
     for (const fn of [...listeners]) { try { fn(ev); } catch (e) { log(`codex listener failed: ${(e && e.stack) || e}`); } }
   };
@@ -483,8 +491,8 @@ function createConversation(opts) {
       if (noticeText !== null) {
         const text = noticeText;
         noticeText = null;
-        emit({ ...ev, unsolicited: true });
         emit({ type: 'userMessage', text, at: ev.at, synthetic: true });
+        emit({ ...ev, unsolicited: true });
         return;
       }
     }
@@ -607,13 +615,16 @@ function createConversation(opts) {
   }
 
   /* An item of a turn that has ended: a command left running ends with its call's result and the end of its
-     background work; any other item gives at most its call's result. Either way no new call is drawn. */
+     background work; a sub-agent the turn left running says it finished, as Codex reports it in that turn; any other
+     item gives at most its call's result. Either way no new call is drawn. */
   function lateItem(method, p) {
     const item = p.item || {};
     const key = String(item.id || '');
     if (method !== 'item/completed') return;
+    const at = posMs(p.completedAtMs) || now();
+    for (const ev of subagentEventsOf(item)) emit({ ...ev, at });
     const r = toolResultOf(item);
-    if (r) emit({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at: posMs(p.completedAtMs) || now(), ...(r.display ? { display: r.display } : {}) });
+    if (r) emit({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at, ...(r.display ? { display: r.display } : {}) });
     noteGone(key);
     const c = left.get(key);
     if (c) { left.delete(key); emit(backgroundEvent(c, 'done')); }
