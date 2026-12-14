@@ -674,3 +674,232 @@ test('package.json has Review Session Changes and, on a changes tab\'s title bar
   assert.ok(PKG.contributes.menus['editor/title'].some((m) => m.command === 'agentTower.chat.refreshSessionChanges' && m.when === 'resource in agentTower.chat.changesTabs'));
   assert.ok(PKG.contributes.menus.commandPalette.some((m) => m.command === 'agentTower.chat.refreshSessionChanges' && m.when === 'false'));
 });
+
+/* ---------- what the Plugins dialog's rows say: installs, sources, load errors, notes and MCP servers ---------- */
+
+const OFFICIAL = { name: 'claude-plugins-official', source: 'github', path: 'anthropics/claude-plugins-official' };
+const SHA = '0123456789abcdef0123456789abcdef01234567';
+const MARKET_ROWS = { installed: [], marketplaces: [OFFICIAL, { name: 'local', source: 'directory', path: '/m' }], available: [
+  { id: 'few@claude-plugins-official', name: 'few', marketplace: 'claude-plugins-official', installCount: 999, source: './plugins/few' },
+  { id: 'sub@claude-plugins-official', name: 'sub', marketplace: 'claude-plugins-official', installCount: 67930, source: { source: 'git-subdir', url: 'https://github.com/owner/tools.git', path: './plugin/', sha: SHA } },
+  { id: 'npm@claude-plugins-official', name: 'npm', marketplace: 'claude-plugins-official', installCount: 1234567, source: { source: 'npm', package: '@example/plugin' } },
+  { id: 'ref@claude-plugins-official', name: 'ref', marketplace: 'claude-plugins-official', installCount: 0, source: { source: 'github', repo: 'owner/repo', ref: 'v2' } },
+  { id: 'cut@claude-plugins-official', name: 'cut', marketplace: 'claude-plugins-official', source: { source: 'url', url: 'https://git.example.com/team/a.git' }, sourceIsCut: true },
+  { id: 'url@claude-plugins-official', name: 'url', marketplace: 'claude-plugins-official', source: { source: 'url', url: 'https://git.example.com/team/a.git' } },
+  { id: 'gh@claude-plugins-official', name: 'gh', marketplace: 'claude-plugins-official', source: { source: 'github', repo: 'owner/repo' } },
+  { id: 'loc@local', name: 'loc', marketplace: 'local', source: './loc' },
+] };
+
+test('an available plugin says its installs as the panel writes them, most installed first, and where it comes from', () => {
+  assert.deepEqual([0, 999, 1000, 67930, 999949, 999950, 1234567].map(X.installsText), ['0', '999', '1k', '67.9k', '999.9k', '1m', '1.2m']);
+  const t = X.pluginTabs(MARKET_ROWS);
+  assert.deepEqual(t.available.map((a) => [a.name, a.installs]), [['npm', '1.2m installs'], ['sub', '67.9k installs'], ['few', '999 installs'],
+    ['ref', ''], ['cut', ''], ['url', ''], ['gh', ''], ['loc', '']], 'by installs, and none written below one');
+  const by = Object.fromEntries(t.available.map((a) => [a.name, a]));
+  assert.deepEqual(by.few.link, { href: 'https://github.com/anthropics/claude-plugins-official/tree/main/plugins/few', repo: 'anthropics/claude-plugins-official', sha: '', folder: '' },
+    'a path in the marketplace is linked under its repository');
+  assert.deepEqual(by.sub.link, { href: `https://github.com/owner/tools/tree/${SHA}`, repo: 'owner/tools', sha: '0123456', folder: 'plugin' });
+  assert.deepEqual(by.gh.link, { href: 'https://github.com/owner/repo', repo: 'owner/repo', sha: '', folder: '' });
+  assert.deepEqual(by.url.link, { href: 'https://git.example.com/team/a.git', repo: '', sha: '', folder: '' }, 'an address of its own links to itself');
+  assert.equal(by.npm.text, 'Source: npm: @example/plugin');
+  assert.equal(by.ref.text, 'Source: GitHub: owner/repo · v2', 'a ref without a sha names it and links nowhere');
+  assert.equal(by.cut.text, 'Source: https://git.example.com/team/a.git · …', 'a source the engine cut is not linked');
+  assert.equal(by.loc.link, undefined, 'a folder marketplace has no page');
+  assert.deepEqual([by.few.official, by.loc.official, by.few.from], [true, false, 'from claude-plugins-official']);
+  assert.equal(X.sourceShown({ source: 'url', url: 'https://claude.ai/x/' }, false).href, undefined, 'no link to the panel\'s own sites');
+});
+
+const ROWS = { mcpStatusRead: true, installed: [
+  { id: 'mcp@m', name: 'mcp', marketplace: 'm', scope: 'user', enabled: true, mcpServerNamespace: 'mcp',
+    mcpServers: { echo: { status: 'connected' }, down: { status: 'failed', error: 'ENOENT' }, cfg: { url: '', status: 'failed' }, idle: {} } },
+  { id: 'bad@m', name: 'bad', marketplace: 'm', scope: 'user', enabled: true,
+    errors: ['Plugin bad has a corrupt manifest file at /p/plugin.json', 'Dependency "dep@m" is not installed — run `claude plugin install dep@m`', 'boom'],
+    errorDetails: [{ type: 'generic-error', plugin: 'bad' }, { type: 'dependency-unsatisfied', plugin: 'bad', dependency: 'dep@m' }, { type: 'mystery' }] },
+  { id: 'old@m', name: 'old', marketplace: 'm', scope: 'user', enabled: true, errors: ['needs 9.x'], errorDetails: [{ type: 'engine-range-unsatisfied' }] },
+  { id: 'note@m', name: 'note', marketplace: 'm', scope: 'user', enabled: true, notes: ['Default commands/ folder is ignored', 'x'],
+    noteDetails: [{ type: 'folder-shadowed-by-manifest', component: 'commands' }, { type: 'unknown-note' }] },
+  { id: 'off@m', name: 'off', marketplace: 'm', scope: 'user', enabled: false },
+  { id: 'blocked@m', name: 'blocked', marketplace: 'm', scope: 'user', enabled: true, errors: ["Marketplace 'm' is blocked"], errorDetails: [{ type: 'marketplace-blocked-by-policy', marketplace: 'm' }] },
+  { id: 'lsp@builtin', name: 'lsp', marketplace: 'builtin', builtin: true, enabled: true, displayName: 'LSP', errors: ['crashed'], errorDetails: [{ type: 'lsp-server-crashed', serverName: 'ts' }] },
+  { id: 'quiet@builtin', name: 'quiet', marketplace: 'builtin', builtin: true, enabled: false, errors: ['x'] },
+], available: [], marketplaces: [] };
+
+test('an installed plugin\'s status, load errors and notes are put in the panel\'s words', () => {
+  const t = X.pluginTabs(ROWS);
+  const by = Object.fromEntries([...t.installed, ...t.builtin].map((r) => [r.id, r]));
+  assert.deepEqual(['mcp@m', 'bad@m', 'old@m', 'note@m', 'off@m', 'blocked@m'].map((id) => [id, by[id].statusText, by[id].dot]), [
+    ['mcp@m', 'Enabled: a server needs attention', true], ['bad@m', 'Failed to load', true], ['old@m', 'Not loaded', true],
+    ['note@m', 'Enabled: has a note', true], ['off@m', 'Disabled', false], ['blocked@m', 'Not loaded', true]]);
+  assert.deepEqual(by['bad@m'].errorLines, ["Its plugin.json isn't valid JSON.", 'It needs "dep@m", which isn\'t installed.', "It couldn't be loaded."]);
+  assert.deepEqual(by['note@m'].noteLines, ['Its "commands" folder is ignored because its plugin.json lists "commands" files itself.', 'Part of it may not be running.']);
+  assert.equal(X.errorLine('x', { type: 'path-not-found', path: 'a "quoted" path' }), 'A file it lists is missing: "a ’quoted’ path".', 'quotes inside a name are turned');
+  assert.equal(X.errorLine('x', { type: 'mcp-config-invalid', serverName: 'n'.repeat(70) }), `Its MCP server "${'n'.repeat(59)}…" isn't set up correctly.`, 'a long name is cut at 60');
+  assert.equal(X.errorLine('Marketplace m failed', { type: 'marketplace-not-found', marketplace: 'm', registrationHidden: 'declaration' }), 'Its marketplace, "m", is added, but it doesn\'t match its entry in settings.');
+  assert.equal(X.errorLine('x', { type: 'toString' }), "It couldn't be loaded.", 'a type the panel does not know');
+  assert.equal(X.noteLine('x', { type: 'mcp-server-suppressed-duplicate', serverName: 'echo', related: 'other' }), 'Its MCP server "echo" is already provided by "other", so this copy is skipped.');
+  assert.deepEqual(t.attention.map((r) => r.name), ['LSP'], 'a built-in plugin that is on and failed needs attention; one turned off does not');
+  assert.equal(X.pluginTabs(ROWS, 'lsp').attention.length, 0, 'not while searching');
+});
+
+test('the load-failed box: its title, the first error\'s words, and Disable, Uninstall and Copy error', () => {
+  const t = X.pluginTabs(ROWS);
+  const by = Object.fromEntries([...t.installed, ...t.builtin].map((r) => [r.id, r]));
+  assert.deepEqual(X.loadFailedBox(by['bad@m']), {
+    title: "bad couldn't be loaded",
+    message: "Its plugin.json isn't valid JSON. Copy the error to see 2 more problems.",
+    buttons: [{ label: 'Disable', primary: true, step: 'disable' }, { label: 'Uninstall', primary: false, step: 'uninstall' }, { label: 'Copy error', step: 'copy' }],
+    copy: 'Plugin bad has a corrupt manifest file at /p/plugin.json | Dependency "dep@m" is not installed — run `claude plugin install dep@m` | boom',
+  });
+  const old = X.loadFailedBox(by['old@m']);
+  assert.deepEqual([old.title, old.message, old.buttons.map((b) => [b.label, b.primary])], ["old isn't loaded", 'It needs another version of Claude Code.', [['Disable', false], ['Copy error', undefined]]]);
+  assert.equal(X.loadFailedBox({ ...by['bad@m'], errors: ['?'], errorDetails: [{ type: 'mystery' }] }).message, 'Copy the error to see why.');
+  assert.deepEqual(X.loadFailedBox(by['lsp@builtin']).buttons.map((b) => b.label), ['Disable', 'Copy error'], 'a built-in plugin has nothing to uninstall');
+  /* The mark before a box's title, as the panel chooses it. */
+  assert.equal(X.boxCaution("bad couldn't be loaded", 'x', ['Disable', 'Uninstall', 'Copy error']), 'failed');
+  assert.equal(X.boxCaution("old isn't loaded", 'x', ['Disable', 'Copy error']), '', 'a plugin only not loaded is no failure');
+  assert.equal(X.boxCaution('This plugin is turned on for your whole team.', 'x', ['Disable for me', 'Uninstall for everyone']), 'warning');
+  assert.equal(X.boxCaution("This plugin can't be uninstalled here.", 'Your organization manages it. Ask your admin to remove it.', []), 'locked');
+  assert.equal(X.boxCaution('Reload plugins', "This session couldn't reload its plugins.", ['Try again', 'Restart Claude']), 'failed');
+});
+
+test('a plugin\'s MCP servers: their status, the program not running them, and none read yet', () => {
+  const servers = (data, live) => X.pluginTabs(data, '', [], live).installed[0].servers.map((s) => [s.name, s.dot, s.word, s.title, s.attention]);
+  assert.deepEqual(servers(ROWS), [
+    ['echo', 'connected', 'Connected', 'echo: connected', false],
+    ['down', 'failed', 'Failed', 'down: failed - ENOENT', true],
+    ['cfg', 'failed', 'Failed', 'cfg: failed', false],
+    ['idle', 'unknown', 'Not loaded', 'idle: not loaded', false]], 'a server whose address is unset does not need attention');
+  const unread = { ...ROWS, mcpStatusRead: undefined, installed: [{ ...ROWS.installed[0], mcpServers: { echo: {} } }] };
+  assert.deepEqual(servers(unread), [['echo', 'unknown', 'Checking…', 'echo: checking…', false]]);
+  assert.deepEqual(servers({ ...unread, mcpStatusError: 'timed out' }), [['echo', 'unknown', 'Not loaded', 'echo: not loaded', false]], 'a read that failed is an empty one');
+  const live = new Map([['plugin:mcp:echo', { status: 'pending' }], ['plugin:mcp:idle', { status: 'needs-auth' }]]);
+  assert.deepEqual(servers(ROWS, live).map((s) => s.slice(0, 3)), [['echo', 'pending', 'Connecting…'], ['down', 'unknown', 'Not loaded'], ['cfg', 'unknown', 'Not loaded'], ['idle', 'needs-auth', 'Needs sign-in']],
+    'what the program said since replaces the list\'s');
+  assert.equal(X.pluginTabs(ROWS, '', [], live).pending, 1);
+  assert.equal(X.pluginTabs({ ...ROWS, installed: [{ ...ROWS.installed[0], mcpServers: { a: { status: 'pending' }, b: { status: 'pending' } } }] }).pending, 2);
+  const offRow = X.pluginTabs({ ...ROWS, installed: [{ ...ROWS.installed[0], enabled: false }] }).installed[0];
+  assert.deepEqual([offRow.statusText, offRow.servers.some((s) => s.attention)], ['Disabled', false], 'only a plugin that is on has a server needing attention');
+});
+
+test('the bidirectional controls in a plugin\'s strings are written out before they are drawn', () => {
+  const controls = ['\u061C', '\u200E', '\u200F', '\u202A', '\u202B', '\u202C', '\u202D', '\u202E', '\u2066', '\u2067', '\u2068', '\u2069'];
+  assert.equal(X.bidiSafe(controls.join('')), '\\u061C\\u200E\\u200F\\u202A\\u202B\\u202C\\u202D\\u202E\\u2066\\u2067\\u2068\\u2069');
+  const sneaky = `evil\u202Egnp.exe\u2066`;
+  const t = X.pluginTabs({ mcpStatusRead: true, installed: [{ id: 'x@m', name: sneaky, marketplace: `m\u200F`, scope: 'user', enabled: true, summary: `s\u2067`,
+    errors: [`Plugin ${sneaky} broke`], mcpServers: { [`srv\u202D`]: { status: 'failed', error: `e\u061C` } } }],
+  available: [{ id: 'y@m', name: sneaky, description: `d\u202A`, marketplace: 'm' }], marketplaces: [{ name: `m\u2068`, source: 'directory', path: '/m' }] });
+  const row = t.installed[0];
+  const all = [row.name, row.from, row.summary, ...row.errors, ...row.errorLines, row.servers[0].name, row.servers[0].title, t.available[0].name, t.available[0].description, t.marketplaces[0].name].join(' ');
+  assert.doesNotMatch(all, /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u);
+  assert.equal(row.name, 'evil\\u202Egnp.exe\\u2066');
+  assert.equal(row.servers[0].title, 'srv\\u202D: failed - e\\u061C');
+  assert.equal(row.id, 'x@m', 'the id the calls name is left as it is');
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8'), /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u, 'and the page\'s own code has none of them');
+});
+
+test('the dialog draws installs, the official mark and the source link, and opens the link through the host', () => {
+  const p = openWith('plugins', MARKET_ROWS);
+  const row = (id) => p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.availableId === id);
+  assert.equal(byClass(row('sub@claude-plugins-official'), 'cl-plugin-installs').textContent, '67.9k installs');
+  assert.equal(byClass(row('ref@claude-plugins-official'), 'cl-plugin-installs'), null);
+  assert.equal(byClass(row('few@claude-plugins-official'), 'cl-plugin-official').title, 'Official Claude Code marketplace');
+  const link = byClass(row('sub@claude-plugins-official'), 'cl-link');
+  assert.equal(link.parentNode.textContent, 'GitHub: owner/tools\u00A0·\u00A00123456 · plugin');
+  assert.equal(link.title, `https://github.com/owner/tools/tree/${SHA}`);
+  link.fire('click');
+  assert.deepEqual(p.links, [`https://github.com/owner/tools/tree/${SHA}`]);
+  assert.equal(byClass(row('url@claude-plugins-official'), 'cl-link').parentNode.textContent, 'Source: https://git.example.com/team/a.git');
+  assert.ok(texts(row('npm@claude-plugins-official'), 'cl-plugin-from').includes('Source: npm: @example/plugin'));
+  assert.deepEqual(p.box().querySelectorAll('.cl-plugin').map((li) => li.dataset.availableId).slice(0, 3), ['npm@claude-plugins-official', 'sub@claude-plugins-official', 'few@claude-plugins-official']);
+});
+
+test('an installed row draws its dot, its errors as a button to the load-failed box, its notes and its MCP servers', async () => {
+  const p = openWith('plugins', ROWS);
+  const row = (id) => p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.installedId === id);
+  assert.equal(p.box().querySelectorAll('.cl-section-title')[0].textContent, 'Built-in, needs attention');
+  assert.ok(row('lsp@builtin'), 'the built-in plugin that needs attention is listed above the installed ones');
+  assert.equal(byClass(row('mcp@m'), 'cl-plugin-dot').title, 'Enabled: a server needs attention');
+  assert.equal(byClass(row('off@m'), 'cl-plugin-dot'), null, 'a plugin that is just off has no dot');
+  assert.deepEqual(texts(row('note@m'), 'cl-load-note'), ['Its "commands" folder is ignored because its plugin.json lists "commands" files itself.', 'Part of it may not be running.']);
+  const mcp = byClass(row('mcp@m'), 'cl-mcp');
+  assert.equal(mcp.getAttribute('aria-label'), 'MCP servers');
+  assert.equal(byClass(mcp, 'cl-mcp-label').textContent, 'MCP');
+  assert.deepEqual(mcp.querySelectorAll('.cl-mcp-item').map((i) => [i.textContent, i.title]), [['echo', 'echo: connected'], ['down Failed', 'down: failed - ENOENT'], ['cfg', 'cfg: failed'], ['idle', 'idle: not loaded']]);
+  const errs = byClass(row('bad@m'), 'cl-load-errors');
+  assert.equal(errs.title, 'What you can do about this');
+  assert.deepEqual(texts(errs, 'cl-load-error'), ["Its plugin.json isn't valid JSON.", 'It needs "dep@m", which isn\'t installed.', "It couldn't be loaded."]);
+  errs.fire('click');
+  assert.equal(byClass(p.box(), 'cl-subtitle').textContent, "bad couldn't be loaded");
+  assert.equal(byClass(byClass(p.box(), 'cl-subtitle'), 'cl-caution').className, 'cl-caution failed');
+  assert.equal(byClass(p.box(), 'cl-submessage').textContent, "Its plugin.json isn't valid JSON. Copy the error to see 2 more problems.");
+  assert.deepEqual(p.box().querySelectorAll('.cl-subbutton').map((x) => x.textContent), ['Disable', 'Uninstall', 'Copy error', 'Cancel']);
+  p.box().querySelectorAll('.cl-subbutton').find((x) => x.textContent === 'Copy error').fire('click');
+  assert.deepEqual(p.posted.filter((m) => m.type === 'copy').map((m) => m.text), [X.loadFailedBox(X.pluginTabs(ROWS).installed[1]).copy]);
+  assert.equal(byClass(p.box(), 'cl-subbox'), null, 'the box closes once it copied');
+  byClass(row('bad@m'), 'cl-load-errors').fire('click');
+  p.box().querySelectorAll('.cl-subbutton').find((x) => x.textContent === 'Disable').fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'pluginEnable', id: 'bad@m', enabled: false }, 'turned off as from its row');
+});
+
+/* The page's intervals on a clock the test moves (node:test's mock timers keep an interval that clears itself in its
+   own callback going). */
+function fakeIntervals() {
+  const real = { setInterval: global.setInterval, clearInterval: global.clearInterval };
+  const timers = new Map();
+  let now = 0;
+  global.setInterval = (fn, ms) => { const h = { unref() {} }; timers.set(h, { fn, ms, next: now + ms }); return h; };
+  global.clearInterval = (h) => { timers.delete(h); };
+  return {
+    tick(ms) {
+      const end = now + ms;
+      for (;;) {
+        let due = null;
+        for (const [h, x] of timers) if (x.next <= end && (!due || x.next < due[1].next)) due = [h, x];
+        if (!due) break;
+        now = due[1].next;
+        due[1].next += due[1].ms;
+        due[1].fn();
+      }
+      now = end;
+    },
+    restore() { Object.assign(global, real); },
+  };
+}
+
+test('while a plugin\'s server is connecting the dialog reads the servers again every 2 seconds, at most 30 times', async (t) => {
+  const clock = fakeIntervals();
+  t.after(() => clock.restore());
+  assert.deepEqual([X.PENDING_MS, X.PENDING_READS], [2000, 30]);
+  const pending = { mcpStatusRead: true, installed: [{ id: 'mcp@m', name: 'mcp', marketplace: 'm', scope: 'user', enabled: true, mcpServers: { echo: { status: 'pending' } } }], available: [], marketplaces: [] };
+  const p = openWith('plugins', pending);
+  const reads = () => p.ops().filter((m) => m.kind === 'mcpStatus');
+  const item = () => byClass(p.box(), 'cl-mcp-item');
+  assert.equal(item().title, 'echo: pending');
+  clock.tick(1999);
+  assert.equal(reads().length, 0);
+  clock.tick(1);
+  assert.equal(reads().length, 1);
+  clock.tick(2000);
+  assert.equal(reads().length, 1, 'not again while the last read is out');
+  p.answer({ ok: true, data: { mcpServers: [{ name: 'plugin:mcp:echo', status: 'pending' }] } });
+  await settle();
+  clock.tick(2000);
+  assert.equal(reads().length, 2);
+  p.answer({ ok: true, data: { mcpServers: [{ name: 'plugin:mcp:echo', status: 'connected' }, { name: 'ide', status: 'connected' }] } });
+  await settle();
+  assert.equal(item().title, 'echo: connected');
+  clock.tick(10000);
+  assert.equal(reads().length, 2, 'none connecting: no more reads');
+  /* A change reads the list back with the servers connecting again, and the reads start over. */
+  byClass(p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.installedId === 'mcp@m'), 'cl-switch').fire('click');
+  p.answer({ ok: true, data: { ...pending, reload: { told: 1, failed: 0 } } });
+  await settle();
+  assert.equal(item().title, 'echo: pending');
+  for (let i = 0; i < 40; i++) {
+    clock.tick(2000);
+    const last = p.ops().slice(-1)[0];
+    if (last.kind === 'mcpStatus' && !last.answered) { last.answered = true; p.answer({ ok: true, data: { mcpServers: [{ name: 'plugin:mcp:echo', status: 'pending' }] } }); await settle(); }
+  }
+  assert.equal(reads().length, 2 + 30, 'at most 30 reads while it stays connecting');
+  p.cl.closeDialog();
+});

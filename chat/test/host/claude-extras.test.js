@@ -26,6 +26,7 @@ const settle = () => new Promise((r) => setTimeout(r, 20));
 function claudeConversation(over = {}) {
   const c = createFakeConversation();
   c.engine = 'claude';
+  c.id = c.id || 'conv-1';
   c.cwd = '/w';
   c.calls = [];
   const files = over.files || [
@@ -280,21 +281,36 @@ test('each change of a dialog goes to the engine or the conversation with this f
   s.conversation.setSandboxSetting = async (edit) => { calls.push(['setSandboxSetting', edit]); return { supported: true, pending: true, notice: 'n' }; };
   s.conversation.setSkillState = async (name, state) => { calls.push(['setSkillState', name, state]); return { skills: [] }; };
   s.conversation.restartProgram = async () => { calls.push(['restartProgram']); return true; };
+  const servers = [{ name: 'plugin:withmcp:echo', status: 'connected' }];
+  s.conversation.statusInfo = async () => { calls.push(['statusInfo']); return { sections: [], mcpServers: servers, settingsErrors: [] }; };
   const ask = [['pluginInstall', { id: 'a@m', scope: 'project' }], ['pluginInstall', { id: 'b@m' }], ['pluginUninstall', { id: 'a@m', scope: 'local', keepData: true }],
     ['pluginEnable', { id: 'a@m', enabled: false }], ['pluginEnable', { id: 'a@m', enabled: true, scope: 'user' }], ['pluginList', { id: 'a@m' }], ['pluginReload', {}],
-    ['restart', {}], ['sandbox', { edit: { mode: 'regular' } }], ['skill', { name: 'demo', state: 'off' }]];
+    ['mcpStatus', {}], ['restart', {}], ['sandbox', { edit: { mode: 'regular' } }], ['skill', { name: 'demo', state: 'off' }]];
   ask.forEach(([kind, args], i) => s.chat.onMessage({ type: 'claudeOp', seq: i + 1, kind, ...args }));
   await settle();
-  const where = { cwd: '/w', channel: 'Work' };
+  /* The conversation goes with each plugin call, for the MCP servers' statuses of the list it reads back. */
+  const where = { cwd: '/w', channel: 'Work', conversation: s.conversation.id };
+  assert.ok(s.conversation.id, 'the conversation has an id to name');
   assert.deepEqual(calls, [
     ['installPlugin', { id: 'a@m', scope: 'project', ...where }], ['installPlugin', { id: 'b@m', scope: 'user', ...where }],
     ['uninstallPlugin', { id: 'a@m', scope: 'local', keepData: true, ...where }], ['setPluginEnabled', { id: 'a@m', enabled: false, ...where }],
     ['setPluginEnabled', { id: 'a@m', enabled: true, scope: 'user', ...where }], ['listPlugins', { ...where, dataSizeOf: 'a@m' }], ['reloadPlugins', undefined],
-    ['restartProgram'], ['setSandboxSetting', { mode: 'regular' }], ['setSkillState', 'demo', 'off'],
+    ['statusInfo'], ['restartProgram'], ['setSandboxSetting', { mode: 'regular' }], ['setSkillState', 'demo', 'off'],
   ]);
   const done = s.posted('claudeOpDone').map(({ now, ...m }) => m).sort((x, y) => x.seq - y.seq);
   assert.deepEqual(done.map((m) => [m.seq, m.kind, m.ok]), ask.map(([kind], i) => [i + 1, kind, true]), 'each answered, in whatever order they end');
   assert.deepEqual(done.find((m) => m.kind === 'sandbox').data, { supported: true, pending: true, notice: 'n' });
+  assert.deepEqual(done.find((m) => m.kind === 'mcpStatus').data, { mcpServers: servers }, 'the servers alone, of what Status reads');
+  s.extras.dispose();
+});
+
+test('the MCP servers read again come back failed when the conversation could not say them', async () => {
+  const s = setup();
+  s.conversation.statusInfo = async () => ({ error: 'Claude Code is not running.' });
+  s.chat.onMessage({ type: 'claudeOp', seq: 3, kind: 'mcpStatus' });
+  await settle();
+  const [d] = s.posted('claudeOpDone');
+  assert.deepEqual([d.ok, d.error.message, d.error.code], [false, 'Claude Code is not running.', 'unavailable']);
   s.extras.dispose();
 });
 
