@@ -191,3 +191,36 @@ test('a turn a scheduled prompt, another conversation or a subagent\'s report be
     { type: 'userMessage', synthetic: true, origin: 'subagent-report', text: 'All tests pass.', from: 'tests' }]);
   assert.equal(vm.head(users).byMessage, false, "a report that comes into the user's turn leaves it the user's");
 });
+
+test('a turn a notice of Agent Tower began has no line saying the agent began it, and ends without a chime unless the user wrote in it', () => {
+  const NOTE = 'Agent Tower notice, not a message from the user: News of a `claude --bg` session this conversation started.\n- (a1b2c3d4) finished';
+  const s = run('claude', [
+    { type: 'turnStart', turnId: 'n1', at: T0, unsolicited: true },
+    { type: 'userMessage', text: NOTE, at: T0, synthetic: true },
+    { type: 'text', delta: 'The session finished.' },
+  ]);
+  assert.deepEqual(lines(s), [], 'the line saying Claude Code began it is hidden');
+  assert.deepEqual(shown(s).filter((i) => i.kind === 'aside').map((i) => i.label), ['Agent Tower notice'], 'the notice says what began it, folded');
+  assert.equal(vm.head(s).byMessage, true, 'it ends without a chime');
+  const typed = run('claude', [{ type: 'turnStart', turnId: 'n1' }, { type: 'userMessage', text: 'go' }, { type: 'userMessage', text: NOTE, synthetic: true }]);
+  assert.equal(vm.head(typed).byMessage, false, "a notice that comes into the user's turn leaves it the user's");
+  const named = run('claude', [{ type: 'turnStart', turnId: 'n1', unsolicited: true, origin: 'notice' }, { type: 'userMessage', text: NOTE, synthetic: true }]);
+  assert.deepEqual([lines(named), vm.head(named).byMessage], [[], true], 'a turnStart that names the notice as its origin draws no line either');
+});
+
+test('a subagent\'s or a background command\'s end has the parts the Claude Code panel draws it in; any other end stays its words', () => {
+  const end = (summary, status = 'completed') => `<task-notification>\n<task-id>x</task-id>\n<status>${status}</status>\n<summary>${summary}</summary>\n</task-notification>`;
+  const s = run('claude', [
+    { type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true },
+    { type: 'userMessage', text: end('Agent "Count Python files" finished'), synthetic: true, origin: 'task-notification' },
+    { type: 'userMessage', text: end('Background command "Run a 30-second sleep" completed (exit code 0)'), synthetic: true, origin: 'task-notification' },
+    { type: 'userMessage', text: end('Background command "Build it" failed with exit code 2', 'failed'), synthetic: true, origin: 'task-notification' },
+    { type: 'userMessage', text: end('Background command "Serve" was stopped', 'killed'), synthetic: true, origin: 'task-notification' },
+  ]);
+  assert.deepEqual(shown(s).filter((i) => i.kind === 'notice').map((i) => i.task || i.text), [
+    { kind: 'Agent', name: 'Count Python files', end: 'Finished', failed: false },
+    { kind: 'Command', name: 'Run a 30-second sleep', end: 'Finished', failed: false },
+    { kind: 'Command', name: 'Build it', end: 'Exit code 2', failed: true },
+    'Background command "Serve" was stopped',
+  ]);
+});

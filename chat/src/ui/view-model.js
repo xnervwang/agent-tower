@@ -170,8 +170,10 @@ const ORIGIN_NOTES = Object.freeze({
   scheduled: (agent) => `${agent} started this turn on its own, for a scheduled prompt.`,
 });
 /* The origins of a turn the agent began that end without a chime, as Claude Code Plus plays none for them: a scheduled
-   prompt, another conversation's message and a subagent's report. One a background task's end began chimes. */
-const QUIET_ORIGINS = Object.freeze(['scheduled', 'peer', 'subagent-report']);
+   prompt, another conversation's message, a subagent's report and a notice Agent Tower sent ('notice', NOTICE_HEAD),
+   whose turn has no line of its own: the notice's folded row says what began it. One a background task's end began
+   chimes. */
+const QUIET_ORIGINS = Object.freeze(['scheduled', 'peer', 'subagent-report', 'notice']);
 const ownTurnNote = (engine, origin) => (ORIGIN_NOTES[origin] ? ORIGIN_NOTES[origin](AGENT_NAMES[engine] || AGENT_NAMES.opencode)
   : Object.prototype.hasOwnProperty.call(OWN_TURN_NOTES, engine) ? OWN_TURN_NOTES[engine] : OWN_TURN_NOTES.opencode);
 /* What fired a scheduled prompt, by its `wakeup`, in the Claude Code panel's words: the wake-up a ScheduleWakeup call
@@ -262,9 +264,25 @@ function taskNoticeOf(text) {
   const result = /<result>([\s\S]*?)<\/result>/.exec(m[1]);
   return { summary: tag('summary'), status: tag('status'), result: result ? clip(result[1].trim()) : '' };
 }
+/* The parts the Claude Code panel draws a task's end in, from the summary Claude Code gives and its status: a subagent's
+   ('Agent "…" finished') or a background command's ('Background command "…" completed (exit code 0)', or failed with
+   its exit code) as { kind: 'Agent' | 'Command', name, end: 'Finished' or 'Exit code N', failed }; null for any other,
+   which stays a line of its words. */
+const TASK_AGENT = /^Agent "([\s\S]+)" finished$/;
+const TASK_COMMAND = /^Background command "([\s\S]+)" (?:completed \(exit code 0\)|failed with exit code (\d{1,10}))$/;
+function taskLineOf(task) {
+  const summary = task && typeof task.summary === 'string' ? task.summary : '';
+  const a = task && task.status === 'completed' ? TASK_AGENT.exec(summary) : null;
+  if (a && a[1].trim()) return { kind: 'Agent', name: a[1], end: 'Finished', failed: false };
+  const c = TASK_COMMAND.exec(summary);
+  if (!c || !c[1].trim()) return null;
+  if (c[2] && task.status === 'failed') return { kind: 'Command', name: c[1], end: `Exit code ${c[2]}`, failed: true };
+  return !c[2] && task.status === 'completed' ? { kind: 'Command', name: c[1], end: 'Finished', failed: false } : null;
+}
 /* The row of a task's end: an aside that opens to what the subagent answered when the notice has it, as the Claude Code
-   panel's row of a subagent's end opens to its result, else an info line. */
-const taskRow = (task, line) => (task && task.result ? { kind: 'aside', label: line, text: task.result } : { kind: 'notice', level: 'info', text: line, unsolicited: true });
+   panel's row of a subagent's end opens to its result, else an info line, with its parts (`task`) when it has them. */
+const taskRow = (task, line) => (task && task.result ? { kind: 'aside', label: line, text: task.result }
+  : { kind: 'notice', level: 'info', text: line, unsolicited: true, ...(taskLineOf(task) ? { task: taskLineOf(task) } : {}) });
 const taskNoticeText = (t) => t.summary || (/^[a-z]+$/i.test(t.status) ? `A background task ${t.status.toLowerCase()}.` : 'A background task ended.');
 
 /* { sourceId, sessionId, title, body } when `text` is a message from another conversation, `body` being its words: the
@@ -1260,6 +1278,16 @@ function asideOf(ev) {
   return null;
 }
 
+/* A notice Agent Tower sent the agent (NOTICE_HEAD) began the turn (origin 'notice'): the turn's own line, which says
+   the agent began it, goes, and the turn ends without a chime unless the user also wrote in it, as Claude Code Plus
+   plays none for its notices. One that comes before its turn gives the turn that starts next the same. */
+function noticeBegan(s) {
+  const last = s.items[s.items.length - 1];
+  if (s.turn && last && last.kind === 'notice' && last.own === true && last.turn === s.turn.id && !last.origin) s = replace(s, last.id, { hidden: true, own: false });
+  if (s.turn) return s.turnBy === 'user' ? s : { ...s, turnBy: 'message' };
+  return { ...s, loose: { ids: s.loose ? s.loose.ids : [], by: s.loose && s.loose.by === 'user' ? 'user' : 'message' } };
+}
+
 /* Appends an aside to the turn in progress or, before any, to what the next turn takes; whose turn it is stays. */
 function addAside(s, aside, at) {
   if (!aside) return s;
@@ -1373,7 +1401,7 @@ function originMessage(s, ev, at) {
     const task = taskNoticeOf(text);
     const line = task ? taskNoticeText(task) : 'A background task ended.';
     const row = taskRow(task, line);
-    if (own && row.kind === 'notice') return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at }), lastAt: at };
+    if (own && row.kind === 'notice') return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at, ...(row.task ? { task: row.task } : {}) }), lastAt: at };
     if (own) s = replace(s, own.id, { hidden: true, own: false });
     return placed(append({ ...s, lastAt: at }, { ...row, turn, at, origin: ev.origin }), keptBy);
   }
@@ -1418,7 +1446,7 @@ function reduce(s, ev, now) {
         /* A turn the agent began itself has no user message to explain the reply that follows, unless one came just
            before it. The line is the turn's own (`own`) until what began the turn takes its place (originMessage). */
         const origin = ev.unsolicited === true && typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin] ? ev.origin : '';
-        const note = ev.unsolicited === true && !loose ? ownTurnNote(s.engine, origin) : '';
+        const note = ev.unsolicited === true && !loose && ev.origin !== 'notice' ? ownTurnNote(s.engine, origin) : '';
         if (note) s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: note, unsolicited: true, own: true, ...(origin ? { origin } : {}) }).s;
       }
       return s;
@@ -1427,7 +1455,10 @@ function reduce(s, ev, now) {
       /* Text the program gave the model that the user did not type: a background task's end, another conversation's
          message, a subagent's report or a scheduled prompt (`origin`), each drawn as what it is; otherwise a hook's
          feedback and a notice about work left running are drawn folded, and text a plugin added is left out. */
-      if (ev.synthetic === true) return typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin] ? originMessage(s, ev, at) : addAside(s, asideOf(ev), at);
+      if (ev.synthetic === true) {
+        if (typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin]) return originMessage(s, ev, at);
+        return addAside(String(ev.text || '').startsWith(NOTICE_HEAD) ? noticeBegan(s) : s, asideOf(ev), at);
+      }
       const text = String(ev.text || '');
       let queued = s.queued;
       const qi = queuedIndex(queued, text);

@@ -1041,13 +1041,18 @@
     }
     el.textContent = '';
     const doc = el.ownerDocument;
-    const time = doc.createElement('span');
-    time.className = 'time';
-    time.textContent = stamp(item.at);
-    const text = doc.createElement('span');
-    text.className = 'notice-text';
-    text.textContent = words;
-    el.append(time, text);
+    const span = (cls, t) => { const x = doc.createElement('span'); x.className = cls; x.textContent = t; return x; };
+    const time = span('time', stamp(item.at));
+    /* A subagent's or a background command's end as the Claude Code panel draws it: what it was, its name quoted, and
+       how it ended at the right (view-model taskLineOf). */
+    const t = item.task && typeof item.task === 'object' && typeof item.task.name === 'string' ? item.task : null;
+    if (t) {
+      const line = span('task-line', '');
+      line.append(span('task-kind', String(t.kind || '')), span('task-name', `“${t.name}”`), span(`task-end${t.failed ? ' failed' : ''}`, String(t.end || '')));
+      el.append(time, line);
+      return time;
+    }
+    el.append(time, span('notice-text', words));
     return time;
   }
 

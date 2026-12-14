@@ -1828,6 +1828,29 @@ body.vscode-high-contrast .exit-code {
 .notice > .time:has(+ .elapsed) {
   margin-right: 0;
 }
+/* A subagent's or a background command's end as the Claude Code panel draws it (chat.js noticeInto): upright, what it
+   was in the quiet colour, its name in the text's, and how it ended at the right. */
+.notice.level-info:has(> .task-line) {
+  display: flow-root;
+  font-style: normal;
+}
+.notice .task-kind {
+  margin-right: 4px;
+  font-weight: 500;
+}
+.notice .task-name {
+  color: var(--vscode-foreground);
+  overflow-wrap: anywhere;
+}
+.notice .task-end {
+  float: right;
+  margin-left: 3px;
+  font-size: var(--small);
+  white-space: nowrap;
+}
+.notice .task-end.failed {
+  color: var(--vscode-errorForeground);
+}
 /* What a command the program ran itself said, grey as in Claude Code's panel. */
 .notice.level-local {
   color: var(--muted);
