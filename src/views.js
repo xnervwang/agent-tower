@@ -551,9 +551,8 @@ function create(host, opts = {}) {
     } catch (e) { return end('failed', String((e && e.message) || e), false); }
   };
   /* Opens a conversation from wherever the user is: through the source's own open() when it has one, else in this
-     window or the window that shows it. When no window has it, `here` opens it in this window at once, as a link in a
-     reply does in Claude Code Plus; without it the notice says so and offers to. */
-  const openAnywhere = async (target, { here = false } = {}) => {
+     window or the window that shows it. Says so when no window has it. */
+  const openAnywhere = async (target) => {
     const source = registry.get(target.sourceId);
     if (!source) return 'nowhere';
     const row = { title: String(target.title || ''), cwd: String(target.cwd || '') };
@@ -564,9 +563,6 @@ function create(host, opts = {}) {
     if (r !== 'nowhere') return r;
     const text = `"${row.title || target.sessionId}" is not open in any VS Code window on this machine.`;
     const openHere = sources.optional(source, 'openHere');
-    if (openHere && here) {
-      try { if (await openHere(target.sessionId, row)) return 'here'; } catch (e) { say('open: ' + ((e && e.message) || e)); }
-    }
     if (!openHere) { noticeTime.info(vscode, text); return r; }
     const go = 'Open it here';
     Promise.resolve(noticeTime.info(vscode, text, go))
@@ -1500,9 +1496,9 @@ function create(host, opts = {}) {
     openConversation: async (target) => {
       const entry = target && target.sessionId ? registry.entry(target.sourceId) : null;
       if (!entry) return;
-      /* The link's source id may be OpenCode's other one; a link has `here` (openAnywhere). */
+      /* The link's source id may be OpenCode's other one. */
       await openAnywhere({ sourceId: entry.id, sessionId: target.sessionId,
-        title: typeof target.title === 'string' ? target.title : '', cwd: typeof target.cwd === 'string' ? target.cwd : '' }, { here: target.here === true });
+        title: typeof target.title === 'string' ? target.title : '', cwd: typeof target.cwd === 'string' ? target.cwd : '' });
     },
     openAttention: async (sourceId, sessionId) => {
       if (typeof sourceId !== 'string' || typeof sessionId !== 'string') return;
