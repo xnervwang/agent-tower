@@ -6,7 +6,7 @@ You can use three agents on the Agent Tower chat page, each in a separate progra
 - **Claude Code**, through the `claude` program, which loads its own settings, instructions files, hooks, skills and plugins as it does in Claude Code's panel.
 - **Codex**, through `codex app-server`, with Codex's own configuration.
 
-For Claude Code, Agent Tower uses the first `claude` on `PATH`; for Codex, it uses the first `codex`. If it finds no match on `PATH`, it looks in that agent's VS Code extension. You can [choose another program for a channel](#choose-how-each-program-starts).
+For Claude Code, Agent Tower first uses the `claude` program in Claude Code's VS Code extension, the same program Claude Code's panel runs. Without that extension, Agent Tower uses the first `claude` on `PATH`. If it finds none, it checks the locations where Claude Code's installers put the program. For Codex, Agent Tower uses the first `codex` on `PATH`. If it finds none, it uses the `codex` in Codex's VS Code extension. You can [choose another program for a channel](#choose-how-each-program-starts).
 
 Agent Tower does not install Claude Code or Codex. If it cannot find `claude`, a new Claude Code conversation shows an error. Agent Tower looks for OpenCode on `PATH` and in the folders OpenCode's installers use, or uses the path you set in `agentTower.chat.opencode.path`. You can download OpenCode with **Download OpenCode 2.4.1**.
 
@@ -74,6 +74,18 @@ If the process stops unexpectedly, the next window that needs it starts another.
 Without Node.js 20 or later on `PATH`, the process uses VS Code's executable. On Windows, stop it with the command before updating VS Code.
 
 If you turn the setting off, select **Reload Window** in the notification to apply the change. The three agents' conversations then run in the VS Code window, and closing or reloading the window stops a running OpenCode or Codex turn. For Claude Code, closing or reloading the window closes the input that Agent Tower sends to `claude`, so `claude` finishes its turn and exits; when you reopen the conversation, the reply is there, or if the turn is still in progress, the tab waits for `claude` to exit before continuing the conversation.
+
+## What a Claude Code conversation shows
+
+In the conversation's information box, the `Version` line under `Program` shows the program's version and compares it with Claude Code 2.1.346, the version used to check Agent Tower's Claude Code support. The line says whether the version matches or is newer and has not been checked yet. For an older version, it asks you to update Claude Code because parts of the chat page may not work with it. **Agent Tower: Show Status** writes the same line and shows where Agent Tower found the program.
+
+If `claude` gets `CLAUDE_CODE_EFFORT_LEVEL` from the environment, the channel's environment, or `env` in a Claude Code settings file, every turn uses the effort that variable sets. The model list shows only that effort, with a label such as `Low (CLAUDE_CODE_EFFORT_LEVEL)`. The page does not send or save an effort you pick. Hover over the model button or the effort to see which variable sets it. Remove the variable to choose an effort on the page.
+
+A Claude Code conversation can read the problems VS Code shows for your files through the `getDiagnostics` tool. The model sees it as `mcp__ide__getDiagnostics`, the same name it sees when `claude` runs in a terminal connected to VS Code. The VS Code window showing the conversation on its chat page answers the request. If no window shows the conversation within 8 seconds, the tool tells the model to open the conversation in a window that has the folder open. The call's row shows `IDE MCP · get diagnostics` and the requested file. It shows `No problems reported` or lists one row per problem with its line and column, severity, message, source and code, as in Claude Code's panel.
+
+With `agentTower.chat.claude.usePythonEnvironment` on (the default), Agent Tower starts `claude` in the Python environment selected by the Python extension for the conversation's folder if it is a virtual or Conda environment. Agent Tower sets `VIRTUAL_ENV` and puts the environment's `bin` folder (`Scripts` on Windows) first on `PATH`, as in Claude Code's panel. Changes to the environment or the setting apply to conversations you start or reopen after the change. Agent Tower does not start the Python extension for this. It uses the selected environment once the extension starts on its own, for example when you open a Python file.
+
+Agent Tower sets `CLAUDE_CODE_SESSION_NAME` to the conversation's title so Claude Code's record of the running session carries that name. Naming the session does not change the conversation's title. A new conversation takes the first line of its first message as its title before `claude` starts.
 
 ## What a Codex conversation shows
 
