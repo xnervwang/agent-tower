@@ -167,7 +167,8 @@
       seen.add(row.key);
       let r = cache.get(row.key);
       if (!r) { r = painter.makeRow(); cache.set(row.key, r); }
-      painter.fillRow(r, row, 'history');
+      /* Codex's Recent chats says "just now" of a conversation active this minute. */
+      painter.fillRow(r, recent && row.time === 'now' ? { ...row, time: 'just now' } : row, 'history');
       const there = listEl.children[i];
       if (there !== r) listEl.insertBefore(r, there || null);
       i++;

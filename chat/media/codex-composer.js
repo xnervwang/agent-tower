@@ -31,8 +31,9 @@
     return { start: at - m[2].length - 1, end: at, query: m[2] };
   }
 
-  /* Skills matching a query by their name alone, as Codex's list matches them: those whose name starts with it first,
-     then those that contain it, each in the order Codex lists its skills. */
+  /* Skills matching a query by their name alone, as Codex's list matches them, ranked as it ranks them: a name that
+     starts with it first, those Codex comes with after the others, the shorter name before the longer, and alike ones
+     in the order Codex lists them. */
   function filterSkills(skills, query, limit = 60) {
     const q = String(query || '').toLowerCase();
     const list = Array.isArray(skills) ? skills.filter((s) => s && typeof s.name === 'string' && s.name) : [];
@@ -42,8 +43,9 @@
       if (n.startsWith(q)) return 0;
       return n.includes(q) ? 1 : -1;
     };
+    const builtIn = (s) => (s.source === 'Built-in' ? 1 : 0);
     return list.map((s, i) => [score(s), i, s]).filter((x) => x[0] >= 0)
-      .sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, limit).map((x) => x[2]);
+      .sort((a, b) => a[0] - b[0] || builtIn(a[2]) - builtIn(b[2]) || a[2].name.length - b[2].name.length || a[1] - b[1]).slice(0, limit).map((x) => x[2]);
   }
 
   /* Whether `token` stands in `text` as a word of its own: followed by the end, a space or a punctuation mark. */

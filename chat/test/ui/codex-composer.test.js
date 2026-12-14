@@ -33,13 +33,17 @@ test('`$` opens the skill list at the start or after a space, and the words type
   assert.deepEqual(CX.dollarToken('use $ima', 8), { start: 4, end: 8, query: 'ima' });
   assert.equal(CX.dollarToken('costs 5$', 8), null, 'a dollar sign inside a word is not a skill');
   assert.equal(CX.dollarToken('$imagegen now', 13), null, 'not once a space follows');
-  assert.deepEqual(CX.filterSkills(SKILLS, '').map((s) => s.name), ['agent-work-plan:maintain', 'imagegen', 'demo'], 'all of them, in the order Codex lists them');
+  assert.deepEqual(CX.filterSkills(SKILLS, '').map((s) => s.name), ['demo', 'agent-work-plan:maintain', 'imagegen'], 'all of them, Codex\'s own last, the shorter name first');
   assert.deepEqual(CX.filterSkills(SKILLS, 'image').map((s) => s.name), ['imagegen'], 'by its name');
   assert.deepEqual(CX.filterSkills(SKILLS, 'plan').map((s) => s.name), ['agent-work-plan:maintain'], 'not by the description, as Codex matches');
   assert.deepEqual(CX.filterSkills([{ name: 'x1', title: 'Image Tool', mention: { kind: 'skill', name: 'x1', path: '/x' } }], 'tool'), [], 'nor by the title');
   const more = [{ name: 'review-agent', mention: { kind: 'skill', name: 'review-agent', path: '/r' } }, { name: 'agent-work-plan:retitle', mention: { kind: 'skill', name: 'agent-work-plan:retitle', path: '/t' } },
     { name: 'agent', mention: { kind: 'skill', name: 'agent', path: '/a' } }];
-  assert.deepEqual(CX.filterSkills(more, 'agent').map((s) => s.name), ['agent-work-plan:retitle', 'agent', 'review-agent'], 'a name that starts with it first, then Codex\'s order');
+  assert.deepEqual(CX.filterSkills(more, 'agent').map((s) => s.name), ['agent', 'agent-work-plan:retitle', 'review-agent'], 'a name that starts with it first');
+  /* The six `$w` lists on Codex's page: the plugin's by the length of their names, Codex's own after them. */
+  const wp = (n) => ({ name: `agent-work-plan:${n}`, source: 'From Agent Work Plan', mention: { kind: 'skill', name: `agent-work-plan:${n}`, path: `/p/${n}` } });
+  const listed = [wp('maintain'), wp('messages'), wp('retitle'), { name: 'review-agent', source: 'Built-in', mention: { kind: 'skill', name: 'review-agent', path: '/b' } }, wp('skill-search'), wp('supervisor')];
+  assert.deepEqual(CX.filterSkills(listed, 'w').map((s) => s.name.split(':').pop()), ['retitle', 'maintain', 'messages', 'supervisor', 'skill-search', 'review-agent']);
 });
 
 test('a picked skill is written as $<name> and a plugin as @<name>, and each still in the text goes with the message', () => {

@@ -67,6 +67,8 @@
     const used = num(h.contextUsed);
     const share = Math.max(0, Math.min(100, (100 * used) / window));
     const model = h.model ? h.model.short || h.model.name || h.model.id || '' : '';
+    /* The box's head names the model as Codex does, by its whole id without the provider before a slash. */
+    const named = h.model ? String(h.model.id || h.model.name || '').split('/').pop() : '';
     const rows = [{ kind: 'row', name: 'Context window', value: kfmt(window) }];
     const ring = ringOf();
     const from = ring && typeof ring.windowNote === 'function' ? ring.windowNote(h.windowFrom, model) : '';
@@ -85,7 +87,7 @@
     if (typeof plan === 'string' && plan.trim()) rows.push({ kind: 'plan', text: `Work plan: ${plan.trim()}` });
     if (compact) rows.push({ kind: 'foot', text: 'Click to compact now.' });
     return {
-      who: [model, typeof effort === 'string' ? effort : ''].filter(Boolean).join(' '),
+      who: [named || model, typeof effort === 'string' ? effort : ''].filter(Boolean).join(' '),
       figures: `${kfmt(used)} / ${kfmt(window)} tokens (${Math.round(share)}%)`,
       share,
       mark: Math.min(100, (100 * at) / window),

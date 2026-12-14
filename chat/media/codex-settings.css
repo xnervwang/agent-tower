@@ -335,6 +335,9 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 .head-side {
   position: relative;
 }
+.head-side > button {
+  white-space: nowrap;
+}
 
 /* General's choices: two or three side by side, or a list. */
 .seg {
@@ -358,6 +361,9 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   color: var(--vscode-foreground);
 }
 .pick {
+  flex: none;
+  width: auto;
+  max-width: 260px;
   padding: 3px 6px;
   border: 1px solid var(--vscode-dropdown-border, var(--rule));
   border-radius: 6px;
