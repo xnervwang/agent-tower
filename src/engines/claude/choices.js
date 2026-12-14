@@ -18,20 +18,64 @@
  * a later change of the program's own default does not change a conversation the user has seen. A field set before, ''
  * included (the program's own choice, picked as such), is not replaced.
  *
+ * A conversation with no model or no effort kept here gets the one Claude Code Plus kept for it, if that extension kept
+ * one (plusChoice), so that it goes on with what it last ran with there. Claude Code Plus's files are only read. The
+ * engine's storage folder is <globalStorage>/<extension>/claude in a window and in the conversation host alike, and
+ * Claude Code Plus keeps its files in <globalStorage>/PLUS (plusFolderOf); once that extension is removed they may be
+ * gone, and then nothing is taken from them. `takePlus(field)` says whether a field may be taken from there at all: not
+ * while picks of it are not kept per conversation (index.js setRemember).
+ *
  * userSetting() writes one key of Claude Code's user settings, <config>/settings.json, as Claude Code's own /model does
  * for every conversation started after it.
  */
 const fs = require('fs');
 const path = require('path');
 const { writeAtomic } = require('../../files');
+const { EFFORTS, SESSION_ID } = require('./launch');
 
 const FILE = 'claude-choices.json';
 const MAX = 2000;
 const FIELDS = Object.freeze(['model', 'effort', 'mode', 'rewindAt', 'rewindBefore']);
 
-/* dir: the engine's storage folder; without one nothing is kept. */
-function createChoices({ dir = '', now = Date.now, log = () => {} } = {}) {
+/*
+ * Claude Code Plus 1.34's own files of each conversation's model and effort (its src/model-memory.js and
+ * src/effort-memory.js): in its global storage folder, <folder>/<session id in lower case>.json holding
+ * { v: 1, model, at } or { v: 1, effort, at }. The model is the value of Claude Code's model picker, "default" for the
+ * program's own; the effort is one of Claude Code's levels.
+ */
+const PLUS = 'xnervwang.claude-code-plus';
+const PLUS_FILES = Object.freeze({ model: 'models', effort: 'effort-levels' });
+const MODEL_MAX = 200;
+
+/* Claude Code Plus's storage folder beside the extension folder that holds `dir`, or '' when `dir` is not in VS Code's
+   global storage. */
+function plusFolderOf(dir) {
+  if (!dir) return '';
+  const store = path.dirname(path.dirname(path.resolve(dir)));
+  return path.basename(store) === 'globalStorage' ? path.join(store, PLUS) : '';
+}
+
+/* { model, effort } that Claude Code Plus kept for conversation `id` in its storage folder `folder`, each '' when it kept
+   none; its "default" model is '' too. */
+function plusChoice(folder, id) {
+  const out = { model: '', effort: '' };
+  if (!folder || !SESSION_ID.test(String(id || ''))) return out;
+  for (const [field, sub] of Object.entries(PLUS_FILES)) {
+    let d;
+    try { d = JSON.parse(fs.readFileSync(path.join(folder, sub, `${String(id).toLowerCase()}.json`), 'utf8')); } catch (_) { continue; }
+    const v = d && typeof d === 'object' ? d[field] : undefined;
+    if (typeof v !== 'string' || !v || v.length > MODEL_MAX || /[\u0000-\u001f]/.test(v)) continue;
+    if (field === 'model' && v !== 'default') out.model = v;
+    if (field === 'effort' && EFFORTS.includes(v)) out.effort = v;
+  }
+  return out;
+}
+
+/* dir: the engine's storage folder; without one nothing is kept. plus: Claude Code Plus's storage folder, '' for none. */
+function createChoices({ dir = '', now = Date.now, log = () => {}, plus = plusFolderOf(dir), takePlus = () => true } = {}) {
   const file = dir ? path.join(dir, FILE) : '';
+  /* The conversations whose first model or effort came from Claude Code Plus, each logged once. */
+  const told = new Set();
   const read = () => {
     if (!file) return {};
     try {
@@ -79,11 +123,23 @@ function createChoices({ dir = '', now = Date.now, log = () => {} } = {}) {
       write(all);
       return true;
     },
-    /* { model, effort, mode, rewindAt, rewindBefore } kept for `id`, each '' when none was. */
+    /* { model, effort, mode, rewindAt, rewindBefore } kept for `id`, each '' when none was; a model or effort never kept
+       here is Claude Code Plus's. */
     get(id) {
       const e = read()[id];
       const out = { model: '', effort: '', mode: '', rewindAt: '', rewindBefore: '' };
-      if (e && typeof e === 'object') for (const k of FIELDS) if (typeof e[k] === 'string') out[k] = e[k];
+      const has = (k) => !!(e && typeof e === 'object' && typeof e[k] === 'string');
+      for (const k of FIELDS) if (has(k)) out[k] = e[k];
+      const wanted = ['model', 'effort'].filter((k) => !has(k) && takePlus(k));
+      if (plus && wanted.length) {
+        const p = plusChoice(plus, id);
+        const taken = wanted.filter((k) => p[k]);
+        for (const k of taken) out[k] = p[k];
+        if (taken.length && !told.has(id)) {
+          told.add(id);
+          log(`${id} starts with the ${taken.map((k) => `${k} ${p[k]}`).join(' and ')} that Claude Code Plus kept for it`);
+        }
+      }
       return out;
     },
     drop(id) {
@@ -113,4 +169,4 @@ function userSetting(config, key, value) {
   return true;
 }
 
-module.exports = { createChoices, userSetting, FILE, MAX };
+module.exports = { createChoices, userSetting, plusFolderOf, plusChoice, FILE, MAX, PLUS, PLUS_FILES };
