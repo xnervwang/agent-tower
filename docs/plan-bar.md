@@ -1,6 +1,6 @@
 # Plan bar
 
-Claude Code Plus, Codex Plus and OpenCode Agent Plus show a bar just above your conversation's message box with counts of work plan rows by state, the number of questions waiting for you and which conversation supervises yours. Agent Tower works out what the bar shows, and each extension draws it on its own page.
+Agent Tower's chat pages show a bar just above your conversation's message box with counts of work plan rows by state, the number of questions waiting for you and which conversation supervises yours.
 
 ![The plan bar above Claude Code's message box, with 11 rows being discussed, 5 to do and 4 questions to decide](../images/shots/plan-bar.png)
 
@@ -45,7 +45,7 @@ Hover over the label to see `Supervisors of this conversation`. The lead comes f
 
 In a supervisor's own conversation, the label counts the conversations it leads and observes, for example `Leads 2 · Observes 1`. A count of zero is left out, and the hover lists the conversations under `Conversations this supervisor manages`.
 
-[Supervisors](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md) are a feature of Claude Code Plus.
+To make a conversation a supervisor, see [Make a conversation a supervisor](supervisor.md#make-a-conversation-a-supervisor).
 
 ## Narrow bars
 
@@ -89,4 +89,4 @@ Each extension has its own setting for the bar, described in its handbook.
 
 - [Work plan](work-plan.md)
 - [Conversations panel](conversations-panel.md)
-- [Supervisors, in the Claude Code Plus handbook](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md)
+- [Supervisor panel](supervisor.md)
