@@ -101,6 +101,8 @@ const supervisorLine = require('../shared/supervisor-line');
 const { isNotice } = require('../notices');
 const { removeThreadPlan } = require('../workplan');
 const { renameRecorded } = require('./rename-record');
+const { activityOfRow } = require('./codex-listed');
+const { noteCodexTitles } = require('./codex-titles');
 
 const PROTOCOL = 1;
 /* Why a Claude Code conversation takes no message from another conversation (crossSessionInbound 'refuse'). */
@@ -447,6 +449,29 @@ function createEngineSource(agent, deps) {
      still have open rows belong in the Conversations view, and listing anew there would read the engine's records on
      every pass. */
   let lastRows = [];
+  let elsewhereSig = '[]';
+  /* The Codex conversations of the last listing that are not open here and count as running (codex-listed.js), or
+     stopped with a plan file, as the Conversations view takes them. */
+  function listedElsewhere() {
+    const out = [];
+    const t = Date.now();
+    for (const r of lastRows) {
+      if (deps.manager.has(r.id)) continue;
+      const a = activityOfRow(r, t);
+      if (!a || (!a.running && !exists(path.join(planDir(), `${r.id}.json`)))) continue;
+      out.push(toConversation({ sessionId: r.id, title: r.title, cwd: String(r.cwd || ''), activity: a.activity, running: a.running, unseen: r.unseen === true,
+        lastActiveAt: Number(r.lastActiveAt) || 0, lastUserAt: Number(r.lastUserAt) || 0, lastReplyAt: Number(r.lastReplyAt) || 0, waitingFor: a.waitingFor }));
+    }
+    return out;
+  }
+  /* The line Codex's own list writes for each conversation deleted from it, in the chat pages' log. */
+  const saidDeleted = (id) => {
+    if (agent.engine !== 'codex') return;
+    const r = lastRows.find((x) => String(x.id) === id);
+    const snap = snapshotOf(id);
+    const title = String((r && r.title) || (snap && snap.title) || '(untitled)').slice(0, 120);
+    try { if (deps.log) deps.log(`Deleted "${title}" (${id}) from the session list`); } catch (_) { /* not logged */ }
+  };
   /* Looks again whether the agent's program is there, for the row above the list (sessionsNotice, below); a Promise that
      never rejects. */
   let checkProgram = () => Promise.resolve();
@@ -456,7 +481,11 @@ function createEngineSource(agent, deps) {
     const rows = await deps.backend.listSessions({ folders });
     await checked;
     lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
+    /* The Codex conversations not open here that the Conversations view lists come from these rows. */
+    if (agent.engine === 'codex') { const sig = JSON.stringify(listedElsewhere().map((c) => [c.sessionId, c.activity, c.running, c.title])); if (sig !== elsewhereSig) { elsewhereSig = sig; conversationsChanged.fire(); } }
     if (typeof deps.noted === 'function') { try { deps.noted(lastRows); } catch (e) { log(`noting the rows failed: ${(e && e.message) || e}`); } }
+    /* Who gave each Codex conversation its title, beside its plan, as Codex's own list records it (codex-titles.js). */
+    if (agent.engine === 'codex' && deps.records) { try { noteCodexTitles(deps.records, lastRows); } catch (e) { log(`recording the titles failed: ${(e && e.message) || e}`); } }
     const sessions = (Array.isArray(rows) ? rows : [])
       /* A row may come without `engine`; backend.engineOf() has it from the listing. */
       .filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine)
@@ -493,6 +522,7 @@ function createEngineSource(agent, deps) {
     const r = (await e.deleteTemporary(id)) || {};
     const outcome = ['done', 'refused', 'failed'].includes(r.outcome) ? r.outcome : 'failed';
     if (outcome === 'done') {
+      saidDeleted(id);
       for (const x of [id, ...(Array.isArray(r.children) ? r.children : [])]) {
         try { removeThreadPlan(String(x), planDir()); } catch (err) { log(`could not delete the plan files of ${x}: ${(err && err.message) || err}`); }
       }
@@ -536,6 +566,7 @@ function createEngineSource(agent, deps) {
           if (e && e.code === 'elsewhere') return { sessionId: id, outcome: 'refused', reason: String(e.message || 'it is open in another process').slice(0, 300) };
           throw e;
         }
+        saidDeleted(id);
         /* Its plan, wake-up and the other files beside them, which the confirmation listed: nothing else clears them. */
         if (agent.engine === 'codex') {
           try {
@@ -614,6 +645,10 @@ function createEngineSource(agent, deps) {
     async listConversations() {
       const here = open().map(conversationOf);
       const seen = new Set(here.map((c) => c.sessionId));
+      if (agent.engine === 'codex') {
+        for (const c of listedElsewhere()) if (!seen.has(c.sessionId)) { seen.add(c.sessionId); here.push(c); }
+        return here;
+      }
       const dir = planDir();
       for (const r of lastRows) {
         if (seen.has(r.id) || r.status === 'working' || r.status === 'waiting' || !exists(path.join(dir, `${r.id}.json`))) continue;
