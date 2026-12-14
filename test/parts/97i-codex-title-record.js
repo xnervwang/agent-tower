@@ -11,7 +11,7 @@
  * is left alone. Whether Codex named it within ten minutes of its start goes by the time Codex named it (the row's
  * namedAt), and by the time of the list read only for a row without one. A conversation with no record gets one as
  * Codex's own list records it: Codex's while Codex has not named it or named it that early, else the user's.
- * Sub-agents and Claude Code's conversations get none.
+ * Sub-agents get none, and the Codex rule leaves Claude Code's conversations to theirs (claude-titles.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -110,7 +110,7 @@ module.exports = async ({ eq, root, tmp }) => {
       folders: () => ['/w'], log: () => {}, env: {}, home: tmp('codex-titles-home'), records });
     await registered.find((s) => s.id === 'codex').listSessions({ folders: ['/w'] });
     await registered.find((s) => s.id === 'claude-code').listSessions({ folders: ['/w'] });
-    eq([records.read(NEW) && records.read(NEW).title, records.read(CC) && records.read(CC).title], ['First words of the user', PLACEHOLDER],
-      "the Codex source's list read puts a new conversation's first message in its record, which a supervisor's peek reads; the Claude Code source leaves its own as it was");
+    eq([records.read(NEW) && records.read(NEW).title, records.read(CC) && records.read(CC).title], ['First words of the user', 'A Claude Code one'],
+      "the Codex source's list read puts a new conversation's first message in its record, which a supervisor's peek reads; the Claude Code source's puts its own conversation's title in its record (claude-titles.js)");
   }
 };
