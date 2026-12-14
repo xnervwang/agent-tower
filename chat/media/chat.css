@@ -4001,6 +4001,46 @@ body.outline-open .user-actions {
   right: auto;
   left: 8px;
 }
+/* Edit message's box in place of the message (chat.js openEdit): its words, then Cancel and Send. */
+.edit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--vscode-focusBorder);
+  border-radius: 12px;
+  background: var(--vscode-input-background);
+}
+.edit-text {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+.edit-note {
+  font-size: var(--small);
+  color: var(--vscode-errorForeground);
+}
+.edit-note[hidden] {
+  display: none;
+}
+.edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* The line a forked conversation starts with links the conversation it came from. */
+.forked-link {
+  margin-left: 8px;
+  color: var(--vscode-textLink-foreground);
+}
+.forked-link[hidden] {
+  display: none;
+}
 button.fork {
   display: flex;
   align-items: center;

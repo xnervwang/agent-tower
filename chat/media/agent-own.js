@@ -87,7 +87,19 @@
   const STYLES = Object.freeze({ reasoning: 'raw', plan: 'plan', enteredReviewMode: 'review', exitedReviewMode: 'review' });
   /* A whole turn's diff that names its files is a card of them ('changes'), as Codex's own page closes a turn. */
   const otherStyle = (item) => (item && item.otherKind === 'turn/diff/updated' && Array.isArray(item.files) && item.files.length ? 'changes'
-    : STYLES[String((item && item.otherKind) || '')] || 'row');
+    : item && item.otherKind === 'forkedFrom' ? 'forked'
+      : STYLES[String((item && item.otherKind) || '')] || 'row');
+
+  /* The line at the start of a conversation forked from another, as Codex's own page draws it: Continued from chat,
+     with the other conversation's title, which a click opens (`sessionId`, its id, '' when the event names none). */
+  function forkedLine(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    let d = null;
+    try { d = typeof it.detail === 'string' && it.detail ? JSON.parse(it.detail) : it.detail; } catch (_) { d = null; }
+    const id = d && typeof d.sourceId === 'string' ? d.sourceId : '';
+    const title = line(it.text) || (d && typeof d.sourceTitle === 'string' ? line(d.sourceTitle) : '');
+    return { label: line(it.title) || 'Continued from chat', title, sessionId: id.length <= 200 && !/[\0\n]/.test(id) ? id : '' };
+  }
 
   /* The words of a turn's change card, as Codex's own page writes them: `title` (Edited budget.py, Edited 3 files), the
      counts of lines added and removed in all, and the files a row each in the order Codex gives them, of which the first
@@ -205,5 +217,5 @@
     return IMAGE_FILE.test(first) ? first : '';
   }
 
-  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, commandEnd, commandFooter, failedCode, callHead, viewedImage, generatedImage, otherStyle, planHead, reviewLine, MAX_CHOICES };
+  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, commandEnd, commandFooter, failedCode, callHead, viewedImage, generatedImage, otherStyle, planHead, reviewLine, MAX_CHOICES };
 }));

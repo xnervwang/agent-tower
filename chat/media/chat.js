@@ -1865,6 +1865,7 @@
     if (style === 'plan') { createPlan(entry); return; }
     if (style === 'review') { createReview(entry); return; }
     if (style === 'changes') { createChanges(entry); return; }
+    if (style === 'forked') { createForked(entry); return; }
     if (item.otherKind === 'reasoning') {
       entry.el = el('details', 'reasoning other-raw tl');
       const summary = el('summary');
@@ -1904,6 +1905,7 @@
     if (entry.plan) { fillPlan(entry, item); return; }
     if (entry.review) { fillReview(entry, item); return; }
     if (entry.changes) { fillChanges(entry, item); return; }
+    if (entry.forked) { fillForked(entry, item); return; }
     stampIn(entry.time, item, item.doneAt && item.doneAt !== item.at ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
     if (entry.raw) {
       put(entry.label, item.title || 'Raw reasoning');
@@ -1949,6 +1951,26 @@
      until Expand plan; the card watches its size to know. */
   const planWatch = new ResizeObserver((list) => { for (const r of list) { const e = planOf.get(r.target); if (e) paintPlanSize(e); } });
   const planOf = new WeakMap();
+  /* The line a forked conversation starts with: Continued from chat and the other conversation's title, a link to it. */
+  function createForked(entry) {
+    entry.forked = true;
+    entry.el = el('div', 'compaction forked-from');
+    const row = el('div', 'compaction-line');
+    entry.label = el('span', 'compaction-label');
+    entry.link = el('a', 'forked-link');
+    entry.link.setAttribute('href', '#');
+    row.append(entry.label, entry.link);
+    entry.el.append(row);
+  }
+  function fillForked(entry, item) {
+    const f = O.forkedLine(item);
+    put(entry.label, f.label);
+    put(entry.link, f.title);
+    entry.link.hidden = !f.title;
+    entry.link.dataset.session = f.sessionId;
+    entry.link.title = f.sessionId ? `Open ${f.title || 'the conversation this one was forked from'}` : '';
+  }
+
   /* A turn's changes as Codex's own page closes a turn: a card with what it edited and the lines added and removed in
      all, a row per file that opens it, and View changes, which shows the turn's diff under them. */
   function createChanges(entry) {
@@ -2342,8 +2364,14 @@
         entry.forkBtn.append(icon('repo-forked'), el('span', null, 'Fork from here'));
         entry.forkBtn.title = 'Copy the conversation before this message into a new one, in a new tab';
         entry.forkBtn.hidden = true;
+        /* Edit message, as Codex's own page has it on your latest message while the conversation is idle. */
+        entry.editBtn = el('button', 'fork edit-msg');
+        entry.editBtn.type = 'button';
+        entry.editBtn.append(icon('edit'), el('span', null, 'Edit message'));
+        entry.editBtn.title = 'Change this message and send it again; what came after it goes';
+        entry.editBtn.hidden = true;
         const actions = el('div', 'user-actions');
-        actions.append(entry.forkBtn, entry.rewindBtn);
+        actions.append(entry.editBtn, entry.forkBtn, entry.rewindBtn);
         const box = el('div', 'user-box');
         entry.box = box;
         entry.body = el('div', 'bubble');
@@ -3072,16 +3100,65 @@
     else if (view.pin) schedulePin();
   }
 
-  /* Shows Rewind and Fork from here on a user message only while the conversation is idle. */
+  /* Shows Rewind and Fork from here on a user message only while the conversation is idle, and Edit message on the
+     latest of your own then. */
   function showRewind(entry) {
     const idle = !!head && head.status === 'idle';
     if (entry.rewindBtn) entry.rewindBtn.hidden = !(caps.rewind && idle);
     if (entry.forkBtn) entry.forkBtn.hidden = !(caps.forkFrom && idle);
+    if (entry.editBtn) {
+      const own = userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup);
+      entry.editBtn.hidden = !(caps.editMessage && idle && own[own.length - 1] === entry && !entry.editing);
+    }
+  }
+  /* The box in which Edit message changes the message: its words, Cancel and Send; a refusal says why under it. */
+  function openEdit(entry) {
+    if (entry.editing || !entry.item) return;
+    const box = el('div', 'edit-box');
+    const area = el('textarea', 'edit-text');
+    area.value = entry.item.text || '';
+    area.placeholder = 'Edit message';
+    area.rows = Math.min(8, Math.max(2, area.value.split('\n').length));
+    const note = el('div', 'edit-note');
+    note.hidden = true;
+    const cancel = el('button', 'secondary edit-cancel', 'Cancel');
+    cancel.type = 'button';
+    const send = el('button', 'primary edit-send', 'Send');
+    send.type = 'button';
+    const row = el('div', 'edit-actions');
+    row.append(cancel, send);
+    box.append(area, note, row);
+    entry.editing = { box, area, note, send };
+    entry.box.hidden = true;
+    entry.box.after(box);
+    const close = () => { box.remove(); entry.editing = null; entry.box.hidden = false; showRewind(entry); };
+    const go = () => {
+      if (!area.value.trim() || send.disabled) return;
+      send.disabled = true;
+      note.hidden = true;
+      api.postMessage({ type: 'editMessage', itemId: entry.item.id, text: area.value });
+    };
+    cancel.addEventListener('click', (e) => { e.stopPropagation(); close(); });
+    send.addEventListener('click', (e) => { e.stopPropagation(); go(); });
+    area.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); }
+    });
+    showRewind(entry);
+    area.focus();
+  }
+  function editFailed(m) {
+    const entry = nodes.get(String(m.itemId || ''));
+    if (!entry || !entry.editing) return;
+    entry.editing.send.disabled = false;
+    put(entry.editing.note, String(m.error || 'The message could not be edited.'));
+    entry.editing.note.hidden = false;
   }
   /* The idle state and caps the user messages' buttons were last set for. */
   let rewindKey = '';
   function showRewinds() {
-    const key = `${!!head && head.status === 'idle'} ${caps.rewind} ${caps.forkFrom}`;
+    const key = `${!!head && head.status === 'idle'} ${caps.rewind} ${caps.forkFrom} ${caps.editMessage} ${userEntries.length}`;
     if (key === rewindKey) return;
     rewindKey = key;
     for (const entry of userEntries) showRewind(entry);
@@ -5593,6 +5670,12 @@
       openImage(shown);
       return;
     }
+    const forked = target.closest('a.forked-link');
+    if (forked) {
+      e.preventDefault();
+      if (forked.dataset.session) api.postMessage({ type: 'openSibling', sessionId: forked.dataset.session });
+      return;
+    }
     const conv = target.closest('a.conv-link');
     if (conv) {
       e.preventDefault();
@@ -5685,6 +5768,13 @@
     }
     const diff = target.closest('button.diff');
     if (diff) { api.postMessage({ type: 'viewDiff', requestId: diff.dataset.request }); return; }
+    const editMsg = target.closest('button.edit-msg');
+    if (editMsg) {
+      const holder = editMsg.closest('[data-id]');
+      const entry = holder ? nodes.get(holder.dataset.id) : null;
+      if (entry) openEdit(entry);
+      return;
+    }
     const fork = target.closest('button.fork');
     if (fork) {
       const holder = fork.closest('[data-id]');
@@ -5975,6 +6065,8 @@
       applyReadOnly(m);
     } else if (m.type === 'parent') {
       applyParent(m);
+    } else if (m.type === 'editFailed') {
+      editFailed(m);
     } else if (m.type === 'compose') {
       const refs = (Array.isArray(m.refs) ? m.refs : []).filter((r) => r && r.token && r.path);
       for (const r of refs) if (!picked.some((x) => x.token === r.token && x.path === r.path)) picked.push(r);
@@ -6042,7 +6134,7 @@
       const imagesWere = caps.replyImages;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
-        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true };
+        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       if (head) paintQueued(head);
       for (const e of nodes.values()) if (e.plan) paintPlan(e);

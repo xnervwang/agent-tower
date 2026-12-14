@@ -1,0 +1,108 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for Edit message on your latest message and for the line a forked conversation starts with, as Codex's own page
+ * has them: the panel finds the message's id, Codex's `rewound` event drops the message and what came after, a refusal
+ * keeps the box with its reason, and Continued from chat links the conversation it came from. The events are made up
+ * in the engine's shapes.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const O = require('../../media/agent-own.js');
+const ownId = require('../../src/host/source-id');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+async function until(ok) { for (let i = 0; i < 100 && !ok(); i++) await settle(); }
+
+function setup(extra = {}) {
+  const vscode = createFakeVscode();
+  const panel = createFakePanel();
+  const conv = createFakeConversation({ turns: [] });
+  conv.engine = 'codex';
+  conv.edits = [];
+  conv.editMessage = async (id, text) => {
+    conv.edits.push([id, text]);
+    if (conv.refuse) throw new Error(conv.refuse);
+    conv.emit({ type: 'rewound', messageId: id });
+    conv.emit({ type: 'userMessage', text, at: 50 });
+    return { type: 'turnEnd', reason: 'endTurn' };
+  };
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond: () => {}, ...extra });
+  return { vscode, panel, conv, chat };
+}
+const users = (chat) => chat.state.items.filter((i) => i.kind === 'user').map((i) => i.text);
+
+test('Edit message sends the latest message again with new words, and Codex\'s rewound drops it and what came after', async () => {
+  const { panel, conv, chat } = setup({ userMessages: async () => [{ id: 'm-first', text: 'first' }, { id: 'm-second', text: 'second' }] });
+  try {
+    panel.fromPage({ type: 'ready' });
+    for (const [n, t] of [[1, 'first'], [2, 'second']]) {
+      conv.emit({ type: 'turnStart', turnId: `t${n}`, at: n * 10 });
+      conv.emit({ type: 'userMessage', text: t, at: n * 10 });
+      conv.emit({ type: 'text', delta: `reply ${n}`, at: n * 10 + 1 });
+      conv.emit({ type: 'turnEnd', turnId: `t${n}`, reason: 'endTurn', at: n * 10 + 2 });
+    }
+    await settle();
+    assert.equal(panel.posted.filter((m) => m.type === 'caps').pop().editMessage, true);
+    const second = chat.state.items.filter((i) => i.kind === 'user')[1];
+    panel.fromPage({ type: 'editMessage', itemId: second.id, text: 'second, better' });
+    await until(() => conv.edits.length && users(chat).length === 2 && users(chat)[1] === 'second, better');
+    assert.deepEqual(conv.edits, [['m-second', 'second, better']], 'the id looked up among the engine\'s messages');
+    assert.deepEqual(users(chat), ['first', 'second, better']);
+    assert.ok(!chat.state.items.some((i) => i.kind === 'text' && i.text === 'reply 2'), 'the old reply went with it');
+  } finally { chat.dispose(); }
+});
+
+test('a refused edit keeps the box and says why; one with a message id from the replay needs no lookup', async () => {
+  const { panel, conv, chat } = setup();
+  try {
+    panel.fromPage({ type: 'ready' });
+    conv.emit({ type: 'turnStart', turnId: 't1', at: 10 });
+    conv.emit({ type: 'userMessage', text: 'only', at: 10, messageId: 'm-only' });
+    conv.emit({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 12 });
+    await settle();
+    conv.refuse = 'Codex has no turn that begins with that message.';
+    const only = chat.state.items.find((i) => i.kind === 'user');
+    panel.fromPage({ type: 'editMessage', itemId: only.id, text: 'changed' });
+    await until(() => panel.posted.some((m) => m.type === 'editFailed'));
+    assert.deepEqual(conv.edits, [['m-only', 'changed']]);
+    const failed = panel.posted.filter((m) => m.type === 'editFailed').pop();
+    assert.deepEqual([failed.itemId, failed.error], [only.id, 'Codex has no turn that begins with that message.']);
+    assert.deepEqual(users(chat), ['only'], 'nothing dropped');
+  } finally { chat.dispose(); }
+});
+
+test('the page offers Edit message on the latest message of yours while idle, in a box with Cancel and Send', () => {
+  assert.match(PAGE, /entry\.editBtn\.hidden = !\(caps\.editMessage && idle && own\[own\.length - 1\] === entry && !entry\.editing\);/);
+  assert.match(PAGE, /area\.placeholder = 'Edit message';/);
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'editMessage', itemId: entry\.item\.id, text: area\.value \}\);/);
+  assert.match(PAGE, /const cancel = el\('button', 'secondary edit-cancel', 'Cancel'\);/);
+  assert.match(PAGE, /const send = el\('button', 'primary edit-send', 'Send'\);/);
+  assert.match(CSS, /\.edit-box \{[^}]*border-radius: 12px;/);
+});
+
+test('a forked conversation starts with Continued from chat, linking the conversation it came from', async () => {
+  assert.deepEqual(O.forkedLine({ otherKind: 'forkedFrom', title: 'Continued from chat', text: 'Import bank statements', detail: JSON.stringify({ sourceId: 'thr_src', sourceTitle: 'Import bank statements' }) }),
+    { label: 'Continued from chat', title: 'Import bank statements', sessionId: 'thr_src' });
+  assert.equal(O.otherStyle({ otherKind: 'forkedFrom' }), 'forked');
+  assert.match(PAGE, /if \(forked\.dataset\.session\) api\.postMessage\(\{ type: 'openSibling', sessionId: forked\.dataset\.session \}\);/);
+  const opened = [];
+  const { panel, chat } = setup({ links: { current: () => ({ rev: 0, list: [] }), onDidChange: () => ({ dispose() {} }), open: async (s, id) => { opened.push([s, id]); return 'here'; } } });
+  try {
+    panel.fromPage({ type: 'ready' });
+    panel.fromPage({ type: 'openSibling', sessionId: 'thr_src' });
+    await until(() => opened.length);
+    assert.deepEqual(opened, [[ownId.current(), 'thr_src']]);
+  } finally { chat.dispose(); }
+});

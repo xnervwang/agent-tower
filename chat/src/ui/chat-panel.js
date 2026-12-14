@@ -183,6 +183,7 @@ const CHILD_FLUSH_MS = 200;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
+const { messageOf } = require('../host/rewind');
 /* Codex's page's words when a message is sent while its queue waits after the user stopped a turn. */
 const PAUSED_ASK = Object.freeze({ title: 'Send message?', detail: 'The queue is paused because you interrupted. Clear the queued messages first, or send this message and keep them queued.',
   clear: 'Clear queue', send: 'Send message' });
@@ -398,6 +399,9 @@ class ChatPanel {
     this.readRange = typeof opts.readRange === 'function' ? opts.readRange : null;
     this.supervisor = opts.supervisor && typeof opts.supervisor.badge === 'function' ? opts.supervisor : null;
     this.foldLines = typeof opts.foldLines === 'function' ? opts.foldLines : null;
+    /* () => [{ id, text }]: the conversation's user messages as its engine has them, which Edit message looks up a
+       message sent in this window in (rewind.js messageOf). */
+    this.userMessages = typeof opts.userMessages === 'function' ? opts.userMessages : null;
     this.readOnly = readOnlyOf(opts.readOnly);
     /* A conversation that takes no messages of its own (a Codex sub-agent's, readOnly() saying why) shows its history the
        same way, with that sentence and no Retry. */
@@ -588,6 +592,14 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* Applies one AgentEvent or ui.* action and schedules a post. */
   dispatch(ev) {
     if (this.disposed) return;
+    /* Codex dropped a message and everything after it (Edit message): so does the page. */
+    if (ev && ev.type === 'rewound') {
+      const item = this.state.items.find((it) => it.kind === 'user' && it.messageId && it.messageId === ev.messageId)
+        || (this.editing ? this.state.items.find((it) => it.id === this.editing) : null);
+      this.editing = '';
+      if (item) this.rewindView(item.id, [], '', { keepEarlier: true });
+      return;
+    }
     if (ev && ev.type === 'options') {
       this.options = Array.isArray(ev.options) ? ev.options : [];
       if (this.ready) this.postOptions();
@@ -806,10 +818,11 @@ ${hl}<script src="${media('kit.js')}"></script>
      again from OpenCode's history. An item's id gives its place in the list (view-model's indexOf), so the count of ids
      goes back to the rows kept. Falls back to replaceHistory(`events`) when that message is no longer shown, and for a
      view with earlier turns to load, whose rows cannot be built again from the events of the rows kept. */
-  rewindView(itemId, events, draft) {
+  rewindView(itemId, events, draft, { keepEarlier = false } = {}) {
     if (this.disposed) return;
     const at = this.state.items.findIndex((it) => it.kind === 'user' && it.id === itemId);
-    if (at < 0 || this.state.earlier) { this.replaceHistory(events, draft); return; }
+    if (at < 0 || (this.state.earlier && !keepEarlier)) { this.replaceHistory(events, draft); return; }
+    const earlier = keepEarlier ? this.state.earlier : null;
     const items = this.state.items.slice(0, at);
     const shown = new Set(items.filter((it) => it.kind === 'permission').map((it) => it.requestId));
     const diffOrder = this.state.diffOrder.filter((k) => shown.has(k));
@@ -820,6 +833,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.state = {
       ...vm.initialState(), seq: items.length, qseq: this.state.qseq, title: this.state.title, model: this.state.model, engine: this.state.engine,
       agentQueue: this.state.agentQueue || null,
+      ...(earlier ? { earlier } : {}),
       items, diffs, diffOrder, children: this.state.children, lastAt: typeof last === 'number' ? last : 0,
       others: Object.fromEntries(Object.entries(this.state.others || {}).filter(([, id]) => Number(String(id).slice(1)) <= items.length)),
       contextUsed: figures && figures.contextUsed > 0 ? figures.contextUsed : 0,
@@ -1028,7 +1042,8 @@ ${hl}<script src="${media('kit.js')}"></script>
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
       detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function',
       implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch,
-      cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd, queue: this.takesQueue() });
+      cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd, queue: this.takesQueue(),
+      editMessage: typeof this.conversation.editMessage === 'function' });
     this.postIdeContext();
   }
 
@@ -1310,6 +1325,17 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postReadOnly();
         this.postParent();
         break;
+      /* Edit message on your latest message: Codex drops it and what came after, and sends it again with these words. */
+      case 'editMessage':
+        this.editMessage(String(msg.itemId || ''), typeof msg.text === 'string' ? msg.text.slice(0, 200000) : '');
+        break;
+      /* Another conversation of this window's, as the line a forked conversation starts with links it. */
+      case 'openSibling': {
+        const sessionId = String(msg.sessionId || '').slice(0, 200);
+        if (!sessionId || !this.links) break;
+        Promise.resolve().then(() => this.links.open(ownId.current(), sessionId)).catch((err) => this.showError(err));
+        break;
+      }
       /* The back arrow of a sub-agent's tab: its parent conversation, opened as a link to it would be. */
       case 'openParent': {
         const p = this.parentOf();
@@ -1612,6 +1638,29 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (fsApi && typeof fsApi.writeFile === 'function') await fsApi.writeFile(uri, Buffer.from(text, 'utf8'));
     else await fs.promises.writeFile(uri.fsPath, text, 'utf8');
     return true;
+  }
+
+  async editMessage(itemId, text) {
+    const fail = (err) => this.post({ type: 'editFailed', itemId, error: (err && err.message) || String(err) });
+    const found = this.userItem(itemId);
+    if (!found || !text.trim() || typeof this.conversation.editMessage !== 'function') { fail(new Error('This message cannot be edited.')); return; }
+    if (this.state.status !== 'idle') { fail(new Error('Wait for the turn to end before editing a message.')); return; }
+    try {
+      const target = { messageId: found.item.messageId, text: found.item.text, ordinal: found.ordinal };
+      const id = messageOf(target, target.messageId || !this.userMessages ? [] : await this.userMessages());
+      if (!id) throw new Error(`${this.agentName()}'s copy of the conversation does not have this message.`);
+      this.editing = itemId;
+      const r = await this.conversation.editMessage(id, text);
+      if (r && r.type === 'turnEnd' && r.reason === 'error') this.showError(new Error(`Failed to edit message${r.error && r.error.message ? `: ${r.error.message}` : ''}`));
+    } catch (err) {
+      this.editing = '';
+      fail(err);
+    }
+  }
+
+  agentName() {
+    const e = this.conversation && this.conversation.engine;
+    return e === 'codex' ? 'Codex' : e === 'claude' ? 'Claude Code' : 'OpenCode';
   }
 
   /* Whether the conversation keeps its follow-ups in its agent's own queue (Codex's queued()). */

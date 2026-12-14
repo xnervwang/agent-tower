@@ -648,6 +648,7 @@ function start(context, log, gate, channel, core) {
         writeZone(zone);
       },
       rewind: backend.canRewind(entry.id) ? (target) => rewindTo(entry.id, chat, target) : undefined,
+      userMessages: () => backend.userMessages(entry.id),
       info: () => infoRows(entry.id),
       sound,
       view,
