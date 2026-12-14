@@ -6,8 +6,9 @@
 /*
  * The Claude Code engine and the home folder's trust record (src/engines/claude/trust.js): a record of the home folder
  * counts, as `claude workspace-trust --json` 2.1.346 counts it, and a conversation there then starts with all the
- * setting sources; a record of a folder above it does not. Against a stand-in program in this process, with made-up
- * folders and messages.
+ * setting sources; a record of a folder above it does not. And the session list (index.js listSessions) with a
+ * conversation whose program runs before it has had any message: no row, as it has no time. Against a stand-in
+ * program in this process, with made-up folders and messages.
  */
 const fs = require('fs');
 const path = require('path');
@@ -130,4 +131,20 @@ module.exports = async ({ eq, note, tmp, root }) => {
     }
   }
 
+  /* ---------- the session list and a conversation with no message ---------- */
+  {
+    const cwd = fs.realpathSync(tmp('home-trust-list-cwd'));
+    const g = make('list', fs.realpathSync(tmp('home-trust-list-home')));
+    const c = await g.engine.createSession(cwd, {});
+    await c.start();
+    const ids = async (opts) => (await g.engine.listSessions(opts)).map((r) => r.id);
+    eq([c.running(), (await ids({ folders: [cwd] })).includes(c.id), (await ids()).includes(c.id)], [true, false, false],
+      'a conversation whose program runs before any message has no row, in a folder\'s list or the list of all');
+    const sentAt = Date.now();
+    await c.send('first message');
+    const row = (await g.engine.listSessions({ folders: [cwd] })).find((r) => r.id === c.id) || {};
+    eq([!!row.id, row.createdAt >= sentAt, row.lastActiveAt >= row.createdAt], [true, true, true],
+      'once a message is sent, its row has the time it was sent');
+    c.dispose(); await g.engine.dispose();
+  }
 };
