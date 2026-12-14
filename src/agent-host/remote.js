@@ -37,6 +37,7 @@ const crypto = require('crypto');
 const path = require('path');
 const { dirs: dirsOf, home } = require('./dirs');
 const handoff = require('./handoff');
+const stoppedMark = require('./stopped');
 const { createClient, GONE } = require('./client');
 const windowActions = require('./window-actions');
 const { pack, packOpenCode, windowEnv, LABELS } = require('./context');
@@ -115,6 +116,8 @@ function connectHost(options = {}) {
   /* Each host engine's part of Account & usage as this window last heard it (accountView). */
   const accountViews = new Map();
   let stoppedByUser = false;
+  /* What the user does that needs a host: it may start one again, in this window and, with the mark gone, in others. */
+  const userActs = () => { stoppedByUser = false; stoppedMark.clear(d); };
   /* How many hosts this window started. */
   let starts = 0;
   let disposed = false;
@@ -149,11 +152,14 @@ function connectHost(options = {}) {
     d, version, log,
     client: { build, loadedAt },
     start: () => { starts += 1; return start(); },
-    /* After the user stopped the host another starts only for what the user does next (request() and live()). */
-    mayStart: () => !stoppedByUser,
+    /* After the user stopped the host another starts only for what the user does next (request() and live()), in this
+       window or in any other of the machine, which removes the mark (stopped.js). */
+    mayStart: () => !stoppedByUser && !stoppedMark.marked(d),
     connectMs: options.connectMs, reconnectMs: options.reconnectMs,
-    shouldReconnect: () => !disposed && !stoppedByUser && [...proxies.values()].some((p) => !p.disposed),
+    shouldReconnect: () => !disposed && !stoppedByUser && !stoppedMark.marked(d) && [...proxies.values()].some((p) => !p.disposed),
     init: async (hello, direct) => {
+      /* A host runs again, started for what the user did in some window. */
+      stoppedByUser = false;
       if (hello && hello.meta) meta = hello.meta;
       if (hello && hello.hostVersion && hello.hostVersion !== version) log(`the conversation host runs version ${hello.hostVersion}; this window is ${version}`);
       await direct('configure', configuration());
@@ -363,7 +369,7 @@ function connectHost(options = {}) {
          after the user stopped one, unless `read` (what the page asks by itself). */
       async live(read = false) {
         if (p.disposed) throw new Error('the conversation was closed in this window');
-        if (!read) stoppedByUser = false;
+        if (!read) userActs();
         if (p.resyncing) await p.resyncing;
         if (p.gone || !p.attached) await attach(p.attached ? p.seq : 0, p.seq > 0);
       },
@@ -580,7 +586,7 @@ function connectHost(options = {}) {
   const request = (method, params) => {
     if (disposed) return Promise.reject(new Error('the agent backend was disposed'));
     const kind = method === 'call' ? `call:${(params && params.name) || ''}` : method;
-    if (ACTIONS.has(kind)) { stoppedByUser = false; return onward(() => client.request(method, params)); }
+    if (ACTIONS.has(kind)) { userActs(); return onward(() => client.request(method, params)); }
     const k = `${method}\0${JSON.stringify(params === undefined ? null : params)}`;
     return onward(() => client.request(method, params)).then((r) => {
       lastAnswers.delete(k);
@@ -846,4 +852,9 @@ function createBackend(options = {}) {
   });
 }
 
-module.exports = { createBackend, connectHost, connectWindow, askHost, windowBuild, HOST_ENGINES, LOADED_AT };
+/* Marks that the user stopped the host of this machine, and takes the mark away (stopped.js), for Stop Background
+   Conversations. */
+const markStopped = (d = dirsOf(home())) => stoppedMark.mark(d);
+const unmarkStopped = (d = dirsOf(home())) => stoppedMark.clear(d);
+
+module.exports = { createBackend, connectHost, connectWindow, askHost, markStopped, unmarkStopped, windowBuild, HOST_ENGINES, LOADED_AT };

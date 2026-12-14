@@ -299,7 +299,13 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     if (rec7) rec7.conv.stopAllBackground = async () => { allStopped++; return { ok: true, said: '' }; };
     const list = await remote.askHost('conversations', { d });
     eq(Array.isArray(list) && list.length >= 2 && list.every((x) => x.key && x.state), true, 'the host lists its conversations to any window');
-    eq((await remote.askHost('stop', { d })).stopped, list.length, 'and stops them all');
+    /* Stop Background Conversations, as the command runs it. */
+    const background = require(path.join(root, 'chat', 'src', 'host', 'background.js'));
+    const told = [];
+    const command = { confirm: async () => true, tell: (t) => told.push(t), askHost: (m) => remote.askHost(m, { d }),
+      markStopped: () => remote.markStopped(d), unmark: () => remote.unmarkStopped(d) };
+    eq([await background.stopBackground(command), told[told.length - 1]], [true, `Stopped ${list.length} background conversations.`],
+      'Stop Background Conversations stops them all');
     await until(() => exited === 1, 8000);
     eq(atDispose, ['idle'], 'a turn running when the host stops is stopped, and its conversation let go of once the turn has ended');
     eq([leftStopped, allStopped], [['detached:901:1'], 1],
@@ -307,6 +313,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq([exited, fs.existsSync(instanceDirs(d, host.instanceId).dir), fs.existsSync(d.lock), fs.readdirSync(d.leases).length], [1, false, false, 0],
       'the host exits and removes its instance folder, its lock and its leases');
     eq(await remote.askHost('conversations', { d }), null, 'after that nothing answers, and asking starts no host');
+    eq(fs.existsSync(d.stopped), true, 'and marks that the user stopped the host (stopped.js)');
     /* The user stopped it: what a window reads by itself starts no other host, and the session list keeps its rows. */
     const t0 = Date.now();
     const again = await w3.listSessions().catch((e) => e);
@@ -315,9 +322,29 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     ok(`and answers at once (${Date.now() - t0} ms)`);
     const asked = await w3.userMessages('nothing-asked-before').catch((e) => e);
     eq([asked && asked.code, starts], ['notRunning', 0], 'a request it had not made before, not one of what the user does, finds no host and starts none');
+    /* A window opened since, which never heard the host stop, starts none either: the mark says the user stopped it. */
+    let starts4 = 0;
+    const w4 = window({ start: () => { starts4 += 1; } });
+    const fresh = await w4.listSessions().catch((e) => e);
+    eq([Array.isArray(fresh) && fresh.length, starts4], [0, 0], 'a window opened after the user stopped the host lists nothing from it and starts none');
     const made = await w3.createSession(base, {}).catch((e) => e);
     eq([starts, !!(made && made.id)], [1, true], 'what the user does next, a new conversation, starts a host again');
+    eq(fs.existsSync(d.stopped), false, 'and removes the mark, so that every window may start one again');
+    const seen4 = await w4.listSessions().catch((e) => e);
+    eq([Array.isArray(seen4), starts4], [true, 0], 'the window opened since reads through the host the user started, starting none itself');
+    /* The command again: it stops the host the user started again and leaves the mark; with no host running it leaves
+       the mark too. */
+    eq(await background.stopBackground(command), true, 'Stop Background Conversations stops the host the user started again');
+    await until(() => exited === 2, 8000);
+    eq([exited, fs.existsSync(d.stopped)], [2, true], 'the host exits, and the mark is there again');
+    H('stopped.js').clear(d);
+    eq([await background.stopBackground(command), told[told.length - 1], fs.existsSync(d.stopped)], [false, 'No conversations run in the background.', true],
+      'with no host running, it says so and still marks that the user stopped the host');
+    H('stopped.js').clear(d);
+    const refused = await background.stopBackground({ ...command, askHost: async (m) => { if (m === 'conversations') return []; throw new Error('the host went away'); } });
+    eq([refused, fs.existsSync(d.stopped)], [false, false], 'a stop that does not go through takes the mark away again');
     await w3.dispose();
+    await w4.dispose();
     if (next) await next.close();
     await w1.dispose();
     await w2.dispose();
