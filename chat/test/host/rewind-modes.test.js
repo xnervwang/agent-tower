@@ -31,7 +31,7 @@ test('the choices are Claude Code\'s, in its order, and say whether the conversa
     ['code', 'Code only', 'The conversation will be unchanged.'],
   ]);
   assert.deepEqual(rewinding.choicesOf(['both', 'conversation'], { forks: true }).map((c) => c.description),
-    ['The session will be forked.', 'The session will be forked. The code will be unchanged.']);
+    ['The later messages stay in an archived copy.', 'The later messages stay in an archived copy. The code will be unchanged.']);
   assert.deepEqual(rewinding.choicesOf(['other']), []);
   assert.deepEqual(rewindModesOf(['code', 'x', 'both', 'both', 7]), ['both', 'code'], 'the router keeps the known modes once, in that order');
 });

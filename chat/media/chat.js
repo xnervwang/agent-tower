@@ -3236,12 +3236,12 @@
         entry.editBtn.append(icon('edit'), el('span', null, 'Edit message'));
         entry.editBtn.title = 'Change this message and send it again; what came after it goes';
         entry.editBtn.hidden = true;
-        /* Claude Code's panel's Message actions, for an agent that can put back the code alone (caps.codeRewind 'menu'):
-           its menu has Rewind code to here and Fork session and rewind code (openMsgMenu). */
+        /* Claude Code's panel's Fork or rewind, for an agent that can put back the code alone (caps.codeRewind 'menu'):
+           its menu forks, puts back the code, or both, and rewinds the session (openMsgMenu). */
         entry.menuBtn = el('button', 'fork msg-actions');
         entry.menuBtn.type = 'button';
         entry.menuBtn.append(undoArrow());
-        entry.menuBtn.title = 'Message actions';
+        entry.menuBtn.title = 'Fork or rewind';
         entry.menuBtn.setAttribute('aria-haspopup', 'menu');
         entry.menuBtn.setAttribute('aria-expanded', 'false');
         entry.menuBtn.hidden = true;
@@ -4157,27 +4157,39 @@
     return 'Experimental: in Git repositories, clicking immediately restores files changed after this message; Cancel undoes the restore.';
   }
 
-  /* The arrow of Claude Code's panel's Message actions button. */
+  /* The arrow of the Fork or rewind button: an arrow that bends up and back to the left. */
   function undoArrow() {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('class', 'msg-actions-icon');
-    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('viewBox', '0 0 16 16');
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '3');
+    svg.setAttribute('stroke-width', '1.4');
     svg.setAttribute('aria-hidden', 'true');
     const path = document.createElementNS(ns, 'path');
     path.setAttribute('stroke-linecap', 'round');
     path.setAttribute('stroke-linejoin', 'round');
-    path.setAttribute('d', 'M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3');
+    path.setAttribute('d', 'M6 3.5 2.5 7 6 10.5M2.5 7h6.5a3.5 3.5 0 0 1 3.5 3.5v2');
     svg.append(path);
     return svg;
   }
 
-  /* The menu of a user message's Message actions, as Claude Code's panel has it: Rewind code to here, and Fork session
-     and rewind code where the agent can fork from a message. Placed and closed as the Copy menu is. */
+  /* The menu of a user message's Fork or rewind, as Claude Code's panel has it: Fork session from here over a line,
+     then Rewind code to here, Fork session and rewind code, and Rewind session to here, which takes the conversation
+     back to before the message with nothing to confirm, the message back in the box and the files as they are. The
+     forks need an agent that forks from a message; the session's rewind a message before this one, as there is
+     nothing to go back to before the first. Placed and closed as the Copy menu is. */
   let msgMenu = null;
+  function msgMenuRows(entry) {
+    const rows = [];
+    if (caps.forkFrom) rows.push({ act: 'fork', label: 'Fork session from here' }, { line: true });
+    rows.push({ act: 'rewind-code', label: 'Rewind code to here' });
+    if (caps.forkFrom) rows.push({ act: 'fork-code', label: 'Fork session and rewind code' });
+    const first = userEntries[0] === entry && !(head && head.earlier === true);
+    if ((caps.rewindModes || []).includes('conversation') && !first) rows.push({ act: 'rewind-session', label: 'Rewind session to here' });
+    return rows;
+  }
   function openMsgMenu(entry, btn) {
     if (!msgMenu) {
       msgMenu = el('div', 'copy-menu msg-menu');
@@ -4188,17 +4200,19 @@
         e.stopPropagation();
         const row = e.target.closest('.menu-item');
         const id = msgMenu.itemId;
+        if (!row) return;
         closeMsgMenu();
-        if (!row || !id) return;
-        if (row.dataset.act === 'rewind-code') api.postMessage({ type: 'rewind', itemId: id, mode: 'code' });
+        if (!id) return;
+        if (row.dataset.act === 'fork') api.postMessage({ type: 'forkFrom', itemId: id });
+        else if (row.dataset.act === 'rewind-code') api.postMessage({ type: 'rewind', itemId: id, mode: 'code' });
         else if (row.dataset.act === 'fork-code') api.postMessage({ type: 'forkFrom', itemId: id, code: true });
+        else if (row.dataset.act === 'rewind-session') api.postMessage({ type: 'rewind', itemId: id, mode: 'conversation' });
       });
     }
-    const rows = [{ act: 'rewind-code', label: 'Rewind code to here' }];
-    if (caps.forkFrom) rows.push({ act: 'fork-code', label: 'Fork session and rewind code' });
     msgMenu.itemId = entry.item ? entry.item.id : '';
     msgMenu.btn = btn;
-    msgMenu.replaceChildren(...rows.map((r) => {
+    msgMenu.replaceChildren(...msgMenuRows(entry).map((r) => {
+      if (r.line) { const line = el('div', 'menu-line'); line.setAttribute('role', 'separator'); return line; }
       const row = el('button', 'menu-item');
       row.type = 'button';
       row.setAttribute('role', 'menuitem');

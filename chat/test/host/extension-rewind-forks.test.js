@@ -6,7 +6,7 @@
 /*
  * Through extension.js, with the window tests' fake backend playing an engine that goes on in a new conversation when
  * it rewinds the conversation, as Claude Code's panel forks it (AGENT_TOWER_CHAT_FAKE_REWIND with 'forks'): the
- * choices say the session will be forked, and after Code and conversation the new conversation opens in a tab with the
+ * choices say the later messages stay in an archived copy, and after Code and conversation the new conversation opens in a tab with the
  * message in its box and the old one's tab closes, the old conversation left as it was; Code only stays in place.
  */
 const test = require('node:test');
@@ -80,7 +80,7 @@ test('an engine that forks to rewind: the new conversation opens with the messag
   const closed = control.state.closedTabs.length;
   panel.fromPage({ type: 'rewind', itemId: second.id });
   await until(() => opened.length > 1);
-  assert.match(said('Rewind').options.detail, /^Code and conversation: The session will be forked\.\nConversation only: The session will be forked\. The code will be unchanged\.\nCode only: The conversation will be unchanged\./);
+  assert.match(said('Rewind').options.detail, /^Code and conversation: The later messages stay in an archived copy\.\nConversation only: The later messages stay in an archived copy\. The code will be unchanged\.\nCode only: The conversation will be unchanged\./);
   const copy = idOf(opened[1]);
   assert.notStrictEqual(copy, id);
   assert.deepStrictEqual([fs.readFileSync(file, 'utf8'), readDb().sessions[copy].events.filter((e) => e.type === 'userMessage').map((e) => e.text),
