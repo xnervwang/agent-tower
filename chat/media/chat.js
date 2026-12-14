@@ -777,6 +777,17 @@
     ];
   }
 
+  /* The end of the working line while calls run and their rows are out of view, as Claude Code Plus and Codex Plus
+     write it: the call's name, how long it has run and since when (shell running for 6s (since 23:43:04)), or how many
+     run, from the oldest. `runs` is [{ name, at }]; `dur` and `clock` write a span and a time of day. */
+  function toolClock(runs, now, dur, clock) {
+    const list = (Array.isArray(runs) ? runs : []).filter((r) => r && Number(r.at) > 0);
+    if (!list.length) return '';
+    const from = Math.min(...list.map((r) => Number(r.at)));
+    const what = list.length > 1 ? `${list.length} tools` : String(list[0].name || 'tool');
+    return `${what} running for ${dur(Math.max(0, now - from))} (since ${clock(from)})`;
+  }
+
   /* The card of something that went with a message, as Codex's own page draws a message's attachments: `name`, the
      file's name or Image; `label`, its type and for a selection its lines (MD · 3-6); `icon`; `path`, which a click
      opens; `thumb`, the image file a picture's card shows small, when the agent names one by an absolute path; `line`,
@@ -882,7 +893,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -4589,7 +4600,14 @@
         const run = lastEntry((e) => e.item && e.item.kind === 'tool' && e.item.state === 'running');
         if (run) doing = ` · ${run.item.name}${run.item.summary ? ` ${run.item.summary}` : ''}`;
       }
-      statusEl.textContent = `${head.turnStartedAt ? `Working · ${seconds(hostNow() - head.turnStartedAt)}` : 'Working'}${doing}`;
+      /* The calls still running whose rows are not in view, by name and since when. */
+      const box = log.getBoundingClientRect();
+      const out = ordered.filter((e) => e.item && e.item.kind === 'tool' && e.item.state === 'running' && head.turnStartedAt && e.item.at >= head.turnStartedAt && (() => {
+        const r = e.el.getBoundingClientRect();
+        return !(r.height > 0 && r.bottom > box.top && r.top < box.bottom);
+      })()).map((e) => ({ name: e.item.name, at: e.item.at }));
+      const clockWords = P.toolClock(out, hostNow(), seconds, clock);
+      statusEl.textContent = `${head.turnStartedAt ? `Working · ${seconds(hostNow() - head.turnStartedAt)}` : 'Working'}${doing}${clockWords ? ` · ${clockWords}` : ''}`;
     }
   }
 
