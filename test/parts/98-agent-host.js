@@ -282,6 +282,8 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq([Array.isArray(again) && again.map((r) => r.id).join(), starts], [listed.map((r) => r.id).join(), 0],
       "after the user stopped the host, a window's session list starts no other host and keeps the conversations it listed");
     ok(`and answers at once (${Date.now() - t0} ms)`);
+    const asked = await w3.userMessages('nothing-asked-before').catch((e) => e);
+    eq([asked && asked.code, starts], ['notRunning', 0], 'a request it had not made before, not one of what the user does, finds no host and starts none');
     const made = await w3.createSession(base, {}).catch((e) => e);
     eq([starts, !!(made && made.id)], [1, true], 'what the user does next, a new conversation, starts a host again');
     await w3.dispose();

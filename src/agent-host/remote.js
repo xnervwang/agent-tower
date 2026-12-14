@@ -63,13 +63,14 @@ const HOST_ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
 
 const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear', 'userMessages',
   'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths', 'credentials', 'sessionStore'];
-/* The requests that only read what the host would tell, which the window makes by itself (the session list, the
-   checks of an engine's program and data): after the user stopped the host they start no other one. `call` ones by
-   the call's name. */
-const READS = new Set(['listSessions', 'program', 'ownerOf', 'store', 'call:userMessages', 'call:listModels', 'call:defaultModel', 'call:bedrockStatus',
-  'call:detect', 'call:mcpList', 'call:dataPaths', 'call:credentials', 'call:sessionStore', 'call:rewindModes', 'call:rewindCheck']);
-/* The answers of READS kept for the time the user has the host stopped, at most this many. */
-const READS_KEPT = 100;
+/* What the user does that starts a host again after the user stopped one: opening or starting a conversation,
+   renaming, deleting, forking or rewinding one, a supervisor's choice, reloading the model list, restarting OpenCode
+   (`call` ones by the call's name), and anything done on a conversation's page (live()). What the window asks by
+   itself, such as its session list and the checks of an engine's program, data and records, starts none. */
+const ACTIONS = new Set(['open', 'createSession', 'restart', 'call:renameSession', 'call:deleteSession', 'call:forkSession', 'call:forkBefore',
+  'call:rewindStage', 'call:rewindCommit', 'call:rewindClear', 'call:keepSupervisorChoice', 'call:refreshModels']);
+/* The answers of the other requests kept for the time the user has the host stopped, at most this many. */
+const ANSWERS_KEPT = 100;
 
 function modelValue(m) {
   if (!m) return '';
@@ -573,23 +574,24 @@ function connectHost(options = {}) {
       return run();
     }
   }
-  /* The last answer of each READS request, by the request; used while the user has the host stopped. */
-  const readsKept = new Map();
+  /* The last answer of each request that is not one of ACTIONS, by the request; used while the user has the host
+     stopped. */
+  const lastAnswers = new Map();
   const request = (method, params) => {
     if (disposed) return Promise.reject(new Error('the agent backend was disposed'));
     const kind = method === 'call' ? `call:${(params && params.name) || ''}` : method;
-    if (!READS.has(kind)) { stoppedByUser = false; return onward(() => client.request(method, params)); }
+    if (ACTIONS.has(kind)) { stoppedByUser = false; return onward(() => client.request(method, params)); }
     const k = `${method}\0${JSON.stringify(params === undefined ? null : params)}`;
     return onward(() => client.request(method, params)).then((r) => {
-      readsKept.delete(k);
-      readsKept.set(k, r);
-      if (readsKept.size > READS_KEPT) readsKept.delete(readsKept.keys().next().value);
+      lastAnswers.delete(k);
+      lastAnswers.set(k, r);
+      if (lastAnswers.size > ANSWERS_KEPT) lastAnswers.delete(lastAnswers.keys().next().value);
       return r;
     }, (e) => {
       /* No host runs since the user stopped it: what this window last heard stays the answer, with the conversations
          the session list had as running stopped, as they are. */
-      if (!(e && e.code === 'notRunning' && readsKept.has(k))) throw e;
-      const was = readsKept.get(k);
+      if (!(e && e.code === 'notRunning' && lastAnswers.has(k))) throw e;
+      const was = lastAnswers.get(k);
       return method === 'listSessions' && Array.isArray(was) ? was.map((r) => (r && r.status && r.status !== 'idle' ? { ...r, status: 'idle' } : r)) : was;
     });
   };
