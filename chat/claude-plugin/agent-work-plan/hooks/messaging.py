@@ -231,6 +231,13 @@ def request_message(kind, session_id, to="", text="", home=None, via="command", 
     if not isinstance(session_id, str) or not SESSION_NAME.match(session_id):
         return refused("%r is not a %s conversation id" % (session_id, A.AGENT))
     asking = {"format": FORMAT, "kind": kind, "from": {"sourceId": A.SOURCE_ID, "sessionId": session_id}, "via": via}
+    # The machine this runs on is the sender's: Agent Tower's src/messages.js leaves a request to the windows and the
+    # conversation host of that machine for a while, on a home folder several machines share.
+    try:
+        from proc_alive import pid_domain
+        asking["domain"] = pid_domain()
+    except ImportError:
+        pass
     if kind == "send":
         target = to.strip() if isinstance(to, str) else ""
         if ":" not in target:
