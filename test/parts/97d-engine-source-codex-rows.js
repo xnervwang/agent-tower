@@ -308,6 +308,38 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     two.dispose();
   }
 
+  /* ── temporary conversations ── */
+  {
+    const TEMP = '01a20000-0000-7000-8000-0000000d0101', CHILD = '01a20000-0000-7000-8000-0000000d0102', PLAIN = '01a20000-0000-7000-8000-0000000d0103';
+    const tempHome = tmp('codex-temp-home');
+    const tempPlans = path.join(tempHome, '.codex', 'plugins', 'data', 'agent-work-plan-codex-plus');
+    fs.mkdirSync(tempPlans, { recursive: true });
+    for (const id of [TEMP, CHILD, PLAIN]) for (const x of ['.json', '.reply.json', '.tz']) fs.writeFileSync(path.join(tempPlans, `${id}${x}`), '{}');
+    let supported = true;
+    const answered = [], created = [], deleted = [], forgot = [];
+    const records = { supported: () => supported, registered: (id) => id === TEMP, answered: (id) => answered.push(id) };
+    const stub = { listSessions: async () => [], onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => 'codex', engines: () => [],
+      engine: () => ({ deleteTemporary: async (id) => { deleted.push(id); return { sessionId: id, outcome: 'done', reason: '', children: [CHILD] }; } }) };
+    const regs = [];
+    registerAll({ vscode, core: { registerSource: (x) => { regs.push(x); return { accepted: true, registration: { dispose() {} } }; } }, backend: stub, manager,
+      temporary: (engine) => (engine === 'codex' ? records : null), forget: (id) => forgot.push(id),
+      open: async () => true, create: async (engine, where, opts) => { created.push([engine, where, opts || null]); return 'new-temp-id'; }, isChatTab: () => false, sessionOfUri: () => '',
+      folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home: tempHome, switchRecord: { read: () => 'legacy' } });
+    const cx = regs.find((x) => x.id === 'codex'), cc = regs.find((x) => x.id === 'claude-code');
+    eq([cx.features.includes('temporary'), cc.features.includes('temporary')], [true, false], 'the Codex source starts temporary conversations while this window keeps them; the Claude Code source does not');
+    const made = (await cx.runSessionAction('create', [], { where: 'tab', temporary: true })).results[0];
+    eq([made, created, answered], [{ sessionId: 'new-temp-id', outcome: 'done', reason: '' }, [['codex', 'tab', { temporary: true }]], ['new-temp-id']],
+      'a temporary one starts as such and is registered once its id is known');
+    const refusedPlain = (await cx.runSessionAction('delete', [PLAIN], { temporary: true })).results[0];
+    const gone = (await cx.runSessionAction('delete', [TEMP], { temporary: true })).results[0];
+    const left = (id) => ['.json', '.reply.json', '.tz'].filter((x) => fs.existsSync(path.join(tempPlans, `${id}${x}`)));
+    eq([refusedPlain.outcome, gone, deleted, left(TEMP), left(CHILD), left(PLAIN), forgot], ['refused', { sessionId: TEMP, outcome: 'done', reason: '' }, [TEMP], [], [], ['.json', '.reply.json', '.tz'], [TEMP]],
+      'deleting a temporary one is refused for one that is not, and otherwise left to Codex, then its plans and its subagents\' go and this window forgets it');
+    supported = false;
+    eq([cx.features.includes('temporary'), (await cx.runSessionAction('create', [], { where: 'tab', temporary: true })).results[0].outcome], [false, 'refused'],
+      'while this window keeps no temporary conversations, the source offers none');
+  }
+
   /* ── the commands in the manifest ── */
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   {
