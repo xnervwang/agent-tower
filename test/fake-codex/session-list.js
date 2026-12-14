@@ -25,8 +25,9 @@ const fs = require('fs');
 
 const file = process.env.FAKE_CODEX_THREADS || '';
 const load = () => JSON.parse(fs.readFileSync(file, 'utf8'));
-/* Written whole and then put in place, since the check may be reading it. */
-const save = (d) => { fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify(d)); fs.renameSync(`${file}.${process.pid}`, file); };
+/* Written whole and then put in place, since the check may be reading it; on Windows as the engine puts its own files. */
+const { renameSync } = require('../../src/engines/codex/replace-file');
+const save = (d) => { fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify(d)); renameSync(`${file}.${process.pid}`, file); };
 /* As the engine reads folders (src/folders.js realPath): on Windows in their long form, not as an 8.3 short name. */
 const real = (p) => { try { return fs.realpathSync.native(p); } catch (_) { return p; } };
 let held = [];

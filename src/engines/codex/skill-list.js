@@ -32,6 +32,7 @@ const fs = require('fs');
 const path = require('path');
 const switchRecord = require('../../switch-record');
 const names = require('./plugin-names');
+const replaceFile = require('./replace-file');
 
 const SUFFIX = '.skills';
 const MAX_CONFIGURED_TOKENS = 10000;
@@ -187,7 +188,7 @@ function create(api) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`);
-    fs.renameSync(tmp, file);
+    replaceFile.renameSync(tmp, file);
     log(`wrote the skill list of conversation ${conv.id}: ${skills.length} skill(s), fits ${verdict.fits} (${verdict.why})`);
     return { file, written: true };
   }
