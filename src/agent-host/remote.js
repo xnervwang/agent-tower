@@ -566,6 +566,28 @@ function connectHost(options = {}) {
     return onward(() => client.request(method, params));
   };
 
+  /*
+   * What the window reads by itself, on its timers and each time its lists are drawn: the session list, the engines'
+   * programs, OpenCode's folders and the session records of a backend that keeps its own. Once the user has stopped the
+   * host (Stop Background Conversations), such a read starts no host: with none running, or only the one that is
+   * stopping, it gives the answer it got last (`none` before any), and the user's next request of a conversation
+   * starts the next host. A host another window started meanwhile is used again.
+   */
+  const lastRead = new Map();
+  const READS_KEPT = 200;
+  async function read(method, params, none) {
+    const key = JSON.stringify([method, params]);
+    if (stoppedByUser && (await askHost('conversations', { d, version, log, makeClient: make }).catch(() => null)) === null) {
+      return lastRead.has(key) ? lastRead.get(key) : none;
+    }
+    const r = await request(method, params);
+    lastRead.delete(key);
+    lastRead.set(key, r);
+    if (lastRead.size > READS_KEPT) lastRead.delete(lastRead.keys().next().value);
+    return r;
+  }
+  const READ_CALLS = new Set(['dataPaths', 'sessionStore']);
+
   async function session(id, opts = {}) {
     const sid = String(id || '');
     for (const p of proxies.values()) if (p.id === sid && !p.disposed) return p.conv;
@@ -594,7 +616,7 @@ function connectHost(options = {}) {
   const backend = {
     usesHost: true,
     listSessions: async (opts) => {
-      const rows = await request('listSessions', { opts: plain(opts) || {} });
+      const rows = await read('listSessions', { opts: plain(opts) || {} }, []);
       for (const r of Array.isArray(rows) ? rows : []) if (r && r.id && r.engine) owner.set(String(r.id), r.engine);
       return Array.isArray(rows) ? rows : [];
     },
@@ -622,7 +644,7 @@ function connectHost(options = {}) {
     engines: () => (meta.engines || []).map((e) => ({
       id: e.id, label: e.label, loginArgs: Array.isArray(e.loginArgs) ? e.loginArgs.slice() : [],
       channels: () => (contexts[e.id] && typeof contexts[e.id].channels === 'function' ? contexts[e.id].channels() : []),
-      program: () => request('program', { engine: e.id }).catch(() => ''),
+      program: () => read('program', { engine: e.id }, '').catch(() => ''),
     })),
     info: () => meta.info || null,
     restart: (next) => request('restart', { opencode: packOpenCode(next) }),
@@ -643,10 +665,10 @@ function connectHost(options = {}) {
   };
   for (const name of CALLS) {
     backend[name] = async (...args) => {
-      const r = await request('call', { name, args: plain(args) });
+      const r = READ_CALLS.has(name) ? await read('call', { name, args: plain(args) }, null) : await request('call', { name, args: plain(args) });
       if (name === 'sessionStore') {
         if (!r || !Array.isArray(r.store)) return null;
-        return Object.fromEntries(r.store.map((k) => [k, (...a) => request('store', { name: k, args: plain(a) })]));
+        return Object.fromEntries(r.store.map((k) => [k, (...a) => read('store', { name: k, args: plain(a) }, null)]));
       }
       if (name === 'forkSession' || name === 'forkBefore' || name === 'rewindCommit') { if (r && r.id) { const src = owner.get(String(args[0])); if (src) owner.set(r.id, src); } }
       return r;
@@ -696,7 +718,7 @@ function connectHost(options = {}) {
       id: eid,
       label: LABELS[eid] || eid,
       get loginArgs() { const e = (meta.engines || []).find((x) => x.id === eid); return e && Array.isArray(e.loginArgs) ? e.loginArgs.slice() : []; },
-      program: () => request('program', { engine: eid }).catch(() => ''),
+      program: () => read('program', { engine: eid }, '').catch(() => ''),
       async owns(id) {
         if (owner.has(id)) return owner.get(id) === eid;
         const e = await request('ownerOf', { id }).catch(() => '');

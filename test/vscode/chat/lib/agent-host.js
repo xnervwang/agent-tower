@@ -10,7 +10,8 @@
  * turn. A reply that streams for several seconds is under way when the window reloads again: afterwards the page has it
  * whole, each word once. Through both reloads one host process runs, and it holds the conversation once. Restart
  * Background Host with nothing busy asks nothing; another host process takes over and the open page goes on with it.
- * Last, Stop Background Conversations asks, names the conversation, and stops the host; the setting goes back off.
+ * Last, Stop Background Conversations asks, names the conversation, and stops the host, and the session list read
+ * afterwards starts none; the setting goes back off.
  */
 const cp = require('child_process');
 const path = require('path');
@@ -129,6 +130,11 @@ async function run(t) {
   const gone = await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   check(!!gone, 'after Stop the host process is gone', hostProcesses(base));
   check(await askHost('conversations', { d }).catch(() => null) === null, 'and nothing answers on its entry');
+  /* The window reads its session list on timers of its own; it is read here once, rather than waited for. */
+  const listed = await ext('return (await api.test.sessions()).length;').catch((e) => e.message);
+  const startedAgain = hostProcesses(base);
+  check(!!gone && startedAgain.length === 0 && await askHost('conversations', { d }).catch(() => null) === null,
+    'reading the session list after Stop starts no host', { listed, startedAgain });
   await setting('agentTower.chat.runInBackground', false);
   await reloaded();
   check(await ext('return api.test.usesHost();') === false, 'with the setting back off, the chat pages run their engines in the window again');
