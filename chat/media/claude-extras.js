@@ -2307,8 +2307,8 @@
         } })) };
       paintDialog();
     }
-    /* After a marketplace is added or removed: what the engine read back, then the plugins listed again with the other
-       marketplaces' (the ones it can install change with them). */
+    /* After a marketplace is added, removed or refreshed: what the engine read back, then the plugins listed again with
+       the other marketplaces' (the ones it can install change with them). */
     function marketChanged(data) {
       afterChange(data);
       if (dialog && dialog.kind === 'plugins') { dialog.loadingMore = true; post({ type: 'claudeDialog', kind: 'plugins', seq: dialog.seq, again: true }); }
@@ -2345,6 +2345,18 @@
       };
       const namesOf = (rows) => (Array.isArray(rows) ? rows : []).filter((x) => x && x.marketplace === name && !x.builtin).map((x) => x.displayName || x.name || pluginName(x.id));
       change('pluginList').then((data) => { listed(data); ask(namesOf(data && data.installed), true); }, () => ask(namesOf(dialog && dialog.data && dialog.data.installed), false));
+    }
+    /* As the panel refreshes a marketplace: its row busy meanwhile, then the plugins listed again; a refresh that fails
+       lists them again too, and says why in a box. */
+    function refreshMarket(name) {
+      const p = plug();
+      if (!p.refreshingMarkets) p.refreshingMarkets = new Set();
+      if (!name || p.refreshingMarkets.has(name)) return;
+      p.refreshingMarkets.add(name);
+      paintDialog();
+      const done = () => { p.refreshingMarkets.delete(name); };
+      change('marketRefresh', { name }).then((data) => { done(); marketChanged(data); },
+        (err) => { done(); if (dialog && dialog.kind === 'plugins') { marketFailed(err); refreshList(); } });
     }
     function removeMarketNow(name) {
       const p = plug();
@@ -2737,7 +2749,15 @@
             badge.append(icon('verified-filled'));
             name.append(badge);
           }
-          top.append(name);
+          /* Refresh, then Remove, as the panel puts them; a row being refreshed is busy, its icon turning. */
+          const acts = el('span', 'cl-market-actions');
+          const refreshing = !!(p.refreshingMarkets && p.refreshingMarkets.has(m.id));
+          if (refreshing) li.setAttribute('aria-busy', 'true');
+          const rf = button('cl-icon-btn cl-market-refresh', null, () => refreshMarket(m.id));
+          rf.title = 'Refresh marketplace';
+          rf.setAttribute('aria-label', refreshing ? `Refreshing marketplace ${m.name}` : `Refresh marketplace ${m.name}`);
+          rf.append(icon('refresh'));
+          acts.append(rf);
           if (!m.keeps) {
             const rm = button('cl-icon-btn', null, () => removeMarket(m.id));
             const checking = p.checkingMarket === m.id;
@@ -2746,8 +2766,9 @@
             rm.setAttribute('aria-label', removing ? `Removing marketplace ${m.name}` : checking ? `Checking installed plugins for ${m.name}` : `Remove marketplace ${m.name}`);
             rm.disabled = !!p.checkingMarket || !!p.removingMarket || busyAny;
             rm.append(icon('trash'));
-            top.append(rm);
+            acts.append(rm);
           }
+          top.append(name, acts);
           li.append(top);
           if (m.source) {
             const src = el('div', 'cl-market-source', m.link ? m.prefix : m.source);
