@@ -134,6 +134,9 @@ const HANDOVER_WAIT_MS = 10000;
 /* How long a host stopped by stop() waits for the turns and the background commands it stopped to end before it
    closes. */
 const STOP_TURNS_MS = 5000;
+/* How long a closing host waits for the programs its runners run to exit, each exit releasing its runner. A runner
+   reports its program's exit within 2 s of it (runner.js), and one whose exit comes later leaves by itself. */
+const RUNNERS_STOP_MS = 3000;
 /* The kinds of `background` event that are conversations of their own (a `claude --bg` session, a `claude -p` worker),
    which stopping the host leaves running. */
 const OWN_SESSIONS = new Set(['session', 'worker']);
@@ -1190,7 +1193,7 @@ function createHost(deps) {
         }
       } else if (backend && typeof backend.dispose === 'function') { try { await backend.dispose(); } catch (e) { log(`stopping the engines: ${(e && e.message) || e}`); } }
       for (const k of kept.splice(0)) { try { k.child.stop(3000); } catch (_) { /* gone */ } }
-      if (runners) runners.stopAll();
+      if (runners) await runners.stopAll({ waitMs: RUNNERS_STOP_MS });
       leases.releaseAll();
       state.close();
       for (const c of conns) { try { c.sock.end(); } catch (_) { /* gone */ } }

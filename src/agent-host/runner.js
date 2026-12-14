@@ -42,6 +42,9 @@
  *   host → release                                once the program has exited: the runner removes its folder and exits
  *
  * After the program exits the runner waits up to KEEP_MS for a host to release it, then exits and leaves the folder.
+ * A runner that was asked to stop its program (`stop`, or SIGTERM to the runner) does not wait: once the program has
+ * exited and no host is connected, it removes its folder and exits as if released. A host that stops tends to exit
+ * before the exit of a program it stopped reaches it, and no host has a use for a stopped program.
  */
 const childProcess = require('child_process');
 const crypto = require('crypto');
@@ -88,6 +91,8 @@ function run(dir, specText) {
   let early = [];
   let earlyBytes = 0;
   let released = false;
+  /* Set once the runner was asked to stop its program. */
+  let stopping = false;
 
   const send = (c, msg) => { if (!c.destroyed && c.writable) { try { c.write(`${JSON.stringify(msg)}\n`); } catch (_) { /* gone */ } } };
   const segments = () => fs.readdirSync(dir).map((n) => /^out-(\d+)\.log$/.exec(n)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b);
@@ -132,7 +137,14 @@ function run(dir, specText) {
     try { fs.writeFileSync(path.join(dir, 'exit.json'), JSON.stringify(exit), { mode: 0o600 }); } catch (_) { /* kept in memory */ }
     for (const c of conns) if (c.following) send(c, { t: 'exit', code: exit.code, signal: exit.signal });
     setTimeout(() => finish(false), KEEP_MS).unref();
+    leaveIfStopped();
   };
+  /* A stopped program's runner leaves once the program has exited and no host is connected to release it. */
+  function leaveIfStopped() {
+    if (!stopping || !exited || released || [...conns].some((c) => c.authed)) return;
+    released = true;
+    finish(true);
+  }
   /* 'close' comes after the output has been read to its end; a command the program left running can keep its output
      open, so 'exit' is taken a little later when 'close' does not come. */
   child.on('close', onExit);
@@ -149,6 +161,7 @@ function run(dir, specText) {
     try { process.kill(-child.pid, sig); } catch (_) { try { child.kill(sig); } catch (__) { /* gone */ } }
   };
   function stop(graceMs) {
+    stopping = true;
     try { child.stdin.end(); } catch (_) { /* closed */ }
     setTimeout(() => {
       if (exited) return;
@@ -232,7 +245,7 @@ function run(dir, specText) {
       }
     });
     c.on('error', () => {});
-    c.on('close', () => conns.delete(c));
+    c.on('close', () => { conns.delete(c); leaveIfStopped(); });
     send(c, { t: 'hello', protocol: RUNNER_PROTOCOL, id: spec.id, nonce: c.nonce });
   });
   server.on('error', () => { stop(0); });
