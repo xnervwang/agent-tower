@@ -819,7 +819,10 @@ function endTurn(s, ev, at) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
   }
-  const used = turn.contextUsed != null ? turn.contextUsed : s.contextUsed;
+  /* A Claude Code turn with no usage of its own, such as one run in a terminal between turns of the record, takes
+     neither the context nor the cost of the turns before it. */
+  const own = s.engine !== 'claude' || turn.contextUsed != null;
+  const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const figures = {
     /* An engine that measured the turn (Codex's Turn.durationMs) says so; its start and end may be whole seconds. */
     durationMs: Number.isFinite(ev.durationMs) && ev.durationMs >= 0 ? ev.durationMs : Math.max(0, at - turn.startedAt),
@@ -827,7 +830,7 @@ function endTurn(s, ev, at) {
     contextWindow: turn.contextWindow,
     contextPct: contextPct(used, turn.contextWindow),
     turnCostUsd: turn.costKnown ? turn.costUsd : null,
-    costUsd: s.costKnown ? s.costUsd : null,
+    costUsd: s.costKnown && own ? s.costUsd : null,
     model: shortModel(turn.modelId),
     modelId: turn.modelId,
     effort: turn.effort || '',
