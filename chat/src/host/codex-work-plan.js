@@ -429,7 +429,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
    * Codex runs the plugin's hooks only once they are trusted, and asks again whenever the plugin's files change. The
    * user decides: this names how many wait and, only on their yes, has the engine write what Codex's own Trust writes,
    * for exactly the hooks that were named. When those changed while the dialog was open, nothing is written and the new
-   * list is asked about. `command` for the Trust command, which lists them first and asks in a modal dialog.
+   * list is asked about, always in a dialog, which shows how many wait and why. `command` for the Trust command, which
+   * lists them first.
    */
   async function trustFlow({ command = false, list = null } = {}) {
     let hooks = list;
@@ -448,7 +449,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         : `: ${mod} changed since you last trusted them, and ${n - mod} ${n - mod === 1 ? 'is' : 'are'} not trusted yet`;
       const detail = `${n === 1 ? 'One work plan hook needs' : `${n} work plan hooks need`} your trust${since}. Codex runs trusted hooks outside `
         + `its sandbox. Choose "${SHOW}" to review ${n === 1 ? 'its command' : 'their commands'}.`;
-      let pick = await ask('warning', 'Trust the work plan hooks in Codex?', { modal: command || round > 0, detail }, GO, SHOW);
+      let pick = await ask('warning', 'Trust the work plan hooks in Codex?', { modal: true, detail }, GO, SHOW);
       if (pick === SHOW) {
         await showHooks(hooks).catch((err) => say(`showing the hooks failed: ${msgOf(err)}`));
         pick = await ask('warning', `Trust the ${n === 1 ? 'hook' : `${n} hooks`} listed in "${HOOKS_TITLE}"?`, GO);

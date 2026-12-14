@@ -262,6 +262,8 @@ test('hooks waiting for trust are offered once; only what the user was shown is 
   await t.plan.start();
   await t.plan.whenIdle();
   const asks = said(t, 'Trust the work plan hooks in Codex?');
+  assert.deepEqual([asks[0].options && asks[0].options.modal, /2 work plan hooks need your trust: 1 changed since you last trusted them/.test((asks[0].options && asks[0].options.detail) || '')], [true, true],
+    'the first ask, at start, is a dialog that says how many hooks wait and why');
   const trusts = t.f.calls.filter((c) => c[0] === 'trustPluginHooks').map((c) => c[1].shown.map((h) => h.key));
   assert.deepEqual([asks.length, trusts.length, trusts[0].length, trusts[1].length], [2, 2, 2, 3], 'asked again for the list that changed');
   assert.deepEqual(t.f.calls.filter((c) => c[0] === 'trustPluginHooks')[0][1].shown[0], { key: HOOK(0).key, currentHash: HOOK(0).currentHash });
