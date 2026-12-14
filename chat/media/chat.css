@@ -2860,6 +2860,18 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 .ring-label {
   display: none;
 }
+/* Codex's own page writes the share in use beside its ring. */
+body[data-agent="Codex"] .ring {
+  width: auto;
+  gap: 4px;
+  padding: 0 4px;
+}
+body[data-agent="Codex"] .ring-label:not(:empty) {
+  display: inline;
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
 /* An outline when the context runs low: 15% of the window or less left, or less than that before the point where the
    agent compacts (chat.js applyHead). */
 .ring.low {
