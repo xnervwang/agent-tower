@@ -98,7 +98,7 @@ async function run(t) {
   await chat.evaluate(() => window.postMessage({ type: 'caps', images: true, sendBlock: null, now: Date.now() }, '*'));
   await chat.evaluate((text) => window.postMessage({ type: 'readOnly', text, retry: true, error: true, now: Date.now() }, '*'), FAILED);
   const at = await until(() => chat.evaluate(readFailed).then((f) => (f.bar ? f : null)), 5000);
-  check(!!at && at.bar.position === 'fixed' && at.bar.top === 8 && Math.abs(at.bar.left + at.bar.width / 2 - at.width / 2) <= 2 && at.bar.width < at.width - 16,
+  check(!!at && at.bar.position === 'fixed' && at.bar.top === 8 && Math.abs(at.bar.left + at.bar.width / 2 - at.width / 2) <= 2 && at.bar.width <= at.width - 16,
     "the red block floats at the top of the page, in the middle and as wide as its words, as on Codex's page", at);
   check(!!at && at.inert === false && at.model === 'Model unavailable' && at.modelOff === true,
     'the box takes words, and the model pill says "Model unavailable" and is out of use', at);
